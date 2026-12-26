@@ -1,131 +1,36 @@
-"use client";
-
-import { ChevronDown } from "lucide-react";
-import { createContext, use, useEffect, useId, useRef, useState } from "react";
-
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
-import { reducedMotionScrollBehavior } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-const AsLine = createContext(false);
-
-/** D258: the panels nobody has opened for good, a line each in one card. */
-export function PanelLines({ children }: { children: React.ReactNode }) {
-  return (
-    <AsLine value>
-      <div className="divide-y divide-app-line-soft overflow-hidden rounded-app-card border border-app-line bg-app-paper empty:hidden">
-        {children}
-      </div>
-    </AsLine>
-  );
-}
-
 /**
- * One panel of For you. As a line it is its name and the one figure that says
- * whether to look, and pressing it opens the rest where it stands.
+ * A labeled section on the landing screen: small label + count, then
+ * the calm card list.
+ *
+ * `count` is omitted for ambient sections (Recent calls) — a history count is
+ * not a workload number.
+ *
+ * #287: extracted from `for-you-view.tsx` when the outstanding-quotes queue
+ * became its own module. One definition rather than two, because two sections
+ * on one screen with separately-maintained chrome is the exact drift the
+ * dashboard's measure headings had (#540).
  */
 export function Section({
-  id,
   label,
-  figure,
-  glance,
-  alert,
-  action,
-  padded = false,
-  startsOpen = false,
-  opens = true,
+  count,
   children,
 }: {
-  id?: string;
   label: string;
-  /** What it adds up to. */
-  figure?: React.ReactNode;
-  /** The same for the line alone, where the open panel leads with it. */
-  glance?: React.ReactNode;
-  /** Only for something late. Opened, the rows say it themselves. */
-  alert?: string | null;
-  /** A control that changes what the panel shows. */
-  action?: React.ReactNode;
-  /** Pads the content; panels made of rows pad each row instead. */
-  padded?: boolean;
-  startsOpen?: boolean;
-  /** False when the figure is all there is: one plain row, with nothing to press. */
-  opens?: boolean;
+  count?: number;
   children: React.ReactNode;
 }) {
-  const asLine = use(AsLine);
-  const bodyId = useId();
-  const [open, setOpen] = useState(startsOpen);
-  const section = useRef<HTMLElement>(null);
-  const body = padded ? "p-4" : "divide-y divide-app-line";
-
-  // Low on a phone the rows open behind the bar, and it looks as if nothing happened.
-  // The page grows a moment after the panel does, and can't scroll past its old end until then.
-  useEffect(() => {
-    if (!asLine || !open || startsOpen) return;
-    const timer = window.setTimeout(() => {
-      section.current?.scrollIntoView({ behavior: reducedMotionScrollBehavior(), block: "nearest" });
-    }, 100);
-    return () => window.clearTimeout(timer);
-  }, [asLine, open, startsOpen]);
-
-  if (!opens) {
-    return (
-      <section id={id} className={cn(!asLine && "rounded-app-card border border-app-line bg-app-paper")}>
-        <div className="flex min-h-12 items-center gap-2 px-4 py-2 text-[13.5px]">
-          <h2 className="min-w-0 flex-1 font-medium text-app-ink">{label}</h2>
-          <span className="shrink-0 tabular-nums text-app-muted">{figure}</span>
-          {/* Keeps the figures under each other. */}
-          {asLine && <span className="size-4 shrink-0" aria-hidden />}
-        </div>
-      </section>
-    );
-  }
-
-  if (asLine) {
-    return (
-      <section id={id} ref={section} className="scroll-mb-24 lg:scroll-mb-4">
-        <h2>
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={bodyId}
-            onClick={() => setOpen((was) => !was)}
-            className="flex min-h-12 w-full items-center gap-2 px-4 py-2 text-left transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block text-[13.5px] font-medium text-app-ink">{label}</span>
-              {alert && !open && <span className="mt-0.5 block text-[12px] font-medium text-warning">{alert}</span>}
-            </span>
-            <span className="min-w-0 max-w-[50%] truncate text-[13.5px] tabular-nums text-app-muted">
-              {figure ?? (open ? null : glance)}
-            </span>
-            <ChevronDown
-              className={cn("size-4 shrink-0 text-app-muted-2 transition-transform duration-150", open && "rotate-180")}
-              strokeWidth={1.75}
-              aria-hidden
-            />
-          </button>
-        </h2>
-        <div id={bodyId} hidden={!open} className="border-t border-app-line-soft bg-app-inset">
-          {open && (
-            <>
-              {action && <div className="flex justify-end px-4 pt-3">{action}</div>}
-              <div className={body}>{children}</div>
-            </>
-          )}
-        </div>
-      </section>
-    );
-  }
-
   return (
-    <section id={id}>
+    <section>
       <h2 className={cn(SECTION_LABEL_CLASS, "flex items-baseline gap-2 px-1 pb-2")}>
         {label}
-        {(action ?? figure) !== undefined && <span className="ml-auto tabular-nums">{action ?? figure}</span>}
+        {count !== undefined && count > 0 && (
+          <span className="tabular-nums">{count}</span>
+        )}
       </h2>
-      <div className={cn("overflow-hidden rounded-app-card border border-app-line bg-app-paper", body)}>
+      <div className="overflow-hidden rounded-app-card border border-app-line bg-app-paper">
         {children}
       </div>
     </section>

@@ -1,17 +1,20 @@
 /**
- * #736: what follows the list of needs on the For you page, as panels a member
- * arranges: which ones, in what order, and how wide. Stored per member
- * (`company_members.dashboard_layout`). Somebody who never arranges anything
- * gets one line for each, which opens where it stands (D258).
+ * #736: the For you page as panels a member arranges: which ones, in what
+ * order, and how wide. Stored per member (`company_members.dashboard_layout`);
+ * a member who never arranges anything gets `defaultDashboardLayout`, which
+ * follows the queue's urgency order on every load.
  *
  * Widths are thirds of the widest screen. Heights are the panels' own, so the
  * page is packed by `placePanels`, which never leaves a hole beside a shorter
  * neighbour: a wide panel that would is narrowed until it fits.
  */
+import type { QueueId } from "./queue-order";
+
 export const LAYOUT_PANEL_IDS = [
+  "follow_ups",
   "unassigned",
+  "waiting",
   "tasks",
-  "money_owed",
   "outstanding_quotes",
   "recent_calls",
   "response_time",
@@ -22,20 +25,20 @@ export const LAYOUT_PANEL_IDS = [
 
 export type LayoutPanelId = (typeof LAYOUT_PANEL_IDS)[number];
 
-/**
- * What a stored layout may name. "Chase these" and "Waiting on you" are in the
- * list of needs now, but phones that aren't updated yet still arrange them.
- */
-export const STORED_PANEL_IDS = [...LAYOUT_PANEL_IDS, "follow_ups", "waiting"] as const;
+/** Work owed to a customer. Taking one off the page still leaves a line saying what is waiting. */
+export const QUEUE_PANEL_IDS: readonly LayoutPanelId[] = [
+  "follow_ups",
+  "unassigned",
+  "waiting",
+  "tasks",
+];
 
-/** "line" is one line that opens where it stands; the rest are widths of an open panel. */
-export const PANEL_SIZES = ["line", "third", "two_thirds", "full"] as const;
+export const PANEL_SIZES = ["third", "two_thirds", "full"] as const;
 
 export type PanelSize = (typeof PANEL_SIZES)[number];
 
 /** Columns a size takes on a three-column screen. */
 export const PANEL_SPAN: Record<PanelSize, 1 | 2 | 3> = {
-  line: 1,
   third: 1,
   two_thirds: 2,
   full: 3,
@@ -50,10 +53,40 @@ export interface DashboardLayout {
   panels: LayoutEntry[];
 }
 
-/** The page nobody has arranged: one line for each. */
-export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayout = {
-  panels: LAYOUT_PANEL_IDS.map((id) => ({ id, size: "line" })),
-};
+const MEASURES: readonly LayoutPanelId[] = [
+  "response_time",
+  "pipeline",
+  "satisfaction",
+  "lead_sources",
+];
+
+/**
+ * The page nobody has arranged: "Chase these" (only there because the member
+ * asked to be reminded), then the queues in the order the urgency rule gives
+ * with the first one wide, then quotes and recent calls. The measures come
+ * last, so the first waiting customer is not pushed below the fold.
+ */
+export function defaultDashboardLayout(
+  queueOrder: readonly QueueId[],
+): DashboardLayout {
+  const queues = queueOrder.map((id, index): LayoutEntry => ({
+    id,
+    size: index === 0 ? "two_thirds" : "third",
+  }));
+  return {
+    panels: [
+      { id: "follow_ups", size: "two_thirds" },
+      ...queues,
+      { id: "outstanding_quotes", size: "two_thirds" },
+      { id: "recent_calls", size: "third" },
+      ...MEASURES.map((id): LayoutEntry => ({ id, size: "third" })),
+    ],
+  };
+}
+
+function isLayoutPanelId(value: unknown): value is LayoutPanelId {
+  return (LAYOUT_PANEL_IDS as readonly unknown[]).includes(value);
+}
 
 function isPanelSize(value: unknown): value is PanelSize {
   return (PANEL_SIZES as readonly unknown[]).includes(value);
@@ -63,27 +96,28 @@ function isPanelSize(value: unknown): value is PanelSize {
  * A stored or submitted layout made safe to render, or null for "use the
  * default". Unknown panels and sizes are dropped rather than refused, like
  * `normaliseHiddenPanels`: a layout written by a newer client should still
- * draw, and a panel this build has withdrawn simply goes. `known` is what the
- * caller keeps: the Worker stores more than a client draws.
+ * draw, and a panel this build has withdrawn simply goes.
  */
-export function normaliseDashboardLayout<Id extends string = LayoutPanelId>(
-  raw: unknown,
-  known: readonly Id[] = LAYOUT_PANEL_IDS as readonly string[] as readonly Id[],
-): { panels: { id: Id; size: PanelSize }[] } | null {
+export function normaliseDashboardLayout(raw: unknown): DashboardLayout | null {
   if (typeof raw !== "object" || raw === null) return null;
   const { panels } = (raw as { panels?: unknown });
   if (!Array.isArray(panels)) return null;
-  const seen = new Set<Id>();
-  const clean: { id: Id; size: PanelSize }[] = [];
+  const seen = new Set<LayoutPanelId>();
+  const clean: LayoutEntry[] = [];
   for (const entry of panels) {
     if (typeof entry !== "object" || entry === null) continue;
-    const { id: given, size } = entry as { id?: unknown; size?: unknown };
-    const id = known.find((one) => one === given);
-    if (id === undefined || seen.has(id)) continue;
+    const { id, size } = entry as { id?: unknown; size?: unknown };
+    if (!isLayoutPanelId(id) || seen.has(id)) continue;
     seen.add(id);
     clean.push({ id, size: isPanelSize(size) ? size : "third" });
   }
   return { panels: clean };
+}
+
+/** The panels a layout leaves off, in catalogue order: what "Add a panel" offers. */
+export function panelsNotInLayout(layout: DashboardLayout): LayoutPanelId[] {
+  const on = new Set(layout.panels.map((entry) => entry.id));
+  return LAYOUT_PANEL_IDS.filter((id) => !on.has(id));
 }
 
 export interface PanelBox {
@@ -147,8 +181,13 @@ export function placePanels(
   return { placements, height };
 }
 
+/** Third, then two thirds, then full, then back: the one width control. */
+export function nextPanelSize(size: PanelSize): PanelSize {
+  return PANEL_SIZES[(PANEL_SIZES.indexOf(size) + 1) % PANEL_SIZES.length];
+}
+
 /** Moves a panel `delta` places through the order, stopping at either end. */
-function movePanel(
+export function movePanel(
   layout: DashboardLayout,
   id: LayoutPanelId,
   delta: number,
@@ -175,12 +214,22 @@ export function movePanelTo(
   return movePanel(layout, id, to - from);
 }
 
+export function resizePanel(
+  layout: DashboardLayout,
+  id: LayoutPanelId,
+  size: PanelSize,
+): DashboardLayout {
+  return {
+    panels: layout.panels.map((entry) => (entry.id === id ? { ...entry, size } : entry)),
+  };
+}
+
 export function removePanel(layout: DashboardLayout, id: LayoutPanelId): DashboardLayout {
   return { panels: layout.panels.filter((entry) => entry.id !== id) };
 }
 
-/** Shows a panel as a line or at a width: where it stands, or at the end when it wasn't on the page. */
-export function showPanel(layout: DashboardLayout, id: LayoutPanelId, size: PanelSize): DashboardLayout {
-  if (!layout.panels.some((entry) => entry.id === id)) return { panels: [...layout.panels, { id, size }] };
-  return { panels: layout.panels.map((entry) => (entry.id === id ? { ...entry, size } : entry)) };
+/** Adds a panel at the end, a third wide; a panel already on the page stays where it is. */
+export function addPanel(layout: DashboardLayout, id: LayoutPanelId): DashboardLayout {
+  if (layout.panels.some((entry) => entry.id === id)) return layout;
+  return { panels: [...layout.panels, { id, size: "third" }] };
 }

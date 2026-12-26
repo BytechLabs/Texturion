@@ -223,6 +223,7 @@
       "why": "Two strings are the legacy English wire half kept for installed clients predating insight_key; current clients resolve the parallel catalogue keys, so translating this fallback would send French to old English clients. The delete warning is also an English server-envelope fallback for a route no client currently calls; when deletion is exposed it needs a message key, since changing the lone fallback to French would change it for every reader.",
       "literals": [
         "\"${label}\" is one of the four stages your pipeline report counts.",
+        "You win ${rate}% of the quotes that get an answer. ${report.open} ${ report.open === 1 ? \"quote is\" : \"quotes are\" } still waiting on one.",
         "You win ${rate}% of the quotes that get an answer."
       ]
     },

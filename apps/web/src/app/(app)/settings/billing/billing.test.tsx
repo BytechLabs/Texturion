@@ -171,7 +171,6 @@ vi.mock("@/lib/api/billing", () => ({
     return stated;
   },
   useDismissWinback: () => dismiss,
-  useAskMoneyBack: () => ({ mutate: vi.fn(), isPending: false }),
   usePauseOffer: (enabled: boolean) => {
     // ACCUMULATES, never overwrites. Two surfaces share this key — the paused
     // card and the cancel card — and react-query fires the request if EITHER

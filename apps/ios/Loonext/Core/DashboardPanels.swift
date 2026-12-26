@@ -41,6 +41,21 @@ enum DashboardPanels {
         }
     }
 
+    /// One line saying what the panel is for.
+    ///
+    /// Somebody deciding whether to keep a panel is deciding about the QUESTION it
+    /// answers, and four headings alone do not distinguish "Pipeline" from
+    /// "Response time" for anybody who has not read both cards.
+    static func note(_ panel: Panel, locale: String? = nil) -> String {
+        switch panel {
+        case .responseTime: return AppStrings.translate(locale, "domain.panelResponseTimeNote")
+        case .pipeline: return AppStrings.translate(locale, "domain.panelPipelineNote")
+        case .satisfaction: return AppStrings.translate(locale, "domain.panelSatisfactionNote")
+        case .leadSources: return AppStrings.translate(locale, "domain.panelLeadSourcesNote")
+        case .recentCalls: return AppStrings.translate(locale, "domain.panelRecentCallsNote")
+        }
+    }
+
     /// Clean a stored set into something safe to render from.
     ///
     /// Unknown ids are DROPPED rather than treated as an error, and that direction

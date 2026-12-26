@@ -33,13 +33,14 @@ class PageHeaderGuardTest {
         roster = listOf(
             GuardException("features/calls/CallActivity.kt", ownTitle, 2, "The caller's name and number as the hero of the full-screen incoming call, not a page title."),
             GuardException("features/calls/DialerSheet.kt", ownTitle, 1, "The preview number readout above the dial pad."),
+            GuardException("features/foryou/ForYouTab.kt", ownCircle, 1, "The inbox attention button: an animated dot and its own state description sit on the circle."),
         ),
     )
 
     private val tabTitles = mapOf(
         "features/calls/CallsScreen.kt" to "callsSection",
         "features/contacts/ContactsTab.kt" to "contactsTitle",
-        "features/foryou/ForYouPage.kt" to "forYouTitle",
+        "features/foryou/ForYouTab.kt" to "forYouTitle",
         "features/inbox/InboxTab.kt" to "inbox.title",
         "features/tasks/TasksTab.kt" to "tasksTitle",
     )

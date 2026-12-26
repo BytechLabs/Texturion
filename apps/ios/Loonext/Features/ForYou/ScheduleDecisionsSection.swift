@@ -1,81 +1,48 @@
 import SwiftUI
 
-/// Visits whose calendar event somebody changed, for the crew to decide on.
-@MainActor
-@Observable
-final class ScheduleDecisions {
+struct ScheduleDecisionsSection: View {
+    let api: ForYouApi
     let companyId: String
-
-    private(set) var loadFailed = false
-    /// The one being answered, so the rest wait.
-    private(set) var pendingId: String?
-    private(set) var failedId: String?
-
-    private let api: ForYouApi
-    private let onChanged: @MainActor () -> Void
-    private var rows: [ScheduleDecision] = []
-    /// The ones they weren't sure about, out of the way until they come back to the app.
-    private var putOff: Set<String> = []
-
-    var open: [ScheduleDecision] { rows.filter { !putOff.contains($0.id) } }
-
-    init(api: ForYouApi, companyId: String, onChanged: @escaping @MainActor () -> Void) {
-        self.api = api
-        self.companyId = companyId
-        self.onChanged = onChanged
-    }
-
-    func load() async {
-        do {
-            let response = try await api.scheduleDecisions(companyId: companyId)
-            guard !Task.isCancelled else { return }
-            rows = response.attention
-            loadFailed = false
-        } catch {
-            guard !Task.isCancelled else { return }
-            loadFailed = rows.isEmpty
-        }
-    }
-
-    func resolve(_ decision: ScheduleDecision, action: String, date: Date? = nil) {
-        pendingId = decision.id
-        failedId = nil
-        let request = ScheduleDecisionRequest(action: action, new_due_at: date?.ISO8601Format())
-        Task {
-            defer { pendingId = nil }
-            do {
-                _ = try await api.resolveScheduleDecision(companyId: companyId, id: decision.id, decision: request)
-                if action == "not_sure" {
-                    putOff.insert(decision.id)
-                } else {
-                    rows.removeAll { $0.id == decision.id }
-                }
-                onChanged()
-            } catch {
-                failedId = decision.id
-            }
-        }
-    }
-}
-
-struct ScheduleDecisionsPanel: View {
-    let decisions: ScheduleDecisions
+    let refreshKey: Int
+    let onChanged: @MainActor () -> Void
+    let onShown: @MainActor (Bool) -> Void
 
     @Environment(\.appLocale) private var appLocale
+    @State private var rows: [ScheduleDecision] = []
+    @State private var dismissed: Set<String> = []
+    @State private var retry = 0
+    @State private var loadFailed = false
+    @State private var pendingId: String?
+    @State private var failedId: String?
     @State private var moving: ScheduleDecision?
 
+    private var visible: [ScheduleDecision] {
+        rows.filter { !dismissed.contains($0.id) }
+    }
+
     var body: some View {
-        PanelSection(text("calendarFeed.attentionTitle"), figure: String(decisions.open.count)) {
-            ForEach(Array(decisions.open.enumerated()), id: \.element.id) { index, decision in
-                if index > 0 { RowDivider() }
-                row(decision)
+        VStack(alignment: .leading, spacing: 0) {
+            if loadFailed {
+                LoadError(message: text("calendarFeed.attentionLoadFailed"), variant: .inline) { retry += 1 }
+            } else if !visible.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    SectionHeader(label: text("calendarFeed.attentionTitle"), count: visible.count)
+                    PaperCard {
+                        ForEach(Array(visible.enumerated()), id: \.element.id) { index, decision in
+                            if index > 0 { RowDivider() }
+                            row(decision)
+                        }
+                    }
+                }
             }
         }
+        .task(id: "\(companyId)/\(refreshKey)/\(retry)") { await load() }
+        .onChange(of: loadFailed || !visible.isEmpty, initial: true) { _, isShown in onShown(isShown) }
         .sheet(item: $moving) { decision in
             if let zone = decision.timeZone {
                 MovedScheduleSheet(decision: decision, timeZone: zone) { picked in
                     moving = nil
-                    decisions.resolve(decision, action: "moved", date: picked)
+                    resolve(decision, action: "moved", date: picked)
                 }
             }
         }
@@ -85,8 +52,8 @@ struct ScheduleDecisionsPanel: View {
 
     private func row(_ decision: ScheduleDecision) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(decision.task.title).font(.golos(13.5, weight: .semibold))
-            Text(text(decision.reasonKey)).font(.golos(13.5))
+            Text(decision.task.title).font(.golos(16, weight: .semibold))
+            Text(text(decision.reasonKey)).font(.golos(14))
             if decision.state == "conflict" {
                 if let ours = decision.ours {
                     snapshot(text("calendarFeed.loonextSchedule"), ours)
@@ -97,13 +64,12 @@ struct ScheduleDecisionsPanel: View {
                 }
             }
             actions(decision)
-            if decisions.failedId == decision.id {
+            if failedId == decision.id {
                 Text(text("calendarFeed.resolutionFailed")).font(.golos(13)).foregroundStyle(BrandColor.destructive)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(14)
     }
 
     private func snapshot(_ label: String, _ version: ScheduleDecision.Snapshot) -> some View {
@@ -121,24 +87,57 @@ struct ScheduleDecisionsPanel: View {
     private func actions(_ decision: ScheduleDecision) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if decision.state == "conflict", decision.allowed_actions.contains("resolve_conflict") {
-                Button(text("calendarFeed.useLoonext")) { decisions.resolve(decision, action: "use_app") }
+                Button(text("calendarFeed.useLoonext")) { resolve(decision, action: "use_app") }
                 if decision.provider_condition == "conflict" {
-                    Button(text("calendarFeed.useCalendar")) { decisions.resolve(decision, action: "use_calendar") }
+                    Button(text("calendarFeed.useCalendar")) { resolve(decision, action: "use_calendar") }
                 }
             }
             if decision.state == "event_removed", decision.allowed_actions.contains("resolve_event_removed") {
-                Button(text("calendarFeed.cancelJob"), role: .destructive) { decisions.resolve(decision, action: "cancelled") }
+                Button(text("calendarFeed.cancelJob"), role: .destructive) { resolve(decision, action: "cancelled") }
                 if decision.timeZone != nil {
                     Button(text("calendarFeed.movedJob")) { moving = decision }
                 }
             }
             if decision.allowed_actions.contains("resolve_conflict") || decision.allowed_actions.contains("resolve_event_removed") {
-                Button(text("calendarFeed.notSure")) { decisions.resolve(decision, action: "not_sure") }
+                Button(text("calendarFeed.notSure")) { resolve(decision, action: "not_sure") }
             }
             Button(text("calendarFeed.openTask")) { AppRouter.shared.openTaskId = decision.task.id }
         }
         .buttonStyle(.secondary)
-        .disabled(decisions.pendingId != nil)
+        .disabled(pendingId != nil)
+    }
+
+    private func load() async {
+        do {
+            let response = try await api.scheduleDecisions(companyId: companyId)
+            guard !Task.isCancelled else { return }
+            rows = response.attention
+            loadFailed = false
+        } catch is CancellationError {
+            return
+        } catch {
+            loadFailed = rows.isEmpty
+        }
+    }
+
+    private func resolve(_ decision: ScheduleDecision, action: String, date: Date? = nil) {
+        pendingId = decision.id
+        failedId = nil
+        let request = ScheduleDecisionRequest(action: action, new_due_at: date?.ISO8601Format())
+        Task {
+            defer { pendingId = nil }
+            do {
+                _ = try await api.resolveScheduleDecision(companyId: companyId, id: decision.id, decision: request)
+                if action == "not_sure" {
+                    dismissed.insert(decision.id)
+                } else {
+                    rows.removeAll { $0.id == decision.id }
+                }
+                onChanged()
+            } catch {
+                failedId = decision.id
+            }
+        }
     }
 }
 

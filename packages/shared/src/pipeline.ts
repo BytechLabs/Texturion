@@ -145,11 +145,19 @@ export function pipelineInsight(report: PipelineReport): string | null {
   const rate = pipelineWinRate(report);
   const decided = report.won + report.lost;
   if (rate === null || decided < 5) return null;
+  if (report.open > 0) {
+    return `You win ${rate}% of the quotes that get an answer. ${report.open} ${
+      report.open === 1 ? "quote is" : "quotes are"
+    } still waiting on one.`;
+  }
   return `You win ${rate}% of the quotes that get an answer.`;
 }
 
 /** Every catalogue key the insight can name. */
-export type PipelineInsightKey = "inbox.pipelineWinRate";
+export type PipelineInsightKey =
+  | "inbox.pipelineWinRate"
+  | "inbox.pipelineWinRateOneOpen"
+  | "inbox.pipelineWinRateManyOpen";
 
 /** A key and what to substitute into it — resolved by whoever renders it. */
 export interface PipelineInsightMessage {
@@ -171,7 +179,10 @@ export interface PipelineInsightMessage {
  * there is nothing honest to say, and a 100% win rate off two quotes is noise
  * presented as an achievement.
  *
- * How many are still waiting is left to the list of them (D258).
+ * One open quote and many are SEPARATE KEYS. French agrees the noun, the
+ * article and the verb with the count, so "quote is"/"quotes are" cannot be a
+ * substitution — the card beside this one already splits
+ * `pipelineTooEarlyOne`/`Many` for the same reason.
  */
 export function pipelineInsightKeys(
   report: PipelineReport,
@@ -179,5 +190,14 @@ export function pipelineInsightKeys(
   const rate = pipelineWinRate(report);
   const decided = report.won + report.lost;
   if (rate === null || decided < 5) return null;
-  return { key: "inbox.pipelineWinRate", vars: { rate: String(rate) } };
+  if (report.open === 0) {
+    return { key: "inbox.pipelineWinRate", vars: { rate: String(rate) } };
+  }
+  return {
+    key:
+      report.open === 1
+        ? "inbox.pipelineWinRateOneOpen"
+        : "inbox.pipelineWinRateManyOpen",
+    vars: { rate: String(rate), open: String(report.open) },
+  };
 }

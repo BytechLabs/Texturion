@@ -227,7 +227,6 @@ fun BillingSection(
         if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end) {
             CancelCard(scope, company, onRefreshCompany, onOpenHelp, pause, onPauseChanged)
         }
-        company.money_back?.let { MoneyBackCard(scope, it, onRefreshCompany) }
         // Below the way out: it arrives late, and above it would push that button away from a
         // thumb already on its way there.
         //

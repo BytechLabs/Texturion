@@ -32,16 +32,17 @@
  * metric's usefulness, and a number that only ever improves is the fastest way
  * there.
  */
-import { ArrowRight, ChevronDown, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowRight, Clock, TrendingDown, TrendingUp } from "lucide-react";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { formatPhone } from "@/lib/format/phone";
 import Link from "next/link";
 import { useState } from "react";
 
-import { Section } from "@/components/for-you/section";
+import { MeasureCard } from "@/components/for-you/measure-card";
 import { LoadError } from "@/components/ui/load-error";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ProportionRing } from "@/components/ui/proportion-ring";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import { useResponseTime } from '@/lib/api/reports';
@@ -119,16 +120,6 @@ function Row({
   );
 }
 
-/** A figure somebody can act on. The leads themselves are in the list at the top of the page. */
-function InboxLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link href={href} className="flex items-center gap-2 rounded-app-ctrl py-2 text-[13px] font-medium text-app-ink hover:underline">
-      <span className="flex-1">{children}</span>
-      <ArrowRight className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
-    </Link>
-  );
-}
-
 function NoLeadHeadline({ report, t }: { report: ResponseTimeReport; t: Translate }) {
   return (
     <div className="px-4 py-4 text-[13px] text-app-muted-2">
@@ -178,6 +169,34 @@ export function ResponseTimeCard() {
         ) : (
           <div className="px-4 pb-3 pt-4">
             <div className="flex items-baseline gap-2">
+              {/* #540: how many of the leads got answered, as a shape.
+                  "34 of 41" is arithmetic a reader has to do before it means
+                  anything; the ring is read at a glance and remembered.
+                  Absent when there were no leads in the window — an empty ring
+                  beside a dash is a picture of nothing.
+                  *Applying: Gamify & Coin Metrics — a ring somebody wants to
+                  close beats a percentage they have to interpret.* */}
+              {report.data.leads > 0 && (
+                <ProportionRing
+                  value={report.data.answered}
+                  total={report.data.leads}
+                  centre={`${report.data.answered}`}
+                  label={t("inbox.responseRingAria", {
+                    answered: report.data.answered,
+                    leads: report.data.leads,
+                  })}
+                  className="shrink-0 self-center text-app-olive-deep"
+                  size={40}
+                />
+              )}
+              <Clock
+                className="size-4 shrink-0 translate-y-[-1px] text-app-muted-2"
+                strokeWidth={1.75}
+                aria-hidden
+              />
+              {/* The median, large and tabular. Optically nudged rather than
+                  mathematically centred against the icon.
+                  *Applying: Optical Corrections.* */}
               <span className="shrink-0 whitespace-nowrap text-2xl font-semibold tabular-nums tracking-tight text-app-ink">
                 {formatResponseTime(report.data.median_seconds)}
               </span>
@@ -221,27 +240,46 @@ export function ResponseTimeCard() {
 
         )}
 
+        {/* The leak, named, and a way to act on it. */}
+        {report.data.unanswered > 0 && (
+          <Link
+            href="/inbox?awaiting=true"
+            className="flex items-center gap-2 border-t border-app-line-soft px-4 py-2.5 text-[13px] transition-colors duration-150 ease-out hover:bg-app-hover"
+          >
+            <span className="flex-1 text-app-ink">
+              {unansweredLine(report.data.unanswered, t)}
+            </span>
+            <ArrowRight
+              className="size-4 shrink-0 text-app-muted-2"
+              strokeWidth={1.75}
+              aria-hidden
+            />
+          </Link>
+        )}
+
         <div className="border-t border-app-line-soft">
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
-            className="flex w-full items-center justify-between px-4 py-2 text-left text-[12px] font-medium text-app-muted-2 transition-colors duration-150 ease-out hover:bg-app-hover"
+            className="w-full px-4 py-2 text-left text-[12px] font-medium text-app-muted-2 transition-colors duration-150 ease-out hover:bg-app-hover"
           >
             {open
               ? t("inbox.responseHideDetails")
               : t("inbox.responseDetails")}
-            <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} strokeWidth={1.75} aria-hidden />
           </button>
           {open && (
             <div className="border-t border-app-line-soft px-4 py-2">
-              {report.data.unanswered > 0 && (
-                <InboxLink href="/inbox?awaiting=true">{unansweredLine(report.data.unanswered, t)}</InboxLink>
-              )}
               {report.data.missed_callers && report.data.missed_callers.total > 0 && (
-                <InboxLink href="/inbox?awaiting=only">
-                  {t("inbox.responseMissedCallers", { ...report.data.missed_callers })}
-                </InboxLink>
+                <Link
+                  href="/inbox?awaiting=only"
+                  className="flex items-center gap-2 rounded-app-ctrl py-2 text-[13px] font-medium text-app-ink hover:underline"
+                >
+                  <span className="flex-1">
+                    {t("inbox.responseMissedCallers", { ...report.data.missed_callers })}
+                  </span>
+                  <ArrowRight className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
+                </Link>
               )}
               <Row
                 label={t("inbox.responseSlowest")}
@@ -306,9 +344,8 @@ export function ResponseTimeCard() {
   }
 
   return (
-    <Section
-      label={t("inbox.responseTimeTitle")}
-      glance={report.data?.median_seconds == null ? undefined : formatResponseTime(report.data.median_seconds)}
+    <MeasureCard
+      title={t("inbox.responseTimeTitle")}
       action={
         /* Segmented, not a dropdown: three choices are faster to hit than a
            menu, and the current window stays readable at a glance.
@@ -327,6 +364,6 @@ export function ResponseTimeCard() {
       }
     >
       {reportBody}
-    </Section>
+    </MeasureCard>
   );
 }

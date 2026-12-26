@@ -283,22 +283,8 @@ struct DsChip: View {
 
 /// Hairline between card rows.
 struct RowDivider: View {
-    @Environment(\.rowDividerColor) private var color
-
     var body: some View {
-        Rectangle().fill(color).frame(height: 1)
-    }
-}
-
-private struct RowDividerColorKey: EnvironmentKey {
-    static let defaultValue = BrandColor.inset
-}
-
-extension EnvironmentValues {
-    /// For rows on that same grey, where the lines between them need a deeper one.
-    var rowDividerColor: Color {
-        get { self[RowDividerColorKey.self] }
-        set { self[RowDividerColorKey.self] = newValue }
+        Rectangle().fill(BrandColor.inset).frame(height: 1)
     }
 }
 

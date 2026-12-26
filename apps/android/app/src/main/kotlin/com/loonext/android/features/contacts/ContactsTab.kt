@@ -132,7 +132,6 @@ import com.loonext.android.core.data.RecordDeletionRepository
 import com.loonext.android.features.shell.LocalShellPageActive
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.CopyablePhoneNumber
-import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.selectableRow
 import com.loonext.android.ui.common.PickedMark

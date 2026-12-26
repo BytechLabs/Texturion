@@ -64,11 +64,16 @@ enum ThreadStrings {
             "quotes.statusExpired":
                 "Expired",
             "quotes.outstandingTitle":
-                "Quotes with no answer",
+                "Waiting on an answer",
+            "quotes.chase":
+                "Chase",
+            "quotes.chasing":
+                "Chasing",
+            "quotes.chaseNote":
+                "Chase the {amount} quote: {description}",
             "quotes.showAll": "Show all {count}",
             "quotes.remind": "Send a reminder",
             "quotes.reminded": "Reminded",
-            "quotes.opened": "Opened",
             "quotes.change": "Change",
             "quotes.quoteAgain": "Quote again",
             "quotes.replaces": "Sending this withdraws the quote they have now.",
@@ -883,11 +888,16 @@ enum ThreadStrings {
             "quotes.statusExpired":
                 "Expiré",
             "quotes.outstandingTitle":
-                "Devis sans réponse",
+                "En attente d'une réponse",
+            "quotes.chase":
+                "Relancer",
+            "quotes.chasing":
+                "Relance prévue",
+            "quotes.chaseNote":
+                "Relancer le devis de {amount} : {description}",
             "quotes.showAll": "Tout afficher ({count})",
             "quotes.remind": "Envoyer un rappel",
             "quotes.reminded": "Rappel envoyé",
-            "quotes.opened": "Ouvert",
             "quotes.change": "Modifier",
             "quotes.quoteAgain": "Refaire le devis",
             "quotes.replaces": "L'envoi de ce devis retire celui que le client a déjà.",

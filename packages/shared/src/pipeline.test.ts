@@ -80,8 +80,21 @@ describe("#354 pipelineInsight", () => {
     expect(pipelineInsight(report({ won: 0, lost: 0, open: 9 }))).toBeNull();
   });
 
-  it("leaves how many are waiting to the list of them", () => {
-    expect(pipelineInsight(report({ won: 6, lost: 2, open: 3 }))).toBe("You win 75% of the quotes that get an answer.");
+  it("names the outstanding work, which is the actionable half", () => {
+    const line = pipelineInsight(report({ won: 6, lost: 2, open: 3 }));
+    expect(line).toContain("75%");
+    expect(line).toContain("3 quotes are still waiting");
+  });
+
+  it("counts one quote in the singular", () => {
+    expect(pipelineInsight(report({ won: 6, lost: 2, open: 1 }))).toContain(
+      "1 quote is still waiting",
+    );
+  });
+
+  it("drops the outstanding clause when there is none", () => {
+    const line = pipelineInsight(report({ won: 6, lost: 2, open: 0 }));
+    expect(line).toBe("You win 75% of the quotes that get an answer.");
   });
 
   it("renders no em or en dash (Law 6)", () => {
@@ -167,6 +180,16 @@ describe("#228 the insight as a key, and the English it must not drift from", ()
       expect(pipelineInsight(caseReport)).toBeNull();
       expect(pipelineInsightKeys(caseReport)).toBeNull();
     }
+  });
+
+  it("gives one open quote and many DIFFERENT keys", () => {
+    // The whole reason this is three keys and not one. French agrees the noun,
+    // the article and the verb with the count.
+    const one = pipelineInsightKeys({ quoted: 20, won: 8, lost: 7, open: 1, median_days_to_win: null });
+    const many = pipelineInsightKeys({ quoted: 20, won: 8, lost: 7, open: 5, median_days_to_win: null });
+    expect(one?.key).not.toBe(many?.key);
+    expect(sayFr(one!.key, one!.vars)).toContain("devis attend");
+    expect(sayFr(many!.key, many!.vars)).toContain("devis attendent");
   });
 
   it("reads in French with every variable filled", () => {

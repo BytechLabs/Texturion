@@ -46,6 +46,24 @@ object DashboardPanels {
     )
 
     /**
+     * One line saying what the panel is for.
+     *
+     * Somebody deciding whether to keep a panel is deciding about the QUESTION it
+     * answers, and four headings alone do not distinguish "Pipeline" from
+     * "Response time" for anybody who has not read both cards.
+     */
+    fun note(panel: Panel, locale: String? = null): String = AppStrings.translate(
+        locale,
+        when (panel) {
+            Panel.RESPONSE_TIME -> "domain.panelResponseTimeNote"
+            Panel.PIPELINE -> "domain.panelPipelineNote"
+            Panel.SATISFACTION -> "domain.panelSatisfactionNote"
+            Panel.LEAD_SOURCES -> "domain.panelLeadSourcesNote"
+            Panel.RECENT_CALLS -> "domain.panelRecentCallsNote"
+        },
+    )
+
+    /**
      * Clean a stored set into something safe to render from.
      *
      * Unknown ids are DROPPED rather than treated as an error, and that direction

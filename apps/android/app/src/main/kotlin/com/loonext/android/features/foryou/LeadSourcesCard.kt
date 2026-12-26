@@ -1,6 +1,8 @@
 package com.loonext.android.features.foryou
 
+import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.background
+import com.loonext.android.ui.common.PaperCard
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,78 +10,170 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.LeadSourceReport
-import com.loonext.android.ui.common.plainText
+import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.MeasureHeader
 
 /**
- * #301: where this month's new customers came from. How many are unknown is a
- * row in the same list and on the same scale as the sources, never a footnote: a
- * ranking built on a third of the customers can be reordered by the other two
- * thirds. While most are unknown no source is named as the answer, and one line
- * leads to the fix. A hand-port of the website's `lead-sources-card.tsx`.
+ * #301 — where these customers came from, on the home surface.
+ *
+ * Hand-port of `apps/web/src/components/for-you/lead-sources-card.tsx`.
+ *
+ * # The coverage row is the design
+ *
+ * #301's fourth Acceptance line — "reporting distinguishes attributed from
+ * unknown, and never infers silently" — either happens on this panel or does
+ * not. A ranking built on a third of the conversations can be reordered
+ * completely by the other two thirds, and an owner acting on it spends real
+ * money on an artefact.
+ *
+ * So "Don't know" is a ROW, in the same list and on the same bar scale as the
+ * sources rather than a footnote under them. That is the only presentation in
+ * which an owner sees it competing with the channels they are about to spend
+ * on.
+ *
+ * # Absent rather than empty
+ *
+ * A quiet month renders NOTHING — not a zero, not an encouraging placeholder.
+ * A workspace that has named no sources gets one sentence about the cheapest
+ * way to start, because a table whose only row reads "Don't know: 40" is a
+ * scolding rather than a finding.
  */
 @Composable
 fun LeadSourcesCard(
-    report: LeadSourceReport,
-    /** Where a number is given its source. Required, so nobody ships a dead row (#503). */
+    report: LeadSourceReport?,
+    /**
+     * #540: where "put a source on the numbers you advertise" actually
+     * happens. REQUIRED rather than nullable-with-a-default, for the reason
+     * `ForYouTab`'s own callbacks are (#503): a default of null turns "nobody
+     * wired this" into a silently inert card instead of a compile error, and
+     * this card is the one a NEW workspace opens on.
+     */
     onSetUpSources: () -> Unit,
 ) {
-    val rows = visibleRows(report, LocalAppLocale.current)
-    // The server decides when too few are known to say which source leads.
-    val mostlyUnknown = report.note != null
-    PanelSection(
-        t("inbox.leadSourcesTitle"),
-        glance = rows.firstOrNull()?.takeUnless { mostlyUnknown }?.let { plainText(it.first) },
-        action = {
-            if (rows.isNotEmpty()) {
+    // Loading, or a month in which nothing happened. Silence, not a zero.
+    if (report == null || report.total + (report.returning ?: 0) + (report.outreach ?: 0) == 0) return
+
+    // #540: the same heading treatment as the other three measures — see
+    // PipelineCard for why the four have to agree.
+    val locale = LocalAppLocale.current
+    val haptics = rememberHaptics()
+
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+    MeasureHeader(t("inbox.leadSourcesTitle"))
+    PaperCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            report.new_customer?.let { count ->
                 Text(
-                    t("inbox.pipelineWindow"),
-                    style = MaterialTheme.typography.labelSmall,
+                    t(
+                        "inbox.leadSourcesBreakdown",
+                        "new" to count.toString(),
+                        "returning" to (report.returning ?: 0).toString(),
+                        "outreach" to (report.outreach ?: 0).toString(),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        },
-    ) {
-        if (rows.isEmpty()) {
-            // Nothing set up and no customers from the website: one sentence about how to
-            // start says more than a table whose only row is a reproach.
-            Text(
-                t("inbox.leadSourcesNoneSetUp"),
-                modifier = Modifier.padding(16.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            SeeAllRow(t("inbox.leadSourcesSetOneUp"), onSetUpSources)
-            return@PanelSection
+            if (report.total == 0) return@Column
+
+            // #232: unless the website is answering, in which case there IS
+            // something true to show and "you haven't set any sources up"
+            // would be a reproach aimed at somebody whose attribution is
+            // already working.
+            if (report.sources.isEmpty() && report.widget == 0) {
+                // Sources exist as a feature and this workspace has set none
+                // up, so every conversation is unknown.
+                Text(
+                    t("inbox.leadSourcesNoneSetUp"),
+                    modifier = Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // #540: the paragraph tells a new crew what to do and web has
+                // always offered the door to do it. Both phones printed the
+                // instruction and stopped — the state a new workspace opens on,
+                // explaining a task with no way to start it.
+                SecondaryButton(
+                    onClick = {
+                        haptics.tap()
+                        onSetUpSources()
+                    },
+                    compact = true,
+                ) {
+                    Text(t("inbox.leadSourcesSetOneUp"))
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.padding(start = 4.dp).size(IconSize.Small),
+                    )
+                }
+                return@Column
+            }
+
+            leadingSentence(report, locale)?.let { headline ->
+                Text(
+                    headline,
+                    modifier = Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+
+            report.note?.let { note ->
+                Text(
+                    note,
+                    modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+
+            val rows = visibleRows(report, locale)
+            val max = (rows.map { it.second } + report.unknown + 1).max()
+            Spacer(Modifier.height(10.dp))
+            rows.forEach { (name, total) ->
+                SourceRow(name, total, max, muted = false)
+            }
+            if (report.unknown > 0) {
+                SourceRow(t("inbox.leadSourcesUnknown"), report.unknown, max, muted = true)
+            }
+
+            if (report.new_customer == null) {
+                Text(
+                    t(
+                        if (report.total == 1) "inbox.leadSourcesFooterOne"
+                        else "inbox.leadSourcesFooterMany",
+                        "count" to report.total.toString(),
+                    ),
+                    modifier = Modifier.padding(top = 10.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-        val max = (rows.map { it.second } + report.unknown + 1).max()
-        Column(Modifier.padding(16.dp)) {
-            rows.forEach { (name, total) -> SourceRow(name, total, max, muted = false) }
-            if (report.unknown > 0) SourceRow(t("inbox.leadSourcesUnknown"), report.unknown, max, muted = true)
-        }
-        if (mostlyUnknown) SeeAllRow(t("inbox.leadSourcesCover"), onSetUpSources)
+    }
     }
 }
-
-/** Nobody new got in touch this month: nothing to say, so no panel. */
-internal val LeadSourceReport.hasCustomers: Boolean
-    get() = total > 0
 
 @Composable
 private fun SourceRow(name: String, total: Int, max: Int, muted: Boolean) {
@@ -173,21 +267,87 @@ private fun SourceRow(name: String, total: Int, max: Int, muted: Boolean) {
 private const val TOP_N = 4
 
 /**
- * Every channel this window can name, biggest first. The website is one of them
- * (#232), ranked with the rest. Same tie-break as the server's and the website's,
- * so equal counts do not shuffle between a phone and a laptop.
+ * The headline, in words, or null when no honest one exists.
+ *
+ * Silent when the leading source is under a third of the attributed work: at
+ * that point "most of your work came from X" is simply false, and the table
+ * says it better than a wrong sentence would.
  */
-private fun rankedChannels(report: LeadSourceReport, locale: String): List<Pair<String, Int>> {
-    val site = AppStrings.translate(locale, "inbox.leadSourcesWebsite") to report.widget
-    return (report.sources.map { it.name to it.total } + listOf(site).filter { it.second > 0 })
-        .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
+/**
+ * Every channel this window can name, biggest first.
+ *
+ * #232 puts the website in HERE rather than pinning it under the configured
+ * sources. It is a channel like any other — a workspace whose site brings in
+ * most of the work should read that at the top of the list, and a row pinned
+ * last says the opposite by position while its number says otherwise. The
+ * server keeps it disjoint from [LeadSourceReport.sources] precisely so it can
+ * be ranked against them without double-counting anybody.
+ *
+ * Same tie-break as the server's and as the web card's, so equal counts do not
+ * shuffle between a phone and a laptop looking at the same month.
+ */
+private data class RankedChannel(
+    /** The row label. A title, so it takes a capital. */
+    val name: String,
+    /**
+     * The same channel inside the headline sentence. "came from Your website"
+     * is the kind of thing only a rendered picture shows you; a source the
+     * workspace named themselves reads the same either way.
+     */
+    val sentenceName: String,
+    val total: Int,
+)
+
+private fun rankedChannels(
+    report: LeadSourceReport,
+    locale: String,
+): List<RankedChannel> {
+    val channels = report.sources
+        .map { RankedChannel(it.name, it.name, it.total) }
+        .toMutableList()
+    if (report.widget > 0) {
+        channels.add(
+            RankedChannel(
+                name = AppStrings.translate(locale, "inbox.leadSourcesWebsite"),
+                sentenceName = AppStrings.translate(locale, "inbox.leadSourcesWebsiteInline"),
+                total = report.widget,
+            )
+        )
+    }
+    return channels.sortedWith(compareByDescending<RankedChannel> { it.total }.thenBy { it.name })
+}
+
+internal fun leadingSentence(report: LeadSourceReport, locale: String): String? {
+    val top = rankedChannels(report, locale).firstOrNull() ?: return null
+    val attributed = report.total - report.unknown
+    if (attributed <= 0) return null
+    if (top.total.toDouble() / attributed < 0.34) return null
+    return AppStrings.translate(
+        locale,
+        "inbox.leadSourcesLeading",
+        mapOf(
+            "name" to top.sentenceName,
+            "count" to top.total.toString(),
+            "total" to attributed.toString(),
+        ),
+    )
 }
 
 /** The rows to render: the top few, then everything else as one. */
-internal fun visibleRows(report: LeadSourceReport, locale: String): List<Pair<String, Int>> {
+internal fun visibleRows(
+    report: LeadSourceReport,
+    locale: String,
+): List<Pair<String, Int>> {
     val ranked = rankedChannels(report, locale)
+    val rows = ranked.take(TOP_N).map { it.name to it.total }.toMutableList()
     val rest = ranked.drop(TOP_N)
-    if (rest.isEmpty()) return ranked
-    val label = AppStrings.translate(locale, "inbox.leadSourcesMore", mapOf("count" to rest.size.toString()))
-    return ranked.take(TOP_N) + (label to rest.sumOf { it.second })
+    if (rest.isNotEmpty()) {
+        val label = AppStrings.translate(
+            locale,
+            "inbox.leadSourcesMore",
+            mapOf("count" to rest.size.toString()),
+        )
+        rows.add(label to rest.sumOf { it.total })
+    }
+    return rows
 }

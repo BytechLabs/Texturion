@@ -1,15 +1,15 @@
 "use client";
 
 import { useForYou } from "@/lib/api/for-you";
-import { needsYouCount } from "@/lib/for-you/needs-you";
+import { headlineWork } from "@/lib/for-you/headline";
 import { useUnreadConversationCount } from "@/lib/push/use-unread-count";
 
 // The nav numerals (PORTAL-UX §1.1), one hook each so a surface reads only the ones it shows.
 
-/** For you: how many things its list holds (#306), from the server's totals. */
+/** For you: the number its header shows (#306), from the server's totals. */
 export function useForYouNavCount(): number {
   const forYou = useForYou();
-  return forYou.data ? needsYouCount(forYou.data, new Date()) : 0;
+  return forYou.data ? headlineWork(forYou.data) : 0;
 }
 
 /** Inbox: the shared unread-conversation count. */

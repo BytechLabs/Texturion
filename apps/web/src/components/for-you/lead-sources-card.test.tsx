@@ -12,10 +12,13 @@
  * because that is the only presentation in which it visibly competes with
  * them.
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LeadSourcesCard, visibleRows } from "./lead-sources-card";
-import { PanelLines } from "./section";
+import {
+  leadingSentence,
+  LeadSourcesCard,
+  visibleRows,
+} from "./lead-sources-card";
 import { makeTranslate } from "@/i18n/translate";
 
 const { reportRef } = vi.hoisted(() => ({
@@ -27,6 +30,10 @@ vi.mock("@/lib/api/reports", () => ({
 }));
 
 
+/**
+ * #228: both helpers now compose their sentence through the catalogue, so the
+ * test reads it the same way rather than pinning a literal that has moved.
+ */
 const t = makeTranslate("en");
 
 beforeEach(() => {
@@ -58,6 +65,15 @@ function report(over: Record<string, unknown> = {}) {
 }
 
 describe("#301 where your customers come from", () => {
+  it("LC-1: the headline is a sentence, not a chart", () => {
+    // An owner does not act on a bar chart; they act on "most of your work
+    // came from the truck this month".
+    reportRef.current = report();
+    render(<LeadSourcesCard />);
+    expect(screen.getByText(/most of the work you can account for/i).textContent)
+      .toMatch(/Truck, 30 of 40/);
+  });
+
   it("LC-2: the unknowns are a row in the same list, not a footnote", () => {
     // THE ONE THAT MATTERS. Ten unattributed conversations sitting beside a
     // source with ten is the whole point: they are competing, and an owner can
@@ -70,21 +86,15 @@ describe("#301 where your customers come from", () => {
     expect(unknown.closest("ul")).toBe(screen.getByText("Truck").closest("ul"));
   });
 
-  it("LC-3: while most are unknown, no source is named as the answer", () => {
-    reportRef.current = report({ note: "You know where 20% of these customers came from." });
-    const { rerender } = render(<PanelLines><LeadSourcesCard /></PanelLines>);
-    const line = screen.getByRole("button", { name: /^Where your customers come from/ });
-    expect(line.textContent).not.toContain("Truck");
-    fireEvent.click(line);
-    expect(screen.getByRole("link", { name: "Say where each number is advertised" }).getAttribute("href")).toBe(
-      "/settings/numbers#lead-sources",
-    );
-    fireEvent.click(line);
-    reportRef.current = report();
-    rerender(<PanelLines><LeadSourcesCard /></PanelLines>);
-    expect(line.textContent).toContain("Truck");
-    fireEvent.click(line);
-    expect(screen.queryByRole("link")).toBeNull();
+  it("LC-3: a thin ranking prints the server's caveat above everything", () => {
+    // Computed server-side and printed verbatim, so a phone and a laptop
+    // cannot disagree about how much of this to believe.
+    reportRef.current = report({
+      coverage: 0.2,
+      note: "You know where 20% of these customers came from.",
+    });
+    render(<LeadSourcesCard />);
+    expect(screen.getByRole("status").textContent).toMatch(/20%/);
   });
 
   it("LC-4: a quiet month says nothing at all", () => {
@@ -124,6 +134,10 @@ describe("#301 where your customers come from", () => {
       (li) => li.firstElementChild?.textContent,
     );
     expect(names).toEqual(["Your website", "Truck", "Google", "Don't know"]);
+    // And it can carry the headline, because "most of your work came from your
+    // website" is exactly the sentence #232 exists to be able to say.
+    expect(screen.getByText(/most of the work you can account for/i).textContent)
+      .toMatch(/your website, 45 of 85/);
   });
 
   it("LC-9: a website-only workspace is not told to go set sources up", () => {
@@ -149,6 +163,20 @@ describe("#301 where your customers come from", () => {
     const { container } = render(<LeadSourcesCard />);
     expect(screen.queryByText("Your website")).toBeNull();
     expect(container.innerHTML).not.toContain("NaN");
+  });
+
+  it("LC-6: a leader too small to lead gets no sentence", () => {
+    // "Most of your work came from X" at 25% is simply false, and the table
+    // says it better than a wrong sentence would.
+    const spread = {
+      days: 30,
+      sources: [source("A", 10), source("B", 9), source("C", 9), source("D", 8)],
+      unknown: 0,
+      total: 36,
+      coverage: 1,
+      note: null,
+    } as never;
+    expect(leadingSentence(spread, t)).toBeNull();
   });
 
   it("LC-7: a long tail is folded into one row rather than listed", () => {

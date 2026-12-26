@@ -19,11 +19,27 @@ import { OutstandingQuotesSection } from "./outstanding-quotes-section";
 
 let rows: Quote[] = [];
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api/quotes", () => ({
   useOutstandingQuotes: () => ({ data: { data: rows } }),
-  useRemindAboutQuote: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
 }));
+
+vi.mock("@/lib/api/calls", () => ({ useCalls: () => ({ data: undefined }) }));
+
+// The chase button's two dependencies. What it DOES is pinned next door, in
+// outstanding-quotes-chase.test.tsx — these keep the render honest.
+vi.mock("@/lib/api/conversations", () => ({
+  useSnoozeConversation: () => ({
+    mutate: vi.fn(),
+    isPending: false,
+    variables: undefined,
+  }),
+}));
+
+vi.mock("@/lib/company/provider", () => ({
+  useActiveCompany: () => ({ role: "owner" }),
+  useCompanyId: () => "company-1",
+}));
+
 
 const quote = (over: Partial<Quote>): Quote =>
   ({
@@ -65,21 +81,20 @@ describe("#287 outstanding quotes", () => {
     );
   });
 
-  it("carries the amount and can be pressed", () => {
-    // A row that names a price and cannot be acted on is a notification.
-    rows = [quote({ conversation_id: "conv-42", amount_cents: 12_500, allowed_actions: ["remind"] })];
+  it("carries the amount and links into the thread it was quoted in", () => {
+    // A row that names a price and cannot be acted on is a notification. The
+    // whole value is being one tap from the conversation.
+    rows = [quote({ conversation_id: "conv-42", amount_cents: 12_500 })];
     const html = render();
-    expect(html).toContain('aria-haspopup="menu"');
+    expect(html).toContain("/inbox/conv-42");
     expect(html).toContain("125");
   });
 
-  it("says whether they have opened it, not when it expires", () => {
-    // That decides whether to chase. The deadline is the reason the row will
-    // vanish on its own, which is not a thing anybody acts on.
-    rows = [quote({ expires_at: "2099-01-01T00:00:00Z" }), quote({ id: "q2", effective_status: "viewed" })];
-    const html = render();
-    expect(html).toContain("Not opened yet");
-    expect(html).toContain("Opened");
-    expect(html).not.toContain("2099");
+  it("shows when it went out, not when it expires", () => {
+    // "Sent 9 days ago" is the fact that decides whether to chase. The
+    // deadline is the reason the row will vanish on its own, which is not a
+    // thing anybody acts on.
+    rows = [quote({ sent_at: "2026-08-07T09:00:00Z", expires_at: "2099-01-01T00:00:00Z" })];
+    expect(render()).not.toContain("2099");
   });
 });

@@ -229,7 +229,6 @@
   --color-app-ink-soft: var(--app-ink-soft);
   --color-app-olive: var(--app-olive-accent);
   --color-app-olive-deep: var(--app-olive-deep);
-  --color-app-lime: var(--app-lime);
   /* #26: the paired ON-PETROL text color (text-app-olive-foreground). Flips
      with the theme so text on a petrol fill holds AA in BOTH modes — never
      hardcode text-white on a petrol surface. */

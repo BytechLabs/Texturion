@@ -25,7 +25,7 @@ function panel(name: string, height: number): React.ReactNode {
 
 function cells(): BentoCell[] {
   return [
-    { id: "unassigned", size: "third", node: panel("waiting", 100) },
+    { id: "waiting", size: "third", node: panel("waiting", 100) },
     { id: "tasks", size: "third", node: panel("tasks", 200) },
     { id: "recent_calls", size: "third", node: panel("recent_calls", 50) },
     { id: "pipeline", size: "third", node: panel("pipeline", 0) },
@@ -35,7 +35,7 @@ function cells(): BentoCell[] {
 /** The frame (outer div) that carries one panel. */
 function frameOf(root: HTMLElement, name: string): HTMLElement {
   const node = root.querySelector<HTMLElement>(`[data-panel="${name}"]`);
-  return node!.parentElement!;
+  return node!.parentElement!.parentElement!;
 }
 
 beforeEach(() => {
@@ -43,7 +43,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function measurePanel(
     this: HTMLElement,
   ) {
-    const node = this.firstElementChild as HTMLDivElement | null | undefined;
+    const node = this.firstElementChild?.firstElementChild as HTMLDivElement | null | undefined;
     const name = node?.dataset.panel;
     let width = 0;
     let height = 0;

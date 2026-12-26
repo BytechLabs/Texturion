@@ -128,6 +128,7 @@ import com.loonext.android.features.contacts.ContactDetailScreen
 import com.loonext.android.features.contacts.ContactMutations
 import com.loonext.android.features.contacts.ContactsSnapshot
 import com.loonext.android.features.contacts.ContactsTab
+import com.loonext.android.features.foryou.ForYouList
 import com.loonext.android.features.inbox.GettingStartedCard
 import com.loonext.android.features.inbox.InboxAuditBody
 import com.loonext.android.features.inbox.StartedAudience

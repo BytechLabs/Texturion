@@ -7,17 +7,25 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { rateBefore, showsRate } from "./pipeline-card";
+import { rateDelta, showsRate } from "./pipeline-card";
 
-describe(rateBefore, () => {
-  it("says what it was, when that is something else", () => {
-    expect(rateBefore(75, 60)).toBe(60);
+describe("#354 rateDelta", () => {
+  it("reports the move in points", () => {
+    expect(rateDelta(75, 60)).toBe(15);
+    expect(rateDelta(60, 75)).toBe(-15);
   });
 
-  it("says nothing when it is the same, or a side is missing", () => {
-    expect(rateBefore(75, 75)).toBeNull();
-    expect(rateBefore(75, null)).toBeNull();
-    expect(rateBefore(null, 60)).toBeNull();
+  it("says nothing rather than zero when a side is missing", () => {
+    // "Unchanged" and "we do not know yet" are different facts, and only one of
+    // them is reassuring. A workspace with no previous period must not be shown
+    // a flat arrow implying it has held steady.
+    expect(rateDelta(75, null)).toBeNull();
+    expect(rateDelta(null, 60)).toBeNull();
+    expect(rateDelta(null, null)).toBeNull();
+  });
+
+  it("distinguishes a genuine no-change from an unknown", () => {
+    expect(rateDelta(75, 75)).toBe(0);
   });
 });
 

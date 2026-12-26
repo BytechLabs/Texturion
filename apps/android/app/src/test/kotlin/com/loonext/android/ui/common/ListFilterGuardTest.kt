@@ -25,7 +25,7 @@ class ListFilterGuardTest {
             ),
         ),
         roster = listOf(
-            GuardException("features/foryou/ForYouPage.kt", icon, 2, "The page's options, or arranging it where that is the only one: a menu, not a filter."),
+            GuardException("features/foryou/ForYouTab.kt", icon, 1, "The For you edit-layout button: it arranges cards, it filters nothing."),
         ),
     )
 

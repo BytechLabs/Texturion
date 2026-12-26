@@ -9,7 +9,7 @@ import { inboxEn } from "@/i18n/sections/inbox";
  * #540 — the four measures share ONE heading, on every client.
  *
  * The founder's word for this screen was "amateur", and this was a concrete
- * piece of why: two of the four cards used the shared heading and two inlined a
+ * piece of why: two of the four cards used `MeasureHeader` and two inlined a
  * copy of its styling. Same intent, separately maintained, on one screen — so
  * the two species only had to drift by a couple of pixels for the list to look
  * wrong in a way nobody can point at. `Measures.kt`'s own comment records that
@@ -37,8 +37,8 @@ const WEB = "apps/web/src/components/for-you";
  * heading was "one CSS class" — which was true and was the problem. Web had
  * four hand-copied copies of the same twelve-class `<h2>` and the same bordered
  * frame, so the drift the phones are guarded against was simply unguarded on
- * the client the founder actually looks at. Web's is `Section`, which every
- * panel on the page uses, and it is checked here.
+ * the client the founder actually looks at. Web now has `MeasureCard`, the same
+ * consolidation `MeasureHeader` is on the phones, and it is checked here.
  */
 const CARDS: Record<string, string> = {
   "web/ResponseTimeCard": `${WEB}/response-time-card.tsx`,
@@ -70,11 +70,14 @@ describe("#540 every measure card uses the shared heading", () => {
   });
 
   it("reaches for the shared shell rather than restating its styling", () => {
-    // `PanelSection` on the phones, `Section` on web. Both own the frame and the
-    // line the panel is until somebody opens it.
+    // `MeasureHeader` on the phones, `MeasureCard` on web — the same decision
+    // in each platform's idiom. Web's shell owns the frame as well as the
+    // heading, because the frame is where its own drift showed up: the card
+    // body was height-auto inside a stretched grid item, so two cards in one
+    // row ended at different heights.
     const missing = Object.entries(CARDS)
       .filter(([name, path]) => {
-        const shell = name.startsWith("web/") ? "<Section" : "PanelSection(";
+        const shell = name.startsWith("web/") ? "MeasureCard" : "MeasureHeader";
         return !source(path).includes(shell);
       })
       .map(([name]) => name);
@@ -91,8 +94,9 @@ describe("#540 every measure card uses the shared heading", () => {
     // second definition even if it also happens to call the component.
     //
     // Web's is the frame's border/paper pair. The
-    // frame is included deliberately: a card that calls `Section` and then
-    // draws its own bordered box inside it has two frames.
+    // frame is included deliberately: a card that calls `MeasureCard` and then
+    // draws its own bordered box inside it is back to a height-auto frame in a
+    // stretched cell, which is the exact defect the shell exists to remove.
     const restated = Object.entries(CARDS)
       .filter(([, path]) =>
         /SectionHeadingStyle\.|rounded-app-card border border-app-line/.test(

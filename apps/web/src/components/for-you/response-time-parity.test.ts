@@ -185,7 +185,6 @@ describe("#239 response-time copy is the same on every client", () => {
     // The gap this closes: web linked the row and both phones rendered the same
     // sentence inert, so the laptop offered a way to act on the leak and the
     // phone in the van did not.
-    // It is among the details now (D258): the leads themselves head the page.
     // The callback must be INVOKED as the row's action, not merely mentioned.
     // A bare /onOpenUnanswered/ was the first version of this and it could not
     // fail: the identifier also appears on the public parameter, on the forward
@@ -194,7 +193,7 @@ describe("#239 response-time copy is the same on every client", () => {
     // behind and the guard green.
     const DESTINATION: Record<string, RegExp> = {
       web: /href="\/inbox\?awaiting=true"/,
-      android: /InboxRow\(buildUnansweredLine\([^)]+\), onOpenUnanswered\)/,
+      android: /clickable\(onClick = onOpenUnanswered\)/,
       ios: /Button\(action: onOpenUnanswered\)/,
     };
     for (const [platform, path] of Object.entries(SOURCES)) {
@@ -260,21 +259,59 @@ describe("#239 response-time copy is the same on every client", () => {
     ).not.toMatch(/onOpenUnanswered:[^\n]*(=|\?)/);
   });
 
-  it("#508: the page can't be built without the way to the unanswered ones", () => {
-    const features = "apps/android/app/src/main/kotlin/com/loonext/android/features/foryou";
-    const pages = {
-      android: `${features}/ForYouPage.kt`,
-      ios: "apps/ios/Loonext/Features/ForYou/ForYouPage.swift",
+  it("#508: every iOS construction site passes it, previews included", () => {
+    // Swift only compiles in CI's Gate/iOS job, so a required parameter added
+    // without updating a `#Preview` block is invisible here and turns main red
+    // several minutes later. It did, on the first push of this change: three
+    // previews build `ForYouList` and none of them passed the new callback.
+    //
+    // Each call is read to its balanced closing paren rather than counted —
+    // a bare count also matches the declaration and the ResponseTimeCard call
+    // below it, which is how a broken guard passes.
+    const source = readFileSync(SOURCES.ios, "utf8");
+    const forYouTab = readFileSync(
+      join(REPO_ROOT, "apps/ios/Loonext/Features/ForYou/ForYouTab.swift"),
+      "utf8",
+    );
+
+    /** The argument text of each `ForYouList(…)` call in the file. */
+    const callsToForYouList = (text: string): string[] => {
+      const calls: string[] = [];
+      const marker = "ForYouList(";
+      let from = text.indexOf(marker);
+      while (from !== -1) {
+        let depth = 0;
+        let i = from + marker.length - 1;
+        for (; i < text.length; i += 1) {
+          if (text[i] === "(") depth += 1;
+          else if (text[i] === ")") {
+            depth -= 1;
+            if (depth === 0) break;
+          }
+        }
+        calls.push(text.slice(from, i + 1));
+        from = text.indexOf(marker, i);
+      }
+      return calls;
     };
-    const declared = {
-      android: /^ {4}val openUnanswered: \(\) -> Unit,$/m,
-      ios: /^ {4}let openUnanswered: @MainActor \(\) -> Void$/m,
-    };
-    for (const platform of ["android", "ios"] as const) {
-      const page = readFileSync(join(REPO_ROOT, pages[platform]), "utf8");
-      expect(page, platform).toMatch(declared[platform]);
-      expect(page, platform).toMatch(/ResponseTimeCard\([^]{0,300}?actions\.openUnanswered/);
-    }
+
+    const calls = callsToForYouList(forYouTab);
+    // The real call site plus its previews — if this ever reads 0 the guard has
+    // stopped guarding and the assertion below would pass vacuously.
+    expect(calls.length).toBeGreaterThan(1);
+    const missing = calls
+      .map((call, index) => ({ call, index }))
+      .filter(({ call }) => !call.includes("onOpenUnanswered:"))
+      .map(({ index }) => `ForYouList call #${index + 1}`);
+    expect(
+      missing,
+      `These construct ForYouList without the required onOpenUnanswered: ` +
+        `${missing.join(", ")}. A #Preview that omits it fails only in CI's ` +
+        `Gate/iOS job, several minutes after the push.`,
+    ).toEqual([]);
+    // And the card still declares it, so the check above is measuring a real
+    // requirement rather than a parameter that quietly went away.
+    expect(source).toMatch(/let onOpenUnanswered:/);
   });
 
   it("asks the shared arc helper on every platform, so the wrong direction is reportable", () => {

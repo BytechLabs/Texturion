@@ -54,6 +54,9 @@ internal fun ScheduleDecisionsCard(
     var pendingId by remember { mutableStateOf<String?>(null) }
     var failedId by remember { mutableStateOf<String?>(null) }
     var moving by remember { mutableStateOf<ScheduleDecision?>(null) }
+    var dismissed by remember { mutableStateOf(emptySet<String>()) }
+    val visible = rows.filterNot { it.id in dismissed }
+    if (visible.isEmpty()) return
 
     fun resolve(row: ScheduleDecision, request: ScheduleDecisionRequest) {
         pendingId = row.id
@@ -61,6 +64,7 @@ internal fun ScheduleDecisionsCard(
         scope.launch {
             try {
                 onResolve(row.id, request)
+                if (request.action == "not_sure") dismissed = dismissed + row.id
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -71,10 +75,10 @@ internal fun ScheduleDecisionsCard(
         }
     }
 
-    PanelSection(t("calendarFeed.attentionTitle"), figure = rows.size.toString()) {
-        rows.forEachIndexed { index, row ->
+    QueueSection(t("calendarFeed.attentionTitle"), count = visible.size) {
+        visible.forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider()
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(row.task.title, style = MaterialTheme.typography.titleSmall)
                 Text(t(scheduleReason(row)), style = MaterialTheme.typography.bodyMedium)
                 if (row.state == "conflict") {

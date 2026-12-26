@@ -52,6 +52,7 @@ const THREAD_OTHER_MEANINGS: Record<string, string> = {};
 const LINE_EXCEPTIONS: Record<string, string> = {
   "shell.phoneLine": "#877 groups Messages and Calls by phone line",
   "shell.phoneLineNamed": "#877 names the selected phone line in the rail",
+  "shell.allPhoneLines": "#877 filters Lou activity locally",
 };
 
 describe("English says conversation, not thread", () => {

@@ -18,11 +18,11 @@
  */
 import {
   DASHBOARD_PANEL_IDS,
+  LAYOUT_PANEL_IDS,
   LOCALES,
   normaliseDashboardLayout,
   normaliseHiddenPanels,
   PANEL_SIZES,
-  STORED_PANEL_IDS,
 } from "@loonext/shared";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -95,11 +95,11 @@ const dashboardLayoutSchema = z.object({
       panels: z
         .array(
           z.object({
-            id: z.enum([...STORED_PANEL_IDS, ...RETIRED_LAYOUT_PANEL_IDS]),
+            id: z.enum([...LAYOUT_PANEL_IDS, ...RETIRED_LAYOUT_PANEL_IDS]),
             size: z.enum(PANEL_SIZES),
           }),
         )
-        .max(STORED_PANEL_IDS.length + RETIRED_LAYOUT_PANEL_IDS.length),
+        .max(LAYOUT_PANEL_IDS.length + RETIRED_LAYOUT_PANEL_IDS.length),
     })
     .nullable(),
 });
@@ -287,7 +287,7 @@ meRoutes.put(
   requireCapability("workspace.access"),
   async (c) => {
     const body = await parseJsonBody(c, dashboardLayoutSchema);
-    const layout = normaliseDashboardLayout(body.layout, STORED_PANEL_IDS);
+    const layout = normaliseDashboardLayout(body.layout);
     const db = getDb(getEnv(c.env));
     const { data, error } = await db.rpc("api_set_dashboard_layout", {
       p_company_id: c.get("companyId"),
@@ -300,7 +300,7 @@ meRoutes.put(
       }
       throw new Error(`dashboard layout save failed: ${error.message}`);
     }
-    return c.json({ layout: normaliseDashboardLayout(data, STORED_PANEL_IDS) });
+    return c.json({ layout: normaliseDashboardLayout(data) });
   },
 );
 
@@ -446,7 +446,7 @@ meRoutes.get("/me", async (c) => {
     // for. Clients then need no defensive handling of their own.
     dashboard_hidden: normaliseHiddenPanels(row.dashboard_hidden ?? []),
     // #736: null is the default layout, which the client builds from the queue.
-    dashboard_layout: normaliseDashboardLayout(row.dashboard_layout, STORED_PANEL_IDS),
+    dashboard_layout: normaliseDashboardLayout(row.dashboard_layout),
   }));
 
   const body: Record<string, unknown> = {
