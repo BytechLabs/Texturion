@@ -62,6 +62,11 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+/** The button in the window has the same words as the row that opens it. */
+function startExport() {
+  fireEvent.click(screen.getByRole("button", { name: say(EXPORT_USAGE_ACTION) }));
+}
+
 describe("#304 exporting a period's usage", () => {
   it("EU-1: is absent for somebody who does not handle billing", () => {
     // Absent, not disabled. A greyed control advertises a capability somebody
@@ -126,7 +131,7 @@ describe("#304 exporting a period's usage", () => {
     render(<ExportUsage />);
     fireEvent.click(screen.getByText(say(EXPORT_USAGE_ACTION)));
     const note = screen.getByText(say(EXPORT_USAGE_NOTE));
-    expect(note.textContent).toMatch(/not a copy of your Stripe invoice/);
+    expect(note.textContent).toMatch(/is not an invoice/);
     expect(note.textContent).toMatch(/no prices/);
   });
 
@@ -139,7 +144,7 @@ describe("#304 exporting a period's usage", () => {
     fireEvent.change(screen.getByLabelText("To"), {
       target: { value: "2026-06-30" },
     });
-    fireEvent.click(screen.getByText("Start it"));
+    startExport();
 
     await waitFor(() => expect(requestExport).toHaveBeenCalledOnce());
     const sent = requestExport.mock.calls[0][0] as { from: string; to: string };
@@ -152,10 +157,12 @@ describe("#304 exporting a period's usage", () => {
     // page the file will never appear on.
     render(<ExportUsage />);
     fireEvent.click(screen.getByText(say(EXPORT_USAGE_ACTION)));
-    fireEvent.click(screen.getByText("Start it"));
+    startExport();
 
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
     expect(toastSuccess.mock.calls[0][0]).toContain("download your export here");
+    // "Here" is still on screen: the downloads are listed in the same dialog.
+    expect(screen.getByRole("dialog")).toBeInstanceOf(Element);
   });
 
   it("lets a bookkeeper collect their ready export beside the request form", () => {
@@ -180,10 +187,10 @@ describe("#304 exporting a period's usage", () => {
     };
     readExports.mockReturnValue({ data: { data: [row, previousApiRow] } });
     render(<ExportUsage />);
+    fireEvent.click(screen.getByText(say(EXPORT_USAGE_ACTION)));
     expect(readExports).toHaveBeenCalledWith("usage_summary");
     expect(screen.getByRole("link", { name: "usage.csv" }).getAttribute("download")).toBe("usage.csv");
     expect(screen.queryByRole("link", { name: "messages.jsonl" })).toBeNull();
-    fireEvent.click(screen.getByText(say(EXPORT_USAGE_ACTION)));
     expect(screen.getByRole("link", { name: "usage.csv" }).getAttribute("href")).toBe(row.files[0].url);
   });
 
@@ -193,7 +200,7 @@ describe("#304 exporting a period's usage", () => {
     );
     render(<ExportUsage />);
     fireEvent.click(screen.getByText(say(EXPORT_USAGE_ACTION)));
-    fireEvent.click(screen.getByText("Start it"));
+    startExport();
 
     await waitFor(() => expect(toastError).toHaveBeenCalledOnce());
     expect(toastError.mock.calls[0][0]).toContain("before its start");

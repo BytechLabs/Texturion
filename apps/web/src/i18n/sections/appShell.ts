@@ -191,34 +191,19 @@ export const appShellEn = {
   // ── Settings › Billing ────────────────────────────────────────────────────
   billingTitle: "Billing",
   billingLoading: "Loading billing",
-  billingManagePortal: "Change card or see invoices",
   billingOpening: "Opening…",
   billingPortalFailed: "Couldn't open the billing portal. Try again.",
   /*
    * The figures come from PLAN_PRICING (settings/billing/plan-facts.ts). Two
    * keys because the catalogue has no plural rules (see catalog.ts).
    */
-  planTermsOne:
-    "Texts and calls for {seats} team members and 1 phone number. Extra " +
-    "texts and calls are billed, up to the limit you set.",
-  planTermsMany:
-    "Texts and calls for {seats} team members and {numbers} phone numbers. " +
-    "Extra texts and calls are billed, up to the limit you set.",
+  planTermsOne: "Texts and calls for {seats} team members and 1 phone number. Extra texts and calls are billed, up to your spending cap.",
+  planTermsMany: "Texts and calls for {seats} team members and {numbers} phone numbers. Extra texts and calls are billed, up to your spending cap.",
   billingBadgePaused: "Paused",
-  billingPastDue:
-    "Your last payment didn't go through. Update your payment method to keep " +
-    "sending messages.",
-  billingUnpaid: "Sending is paused until your payment method is updated.",
-  billingUpdatePayment: "Update payment method",
-  billingCancelScheduled: "Your plan is set to cancel",
-  billingCancelOnDate: " on {date}",
-  billingCancelAtPeriodEnd: " at the end of this period",
-  billingCancelTail:
-    ". Texting stops then, if it has not stopped already. Your number is held for {days} days after the plan ends. You can undo this from the payment portal.",
-  billingScheduledRelease: "We hold your number until {date}.",
+  billingPlanEnds: "Your plan ends {date}. We hold your number until {release}.",
+  billingPlanEndsUndated:
+    "Your plan ends with this billing period. We hold your number for {days} days after the plan ends.",
   billingKeepPlan: "Keep my plan",
-  billingSubscription: "Subscription",
-  billingCanceled: "Your subscription is canceled.",
   billingPlan: "Plan",
   billingStarterStarts: "Starter starts {date}.",
   billingKeepPro: "Keep Pro",
@@ -484,66 +469,10 @@ export const appShellEn = {
 
   // ── Settings › Usage ──────────────────────────────────────────────────────
   usageTitle: "Usage",
-  usageDescription: "Where this period stands under fair use.",
   usageLoading: "Loading usage",
-  usageNoPlanTitle: "Fair use starts with your subscription",
-  usageNoPlanDescription:
-    "Once your plan is live, this is where fair use and your spending cap " +
-    "live.",
+  usageNoPlanTitle: "No usage yet",
+  usageNoPlanDescription: "Finish setup to pick a plan and get your number.",
   usageSeeBilling: "See billing",
-  usageQuietHeadline: "Well within fair use this month.",
-  usageQuietBody:
-    "Almost every crew stays well inside fair use. If usage ever paces past " +
-    "what your plan covers, we reach out early, right here.",
-  usageFairUseLink: "How fair use works",
-  usageSubjectMessages: "messages",
-  usageSubjectCallingMinutes: "calling minutes",
-  usageSubjectJoiner: " and ",
-  usagePacingHeadline:
-    "An early heads up: {subjects} are pacing past what your plan covers.",
-  usageUsedBefore: "You've used",
-  usageUsedOfYour: "of your",
-  usageIncludedMessages: "included messages.",
-  usageIncludedMinutes: "included calling minutes.",
-  usageProjectionBefore: "At this pace, that's about",
-  usageProjectionAfter: "in extra charges by the end of the period.",
-  usageProjectionUnpriced:
-    "At this pace, this period runs past what your plan includes.",
-  usageCapProtects: "Nothing can bill past the spending cap below. It's yours to set.",
-  usageCapReachedHeadline: "Your spending cap is doing its job.",
-  usageCapNearHeadline: "You're getting close to your spending cap.",
-  usageMeterMessages: "Messages are",
-  usageMeterCalling: "Calling minutes are",
-  usageMeterAt: "at",
-  usageMeterOfThe: "of the",
-  usageMeterYouAllowed: "you allowed",
-  usagePauseSendingReached:
-    "Sending is paused until you raise the cap or the period rolls over. " +
-    "Incoming texts still arrive, free.",
-  usagePauseSendingAhead:
-    "At the cap, sending pauses instead of billing further. Incoming texts " +
-    "still arrive, free.",
-  usagePauseCallingReached:
-    "Calling is paused until you raise the cap or the period rolls over. " +
-    "Missed callers still get your text-back.",
-  usagePauseCallingAhead:
-    "At the cap, calling pauses instead of billing further. Missed callers " +
-    "still get your text-back.",
-  usageCapAdjustable:
-    "Nothing bills past the cap. You can raise or lower it below at any time.",
-  usageDeliveryTitle: "Are your texts arriving?",
-  usageDeliveryDescription:
-    "Carrier-reported delivery this period. A carrier confirming it took the " +
-    "message is not the same as someone reading it, so this is the most we " +
-    "can honestly tell you.",
-  usageDeliveryConfirmed: "{count} confirmed delivered",
-  usageDeliveryFailed: "{count} didn't get through",
-  usageDeliveryPending: "{count} still on their way",
-  usageDeliveryFailureHint:
-    "A text that doesn't get through is usually a disconnected number or a " +
-    "handset that has been off for days. Open the conversation and the " +
-    "message itself says what the carrier reported.",
-  usageDeliveryNoBounces: "Nothing has bounced this period.",
   /* The per-country line: "412 of 439" when a country has too few texts for a
      percentage to mean anything. The word between the two numbers is the only
      part of it that is language, and it is the part that would have stayed
@@ -553,48 +482,15 @@ export const appShellEn = {
   usageCountryCa: "Canada",
   usageCountryElsewhere: "Elsewhere",
   usageSpendingCapTitle: "Spending cap",
-  usageSpendingCapDescription:
-    "A spending cap you control. If a month ever runs that hot, sending and " +
-    "calling pause at the cap instead of billing past what you allowed.",
-  usageExportTitle: "Export usage",
-  usageExportDescription:
-    "Take a period's texts, calls and storage away as a file.",
   usageShowNumbers: "Show the numbers",
-  usageHideNumbers: "Hide the numbers",
   usageThisPeriod: "This period",
   /* The billing period, under the card's title: "Jul 1 to Jul 31". The dates
      are already locale-formatted by Intl; the word joining them was not. */
   usagePeriodRange: "{start} to {end}",
-  usageMessagesLabel: "Messages:",
-  usageSentOf: "sent of",
-  usageIncludedSuffix: "included.",
-  usagePastIncluded: "past included so far,",
-  usageAtOverageRate: "at the overage rate.",
-  usageSendingPausesAt: "Sending pauses at",
-  usageMessagesWord: "messages",
-  usageCapIsMaximum: ", the maximum, which is 10 times your included messages.",
-  usageCapIsYours: ", the cap you set.",
-  usageMessagesReceived: "messages received, always free.",
-  usageCallingLabel: "Calling:",
-  usageOf: "of",
-  usageIncludedMinutesUsed: "included minutes used, both directions.",
-  usageExtraMinutes: "extra minutes so far at 1¢ each.",
-  usageExtraMinutesRate: "Extra minutes are 1¢ each.",
-  usageCallingPausesAt: "Calling pauses at",
-  usageMinutesSameCap: "minutes, the same cap.",
   usageLouTitle: "Lou this month",
-  usageLouDescription:
-    "What Lou has drafted, filled in, and written down. Each resets on the " +
-    "1st.",
-  usageLastSixMonths: "Last 6 months",
-  usageLastSixMonthsDescription: "Outgoing messages by calendar month.",
+  usageByMonth: "Messages by month",
   usageHistoryAria: "Messages sent by month: {months}.",
   usageCountingTitle: "How messages are counted",
-  usageCountingBody:
-    "Texts are counted in segments. A plain text fits 160 characters per " +
-    "segment; texts with emoji fit 70; longer texts use more than one. A " +
-    "picture message counts as 3. Incoming texts are always free and don't " +
-    "count.",
 
   // ── Settings › Workspace ──────────────────────────────────────────────────
   workspaceTitle: "Workspace",
@@ -799,35 +695,16 @@ export const appShellFr: Translated<typeof appShellEn> = {
   // ── Paramètres › Facturation ──────────────────────────────────────────────
   billingTitle: "Facturation",
   billingLoading: "Chargement de la facturation",
-  billingManagePortal: "Changer de carte ou voir les factures",
   billingOpening: "Ouverture…",
   billingPortalFailed:
     "Impossible d'ouvrir le portail de facturation. Réessayez.",
-  planTermsOne:
-    "Textos et appels pour {seats} membres de l'équipe et 1 numéro de " +
-    "téléphone. Les textos et appels supplémentaires sont facturés, jusqu'à " +
-    "la limite que vous fixez.",
-  planTermsMany:
-    "Textos et appels pour {seats} membres de l'équipe et {numbers} numéros " +
-    "de téléphone. Les textos et appels supplémentaires sont facturés, " +
-    "jusqu'à la limite que vous fixez.",
+  planTermsOne: "Textos et appels pour {seats} membres de l'équipe et 1 numéro de téléphone. Les textos et appels supplémentaires sont facturés, jusqu'à votre plafond de dépenses.",
+  planTermsMany: "Textos et appels pour {seats} membres de l'équipe et {numbers} numéros de téléphone. Les textos et appels supplémentaires sont facturés, jusqu'à votre plafond de dépenses.",
   billingBadgePaused: "En pause",
-  billingPastDue:
-    "Votre dernier paiement n'est pas passé. Mettez à jour votre moyen de " +
-    "paiement pour continuer à envoyer des messages.",
-  billingUnpaid:
-    "Les envois sont suspendus jusqu'à la mise à jour de votre moyen de " +
-    "paiement.",
-  billingUpdatePayment: "Mettre à jour le moyen de paiement",
-  billingCancelScheduled: "Votre forfait doit être annulé",
-  billingCancelOnDate: " le {date}",
-  billingCancelAtPeriodEnd: " à la fin de cette période",
-  billingCancelTail:
-    ". Les envois cessent alors, s'ils n'ont pas déjà cessé. Votre numéro est conservé {days} jours après la fin du forfait. Vous pouvez annuler cela depuis le portail de paiement.",
-  billingScheduledRelease: "Nous conservons votre numéro jusqu’au {date}.",
+  billingPlanEnds: "Votre forfait se termine le {date}. Nous gardons votre numéro jusqu'au {release}.",
+  billingPlanEndsUndated:
+    "Votre forfait se termine avec cette période de facturation. Nous gardons votre numéro {days} jours après la fin du forfait.",
   billingKeepPlan: "Garder mon forfait",
-  billingSubscription: "Abonnement",
-  billingCanceled: "Votre abonnement est annulé.",
   billingPlan: "Forfait",
   billingStarterStarts: "Le forfait Starter commence le {date}.",
   billingKeepPro: "Garder Pro",
@@ -1097,122 +974,22 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Utilisation ──────────────────────────────────────────────
   usageTitle: "Utilisation",
-  usageDescription:
-    "Où en est cette période au regard de l'utilisation raisonnable.",
   usageLoading: "Chargement de l'utilisation",
-  usageNoPlanTitle: "L'utilisation raisonnable commence avec votre abonnement",
-  usageNoPlanDescription:
-    "Une fois votre forfait actif, c'est ici que se trouvent l'utilisation " +
-    "raisonnable et votre plafond de dépenses.",
+  usageNoPlanTitle: "Aucune utilisation pour l'instant",
+  usageNoPlanDescription: "Terminez la configuration pour choisir un forfait et obtenir votre numéro.",
   usageSeeBilling: "Voir la facturation",
-  usageQuietHeadline: "Bien à l'intérieur de l'utilisation raisonnable ce mois-ci.",
-  usageQuietBody:
-    "Presque toutes les équipes restent bien à l'intérieur de l'utilisation " +
-    "raisonnable. Si l'utilisation dépasse un jour ce que couvre votre " +
-    "forfait, nous vous prévenons tôt, ici même.",
-  usageFairUseLink: "Comment fonctionne l'utilisation raisonnable",
-  usageSubjectMessages: "les messages",
-  usageSubjectCallingMinutes: "les minutes d'appel",
-  usageSubjectJoiner: " et ",
-  usagePacingHeadline:
-    "Un avertissement précoce : {subjects} dépassent le rythme de ce que " +
-    "couvre votre forfait.",
-  usageUsedBefore: "Vous avez utilisé",
-  usageUsedOfYour: "de vos",
-  usageIncludedMessages: "messages inclus.",
-  usageIncludedMinutes: "minutes d'appel incluses.",
-  usageProjectionBefore: "À ce rythme, cela représente environ",
-  usageProjectionAfter: "de frais supplémentaires d'ici la fin de la période.",
-  usageProjectionUnpriced:
-    "À ce rythme, cette période dépasse ce que votre forfait inclut.",
-  usageCapProtects:
-    "Rien ne peut être facturé au-delà du plafond de dépenses ci-dessous. " +
-    "Il est à vous de le fixer.",
-  usageCapReachedHeadline: "Votre plafond de dépenses fait son travail.",
-  usageCapNearHeadline: "Vous approchez de votre plafond de dépenses.",
-  usageMeterMessages: "Les messages sont",
-  usageMeterCalling: "Les minutes d'appel sont",
-  usageMeterAt: "à",
-  usageMeterOfThe: "des",
-  usageMeterYouAllowed: "que vous avez autorisés",
-  usagePauseSendingReached:
-    "Les envois sont suspendus jusqu'à ce que vous releviez le plafond ou que " +
-    "la période se renouvelle. Les textos entrants arrivent toujours, " +
-    "gratuitement.",
-  usagePauseSendingAhead:
-    "Au plafond, les envois s'arrêtent au lieu de continuer à être facturés. " +
-    "Les textos entrants arrivent toujours, gratuitement.",
-  usagePauseCallingReached:
-    "Les appels sont suspendus jusqu'à ce que vous releviez le plafond ou que " +
-    "la période se renouvelle. Les appelants manqués reçoivent toujours votre " +
-    "texto de rappel.",
-  usagePauseCallingAhead:
-    "Au plafond, les appels s'arrêtent au lieu de continuer à être facturés. " +
-    "Les appelants manqués reçoivent toujours votre texto de rappel.",
-  usageCapAdjustable:
-    "Rien n'est facturé au-delà du plafond. Vous pouvez le relever ou " +
-    "l'abaisser ci-dessous à tout moment.",
-  usageDeliveryTitle: "Vos textos arrivent-ils ?",
-  usageDeliveryDescription:
-    "Livraison rapportée par les fournisseurs pour cette période. Un " +
-    "fournisseur qui confirme avoir pris le message, ce n'est pas la même " +
-    "chose que quelqu'un qui le lit, alors c'est le plus que nous puissions " +
-    "honnêtement vous dire.",
-  usageDeliveryConfirmed: "{count} livrés confirmés",
-  usageDeliveryFailed: "{count} ne sont pas passés",
-  usageDeliveryPending: "{count} encore en route",
-  usageDeliveryFailureHint:
-    "Un texto qui ne passe pas vient habituellement d'un numéro débranché ou " +
-    "d'un appareil éteint depuis des jours. Ouvrez la conversation et le " +
-    "message lui-même indique ce que le fournisseur a rapporté.",
-  usageDeliveryNoBounces: "Rien n'a échoué cette période.",
   usageDeliveryOfTotal: "{delivered} sur {total}",
   usageCountryUs: "États-Unis",
   usageCountryCa: "Canada",
   usageCountryElsewhere: "Ailleurs",
   usageSpendingCapTitle: "Plafond de dépenses",
-  usageSpendingCapDescription:
-    "Un plafond de dépenses que vous contrôlez. Si un mois devient un jour " +
-    "aussi chargé, les envois et les appels s'arrêtent au plafond au lieu " +
-    "d'être facturés au-delà de ce que vous avez autorisé.",
-  usageExportTitle: "Exporter l'utilisation",
-  usageExportDescription:
-    "Emportez les textos, les appels et le stockage d'une période sous forme " +
-    "de fichier.",
   usageShowNumbers: "Afficher les chiffres",
-  usageHideNumbers: "Masquer les chiffres",
   usageThisPeriod: "Cette période",
   usagePeriodRange: "Du {start} au {end}",
-  usageMessagesLabel: "Messages :",
-  usageSentOf: "envoyés sur",
-  usageIncludedSuffix: "inclus.",
-  usagePastIncluded: "au-delà des inclus jusqu'ici,",
-  usageAtOverageRate: "au tarif de dépassement.",
-  usageSendingPausesAt: "Les envois s'arrêtent à",
-  usageMessagesWord: "messages",
-  usageCapIsMaximum: ", le maximum, soit 10 fois vos messages inclus.",
-  usageCapIsYours: ", le plafond que vous avez fixé.",
-  usageMessagesReceived: "messages reçus, toujours gratuits.",
-  usageCallingLabel: "Appels :",
-  usageOf: "sur",
-  usageIncludedMinutesUsed: "minutes incluses utilisées, dans les deux sens.",
-  usageExtraMinutes: "minutes supplémentaires jusqu'ici, à 1 ¢ chacune.",
-  usageExtraMinutesRate: "Les minutes supplémentaires coûtent 1 ¢ chacune.",
-  usageCallingPausesAt: "Les appels s'arrêtent à",
-  usageMinutesSameCap: "minutes, le même plafond.",
   usageLouTitle: "Lou ce mois-ci",
-  usageLouDescription:
-    "Ce que Lou a rédigé, rempli et transcrit. Chaque compteur se remet à " +
-    "zéro le 1er.",
-  usageLastSixMonths: "6 derniers mois",
-  usageLastSixMonthsDescription: "Messages sortants par mois civil.",
+  usageByMonth: "Messages par mois",
   usageHistoryAria: "Messages envoyés par mois : {months}.",
   usageCountingTitle: "Comment les messages sont comptés",
-  usageCountingBody:
-    "Les textos sont comptés en segments. Un texto simple tient dans 160 " +
-    "caractères par segment ; les textos avec émojis tiennent dans 70 ; les " +
-    "textos plus longs en utilisent plus d'un. Un message avec photo compte " +
-    "pour 3. Les textos entrants sont toujours gratuits et ne comptent pas.",
 
   // ── Paramètres › Espace de travail ────────────────────────────────────────
   workspaceTitle: "Espace de travail",

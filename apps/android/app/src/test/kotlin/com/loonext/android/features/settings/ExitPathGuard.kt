@@ -152,8 +152,8 @@ internal object ExitPath {
         Escape(
             "a condition added to the exit's own call site",
             listOf(
-                "        if (company.subscriptionActive) {\n            CancelCard(" to
-                    "        if (company.subscriptionActive && pause.isRunning) {\n" +
+                "        if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end) {\n            CancelCard(" to
+                    "        if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end && pause.isRunning) {\n" +
                     "            CancelCard(",
             ),
         ),
@@ -189,8 +189,8 @@ internal object ExitPath {
                 "    StatusNotices(scope, company, canManage)" to
                     "    val checking = pause is PauseRead.Loading\n" +
                     "    StatusNotices(scope, company, canManage)",
-                "        if (company.subscriptionActive) {\n            CancelCard(" to
-                    "        if (company.subscriptionActive && !checking) {\n" +
+                "        if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end) {\n            CancelCard(" to
+                    "        if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end && !checking) {\n" +
                     "            CancelCard(",
             ),
         ),
@@ -277,9 +277,9 @@ internal object ExitPath {
      *
      * So this asks the other question, and asks it as an ALLOWLIST OF TWO rather
      * than a search for suspicious words. There are exactly two reasons the exit
-     * may not be on screen — the reader cannot manage billing, and there is no
-     * live subscription to cancel — and a third condition of any shape withdraws
-     * the way out from somebody. An allowlist cannot be defeated by a mechanism
+     * may not be on screen — the reader cannot manage billing, and there is
+     * nothing left to cancel (no live subscription, or one already ending) — and
+     * a third condition of any shape withdraws the way out from somebody. An allowlist cannot be defeated by a mechanism
      * nobody has written down yet, which is the failure mode every list-of-bad-
      * things guard on this screen has already had.
      */

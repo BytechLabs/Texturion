@@ -121,6 +121,11 @@ enum TimestampFormat {
         draw(date, locale, timeZone, english: "MMMM yyyy", french: "MMMM yyyy")
     }
 
+    /// "Mar", or "mars".
+    static func shortMonth(_ date: Date, locale: String? = nil, timeZone: TimeZone = .current) -> String {
+        draw(date, locale, timeZone, english: "MMM", french: "MMM")
+    }
+
     static func monthAndDay(
         _ date: Date, locale: String? = nil, timeZone: TimeZone = .current, dayFirstInEnglish: Bool = false
     ) -> String {

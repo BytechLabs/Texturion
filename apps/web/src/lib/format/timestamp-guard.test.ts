@@ -213,11 +213,6 @@ const ROSTER: readonly { file: string; call: string; reason: string }[] = [
     reason: '"Since {date}" ("Depuis le {date}"): a calendar day.',
   },
   {
-    file: "components/settings/off-ramp-card.tsx",
-    call: "toLocaleDateString(",
-    reason: "A deadline day drawn in UTC, the clock the release job runs on; the reader's zone would be a day out.",
-  },
-  {
     file: "components/settings/pause-plan.tsx",
     call: "toLocaleDateString(",
     reason: 'The day a plan was paused, inside "since {date}" ("depuis le {date}").',

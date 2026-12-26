@@ -28,9 +28,6 @@ object ReferralShare {
 
     const val ACTION_KEY: String = "domain.referralAction"
 
-    /** Copies the link alone, for somebody writing their own message. */
-    const val COPY_KEY: String = "domain.referralCopy"
-
     const val ASK_DISMISS_KEY: String = "domain.referralAskDismiss"
 
     /**

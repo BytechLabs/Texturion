@@ -21,12 +21,14 @@ export interface ChoiceCard<T extends string> {
  * jump, and one row is in the tab order (the chosen one, or the first when
  * nothing is chosen yet). Three or four words with no consequence are a
  * `SegmentedControl`; a longer list is a `SimpleSelect`.
+ * With `onClear` the answer is optional: pressing the chosen row again takes it back.
  * *Applying: Chunking: the consequence is shown with the choice, not behind it.*
  */
 export function ChoiceCards<T extends string>({
   value,
   options,
   onChange,
+  onClear,
   ariaLabel,
   disabled = false,
   className,
@@ -34,6 +36,7 @@ export function ChoiceCards<T extends string>({
   value: T | null;
   options: readonly ChoiceCard<T>[];
   onChange: (value: T) => void;
+  onClear?: () => void;
   ariaLabel: string;
   disabled?: boolean;
   className?: string;
@@ -73,7 +76,7 @@ export function ChoiceCards<T extends string>({
             aria-checked={chosen}
             tabIndex={chosen || (at === -1 && index === 0) ? 0 : -1}
             disabled={disabled}
-            onClick={() => onChange(option.value)}
+            onClick={() => (chosen && onClear ? onClear() : onChange(option.value))}
             className="group flex min-h-11 w-full items-center gap-3 rounded-md py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span

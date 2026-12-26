@@ -19,8 +19,8 @@ import java.time.Instant
  *
  * The first pins the COPY: that each sentence SAYS the figure, and says it in
  * agreement with itself. `assertEquals(3, STARTER_SEATS)` passes on copy that
- * never mentions a seat, and `contains("business number")` passes on "1
- * business numbers", so the assertions here are on the exact string a person
+ * never mentions a seat, and `contains("phone number")` passes on "1
+ * phone numbers", so the assertions here are on the exact string a person
  * reads. What this half cannot do is notice a repricing: `$29` in the assertion
  * and `2900` in [PLAN_PRICE_CENTS] are two Kotlin literals a few hundred lines
  * apart, and moving one without the other is caught by the compiler in neither
@@ -144,7 +144,7 @@ class CancellationOfferTest {
 
         everyCase().forEach { case ->
             val offer = case.offer ?: return@forEach
-            val lower = "${offer.heading} ${offer.body}".lowercase()
+            val lower = "${offer.heading.orEmpty()} ${offer.body}".lowercase()
             if (case.inPause) return@forEach
             banned.forEach { word ->
                 assertFalse(
@@ -164,8 +164,8 @@ class CancellationOfferTest {
             val offer = cancellationOffer(reason, "pro", paused = true)!!
             assertTrue(
                 "the $reason answer for a paused workspace must say the plan is " +
-                    "paused: ${offer.heading} ${offer.body}",
-                "${offer.heading} ${offer.body}".lowercase().contains("paused"),
+                    "paused: ${offer.heading.orEmpty()} ${offer.body}",
+                "${offer.heading.orEmpty()} ${offer.body}".lowercase().contains("paused"),
             )
         }
     }
@@ -217,13 +217,13 @@ class CancellationOfferTest {
     fun `the price named is the one this workspace is actually charged`() {
         val usd = cancellationOffer("too_expensive", "pro", billingCurrency = "usd")!!
         assertTrue(
-            "USD Pro must be told Starter is $29 rather than $79: ${usd.body}",
-            usd.body.startsWith("Starter is \$29 a month instead of \$79,"),
+            "USD Pro must be told Starter is $29: ${usd.body}",
+            usd.body.startsWith("Starter is \$29 a month for"),
         )
         val cad = cancellationOffer("too_expensive", "pro", billingCurrency = "cad")!!
         assertTrue(
             "CAD Pro must be told the CAD figures: ${cad.body}",
-            cad.body.startsWith("Starter is \$39 a month instead of \$109,"),
+            cad.body.startsWith("Starter is \$39 a month for"),
         )
     }
 
@@ -264,19 +264,19 @@ class CancellationOfferTest {
         )
 
         // And the two surfaces on the card agree. A Canadian owner reading
-        // "Pro · $109/mo" must not then read "instead of $79" underneath it.
-        listOf("usd" to "\$79", "cad" to "\$109").forEach { (currency, pro) ->
-            val card = planFacts("pro", billingCurrency = currency, country = null)!!
+        // "Pro · $109/mo" must not then read a US price underneath it.
+        listOf("usd" to "\$29", "cad" to "\$39").forEach { (currency, starter) ->
+            val card = planFacts("starter", billingCurrency = currency, country = null)!!
             val answer = cancellationOffer(
                 "too_expensive",
                 "pro",
                 billingCurrency = currency,
             )!!
-            assertEquals("$pro/mo", card.price)
+            assertEquals("$starter/mo", card.price)
             assertTrue(
                 "the plan card says ${card.price} and the answer below it says " +
                     "something else: ${answer.body}",
-                answer.body.contains("instead of $pro,"),
+                answer.body.startsWith("Starter is $starter a month"),
             )
         }
     }
@@ -293,19 +293,19 @@ class CancellationOfferTest {
             cancellationOffer("too_expensive", "pro", billingCurrency = "usd", country = "CA")!!
         assertTrue(
             "a CA workspace billed in USD must read USD prices: ${grandfathered.body}",
-            grandfathered.body.startsWith("Starter is \$29 a month instead of \$79,"),
+            grandfathered.body.startsWith("Starter is \$29 a month for"),
         )
         val preCurrencyColumn =
             cancellationOffer("too_expensive", "pro", billingCurrency = null, country = "CA")!!
         assertTrue(
             "with no stored currency the country decides: ${preCurrencyColumn.body}",
-            preCurrencyColumn.body.startsWith("Starter is \$39 a month instead of \$109,"),
+            preCurrencyColumn.body.startsWith("Starter is \$39 a month for"),
         )
         // Anything we do not bill in is not a currency; fall back rather than
         // asking a map for a key it does not have.
         val nonsense =
             cancellationOffer("too_expensive", "pro", billingCurrency = "eur", country = "US")!!
-        assertTrue(nonsense.body.startsWith("Starter is \$29 a month instead of \$79,"))
+        assertTrue(nonsense.body.startsWith("Starter is \$29 a month for"))
     }
 
     // -- the one half of this file TypeScript can break ----------------------
@@ -411,7 +411,7 @@ class CancellationOfferTest {
      * will refuse to sell.
      *
      * Pinned as one exact phrase INCLUDING the pluralisation. A looser check
-     * passes on "1 business numbers", which is a sentence nobody would write
+     * passes on "1 phone numbers", which is a sentence nobody would write
      * deliberately and exactly what a `STARTER_NUMBERS` drift produces.
      *
      * THE PHASE IS SPELLED OUT rather than defaulted, because it is now
@@ -424,11 +424,11 @@ class CancellationOfferTest {
             cancellationOffer("too_expensive", "pro", CancellationOfferPhase.Before)!!
         assertTrue(
             "the Starter allowances must be named exactly: ${offer.body}",
-            offer.body.contains("It covers 3 people and 1 business number."),
+            offer.body.endsWith("for 3 team members and 1 phone number."),
         )
         assertFalse(
-            "\"1 business numbers\" is what a plural that ignores the count reads like",
-            offer.body.contains("business numbers"),
+            "\"1 phone numbers\" is what a plural that ignores the count reads like",
+            offer.body.contains("phone numbers"),
         )
         assertEquals(3, STARTER_SEATS)
         assertEquals(1, STARTER_NUMBERS)
@@ -442,8 +442,8 @@ class CancellationOfferTest {
      * subscription" and the US registration draft — it counts neither members
      * nor numbers — and `checkout.session.completed` then un-suspends EVERY
      * suspended number with no plan filter. So a Pro workspace with two numbers
-     * and eight members can press a button captioned "covers 3 people and 1
-     * business number" and land on Starter holding two and eight.
+     * and eight members can press a button captioned "3 team members and 1
+     * phone number" and land on Starter holding two and eight.
      *
      * The button STAYS: change-plan 409s a canceled subscription outright
      * ("resubscribe to change plans"), so checkout is the only route back once
@@ -459,11 +459,11 @@ class CancellationOfferTest {
         assertFalse(
             "checkout counts no members, so a seat allowance may not be printed " +
                 "beside the button that opens it: $copy",
-            copy.contains("$STARTER_SEATS people"),
+            copy.contains("team members"),
         )
         assertFalse(
             "and it counts no numbers either: $copy",
-            copy.contains("business number"),
+            copy.contains("phone number"),
         )
         assertFalse(
             "nor any looser wording for the same promise: $copy",
@@ -474,25 +474,13 @@ class CancellationOfferTest {
         assertEquals(CancellationOfferAction.ResubscribeStarter, grace.action)
     }
 
-    /**
-     * "Your number and your message history stay exactly as they are" was true
-     * for a workspace that fits Starter and false for exactly the one being
-     * spoken to: change-plan answers 409 "Release your extra phone number
-     * before downgrading to Starter". The history does survive, and is still
-     * promised.
-     */
+    /** What has to go first, and when the switch happens, is in the dialog the button opens. */
     @Test
-    fun `the downgrade answer does not promise the second number survives it`() {
-        val body =
-            cancellationOffer("too_expensive", "pro", CancellationOfferPhase.Before)!!.body
-        assertFalse(
-            "the second number is the one thing that does NOT stay as it is",
-            body.contains("stay exactly as they are"),
-        )
-        assertTrue(body.contains("message history comes with you"))
-        assertTrue(body.contains("A second number does not"))
-        assertTrue(body.contains("refused until you release it"))
-        assertTrue(body.contains("back inside $STARTER_SEATS seats"))
+    fun `the downgrade answer is one line with no heading over it`() {
+        val offer = cancellationOffer("too_expensive", "pro", CancellationOfferPhase.Before)!!
+        assertNull(offer.heading)
+        assertEquals(1, Regex("[.!?](\\s|$)").findAll(offer.body).count())
+        assertFalse(offer.body.contains("stay exactly as they are"))
     }
 
     // -- the sentences that stop somebody planning around a false product ----
@@ -534,7 +522,7 @@ class CancellationOfferTest {
     fun `the seasonal answer anchors the hold to the cancellation in both phases`() {
         CancellationOfferPhase.entries.forEach { phase ->
             val offer = cancellationOffer("seasonal", "pro", phase)!!
-            val copy = "${offer.heading} ${offer.body}"
+            val copy = "${offer.heading.orEmpty()} ${offer.body}"
             assertTrue(
                 "$phase must count the hold after the plan ends: $copy",
                 Regex("$CANCELLATION_GRACE_DAYS days .{0,20}after the plan end(s|ed)")
@@ -563,7 +551,7 @@ class CancellationOfferTest {
     @Test
     fun `the seasonal heading never promises cover for the whole absence`() {
         CancellationOfferPhase.entries.forEach { phase ->
-            val heading = cancellationOffer("seasonal", "pro", phase)!!.heading.lowercase()
+            val heading = cancellationOffer("seasonal", "pro", phase)!!.heading!!.lowercase()
             assertFalse(
                 "the heading promises the hold lasts as long as they are away, and " +
                     "the body says 30 days: `$heading`",
@@ -645,19 +633,13 @@ class CancellationOfferTest {
         assertNull(offer.actionLabel)
         assertFalse(
             "and the words on that control may not survive it either",
-            "${offer.heading} ${offer.body}".contains("Switch to Starter"),
+            offer.body.contains("Switch to Starter"),
         )
 
         // The facts about the cheaper plan are still stated, because they are
         // still true — the price, the allowances, and what comes with them.
-        assertTrue(offer.body.contains("Starter is \$29 a month instead of \$79,"))
-        assertTrue(offer.body.contains("It covers 3 people and 1 business number."))
-        // ...and the heading does not change, because it is a fact about the two
-        // plans that a pause does not touch.
-        assertEquals(
-            cancellationOffer("too_expensive", "pro")!!.heading,
-            offer.heading,
-        )
+        assertTrue(offer.body.startsWith(cancellationOffer("too_expensive", "pro")!!.body))
+        assertNull(offer.heading)
     }
 
     /**
@@ -725,7 +707,7 @@ class CancellationOfferTest {
     @Test
     fun `a paused workspace is not told the hold it is in is running out`() {
         val offer = cancellationOffer("seasonal", "pro", paused = true)!!
-        val copy = "${offer.heading} ${offer.body}"
+        val copy = "${offer.heading.orEmpty()} ${offer.body}"
 
         assertFalse(
             "the pause has no fuse, so nothing may say this one is running down: $copy",
@@ -755,7 +737,7 @@ class CancellationOfferTest {
     @Test
     fun `every deadline the paused answer names is attached to cancelling`() {
         val offer = cancellationOffer("seasonal", "pro", paused = true)!!
-        val copy = "${offer.heading} ${offer.body}"
+        val copy = "${offer.heading.orEmpty()} ${offer.body}"
 
         Regex("\\b$CANCELLATION_GRACE_DAYS days\\b").findAll(copy).forEach { hit ->
             val window = copy.substring(
@@ -932,7 +914,7 @@ class CancellationOfferTest {
         assertTrue(
             "the paused seasonal heading has drifted from the shared module: " +
                 "`${seasonal.heading}`",
-            ts.contains(seasonal.heading),
+            ts.contains(seasonal.heading!!),
         )
         assertTrue(
             "the paused seasonal body has drifted from the shared module: " +
@@ -954,28 +936,13 @@ class CancellationOfferTest {
             ts.contains(fee),
         )
 
-        // Both `too_expensive` bodies, split at the point they diverge: the
-        // shared half is the price and the allowances, and each tail is the
-        // answer's own. Pinning both is what says the paused branch was ADDED
-        // rather than typed over the one that was already shipping.
+        // The paused `too_expensive` answer is the running one and a sentence of its own.
         val running = cancellationOffer("too_expensive", "pro")!!.body
         val paused = cancellationOffer("too_expensive", "pro", paused = true)!!.body
-        val shared = running.commonPrefixWith(paused)
-        assertTrue(
-            "the two answers must still open with the same price and allowances",
-            shared.contains("\$29") && shared.contains("business number"),
-        )
-        listOf(
-            "the unpaused" to running.removePrefix(shared),
-            "the paused" to paused.removePrefix(shared),
-        ).forEach { (which, tail) ->
-            assertTrue("$which tail must not be empty", tail.isNotBlank())
-            assertTrue(
-                "$which too_expensive answer has drifted from the shared module: " +
-                    "`$tail`",
-                ts.contains(tail),
-            )
-        }
+        assertTrue(paused.startsWith(running))
+        val tail = paused.removePrefix("$running ")
+        assertTrue(tail.isNotBlank())
+        assertTrue("the paused answer has drifted from the shared module: `$tail`", ts.contains(tail))
     }
 
     /**
@@ -1036,7 +1003,7 @@ class CancellationOfferTest {
             )
             assertTrue(
                 "every offer must say something",
-                offer.heading.isNotBlank() && offer.body.isNotBlank(),
+                offer.heading?.isBlank() != true && offer.body.isNotBlank(),
             )
         }
     }
@@ -1193,16 +1160,17 @@ class CancellationOfferTest {
      * last period", which is a different date from the one the number dies on.
      */
     @Test
-    fun `the canceled card names the release date the job will actually act on`() {
-        val card = composable("CanceledSubscriptionCard")
+    fun `the canceled screen names the release date the job will actually act on`() {
+        val notice = composable("PlanEndedNotice")
         assertFalse(
             "the period end is not the clock the release job runs on",
-            card.contains("after your last period") || card.contains("last period"),
+            notice.contains("current_period_end"),
         )
         assertTrue(
             "the deadline must come from the shared grace arithmetic",
-            card.contains("releaseDate(canceledAt, locale)"),
+            notice.contains("releaseDate(company.canceled_at,"),
         )
+        val card = composable("CanceledSubscriptionCard")
         assertTrue(
             "and the offer must be gated on the window still being open",
             card.contains("shouldOfferWinback("),
@@ -1321,25 +1289,25 @@ class CancellationOfferTest {
      * a sentence.
      *
      * Reading the composable for the past tense would now pass on the empty set
-     * — the card contains keys — which is the decorative-guard failure this repo
-     * keeps re-learning. So the SOURCE is still checked for the wiring (the card
+     * — the notice contains keys — which is the decorative-guard failure this repo
+     * keeps re-learning. So the SOURCE is still checked for the wiring (the notice
      * must reach the hold copy at all), and the CLAIM is checked where the claim
      * now lives: in both languages, because a French translator has the same
      * opportunity to promise a release that the daily cron has not performed.
      */
     @Test
     fun `the expired branch says the hold ended, not that the number is already gone`() {
-        val card = readableCopy(composable("CanceledSubscriptionCard"))
+        val notice = readableCopy(composable("PlanEndedNotice"))
         assertTrue(
             "the expired branch must still say the hold is over, or somebody reads " +
-                "a canceled card with nothing on it about their number",
-            card.contains("settings.holdEnded"),
+                "that their plan ended with nothing about their number",
+            notice.contains("settings.planEndedHoldOver"),
         )
 
         val holdCopy = AppStrings.SECTIONS
             .flatMap { section -> section.en.entries + section.frCA.entries }
-            .filter { it.key.startsWith("settings.hold") }
-        assertTrue("the hold sentences are not in the catalogue", holdCopy.size >= 8)
+            .filter { it.key.startsWith("settings.planEnded") }
+        assertTrue("the hold sentences are not in the catalogue", holdCopy.size == 6)
         holdCopy.forEach { (key, sentence) ->
             assertFalse(
                 "$key: the release runs on a daily cron, so the past tense is a claim " +
@@ -1391,7 +1359,7 @@ class CancellationOfferTest {
      */
     private fun everyCopy(): List<Pair<String, String>> =
         everyCase().mapNotNull { case ->
-            case.offer?.let { case.label to "${it.heading} ${it.body}" }
+            case.offer?.let { case.label to "${it.heading.orEmpty()} ${it.body}" }
         }
 
     /**

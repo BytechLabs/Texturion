@@ -4,6 +4,7 @@
  * Stripe), plus the D30 storage accounting:
  *   { status, period_start, period_end, included_segments, used_segments,
  *     overage_segments, cap_segments, projected_overage_cents,
+ *     allowance_overage_cents,
  *     history: [{ month: 'YYYY-MM', segments }],
  *     storage: { attachments_bytes, mms_bytes, received_media_bytes,
  *                sent_media_bytes, voicemail_bytes, other_bytes, total_bytes },
@@ -140,6 +141,7 @@ usageRoutes.get("/usage", requireCapability("workspace.access"), async (c) => {
       sending_capped: false,
       calling_capped: false,
       projected_overage_cents: 0,
+      allowance_overage_cents: null,
       overage_projection: { trending_over: false, projected_overage_cents: 0 },
       history: [],
       storage: {
@@ -332,6 +334,14 @@ usageRoutes.get("/usage", requireCapability("workspace.access"), async (c) => {
     calling_capped: voiceSeconds >= capVoiceSeconds,
     projected_overage_cents: seesMoney
       ? Math.round(overage * OVERAGE_CENTS_BY_CURRENCY[currency][company.plan])
+      : null,
+    // What going through the whole allowance once more would cost. The spending cap is a
+    // multiple of the allowance, so the apps can say the most a cap could cost.
+    allowance_overage_cents: seesMoney
+      ? Math.round(
+          included * OVERAGE_CENTS_BY_CURRENCY[currency][company.plan] +
+            includedVoiceMinutes * VOICE_OVERAGE_CENTS_BY_CURRENCY[currency],
+        )
       : null,
     overage_projection: seesMoney
       ? {

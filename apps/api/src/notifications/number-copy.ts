@@ -121,7 +121,7 @@ const FR: NumberNoticeCopy = {
   graceDay1Title: (daysLeft) =>
     `Abonnement Loonext annulé. Votre numéro est conservé encore ${daysLeft} jours`,
   // « libérer » is the house verb for a number going back to the carrier
-  // (settings.offerStarterTail). « d'entreprise » dropped for length — 68 chars
+  // (settings.cancelConsequence). « d'entreprise » dropped for length — 68 chars
   // against the English's 67, and with the app name present « votre numéro
   // Loonext » is unambiguous.
   graceDay15Title: (daysLeft) =>

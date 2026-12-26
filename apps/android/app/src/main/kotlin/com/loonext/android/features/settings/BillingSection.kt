@@ -4,9 +4,9 @@ import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -73,8 +74,6 @@ import com.loonext.android.ui.common.holdSpace
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberCsvSave
 import com.loonext.android.ui.common.userMessage
-import com.loonext.android.ui.theme.BrandColor
-import com.loonext.android.ui.theme.isDarkTheme
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -223,12 +222,9 @@ fun BillingSection(
     // working, and every role can read the explanation there where
     // /v1/billing/held-numbers is owner-only. See [suspendedNumberNote].
     if (canManage) {
-        SettingsCard(
-            title = t("settings.billingPortalTitle"),
-        ) {
-            PortalButton(scope, label = t("settings.billingPortalAction"))
-        }
-        if (company.subscriptionActive) {
+        // Once a cancellation is scheduled, the notice at the top says so instead.
+        // After a failed payment it stays: leaving is never harder than putting a new card in.
+        if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end) {
             CancelCard(scope, company, onRefreshCompany, onOpenHelp, pause, onPauseChanged)
         }
         // Below the way out: it arrives late, and above it would push that button away from a
@@ -246,7 +242,7 @@ fun BillingSection(
             ModulesCard(scope)
         }
         if (company.plan != null && company.subscriptionActive) {
-            PrepaidYearCard(scope, canBuy = company.billing_writes_enabled)
+            PrepaidYearCard(scope, canBuy = company.billing_writes_enabled && !company.cancel_at_period_end)
         }
         // #288/#399: the referral link, on the billing screen because the reward
         // is a month off the invoice, and behind the same billing.manage gate for
@@ -258,7 +254,8 @@ fun BillingSection(
         // may render above the way out, because every card added there is height
         // between a thumb and that button. An invitation to go and recommend us is
         // the last thing that should stand between an owner and leaving.
-        if (company.plan != null && company.subscriptionActive) {
+        // On an ending plan, "Keep my plan" is the only choice about it.
+        if (company.plan != null && company.subscriptionActive && !company.cancel_at_period_end) {
             ReferralCardSection(scope)
         }
     } else {
@@ -287,117 +284,105 @@ private fun ReferralCardSection(scope: SettingsScope) {
         key = CacheKeys.referrals(scope.companyId),
     ) { scope.graph.forYouRepo.referrals(scope.companyId) }
     val view = (state as? LoadState.Ready)?.value ?: return
-    val copied = t("recordMenu.linkCopied")
-    ReferralCard(view, onCopied = { scope.showMessage(copied) })
+    ReferralCard(view)
 }
 
-/** Open the hosted Stripe Billing Portal in the EXTERNAL browser. */
+/** A Stripe page, opened in the EXTERNAL browser: the billing portal or a checkout. */
+private class HostedPage(private val launch: (HostedPage) -> Unit) {
+    var isOpening by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
+    fun open() = launch(this)
+}
+
 @Composable
-private fun PortalButton(
-    scope: SettingsScope,
-    label: String,
-    solid: Boolean = false,
-) {
+private fun rememberHostedPage(scope: SettingsScope, plan: String? = null): HostedPage {
     val context = LocalContext.current
-    var opening by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
     // #228: the failure is written from a coroutine, outside composition.
     val locale = LocalAppLocale.current
-
-    val openingLabel = t("settings.billingOpening")
-
-    Column {
-        val onClick: () -> Unit = {
-            opening = true
-            error = null
+    return remember(scope.companyId, plan, locale) {
+        HostedPage { page ->
+            page.isOpening = true
+            page.error = null
             coroutines.launch {
                 try {
-                    val hosted = scope.repo.billingPortal(scope.companyId)
-                    openExternal(context, hosted.url)
+                    val url = if (plan == null) {
+                        scope.repo.billingPortal(scope.companyId).url
+                    } else {
+                        scope.repo.checkout(scope.companyId, plan).url
+                    }
+                    openExternal(context, url)
                 } catch (cause: Exception) {
-                    error = cause.userMessage(locale)
+                    page.error = cause.userMessage(locale)
                 } finally {
-                    opening = false
+                    page.isOpening = false
                 }
             }
         }
-        if (solid) {
-            Button(onClick = onClick, enabled = !opening) {
-                Text(if (opening) openingLabel else label)
-            }
-        } else {
-            SecondaryButton(onClick = onClick, enabled = !opening) {
-                Text(if (opening) openingLabel else label)
-            }
-        }
-        InlineError(error)
     }
 }
 
+/** Opens the billing portal, or with a [plan] the checkout that starts it. */
+@Composable
+private fun HostedPageButton(
+    scope: SettingsScope,
+    label: String,
+    plan: String? = null,
+    solid: Boolean = false,
+) {
+    val page = rememberHostedPage(scope, plan)
+    val text = if (page.isOpening) t("settings.billingOpening") else label
+    Column {
+        if (solid) {
+            Button(onClick = page::open, enabled = !page.isOpening) { Text(text) }
+        } else {
+            SecondaryButton(onClick = page::open, enabled = !page.isOpening) { Text(text) }
+        }
+        InlineError(page.error)
+    }
+}
+
+/** The last line of whichever plan card is showing. */
+@Composable
+private fun PaymentRow(scope: SettingsScope, isAlone: Boolean = false) {
+    val portal = rememberHostedPage(scope)
+    if (!isAlone) {
+        HorizontalDivider(Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    }
+    SettingsRowAnchor("payment-invoices") {
+        ItemRow(
+            title = t("settings.billingPortalTitle"),
+            value = if (portal.isOpening) t("settings.billingOpening") else null,
+            enabled = !portal.isOpening,
+            isExternal = true,
+            onOpen = portal::open,
+        )
+        InlineError(portal.error)
+    }
+}
+
+private val CompanyView.hasFailedPayment: Boolean
+    get() = subscription_status == SubscriptionStatus.PAST_DUE ||
+        subscription_status == SubscriptionStatus.UNPAID
+
+/** Whether the payment failed and this reader can put a new card in. */
+private fun asksForCard(company: CompanyView, canManage: Boolean): Boolean =
+    canManage && company.hasFailedPayment && company.allowed_actions.allows("update_payment_method")
+
 /**
- * #277: the one screen somebody leaving sees.
+ * #277: the optional question, folded, then the way out.
  *
- * THE RULE THIS SCREEN IS BUILT AGAINST. Cancelling must never take more steps
- * or more time than subscribing did, and regulators in several of the markets
- * we sell into enforce against exactly that. So: one card, the way out never
- * behind a second tap, no confirmation dialog, and no control that stays
- * disabled until a question is answered. Where any of that would have improved
- * a save rate, the save rate loses.
- *
- * THE WAY OUT IS NEVER COLLAPSED, AND THAT IS THE POINT. A control that reveals
- * the cancel button IS a step, and it makes leaving cost two taps where the
- * "Change card or see invoices" button directly above costs one. Only the optional
- * question folds ([ReasonQuestion]), which brings the exit closer. Do not copy the
- * pause out of DeleteAccountRow into this file. The two are opposite cases.
- * Deleting an account cannot be undone, so a deliberate pause is a kindness
- * there; a subscription can be restarted in a minute, and the same pause here
- * is the thing the rule forbids.
- *
- * THE WAY THROUGH IS ONE TAP. From landing on the billing screen, somebody who
- * answers nothing reaches Stripe with a single press. There is deliberately no
- * "Never mind" beside it: there is nothing to back out of, and a second button
- * there invites the styling asymmetry (a loud stay, a quiet leave) this card
- * exists to avoid.
- *
- * THE QUESTION IS SUBORDINATE. It sits under the consequence copy in the same
- * muted voice as the supporting text everywhere else in settings, because a
- * billing screen should not shout "why are you leaving?" at somebody who came
- * to check their plan. Quiet question, plain exit: the button that leaves is
- * the only filled control on the card.
- *
- * WHY THE QUESTION IS HERE AT ALL. Afterwards they are gone, and nobody answers
- * a survey about a product they have just left. But saying why is not leaving.
- * The API records a statement and the Stripe webhook confirms it later, so a
- * person who reads this screen and stays is counted separately from one who
- * goes, and that second number is the only honest measure of anything we might
- * put on this screen.
- *
- * THE DATA LEAVES WITH THEM. The export sits between the question and the
- * button, so the last thing offered before the handoff is their own customer
- * list. Somebody winding down a business still needs it, and "they made it hard
- * to leave with their own data" is the story told about a company afterwards.
- * It is offered whether they go through with the cancellation or not.
- *
- * NO SAVE OFFER, AND WHAT SITS BELOW THE BUTTON IS NOT ONE. There is still no
- * discount here: one invented at the moment of leaving tells every customer who
- * did not threaten to leave what their loyalty was worth. What [CancellationOfferNote]
- * adds is an ANSWER to the reason somebody volunteered — a cheaper plan that
- * already exists, the hold that already exists, the help screen that already
- * exists — and it is rendered AFTER the button that leaves, never before it.
- *
- * That placement is the whole of it. Any content above the exit moves the exit
- * further down the moment a radio is tapped, which would mean answering the
- * question pushes the way out away from your thumb. Below the button, the exit
- * sits exactly where it did before a word was said, and the answer is the first
- * thing under it.
- *
- * AND THE PAUSE IS AN ANSWER, NOT A STEP (#277). It arrives through the same
- * [CancellationOfferNote] under the same button, for a workspace that has said
- * "quiet season" and that the API says may pause. It is never a confirmation in
- * front of the exit, never a reason the exit is unavailable, and it does not
- * move the exit by a pixel: from landing on the billing screen, one press still
- * reaches Stripe having answered nothing.
+ *  - The question comes first, because the button leaves the app and nobody comes back to answer.
+ *    Folded it is one line, so the button stays in view.
+ *  - One press from landing on Billing reaches Stripe, answering nothing. The button is never
+ *    folded away, never waits for an answer or for the pause read, and only its own request
+ *    disables it. Regulators hold a cancel path to no more steps than subscribing took.
+ *  - Nothing on the card is filled, so nothing is louder than leaving. There is no "Never mind":
+ *    nothing has started.
+ *  - The reason is recorded beside the handoff and never awaited.
+ *  - What we can say back to a reason comes last, under the button, with the paused reader's own
+ *    line.
+ *  - Only the owner's portal can cancel (#421), so others are told who can.
  */
 @Composable
 private fun CancelCard(
@@ -426,77 +411,22 @@ private fun CancelCard(
     var opening by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    val contacts = remember(scope.graph) {
-        ContactMutations(scope.graph.api, BuildConfig.API_URL)
-    }
-    val exportedMessage = t("settings.cancelContactsExported")
-    // Read as plain values, so the controls between this card opening and the
-    // button that leaves stay single-line EXPRESSIONS. A multi-line `if (…) {`
-    // in there is a conditional STATEMENT to `CancellationFlowTest`, which is
-    // the shape that once hid a second tap in front of the exit — the guard does
-    // not care that this particular one only picks a word, and it is right not
-    // to have to.
-    val exportingLabel = t("settings.cancelExporting")
-    val exportLabel = t("settings.cancelExportAction")
+    // The exit's own key stays at the button: `ExitPathGuard` reads the card down to it.
     val openingLabel = t("settings.billingOpening")
-    // The exit's OWN key is deliberately NOT hoisted here with the others.
-    // `ExitPathGuard` scans from the card's first statement to wherever that key
-    // appears, so a copy up here would move the finish line to the top of the
-    // card and leave the guard reading four lines instead of the whole path.
-    val csv = rememberCsvSave(load = { contacts.exportCsv(scope.companyId, null) }) { cause ->
-        scope.showMessage(cause?.userMessage(locale) ?: exportedMessage)
-    }
 
     SettingsCard(title = t("settings.cancelTitle"), anchor = "cancel-subscription") {
         if (!SettingsRoleGate.canCancelSubscription(scope.role)) {
-            // The same three facts as the owner's version above, but never in
-            // the second person, because none of it is theirs to do. "Cancel
-            // anytime, your number" followed by "only the owner can cancel"
-            // makes a promise and withdraws it one line later, which reads as a
-            // runaround rather than as information.
             ReadOnlyLine(
                 t("settings.cancelOwnerOnly", "days" to CANCELLATION_GRACE_DAYS.toString()),
             )
-            Spacer(Modifier.height(8.dp))
-            // Said plainly rather than by omission. The portal an admin or a
-            // bookkeeper can open is the card-update flow, which has no cancel
-            // button in it, so being sent there to hunt for one is worse than
-            // being told there is nothing to find.
-            ReadOnlyLine(t("settings.cancelNotInPortal"))
             return@SettingsCard
         }
 
-        // The consequence first, in the second person, because from here down
-        // every word is addressed to the one person who can act on it.
-        //
-        // THE HOLD RUNS FROM THE DAY THEY CANCEL, and this sentence says so
-        // because the seasonal answer twenty dp below says so too. It used to
-        // read "texting stops at the end of your billing period, and we hold
-        // your number for 30 days", which invites the reader to add the two
-        // together: cancel on day 2 of a month and you count about 59 days
-        // where you have about 30. `runGraceJob` measures `now - canceled_at`,
-        // and `canceled_at` is stamped when cancelling is REQUESTED — so the
-        // period end is not on the clock at all.
-        //
-        // #524: AND IT NO LONGER PROMISES TEXTING UNTIL THEN. "Texting stops at
-        // the end of your billing period" is false for somebody already paused,
-        // whose texting stopped the day they paused — on the same screen as a
-        // plan card saying so. What is true for both readers is that the PLAN
-        // runs to the period end and that nothing sends after it, so that is
-        // what this says, and it says it without consulting the pause read:
-        // this sentence sits above the button that leaves, and a sentence that
-        // reflowed when a Stripe round trip landed would move the exit out from
-        // under a thumb. The paused reader's own sentence is under the button,
-        // where everything the read decides on this card already lives.
+        // True for somebody who is paused too, so it never waits for the pause read (#524).
         ReadOnlyLine(
             t("settings.cancelConsequence", "days" to CANCELLATION_GRACE_DAYS.toString()),
         )
-
-        // Spacing is what tells the four groups apart. A divider or an inner
-        // panel would draw a box inside a box, and a box that appeared is
-        // exactly what this card must never look like.
-        Spacer(Modifier.height(20.dp))
-
+        Spacer(Modifier.height(4.dp))
         ReasonQuestion(
             reason = reason,
             onReason = { reason = it },
@@ -504,30 +434,8 @@ private fun CancelCard(
             onDetail = { detail = it },
             enabled = !opening,
         )
-
-        Spacer(Modifier.height(20.dp))
-        Text(t("settings.cancelExportHeading"), style = MaterialTheme.typography.titleSmall)
-        // The columns are named, and named accurately, because this is a promise
-        // made to somebody who is leaving and will not be back to check it.
-        // GET /v1/contacts/export carries name, phone, tags, consent source and
-        // dates. Custom fields are NOT in the file, so "every field you added"
-        // would send somebody off with less than they were told they had, and no
-        // way left to ask us about it.
-        Text(
-            t("settings.cancelExportIntro"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
         SecondaryButton(
-            onClick = { csv.start("contacts.csv") },
-            enabled = !csv.isSaving,
-        ) { Text(if (csv.isSaving) exportingLabel else exportLabel) }
-
-        Spacer(Modifier.height(20.dp))
-        ReadOnlyLine(t("settings.cancelHandoffNote"))
-        Spacer(Modifier.height(8.dp))
-        Button(
             // Enabled on the first frame the billing screen draws. `opening` is
             // the request already in flight, and it is the ONLY thing that may
             // ever disable this button: never the reason, never the detail. One
@@ -567,20 +475,10 @@ private fun CancelCard(
         // anchor on the key instead, see `ExitPathGuard.EXIT_KEY`.
         ) { Text(if (opening) openingLabel else t("settings.cancelExitAction")) }
         InlineError(error)
-        // #524: what the sentence at the top of this card cannot say, for the
-        // one reader it would otherwise mislead.
-        //
-        // UNDER THE BUTTON, like every other thing the pause read decides here.
-        // Above it, this would appear the moment a Stripe round trip landed and
-        // push the exit down the screen — the regression this whole card is
-        // built against, arriving as a correction to the card's own copy.
         pausedCancelNote(pause, locale)?.let { note ->
             Spacer(Modifier.height(12.dp))
             ReadOnlyLine(note)
         }
-        // Under the button on purpose — see the header. Renders nothing for the
-        // four answers we have nothing honest to say to, and nothing at all
-        // until somebody chooses one.
         CancellationOfferNote(
             scope = scope,
             company = company,
@@ -680,11 +578,10 @@ private fun CancellationOfferNote(
     val pausedMessage = t("settings.pausePaused")
 
     Spacer(Modifier.height(20.dp))
-    Text(
-        pauseAnswer?.heading ?: offer!!.heading,
-        style = MaterialTheme.typography.titleSmall,
-    )
-    Spacer(Modifier.height(4.dp))
+    (pauseAnswer?.heading ?: offer?.heading)?.let { heading ->
+        Text(heading, style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(4.dp))
+    }
     Text(
         pauseAnswer?.body ?: offer!!.body,
         style = MaterialTheme.typography.bodySmall,
@@ -829,8 +726,6 @@ private fun ReasonQuestion(
             )
         }
         if (!open) return@Column
-        ReadOnlyLine(t("settings.cancelWhyAskOptional"))
-        Spacer(Modifier.height(6.dp))
         // Announced as one group of six rather than as six unrelated tappable
         // lines: without the group and the role below, a screen reader never
         // says "1 of 6", and this is the card being judged on how hard it is to
@@ -876,6 +771,7 @@ private fun ReasonQuestion(
             modifier = Modifier.fillMaxWidth(),
         )
         DetailCounter(detail.length)
+        Spacer(Modifier.height(10.dp))
     }
 }
 
@@ -926,11 +822,8 @@ private fun DetailCounter(length: Int) {
  * #481 — what a departing crew's customers are told, while we still hold the
  * number.
  *
- * THE DEADLINE IS THE FEATURE. After release the number belongs to somebody
- * else and nothing can answer from it, so this is not forwarding — it is "tell
- * the people who text you, while we still can". The copy leads with when it
- * stops, because an owner who believes this outlives their account has been
- * misled at the worst possible moment.
+ * It stops when the number goes back to the phone company. The notice at the top of the screen
+ * has that date, so it isn't said again here.
  *
  * THE WORDS ARE THEIRS: an empty box with an example placeholder, never a
  * draft. Writing the message IS the opt-in, so there is no separate switch to
@@ -977,11 +870,7 @@ private fun OffRampCard(scope: SettingsScope, company: CompanyView) {
     Spacer(Modifier.height(10.dp))
     SettingsCard(title = t("settings.offRampTitle"), anchor = "off-ramp") {
         Text(
-            // Two whole sentences rather than a clause spliced mid-sentence: the
-            // date lands inside the subordinate clause, and French moves it.
-            releaseDate(company.canceled_at, LocalAppLocale.current)?.let { date ->
-                t("settings.offRampIntroDated", "date" to date)
-            } ?: t("settings.offRampIntro"),
+            t("settings.offRampIntro"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -991,26 +880,31 @@ private fun OffRampCard(scope: SettingsScope, company: CompanyView) {
             onValueChange = { if (it.length <= OFFRAMP_MAX) draft = it },
             enabled = !busy,
             minLines = 3,
-            placeholder = { Text(t("settings.offRampPlaceholder")) },
+            // A whole example message, so it has to look unwritten.
+            placeholder = {
+                Text(
+                    t("settings.offRampPlaceholder"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                )
+            },
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            if (trimmed.isEmpty()) {
-                t("settings.offRampEmpty")
-            } else {
+        if (trimmed.length > OFFRAMP_COUNT_FROM) {
+            Spacer(Modifier.height(6.dp))
+            Text(
                 t(
                     "settings.offRampCount",
                     "count" to trimmed.length.toString(),
                     "max" to OFFRAMP_MAX.toString(),
-                )
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
+            // Quiet: the notice at the top has the page's one filled button.
+            SecondaryButton(
                 onClick = { save(trimmed) },
                 enabled = !busy && trimmed.isNotEmpty() && trimmed != saved.orEmpty(),
             ) {
@@ -1050,6 +944,9 @@ internal fun releaseDate(canceledAt: String?, locale: String?): String? = number
     ?.let { TimestampFormat.longDate(it, locale) }
 
 private const val OFFRAMP_MAX = 320
+
+/** The count shows once the end is in sight, not from the first character. */
+private const val OFFRAMP_COUNT_FROM = 280
 
 @Composable
 private fun MissedWhileOffNote(scope: SettingsScope, company: CompanyView) {
@@ -1091,108 +988,102 @@ private fun MissedWhileOffNote(scope: SettingsScope, company: CompanyView) {
 
 @Composable
 private fun StatusNotices(scope: SettingsScope, company: CompanyView, canManage: Boolean) {
-    val notice = when {
-        company.subscription_status == SubscriptionStatus.PAST_DUE ->
-            t("settings.noticePastDue") to t("settings.noticeUpdatePayment")
-
-        company.subscription_status == SubscriptionStatus.UNPAID ->
-            t("settings.noticeUnpaid") to t("settings.noticeUpdatePayment")
-
-        company.subscriptionActive && company.cancel_at_period_end -> {
-            val date = fullDate(company.current_period_end)
-            val days = CANCELLATION_GRACE_DAYS.toString()
-            val release = releaseDate(company.current_period_end, LocalAppLocale.current)
-            val text = if (date != null && release != null) {
-                t("settings.noticeCancellingOn", "date" to date, "releaseDate" to release)
+    if (company.hasFailedPayment) {
+        val button: (@Composable () -> Unit)? =
+            if (asksForCard(company, canManage)) {
+                { HostedPageButton(scope, t("shell.needsYouUpdateCard"), solid = true) }
             } else {
-                t("settings.noticeCancelling", "days" to days)
+                null
             }
-            text to t("settings.noticeKeepMyPlan")
-        }
+        AttentionNotice(t("shell.needsYouPaymentFailed"), button)
+        return
+    }
+    if (company.subscription_status == SubscriptionStatus.CANCELED) {
+        PlanEndedNotice(scope, company, canManage)
+        return
+    }
+    if (!company.subscriptionActive || !company.cancel_at_period_end) return
 
-        else -> null
-    } ?: return
-
-    val dark = isDarkTheme()
-    val amberBg = if (dark) BrandColor.DarkAmberBg else BrandColor.AmberBg
-    val amberInk = if (dark) BrandColor.DarkAmber else BrandColor.Amber
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .background(amberBg, RoundedCornerShape(12.dp))
-            .padding(14.dp),
-    ) {
-        Text(
-            notice.first,
-            style = MaterialTheme.typography.bodyMedium,
-            color = amberInk,
-        )
-        // #722: the card update is offered only where the server lists it.
-        if (canManage && company.allowed_actions.allows("update_payment_method")) {
-            Spacer(Modifier.height(8.dp))
-            PortalButton(scope, label = notice.second, solid = true)
+    val date = fullDate(company.current_period_end)
+    val release = releaseDate(company.current_period_end, LocalAppLocale.current)
+    val text = if (date != null && release != null) {
+        t("settings.noticePlanEnds", "date" to date, "release" to release)
+    } else {
+        t("settings.noticePlanEndsUndated", "days" to CANCELLATION_GRACE_DAYS.toString())
+    }
+    // Only the owner's Stripe page can undo a cancellation.
+    val buttons: (@Composable () -> Unit)? =
+        if (SettingsRoleGate.canCancelSubscription(scope.role)) {
+            {
+                HostedPageButton(scope, t("settings.noticeKeepMyPlan"), solid = true)
+                ExportContactsButton(scope)
+            }
+        } else {
+            null
         }
+    AttentionNotice(text, buttons)
+}
+
+/**
+ * The plan has ended: what happens to the number, and the way back.
+ *
+ * Past the hold it says only that we stopped holding the number. The job that gives it back runs
+ * once a day and can fail, so coming back may still bring the same one.
+ */
+@Composable
+private fun PlanEndedNotice(scope: SettingsScope, company: CompanyView, canManage: Boolean) {
+    val date = releaseDate(company.canceled_at, LocalAppLocale.current)
+    val text = when {
+        date == null -> t("settings.planEndedUndated", "days" to CANCELLATION_GRACE_DAYS.toString())
+        isWithinCancellationGrace(company.canceled_at) -> t("settings.planEndedHeld", "date" to date)
+        else -> t("settings.planEndedHoldOver", "date" to date)
+    }
+    // #722: resubscribe is offered only where the server lists it.
+    val button: (@Composable () -> Unit)? =
+        if (canManage && company.allowed_actions.allows("resubscribe")) {
+            { HostedPageButton(scope, t("settings.resubscribe"), plan = company.plan ?: "starter", solid = true) }
+        } else {
+            null
+        }
+    AttentionNotice(text, button)
+}
+
+@Composable
+private fun ExportContactsButton(scope: SettingsScope) {
+    val locale = LocalAppLocale.current
+    val contacts = remember(scope.graph) {
+        ContactMutations(scope.graph.api, BuildConfig.API_URL)
+    }
+    val exported = t("settings.cancelContactsExported")
+    val csv = rememberCsvSave(load = { contacts.exportCsv(scope.companyId, null) }) { cause ->
+        scope.showMessage(cause?.userMessage(locale) ?: exported)
+    }
+    SecondaryButton(onClick = { csv.start("contacts.csv") }, enabled = !csv.isSaving) {
+        Text(t(if (csv.isSaving) "settings.cancelExporting" else "settings.cancelExportAction"))
     }
 }
 
 /**
- * The canceled-state card, and the one thing it now has to say (#277 follow-up).
+ * Under the notice that the plan has ended: the answer to the reason somebody gave for leaving,
+ * once, and what they paid.
  *
- * THE DATE WAS WRONG AND IS THE FIRST FIX HERE. This card said "we hold your
- * number for 30 days after your last period". The release job measures
- * `now - canceled_at`, and `canceled_at` is stamped when cancelling is
- * REQUESTED — so for a cancel-at-period-end the clock can start up to a month
- * before the last period ends. The old sentence named a later date than the one
- * the number actually dies on, which is the expensive direction to be wrong in.
- * [numberReleaseAt] is the same arithmetic the job does.
- *
- * WHY THE WIN-BACK IS HERE AND NOT IN THE MAIL. The day 1/15/27 grace emails
- * already link to this screen, so it is receiving win-back traffic on a cadence
- * and had nothing to say when somebody arrived. It stays in the app rather than
- * becoming a fourth email because this product cannot lawfully send a
- * commercial one today — `MAILING_ADDRESS` is null and the sender refuses on
- * that basis — the grace emails ride the critical reputation stream and carry
- * no unsubscribe by design, and the only opt-out list is global, so declining a
- * win-back would also silence that workspace's payment-failure and security
- * mail. An in-app card is not an electronic message and carries none of that.
- *
- * AND NOT INSIDE [OffRampCard], whose docblock forbids persuasion in as many
- * words. That card is for a business winding down. This one is beside the
- * Resubscribe button, which is where somebody who came back to look already is.
- *
- * ANYTHING SHOWN THREE TIMES NEEDS A WAY TO BE SHOWN ZERO TIMES, hence "No
- * thanks". It is stamped as a timestamp compared against `canceled_at` rather
- * than a flag, so a workspace that dismisses this, comes back, and leaves again
- * next winter is asked once about the new cancellation rather than never again.
+ * #277: the answer is here and not in a mail, because this product can't lawfully send a
+ * commercial one, and not in [OffRampCard], which is for a business winding down. "No thanks" is
+ * stored as a time and compared with `canceled_at`, so it covers this cancellation only.
  */
 @Composable
 private fun CanceledSubscriptionCard(
     scope: SettingsScope,
     company: CompanyView,
-    canManage: Boolean,
     onOpenHelp: (() -> Unit)?,
 ) {
-    val context = LocalContext.current
-    val coroutines = rememberCoroutineScope()
-    // #228: the checkout failure is written from a coroutine, outside composition.
     val locale = LocalAppLocale.current
-    // WHICH plan is being opened, not merely that something is. Two ways back
-    // can be on this card at once, and a shared boolean would put "Opening…" on
-    // both of them.
-    var opening by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-
     val canceledAt = company.canceled_at
-    val withinGrace = isWithinCancellationGrace(canceledAt)
     val dismissFailed = t("settings.winbackDismissFailed")
 
-    // Hidden the moment it is waved away, and re-shown if the write fails —
-    // the control did nothing, so the screen must not pretend it did.
+    // Hidden the moment it is waved away, and shown again if that couldn't be saved.
     var wavedAway by remember(canceledAt) { mutableStateOf(false) }
-    val offering = canManage &&
-        !wavedAway &&
-        shouldOfferWinback(canceledAt, company.winback_dismissed_at)
+    val offering = !wavedAway && shouldOfferWinback(canceledAt, company.winback_dismissed_at)
 
     // Asked only when there is a window to answer inside, and never from
     // `company_view`: this is non-null only for a workspace that has already
@@ -1219,138 +1110,27 @@ private fun CanceledSubscriptionCard(
         null
     }
 
-    fun resubscribe(plan: String) {
-        opening = plan
-        error = null
-        coroutines.launch {
-            try {
-                val hosted = scope.repo.checkout(scope.companyId, plan)
-                openExternal(context, hosted.url)
-            } catch (cause: Exception) {
-                error = cause.userMessage(locale)
-            } finally {
-                opening = null
-            }
-        }
-    }
-
-    val releaseOn = releaseDate(canceledAt, locale)
-    val released = canceledAt != null && !withinGrace
-
-    SettingsCard(title = t("settings.subscriptionTitle"), anchor = "subscription") {
-        Text(
-            if (released) {
-                t("settings.subscriptionCanceled")
-            } else {
-                // Receiving and sending are not the same thing here, and saying
-                // only the reassuring half would let somebody plan around a
-                // product they think is answering their customers.
-                // `runPreSendGates` requires an active subscription and answers
-                // 402 otherwise; inbound still lands.
-                t("settings.subscriptionCanceledInGrace")
-            },
-            style = MaterialTheme.typography.bodyMedium,
-        )
-
+    SettingsCard(anchor = "subscription") {
         if (offer != null) {
-            Spacer(Modifier.height(18.dp))
-            Text(offer.heading, style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(10.dp))
+            offer.heading?.let { heading ->
+                Text(heading, style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(4.dp))
+            }
             Text(
                 offer.body,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            SecondaryButton(
-                onClick = {
-                    wavedAway = true
-                    // Process-lifetime, like the reason record on the way out:
-                    // this is bookkeeping about a decision somebody has already
-                    // made, and it must not depend on them staying on the
-                    // screen long enough for it to land.
-                    scope.graph.appScope.launch {
-                        runCatching { scope.repo.dismissWinback(scope.companyId) }
-                            .onFailure {
-                                wavedAway = false
-                                scope.showMessage(dismissFailed)
-                            }
-                    }
-                },
-                compact = true,
-            ) { Text(t("settings.winbackNoThanks")) }
-        }
-
-        Spacer(Modifier.height(if (offer != null) 14.dp else 10.dp))
-        // THE HOLD ENDS ON A CLOCK; THE RELEASE HAPPENS ON A CRON. This branch
-        // used to say the number "has gone back to the phone company", which
-        // flips on the DEVICE clock the instant `canceled_at + 30d` passes —
-        // but `runGraceJob` sweeps once a day (`0 14 * * *`) and can fail and
-        // retry. For up to a day we would be telling somebody their number is
-        // gone while it is in fact still recoverable, and the win-back above
-        // vanishes at the same moment. What is true at exactly that boundary is
-        // about the HOLD, not about the carrier, so that is what is said.
-        Text(
-            when {
-                released && releaseOn != null -> t(
-                    "settings.holdEndedOn",
-                    "days" to CANCELLATION_GRACE_DAYS.toString(),
-                    "date" to releaseOn,
-                )
-
-                released -> t(
-                    "settings.holdEnded",
-                    "days" to CANCELLATION_GRACE_DAYS.toString(),
-                )
-
-                releaseOn != null -> t("settings.holdUntil", "date" to releaseOn)
-
-                // No readable `canceled_at` — a member without `billing.manage`
-                // is not sent one. The rule is still true, so state the rule
-                // rather than inventing a date for it.
-                else -> t("settings.holdRule", "days" to CANCELLATION_GRACE_DAYS.toString())
-            },
-            style = MaterialTheme.typography.bodyMedium,
-        )
-
-        InlineError(error)
-
-        // #722: resubscribe is offered only where the server lists it.
-        if (canManage && company.allowed_actions.allows("resubscribe")) {
-            val currentPlan = company.plan ?: "starter"
-            // Stacked rather than sat side by side. "Resubscribe" and "Come
-            // back on Starter" together are wider than a small phone, and a
-            // clipped label on the one control that brings somebody back is
-            // not a trade worth making for a tidier row.
-            Column(
-                Modifier.padding(top = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(onClick = { resubscribe(currentPlan) }, enabled = opening == null) {
-                    Text(
-                        if (opening == currentPlan) {
-                            t("settings.billingOpening")
-                        } else {
-                            t("settings.resubscribe")
-                        },
-                    )
-                }
+            Spacer(Modifier.height(10.dp))
+            ButtonFlow {
                 // Never filled: the offer is the alternative, not the headline.
-                val label = offer?.actionLabel
-                when (offer?.action) {
-                    CancellationOfferAction.ResubscribeStarter -> if (label != null) {
-                        SecondaryButton(
-                            onClick = { resubscribe("starter") },
-                            enabled = opening == null,
-                        ) {
-                            Text(
-                                if (opening == "starter") {
-                                    t("settings.billingOpening")
-                                } else {
-                                    label
-                                },
-                            )
+                val label = offer.actionLabel
+                when (offer.action) {
+                    CancellationOfferAction.ResubscribeStarter ->
+                        if (label != null && company.allowed_actions.allows("resubscribe")) {
+                            HostedPageButton(scope, label, plan = "starter")
                         }
-                    }
 
                     CancellationOfferAction.OpenHelp -> if (label != null && onOpenHelp != null) {
                         SecondaryButton(onClick = onOpenHelp) { Text(label) }
@@ -1362,8 +1142,22 @@ private fun CanceledSubscriptionCard(
 
                     null -> Unit
                 }
+                SecondaryButton(
+                    onClick = {
+                        wavedAway = true
+                        // Process-lifetime: it must not depend on somebody staying on the screen.
+                        scope.graph.appScope.launch {
+                            runCatching { scope.repo.dismissWinback(scope.companyId) }
+                                .onFailure {
+                                    wavedAway = false
+                                    scope.showMessage(dismissFailed)
+                                }
+                        }
+                    },
+                ) { Text(t("settings.winbackNoThanks")) }
             }
         }
+        PaymentRow(scope, isAlone = offer == null)
     }
 }
 
@@ -1399,7 +1193,7 @@ private fun PlanCard(
     val locale = LocalAppLocale.current
 
     if (company.subscription_status == SubscriptionStatus.CANCELED) {
-        CanceledSubscriptionCard(scope, company, canManage, onOpenHelp)
+        if (canManage) CanceledSubscriptionCard(scope, company, onOpenHelp)
         return
     }
 
@@ -1416,6 +1210,7 @@ private fun PlanCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (canManage) PaymentRow(scope)
         }
         return
     }
@@ -1571,12 +1366,13 @@ private fun PlanCard(
         // the read landed, which is why the gate is `running` rather than "no
         // pause in hand". The paused note says the same thing in advance.
         if (canManage && company.billing_writes_enabled && company.subscriptionActive &&
-            (running || unknown) && company.pending_plan == null
+            !company.cancel_at_period_end && (running || unknown) && company.pending_plan == null
         ) {
             Box(Modifier.holdSpace(unknown)) {
                 ChangePlanControl(scope, company, onRefreshCompany)
             }
         }
+        if (canManage) PaymentRow(scope)
     }
 }
 
@@ -1764,8 +1560,8 @@ private fun ChangePlanDialog(
     val activeNumbers = company.numbers.count { it.status != NumberStatus.RELEASED }
     // #392: the Starter allowances, not literals. A downgrade gate that
     // disagrees with the API blocks a plan change the server would allow — and
-    // a CHECKLIST that disagrees with the offer above it ("It covers 3 people
-    // and 1 business number") tells an owner two different things about the
+    // a CHECKLIST that disagrees with the offer above it ("3 team members
+    // and 1 phone number") tells an owner two different things about the
     // same plan across one tap.
     val numbersOk = activeNumbers <= STARTER_NUMBERS
     val seatsOk = (activeMembers ?: Int.MAX_VALUE) <= STARTER_SEATS

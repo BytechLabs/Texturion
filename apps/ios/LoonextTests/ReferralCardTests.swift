@@ -10,7 +10,7 @@ final class ReferralCardTests: XCTestCase {
     func testTheCardInBothThemes() async throws {
         try await keepPictures("refer another business", height: 420) { _ in
             VStack {
-                ReferralCard(view: ReferralsView(code: "ABCD2345", link: link), onCopied: {})
+                ReferralCard(view: ReferralsView(code: "ABCD2345", link: link))
                 Spacer()
             }
             .padding(16)
@@ -30,7 +30,7 @@ final class ReferralCardTests: XCTestCase {
         )
         try await keepPictures("referrals so far", height: 420) { _ in
             VStack {
-                ReferralCard(view: view, onCopied: {})
+                ReferralCard(view: view)
                 Spacer()
             }
             .padding(16)

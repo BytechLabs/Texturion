@@ -17,6 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.loonext.android.core.model.CompanyMfaSetup
@@ -56,7 +59,9 @@ import com.loonext.android.features.settings.LabeledSwitchRow
 import com.loonext.android.features.settings.RequireTwoFactorCard
 import com.loonext.android.features.settings.SettingsCard
 import com.loonext.android.features.settings.SettingsRepository
+import com.loonext.android.features.settings.BillingSection
 import com.loonext.android.features.settings.SettingsScope
+import com.loonext.android.features.settings.UsageSection
 import com.loonext.android.features.settings.TeamSection
 import com.loonext.android.features.settings.TeamNotificationsCard
 import com.loonext.android.features.settings.WhatsNewSection
@@ -1730,6 +1735,166 @@ class IssueEvidenceScreenshotTest {
         membersJson = TEAM_MEMBERS_JSON
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
             TeamSection(settingsScope(), previewCompany(), onRefreshCompany = {}, onOpenPlans = {})
+        }
+    }
+
+    // --- billing and usage ----------------------------------------------------------------------
+
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `billing light`() = billing("billing", dark = false, waitFor = "Payment and invoices")
+
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `billing dark`() = billing("billing", dark = true, waitFor = "Payment and invoices")
+
+    @Test fun `billing with a failed payment light`() = billing(
+        "billing-payment-failed", dark = false, waitFor = "Payment failed, texts are paused",
+        company = proCompany().copy(subscription_status = "past_due", allowed_actions = listOf("update_payment_method")),
+    )
+
+    @Test fun `billing with a failed payment dark`() = billing(
+        "billing-payment-failed", dark = true, waitFor = "Payment failed, texts are paused",
+        company = proCompany().copy(subscription_status = "past_due", allowed_actions = listOf("update_payment_method")),
+    )
+
+    @Test fun `billing with an end date light`() = billing(
+        "billing-ending", dark = false, waitFor = "Keep my plan",
+        company = proCompany().copy(cancel_at_period_end = true),
+    )
+
+    private fun canceledCompany() = proCompany().copy(
+        subscription_status = "canceled",
+        canceled_at = java.time.Instant.now().minus(java.time.Duration.ofDays(3)).toString(),
+        allowed_actions = listOf("resubscribe"),
+    )
+
+    @Test fun `billing after the plan ended light`() = billing(
+        "billing-canceled", dark = false, waitFor = "Resubscribe", company = canceledCompany(), heightDp = 844,
+    )
+
+    @Test fun `billing after the plan ended dark`() = billing(
+        "billing-canceled", dark = true, waitFor = "Resubscribe", company = canceledCompany(), heightDp = 844,
+    )
+
+    @Test @Config(qualifiers = "w390dp-h1300dp-xhdpi")
+    fun `billing with the reasons open light`() =
+        billing("billing-cancel-why", dark = false, waitFor = "Payment and invoices", heightDp = 1300) {
+            pressRow("Tell us why")
+            waitForText("Something else")
+        }
+
+    @Test @Config(qualifiers = "w390dp-h1300dp-xhdpi")
+    fun `billing with too expensive chosen light`() =
+        billing(
+            "billing-cancel-expensive", dark = false, waitFor = "Payment and invoices", heightDp = 1300,
+        ) {
+            pressRow("Tell us why")
+            compose.onNodeWithText("Too expensive").performScrollTo().performClick()
+            waitForText("Starter is $29 a month for 3 team members and 1 phone number.")
+        }
+
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `billing in French`() =
+        billing("billing-fr", dark = false, waitFor = "Paiement et factures", locale = "fr-CA")
+
+    @Test fun `usage light`() = usage("usage", dark = false)
+    @Test fun `usage dark`() = usage("usage", dark = true)
+    @Test fun `usage in French`() = usage("usage-fr", dark = false, locale = "fr-CA", waitFor = "Textos livrés")
+
+    @Test fun `usage running over light`() = usage(
+        "usage-pacing", dark = false, waitFor = "On pace to go past your plan",
+        fields = """"status":"pacing","used_segments":2390,"overage_projection":{"projected_overage_cents":4200}""",
+    )
+
+    @Test fun `usage paused light`() = usage(
+        "usage-paused", dark = false, waitFor = "Raise the cap",
+        fields = """"status":"capped","used_segments":7500,"overage_segments":5000,"projected_overage_cents":12500,
+            "overage_projection":{"projected_overage_cents":12500}""",
+        delivered = 5310,
+    )
+
+    @Test fun `usage cap light`() = usage("usage-cap", dark = false) {
+        pressRow("Spending cap")
+        waitForText("Save cap")
+    }
+
+    @Test fun `usage cap after moving it light`() = usage("usage-cap-changed", dark = false) {
+        pressRow("Spending cap")
+        waitForText("Save cap")
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(5f) }
+        waitForText("12,500 messages")
+    }
+
+    @Test fun `usage export light`() = usage("usage-export", dark = false) {
+        pressRow("Export usage")
+        waitForText("The file has no prices and is not an invoice.")
+    }
+
+    @Test @Config(qualifiers = "w390dp-h1500dp-xhdpi")
+    fun `usage numbers light`() = usage(
+        "usage-numbers", dark = false, heightDp = 1500,
+        fields = """"status":"quiet","used_segments":2620,"overage_segments":120,"projected_overage_cents":300""",
+        delivered = 2609,
+        thisMonth = 2620,
+    ) {
+        pressRow("Show the numbers")
+        waitForText("Messages sent")
+    }
+
+    private fun proCompany() = previewCompany().copy(current_period_end = "2027-01-14T12:00:00Z", overage_cap_multiplier = JsonPrimitive(3))
+
+    private fun billing(
+        name: String,
+        dark: Boolean,
+        waitFor: String,
+        company: CompanyView = proCompany(),
+        locale: String = "en",
+        heightDp: Int = 1100,
+        afterShow: () -> Unit = {},
+    ) {
+        extraJson["/v1/billing/pause"] = """{"eligible":false,"reason":"not_provisioned"}"""
+        extraJson["/v1/referrals"] = """{"code":"ABCD2345","link":"https://loonext.com/?ref=ABCD2345","rewarded_this_year":1,
+            "referrals":[{"id":"1","created_at":"2026-05-02T12:00:00Z","stage":"rewarded"}]}"""
+        shoot(name, dark, heightDp = heightDp, settle = true, afterShow = {
+            waitForText(waitFor)
+            afterShow()
+        }) {
+            CompositionLocalProvider(LocalAppLocale provides locale) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+                    BillingSection(settingsScope(), company, onRefreshCompany = {})
+                }
+            }
+        }
+    }
+
+    private fun usage(
+        name: String,
+        dark: Boolean,
+        fields: String = """"status":"quiet","used_segments":1240""",
+        locale: String = "en",
+        waitFor: String = "Texts delivered",
+        heightDp: Int = 844,
+        delivered: Int = 1229,
+        thisMonth: Int = 1240,
+        afterShow: () -> Unit = {},
+    ) {
+        extraJson["/v1/exports"] = """{"data":[],"next_cursor":null}"""
+        extraJson["/v1/usage"] = """{$fields,"currency":"usd","period_start":"2026-12-14T12:00:00Z",
+            "period_end":"2027-01-14T12:00:00Z","included_segments":2500,"cap_segments":7500,"inbound_segments":986,
+            "allowance_overage_cents":12250,
+            "voice":{"used_minutes":310,"included_minutes":6000,"cap_minutes":18000},
+            "delivery":{"delivered":$delivered,"failed":3,"by_country":[{"country":"CA","delivered":$delivered,"failed":3}]},
+            "ai":[{"key":"draft","label":"drafts","used":120,"cap":1500}],
+            "history":[{"month":"2026-10","segments":1630},{"month":"2026-11","segments":1520},{"month":"2026-12","segments":$thisMonth}]}"""
+        shoot(name, dark, heightDp = heightDp, settle = true, afterShow = {
+            waitForText(waitFor)
+            afterShow()
+        }) {
+            CompositionLocalProvider(LocalAppLocale provides locale) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+                    UsageSection(settingsScope(), proCompany(), onCompanyUpdated = {})
+                }
+            }
         }
     }
 

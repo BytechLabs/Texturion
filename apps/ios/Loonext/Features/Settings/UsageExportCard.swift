@@ -1,65 +1,16 @@
 import SwiftUI
 
-/// #595 — the bookkeeper's usage export, on the phone.
-///
-/// Somewhere to ask for the file, and somewhere the finished file appears.
-///
-/// ## The rule lives in `packages/shared/src/usage-export.ts`
-///
-/// The default period, the capability and the words are owned there and this is
-/// the hand-port. `ParityVectorsTests` holds `lastCompleteMonth` to
-/// `packages/shared/vectors/last-complete-month.json`, and
-/// `UsageExportCardTests` holds the three sentences to the TypeScript that
-/// wrote them — change one side and the other side says so.
-///
-/// ## Design decisions, and the principle behind each
-///
-/// - **Never an empty form.** Opens on the last COMPLETE calendar month,
-///   editable. `from` is required by the API, so a blank pair is a form that
-///   cannot be submitted until somebody works out what to type. *Applying:
-///   Smart Defaults.*
-///
-/// - **Collapsed until asked for.** The usage screen already carries the
-///   fair-use state, delivery, the spending cap and the owner's Details drawer.
-///   Pulling a file is deliberate and occasional, and does not earn permanent
-///   space above any of that. *Applying: Zen of Clarity.*
-///
-/// - **The caveat before the button.** `EXPORT_USAGE_NOTE` says what the file is
-///   NOT — it is not a copy of the Stripe invoice — and it sits where the
-///   DECISION is made rather than in the file, where it would only ever be read
-///   by somebody already disappointed. *Applying: Ethical Friction.*
-///
-/// - **Absent, not disabled.** Asked as a CAPABILITY (`billing.manage`), never
-///   re-derived as a rank and never a hardcoded role list: #315 made roles
-///   capability sets precisely so a role added later that holds `billing.manage`
-///   gets this for free. Deliberately not `contacts.bulk`, which guards the
-///   exports carrying customer data — gating it that way would lock out the
-///   bookkeeper, the person this exists for.
-///
-/// - **The list has no role logic of its own.** `GET /v1/exports` already
-///   returns only the kinds the caller may collect (#581/C13), decided in the
-///   query rather than over its result. A second opinion here would be a second
-///   implementation of one security decision, which is the drift D79 exists to
-///   prevent.
+/// #595: the bookkeeper's usage export: the rule for its period, who gets it, and what its rows
+/// say. `packages/shared/src/usage-export.ts` owns the period and the capability;
+/// `ParityVectorsTests` and `UsageExportCardTests` hold this port to it.
 enum UsageExport {
 
     // MARK: - The words
 
-    // Hand-ported VERBATIM from `packages/shared/src/usage-export.ts`. Two of
-    // the four clients import that file; this one cannot, so
-    // `UsageExportCardTests` reads the TypeScript and compares it to these.
-    // Never reworded here — reword it there, and the test will send you back.
-    //
-    // #228: the ENGLISH of these three now lives in the catalogue and these
-    // resolve it with no locale, so the parity test still reads the same
-    // sentence the TypeScript holds. The card shows the reader's language by
-    // asking for the same keys with one.
+    // The catalogue's own words, held to the website's by `UsageExportCardTests`.
 
     /// `EXPORT_USAGE_ACTION`.
     static let action = AppStrings.translate(nil, "settingsMore.exportUsageAction")
-
-    /// `EXPORT_USAGE_BLURB`.
-    static let blurb = AppStrings.translate(nil, "settingsMore.exportUsageBlurb")
 
     /// `EXPORT_USAGE_NOTE`.
     static let note = AppStrings.translate(nil, "settingsMore.exportUsageNote")
@@ -310,21 +261,43 @@ struct UsageExportPeriod: Equatable, Sendable {
     let to: String
 }
 
-// MARK: - The card
+// MARK: - The row and its sheet
 
-/// The usage export, as a collapsed drawer in the Usage settings section.
-///
-/// Mounted unconditionally by `UsageSectionView`; the capability question is
-/// answered HERE, once, so there is exactly one place to get it wrong. The
-/// section itself is already behind `billing.manage`, and this does not lean on
-/// that: a card that renders whatever its host lets through is one host change
-/// away from being a leak.
+/// The capability question is answered here, once, and never by the screen that mounts the row.
 @MainActor
-struct UsageExportCard: View {
+struct UsageExportRow: View {
     let scope: SettingsScope
 
-    /// Collapsed until asked for.
-    @State private var open = false
+    @State private var isOpen = false
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        if UsageExport.isAvailable(to: scope.role) {
+            row
+        }
+    }
+
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
+
+    private var row: some View {
+        ItemRow(title: t("settingsMore.exportUsageAction"), onOpen: { isOpen = true })
+            .sheet(isPresented: $isOpen) {
+                SettingSheet(
+                    title: t("settingsMore.exportUsageAction"),
+                    message: t("settingsMore.exportUsageNote")
+                ) { UsageExportForm(scope: scope) }
+            }
+    }
+}
+
+/// Opens on the last complete month, so there is never an empty period to fill in.
+@MainActor
+private struct UsageExportForm: View {
+    let scope: SettingsScope
+
     @State private var from: Date
     @State private var to: Date
     @State private var starting = false
@@ -342,112 +315,43 @@ struct UsageExportCard: View {
 
     init(scope: SettingsScope) {
         self.scope = scope
-        // Smart Defaults: the form opens filled in, on the month a bookkeeper
-        // almost always wants, and stays editable.
         let period = UsageExport.defaultPeriod()
         _from = State(initialValue: period.from)
         _to = State(initialValue: period.to)
     }
 
     var body: some View {
-        if UsageExport.isAvailable(to: scope.role) {
-            card
-        }
-    }
-
-    private var card: some View {
-        SettingsCard(
-            title: t("settingsMore.usageExportTitle"), anchor: "usage-export",
-            description: open ? nil : t("settingsMore.exportUsageBlurb")
-        ) {
-            VStack(alignment: .leading, spacing: 12) {
-                if open {
-                    form
-                } else {
-                    openButton
-                }
-                // Below both states: a file somebody asked for yesterday is the
-                // reason they opened this card, and making them expand a form to
-                // find it would be a worse answer than the sentence that sent
-                // them here.
-                exports
-            }
-        }
-        .task(id: "\(scope.companyId)|\(reloadKey)") { await watch() }
-    }
-
-    // MARK: - Collapsed
-
-    private var openButton: some View {
-        Button {
-            open = true
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "doc")
-                    .font(.scaled(IconSize.small))
-                Text(t("settingsMore.exportUsageAction"))
-                    .font(.golos(14, weight: .semibold))
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.down")
-                    .font(.scaled(IconSize.small))
-                    .foregroundStyle(.secondary)
-            }
-            .foregroundStyle(BrandColor.olive)
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - Open
-
-    private var form: some View {
         VStack(alignment: .leading, spacing: 10) {
             DatePicker(
                 t("settingsMore.exportFrom"),
                 selection: $from,
                 displayedComponents: [.date]
             )
-            .datePickerStyle(.compact)
-            // The end can never precede the start — the API refuses that pair,
-            // and a picker that cannot express it is a better answer than an
-            // error message explaining it.
+            // The server refuses an end before the start, so the picker cannot offer one.
             DatePicker(
                 t("settingsMore.exportTo"),
                 selection: $to,
                 in: from...,
                 displayedComponents: [.date]
             )
-            .datePickerStyle(.compact)
-
-            // Ethical Friction: what this file is NOT, before the button rather
-            // than inside the file.
-            Text(t("settingsMore.exportUsageNote"))
-                .font(.golos(12))
-                .foregroundStyle(BrandColor.muted600)
-
             InlineError(problem)
-
-            HStack(spacing: 10) {
-                Button(
-                    starting ? t("settingsMore.starting") : t("settingsMore.startIt")
-                ) { start() }
-                    .buttonStyle(.filled)
-                    .disabled(starting)
-                Button(t("common.cancel")) { open = false }
-                    .buttonStyle(.secondary)
-                    .disabled(starting)
-            }
+            Button(
+                starting ? t("settingsMore.starting") : t("settingsMore.exportUsageAction")
+            ) { start() }
+                .buttonStyle(.filled)
+                .disabled(starting)
+                .padding(.top, 6)
+            exports
         }
-        // Moving the start past the end carries the end with it, rather than
-        // leaving a pair the server would refuse.
+        .datePickerStyle(.compact)
+        .font(.golos(15))
         .onChange(of: from) { _, next in
             if to < next { to = next }
         }
+        .task(id: "\(scope.companyId)|\(reloadKey)") { await watch() }
     }
 
-    /// The usage files asked for so far. An empty list renders NOTHING rather than
-    /// an empty state. A workspace that has never taken an export is the ordinary
-    /// case, and a line saying so would be permanent furniture explaining an
-    /// absence nobody asked about.
+    /// The files asked for so far. Nothing is drawn for a workspace that never took one.
     @ViewBuilder
     private var exports: some View {
         switch recent {
@@ -456,26 +360,20 @@ struct UsageExportCard: View {
         case .failed(let message):
             InlineError(message)
         case .ready(let rows):
-            if !rows.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(rows) { row in
-                        UsageExportRow(export: row)
-                    }
-                    if stoppedWatching {
-                        // Honest about having stopped, rather than a spinner no
-                        // longer attached to anything.
-                        Text(t("settingsMore.exportStoppedWatching"))
-                            .font(.golos(12))
-                            .foregroundStyle(BrandColor.muted600)
-                        Button(t("settingsMore.exportCheckAgain")) {
-                            stoppedWatching = false
-                            reloadKey += 1
-                        }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(rows) { row in
+                    Divider()
+                    AskedExport(export: row)
                 }
-                .padding(.top, 4)
+            }
+            if stoppedWatching {
+                ReadOnlyLine(t("settingsMore.exportStoppedWatching"))
+                Button(t("settingsMore.exportCheckAgain")) {
+                    stoppedWatching = false
+                    reloadKey += 1
+                }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
             }
         }
     }
@@ -541,10 +439,7 @@ struct UsageExportCard: View {
                 if result.already_building {
                     scope.showMessage(t("settingsMore.exportAlreadyBuilding"))
                 }
-                // The form has done its job; the list below is now the thing
-                // worth looking at. Re-reading also restarts the poll, because
-                // there is finally something in flight to watch.
-                open = false
+                // Reads the list again and watches what was started.
                 reloadKey += 1
             } catch {
                 problem = error.userMessage
@@ -555,7 +450,7 @@ struct UsageExportCard: View {
 }
 
 /// One recent export: where it is up to, and the file if there is one.
-private struct UsageExportRow: View {
+private struct AskedExport: View {
     let export: DataExport
 
     @Environment(\.appLocale) private var appLocale
@@ -610,7 +505,6 @@ private struct UsageExportRow: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(BrandColor.inset, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.vertical, 10)
     }
 }
