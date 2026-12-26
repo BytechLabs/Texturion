@@ -15,6 +15,7 @@ import {
   TASK_OVERDUE_GRACE_MINUTES,
   TASK_OVERDUE_MAX_LATE_MINUTES,
 } from "./overdue-notice";
+import { TASK_NOTICES_PER_COMPANY } from "./due-notice";
 
 vi.mock(import("../notifications/deliver"), () => ({
   deliverPush: vi.fn(async () => undefined),
@@ -62,7 +63,7 @@ function world(
   } = {},
 ): SupabaseStub {
   const sb = supabaseStub(env);
-  sb.on("GET", "/rest/v1/tasks", () => options.tasks ?? [overdueTask()]);
+  sb.on("POST", "/rest/v1/rpc/api_due_task_notices", () => options.tasks ?? [overdueTask()]);
   sb.on("PATCH", "/rest/v1/tasks", () => (options.claimLost ? [] : [{ id: TASK_ID }]));
   sb.on("GET", "/rest/v1/task_assignees", () =>
     (options.crew ?? [ASSIGNEE]).map((user_id) => ({ task_id: TASK_ID, user_id })),
@@ -117,15 +118,13 @@ describe("the overdue alert", () => {
     const sb = world();
     await notifyOverdueTasksJob(env, NOW);
 
-    const scan = sb.find("GET", "/rest/v1/tasks")[0].url.searchParams;
-    expect(scan.get("overdue_notified_at")).toBe("is.null");
-    expect(scan.get("task_done_at")).toBe("is.null");
-    expect(scan.get("deleted_at")).toBe("is.null");
-    expect(scan.getAll("due_at")).toEqual([
-      `lte.${minutesAgo(TASK_OVERDUE_GRACE_MINUTES)}`,
-      `gte.${minutesAgo(TASK_OVERDUE_MAX_LATE_MINUTES)}`,
-    ]);
-    expect(scan.get("limit")).toBe(String(TASK_OVERDUE_BATCH));
+    expect(sb.find("POST", "/rest/v1/rpc/api_due_task_notices")[0].body).toEqual({
+      p_kind: "overdue",
+      p_due_from: minutesAgo(TASK_OVERDUE_MAX_LATE_MINUTES),
+      p_due_to: minutesAgo(TASK_OVERDUE_GRACE_MINUTES),
+      p_per_company: TASK_NOTICES_PER_COMPANY,
+      p_limit: TASK_OVERDUE_BATCH,
+    });
     expect(TASK_OVERDUE_GRACE_MINUTES).toBe(15);
   });
 

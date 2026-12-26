@@ -293,9 +293,11 @@ export async function syncCalendarVisits<Connection extends CalendarVisitConnect
   workerId: string;
   retrySeconds(error: unknown, attempts: number): number;
   errorCode(error: unknown): string;
+  /** Whether the run has no time left for another calendar. */
+  outOfTime(): boolean;
 }): Promise<number> {
   let compared = 0;
-  while (compared < CONNECTIONS_PER_RUN) {
+  while (compared < CONNECTIONS_PER_RUN && !deps.outOfTime()) {
     const sync = await deps.store.claim(deps.workerId, LEASE_SECONDS);
     if (!sync) break;
     compared += 1;

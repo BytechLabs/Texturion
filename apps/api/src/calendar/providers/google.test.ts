@@ -6,6 +6,7 @@ import {
   GoogleCalendarProvider,
   normalizeGoogleEvent,
   refreshGoogleAccessToken,
+  revokeGoogleGrant,
 } from "./google";
 import { hashCalendarDescription } from "./normalize";
 import { CalendarEventNotFoundError, CalendarFullResyncRequiredError, CalendarPreconditionError, CalendarProviderError, CalendarReauthRequiredError, CalendarRetryableError } from './types';
@@ -534,6 +535,22 @@ describe("Google calendar provider", () => {
     ).resolves.toMatchObject({ accessToken: "a2", refreshToken: "r" });
     const tokenBody = mock.mock.calls[0]?.[1]?.body;
     expect(tokenBody instanceof URLSearchParams && tokenBody.get("code_verifier")).toBe("verifier");
+  });
+
+  it("gives access back at Google, and a token Google already forgot is done", async () => {
+    const { fetcher, mock } = queuedFetch(
+      new Response(null, { status: 200 }),
+      json({ error: "invalid_token" }, 400),
+      json({ error: "backend" }, 503),
+    );
+
+    await revokeGoogleGrant(fetcher, "refresh-1");
+    expect(mock.mock.calls[0]?.[0]).toBe("https://oauth2.googleapis.com/revoke");
+    const sent = mock.mock.calls[0]?.[1]?.body;
+    expect(sent instanceof URLSearchParams && sent.get("token")).toBe("refresh-1");
+
+    await expect(revokeGoogleGrant(fetcher, "refresh-1")).resolves.toBeUndefined();
+    await expect(revokeGoogleGrant(fetcher, "refresh-1")).rejects.toThrow("503");
   });
 
   it("establishes replacement channels before stopping old watches", async () => {

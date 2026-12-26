@@ -142,6 +142,8 @@ function stubFetch(...routes: FetchRoute[]) {
       (url) => url.pathname.endsWith("/rest/v1/task_assignees"),
       () => [],
     ).route,
+    // Every list read asks which numbers the caller may see. No rules here.
+    numberAccessRoute(),
   );
 }
 
@@ -192,6 +194,7 @@ async function request(
   path: string,
   body?: unknown,
   app = memberApp,
+  bindings: Env = env,
 ): Promise<Response> {
   return app.fetch(
     new Request(`https://api.loonext.com${path}`, {
@@ -203,7 +206,7 @@ async function request(
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
-    env,
+    bindings,
   );
 }
 
@@ -290,6 +293,24 @@ describe("POST /v1/tasks — promote a message", () => {
     // snippet default applied.
     const body = await response.json<{ title: string }>();
     expect(body.title).toBe("Hey the kitchen sink is leaking again");
+  });
+
+  it("429 once a member creates tasks faster than the limit, before any write", async () => {
+    const stubs = createStubs();
+    stubFetch(...stubs.all);
+    const limit = vi.fn(async () => ({ success: false }));
+
+    const response = await request(
+      "POST",
+      "/v1/tasks",
+      { message_id: MESSAGE_ID },
+      memberApp,
+      { ...env, TASK_CREATE_RATE_LIMITER: { limit } },
+    );
+
+    expect(response.status).toBe(429);
+    expect(limit).toHaveBeenCalledWith({ key: `task-create:${COMPANY_ID}:${auth.subject}` });
+    expect(stubs.rpc.calls).toHaveLength(0);
   });
 
   it("409 conflict on a second live promotion of the same message (partial-unique)", async () => {
@@ -1048,6 +1069,24 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     expect(q.get("or")).toBe(
       `(phone_number_id.is.null,phone_number_id.not.in.(${HIDDEN_NUM}))`,
     );
+  });
+
+  it("the plain list leaves out tasks on numbers hidden from the caller", async () => {
+    const HIDDEN_NUM = "f0000000-0000-4000-8000-0000000000f1";
+    const list = listStub([]);
+    stubFetch(
+      jwksRoute(auth),
+      membersRoute(),
+      numberAccessRoute([{ phone_number_id: HIDDEN_NUM, level: "none" }]),
+      list.route,
+    );
+    expect((await request("GET", "/v1/tasks")).status).toBe(200);
+    const q = list.calls[0].url.searchParams;
+    // Only a conversation on a hidden number is matched, and matched rows are
+    // left out, so a task with no conversation stays.
+    expect(q.get("select")).toContain("hidden_line:conversations!conversation_id()");
+    expect(q.get("hidden_line.phone_number_id")).toBe(`in.(${HIDDEN_NUM})`);
+    expect(q.get("hidden_line")).toBe("is.null");
   });
 
   it("has_location projects the flat view row → done + contact, stripping view-only columns (#221)", async () => {

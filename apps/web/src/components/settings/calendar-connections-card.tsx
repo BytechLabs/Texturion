@@ -17,8 +17,8 @@ import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
-import { useAuthorizeCalendarConnection, useCalendarConnections, useDisconnectCalendarConnection } from '@/lib/api/calendar';
-import type { CalendarConnection, CalendarConnectionsView, CalendarProvider } from '@/lib/api/calendar';
+import { useAuthorizeCalendarConnection, useCalendarConnections, useDisconnectCalendarConnection, useFinishCalendarConnection } from '@/lib/api/calendar';
+import type { CalendarConnection, CalendarConnectionOutcome, CalendarConnectionsView, CalendarHandover, CalendarProvider } from '@/lib/api/calendar';
 import { formatTimestamp } from "@/lib/format/time";
 
 const PROVIDERS = ["google", "microsoft"] as const;
@@ -41,6 +41,27 @@ function connectLabel(t: Translate, provider: CalendarProvider): string {
 
 function relative(iso: string, t: Translate): string {
   return formatTimestamp(iso, { style: "long", t });
+}
+
+/** What the provider sent back, which the API left after the "#". */
+function handoverFrom(hash: string): CalendarHandover | null {
+  const sent = new URLSearchParams(hash.replace(/^#/, ""));
+  const provider = PROVIDERS.find((known) => known === sent.get("calendar_provider"));
+  const state = sent.get("calendar_state");
+  const code = sent.get("calendar_code");
+  return provider && state && code ? { provider, state, code } : null;
+}
+
+function announceOutcome(t: Translate, outcome: CalendarConnectionOutcome | "failed") {
+  if (outcome === "connected") {
+    toast.success(t("calendarFeed.connectedToast"));
+  } else if (outcome === "replacement_requires_disconnect") {
+    toast.error(t("calendarFeed.replacementRequiresDisconnect"));
+  } else if (outcome === "disconnect_in_progress") {
+    toast.error(t("calendarFeed.disconnectInProgress"));
+  } else {
+    toast.error(t("calendarFeed.authorizationFailed"));
+  }
 }
 
 function ConnectionStatus({ connection }: { connection: CalendarConnection }) {
@@ -89,6 +110,8 @@ export function CalendarConnectionsCard() {
   const view = useCalendarConnections();
   const authorize = useAuthorizeCalendarConnection();
   const disconnect = useDisconnectCalendarConnection();
+  const finish = useFinishCalendarConnection();
+  const { mutate: finishConnection } = finish;
   const [disconnecting, setDisconnecting] = useState<CalendarConnection | null>(null);
   const handledOauthOutcome = useRef<string | null>(null);
 
@@ -96,6 +119,7 @@ export function CalendarConnectionsCard() {
     const url = new URL(window.location.href);
     const outcome = url.searchParams.get("calendar");
     if (
+      outcome !== "finish" &&
       outcome !== "connected" &&
       outcome !== "failed" &&
       outcome !== "replacement_requires_disconnect" &&
@@ -104,24 +128,25 @@ export function CalendarConnectionsCard() {
     if (handledOauthOutcome.current === url.href) return;
     handledOauthOutcome.current = url.href;
 
-    if (outcome === "connected") {
-      toast.success(t("calendarFeed.connectedToast"));
-    } else if (outcome === "replacement_requires_disconnect") {
-      toast.error(t("calendarFeed.replacementRequiresDisconnect"));
-    } else if (outcome === "disconnect_in_progress") {
-      toast.error(t("calendarFeed.disconnectInProgress"));
-    } else {
-      toast.error(t("calendarFeed.authorizationFailed"));
-    }
-
+    const handover = outcome === "finish" ? handoverFrom(url.hash) : null;
+    // Out of the address first: it is for one use, and not for the history.
     url.searchParams.delete("calendar");
     const query = url.searchParams.toString();
     window.history.replaceState(
       window.history.state,
       "",
-      `${url.pathname}${query ? `?${query}` : ""}${url.hash}`,
+      `${url.pathname}${query ? `?${query}` : ""}${outcome === "finish" ? "#calendar" : url.hash}`,
     );
-  }, [t]);
+
+    if (handover) {
+      finishConnection(handover, {
+        onSuccess: (result) => announceOutcome(t, result.outcome),
+        onError: () => announceOutcome(t, "failed"),
+      });
+    } else {
+      announceOutcome(t, outcome === "finish" ? "failed" : outcome);
+    }
+  }, [t, finishConnection]);
 
   const connections = view.data?.connections ?? [];
   const disclosures = view.data?.disclosures ?? [];
@@ -179,6 +204,11 @@ export function CalendarConnectionsCard() {
       >
         {t("calendarFeed.twoWayDisclosure")}
       </p>
+      {finish.isPending && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("calendarFeed.finishing")}
+        </p>
+      )}
       {disclosures.length > 0 && (
         <ul className="space-y-2">
           {disclosures.map((disclosure) => (
@@ -268,7 +298,7 @@ export function CalendarConnectionsCard() {
                     <Button
                       type="button"
                       size="sm"
-                      disabled={authorize.isPending}
+                      disabled={authorize.isPending || finish.isPending}
                       aria-describedby="calendar-connection-disclosure"
                       onClick={() => startAuthorization(connection.provider)}
                     >
@@ -308,7 +338,7 @@ export function CalendarConnectionsCard() {
               key={provider}
               variant="outline"
               size="sm"
-              disabled={authorize.isPending}
+              disabled={authorize.isPending || finish.isPending}
               aria-describedby="calendar-connection-disclosure"
               onClick={() => startAuthorization(provider)}
             >

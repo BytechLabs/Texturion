@@ -52,6 +52,7 @@ const SUITES = [
   "appv2",
   "for_you_notifications",
   "send_features",
+  "calendar_shares_and_follows_people",
   "voice_wave",
   "global_search",
   "storage_accounting",

@@ -390,6 +390,13 @@ const envSchema = z.object({
    * → the gate is skipped.
    */
   VERIFY_RATE_LIMITER: rateLimiterSchema.optional(),
+
+  /** New tasks per member, keyed on company + user. Optional, like the others. */
+  TASK_CREATE_RATE_LIMITER: rateLimiterSchema.optional(),
+
+  /** Google and Microsoft calendar notices, keyed on IP. Optional, like the others. */
+  CALENDAR_WEBHOOK_RATE_LIMITER: rateLimiterSchema.optional(),
+
   /**
    * #513: the number picker's own limiter, separate from VERIFY's 3/minute.
    *
