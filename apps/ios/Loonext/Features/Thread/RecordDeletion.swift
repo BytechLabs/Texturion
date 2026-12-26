@@ -15,6 +15,8 @@ struct TrashLinkedTask: Codable, Identifiable, Sendable {
     let id: String
     let number: Int
     let trashed: Bool
+    /// Nil from an API that only sends the number.
+    var title: String?
 }
 
 private struct TrashSourceTasks: Decodable, Sendable {

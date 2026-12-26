@@ -1,15 +1,28 @@
 package com.loonext.android.features.tasks
 
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -19,8 +32,11 @@ import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.MemberRole
+import com.loonext.android.core.model.TaskRepeat
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.theme.LoonextTheme
+import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -33,6 +49,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -45,6 +62,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 private const val NEW_TASK =
     """{"id":"gutter","company_id":"co_1","title":"Fit gutter","created_by_user_id":"usr_1","created_at":"2026-12-01T08:00:00Z","updated_at":"2026-12-01T08:00:00Z"}"""
@@ -93,7 +112,22 @@ class PlannerTest {
         save = listOf(booked.copy(date = days.last())),
         texts = listOf("sink"),
     )
+    private val fillAsks = CopyOnWriteArrayList<String>()
+    private val fill = FilledWeek(
+        people = listOf("sam"),
+        visits = listOf(
+            MovedVisit("paint", "Paint the porch", days.last(), "08:00", "10:00", listOf("dana")),
+            MovedVisit("fence", "Mend the fence", days.last(), "13:00", "15:00", listOf("sam")),
+        ),
+        save = listOf(
+            PlannerBooking("b2", "paint", "dana", days.last(), "08:00", "10:00"),
+            PlannerBooking("b3", "fence", "sam", days.last(), "13:00", "15:00"),
+        ),
+        texts = listOf("paint"),
+        left = 1,
+    )
     @Volatile private var saveFails = false
+    @Volatile private var repeated = false
     @Volatile private var correction: BookingCorrection? = null
     private val undo = BookingChange(
         remove = listOf("undo-this"),
@@ -101,6 +135,7 @@ class PlannerTest {
         reminders = listOf(TaskReminder("paint", on = true)),
     )
     private val sent = CopyOnWriteArrayList<Pair<String, String>>()
+    private val undone = CopyOnWriteArrayList<String>()
     private val opened = mutableListOf<String>()
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -120,12 +155,27 @@ class PlannerTest {
                 moveAsks += listOf("to", "person", "give_to").associateWith { request.url.queryParameter(it) }
                 MockResponse(body = json.encodeToString(move))
             }
+            "GET /v1/planner/fill" -> {
+                fillAsks += request.url.queryParameter("people").orEmpty()
+                MockResponse(body = json.encodeToString(fill))
+            }
+            "POST /v1/planner/time-off" -> {
+                val ask = json.parseToJsonElement(body).jsonObject
+                val off = TimeOff("off-1", ask.getValue("from").jsonPrimitive.content, ask.getValue("to").jsonPrimitive.content)
+                week = week.copy(people = week.people.map { if (it.id == "sam") it.copy(time_off = listOf(off)) else it })
+                MockResponse(body = json.encodeToString(SavedTimeOff(week, off.id, visits = 1, first_visit = today)))
+            }
+            "DELETE /v1/planner/time-off/off-1" -> {
+                undone += request.url.queryParameter("undo").orEmpty()
+                week = week.copy(people = week.people.map { it.copy(time_off = emptyList()) })
+                MockResponse(body = """{"week":${json.encodeToString(week)}}""")
+            }
             "PUT /v1/planner/hours" -> MockResponse(body = json.encodeToString(week))
             "PUT /v1/planner/bookings" -> {
                 if (saveFails) return MockResponse(code = 500, body = """{"error":"internal"}""")
                 val change = json.decodeFromString<BookingChange>(body)
                 week = week.applying(change)
-                MockResponse(body = json.encodeToString(SavedBookings(week, undo, correction = correction)))
+                MockResponse(body = json.encodeToString(SavedBookings(week, undo, correction = correction, repeated = repeated)))
             }
             "POST /v1/tasks" -> {
                 week = week.copy(tasks = week.tasks + PlannerTask("gutter", "Fit gutter"))
@@ -159,13 +209,47 @@ class PlannerTest {
         server.close()
     }
 
-    private fun show(role: String = MemberRole.OWNER, bookTask: String? = null) {
+    private fun show(role: String = MemberRole.OWNER, me: String = "dana", bookTask: String? = null) {
         compose.setContent {
             LoonextTheme {
-                Planner(graph, "co_1", role, "UTC", onClose = {}, onOpenTask = { opened += it }, bookTask = bookTask)
+                Planner(graph, "co_1", role, me, "UTC", onClose = {}, onOpenTask = { opened += it }, bookTask = bookTask)
             }
         }
-        waitFor("Paint the porch")
+        waitFor("to book")
+    }
+
+    private fun inSheet(text: String) =
+        compose.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(hasTestTag("planner-sheet")))
+
+    /** Opens what waits, and the task in it. */
+    private fun openPaint() {
+        compose.onNodeWithText("1 task to book").performScrollTo().performClick()
+        compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
+    }
+
+    /** Somebody's name in the day, which opens what can be done for them. */
+    private fun name(name: String) = compose.onNode(hasText(name) and hasClickAction())
+
+    private fun fromName(name: String, action: String) {
+        name(name).performScrollTo().performClick()
+        compose.onNodeWithText(action).performClick()
+    }
+
+    private fun openTimeOffOfSam() {
+        fromName("Sam", "Time off")
+        waitFor("Pick a day")
+    }
+
+    private fun closeSheet() {
+        compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("planner-sheet")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** From the menu beside a visit's title. */
+    private fun fromMenu(action: String) {
+        compose.onNodeWithContentDescription("More actions").performScrollTo().performClick()
+        waitFor(action)
+        compose.onNodeWithText(action).performClick()
     }
 
     private fun waitFor(text: String) = compose.waitUntil(10_000) {
@@ -176,12 +260,24 @@ class PlannerTest {
 
     private fun change(index: Int) = json.decodeFromString<BookingChange>(sent[index].second)
 
+    private fun shoot(name: String, of: SemanticsNodeInteraction = compose.onNodeWithTag("planner-sheet")) =
+        keep(name) { of.captureToImage().asAndroidBitmap() }
+
+    /** With the menu that is open. */
+    private fun shootAll(name: String) = keep(name) { compose.pictureOfAllWindows() }
+
+    private fun keep(name: String, picture: () -> Bitmap) {
+        compose.waitForIdle()
+        val file = File("build/screenshots/evidence/$name.png").apply { parentFile?.mkdirs() }
+        file.outputStream().use { picture().compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     @Test
     fun `a task to book opens with its person and books in one press, and Undo sends back what the server gave`() {
         show()
-        compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
+        openPaint()
         waitFor("Who")
-        compose.onNodeWithText("Book").performScrollTo().performClick()
+        inSheet("Book").performClick()
         waitFor("Booked Dana for")
 
         val saved = change(0).save.single()
@@ -197,11 +293,11 @@ class PlannerTest {
     fun `another day or person takes the place of the one chosen`() {
         show()
         compose.onNodeWithText("Inspect sink leak").performClick()
-        waitFor("Add a day or person")
+        waitFor("Save")
         val other = days.last()
         compose.onNodeWithContentDescription(TimestampFormat.fullDay(LocalDate.parse(other), "en")).performScrollTo().performClick()
         compose.onAllNodes(hasText("Dana"))[1].performScrollTo().performClick()
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
         waitForSent(1)
         assertEquals(listOf(booked.copy(assignee_id = "dana", date = other)), change(0).save)
         assertEquals(emptyList<String>(), change(0).remove)
@@ -211,13 +307,44 @@ class PlannerTest {
     fun `a day and a person can be added to a visit`() {
         show()
         compose.onNodeWithText("Inspect sink leak").performClick()
-        waitFor("Add a day or person")
-        compose.onNodeWithText("Add a day or person").performScrollTo().performClick()
+        waitFor("Save")
+        fromMenu("Add a day or person")
         compose.onAllNodes(hasText("Dana"))[1].performScrollTo().performClick()
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
         waitForSent(1)
         assertEquals(listOf("sam", "dana"), change(0).save.map { it.assignee_id })
         assertEquals("b1", change(0).save.first().id)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `a repeating task says so once booked, and its later visits change only when asked`() {
+        val weekly = TaskRepeat(kind = "schedule", unit = "week", every = 2)
+        week = week.copy(tasks = week.tasks.map { if (it.id == "sink") it.copy(repeats = true, repeat = weekly) else it })
+        show()
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        waitFor("Save")
+        // How often is changed on the task.
+        compose.onNodeWithText("Repeat").assertDoesNotExist()
+        compose.onNodeWithText("Repeats every 2 weeks").performClick()
+        assertEquals(listOf("sink"), opened)
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        waitFor("Save")
+        compose.onNodeWithText("Save").performClick()
+        waitForSent(1)
+        assertEquals(null, change(0).later)
+
+        repeated = true
+        waitFor("Booked Sam for")
+        compose.onAllNodes(hasText("Inspect sink leak"))[0].performClick()
+        waitFor("Save")
+        compose.onNodeWithText("Change the later visits too").assertExists()
+        shoot("planner-later-visits")
+        fromMenu("Remove this and later visits")
+        waitForSent(2)
+        assertEquals(true, change(1).later)
+        waitFor("Same every time it repeats.")
     }
 
     @Test
@@ -225,10 +352,10 @@ class PlannerTest {
         week = week.copy(bookings = listOf(booked, booked.copy(id = "b2", assignee_id = "dana")))
         show()
         compose.onAllNodes(hasText("Inspect sink leak"))[0].performClick()
-        waitFor("Add a day or person")
+        waitFor("Save")
         val other = days.last()
         compose.onNodeWithContentDescription(TimestampFormat.fullDay(LocalDate.parse(other), "en")).performScrollTo().performClick()
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
         waitForSent(1)
         assertEquals(setOf("b1" to other, "b2" to other), change(0).save.map { it.id to it.date }.toSet())
     }
@@ -237,8 +364,10 @@ class PlannerTest {
     fun `a day moves in two presses, showing where its visits go`() {
         show()
         compose.onNodeWithText("Move day").performClick()
-        waitFor(TimestampFormat.weekdayDate(LocalDate.parse(days.last()), false, "en"))
-        compose.onNodeWithText("Move").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Inspect sink leak")).fetchSemanticsNodes().size == 2 }
+        // Only Sam has visits, and is chosen above. Their name isn't said again on each.
+        compose.onNodeWithText("PM, Sam", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Move").performClick()
         waitFor("Moved to")
         assertEquals(move.save, change(0).save)
         assertEquals(listOf("sink"), change(0).texts)
@@ -246,19 +375,92 @@ class PlannerTest {
     }
 
     @Test
+    fun `what one person has is moved from their name`() {
+        show()
+        fromName("Sam", "Move visits")
+        waitFor("Move Sam's visits")
+        assertEquals(2, compose.onAllNodes(hasText(TimestampFormat.fullDay(LocalDate.parse(today), "en"))).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Whose visits").assertDoesNotExist()
+        compose.waitUntil(10_000) { moveAsks.any { it["person"] == "sam" } }
+    }
+
+    @Test
+    fun `what is still to book is listed, and the rest is found by name with the day it has`() {
+        show()
+        compose.onNodeWithContentDescription("Book a task").performClick()
+        waitFor("Search or type a new task")
+        compose.onNodeWithText("Paint the porch").assertExists()
+        val day = TimestampFormat.weekdayDate(LocalDate.parse(today), false, "en")
+        compose.onNodeWithText("Booked $day").assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).performTextReplacement("sink")
+        waitFor("Booked $day")
+        compose.onNodeWithText("Paint the porch").assertDoesNotExist()
+    }
+
+    @Test
     fun `somebody's day can be given to somebody else, without texting the customers`() {
         show()
         compose.onNodeWithText("Move day").performClick()
         waitFor("Who goes")
-        compose.onAllNodes(hasText("Dana"))[1].performScrollTo().performClick()
+        inSheet("Sam").performScrollTo().performClick()
+        compose.onAllNodes(hasText("Dana")).onLast().performClick()
         waitFor("Give to Dana")
         compose.waitUntil(10_000) { moveAsks.any { it["give_to"] == "dana" && it["person"] == "sam" } }
         compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Give to Dana").assertIsEnabled() }.isSuccess }
-        compose.onNodeWithText("Text the customers about the change").performScrollTo().assertIsOn().performClick()
-        compose.onNodeWithText("Give to Dana").performScrollTo().performClick()
+        compose.onNodeWithText("Text the customers about the change").assertIsOn().performClick()
+        compose.onNodeWithText("Give to Dana").performClick()
         waitFor("Dana has these visits now.")
         assertEquals(listOf(TaskReminder("sink", on = false)), change(0).reminders)
         assertEquals(null, change(0).texts)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `everything that waits is booked in two presses`() {
+        week = week.copy(tasks = week.tasks + PlannerTask("fence", "Mend the fence") + PlannerTask("deck", "Stain the deck"))
+        show()
+        compose.onNodeWithText("Book all").performScrollTo().performClick()
+        waitFor("No room in these two weeks")
+        compose.onNodeWithText("Stain the deck").assertExists()
+        shoot("planner-book-all")
+        compose.onNodeWithText("Book 2 visits").performClick()
+        waitFor("2 visits booked.")
+        assertEquals(fill.save, change(0).save)
+        assertEquals(listOf("paint"), change(0).texts)
+        compose.onNodeWithText("Book all").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a task can be left out, and who does the others can be chosen`() {
+        week = week.copy(tasks = week.tasks + PlannerTask("fence", "Mend the fence"))
+        show()
+        compose.onNodeWithText("Book all").performScrollTo().performClick()
+        waitFor("Share the tasks nobody is on between")
+        compose.onNode(hasText("Dana") and hasClickAction() and hasAnyAncestor(hasTestTag("planner-sheet")) and !isToggleable()).performClick()
+        compose.waitUntil(10_000) { fillAsks.contains("sam,dana") }
+        compose.onNode(hasText("Paint the porch") and isToggleable()).performScrollTo().performClick()
+        compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Book 1 visit").assertIsEnabled() }.isSuccess }
+        compose.onNodeWithText("Book 1 visit").performClick()
+        waitForSent(1)
+        assertEquals(listOf("fence"), change(0).save.map { it.task_id })
+        assertEquals(emptyList<String>(), change(0).texts.orEmpty())
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `a task can be made to repeat where it is booked`() {
+        show()
+        openPaint()
+        waitFor("Repeat")
+        compose.onNodeWithText("Never").performScrollTo().performClick()
+        waitFor("Every 2 weeks")
+        compose.onNodeWithText("Every week").performClick()
+        shoot("planner-repeat")
+        inSheet("Book").performClick()
+        waitForSent(1)
+        assertEquals(BookingRepeat("paint", "week", 1), change(0).repeat)
     }
 
     @Test
@@ -266,15 +468,14 @@ class PlannerTest {
         val later = days.map { LocalDate.parse(it).plusDays(14).toString() }
         laterWeek = week.copy(days = later, bookings = emptyList(), people = week.people.map { it.copy(days = later.associateWith { open }) })
         show()
-        compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
+        openPaint()
         waitFor("Who")
         compose.onNodeWithContentDescription("Later days").performScrollTo().performClick()
         val day = compose.onNodeWithContentDescription(TimestampFormat.fullDay(LocalDate.parse(later.last()), "en"))
         day.performScrollTo().performClick()
         compose.waitUntil(10_000) { asked.contains(later.first()) }
-        compose.onNodeWithText("Book").performScrollTo()
-        compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Book").assertIsEnabled() }.isSuccess }
-        compose.onNodeWithText("Book").performClick()
+        compose.waitUntil(10_000) { runCatching { inSheet("Book").assertIsEnabled() }.isSuccess }
+        inSheet("Book").performClick()
         waitForSent(1)
         assertEquals(later.last(), change(0).save.maxOf { it.date })
     }
@@ -282,10 +483,10 @@ class PlannerTest {
     @Test
     fun `the customer's text about a visit can be left out`() {
         show()
-        compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
+        openPaint()
         waitFor("Who")
-        compose.onNodeWithText("Text Maria about this visit").performScrollTo().assertIsOn().performClick()
-        compose.onNodeWithText("Book").performScrollTo().performClick()
+        compose.onNodeWithText("Text Maria about this visit").assertIsOn().performClick()
+        inSheet("Book").performClick()
         waitForSent(1)
         assertEquals(listOf(TaskReminder("paint", on = false)), change(0).reminders)
         assertEquals(emptyList<String>(), change(0).texts)
@@ -296,8 +497,8 @@ class PlannerTest {
         correction = BookingCorrection("text-1", "Your visit moved to Friday.", "Maria")
         show()
         compose.onNodeWithText("Inspect sink leak").performClick()
-        waitFor("Remove")
-        compose.onNodeWithText("Remove").performScrollTo().performClick()
+        waitFor("Save")
+        fromMenu("Remove this visit")
         waitFor("Maria will get this text unless you stop it.")
         compose.onNodeWithText("Your visit moved to Friday.").assertExists()
         compose.onNodeWithText("Undo").assertDoesNotExist()
@@ -318,7 +519,7 @@ class PlannerTest {
         compose.onNodeWithText("Use “Fit gutter”").performClick()
         waitFor("Who")
         compose.onAllNodes(hasText("Sam"))[1].performScrollTo().performClick()
-        compose.onNodeWithText("Book").performScrollTo().performClick()
+        inSheet("Book").performClick()
         waitFor("Booked Sam for")
 
         assertEquals(listOf("POST /v1/tasks", "PUT /v1/planner/bookings"), sent.map { it.first })
@@ -328,10 +529,10 @@ class PlannerTest {
     @Test
     fun `a visit booked for nobody yet is on its day, and can be given to somebody`() {
         show()
-        compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
+        openPaint()
         waitFor("Who")
         compose.onNodeWithText("Nobody yet").performScrollTo().performClick()
-        compose.onNodeWithText("Book").performScrollTo().performClick()
+        inSheet("Book").performClick()
         waitFor("Nobody is going yet.")
         assertEquals(null, change(0).save.single().assignee_id)
 
@@ -339,7 +540,7 @@ class PlannerTest {
         compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
         waitFor("Who")
         compose.onAllNodes(hasText("Sam"))[1].performScrollTo().performClick()
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
         waitForSent(2)
         assertEquals(change(0).save.single().copy(assignee_id = "sam"), change(1).save.single())
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Nobody yet")).fetchSemanticsNodes().isEmpty() }
@@ -350,8 +551,8 @@ class PlannerTest {
         saveFails = true
         show()
         compose.onNodeWithText("Inspect sink leak").performClick()
-        waitFor("Remove")
-        compose.onNodeWithText("Remove").performScrollTo().performClick()
+        waitFor("Save")
+        fromMenu("Remove this visit")
         waitForSent(1)
         assertEquals(listOf("b1"), change(0).remove)
         waitFor("Inspect sink leak")
@@ -360,7 +561,9 @@ class PlannerTest {
     @Test
     fun `company hours are asked for with an empty value, not a missing one`() {
         show()
-        compose.onNodeWithContentDescription("Hours for Sam").performClick()
+        openTimeOffOfSam()
+        waitFor("Weekly hours")
+        compose.onNodeWithText("Weekly hours").performClick()
         waitFor("Use company hours")
         compose.onNodeWithText("Use company hours").performScrollTo().performClick()
         waitForSent(1)
@@ -370,12 +573,111 @@ class PlannerTest {
     }
 
     @Test
+    fun `days off are the first and last day pressed, say what is still booked, and can be undone`() {
+        show()
+        openTimeOffOfSam()
+        for (day in listOf(today, days.last())) {
+            compose.onAllNodes(hasContentDescription(TimestampFormat.fullDay(LocalDate.parse(day), "en"))).onLast()
+                .performScrollTo().performClick()
+        }
+        compose.onNode(hasText("Take ", substring = true)).performClick()
+        waitFor("Time off saved. 1 visit is still booked.")
+        val body = json.parseToJsonElement(sent[0].second).jsonObject
+        assertEquals(listOf("sam", today, days.last()), listOf("assignee_id", "from", "to").map { body.getValue(it).jsonPrimitive.content })
+
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitUntil(10_000) { undone.toList() == listOf("true") }
+    }
+
+    @Test
+    fun `a crew member sets only their own days off, and nobody's hours`() {
+        show(role = MemberRole.MEMBER, me = "sam")
+        openTimeOffOfSam()
+        inSheet("Sam").assertDoesNotExist()
+        compose.onNodeWithText("Weekly hours").assertDoesNotExist()
+        closeSheet()
+        name("Dana").performClick()
+        compose.onNodeWithText("Book a task").assertExists()
+        compose.onNodeWithText("Time off").assertDoesNotExist()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `a day off looks like one, and a free day says nothing is booked`() {
+        val off = TimeOff("off-1", today, today)
+        val visit = PlannerBooking("b9", "fence", null, today, "09:00", "11:00")
+        val shut = PlannerDay(off = true, start = "08:00", end = "17:00", free = "08:00")
+        week = week.copy(
+            people = week.people.map { if (it.id == "sam") it.copy(time_off = listOf(off), days = it.days + (today to shut)) else it } +
+                PlannerPerson("ada", "Ada", days = days.associateWith { shut }),
+            tasks = week.tasks + PlannerTask("fence", "Mend the fence", booked = true, repeats = true),
+            bookings = week.bookings.map { it.copy(warning = PlannerWarning("off")) } + visit,
+        )
+        show()
+        shoot("planner-day", compose.onRoot())
+        compose.onNodeWithContentDescription("Time off for Sam, Day off").assertExists()
+        compose.onNodeWithText("Nothing booked").assertExists()
+        compose.onNodeWithText("Not working: Ada").performScrollTo().performClick()
+        compose.onNodeWithText("Not working").assertExists()
+        compose.onNodeWithText("Ada").performScrollTo().performClick()
+        compose.onNodeWithText("Time off").performClick()
+        waitFor("Weekly hours")
+        closeSheet()
+        compose.onNodeWithText("Not working").performScrollTo().performClick()
+        compose.onNodeWithText("Not working: Ada").assertExists()
+        compose.onNodeWithText("Nobody yet").assertExists()
+        // The day off is said once, over the visit it is about.
+        compose.onNodeWithText("Day off").assertExists()
+        compose.onNodeWithContentDescription("Needs a look").assertExists()
+        // Nobody books somebody who is away. Their visits can be moved.
+        name("Sam").performClick()
+        compose.onNodeWithText("Book a task").assertDoesNotExist()
+        compose.onNodeWithText("Move visits").assertExists()
+        shootAll("planner-name")
+        compose.onNodeWithText("Move visits").performClick()
+        waitFor("Who goes")
+        compose.waitUntil(10_000) { moveAsks.any { it["person"] == "sam" } }
+        closeSheet()
+        compose.onNodeWithContentDescription("${TimestampFormat.fullDay(LocalDate.parse(today), "en")}, Needs a look").assertExists()
+
+        compose.onNodeWithContentDescription("Time off for Sam, Day off").performClick()
+        waitFor("Pick a day")
+        inSheet("Sam").assertExists()
+        shoot("planner-time-off")
+    }
+
+    @Test
     fun `the day pressed is the one shown`() {
         show()
         val other = days.first { it != today }
         val label = TimestampFormat.fullDay(LocalDate.parse(other), "en")
         compose.onNodeWithContentDescription(label).assertIsNotSelected().performClick().assertIsSelected()
         compose.onNodeWithText("Inspect sink leak").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a day being moved starts with everybody, also when somebody is off`() {
+        val shut = open.copy(off = true)
+        week = week.copy(
+            people = week.people.map { if (it.id == "sam") it.copy(days = it.days + (today to shut)) else it },
+            bookings = listOf(booked, booked.copy(id = "b2", task_id = "paint", assignee_id = "dana")),
+        )
+        show()
+        compose.onNodeWithText("Move day").performClick()
+        waitFor("Everybody")
+        compose.waitUntil(10_000) { moveAsks.isNotEmpty() }
+        assertEquals(null, moveAsks.first()["person"])
+    }
+
+    @Test
+    fun `a task that was due says since when`() {
+        val due = LocalDate.parse(today).minusDays(3)
+        week = week.copy(tasks = week.tasks.map { if (it.id == "paint") it.copy(due = due.toString()) else it })
+        show()
+        compose.onNodeWithContentDescription("Needs a look", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("1 task to book").performClick()
+        compose.onNodeWithText("Overdue since ${TimestampFormat.weekdayDate(due, false, "en")}").assertExists()
     }
 
     @Test
@@ -390,6 +692,6 @@ class PlannerTest {
     fun `opened from a task, the sheet is already up for it`() {
         show(bookTask = "paint")
         waitFor("Who")
-        compose.onNodeWithText("Book").assertExists()
+        inSheet("Book").assertExists()
     }
 }

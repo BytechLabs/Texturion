@@ -94,6 +94,8 @@ enum A11yFixtureData {
         case "/v1/tasks/enrich": return json(readFromText())
         case "/v1/company/ai-settings": return json([String: Any]())
         case "/v1/planner": return json(planner())
+        case "/v1/planner/move": return json(movedDay())
+        case "/v1/planner/fill": return json(filledWeek())
         case "/v1/calls": return json(page(calls()))
         case "/v1/contacts/\(contactId)": return json(contact())
         case "/v1/contacts/\(contactId)/activity": return json(page([]))
@@ -420,28 +422,91 @@ enum A11yFixtureData {
         for day in days {
             working[day] = ["off": false, "start": "08:30", "end": "16:30", "free": "08:30"] as [String: Any]
         }
+        var away = working
+        away[today] = ["off": true, "start": "08:30", "end": "16:30", "free": "08:30"] as [String: Any]
         let crew: [[String: Any]] = [
-            ["id": "u1", "name": "Sam Rivera", "hours": hours, "own_hours": true, "days": working],
+            ["id": "u1", "name": "Sam Rivera", "hours": hours, "own_hours": true, "days": working,
+             "time_off": [["id": "off-1", "from": days[8], "to": days[10]]]],
             ["id": "u2", "name": "Dana Whitcomb", "hours": hours, "own_hours": false, "days": working],
+            ["id": "u3", "name": "Lee Brennan", "hours": hours, "own_hours": true, "days": away,
+             "time_off": [["id": "off-2", "from": today, "to": PlannerClock.shift(today, by: 2)]]],
+            ["id": "u4", "name": "Ada Moss", "hours": hours, "own_hours": true, "days": away],
         ]
-        let overlap = ["reason": "overlap", "title": "Replace faucet"]
+        func overlaps(_ title: String) -> [String: String] { ["reason": "overlap", "title": title] }
         return [
             "today": today,
             "days": days,
             "people": crew,
             "tasks": [
-                ["id": "sink", "title": "Install sink", "done": false, "booked": true, "assignee_ids": ["u1"]] as [String: Any],
+                ["id": "sink", "title": "Install sink", "done": false, "booked": true, "assignee_ids": ["u1"],
+                 "repeats": true, "repeat": ["kind": "schedule", "unit": "week", "every": 1] as [String: Any]] as [String: Any],
+                ["id": "fence", "title": "Mend fence", "done": false, "booked": true,
+                 "assignee_ids": [String]()] as [String: Any],
+                ["id": "vent", "title": "Clean vent", "done": false, "booked": false,
+                 "assignee_ids": [String]()] as [String: Any],
                 ["id": "faucet", "title": "Replace faucet", "done": false, "booked": true, "assignee_ids": ["u1"]] as [String: Any],
+                ["id": "drain", "title": "Clear drain", "done": false, "booked": true, "assignee_ids": ["u3"]] as [String: Any],
                 ["id": "gate", "title": "Repair gate", "due": PlannerClock.shift(today, by: -1),
                  "done": false, "booked": false, "assignee_ids": [String]()] as [String: Any],
             ],
             "bookings": [
                 ["id": "sink-today", "task_id": "sink", "assignee_id": "u1", "date": today,
-                 "start": "09:00", "end": "11:00"] as [String: Any],
+                 "start": "09:00", "end": "11:00", "warning": overlaps("Replace faucet")] as [String: Any],
                 ["id": "faucet-today", "task_id": "faucet", "assignee_id": "u1", "date": today,
-                 "start": "10:30", "end": "12:00", "warning": overlap] as [String: Any],
+                 "start": "10:30", "end": "12:00", "warning": overlaps("Install sink")] as [String: Any],
+                ["id": "fence-today", "task_id": "fence", "date": today, "start": "13:00", "end": "14:30"] as [String: Any],
+                ["id": "drain-today", "task_id": "drain", "assignee_id": "u3", "date": today,
+                 "start": "13:00", "end": "15:00", "warning": ["reason": "off"]] as [String: Any],
             ],
             "more_tasks": false,
+        ]
+    }
+
+    private static func placed(
+        _ id: String, _ title: String, on days: Int, _ from: String, _ to: String, _ people: [String]
+    ) -> [String: Any] {
+        ["task_id": id, "title": title, "date": plannerDay(days), "start": from, "end": to, "assignee_ids": people]
+    }
+
+    private static func plannerDay(_ ahead: Int) -> String {
+        PlannerClock.shift(taskDateKey(Date(), calendar: workspaceCalendar(timeZoneId: zoneId)), by: ahead)
+    }
+
+    private static func savedVisit(
+        _ id: String, _ task: String, on days: Int, _ from: String, _ to: String
+    ) -> [String: Any] {
+        ["id": id, "task_id": task, "assignee_id": "u1", "date": plannerDay(days), "start": from, "end": to]
+    }
+
+    private static func movedDay() -> [String: Any] {
+        [
+            "to": plannerDay(1),
+            "visits": [
+                placed("sink", "Install sink", on: 1, "10:30", "12:30", ["u1"]),
+                placed("faucet", "Replace faucet", on: 1, "13:00", "14:30", ["u1"]),
+                placed("fence", "Mend fence", on: 1, "13:00", "14:30", []),
+                placed("drain", "Clear drain", on: 1, "13:00", "15:00", ["u3"])
+                    .merging(["warning": ["reason": "off"]]) { $1 },
+            ],
+            "save": [savedVisit("sink-today", "sink", on: 1, "10:30", "12:30")],
+            "remove": [Any](),
+            "texts": [String](),
+        ]
+    }
+
+    private static func filledWeek() -> [String: Any] {
+        [
+            "people": ["u1", "u2"],
+            "visits": [
+                placed("gate", "Repair gate", on: 1, "08:30", "10:30", ["u2"]),
+                placed("vent", "Clean vent", on: 2, "08:30", "10:30", ["u1"]),
+            ],
+            "save": [
+                savedVisit("gate-new", "gate", on: 1, "08:30", "10:30"),
+                savedVisit("vent-new", "vent", on: 2, "08:30", "10:30"),
+            ],
+            "texts": [String](),
+            "left": 0,
         ]
     }
 

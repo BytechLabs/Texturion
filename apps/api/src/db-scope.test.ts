@@ -110,7 +110,7 @@ const TENANT_TABLES = new Set([
   // #689 D: who follows a task, and the 60-second collapse windows.
   "task_subscribers", "task_notify_windows",
   // #689 C: who is on a task.
-  "task_assignees", "task_schedule_blocks",
+  "task_assignees", "task_schedule_blocks", "member_time_off",
   // #690: references, relations and the per-workspace task counter.
   "record_references", "task_links", "task_counters",
   // #714: one activity row per event on a contact, task, conversation or call.
@@ -238,6 +238,14 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
   "attachments/sweep.ts::attachments": {
     count: 1,
     why: "D19 reclaim sweep: selects soft-deleted objects platform-wide",
+  },
+  "webhooks/signing-secret.ts::webhook_endpoints": {
+    count: 2,
+    why: "Seals stored signing secrets platform-wide. Each row is sealed for its own company and written back by id.",
+  },
+  "webhooks/outbound-deliver.ts::webhook_endpoints": {
+    count: 1,
+    why: "Finds addresses saved before only the standard port was allowed, platform-wide. Each is stopped by id.",
   },
   "notifications/pending-inbound.ts::messages": {
     count: 1,

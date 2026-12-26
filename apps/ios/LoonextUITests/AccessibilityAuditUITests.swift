@@ -148,6 +148,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             evidenceTeam(theme)
             evidenceCallingSettings(theme)
             evidenceWhatsNewMarker(theme)
+            evidenceTrash(theme)
         }
     }
 
@@ -236,15 +237,66 @@ final class AccessibilityAuditUITests: XCTestCase {
         attach(app, name + " more", theme)
     }
 
+    /// The planner's day, then each thing that opens from it.
     private func evidencePlanner(_ theme: String) {
+        evidencePlannerBooking(theme)
+        evidencePlannerDay(theme)
+    }
+
+    private func openPlanner(_ theme: String) -> XCUIApplication {
         let app = launchEvidence("planner", theme)
+        XCTAssertTrue(plannerButton(app, "Time off for Lee Brennan").waitForExistence(timeout: 30))
+        return app
+    }
+
+    private func plannerButton(_ app: XCUIApplication, _ words: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
+    private func press(_ app: XCUIApplication, _ words: String, expecting next: String) {
+        plannerButton(app, words).tap()
+        XCTAssertTrue(
+            element(app, labelContains: next).waitForExistence(timeout: 15), "\(next) never came after \(words)"
+        )
+        sleep(1)
+    }
+
+    private func evidencePlannerBooking(_ theme: String) {
+        let app = openPlanner(theme)
         defer { app.terminate() }
-        let hours = app.buttons["Hours for Sam Rivera"].firstMatch
-        XCTAssertTrue(hours.waitForExistence(timeout: 30))
         attach(app, "planner day", theme)
-        hours.tap()
-        XCTAssertTrue(app.buttons["Use company hours"].firstMatch.waitForExistence(timeout: 10))
+        press(app, "Book a task", expecting: "Clean vent")
+        attach(app, "planner book a task", theme)
+        press(app, "Clean vent", expecting: "Repeat")
+        attach(app, "planner booking", theme)
+        app.buttons["Cancel"].firstMatch.tap()
+        press(app, "2 tasks to book", expecting: "Repair gate")
+        attach(app, "planner to book", theme)
+        press(app, "Book all", expecting: "Clean vent")
+        attach(app, "planner book all", theme)
+        app.buttons["Cancel"].firstMatch.tap()
+        press(app, "Sam Rivera", expecting: "Move visits")
+        attach(app, "planner name", theme)
+    }
+
+    private func evidencePlannerDay(_ theme: String) {
+        let app = openPlanner(theme)
+        defer { app.terminate() }
+        press(app, "Move day", expecting: "Was ")
+        attach(app, "planner move day", theme)
+        app.buttons["Cancel"].firstMatch.tap()
+        press(app, "Time off for Lee Brennan", expecting: "Weekly hours")
+        attach(app, "planner time off", theme)
+        press(app, "Weekly hours", expecting: "Use company hours")
         attach(app, "planner hours", theme)
+        app.terminate()
+
+        let again = openPlanner(theme)
+        defer { again.terminate() }
+        press(again, "Install sink", expecting: "Repeats every week")
+        attach(again, "planner visit", theme)
+        press(again, "More actions", expecting: "Remove")
+        attach(again, "planner visit menu", theme)
     }
 
     /// #756: the last settings group, with the What's new marker lit for an entry not yet opened.
@@ -356,6 +408,23 @@ final class AccessibilityAuditUITests: XCTestCase {
         )
         sleep(2)
         attach(onCall, "onCall", theme)
+    }
+
+    /// The Trash, one deleted message opened, and the question before it is erased.
+    private func evidenceTrash(_ theme: String) {
+        let app = launchEvidence("trash", theme)
+        defer { app.terminate() }
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "555-0188")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the Trash never appeared")
+        attach(app, "trash", theme)
+        row.tap()
+        XCTAssertTrue(element(app, labelContains: "Replace the tap").waitForExistence(timeout: 10))
+        sleep(1)
+        attach(app, "trash opened", theme)
+        app.buttons["Delete forever"].firstMatch.tap()
+        XCTAssertTrue(element(app, labelContains: "can't be brought back").waitForExistence(timeout: 10))
+        sleep(1)
+        attach(app, "trash delete forever", theme)
     }
 
     /// #749: after-hours calls on voicemail, with the note naming who chose it.

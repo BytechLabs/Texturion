@@ -1,14 +1,23 @@
 package com.loonext.android.features.settings
 
 import com.loonext.android.ui.common.InlineError
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -20,6 +29,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -28,6 +39,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.TimePickerSheet
 import com.loonext.android.ui.common.userMessage
@@ -181,18 +193,22 @@ private fun BusinessHoursCard(
 /**
  * One weekday, shared by the workspace's hours and a single line's (#307).
  *
- * Stateless on purpose: the caller owns the list and decides what saving
- * means, because the workspace saves through the company route and a line
- * saves through its own. This only knows how to show a day.
+ * The caller owns the list and decides what saving means, because the workspace
+ * saves through the company route and a line saves through its own. This only
+ * knows how to show a day: one line, with the two times behind the hours.
  */
 @Composable
 internal fun WeekdayRow(
     day: DayForm,
     enabled: Boolean,
+    /** What a day off is called, which differs for a person and a business. */
+    closedLabel: String = t("settings.hoursClosed"),
     onChange: (DayForm) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    var isOpen by remember { mutableStateOf(false) }
+    val name = weekdayLabel(day.weekday, LocalAppLocale.current)
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Switch(
                 checked = day.enabled,
                 onCheckedChange = { onChange(day.copy(enabled = it)) },
@@ -200,19 +216,21 @@ internal fun WeekdayRow(
             )
             Spacer(Modifier.width(10.dp))
             Text(
-                weekdayLabel(day.weekday, LocalAppLocale.current),
+                name,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
-            if (!day.enabled) {
+            if (day.enabled) {
+                DayHours(day, name, enabled, isOpen) { isOpen = !isOpen }
+            } else {
                 Text(
-                    t("settings.hoursClosed"),
+                    closedLabel,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        if (day.enabled) {
+        if (day.enabled && isOpen) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TimeButton(
                     label = t("settings.hoursOpen"),
@@ -236,6 +254,28 @@ internal fun WeekdayRow(
                 )
             }
         }
+    }
+}
+
+/** A day's hours in one line. Pressing them opens the two times. */
+@Composable
+private fun DayHours(day: DayForm, name: String, enabled: Boolean, isOpen: Boolean, onToggle: () -> Unit) {
+    val range = TimestampFormat.timeRange(LocalTime.parse(day.open), LocalTime.parse(day.close), LocalAppLocale.current)
+    Row(
+        Modifier.clip(MaterialTheme.shapes.small)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onToggle)
+            .semantics { contentDescription = "$name, $range" }
+            .heightIn(min = 48.dp).widthIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+    ) {
+        if (!isOpen) Text(range, style = MaterialTheme.typography.bodyMedium)
+        Icon(
+            if (isOpen) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(IconSize.Default),
+        )
     }
 }
 

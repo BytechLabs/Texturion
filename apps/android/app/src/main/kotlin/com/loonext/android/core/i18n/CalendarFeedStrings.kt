@@ -28,7 +28,7 @@ object CalendarFeedStrings : AppStrings.Section {
         "calendarFeed.linkPrivate" to "Anyone with this link can see your tasks. We can't show it again later.",
         "calendarFeed.rotateTitle" to "Get a new link?",
         "calendarFeed.rotateBody" to "The calendar you added with the old link stops updating. Add the new link the same way.",
-        "calendarFeed.revokeTitle" to "Turn off your calendar?",
+        "calendarFeed.revokeTitle" to "Turn off your calendar link?",
         "calendarFeed.revokeBody" to "Your calendar stops getting your tasks. You can set it up again at any time.",
 
         "calendarFeed.googleProvider" to "Google Calendar",
@@ -87,7 +87,7 @@ object CalendarFeedStrings : AppStrings.Section {
         "calendarFeed.linkPrivate" to "Toute personne qui a ce lien peut voir vos tâches. Nous ne pourrons plus l'afficher plus tard.",
         "calendarFeed.rotateTitle" to "Obtenir un nouveau lien ?",
         "calendarFeed.rotateBody" to "Le calendrier ajouté avec l'ancien lien cesse de se mettre à jour. Ajoutez le nouveau lien de la même façon.",
-        "calendarFeed.revokeTitle" to "Désactiver votre calendrier ?",
+        "calendarFeed.revokeTitle" to "Désactiver votre lien de calendrier ?",
         "calendarFeed.revokeBody" to "Votre calendrier ne reçoit plus vos tâches. Vous pouvez le configurer de nouveau à tout moment.",
 
         "calendarFeed.googleProvider" to "Google Agenda",

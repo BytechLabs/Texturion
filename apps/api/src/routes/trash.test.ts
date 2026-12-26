@@ -20,6 +20,7 @@ import {
 } from "../test/routes-harness";
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { TestAuth } from '../test/support';
+import { ATTACHMENT_SIGNED_URL_TTL_SECONDS } from "./core/attachments";
 import { trashRoutes } from "./trash";
 
 const env = completeEnv();
@@ -28,6 +29,7 @@ const MEMBER_ID = "0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a";
 const MESSAGE_ID = "aaaaaaaa-1111-4222-8333-444444444444";
 const CONV_ID = "bbbbbbbb-1111-4222-8333-444444444444";
 const CALL_ID = "cccccccc-1111-4222-8333-444444444444";
+const FILE_ID = "ffffffff-1111-4222-8333-444444444444";
 const HIDDEN_NUMBER = "eeeeeeee-1111-4222-8333-444444444444";
 
 let auth: TestAuth;
@@ -89,6 +91,7 @@ const ROUTES: [string, "GET" | "POST" | "DELETE", string, unknown?][] = [
   ["delete a voicemail", "DELETE", `/calls/${CALL_ID}/voicemail`],
   ["preview a linked job", "GET", `/trash/source-tasks/message/${MESSAGE_ID}`],
   ["list the trash", "GET", "/trash"],
+  ["see a deleted photo", "GET", `/trash/file/${FILE_ID}/url`],
   ["restore", "POST", "/trash/restore", { kind: "message", id: MESSAGE_ID }],
   ["delete forever", "DELETE", `/trash/message/${MESSAGE_ID}`],
 ];
@@ -208,7 +211,7 @@ describe("#691 delete", () => {
     ["message", "messages", MESSAGE_ID],
     ["call", "calls", CALL_ID],
   ])("previews the linked job and includes it only on request for a %s", async (kind, collection, id) => {
-    const linked = { id: "aaaaaaaa-0000-4000-8000-000000000041", number: 123, trashed: false };
+    const linked = { id: "aaaaaaaa-0000-4000-8000-000000000041", number: 123, title: "Fix upstairs tap", trashed: false };
     const sb = world("admin", {
       api_trash_source_tasks_preview: () => [linked],
       [`api_trash_${kind}`]: () => ({
@@ -388,5 +391,97 @@ describe("#691 trash, restore, delete forever", () => {
     expect((await call(sb, "DELETE", `/trash/call/${CALL_ID}`)).status).toBe(409);
     outcome = "not_found";
     expect((await call(sb, "DELETE", `/trash/call/${CALL_ID}`)).status).toBe(404);
+  });
+});
+
+describe("a deleted photo, before it is restored", () => {
+  const PHOTO = {
+    storage_path: "co/note/roof.jpg",
+    size_bytes: 4_000_000,
+    preview_path: "co/note/roof-preview.jpg",
+    preview_bytes: 90_000,
+    content_type: "image/jpeg",
+  };
+
+  function photoWorld(photo: Partial<typeof PHOTO> | null, options: { capped?: boolean } = {}) {
+    const sb = world("admin", {
+      api_trashed_photo: () => (photo ? [{ ...PHOTO, ...photo }] : []),
+      claim_signed_url_egress_objects: () => ({
+        allowed: !options.capped,
+        used_bytes: 0,
+        claimed_bytes: 0,
+      }),
+    });
+    sb.on("GET", "/rest/v1/companies", () => [{ plan: "starter", current_period_start: null }]);
+    sb.on("POST", /^\/storage\/v1\/object\/sign\//, (req) =>
+      (req.body as { paths: string[] }).paths.map((path) => ({
+        error: null,
+        path,
+        signedURL: `/object/sign/${path}?token=sig`,
+      })),
+    );
+    return sb;
+  }
+  const signed = (sb: ReturnType<typeof world>) =>
+    sb.find("POST", /^\/storage\/v1\/object\/sign\//).map((c) => c.body);
+
+  it("links to its preview for a short time, counted against the downloads", async () => {
+    const sb = photoWorld({});
+    const res = await call(sb, "GET", `/trash/file/${FILE_ID}/url`);
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({
+      url: expect.stringContaining("roof-preview.jpg"),
+      ttl_seconds: ATTACHMENT_SIGNED_URL_TTL_SECONDS,
+    });
+    expect(signed(sb)).toEqual([
+      expect.objectContaining({
+        expiresIn: ATTACHMENT_SIGNED_URL_TTL_SECONDS,
+        paths: [PHOTO.preview_path],
+      }),
+    ]);
+    expect(sb.find("POST", "/rest/v1/rpc/claim_signed_url_egress_objects")[0].body).toMatchObject({
+      p_company_id: COMPANY_ID,
+      p_objects: [{ key: `attachments/${PHOTO.preview_path}`, bytes: PHOTO.preview_bytes }],
+    });
+  });
+
+  it("links to the photo itself when it has no preview", async () => {
+    const sb = photoWorld({ preview_path: undefined, preview_bytes: undefined });
+    expect((await call(sb, "GET", `/trash/file/${FILE_ID}/url`)).status).toBe(200);
+    expect(signed(sb)).toEqual([expect.objectContaining({ paths: [PHOTO.storage_path] })]);
+  });
+
+  it("is a 404 for whatever the database does not give, with nothing signed", async () => {
+    const sb = photoWorld(null);
+    expect((await call(sb, "GET", `/trash/file/${FILE_ID}/url`)).status).toBe(404);
+    expect(signed(sb)).toHaveLength(0);
+  });
+
+  it("asks in this person's workspace, with the numbers hidden from them", async () => {
+    const sb = photoWorld(null);
+    await call(sb, "GET", `/trash/file/${FILE_ID}/url`);
+    expect(sb.find("POST", "/rest/v1/rpc/api_trashed_photo")[0].body).toEqual({
+      p_company_id: COMPANY_ID,
+      p_id: FILE_ID,
+      p_hidden_number_ids: null,
+    });
+  });
+
+  it("signs nothing past the download limits", async () => {
+    const capped = photoWorld({}, { capped: true });
+    expect((await call(capped, "GET", `/trash/file/${FILE_ID}/url`)).status).toBe(402);
+    expect(signed(capped)).toHaveLength(0);
+
+    const tooMany = photoWorld({});
+    stubFetch(jwksRoute(auth), tooMany.route);
+    const res = await apiRequest(
+      app,
+      { ...env, ATTACHMENT_URL_RATE_LIMITER: { limit: async () => ({ success: false }) } },
+      await auth.token(),
+      `/v1/trash/file/${FILE_ID}/url`,
+      { companyId: COMPANY_ID },
+    );
+    expect(res.status).toBe(429);
+    expect(signed(tooMany)).toHaveLength(0);
   });
 });

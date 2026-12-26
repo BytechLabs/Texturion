@@ -1,0 +1,39 @@
+package com.loonext.android.ui.common
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+
+/**
+ * The activity, with any sheet or menu window drawn over it. `captureToImage` reads the
+ * activity's window for those too, so they are drawn from their own views.
+ */
+fun AndroidComposeTestRule<*, out ComponentActivity>.pictureOfAllWindows(): Bitmap {
+    val roots = onAllNodes(isRoot()).fetchSemanticsNodes().map { it.root as? View }
+    val windowOf = roots.map { it?.rootView }
+    val screen = activity.window.decorView
+    val image = onAllNodes(isRoot())[windowOf.indexOf(screen)].captureToImage().asAndroidBitmap()
+    val over = windowOf.filterNotNull().distinct().filter { it != screen }
+    if (over.isEmpty()) return image
+    // The other windows count from the top of the screen, which the activity's picture leaves out.
+    val top = IntArray(2).also { roots[windowOf.indexOf(screen)]?.getLocationOnScreen(it) }[1]
+    val page = image.copy(Bitmap.Config.ARGB_8888, false)
+    val base = Bitmap.createBitmap(page.width, maxOf(page.height + top, over.maxOf { it.height }), Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(base)
+    canvas.drawBitmap(page, 0f, top.toFloat(), null)
+    runOnUiThread {
+        over.forEach { window ->
+            val at = IntArray(2).also(window::getLocationOnScreen)
+            canvas.save()
+            canvas.translate(at[0].toFloat(), at[1].toFloat())
+            window.draw(canvas)
+            canvas.restore()
+        }
+    }
+    return Bitmap.createBitmap(base, 0, top, base.width, base.height - top)
+}

@@ -138,6 +138,7 @@ export const webhooksEn = {
   "urlError.notHttps":
     "The address has to start with https://. With http, somebody else could " +
     "read your customers' messages on the way.",
+  "urlError.otherPort": "We can't send to an address with a number like :8443 in it. Take the number out.",
   "urlError.privateHost": "That address is inside a private network, so we can't reach it from the internet.",
   "urlError.loopbackHost": "That address points back at the machine making the request, so nothing would receive it.",
   "urlError.ourOwnHost": "That address points back at us.",
@@ -262,6 +263,9 @@ export const webhooksFr: Translated<typeof webhooksEn> = {
   "urlError.notHttps":
     "L'adresse doit commencer par https://. Avec http, quelqu'un d'autre " +
     "pourrait lire les messages de vos clients en chemin.",
+  "urlError.otherPort":
+    "Nous ne pouvons pas envoyer à une adresse qui contient un numéro comme " +
+    ":8443. Retirez ce numéro.",
   "urlError.privateHost":
     "Cette adresse se trouve dans un réseau privé, alors nous ne pouvons pas " +
     "la joindre depuis Internet.",

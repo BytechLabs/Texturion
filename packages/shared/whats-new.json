@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "planTheWeek",
+      "date": "2026-12-26",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "Plan the whole week from your phone",
+        "body": "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free."
+      },
+      "fr": {
+        "title": "Planifiez toute la semaine sur votre téléphone",
+        "body": "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre."
+      }
+    },
+    {
       "id": "tasksOneList",
       "date": "2026-12-24",
       "href": "/tasks",

@@ -1,20 +1,25 @@
 import {
   WEBHOOK_AUTO_DISABLE_AFTER_CONSECUTIVE_FAILURES,
   WEBHOOK_DELIVERY_HEADER,
-  WEBHOOK_ERROR_EXCERPT_LIMIT,
   WEBHOOK_EVENT_HEADER,
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_TIMEOUT_MS,
   webhookRetryDelaySeconds,
   webhookSignatureHeader,
   webhookSignaturePayload,
+  webhookUrlRejectionKey,
 } from "@loonext/shared";
+import type { WebhookUrlRejection } from "@loonext/shared";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getDb } from "../db";
 import type { Env } from "../env";
 import { customerWebhookRefusal } from "../environments/policy";
+import { reportHandledFailure } from "../observability/capture";
+import { webhookAddressRejection } from "./address";
+import { openSigningSecret, sealStoredSecrets, SIGNING_SECRET_COLUMNS } from "./signing-secret";
+import type { StoredSigningSecret } from "./signing-secret";
 
 /**
  * #243 — the half that talks to the network.
@@ -36,11 +41,11 @@ type ClaimedDelivery = {
   attempts: number;
 };
 
-type EndpointRow = {
+type EndpointRow = StoredSigningSecret & {
   active: boolean;
   id: string;
+  company_id: string;
   url: string;
-  secret: string;
 };
 
 /** HMAC-SHA256, hex. WebCrypto because Workers has no node:crypto sync path. */
@@ -61,16 +66,13 @@ async function signBody(secret: string, material: string): Promise<string> {
 
 type Attempt = { ok: true; status: number } | { ok: false; status: number | null; error: string };
 
-async function postOnce(endpoint: EndpointRow, delivery: ClaimedDelivery): Promise<Attempt> {
+async function postOnce(url: string, secret: string, delivery: ClaimedDelivery): Promise<Attempt> {
   const body = JSON.stringify(delivery.payload);
   const timestamp = Math.floor(Date.now() / 1000);
-  const signature = await signBody(
-    endpoint.secret,
-    webhookSignaturePayload(timestamp, body),
-  );
+  const signature = await signBody(secret, webhookSignaturePayload(timestamp, body));
 
   try {
-    const response = await fetch(endpoint.url, {
+    const response = await fetch(url, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -88,27 +90,11 @@ async function postOnce(endpoint: EndpointRow, delivery: ClaimedDelivery): Promi
       redirect: "manual",
     });
 
-    if (response.status >= 200 && response.status < 300) {
-      await response.body?.cancel().catch(() => undefined);
-      return { ok: true, status: response.status };
-    }
-
-    // The excerpt is the RECEIVER's own response, which is why it is safe to
-    // store: it is their error page, not our customer's message. Nothing from
-    // the payload goes into `last_error` — #513's lesson is that an error
-    // string built out of the thing that failed smuggles its value into a
-    // place with different access rules.
-    let excerpt = "";
-    try {
-      excerpt = (await response.text()).slice(0, WEBHOOK_ERROR_EXCERPT_LIMIT);
-    } catch {
-      excerpt = "";
-    }
-    return {
-      ok: false,
-      status: response.status,
-      error: excerpt ? `HTTP ${response.status}: ${excerpt}` : `HTTP ${response.status}`,
-    };
+    await response.body?.cancel().catch(() => undefined);
+    // The log keeps the status code and nothing else the receiver sent.
+    return response.status >= 200 && response.status < 300
+      ? { ok: true, status: response.status }
+      : { ok: false, status: response.status, error: `HTTP ${response.status}` };
   } catch (error) {
     const name = error instanceof Error ? error.name : "Error";
     return {
@@ -132,6 +118,41 @@ async function stampDelivery(
   if (error) throw new Error(`webhook delivery stamp failed for ${id}: ${error.code}`);
 }
 
+/**
+ * Turns off an endpoint whose address the rules no longer allow. The database writes the
+ * notification and the email, and the reason is what the connection's card shows.
+ */
+async function stopRefusedEndpoint(
+  db: SupabaseClient,
+  endpointId: string,
+  rejection: WebhookUrlRejection,
+): Promise<number> {
+  const { data, error } = await db.rpc("api_stop_webhook_endpoint", {
+    p_endpoint_id: endpointId,
+    p_reason: webhookUrlRejectionKey(rejection),
+  });
+  if (error) throw new Error(`webhook endpoint ${endpointId} could not be stopped: ${error.code}`);
+  return data === true ? 1 : 0;
+}
+
+/**
+ * Addresses saved before only the standard port was allowed. They stop now rather than at
+ * their next event, so the owner hears about it before one is missed.
+ */
+async function stopEndpointsOnOtherPorts(db: SupabaseClient, env: Env): Promise<void> {
+  const { data, error } = await db
+    .from("webhook_endpoints")
+    .select("id,url")
+    .eq("active", true)
+    .filter("url", "match", "^https://[^/?#]+:[0-9]+")
+    .limit(100);
+  if (error) throw new Error(`webhook port lookup failed: ${error.code}`);
+  for (const { id, url } of data as { id: string; url: string }[]) {
+    const rejection = webhookAddressRejection(env, url);
+    if (rejection) await stopRefusedEndpoint(db, id, rejection);
+  }
+}
+
 async function deliverEndpointGroup(
   db: SupabaseClient,
   env: Env,
@@ -147,10 +168,21 @@ async function deliverEndpointGroup(
     return { delivered: 0, failed: deliveries.length, disabled: 0 };
   }
 
+  // Checked again here, because an address can be older than the rule that refuses it.
+  const rejection = webhookAddressRejection(env, endpoint.url);
+  if (rejection) {
+    for (const delivery of deliveries) {
+      await stampDelivery(db, delivery.id, { status: "failed", last_error: `address not allowed (${rejection})` });
+    }
+    const disabled = await stopRefusedEndpoint(db, endpoint.id, rejection);
+    return { delivered: 0, failed: deliveries.length, disabled };
+  }
+
+  const secret = await openSigningSecret(env, endpoint);
   let delivered = 0;
   let failed = 0;
   for (const delivery of deliveries) {
-    const attempt = await postOnce(endpoint, delivery);
+    const attempt = await postOnce(endpoint.url, secret, delivery);
     if (attempt.ok) {
       await stampDelivery(db, delivery.id, {
         status: "succeeded",
@@ -186,7 +218,10 @@ export async function deliverWebhookBatch(
   env: Env,
   limit = 50,
 ): Promise<DeliveryTotals & { claimed: number }> {
-  const { data: claimed, error } = await db.rpc("api_claim_webhook_deliveries", { p_limit: limit });
+  const { data: claimed, error } = await db.rpc("api_claim_webhook_deliveries", {
+    p_limit: limit,
+    p_opens_sealed: true,
+  });
   if (error) throw new Error(`webhook delivery claim failed: ${error.message}`);
   const deliveries = (claimed ?? []) as ClaimedDelivery[];
   const totals = { claimed: deliveries.length, delivered: 0, failed: 0, disabled: 0 };
@@ -201,10 +236,12 @@ export async function deliverWebhookBatch(
 
   const { data: endpointRows, error: endpointError } = await db
     .from("webhook_endpoints")
-    .select("id,url,secret,active")
+    .select(`id,company_id,url,active,${SIGNING_SECRET_COLUMNS}`)
     .in("id", [...groups.keys()]);
   if (endpointError) throw new Error(`webhook endpoint lookup failed: ${endpointError.message}`);
-  const endpoints = new Map<string, EndpointRow>((endpointRows ?? []).map((row) => [row.id, row]));
+  const endpoints = new Map(
+    ((endpointRows ?? []) as unknown as EndpointRow[]).map((row) => [row.id, row]),
+  );
   const results = await Promise.allSettled(
     [...groups].map(([id, group]) => deliverEndpointGroup(db, env, endpoints.get(id), group)),
   );
@@ -227,6 +264,17 @@ export async function deliverOutboundWebhooks(
   _now: Date = new Date(),
   db: SupabaseClient = getDb(env),
 ): Promise<number> {
+  // Neither of these may keep the deliveries from going out.
+  try {
+    await sealStoredSecrets(env, db);
+  } catch (error) {
+    void reportHandledFailure(env, "webhook-secret-seal", error);
+  }
+  try {
+    await stopEndpointsOnOtherPorts(db, env);
+  } catch (error) {
+    void reportHandledFailure(env, "webhook-address-check", error);
+  }
   const { delivered, failed, disabled } = await deliverWebhookBatch(db, env, MAX_DELIVERIES_PER_TICK);
   if (delivered > 0 || failed > 0) {
     console.log(

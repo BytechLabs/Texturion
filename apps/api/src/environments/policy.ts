@@ -312,6 +312,10 @@ export function customerWebhookRefusal(env: Env, url: string): string | null {
   return origin === robot ? null : "rig mode delivers webhooks only to the robot";
 }
 
+export function isRigRobotWebhook(env: Env, url: string): boolean {
+  return deployEnv(env) === "rig" && customerWebhookRefusal(env, url) === null;
+}
+
 const RIG_MESSAGING_DESTINATIONS = ["US", "CA"];
 
 const MESSAGING_PROFILE_WRITE = /^\/v2\/messaging_profiles(?:\/[^/]+)?$/;

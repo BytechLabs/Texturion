@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.planTheWeekTitle": "Plan the whole week from your phone",
+            "whatsNew.planTheWeekBody": "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free.",
             "whatsNew.tasksOneListTitle": "One simple Tasks list",
             "whatsNew.tasksOneListBody": "Your tasks are in one list, soonest first. Search by customer or address, and add one by typing “Fix Maria’s sink tomorrow 9am”. It replaces the board, calendar, map and saved views.",
             "whatsNew.plannerOneWeekTitle": "A simpler Planner",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.emailCodesBody": "Forgot your password? We email you a code instead of a link, on the website and in both apps. Owners can now require two-factor for everyone from their phone too.",
             "whatsNew.auditLogEverywhereTitle": "See who changed what, on any app",
             "whatsNew.auditLogEverywhereBody": "Settings, Audit log now says each change in one sentence: who did it, to whom, and what it is now. It's on your phone too. Pick a person, a kind of change or a month to narrow it down.",
-            "whatsNew.closeWorkspaceOnPhonesTitle": "Close your workspace, and reopen it",
-            "whatsNew.closeWorkspaceOnPhonesBody": "Owners can close it at the bottom of Settings, Workspace, now in both apps too. Your numbers and data are kept for 30 days. Sign in before then to reopen it.",
         ],
         frCA: [
+            "whatsNew.planTheWeekTitle": "Planifiez toute la semaine sur votre téléphone",
+            "whatsNew.planTheWeekBody": "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre.",
             "whatsNew.tasksOneListTitle": "Une seule liste de tâches",
             "whatsNew.tasksOneListBody": "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou par adresse, et appuyez sur une ligne pour la modifier. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées.",
             "whatsNew.plannerOneWeekTitle": "Un planificateur plus simple",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.emailCodesBody": "Mot de passe oublié? Nous vous envoyons un code au lieu d’un lien, sur le site et dans les apps. Le propriétaire peut aussi exiger la double authentification depuis son téléphone.",
             "whatsNew.auditLogEverywhereTitle": "Voyez qui a changé quoi, sur toutes les applis",
             "whatsNew.auditLogEverywhereBody": "Paramètres, Journal d’audit décrit chaque changement en une phrase : qui l’a fait, à qui, et le résultat. Il est aussi sur votre téléphone. Choisissez une personne, un type de changement ou un mois.",
-            "whatsNew.closeWorkspaceOnPhonesTitle": "Fermez votre espace de travail, et rouvrez-le",
-            "whatsNew.closeWorkspaceOnPhonesBody": "Le propriétaire peut le fermer au bas de Paramètres, Espace de travail, maintenant aussi dans les applications. Vos numéros et vos données sont conservés 30 jours. Connectez-vous d'ici là pour le rouvrir.",
         ]
     )
 }

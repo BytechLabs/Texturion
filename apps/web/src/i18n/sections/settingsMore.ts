@@ -870,11 +870,11 @@ export const settingsMoreEn = {
   /* What the workspace is storing (#121/D34) */
   storageReceived: "Attachments received",
   storageSent: "Attachments sent",
-  storageNotes: "Files on notes",
+  storageNotes: "Files your crew added",
   storageVoicemail: "Voicemail recordings",
   storageOther: "Other files",
   storageEmpty:
-    "Nothing stored yet. Attachments in and out, files on notes, and " +
+    "Nothing stored yet. Attachments in and out, files your crew adds, and " +
     "voicemail recordings are all free on every plan.",
   storageTotal: "{size} stored",
   storageFree: "Free on every plan",
@@ -1060,7 +1060,9 @@ export const settingsMoreEn = {
     "Any number using it goes back to the written words, read aloud. Callers " +
     "hear the change on the next call.",
   greetingKeepIt: "Keep it",
-  greetingPickToDelete: "Choose one to delete",
+  greetingsFull: "You have {count} greetings, the most a workspace can keep.",
+  greetingDeleteOne: "Delete a greeting",
+  greetingInUse: "In use",
 
   /* When the plan's own state could not be read (#277) */
   planStateUnknown:
@@ -1940,12 +1942,12 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
 
   storageReceived: "Pièces jointes reçues",
   storageSent: "Pièces jointes envoyées",
-  storageNotes: "Fichiers sur les notes",
+  storageNotes: "Fichiers ajoutés par votre équipe",
   storageVoicemail: "Enregistrements de boîte vocale",
   storageOther: "Autres fichiers",
   storageEmpty:
     "Rien de stocké pour l'instant. Les pièces jointes reçues et envoyées, " +
-    "les fichiers sur les notes et les enregistrements de boîte vocale sont " +
+    "les fichiers ajoutés par votre équipe et les enregistrements de boîte vocale sont " +
     "gratuits sur tous les forfaits.",
   storageTotal: "{size} stockés",
   storageFree: "Gratuit sur tous les forfaits",
@@ -2141,7 +2143,9 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Tout numéro qui l'utilise revient aux mots écrits, lus à voix haute. Les " +
     "appelants entendent le changement au prochain appel.",
   greetingKeepIt: "Le garder",
-  greetingPickToDelete: "Choisissez celui à supprimer",
+  greetingsFull: "Vous avez {count} messages d'accueil, le maximum par espace de travail.",
+  greetingDeleteOne: "Supprimer un message d'accueil",
+  greetingInUse: "Utilisé",
 
   planStateUnknown:
     "Nous n'avons pas pu vérifier votre forfait pour l'instant. Rien n'a changé.",

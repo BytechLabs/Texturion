@@ -803,7 +803,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "It disappears from the composer's Templates picker for the whole crew. " +
             "This can't be undone.",
         "settingsMore.keepIt" to "Keep it",
-        "settingsMore.greetingPickToDelete" to "Choose one to delete",
         "settingsMore.templateDeleted" to "Template deleted.",
 
         // -- Text-enabling a landline ----------------------------------------
@@ -1027,7 +1026,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.aiNearLimit" to "Close to this month's limit. It resets on the 1st.",
         "settingsMore.storageReceived" to "Attachments received",
         "settingsMore.storageSent" to "Attachments sent",
-        "settingsMore.storageNotes" to "Files on notes",
+        "settingsMore.storageNotes" to "Files your crew added",
         "settingsMore.storageVoicemail" to "Voicemail recordings",
         "settingsMore.storageOther" to "Other files",
         "settingsMore.storedFree" to "{size} stored. Free on every plan.",
@@ -1122,6 +1121,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.calling" to "Calling…",
         "settingsMore.callMe" to "Call me",
         "settingsMore.deleteGreeting" to "Delete {name}",
+        "settingsMore.greetingsFull" to "You have {count} greetings, the most a workspace can keep.",
+        "settingsMore.greetingDeleteOne" to "Delete a greeting",
+        "settingsMore.greetingInUse" to "In use",
 
         // -- What's new ------------------------------------------------------
         "settingsMore.whatsNewIntro" to
@@ -2069,7 +2071,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "Il disparaît du sélecteur Modèles du composeur pour toute l'équipe. " +
             "Cette action est irréversible.",
         "settingsMore.keepIt" to "Le garder",
-        "settingsMore.greetingPickToDelete" to "Choisissez celui à supprimer",
         "settingsMore.templateDeleted" to "Modèle supprimé.",
 
         // -- Text-enabling a landline ----------------------------------------
@@ -2306,7 +2307,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "Proche de la limite du mois. Elle se réinitialise le 1er.",
         "settingsMore.storageReceived" to "Pièces jointes reçues",
         "settingsMore.storageSent" to "Pièces jointes envoyées",
-        "settingsMore.storageNotes" to "Fichiers dans les notes",
+        "settingsMore.storageNotes" to "Fichiers ajoutés par votre équipe",
         "settingsMore.storageVoicemail" to "Enregistrements de boîte vocale",
         "settingsMore.storageOther" to "Autres fichiers",
         "settingsMore.storedFree" to
@@ -2411,6 +2412,10 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.calling" to "Appel en cours…",
         "settingsMore.callMe" to "Appelez-moi",
         "settingsMore.deleteGreeting" to "Supprimer {name}",
+        "settingsMore.greetingsFull" to
+            "Vous avez {count} messages d'accueil, le maximum par espace de travail.",
+        "settingsMore.greetingDeleteOne" to "Supprimer un message d'accueil",
+        "settingsMore.greetingInUse" to "Utilisé",
 
         // -- What's new ------------------------------------------------------
         "settingsMore.whatsNewIntro" to
