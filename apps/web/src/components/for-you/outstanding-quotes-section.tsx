@@ -4,10 +4,9 @@ import { useState } from "react";
 
 import { billingCurrencyOf, formatMoney } from "@loonext/shared";
 
-import { MONEY_ROWS_SHOWN, MoneyRow, MoneyRowSign } from "@/components/for-you/money-row";
+import { MONEY_ROWS_SHOWN, MoneyRow, MoneyRowSign, WaitingSince } from "@/components/for-you/money-row";
 import { Section } from "@/components/for-you/section";
 import { Button } from "@/components/ui/button";
-import { Timestamp } from "@/components/ui/timestamp";
 import { useLocale } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useOutstandingQuotes, useRemindAboutQuote } from "@/lib/api/quotes";
@@ -69,5 +68,5 @@ export function OutstandingQuotesSection() {
 function QuoteNote({ quote, canRemind }: { quote: Quote; canRemind: boolean }) {
   if (quote.reminded_at && !canRemind) return <MoneyRowSign says="reminded" />;
   if (quote.effective_status === "viewed") return <MoneyRowSign says="opened" />;
-  return <Timestamp at={quote.sent_at} style="short" />;
+  return <WaitingSince at={quote.sent_at} />;
 }

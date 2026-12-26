@@ -55,7 +55,6 @@ import type {
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
 import { callerName, callOutcomeLabel, knownCaller } from "@/lib/format/call";
 import { contactDisplayName } from "@/lib/format/phone";
-import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { Timestamp } from "@/components/ui/timestamp";
 import { formatTimestamp } from "@/lib/format/time";
 import { BentoLayout } from '@/components/for-you/bento-layout';
@@ -166,22 +165,17 @@ function TaskDetails({ task }: { task: Partial<ForYouTask> }) {
 function Card({
   href,
   children,
-  copyNumber,
 }: {
   href: string;
   children: React.ReactNode;
-  copyNumber?: string | null;
 }) {
   return (
-    <div className="flex items-center border-b border-app-line-soft last:border-b-0">
-      <Link
-        href={href}
-        className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 transition-colors duration-150 ease-out hover:bg-app-hover"
-      >
-        {children}
-      </Link>
-      {copyNumber && <CopyablePhoneNumber number={copyNumber} iconOnly className="mr-2 p-2" />}
-    </div>
+    <Link
+      href={href}
+      className="flex items-center gap-3 border-b border-app-line-soft px-4 py-3 transition-colors duration-150 ease-out last:border-b-0 hover:bg-app-hover"
+    >
+      {children}
+    </Link>
   );
 }
 
@@ -192,10 +186,7 @@ function TextAlertRow({ item }: { item: ForYouTextAlert }) {
     ? t("inbox.forYouOptOutHint")
     : t("inbox.forYouTextFailed");
   return (
-    <Card
-      href={`/inbox/${item.conversation_id}`}
-      copyNumber={item.contact.name === null ? item.contact.phone_e164 : null}
-    >
+    <Card href={`/inbox/${item.conversation_id}`}>
       <Avatar name={name} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13.5px] font-semibold text-app-ink">
@@ -441,10 +432,7 @@ function RecentCallRow({ call }: { call: Call }) {
   const missedInbound =
     call.outcome === "missed" && call.direction !== "outbound";
   return (
-    <Card
-      href={call.conversation_id ? `/inbox/${call.conversation_id}` : "/calls"}
-      copyNumber={call.contact_name ? null : call.caller_e164}
-    >
+    <Card href={call.conversation_id ? `/inbox/${call.conversation_id}` : "/calls"}>
       <Avatar name={knownCaller(call) ?? ""} />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">

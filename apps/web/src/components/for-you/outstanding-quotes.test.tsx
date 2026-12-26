@@ -69,7 +69,7 @@ describe("#287 outstanding quotes", () => {
     // A row that names a price and cannot be acted on is a notification.
     rows = [quote({ conversation_id: "conv-42", amount_cents: 12_500 })];
     const html = render();
-    expect(html).toContain("<button");
+    expect(html).toContain('href="/inbox/conv-42"');
     expect(html).toContain("125");
   });
 

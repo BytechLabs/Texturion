@@ -66,7 +66,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.features.payments.paidWays
 import androidx.compose.ui.semantics.Role
-import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import com.loonext.android.features.thread.ActionMenu
 import com.loonext.android.features.thread.LineAction
 import com.loonext.android.features.payments.MoneyOwed
@@ -1245,6 +1245,8 @@ private fun MoneyRow(
     since: String?,
     note: String?,
     busy: Boolean,
+    onOpen: () -> Unit,
+    /** What else can be done about it. With nothing here, pressing the row opens the conversation. */
     actions: List<LineAction>,
     /** Stands before [note], so it doesn't read as a date. */
     sign: ImageVector? = null,
@@ -1256,23 +1258,33 @@ private fun MoneyRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable(enabled = !busy, role = Role.Button) { open = true }
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .clickable(enabled = !busy, role = Role.Button) { if (actions.isEmpty()) onOpen() else open = true }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Two lines of their own, so a long note never cuts the name or number above it.
             Column(Modifier.weight(1f)) {
                 val strong = MaterialTheme.typography.bodyMedium
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        name ?: detail,
-                        style = strong,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            name ?: detail,
+                            style = strong,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (actions.isNotEmpty()) {
+                            Icon(
+                                Icons.Outlined.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = quiet,
+                                modifier = Modifier.padding(start = 2.dp).size(IconSize.Small),
+                            )
+                        }
+                    }
                     Text(amount, style = strong, fontWeight = FontWeight.Medium)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1290,16 +1302,20 @@ private fun MoneyRow(
                             Text(note, style = small, color = quiet)
                         }
                     } else {
-                        since?.let { Timestamp(it, textStyle = small, color = quiet) }
+                        // Once it has waited a day. The time of day decides nothing.
+                        since?.takeIf { waitedADay(it) }?.let { Timestamp(it, textStyle = small, color = quiet) }
                     }
                 }
             }
-            Icon(Icons.Outlined.MoreHoriz, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Small))
         }
-        // The menu belongs under the amount, where the row's own sign for it is.
-        Box(Modifier.align(Alignment.BottomEnd)) { ActionMenu(open, { open = false }, actions) }
+        Box(Modifier.align(Alignment.BottomStart).padding(start = 16.dp)) {
+            ActionMenu(open, { open = false }, actions + LineAction(t("payments.openConversation"), onSelect = onOpen))
+        }
     }
 }
+
+private fun waitedADay(since: String): Boolean =
+    parseServerTime(since)?.let { System.currentTimeMillis() - it.toEpochMilli() >= 86_400_000L } == true
 
 @Composable
 private fun ShowAllRow(count: Int, onClick: () -> Unit) {
@@ -1339,10 +1355,8 @@ internal fun OutstandingQuoteRow(
             else -> null
         },
         busy = sending,
-        actions = listOfNotNull(
-            LineAction(t("payments.openConversation"), onSelect = onOpen),
-            if (canRemind) LineAction(t("quotes.remind"), onSelect = onRemind) else null,
-        ),
+        onOpen = onOpen,
+        actions = if (canRemind) listOf(LineAction(t("quotes.remind"), onSelect = onRemind)) else emptyList(),
     )
 }
 
@@ -1387,8 +1401,8 @@ private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: 
         },
         sign = if (reminded && !sending) Icons.Outlined.Notifications else null,
         busy = changer?.busyId == row.id,
+        onOpen = onOpen,
         actions = buildList {
-            add(LineAction(t("payments.openConversation"), onSelect = onOpen))
             if (changer != null && row.can("mark_paid")) addAll(paidWays { changer.markPaid(row, it) })
             if (changer != null && canRemind) add(LineAction(t("quotes.remind")) { changer.remind(row) })
         },

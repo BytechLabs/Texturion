@@ -133,44 +133,67 @@ struct MoneyRow: View {
     /// What has happened since, in place of the time.
     let note: MoneyRowNote?
     let isBusy: Bool
+    let onOpen: @MainActor () -> Void
+    /// What else can be done about it. With nothing here, pressing the row opens the conversation.
     let actions: [LineAction]
+
+    @Environment(\.appLocale) private var appLocale
 
     /// A morning's worth, until somebody asks for the rest.
     static let shown = 3
 
     var body: some View {
-        Menu {
-            LineActionButtons(actions: actions)
-        } label: {
-            HStack(spacing: 8) {
-                // Two lines of their own, so a long note never cuts the name or number above it.
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 8) {
-                        Text(contact ?? detail).lineLimit(1)
-                        Spacer(minLength: 0)
-                        Text(amount).monospacedDigit().fixedSize()
-                    }
-                    .font(.golos(13, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                    HStack(spacing: 8) {
-                        if contact != nil { Text(detail).font(.golos(13)).lineLimit(1) }
-                        Spacer(minLength: 0)
-                        latest
-                    }
-                    .foregroundStyle(BrandColor.muted500)
+        Group {
+            if actions.isEmpty {
+                Button { onOpen() } label: { words }
+            } else {
+                Menu {
+                    LineActionButtons(actions: actions)
+                    Button(AppStrings.translate(appLocale, "payments.openConversation")) { onOpen() }
+                } label: {
+                    words
                 }
-                Image(systemName: "ellipsis")
-                    .font(.scaled(IconSize.small))
-                    .foregroundStyle(BrandColor.muted500)
-                    .accessibilityHidden(true)
             }
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(isBusy)
+    }
+
+    /// Two lines of their own, so a long note never cuts the name or number above it.
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                HStack(spacing: 4) {
+                    Text(contact ?? detail).lineLimit(1)
+                    if !actions.isEmpty {
+                        Image(systemName: "chevron.down")
+                            .font(.scaled(IconSize.small, weight: .medium))
+                            .foregroundStyle(BrandColor.muted500)
+                            .accessibilityHidden(true)
+                    }
+                }
+                Spacer(minLength: 0)
+                Text(amount).monospacedDigit().fixedSize()
+            }
+            .font(.golos(13, weight: .semibold))
+            .foregroundStyle(BrandColor.ink)
+            HStack(spacing: 8) {
+                if contact != nil { Text(detail).font(.golos(13)).lineLimit(1) }
+                Spacer(minLength: 0)
+                latest
+            }
+            .foregroundStyle(BrandColor.muted500)
+        }
+        .multilineTextAlignment(.leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+    }
+
+    /// Once it has waited a day. The time of day decides nothing.
+    private var waited: String? {
+        guard let since, let asked = parseWireTimestamp(since), Date().timeIntervalSince(asked) >= 86_400 else { return nil }
+        return relativeTime(since)
     }
 
     private var latest: some View {
@@ -178,7 +201,7 @@ struct MoneyRow: View {
             if let symbol = note?.symbol {
                 Image(systemName: symbol).accessibilityHidden(true)
             }
-            Text(note?.text ?? since.map { relativeTime($0) } ?? "")
+            Text(note?.text ?? waited ?? "")
                 .monospacedDigit()
         }
         .font(.golos(11))
@@ -255,6 +278,7 @@ struct MoneyOwedSection: View {
             since: request.created_at,
             note: note(request),
             isBusy: changer?.busyId == request.id,
+            onOpen: { onOpenConversation(request.conversation_id) },
             actions: actions(request)
         )
     }
@@ -268,11 +292,8 @@ struct MoneyOwedSection: View {
     }
 
     private func actions(_ request: PaymentRequest) -> [LineAction] {
-        let open = LineAction(id: "open", label: AppStrings.translate(appLocale, "payments.openConversation")) {
-            onOpenConversation(request.conversation_id)
-        }
-        guard let changer else { return [open] }
-        var all = [open]
+        guard let changer else { return [] }
+        var all: [LineAction] = []
         if request.can("mark_paid") {
             all += paidWays(appLocale) { changer.settle(request, .paid($0), locale: appLocale) }
         }

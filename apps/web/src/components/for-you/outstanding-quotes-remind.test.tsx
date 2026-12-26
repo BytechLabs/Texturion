@@ -66,12 +66,17 @@ it("says who each quote is for, and reminds that customer from the row", () => {
   expect(world.reminded).toEqual(["q1"]);
 });
 
-it("says a reminder went out instead of offering another", () => {
+it("says a reminder went out, and goes straight to the conversation", () => {
   world.rows = [quote({ allowed_actions: ["revise"], reminded_at: "2026-08-10T09:00:00Z" })];
   render(<OutstandingQuotesSection />);
   expect(screen.getByText("Reminded")).toBeInstanceOf(Element);
+  expect(screen.getByRole("link", { name: /Maria/ }).getAttribute("href")).toBe("/inbox/conv-42");
+});
+
+it("offers the conversation after what can be done", () => {
+  render(<OutstandingQuotesSection />);
   openRow();
-  expect(items()).toEqual(["Open the conversation"]);
+  expect(items()).toEqual(["Send a reminder", "Open the conversation"]);
   fireEvent.click(screen.getByRole("menuitem", { name: "Open the conversation" }));
   expect(world.went).toEqual(["/inbox/conv-42"]);
 });
@@ -81,7 +86,7 @@ it("says why a reminder didn't go out and keeps the choice", () => {
   render(<OutstandingQuotesSection />);
   expect(screen.getByRole("alert").textContent).toBe("This customer has opted out.");
   openRow();
-  expect(items()).toEqual(["Open the conversation", "Send a reminder"]);
+  expect(items()).toEqual(["Send a reminder", "Open the conversation"]);
 });
 
 it("shows the rest when asked", () => {

@@ -11598,7 +11598,7 @@ Repeat was only on the task itself. Somebody booking a weekly clean looks for it
 Payments (D230) and quotes (D223) each grew a row of buttons, on For you and above the message box, and each change added a line to the conversation. One $450 payment could fill half a phone.
 
 - **In a conversation each payment and each quote is one line behind the line under the name** (D245), with one button on the first for its next step: book the work, mark it paid, send the draft, send a reminder. Pressing a line offers the rest.
-- **On For you a row is who, what for and how much.** Pressing it offers what can be done. Three of each show, oldest first.
+- **On For you a row is who, what for and how much.** Pressing it offers what can be done. Three of each show, oldest first. With nothing to do but look, it opens the conversation.
 - **What happened to each is one line of history**, with the latest thing. Marking something paid and undoing it leaves no line behind. This changes D223 and D230, which gave every change its own.
 - Asking for a payment and writing a quote are both in the plus menu.
 - The words say the state: "owed", "not opened yet", "opened, no answer", "accepted and booked". Each has its own icon, so colour is never the only difference.

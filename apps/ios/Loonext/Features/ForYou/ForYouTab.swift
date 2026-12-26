@@ -1397,14 +1397,8 @@ private struct OutstandingQuoteRow: View {
     }
 
     private var actions: [LineAction] {
-        let open = LineAction(
-            id: "open", label: AppStrings.translate(appLocale, "payments.openConversation"), onSelect: onTap
-        )
-        guard canRemind else { return [open] }
-        return [
-            open,
-            LineAction(id: "remind", label: AppStrings.translate(appLocale, "quotes.remind"), onSelect: onRemind),
-        ]
+        guard canRemind else { return [] }
+        return [LineAction(id: "remind", label: AppStrings.translate(appLocale, "quotes.remind"), onSelect: onRemind)]
     }
 
     var body: some View {
@@ -1416,6 +1410,7 @@ private struct OutstandingQuoteRow: View {
             since: quote.sent_at,
             note: note,
             isBusy: sending,
+            onOpen: onTap,
             actions: actions
         )
     }
