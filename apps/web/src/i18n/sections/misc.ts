@@ -146,8 +146,6 @@ export const miscEn = {
   pushUnsupported:
     "This browser doesn't support push notifications. Email still works.",
   pushBlockedInBrowser: "Notifications are blocked for Loonext in this browser.",
-  pushDeviceOn: "On for this device.",
-  pushDeviceOff: "Off for this device.",
   pushTurnOnHere: "Turn on here",
   pushTurnOffHere: "Turn off here",
   pushTurningOn: "Turning on…",
@@ -470,8 +468,6 @@ export const miscFr: Translated<typeof miscEn> = {
     "courriels fonctionnent toujours.",
   pushBlockedInBrowser:
     "Les notifications sont bloquées pour Loonext dans ce navigateur.",
-  pushDeviceOn: "Activées sur cet appareil.",
-  pushDeviceOff: "Désactivées sur cet appareil.",
   pushTurnOnHere: "Activer ici",
   pushTurnOffHere: "Désactiver ici",
   pushTurningOn: "Activation…",

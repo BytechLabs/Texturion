@@ -168,13 +168,7 @@ export const appShellEn = {
 
   // ── Settings › What's new ─────────────────────────────────────────────────
   whatsNewTitle: "What's new",
-  whatsNewDescription:
-    "What has shipped recently. Everything here is in the product now.",
   whatsNewBadge: "New",
-  whatsNewGoLook: "Go and have a look",
-  whatsNewFootnote:
-    "Smaller repairs ship most days and are not listed. If you reported " +
-    "something and want to know where it got to, ask us on the Help page.",
 
   // ── Settings › Help ───────────────────────────────────────────────────────
   helpTitle: "Help",
@@ -267,8 +261,6 @@ export const appShellEn = {
   devicePlural: "devices",
   devicesCrewTitle: "Your team's devices",
   devicesCrewLoading: "Loading the crew's devices",
-  devicesCrewCount: "{count} devices, last active {when}",
-  devicesCrewCountOne: "{count} device, last active {when}",
   devicesACrewMember: "A teammate",
   devicesSignMemberOutTitle: "Sign {name} out?",
   devicesSignMemberOutBody:
@@ -294,7 +286,6 @@ export const appShellEn = {
   historyKindSettings: "Settings",
   historyKindBilling: "Billing and account",
   historyExportCsv: "Export CSV",
-  historyExporting: "Exporting…",
   historyExportFailed: "Couldn't export the audit log. Try again.",
   historyEmptyTitle: "No changes yet",
   historyEmptyBody: "Changes to your team, numbers and settings show up here.",
@@ -792,15 +783,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Nouveautés ───────────────────────────────────────────────
   whatsNewTitle: "Nouveautés",
-  whatsNewDescription:
-    "Ce qui a été livré récemment. Tout ce qui est ici est déjà dans le " +
-    "produit.",
   whatsNewBadge: "Nouveau",
-  whatsNewGoLook: "Allez y jeter un œil",
-  whatsNewFootnote:
-    "De petites corrections sont livrées presque tous les jours et ne sont " +
-    "pas listées. Si vous avez signalé quelque chose et voulez savoir où ça " +
-    "en est, écrivez-nous depuis la page Aide.",
 
   // ── Paramètres › Aide ─────────────────────────────────────────────────────
   helpTitle: "Aide",
@@ -899,8 +882,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
   devicePlural: "appareils",
   devicesCrewTitle: "Les appareils de votre équipe",
   devicesCrewLoading: "Chargement des appareils de l'équipe",
-  devicesCrewCount: "{count} appareils, dernière activité {when}",
-  devicesCrewCountOne: "{count} appareil, dernière activité {when}",
   devicesACrewMember: "Un coéquipier",
   devicesSignMemberOutTitle: "Déconnecter {name} ?",
   devicesSignMemberOutBody:
@@ -927,7 +908,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
   historyKindSettings: "Paramètres",
   historyKindBilling: "Facturation et compte",
   historyExportCsv: "Exporter en CSV",
-  historyExporting: "Exportation…",
   historyExportFailed: "Impossible d'exporter le journal d'audit. Réessayez.",
   historyEmptyTitle: "Aucun changement pour l'instant",
   historyEmptyBody:

@@ -170,7 +170,10 @@ private fun MyDevicesCard(
     }
 
     target?.let { device ->
-        val detail = deviceDetail(device)
+        val detail = timedText { time ->
+            listOfNotNull(device.location, t("settings.devicesLastActive", "when" to time(device.lastActiveAt)))
+                .joinToString("\n")
+        }
         ConfirmDialog(
             title = device.name,
             body = detail.visible,
@@ -280,16 +283,9 @@ private fun TeamDevicesCard(
     SettingsCard(anchor = "crew-devices", title = t("settings.devicesCrewTitle")) {
         rows.forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            val summary = timedText { time ->
-                t(
-                    if (row.count == 1) "settings.devicesCrewCountOne" else "settings.devicesCrewCount",
-                    "count" to row.count.toString(),
-                    "when" to time(row.lastActiveAt),
-                )
-            }
             ItemRow(
                 title = row.name,
-                detail = summary,
+                detail = lastActive(row.lastActiveAt),
                 leading = { InitialsAvatar(row.name, size = 36.dp) },
                 onOpen = { target = row },
             )
@@ -349,13 +345,12 @@ private fun TeamDevicesCard(
     }
 }
 
-/** One device. Which app and roughly where come first: the reader is looking for the one that isn't theirs. */
+/** One device. The place is in what pressing it opens. The one in the reader's hand is in use now. */
 @Composable
 private fun DeviceRow(device: FoldedDevice, onOpen: (() -> Unit)?) {
     ItemRow(
         title = device.name,
-        detail = deviceDetail(device).takeIf { it.visible.isNotEmpty() },
-        detailLines = 4,
+        detail = if (device.current) null else lastActive(device.lastActiveAt),
         leading = {
             Icon(
                 clientIcon(device.client),
@@ -377,17 +372,9 @@ private fun DeviceRow(device: FoldedDevice, onOpen: (() -> Unit)?) {
     )
 }
 
-/** Where a device was, and when. This one is in use now, so only where. */
 @Composable
-private fun deviceDetail(device: FoldedDevice): TimedText = timedText { time ->
-    val count = device.sessionIds.size
-    val activity = when {
-        device.current -> null
-        count == 1 -> t("settings.devicesLastActive", "when" to time(device.lastActiveAt))
-        else -> t("settings.deviceSignIns", "count" to count.toString(), "when" to time(device.lastActiveAt))
-    }
-    listOfNotNull(device.location, activity).joinToString("\n")
-}
+private fun lastActive(at: String): TimedText =
+    timedText { time -> t("settings.devicesLastActive", "when" to time(at)) }
 
 /** What the app does on this phone only. Each is off until somebody turns it on. */
 @Composable

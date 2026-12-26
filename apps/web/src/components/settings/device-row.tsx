@@ -39,26 +39,11 @@ export function deviceName(session: DeviceSession, t: Translate): string {
     : t(`settings.${CLIENT_LABEL[session.client] ?? CLIENT_LABEL.unknown}`);
 }
 
-/** Where a device was, and when. This one is in use now, so only where. */
-export function DeviceDetail({ device }: { device: FoldedDevice }) {
-  const t = useT();
-  const when = formatTimestamp(device.lastActiveAt, { style: "long", t });
-  const count = device.sessionIds.length;
-  return (
-    <>
-      {device.location && <span className="block">{device.location}</span>}
-      {!device.current && (
-        <span className="block">
-          {count === 1
-            ? t("settings.deviceLastActive", { when })
-            : t("settings.deviceSignIns", { count, when })}
-        </span>
-      )}
-    </>
-  );
+export function lastActive(at: string, t: Translate): string {
+  return t("settings.deviceLastActive", { when: formatTimestamp(at, { style: "long", t }) });
 }
 
-/** One device. Which app and roughly where come first: the reader is looking for the one that isn't theirs. */
+/** One device. This one is in use now, so it has no time. */
 export function DeviceRow({ device, onOpen }: { device: FoldedDevice; onOpen?: () => void }) {
   const t = useT();
   const Icon = CLIENT_ICON[device.client] ?? CLIENT_ICON.unknown;
@@ -79,7 +64,7 @@ export function DeviceRow({ device, onOpen }: { device: FoldedDevice; onOpen?: (
           </Badge>
         )
       }
-      detail={<DeviceDetail device={device} />}
+      detail={!device.current && lastActive(device.lastActiveAt, t)}
       onOpen={onOpen}
     />
   );

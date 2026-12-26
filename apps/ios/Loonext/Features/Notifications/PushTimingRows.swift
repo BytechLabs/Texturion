@@ -3,128 +3,39 @@ import SwiftUI
 /// The fourth choice: not a mode the server knows, but the list of nine kinds.
 private let perKind = "per_kind"
 
-/// When push notifications arrive: all at once, grouped, or once a day, plus the
-/// daily summary and quiet hours.
-///
-/// One answer covers every kind of notification. The nine kinds are listed only for
-/// somebody who asks to set them one by one, or already has. The web twin is
-/// `apps/web/src/components/settings/push-timing-card.tsx`.
+/// What push has of its own, under its switch: when notifications arrive, the daily summary
+/// and quiet hours. The web twin is `apps/web/src/components/settings/push-timing-rows.tsx`.
 @MainActor
-struct PushTimingCard: View {
+struct PushTimingRows: View {
     let prefs: NotificationPrefs
     let onSave: @MainActor (NotificationPrefs) -> Void
 
     @Environment(\.appLocale) private var appLocale
-    @State private var choosingPerKind = false
-
-    private var categories: [(key: String, label: String)] {
-        OnCall.localisedCategoryLabels(appLocale)
-    }
-
-    private var modes: Set<String> {
-        Set(categories.map { prefs.mode(of: $0.key) })
-    }
-
-    private var selected: String {
-        guard !choosingPerKind, modes.count == 1, let mode = modes.first else { return perKind }
-        return mode
-    }
+    @State private var isChoosing = false
 
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
     var body: some View {
-        SettingsCard(
-            title: t(OnCall.deliveryHeadingKey),
-            anchor: "delivery-modes",
-            description: t(OnCall.deliveryUrgentAlwaysKey)
-        ) {
-            VStack(alignment: .leading, spacing: 8) {
-                ChoiceCards(
-                    options: [
-                        ChoiceOption(
-                            OnCall.deliveryImmediate,
-                            title: t("domain.deliveryImmediate"),
-                            detail: t("domain.deliveryImmediateDetail")
-                        ),
-                        ChoiceOption(
-                            OnCall.deliveryBatched,
-                            title: t("domain.deliveryBatched"),
-                            detail: t("domain.deliveryBatchedDetail")
-                        ),
-                        ChoiceOption(
-                            OnCall.deliverySummary,
-                            title: t("domain.deliverySummary"),
-                            detail: t("domain.deliverySummaryDetail")
-                        ),
-                        ChoiceOption(
-                            perKind,
-                            title: t("domain.deliveryPerKind"),
-                            detail: t("domain.deliveryPerKindDetail")
-                        ),
-                    ],
-                    selected: selected
-                ) { choice in
-                    Haptics.tap()
-                    choosingPerKind = choice == perKind
-                    if choice != perKind {
-                        onSave(prefs.withModes { _ in choice })
-                    }
-                }
-                if selected == perKind {
-                    ForEach(categories, id: \.key) { category in
-                        kindRow(category.key, label: category.label)
-                    }
-                }
-                if modes.contains(OnCall.deliveryBatched) {
-                    Divider()
-                    groupEveryRow
-                }
-                Divider()
-                dailySummary
-                Divider()
-                quietHours
-            }
+        let choice = t(choiceLabelKey(prefs.sharedMode ?? perKind))
+        SettingsRowAnchor(anchor: "delivery-modes") {
+            ItemRow(
+                title: t("domain.deliveryWhen"),
+                detail: TimedText(visible: choice, spoken: choice),
+                onOpen: { isChoosing = true }
+            )
         }
-    }
-
-    private func kindRow(_ category: String, label: String) -> some View {
-        selectRow(
-            label: label,
-            options: [
-                SelectOption(OnCall.deliveryImmediate, title: t("domain.deliveryImmediate")),
-                SelectOption(OnCall.deliveryBatched, title: t("domain.deliveryBatched")),
-                SelectOption(OnCall.deliverySummary, title: t("domain.deliverySummary")),
-            ],
-            selected: prefs.mode(of: category)
-        ) { mode in
-            onSave(prefs.withModes { $0 == category ? mode : prefs.mode(of: $0) })
-        }
-    }
-
-    private var groupEveryRow: some View {
-        selectRow(
-            label: t("inbox.deliveryGroupEvery"),
-            options: OnCall.batchWindowChoices.map { minutes in
-                SelectOption(
-                    minutes,
-                    title: AppStrings.translate(
-                        appLocale, "inbox.deliveryMinutes", ["minutes": String(minutes)]
-                    )
-                )
-            },
-            selected: prefs.batch_window_minutes ?? OnCall.defaultBatchWindow
-        ) { minutes in
-            var next = prefs
-            next.batch_window_minutes = minutes
-            onSave(next)
-        }
+        .sheet(isPresented: $isChoosing) { DeliveryChoicesSheet(prefs: prefs, onSave: onSave) }
+        Divider()
+        dailySummary
+        Divider()
+        SettingsRowAnchor(anchor: "quiet-hours-row") { quietHours }
     }
 
     /// No switch while notifications are waiting for the summary: it cannot be off then.
     @ViewBuilder
     private var dailySummary: some View {
         let label = t("domain.deliverySummaryLabel")
-        if modes.contains(OnCall.deliverySummary) {
+        if prefs.modes.contains(OnCall.deliverySummary) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
                     .font(.golos(13.5, weight: .semibold))
@@ -145,7 +56,7 @@ struct PushTimingCard: View {
                 onSave(next)
             }
         }
-        if modes.contains(OnCall.deliverySummary) || prefs.summary_at != nil {
+        if prefs.modes.contains(OnCall.deliverySummary) || prefs.summary_at != nil {
             SavedTimePicker(label: label, value: prefs.summary_at ?? OnCall.defaultSummaryTime) { time in
                 var next = prefs
                 next.summary_at = time
@@ -185,6 +96,84 @@ struct PushTimingCard: View {
                     onSave(next)
                 }
             }
+        }
+    }
+}
+
+private func choiceLabelKey(_ choice: String) -> String {
+    switch choice {
+    case OnCall.deliveryBatched: "domain.deliveryBatched"
+    case OnCall.deliverySummary: "domain.deliverySummary"
+    case perKind: "domain.deliveryPerKind"
+    default: "domain.deliveryImmediate"
+    }
+}
+
+/// One answer covers every kind of notification. The nine kinds are listed only for somebody
+/// who asks to set them one by one, or already has.
+@MainActor
+struct DeliveryChoicesSheet: View {
+    let prefs: NotificationPrefs
+    let onSave: @MainActor (NotificationPrefs) -> Void
+
+    @Environment(\.appLocale) private var appLocale
+    @State private var choosingPerKind = false
+
+    private let each = [OnCall.deliveryImmediate, OnCall.deliveryBatched, OnCall.deliverySummary]
+
+    private var choice: String { choosingPerKind ? perKind : prefs.sharedMode ?? perKind }
+
+    private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
+
+    var body: some View {
+        SettingSheet(title: t(OnCall.deliveryHeadingKey), message: t(OnCall.deliveryUrgentAlwaysKey)) {
+            VStack(alignment: .leading, spacing: 8) {
+                ChoiceCards(
+                    options: (each + [perKind]).map { option in
+                        let key = choiceLabelKey(option)
+                        return ChoiceOption(option, title: t(key), detail: t("\(key)Detail"))
+                    },
+                    selected: choice
+                ) { next in
+                    Haptics.tap()
+                    choosingPerKind = next == perKind
+                    if next != perKind { onSave(prefs.withModes { _ in next }) }
+                }
+                if choice == perKind {
+                    ForEach(OnCall.localisedCategoryLabels(appLocale), id: \.key) { category in
+                        selectRow(
+                            label: category.label,
+                            options: each.map { SelectOption($0, title: t(choiceLabelKey($0))) },
+                            selected: prefs.mode(of: category.key)
+                        ) { mode in
+                            onSave(prefs.withModes { $0 == category.key ? mode : prefs.mode(of: $0) })
+                        }
+                    }
+                }
+                if prefs.modes.contains(OnCall.deliveryBatched) {
+                    Divider()
+                    groupEveryRow
+                }
+            }
+        }
+    }
+
+    private var groupEveryRow: some View {
+        selectRow(
+            label: t("inbox.deliveryGroupEvery"),
+            options: OnCall.batchWindowChoices.map { minutes in
+                SelectOption(
+                    minutes,
+                    title: AppStrings.translate(
+                        appLocale, "inbox.deliveryMinutes", ["minutes": String(minutes)]
+                    )
+                )
+            },
+            selected: prefs.batch_window_minutes ?? OnCall.defaultBatchWindow
+        ) { minutes in
+            var next = prefs
+            next.batch_window_minutes = minutes
+            onSave(next)
         }
     }
 
@@ -243,6 +232,13 @@ extension NotificationPrefs {
     func mode(of category: String) -> String {
         delivery?[category] ?? OnCall.deliveryImmediate
     }
+
+    var modes: Set<String> {
+        Set(OnCall.localisedCategoryLabels().map { mode(of: $0.key) })
+    }
+
+    /// The one answer that covers every kind, or nil when they differ.
+    var sharedMode: String? { modes.count == 1 ? modes.first : nil }
 
     /// These preferences with every kind set to what `pick` says, and the times that go
     /// with it.

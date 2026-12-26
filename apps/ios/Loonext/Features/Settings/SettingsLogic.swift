@@ -1335,7 +1335,6 @@ private func deviceName(_ session: DeviceSession, locale: String?) -> String {
 struct TeammateDevices: Identifiable, Equatable {
     let memberId: String
     let name: String
-    let count: Int
     let lastActiveAt: String
 
     var id: String { memberId }
@@ -1361,7 +1360,6 @@ func devicesByTeammate(
             return TeammateDevices(
                 memberId: member.id,
                 name: member.display_name.isBlank ? fallbackName : member.display_name,
-                count: theirs.count,
                 lastActiveAt: lastActiveAt
             )
         }

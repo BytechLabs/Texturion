@@ -3,6 +3,9 @@ package com.loonext.android.features.notifications
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -56,23 +59,26 @@ class PushSettingTest {
     }
 
     @Test
-    fun `a phone that is allowed needs no line of its own`() {
+    fun `a phone that is allowed has only the switch`() {
         show(enabled = true, phone = PhonePushState.On)
+        compose.onNode(isToggleable()).assertIsOn()
         compose.onAllNodesWithText("Turn on here").assertCountEquals(0)
         compose.onAllNodesWithText("Open settings").assertCountEquals(0)
     }
 
     @Test
-    fun `a phone that is off says so, with the way to fix it`() {
+    fun `a phone that is off has only Turn on here`() {
         show(enabled = true, phone = PhonePushState.Off)
-        compose.onNodeWithText("Off for this phone.").assertIsDisplayed()
+        compose.onAllNodes(isToggleable()).assertCountEquals(0)
         compose.onNodeWithText("Turn on here").performClick()
         assertEquals(1, timesAsked)
     }
 
     @Test
-    fun `a phone that refused links to its settings`() {
+    fun `a phone that refused says so, and links to its settings`() {
         show(enabled = true, phone = PhonePushState.Blocked)
+        compose.onAllNodes(isToggleable()).assertCountEquals(0)
+        compose.onNodeWithText("Off for Loonext in this phone's settings.").assertIsDisplayed()
         compose.onNodeWithText("Open settings").performClick()
         assertEquals(1, timesAsked)
     }
@@ -80,6 +86,7 @@ class PushSettingTest {
     @Test
     fun `nothing is said about this phone while push is off`() {
         show(enabled = false, phone = PhonePushState.Off)
-        compose.onAllNodesWithText("Off for this phone.").assertCountEquals(0)
+        compose.onNode(isToggleable()).assertIsOff()
+        compose.onAllNodesWithText("Turn on here").assertCountEquals(0)
     }
 }

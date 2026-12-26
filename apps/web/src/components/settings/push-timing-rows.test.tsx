@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { NotificationPrefs } from "@/lib/api/types";
 
-import { PushTimingCard } from "./push-timing-card";
+import { PushTimingRows } from "./push-timing-rows";
 
 const EVERYTHING_AT_ONCE: NotificationPrefs = {
   email_enabled: true,
@@ -22,16 +22,29 @@ afterEach(cleanup);
 
 function show(over: Partial<NotificationPrefs> = {}) {
   const onSave = vi.fn();
-  render(<PushTimingCard prefs={{ ...EVERYTHING_AT_ONCE, ...over }} onSave={onSave} />);
+  render(<PushTimingRows prefs={{ ...EVERYTHING_AT_ONCE, ...over }} onSave={onSave} />);
   return onSave;
 }
+
+const openChoices = () =>
+  fireEvent.click(screen.getByRole("button", { name: /When they arrive/ }));
 
 const allSetTo = (mode: string) =>
   Object.fromEntries(NOTIFICATION_CATEGORIES.map((category) => [category, mode]));
 
-describe(PushTimingCard, () => {
+describe(PushTimingRows, () => {
+  it("is one row with the current choice", () => {
+    show({ delivery: allSetTo("batched"), batch_window_minutes: 30 });
+    expect(screen.getByRole("button", { name: /When they arrive/ }).textContent).toContain("Grouped up");
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByText("Group them every")).toBeNull();
+    openChoices();
+    expect(screen.getByText("Group them every")).toBeDefined();
+  });
+
   it("asks one question, and does not list the nine kinds", () => {
     show();
+    openChoices();
     expect(screen.getAllByRole("radio")).toHaveLength(4);
     expect(screen.getByRole("radio", { name: /Straight away/ }).getAttribute("aria-checked")).toBe("true");
     expect(screen.queryByText("Voicemails")).toBeNull();
@@ -39,6 +52,7 @@ describe(PushTimingCard, () => {
 
   it("sets every kind at once, with the window filled in", () => {
     const onSave = show();
+    openChoices();
     fireEvent.click(screen.getByRole("radio", { name: /Grouped up/ }));
     expect(onSave).toHaveBeenCalledWith({
       ...EVERYTHING_AT_ONCE,
@@ -49,6 +63,7 @@ describe(PushTimingCard, () => {
 
   it("fills in a time when everything waits for the daily summary", () => {
     const onSave = show();
+    openChoices();
     fireEvent.click(screen.getByRole("radio", { name: /Once a day/ }));
     expect(onSave).toHaveBeenCalledWith({
       ...EVERYTHING_AT_ONCE,
@@ -59,12 +74,14 @@ describe(PushTimingCard, () => {
 
   it("goes back to straight away by clearing every kind and the window", () => {
     const onSave = show({ delivery: allSetTo("batched"), batch_window_minutes: 30 });
+    openChoices();
     fireEvent.click(screen.getByRole("radio", { name: /Straight away/ }));
     expect(onSave).toHaveBeenCalledWith(EVERYTHING_AT_ONCE);
   });
 
   it("lists the kinds for somebody who asks, without saving anything", () => {
     const onSave = show();
+    openChoices();
     fireEvent.click(screen.getByRole("radio", { name: /Different for each kind/ }));
     expect(screen.getByText("Voicemails")).toBeDefined();
     expect(screen.getByText("Missed calls")).toBeDefined();
@@ -73,6 +90,7 @@ describe(PushTimingCard, () => {
 
   it("opens on the list when the kinds already differ", () => {
     show({ delivery: { voicemails: "summary" }, summary_at: "17:00" });
+    openChoices();
     expect(screen.getByRole("radio", { name: /Different for each kind/ }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByText("Voicemails")).toBeDefined();
   });

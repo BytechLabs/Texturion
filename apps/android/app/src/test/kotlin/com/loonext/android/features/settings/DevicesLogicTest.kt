@@ -84,8 +84,8 @@ class DevicesLogicTest {
         )
         assertEquals(
             listOf(
-                TeammateDevices("m-admin", "A teammate", 1, "2026-07-26T12:00:00Z"),
-                TeammateDevices("m-tech", "Riley", 2, "2026-07-21T12:00:00Z"),
+                TeammateDevices("m-admin", "A teammate", "2026-07-26T12:00:00Z"),
+                TeammateDevices("m-tech", "Riley", "2026-07-21T12:00:00Z"),
             ),
             rows,
         )

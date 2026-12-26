@@ -1,123 +1,120 @@
 "use client";
 
-import { CallEffectNote } from "@/components/settings/call-effect-note";
-import { Ban } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 
-import { SettingsCard, SettingsPage } from "@/components/settings/section";
-import { LoadError } from "@/components/ui/load-error";
 import { useMemberNames } from "@/components/inbox/member-avatar";
-import { Button } from "@/components/ui/button";
+import { CallEffectNote } from "@/components/settings/call-effect-note";
+import { SettingsCard, SettingsPage } from "@/components/settings/section";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
+import { ItemRow } from "@/components/ui/item-row";
+import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/i18n/provider";
 import { useBlockedSenders, useUnblockSender } from "@/lib/api/blocked-senders";
+import type { BlockedSender } from "@/lib/api/blocked-senders";
 import { ApiError } from "@/lib/api/error";
 import { formatPhone } from "@/lib/format/phone";
-import { Timestamp } from "@/components/ui/timestamp";
-import { toast } from "sonner";
+import { formatCalendarDate } from "@/lib/format/time";
 
-/**
- * Settings → Blocked numbers: every number this workspace sends straight to
- * spam, who blocked it and when.
- */
+/** Settings > Blocked numbers. Pressing one opens who blocked it, when and why, with Unblock. */
 export default function BlockedNumbersPage() {
   const t = useT();
-  const list = useBlockedSenders();
+  const { data, isError, isPending, refetch } = useBlockedSenders();
   const unblock = useUnblockSender();
   const memberNames = useMemberNames();
+  const [target, setTarget] = useState<BlockedSender | null>(null);
+  const rows = data?.data ?? [];
 
-  const rows = list.data?.data ?? [];
-
-  let blockedNumbers;
-  if (list.isError) {
-    blockedNumbers = (
-      <LoadError
-        message={t("blockedNumbers.loadFailed")}
-        onRetry={() => void list.refetch()}
-      />
+  if (isError) {
+    return (
+      <SettingsPage title={t("blockedNumbers.title")}>
+        <LoadError message={t("blockedNumbers.loadFailed")} onRetry={() => void refetch()} />
+      </SettingsPage>
     );
-  } else if (list.isPending) {
-    blockedNumbers = <Skeleton className="h-24 w-full" />;
-  } else if (rows.length === 0) {
-    blockedNumbers = (
-      <SettingsCard id="blocked-list" title={t("blockedNumbers.empty")}>
-        <p className="text-sm text-muted-foreground">
-          {t("blockedNumbers.emptyBody")}
-        </p>
-      </SettingsCard>
-    );
-  } else {
-    blockedNumbers = (
-      <ul id="blocked-list" className="divide-y rounded-lg border bg-card">
-        {rows.map((row) => {
-          const who = row.blocked_by
-            ? (memberNames.get(row.blocked_by) ?? t("blockedNumbers.teammate"))
-            : null;
-          return (
-            <li
-              key={row.id}
-              className="flex flex-wrap items-center gap-3 px-4 py-3"
-            >
-              <Ban
-                className="size-4 shrink-0 text-muted-foreground"
-                strokeWidth={1.75}
-                aria-hidden
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium tabular-nums">
-                  {row.contact_name && <span className="mr-2">{row.contact_name}</span>}
-                  <CopyablePhoneNumber number={row.phone_e164} />
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {who
-                    ? t("blockedNumbers.blockedBy", { name: who })
-                    : t("blockedNumbers.blockedByUnknown")}
-                  {", "}
-                  <span className="whitespace-nowrap">
-                    <Timestamp at={row.created_at} style="long" />
-                  </span>
-                </p>
-                {row.reason && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("blockedNumbers.reason", { reason: row.reason })}
-                  </p>
-                )}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={unblock.isPending}
-                aria-label={t("blockedNumbers.unblockRowAria", {
-                  number: formatPhone(row.phone_e164),
-                })}
-                onClick={() =>
-                  unblock.mutate(row.id, {
-                    onSuccess: () => toast.success(t("blockedNumbers.unblocked")),
-                    onError: (e) =>
-                      toast.error(
-                        e instanceof ApiError
-                          ? e.message
-                          : t("blockedNumbers.unblockFailed"),
-                      ),
-                  })
-                }
-              >
-                {t("blockedNumbers.unblockRowAction")}
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
+  }
+  if (!isPending && rows.length === 0) {
+    return (
+      <SettingsPage title={t("blockedNumbers.title")}>
+        <SettingsCard id="blocked-list" title={t("blockedNumbers.empty")}>
+          <p className="text-sm text-muted-foreground">{t("blockedNumbers.emptyBody")}</p>
+        </SettingsCard>
+      </SettingsPage>
     );
   }
 
   return (
-    <SettingsPage
-      title={t("blockedNumbers.title")}
-      description={t("blockedNumbers.intro")}
-    >
+    <SettingsPage title={t("blockedNumbers.title")} description={t("blockedNumbers.intro")}>
       <CallEffectNote reason="blocked" />
-      {blockedNumbers}
+      {isPending ? (
+        <Skeleton className="h-24 w-full rounded-lg" />
+      ) : (
+        <SettingsCard id="blocked-list">
+          <div className="divide-y divide-border-subtle">
+            {rows.map((row) => (
+              <ItemRow
+                key={row.id}
+                title={nameOf(row)}
+                detail={row.contact_name && formatPhone(row.phone_e164)}
+                onOpen={() => setTarget(row)}
+              />
+            ))}
+          </div>
+        </SettingsCard>
+      )}
+      <ConfirmDialog
+        open={target !== null}
+        onOpenChange={() => setTarget(null)}
+        tone="default"
+        title={target && nameOf(target)}
+        description={target && <BlockedDetail blocked={target} memberNames={memberNames} />}
+        confirmLabel={t("blockedNumbers.unblockRowAction")}
+        pending={unblock.isPending}
+        onConfirm={() =>
+          target &&
+          unblock.mutate(target.id, {
+            onSuccess: () => {
+              setTarget(null);
+              toast.success(t("blockedNumbers.unblocked"));
+            },
+            onError: (error) =>
+              toast.error(
+                error instanceof ApiError ? error.message : t("blockedNumbers.unblockFailed"),
+              ),
+          })
+        }
+      />
     </SettingsPage>
+  );
+}
+
+function nameOf(blocked: BlockedSender) {
+  return blocked.contact_name || formatPhone(blocked.phone_e164);
+}
+
+/** Who blocked it, when and why, under the number when the title is a name. */
+function BlockedDetail({
+  blocked: { contact_name: name, phone_e164: number, blocked_by: by, created_at: at, reason },
+  memberNames,
+}: {
+  blocked: BlockedSender;
+  memberNames: ReadonlyMap<string, string>;
+}) {
+  const t = useT();
+  const date = formatCalendarDate(at, t.locale);
+  return (
+    <>
+      {name && <CopyablePhoneNumber number={number} />}
+      <span className="block">
+        {by
+          ? t("blockedNumbers.blockedBy", {
+              name: memberNames.get(by) ?? t("blockedNumbers.teammate"),
+              date,
+            })
+          : t("blockedNumbers.blockedOn", { date })}
+      </span>
+      {reason && <span className="block">{t("blockedNumbers.reason", { reason })}</span>}
+    </>
   );
 }

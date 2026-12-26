@@ -358,12 +358,14 @@ object DomainStrings : AppStrings.Section {
 
         // ── A member's own quiet hours (#244) ────────────────────────────────
         "domain.quietHoursHeading" to "Quiet hours",
-        "domain.quietHoursReassurance" to "Notifications wait until quiet hours end.",
+        "domain.quietHoursReassurance" to
+            "Notifications wait until they end. Emergencies still come through.",
         "domain.quietHoursFrom" to "Quiet from",
         "domain.quietHoursUntil" to "Quiet until",
         "domain.quietHoursTo" to "to",
 
         // ── How loud each kind of notification is (#297) ─────────────────────
+        "domain.deliveryWhen" to "When they arrive",
         "domain.deliveryHeading" to "When push notifications arrive",
         // THE PROMISE THAT MAKES A QUIETER SETTING PICKABLE.
         "domain.deliveryUrgentAlways" to
@@ -959,12 +961,13 @@ object DomainStrings : AppStrings.Section {
         // ── A member's own quiet hours (#244) ────────────────────────────────
         "domain.quietHoursHeading" to "Heures de silence",
         "domain.quietHoursReassurance" to
-            "Les notifications attendent la fin des heures de silence.",
+            "Les notifications attendent leur fin. Les urgences passent quand même.",
         "domain.quietHoursFrom" to "Silence à partir de",
         "domain.quietHoursUntil" to "Silence jusqu'à",
         "domain.quietHoursTo" to "à",
 
         // ── How loud each kind of notification is (#297) ─────────────────────
+        "domain.deliveryWhen" to "Quand elles arrivent",
         "domain.deliveryHeading" to "Quand arrivent les notifications poussées",
         "domain.deliveryUrgentAlways" to
             "Les urgences, les alertes de garde et les alertes que personne n'a prises passent " +

@@ -41,17 +41,17 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const TIMING = "When push notifications arrive";
+const TIMING = /When they arrive/;
 const TEAM = "For everyone on your team";
 
 describe(NotificationsSettingsPage, () => {
   it("shows when push arrives only while push is on", () => {
     render(<NotificationsSettingsPage />);
-    expect(screen.getByRole("heading", { name: TIMING })).toBeDefined();
+    expect(screen.getByRole("button", { name: TIMING })).toBeDefined();
     cleanup();
     state.push = false;
     render(<NotificationsSettingsPage />);
-    expect(screen.queryByRole("heading", { name: TIMING })).toBeNull();
+    expect(screen.queryByRole("button", { name: TIMING })).toBeNull();
     expect(screen.getByText(/Turn them on to choose when they arrive/)).toBeDefined();
   });
 

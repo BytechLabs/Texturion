@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 
 @testable import Loonext
@@ -93,6 +94,14 @@ final class WhatsNewPortTests: XCTestCase {
             // Law 6: no em or en dash in rendered copy.
             XCTAssertFalse(text.contains("—"), entry.title)
             XCTAssertFalse(text.contains("–"), entry.title)
+        }
+    }
+
+    @MainActor
+    func testThePageInBothThemes() async throws {
+        try await keepPictures("what's new", height: 900, answers: [:], until: nil) { _ in
+            ScrollView { WhatsNewSectionView(joinedAt: "2026-12-25T00:00:00Z") }
+                .background(BrandColor.canvas)
         }
     }
 }

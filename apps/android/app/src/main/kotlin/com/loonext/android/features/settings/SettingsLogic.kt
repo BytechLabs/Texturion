@@ -2159,7 +2159,6 @@ private fun deviceName(session: DeviceSession, locale: String?): String =
 data class TeammateDevices(
     val memberId: String,
     val name: String,
-    val count: Int,
     val lastActiveAt: String,
 )
 
@@ -2185,7 +2184,6 @@ fun devicesByTeammate(
     TeammateDevices(
         memberId = member.id,
         name = member.display_name.ifBlank { fallbackName },
-        count = theirs.size,
         lastActiveAt = theirs.maxOf { it.last_active_at },
     )
 }.sortedByDescending { it.lastActiveAt }

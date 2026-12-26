@@ -2,19 +2,19 @@ package com.loonext.android.features.settings
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
+import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +35,8 @@ class BlockedNumbersSectionTest {
     @get:Rule(order = 2)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private val said = mutableListOf<String>()
+
     private fun show(blocked: String) {
         server.answer("GET /v1/blocked-senders", """{"data":[$blocked]}""")
         val scope = SettingsScope(
@@ -43,46 +45,52 @@ class BlockedNumbersSectionTest {
             companyId = "co_1",
             me = previewMe(),
             role = "member",
-            showMessage = {},
+            showMessage = { said += it },
         )
         compose.setContent {
             LoonextTheme { Column { BlockedNumbersSection(scope) } }
         }
     }
 
-    private fun waitForButton(name: String) = compose.waitUntil(10_000) {
+    private fun waitFor(text: String) = compose.waitUntil(10_000) {
         compose.waitForIdle()
-        compose.onAllNodes(hasText(name) and hasClickAction() and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun press(text: String) {
+        waitFor(text)
+        compose.onNode(hasText(text) and hasClickAction()).performClick()
     }
 
     @Test
-    fun `says who is blocked and who blocked them`() {
+    fun `a number opens who blocked it, when and why`() {
         show(DANA)
-        waitForButton("Unblock")
-        for (text in listOf("Dana Whitfield", "(416) 555-0182", "Blocked by Sam Okafor, December 2, 2026")) {
-            compose.onNodeWithText(text).assertIsDisplayed()
-        }
+        waitFor("Dana Whitfield")
+        compose.onNodeWithText("(416) 555-0182").assertIsDisplayed()
+        compose.onAllNodesWithText("Unblock").assertCountEquals(0)
+        press("Dana Whitfield")
+        waitFor("Blocked by Sam Okafor, December 2, 2026\nReason: Keeps calling at night")
     }
 
     @Test
-    fun `an unblocked number can be blocked again from the same place`() {
-        server.answer("POST /v1/blocked-senders", """{"id":"b2","phone_e164":"+14165550182"}""")
+    fun `unblocking takes the number off the list and says so`() {
         show(DANA)
-        waitForButton("Unblock")
-        compose.onNodeWithContentDescription("Unblock (416) 555-0182").performClick()
-        waitForButton("Block")
-        compose.onNodeWithContentDescription("Block (416) 555-0182").performClick()
-        waitForButton("Unblock")
-        compose.onNodeWithContentDescription("Unblock (416) 555-0182").performClick()
-        waitForButton("Block")
-        assertEquals(
-            listOf(
-                "DELETE /v1/blocked-senders/b1",
-                """POST /v1/blocked-senders {"phone_e164":"+14165550182"}""",
-                "DELETE /v1/blocked-senders/b2",
-            ),
-            server.sent.toList(),
-        )
+        press("Dana Whitfield")
+        press("Unblock")
+        waitFor("No blocked numbers")
+        assertEquals(listOf("DELETE /v1/blocked-senders/b1"), server.sent.toList())
+        assertEquals(listOf("Number unblocked"), said)
+    }
+
+    @Test
+    fun `one that could not be unblocked stays, and says why where it was pressed`() {
+        server.answers["DELETE /v1/blocked-senders/b1"] =
+            MockResponse(code = 500, body = """{"error":{"code":"internal","message":"Try again."}}""")
+        show(DANA)
+        press("Dana Whitfield")
+        press("Unblock")
+        waitFor("Try again.")
+        compose.onAllNodesWithText("Dana Whitfield").assertCountEquals(2)
     }
 
     @Test
@@ -97,6 +105,7 @@ class BlockedNumbersSectionTest {
 
     private companion object {
         const val DANA = """{"id":"b1","phone_e164":"+14165550182","blocked_by":"usr_2",
-            "created_at":"2026-12-02T15:00:00Z","contact_name":"Dana Whitfield"}"""
+            "created_at":"2026-12-02T15:00:00Z","contact_name":"Dana Whitfield",
+            "reason":"Keeps calling at night"}"""
     }
 }

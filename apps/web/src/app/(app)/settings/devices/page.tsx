@@ -5,7 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DeviceDetail, deviceName, DeviceRow } from "@/components/settings/device-row";
+import { deviceName, DeviceRow, lastActive } from "@/components/settings/device-row";
 import { foldDevices } from "@/components/settings/fold-devices";
 import type { FoldedDevice } from "@/components/settings/fold-devices";
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
@@ -26,7 +26,6 @@ import { useMembers } from "@/lib/api/team";
 import type { WorkspaceSession } from "@/lib/api/sessions";
 import type { Member } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
-import { formatTimestamp } from "@/lib/format/time";
 
 /** Enough to spot a phone that should not be there; the rest is one press away. */
 const DEVICES_SHOWN = 5;
@@ -163,7 +162,14 @@ function MyDevices() {
         open={target !== null}
         onOpenChange={() => setTarget(null)}
         title={target?.name ?? ""}
-        description={target && <DeviceDetail device={target} />}
+        description={
+          target && (
+            <>
+              {target.location && <span className="block">{target.location}</span>}
+              {lastActive(target.lastActiveAt, t)}
+            </>
+          )
+        }
         confirmLabel={t("appShell.devicesSignOut")}
         pending={revoke.isPending}
         onConfirm={() => target && signOut(target)}
@@ -189,7 +195,6 @@ function MyDevices() {
 interface TeammateDevices {
   memberId: string;
   name: string;
-  count: number;
   lastActiveAt: string;
 }
 
@@ -205,16 +210,15 @@ function devicesByTeammate(
 ): TeammateDevices[] {
   return teammates
     .flatMap((member) => {
-      const lastActive = sessions
+      const times = sessions
         .filter((session) => session.member_id === member.id)
         .map((session) => session.last_active_at)
         .toSorted();
-      const lastActiveAt = lastActive.at(-1);
+      const lastActiveAt = times.at(-1);
       if (lastActiveAt === undefined) return [];
       return {
         memberId: member.id,
         name: member.display_name?.trim() || fallbackName,
-        count: lastActive.length,
         lastActiveAt,
       };
     })
@@ -302,10 +306,7 @@ function TeamDevices() {
                 </Avatar>
               }
               title={row.name}
-              detail={t(row.count === 1 ? "appShell.devicesCrewCountOne" : "appShell.devicesCrewCount", {
-                count: row.count,
-                when: formatTimestamp(row.lastActiveAt, { style: "long", t }),
-              })}
+              detail={lastActive(row.lastActiveAt, t)}
               onOpen={() => setTarget(row)}
             />
           ))}

@@ -1,8 +1,9 @@
+import SwiftUI
 import XCTest
 
 @testable import Loonext
 
-/// One choice covers all nine kinds of notification (web: `push-timing-card.test.tsx`).
+/// One choice covers all nine kinds of notification (web: `push-timing-rows.test.tsx`).
 final class PushTimingTests: XCTestCase {
     private let everythingAtOnce = NotificationPrefs(email_enabled: true, push_enabled: true)
 
@@ -33,6 +34,16 @@ final class PushTimingTests: XCTestCase {
         XCTAssertEqual(atOnce.summary_at, "18:30")
     }
 
+    func testTheRowSaysOneChoiceOnlyWhenItCoversEveryKind() {
+        XCTAssertEqual(everythingAtOnce.sharedMode, OnCall.deliveryImmediate)
+        XCTAssertEqual(
+            everythingAtOnce.withModes { _ in OnCall.deliveryBatched }.sharedMode, OnCall.deliveryBatched
+        )
+        var prefs = everythingAtOnce
+        prefs.delivery = ["voicemails": OnCall.deliverySummary]
+        XCTAssertNil(prefs.sharedMode)
+    }
+
     func testChangingOneKindLeavesTheOthers() {
         var prefs = everythingAtOnce
         prefs.delivery = ["voicemails": OnCall.deliverySummary]
@@ -41,5 +52,22 @@ final class PushTimingTests: XCTestCase {
             next.delivery,
             ["voicemails": OnCall.deliverySummary, "missed_calls": OnCall.deliveryBatched]
         )
+    }
+
+    @MainActor
+    func testTheRowsAndWhatTheyOpenInBothThemes() async throws {
+        let prefs = everythingAtOnce
+        try await keepPictures("push timing", height: 420, answers: [:], until: nil) { _ in
+            VStack {
+                SettingsCard(title: "How we reach you") {
+                    VStack(alignment: .leading, spacing: 8) { PushTimingRows(prefs: prefs, onSave: { _ in }) }
+                }
+                Spacer()
+            }
+            .background(BrandColor.canvas)
+        }
+        try await keepPictures("push timing choices", height: 700, answers: [:], until: nil) { _ in
+            DeliveryChoicesSheet(prefs: prefs, onSave: { _ in })
+        }
     }
 }

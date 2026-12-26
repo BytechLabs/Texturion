@@ -65,9 +65,6 @@ struct NotificationPrefsCards: View {
 
             case .ready(let prefs):
                 reachCard(prefs)
-                if prefs.push_enabled {
-                    PushTimingCard(prefs: prefs) { save($0, previous: prefs) }
-                }
             }
         }
         .task(id: "\(scope.companyId)#\(retryKey)") { await load() }
@@ -117,6 +114,10 @@ struct NotificationPrefsCards: View {
                     return true
                 }
                 Divider()
+                if prefs.push_enabled {
+                    PushTimingRows(prefs: prefs) { save($0, previous: prefs) }
+                    Divider()
+                }
                 LabeledToggleRow(
                     label: AppStrings.translate(appLocale, "inbox.notifEmailTitle"),
                     supporting: AppStrings.translate(
@@ -198,8 +199,8 @@ struct NotificationPrefsCards: View {
 
 /// Push, as one switch. It belongs to the person and covers all their devices, but a
 /// phone stays silent until it has been allowed too, so switching push on also asks for
-/// this phone. A line appears underneath only when this phone still needs something. The
-/// web twin is `apps/web/src/components/notifications/push-setting.tsx`.
+/// this phone. While this phone is off, the button that allows it takes the switch's place.
+/// The web twin is `apps/web/src/components/notifications/push-setting.tsx`.
 @MainActor
 private struct PushSetting: View {
     let graph: AppGraph
@@ -215,19 +216,28 @@ private struct PushSetting: View {
     @State private var requesting = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            LabeledToggleRow(
-                label: AppStrings.translate(appLocale, "inbox.notifPushTitle"),
-                supporting: AppStrings.translate(
-                    appLocale,
-                    enabled ? "inbox.notifPushSupporting" : "inbox.notifPushOffSupporting"
-                ),
-                isOn: enabled
-            ) { on in
-                Haptics.tap()
-                if onChange(on), on, phone == .off { turnOnHere() }
+        Group {
+            if enabled, phone == .off {
+                SettingRow(label: t("inbox.notifPushTitle"), hint: t("inbox.notifPushSupporting")) {
+                    Button(t("inbox.notifTurnOn")) { turnOnHere() }
+                        .buttonStyle(.filled)
+                        .disabled(requesting)
+                }
+            } else if enabled, phone == .blocked {
+                SettingRow(label: t("inbox.notifPushTitle"), hint: t("inbox.notifDeviceBlockedBody")) {
+                    Button(t("inbox.notifOpenSettings")) {
+                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                            openURL(url)
+                        }
+                    }
+                    .buttonStyle(.secondary)
+                }
+            } else {
+                LabeledToggleRow(label: t("inbox.notifPushTitle"), supporting: t(switchLineKey), isOn: enabled) { on in
+                    Haptics.tap()
+                    if onChange(on), on, phone == .off { turnOnHere() }
+                }
             }
-            if enabled { phoneLine }
         }
         .task(id: companyId) { await readPhone() }
         // The person may be coming back from the phone's settings.
@@ -245,41 +255,12 @@ private struct PushSetting: View {
         }
     }
 
-    @ViewBuilder
-    private var phoneLine: some View {
-        switch phone {
-        case .checking, .on:
-            EmptyView()
-        case .off:
-            HStack(spacing: 12) {
-                statusText("inbox.notifDeviceOffBody")
-                Spacer(minLength: 0)
-                Button(AppStrings.translate(appLocale, "inbox.notifTurnOn")) { turnOnHere() }
-                    .buttonStyle(.filled)
-                    .disabled(requesting)
-            }
-        case .blocked:
-            HStack(spacing: 12) {
-                statusText("inbox.notifDeviceBlockedBody")
-                Spacer(minLength: 0)
-                Button(AppStrings.translate(appLocale, "inbox.notifOpenSettings")) {
-                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                        openURL(url)
-                    }
-                }
-                .buttonStyle(.secondary)
-            }
-        case .unavailable:
-            statusText("inbox.notifPushUnavailable")
-        }
+    private var switchLineKey: String {
+        if !enabled { return "inbox.notifPushOffSupporting" }
+        return phone == .unavailable ? "inbox.notifPushUnavailable" : "inbox.notifPushSupporting"
     }
 
-    private func statusText(_ key: String) -> some View {
-        Text(AppStrings.translate(appLocale, key))
-            .font(.golos(13.5))
-            .foregroundStyle(BrandColor.ink)
-            .fixedSize(horizontal: false, vertical: true)
-    }
+    private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
     private func readPhone() async {
         guard PushAvailability.isFirebaseConfigured else {

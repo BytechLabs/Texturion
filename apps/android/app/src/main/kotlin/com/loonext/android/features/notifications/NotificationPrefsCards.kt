@@ -8,15 +8,11 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +34,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.NotificationPrefs
 import com.loonext.android.core.oncall.OnCallSilence
 import com.loonext.android.features.settings.LabeledSwitchRow
+import com.loonext.android.features.settings.SettingRow
 import com.loonext.android.features.settings.SettingsCard
 import com.loonext.android.features.settings.SettingsScope
 import com.loonext.android.push.PushPrefs
@@ -46,6 +43,7 @@ import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
@@ -163,10 +161,11 @@ fun NotificationPrefsCards(scope: SettingsScope) {
                     },
                     onTurnOnHere = phone.turnOn,
                 )
-                HorizontalDivider(
-                    Modifier.padding(vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                )
+                RowDivider(Modifier.padding(vertical = 4.dp))
+                if (prefs.push_enabled) {
+                    PushTimingRows(prefs, onSave = { save(it, prefs) })
+                    RowDivider(Modifier.padding(vertical = 4.dp))
+                }
                 val keepsBillingEmails =
                     !prefs.email_enabled && (scope.role == "owner" || scope.role == "admin")
                 LabeledSwitchRow(
@@ -184,9 +183,6 @@ fun NotificationPrefsCards(scope: SettingsScope) {
                         else save(prefs.copy(email_enabled = on), prefs)
                     },
                 )
-            }
-            if (prefs.push_enabled) {
-                PushTimingCard(prefs, onSave = { save(it, prefs) })
             }
 
             silencing?.let { channel ->
@@ -216,8 +212,8 @@ fun NotificationPrefsCards(scope: SettingsScope) {
 /**
  * Push, as one switch. It belongs to the person and covers all their devices,
  * but a phone stays silent until it has been allowed too, so switching push on
- * also asks for this phone. A line appears underneath only when this phone still
- * needs something. The web twin is
+ * also asks for this phone. While this phone is off, the button that allows it
+ * takes the switch's place. The web twin is
  * `apps/web/src/components/notifications/push-setting.tsx`.
  */
 @Composable
@@ -227,43 +223,35 @@ internal fun PushSetting(
     onChange: (Boolean) -> Unit,
     onTurnOnHere: () -> Unit,
 ) {
-    LabeledSwitchRow(
-        label = t("contactsTasks.notifPushTitle"),
-        supporting = t(
-            if (enabled) {
-                "contactsTasks.notifPushSupporting"
-            } else {
-                "contactsTasks.notifPushOffSupporting"
+    val label = t("contactsTasks.notifPushTitle")
+    when {
+        enabled && phone == PhonePushState.Off -> SettingRow(
+            label = label,
+            hint = t("contactsTasks.notifPushSupporting"),
+            control = { Button(onClick = onTurnOnHere) { Text(t("contactsTasks.notifTurnOn")) } },
+        )
+        enabled && phone == PhonePushState.Blocked -> SettingRow(
+            label = label,
+            hint = t("contactsTasks.notifDeviceBlockedBody"),
+            control = {
+                SecondaryButton(onClick = onTurnOnHere) { Text(t("contactsTasks.notifOpenSettings")) }
             },
-        ),
-        checked = enabled,
-        onCheckedChange = { on ->
-            onChange(on)
-            if (on && phone == PhonePushState.Off) onTurnOnHere()
-        },
-    )
-    if (!enabled || phone == PhonePushState.On) return
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            t(
-                when (phone) {
-                    PhonePushState.Off -> "contactsTasks.notifDeviceOffBody"
-                    PhonePushState.Blocked -> "contactsTasks.notifDeviceBlockedBody"
-                    else -> "contactsTasks.notifPushUnavailable"
+        )
+        else -> LabeledSwitchRow(
+            label = label,
+            supporting = t(
+                when {
+                    !enabled -> "contactsTasks.notifPushOffSupporting"
+                    phone == PhonePushState.Unavailable -> "contactsTasks.notifPushUnavailable"
+                    else -> "contactsTasks.notifPushSupporting"
                 },
             ),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f).padding(end = 12.dp),
+            checked = enabled,
+            onCheckedChange = { on ->
+                onChange(on)
+                if (on && phone == PhonePushState.Off) onTurnOnHere()
+            },
         )
-        if (phone == PhonePushState.Off) {
-            Button(onClick = onTurnOnHere) { Text(t("contactsTasks.notifTurnOn")) }
-        } else if (phone == PhonePushState.Blocked) {
-            SecondaryButton(onClick = onTurnOnHere) { Text(t("contactsTasks.notifOpenSettings")) }
-        }
     }
 }
 

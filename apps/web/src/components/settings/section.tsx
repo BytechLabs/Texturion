@@ -25,12 +25,15 @@ export function SettingsPage({
   id,
   title,
   description,
+  actions,
   children,
 }: {
   /** #719: the settings search scrolls to this when a page has no card of its own to name. */
   id?: string;
   title: string;
   description?: string;
+  /** What else the page does, in its header. */
+  actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const t = useT();
@@ -46,7 +49,7 @@ export function SettingsPage({
           <ChevronLeft className="size-4" strokeWidth={1.75} aria-hidden />
           {t("settingsMore.settingsHeading")}
         </Link>
-        <PageHeader title={title} description={description} />
+        <PageHeader title={title} description={description} secondary={actions} />
       </div>
       {children}
     </div>

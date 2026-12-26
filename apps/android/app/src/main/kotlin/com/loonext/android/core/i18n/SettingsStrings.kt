@@ -341,7 +341,6 @@ private val DEVICES_EN = mapOf(
     "settings.deviceIos" to "iPhone or iPad",
     "settings.deviceUnknown" to "Unrecognised device",
     "settings.devicesLastActive" to "Last active {when}",
-    "settings.deviceSignIns" to "{count} sign-ins, last active {when}",
     "settings.devicesSignOut" to "Sign out",
     "settings.devicesSignedOutThatOne" to "Signed that device out.",
     "settings.devicesSignOutEverywhere" to "Sign out everywhere else",
@@ -357,8 +356,6 @@ private val DEVICES_EN = mapOf(
     "settings.devicesSignedOutOne" to "Signed out 1 device.",
     "settings.devicesSignedOutMany" to "Signed out {count} devices.",
     "settings.devicesCrewTitle" to "Your team's devices",
-    "settings.devicesCrewCount" to "{count} devices, last active {when}",
-    "settings.devicesCrewCountOne" to "{count} device, last active {when}",
     "settings.devicesCrewMemberFallback" to "A teammate",
     "settings.devicesSignMemberOutTitle" to "Sign {name} out?",
     "settings.devicesSignMemberOutBody" to
@@ -384,7 +381,6 @@ private val DEVICES_FR = mapOf(
     "settings.deviceIos" to "iPhone ou iPad",
     "settings.deviceUnknown" to "Appareil non reconnu",
     "settings.devicesLastActive" to "Dernière activité {when}",
-    "settings.deviceSignIns" to "{count} connexions, dernière activité {when}",
     "settings.devicesSignOut" to "Déconnecter",
     "settings.devicesSignedOutThatOne" to "Cet appareil a été déconnecté.",
     "settings.devicesSignOutEverywhere" to "Déconnecter partout ailleurs",
@@ -400,8 +396,6 @@ private val DEVICES_FR = mapOf(
     "settings.devicesSignedOutOne" to "1 appareil déconnecté.",
     "settings.devicesSignedOutMany" to "{count} appareils déconnectés.",
     "settings.devicesCrewTitle" to "Les appareils de votre équipe",
-    "settings.devicesCrewCount" to "{count} appareils, dernière activité {when}",
-    "settings.devicesCrewCountOne" to "{count} appareil, dernière activité {when}",
     "settings.devicesCrewMemberFallback" to "Un coéquipier",
     "settings.devicesSignMemberOutTitle" to "Déconnecter {name} ?",
     "settings.devicesSignMemberOutBody" to
@@ -1532,7 +1526,6 @@ private val SUPPORT_EN = mapOf(
     "settings.helpFixPromise" to "If something's broken, we write again when it's fixed.",
     "settings.helpAttached" to
         "Your app version and any recent errors are sent with your message.",
-    "settings.helpEmailPhoto" to "To send a photo, write to",
 
     // -- the questions the answers already existed for -----------------------
     // STOP and START are carrier keywords: a carrier matches on the literal
@@ -1586,7 +1579,6 @@ private val SUPPORT_FR = mapOf(
     "settings.helpAttached" to
         "La version de votre application et les erreurs récentes sont envoyées avec " +
         "votre message.",
-    "settings.helpEmailPhoto" to "Pour envoyer une photo, écrivez à",
 
     "settings.helpFaqUsSendQ" to
         "Pourquoi mon texto vers un numéro américain ne part-il pas ?",

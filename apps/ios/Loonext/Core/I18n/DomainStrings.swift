@@ -304,10 +304,12 @@ enum DomainStrings {
             "domain.onCallTakenLine": "{name} has this",
             "domain.onCallBannerYours": "You have this. The rest of the crew has been told.",
             "domain.quietHoursHeading": "Quiet hours",
-            "domain.quietHoursReassurance": "Notifications wait until quiet hours end.",
+            "domain.quietHoursReassurance":
+                "Notifications wait until they end. Emergencies still come through.",
             "domain.quietHoursFrom": "Quiet from",
             "domain.quietHoursUntil": "Quiet until",
             "domain.quietHoursTo": "to",
+            "domain.deliveryWhen": "When they arrive",
             "domain.deliveryHeading": "When push notifications arrive",
             "domain.deliveryUrgentAlways":
                 "Emergencies, on-call alerts and alerts nobody picked up always come straight "
@@ -804,10 +806,11 @@ enum DomainStrings {
                 "Vous vous en occupez. Le reste de l'équipe a été prévenu.",
             "domain.quietHoursHeading": "Heures de silence",
             "domain.quietHoursReassurance":
-                "Les notifications attendent la fin des heures de silence.",
+                "Les notifications attendent leur fin. Les urgences passent quand même.",
             "domain.quietHoursFrom": "Silence à partir de",
             "domain.quietHoursUntil": "Silence jusqu'à",
             "domain.quietHoursTo": "à",
+            "domain.deliveryWhen": "Quand elles arrivent",
             "domain.deliveryHeading": "Quand arrivent les notifications poussées",
             "domain.deliveryUrgentAlways":
                 "Les urgences, les alertes de garde et les alertes que personne n'a prises "

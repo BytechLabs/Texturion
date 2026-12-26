@@ -11,8 +11,9 @@ import { usePushSubscription } from "@/lib/push/use-push-subscription";
 /**
  * Push, as one switch. It belongs to the person and covers all their devices,
  * but a browser stays silent until it has been allowed too, so switching push
- * on also asks for this browser. The line underneath says where this device
- * stands, with the one thing to do about it.
+ * on also asks for this browser. While this browser still has to be turned on,
+ * the button for that takes the switch's place: a switch that shows on beside a
+ * silent device reads as working.
  *
  * The browser's own permission question only ever follows a press here or in
  * the notification list, never a page load.
@@ -26,40 +27,48 @@ export function PushSetting({
 }) {
   const t = useT();
   const push = usePushSubscription();
+  const isOffHere = enabled && (push.phase === "idle" || push.phase === "subscribing");
 
   function toggle(next: boolean) {
     onChange(next);
     if (next && push.phase === "idle") void push.subscribe();
   }
 
+  let control = <Switch id="pref-push" checked={enabled} onCheckedChange={toggle} />;
+  if (enabled && push.phase === "initializing") {
+    control = (
+      <Skeleton className="h-[1.15rem] w-8 rounded-full" aria-label={t("misc.pushCheckingAria")} />
+    );
+  } else if (isOffHere) {
+    control = (
+      <Button
+        size="sm"
+        disabled={push.phase === "subscribing"}
+        onClick={() => void push.subscribe()}
+      >
+        {t(push.phase === "subscribing" ? "misc.pushTurningOn" : "misc.pushTurnOnHere")}
+      </Button>
+    );
+  }
+
   return (
     <SettingRow
-      htmlFor="pref-push"
+      htmlFor={isOffHere ? undefined : "pref-push"}
       label={t("appShell.notifPushLabel")}
       hint={t(enabled ? "appShell.notifPushBody" : "appShell.notifPushOffBody")}
-      control={
-        <Switch id="pref-push" checked={enabled} onCheckedChange={toggle} />
-      }
+      control={control}
     >
       {enabled && <ThisDevice push={push} />}
     </SettingRow>
   );
 }
 
-function ThisDevice({
-  push,
-}: {
-  push: ReturnType<typeof usePushSubscription>;
-}) {
+/** Why this browser can't, or the way to silence only this one. */
+function ThisDevice({ push }: { push: ReturnType<typeof usePushSubscription> }) {
   const t = useT();
-  if (push.phase === "initializing") {
-    return (
-      <div className="flex h-8 items-center" aria-label={t("misc.pushCheckingAria")}>
-        <Skeleton className="h-4 w-48" />
-      </div>
-    );
-  }
-  if (push.phase === "unsupported") {
+  const { phase, error } = push;
+
+  if (phase === "unsupported") {
     const needsInstall = isIosBrowserTab(
       navigator.userAgent,
       window.matchMedia("(display-mode: standalone)").matches,
@@ -70,7 +79,7 @@ function ThisDevice({
       </p>
     );
   }
-  if (push.phase === "denied") {
+  if (phase === "denied") {
     return (
       <p className="text-sm">
         {t("misc.pushBlockedInBrowser")}{" "}
@@ -78,34 +87,23 @@ function ThisDevice({
       </p>
     );
   }
-
-  const busy = push.phase === "subscribing" || push.phase === "unsubscribing";
   return (
-    <div className="space-y-1">
-      <div className="flex min-h-8 items-center justify-between gap-4">
-        <p className="text-sm">
-          {t(push.subscribed ? "misc.pushDeviceOn" : "misc.pushDeviceOff")}
-        </p>
-        {push.subscribed ? (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() => void push.unsubscribe()}
-          >
-            {t(busy ? "misc.pushTurningOff" : "misc.pushTurnOffHere")}
-          </Button>
-        ) : (
-          <Button size="sm" disabled={busy} onClick={() => void push.subscribe()}>
-            {t(busy ? "misc.pushTurningOn" : "misc.pushTurnOnHere")}
-          </Button>
-        )}
-      </div>
-      {push.error && (
+    <>
+      {(phase === "subscribed" || phase === "unsubscribing") && (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={phase === "unsubscribing"}
+          onClick={() => void push.unsubscribe()}
+        >
+          {t(phase === "unsubscribing" ? "misc.pushTurningOff" : "misc.pushTurnOffHere")}
+        </Button>
+      )}
+      {error && (
         <p role="alert" className="text-sm text-destructive">
-          {push.error}
+          {error}
         </p>
       )}
-    </div>
+    </>
   );
 }

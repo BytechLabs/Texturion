@@ -87,8 +87,8 @@ export function isMemberQuietNow(
 }
 
 /**
- * What the crew reads on the setting. What still comes through is said once,
- * on the card quiet hours sit in: `DELIVERY_COPY.urgent_always`.
+ * What the crew reads on the setting. The whole of what still comes through is
+ * said where the timing is chosen: `DELIVERY_COPY.urgent_always`.
  */
 export const QUIET_HOURS_COPY = {
   heading: "domain.quietHoursHeading",

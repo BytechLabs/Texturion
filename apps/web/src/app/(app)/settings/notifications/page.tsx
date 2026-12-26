@@ -11,7 +11,7 @@ import { toast } from "sonner";
 
 import { PushSetting } from "@/components/notifications/push-setting";
 import { EmailReachabilityCard } from "@/components/settings/email-reachability-card";
-import { PushTimingCard } from "@/components/settings/push-timing-card";
+import { PushTimingRows } from "@/components/settings/push-timing-rows";
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
 import { SettingRow } from "@/components/settings/setting-row";
 import { TeamNotificationsCard } from "@/components/settings/team-notifications-card";
@@ -73,8 +73,8 @@ export default function NotificationsSettingsPage() {
   if (prefs.isPending) {
     content = (
       <div className="space-y-6" aria-label={t("appShell.notifLoading")}>
-        <Skeleton className="h-52 w-full rounded-lg" />
         <Skeleton className="h-96 w-full rounded-lg" />
+        {managesTeam && <Skeleton className="h-52 w-full rounded-lg" />}
       </div>
     );
   } else if (prefs.isError) {
@@ -92,6 +92,7 @@ export default function NotificationsSettingsPage() {
               enabled={prefs.data.push_enabled}
               onChange={(on) => toggle("push", on)}
             />
+            {prefs.data.push_enabled && <PushTimingRows prefs={prefs.data} onSave={save} />}
             <SettingRow
               htmlFor="pref-email"
               label={t("appShell.notifEmailLabel")}
@@ -110,9 +111,6 @@ export default function NotificationsSettingsPage() {
             />
           </div>
         </SettingsCard>
-        {prefs.data.push_enabled && (
-          <PushTimingCard prefs={prefs.data} onSave={save} />
-        )}
         {managesTeam && <TeamNotificationsCard />}
       </div>
     );

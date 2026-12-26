@@ -143,7 +143,14 @@ private struct MyDevicesCard: View {
             }
         }
         .sheet(item: $target, onDismiss: { actionError = nil }) { device in
-            let detail = deviceDetail(device, locale: appLocale)
+            let detail = timedText(locale: appLocale) { time in
+                [
+                    device.location,
+                    AppStrings.translate(
+                        appLocale, "settings.devicesLastActive", ["when": time(device.lastActiveAt)]
+                    ),
+                ].compactMap { $0 }.joined(separator: "\n")
+            }
             ConfirmSheet(
                 title: device.name,
                 message: detail.visible,
@@ -277,14 +284,11 @@ private struct TeamDevicesCard: View {
     }
 
     private func row(_ teammate: TeammateDevices) -> some View {
-        let summary = timedText(locale: appLocale) { time in
-            AppStrings.translate(
-                appLocale,
-                teammate.count == 1 ? "settings.devicesCrewCountOne" : "settings.devicesCrewCount",
-                ["count": "\(teammate.count)", "when": time(teammate.lastActiveAt)]
-            )
-        }
-        return ItemRow(title: teammate.name, detail: summary, onOpen: { target = teammate }) {
+        ItemRow(
+            title: teammate.name,
+            detail: lastActive(teammate.lastActiveAt, locale: appLocale),
+            onOpen: { target = teammate }
+        ) {
             InitialsAvatar(name: teammate.name, size: 36)
         } sign: {
             EmptyView()
@@ -326,28 +330,15 @@ private struct TeamDevicesCard: View {
 
 // MARK: - One row
 
-/// Where a device was, and when. This one is in use now, so only where.
 @MainActor
-private func deviceDetail(_ device: FoldedDevice, locale: String?) -> TimedText {
+private func lastActive(_ at: String, locale: String?) -> TimedText {
     timedText(locale: locale) { time in
-        let count = device.sessionIds.count
-        var lines = [device.location].compactMap { $0 }
-        if !device.isCurrent {
-            let when = time(device.lastActiveAt)
-            lines.append(
-                count == 1
-                    ? AppStrings.translate(locale, "settings.devicesLastActive", ["when": when])
-                    : AppStrings.translate(
-                        locale, "settings.deviceSignIns", ["count": "\(count)", "when": when]
-                    )
-            )
-        }
-        return lines.joined(separator: "\n")
+        AppStrings.translate(locale, "settings.devicesLastActive", ["when": time(at)])
     }
 }
 
-/// One device. Which app and roughly where come first: the reader is looking for the one
-/// that isn't theirs.
+/// One device. The place is in what pressing it opens. The one in the reader's hand is in
+/// use now.
 @MainActor
 private struct DeviceRow: View {
     let device: FoldedDevice
@@ -356,11 +347,9 @@ private struct DeviceRow: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        let detail = deviceDetail(device, locale: appLocale)
         ItemRow(
             title: device.name,
-            detail: detail.visible.isEmpty ? nil : detail,
-            detailLines: 4,
+            detail: device.isCurrent ? nil : lastActive(device.lastActiveAt, locale: appLocale),
             onOpen: onOpen
         ) {
             Image(systemName: deviceClientSymbol(device.client))

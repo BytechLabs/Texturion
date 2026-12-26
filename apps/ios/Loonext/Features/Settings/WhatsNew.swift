@@ -96,16 +96,11 @@ func markWhatsNewSeen(_ now: Date = Date()) {
     )
 }
 
-/// The section body.
-///
-/// *Applying: Zen of Clarity (a dated list, one line and two sentences each),
-/// and Chunking — the new ones are MARKED rather than split into a second list,
-/// which would be a decision the reader has to make for no reason.*
+/// What shipped, a day at a time. A day with something they have not seen says so.
 struct WhatsNewSectionView: View {
     let joinedAt: String?
 
-    /// Captured before the stamp in `onAppear`, so entries stay marked while
-    /// they are being read.
+    /// Read before the stamp in `onAppear`, so the days stay marked while they are being read.
     @State private var seenAtOpen: String? = readWhatsNewSeen()
 
     @Environment(\.appLocale) private var appLocale
@@ -114,51 +109,46 @@ struct WhatsNewSectionView: View {
         AppStrings.translate(appLocale, key)
     }
 
-    /// Keyed on the entry's `title`, which is now its catalogue KEY — so the
-    /// marker survives a translation the way it never would have survived a
-    /// comparison of prose.
-    private var unseenTitles: Set<String> {
-        Set(unseenWhatsNewEntries(lastSeen: seenAtOpen, joinedAt: joinedAt).map(\.title))
+    private var days: [(date: String, entries: [WhatsNewEntry])] {
+        Dictionary(grouping: whatsNewEntries, by: \.date)
+            .map { (date: $0.key, entries: $0.value) }
+            .sorted { $0.date > $1.date }
+    }
+
+    /// Noon, so no time zone turns the day into the one before.
+    private func dayLabel(_ day: String) -> String {
+        TimestampFormat.longDate("\(day)T12:00:00Z", locale: appLocale, timeZone: .gmt) ?? day
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(t("settingsMore.whatsNewIntro"))
-                .font(.golos(13, weight: .medium))
-                .foregroundStyle(BrandColor.muted700)
-
-            ForEach(whatsNewEntries) { entry in
-                PaperCard {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 8) {
-                            Text(entry.date)
-                                .font(.golos(11, weight: .medium))
-                                .foregroundStyle(BrandColor.muted700)
-                            if unseenTitles.contains(entry.title) {
-                                Text(t("settingsMore.whatsNewBadge"))
-                                    .font(.golos(11, weight: .semibold))
-                                    .foregroundStyle(BrandColor.paper)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 2)
-                                    .background(BrandColor.ink, in: Capsule())
+        let unseenDays = Set(unseenWhatsNewEntries(lastSeen: seenAtOpen, joinedAt: joinedAt).map(\.date))
+        VStack(alignment: .leading, spacing: 18) {
+            ForEach(days, id: \.date) { day in
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        SectionLabel(dayLabel(day.date)).accessibilityAddTraits(.isHeader)
+                        if unseenDays.contains(day.date) {
+                            StatusPill(label: t("settingsMore.whatsNewBadge"), tone: .positive)
+                        }
+                    }
+                    PaperCard {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(day.entries) { entry in
+                                if entry.id != day.entries.first?.id { RowDivider() }
+                                ItemRow(
+                                    title: t(entry.title),
+                                    detail: TimedText(visible: t(entry.body), spoken: t(entry.body)),
+                                    detailLines: .max
+                                )
                             }
                         }
-                        Text(t(entry.title))
-                            .font(.golos(15, weight: .semibold))
-                            .foregroundStyle(BrandColor.ink)
-                        Text(t(entry.body))
-                            .font(.golos(13.5))
-                            .foregroundStyle(BrandColor.muted700)
-                            .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 4)
                     }
-                    .padding(16)
                 }
             }
-
-            Text(t("settingsMore.whatsNewFooter"))
-            .font(.golos(12))
-            .foregroundStyle(BrandColor.muted700)
         }
+        .padding(.horizontal, 16)
         .onAppear { markWhatsNewSeen() }
     }
 }

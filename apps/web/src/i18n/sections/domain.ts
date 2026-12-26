@@ -78,7 +78,7 @@ export const domainEn = {
   catchUpAttribution: "Lou read this conversation. Tap any line to see the message it came from.",
   /* #228: a member's quiet hours. */
   quietHoursHeading: "Quiet hours",
-  quietHoursReassurance: "Notifications wait until quiet hours end.",
+  quietHoursReassurance: "Notifications wait until they end. Emergencies still come through.",
   /* #228 — the reminder ladder's offsets. "The day before" is a phrase
      rather than a count: French says "La veille", which shares no word
      with "{count} jours avant". Hence five keys, not two. */
@@ -175,6 +175,7 @@ export const domainEn = {
   deliveryBatched: "Grouped up",
   deliveryBatchedDetail: "One notification covers everything since the last one.",
   deliveryHeading: "When push notifications arrive",
+  deliveryWhen: "When they arrive",
   deliveryImmediate: "Straight away",
   deliveryImmediateDetail: "Each one as it happens.",
   deliverySummary: "Once a day",
@@ -427,7 +428,7 @@ export const domainFr: Translated<typeof domainEn> = {
   catchUpSectionOpen: "Ce qui reste en suspens",
   catchUpAttribution: "Lou a lu cette conversation. Touchez une ligne pour voir le message d'où elle vient.",
   quietHoursHeading: "Heures de silence",
-  quietHoursReassurance: "Les notifications attendent la fin des heures de silence.",
+  quietHoursReassurance: "Les notifications attendent leur fin. Les urgences passent quand même.",
   reminderOffsetDayBefore: "La veille",
   reminderOffsetDays: "{count} jours avant",
   reminderOffsetHour: "1 heure avant",
@@ -505,6 +506,7 @@ export const domainFr: Translated<typeof domainEn> = {
   deliveryBatched: "Regroupées",
   deliveryBatchedDetail: "Une seule notification pour tout ce qui est arrivé depuis la dernière.",
   deliveryHeading: "Quand arrivent les notifications poussées",
+  deliveryWhen: "Quand elles arrivent",
   deliveryImmediate: "Immédiatement",
   deliveryImmediateDetail: "Chacune dès qu'elle arrive.",
   deliverySummary: "Une fois par jour",

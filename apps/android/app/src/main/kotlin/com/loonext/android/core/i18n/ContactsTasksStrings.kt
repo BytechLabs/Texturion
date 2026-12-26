@@ -145,7 +145,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.notifOnCallTitle" to "You're on call",
         "contactsTasks.notifPushUnavailable" to
             "Push isn't available in this build yet. Everything still shows up in the app.",
-        "contactsTasks.notifDeviceOffBody" to "Off for this phone.",
         "contactsTasks.notifTurnOn" to "Turn on here",
         "contactsTasks.notifDeviceBlockedBody" to "Off for Loonext in this phone's settings.",
         "contactsTasks.notifOpenSettings" to "Open settings",
@@ -1038,7 +1037,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.notifPushUnavailable" to
             "Les notifications poussées ne sont pas encore offertes dans cette " +
             "version. Tout reste visible dans l'application.",
-        "contactsTasks.notifDeviceOffBody" to "Désactivées sur ce téléphone.",
         "contactsTasks.notifTurnOn" to "Activer ici",
         "contactsTasks.notifDeviceBlockedBody" to
             "Désactivées pour Loonext dans les paramètres de ce téléphone.",

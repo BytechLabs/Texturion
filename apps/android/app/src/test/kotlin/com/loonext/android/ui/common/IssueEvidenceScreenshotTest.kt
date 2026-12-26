@@ -29,18 +29,30 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.DayHours
+import com.loonext.android.core.model.NotificationPrefs
 import com.loonext.android.core.model.NumberNeed
 import com.loonext.android.core.model.SettingChoice
 import com.loonext.android.core.model.SettingChoices
+import com.loonext.android.features.notifications.NotificationPrefsCards
+import com.loonext.android.features.notifications.PhonePushState
+import com.loonext.android.features.notifications.PushSetting
+import com.loonext.android.features.notifications.PushTimingRows
+import com.loonext.android.features.settings.ApiKeysSection
+import com.loonext.android.features.settings.AuditLogSection
+import com.loonext.android.features.settings.BlockedNumbersSection
 import com.loonext.android.features.settings.CalendarFeedCard
 import com.loonext.android.features.settings.CallingSection
+import com.loonext.android.features.settings.DevicesSection
+import com.loonext.android.features.settings.HelpSection
 import com.loonext.android.features.settings.OnCallCard
 import com.loonext.android.features.settings.RegistrationDetail
 import com.loonext.android.features.settings.RegistrationDetailPair
 import com.loonext.android.features.settings.RegistrationSteps
+import com.loonext.android.features.settings.SettingsCard
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.settings.SettingsScope
 import com.loonext.android.features.settings.TeamSection
+import com.loonext.android.features.settings.WhatsNewSection
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -1404,6 +1416,137 @@ class IssueEvidenceScreenshotTest {
         }
         return """{"deliveries":[$rows]}"""
     }
+
+    // --- settings where a row opens its details --------------------------------------------------
+
+    private fun rowPage(
+        name: String,
+        waitFor: String,
+        heightDp: Int = 844,
+        locale: String = MessageLocale.EN,
+        press: () -> Unit = {},
+        page: @Composable (SettingsScope) -> Unit,
+    ) = shoot(name, dark = false, heightDp = heightDp, settle = true, afterShow = {
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.waitForIdle()
+            compose.onAllNodes(hasText(waitFor)).fetchSemanticsNodes().isNotEmpty()
+        }
+        press()
+    }) {
+        CompositionLocalProvider(LocalAppLocale provides locale) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+                page(remember { settingsScope() })
+            }
+        }
+    }
+
+    private fun hoursAgo(hours: Long) = java.time.Instant.now().minus(java.time.Duration.ofHours(hours)).toString()
+
+    private fun blockedNumbers(name: String, press: () -> Unit = {}) {
+        fun row(id: String, number: String, hours: Long, more: String = "") =
+            """{"id":"$id","phone_e164":"$number","created_at":"${hoursAgo(hours)}","blocked_by":"usr_2"$more}"""
+        membersJson = TEAM_MEMBERS_JSON
+        extraJson["/v1/blocked-senders"] = """{"data":[
+            ${row("b1", "+14165550182", 30, ""","contact_name":"Night caller","reason":"Keeps calling at 2 in the morning"""")},
+            ${row("b2", "+14165550119", 60)},
+            ${row("b3", "+16475550133", 900, ""","contact_name":"Harbour Marketing"""")},
+            ${row("b4", "+14165550151", 1500)}]}"""
+        rowPage(name, waitFor = "Night caller", press = press) { BlockedNumbersSection(it) }
+    }
+
+    @Test fun `blocked light`() = blockedNumbers("blocked")
+    @Test fun `blocked-open light`() = blockedNumbers("blocked-open") { pressRow("Night caller") }
+
+    private fun apiKeys(name: String, locale: String = MessageLocale.EN, press: () -> Unit = {}) {
+        fun key(id: String, name: String, more: String) =
+            """{"id":"$id","name":"$name","token_prefix":"lnx_4f2a91c$id","scopes":["conversations:read","contacts:read","contacts:write","tasks:read","tasks:write"],$more}"""
+        extraJson["/v1/api-keys"] = """{"cap":20,"live":4,"keys":[
+            ${key("1", "Accounting tool", """"last_used_at":"${hoursAgo(1)}"""")},
+            ${key("2", "Scheduling tool", """"last_used_at":"${hoursAgo(30)}"""")},
+            ${key("3", "Website booking form", """"last_used_at":"${hoursAgo(200)}"""")},
+            ${key("4", "Office dashboard", """"last_used_at":null""")},
+            ${key("5", "Old website", """"revoked_at":"${hoursAgo(500)}"""")}]}"""
+        rowPage(name, waitFor = "Accounting tool", locale = locale, press = press) { ApiKeysSection(it) }
+    }
+
+    @Test fun `api-keys light`() = apiKeys("api-keys")
+    @Test fun `api-keys-off light`() = apiKeys("api-keys-off") { pressRow("Switched off") }
+    @Test fun `api-key-open light`() = apiKeys("api-key-open") { pressRow("Scheduling tool") }
+    @Test fun `api-key-ask-fr light`() = apiKeys("api-key-ask-fr", MessageLocale.FR_CA) {
+        pressRow("Scheduling tool")
+        pressRow("Désactiver")
+    }
+
+    private fun auditLog(name: String, press: () -> Unit = {}) {
+        val changes = listOf(
+            "Dana Chen changed Sam Rivera from Member to Admin",
+            "Sam Rivera invited priya@brightside.example as a Member",
+            "Dana Chen blocked (416) 555-0182",
+            "Sam Rivera deleted the contact Kevin Tran",
+            "Dana Chen exported the contacts",
+        )
+        val rows = changes.withIndex().joinToString(",") { (i, change) ->
+            """{"id":"a$i","summary":"$change","occurred_at":"${hoursAgo(2L + i * 17)}"}"""
+        }
+        extraJson["/v1/audit-log"] = """{"data":[$rows],"next_cursor":"more"}"""
+        rowPage(name, waitFor = changes.first(), press = press) { AuditLogSection(it) }
+    }
+
+    @Test fun `audit-log light`() = auditLog("audit-log")
+    @Test fun `audit-log-filter light`() = auditLog("audit-log-filter") {
+        compose.onNodeWithContentDescription("Filter").performClick()
+    }
+    @Test fun `audit-log-empty light`() {
+        extraJson["/v1/audit-log"] = """{"data":[],"next_cursor":null}"""
+        rowPage("audit-log-empty", waitFor = "No changes yet") { AuditLogSection(it) }
+    }
+
+    private fun devices(name: String, press: () -> Unit = {}) {
+        val chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/143.0 Safari/537.36"
+        fun device(id: String, client: String, hours: Long, current: Boolean = false) =
+            """{"id":"$id","client":"$client","user_agent":"$chrome","location":"Toronto, Ontario, CA",
+                "signed_in_at":"${hoursAgo(hours + 100)}","last_active_at":"${hoursAgo(hours)}","current":$current}"""
+        val mine = listOf(device("d1", "android", 0, current = true), device("d2", "ios", 26)) +
+            (0L..25L).map { device("w$it", "web", 80 + it) }
+        extraJson["/v1/sessions"] = """{"data":[${mine.joinToString()}],"next_cursor":null}"""
+        extraJson["/v1/members/sessions"] = """{"data":[],"next_cursor":null}"""
+        rowPage(name, waitFor = "Chrome on Windows", press = press) { DevicesSection(it) }
+    }
+
+    @Test fun `devices light`() = devices("devices")
+    @Test fun `device-open light`() = devices("device-open") { pressRow("Chrome on Windows") }
+
+    private fun notifications(name: String, press: () -> Unit = {}) {
+        extraJson["/v1/notification-prefs"] =
+            """{"email_enabled":true,"push_enabled":true,"quiet_from":"22:00","quiet_to":"07:00","delivery":{}}"""
+        rowPage(name, waitFor = "How we reach you", press = press) { NotificationPrefsCards(it) }
+    }
+
+    @Test fun `notifications light`() = notifications("notifications")
+    @Test fun `notifications-when light`() = notifications("notifications-when") { pressRow("When they arrive") }
+    @Test fun `notifications-kinds light`() = notifications("notifications-kinds") {
+        pressRow("When they arrive")
+        pressRow("Different for each kind")
+    }
+
+    @Test fun `notifications-off-here light`() = shoot("notifications-off-here", dark = false) {
+        val prefs = NotificationPrefs(email_enabled = true, push_enabled = true)
+        Column(Modifier.padding(top = 12.dp)) {
+            SettingsCard(title = "How we reach you") {
+                PushSetting(enabled = true, phone = PhonePushState.Off, onChange = {}, onTurnOnHere = {})
+                RowDivider(Modifier.padding(vertical = 4.dp))
+                PushTimingRows(prefs, onSave = {})
+            }
+        }
+    }
+
+    @Test @Config(qualifiers = "w390dp-h1900dp-xhdpi")
+    fun `whats-new light`() =
+        rowPage("whats-new", waitFor = "New", heightDp = 1900) {
+            WhatsNewSection(joinedAt = "2026-12-25T00:00:00Z")
+        }
+
+    @Test fun `help light`() = rowPage("help", waitFor = "Send message") { HelpSection(it) }
 
     // --- 16. team-roles (#746) ------------------------------------------------------------------
 

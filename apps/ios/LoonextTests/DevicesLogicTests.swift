@@ -81,10 +81,10 @@ final class DevicesLogicTests: XCTestCase {
         )
         XCTAssertEqual(rows, [
             TeammateDevices(
-                memberId: "m-admin", name: "A teammate", count: 1, lastActiveAt: "2026-07-26T12:00:00Z"
+                memberId: "m-admin", name: "A teammate", lastActiveAt: "2026-07-26T12:00:00Z"
             ),
             TeammateDevices(
-                memberId: "m-tech", name: "Riley", count: 2, lastActiveAt: "2026-07-21T12:00:00Z"
+                memberId: "m-tech", name: "Riley", lastActiveAt: "2026-07-21T12:00:00Z"
             ),
         ])
     }

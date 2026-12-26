@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class PushTimingCardTest {
+class PushTimingRowsTest {
     @get:Rule
     val compose = createComposeRule()
 
@@ -38,7 +38,7 @@ class PushTimingCardTest {
         compose.setContent {
             LoonextTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    PushTimingCard(prefs, onSave = { saves += it })
+                    PushTimingRows(prefs, onSave = { saves += it })
                 }
             }
         }
@@ -48,18 +48,27 @@ class PushTimingCardTest {
         compose.onNodeWithText(text).performScrollTo().performClick()
     }
 
+    private fun showChoices(prefs: NotificationPrefs = everythingAtOnce) {
+        show(prefs)
+        press("When they arrive")
+        compose.waitForIdle()
+    }
+
     private fun allSetTo(mode: String) = OnCall.CATEGORY_KEYS.keys.associateWith { mode }
 
     @Test
-    fun `one question is asked, and the nine kinds are not listed`() {
+    fun `the row says the choice, and opens the rest`() {
         show()
         compose.onNodeWithText("Straight away").assertIsDisplayed()
+        compose.onAllNodesWithText("Grouped up").assertCountEquals(0)
+        press("When they arrive")
+        compose.onNodeWithText("Grouped up").assertExists()
         compose.onAllNodesWithText("Voicemails").assertCountEquals(0)
     }
 
     @Test
     fun `one choice sets every kind, with the window filled in`() {
-        show()
+        showChoices()
         press("Grouped up")
         assertEquals(
             listOf(
@@ -74,7 +83,7 @@ class PushTimingCardTest {
 
     @Test
     fun `once a day fills in a time`() {
-        show()
+        showChoices()
         press("Once a day")
         assertEquals("17:00", saves.single().summary_at)
         assertEquals(allSetTo(OnCall.DELIVERY_SUMMARY), saves.single().delivery)
@@ -82,7 +91,7 @@ class PushTimingCardTest {
 
     @Test
     fun `straight away clears every kind and the window`() {
-        show(
+        showChoices(
             everythingAtOnce.copy(
                 delivery = allSetTo(OnCall.DELIVERY_BATCHED),
                 batch_window_minutes = 30,
@@ -94,7 +103,7 @@ class PushTimingCardTest {
 
     @Test
     fun `asking for each kind lists them and saves nothing`() {
-        show()
+        showChoices()
         press("Different for each kind")
         compose.onNodeWithText("Voicemails").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Missed calls").performScrollTo().assertIsDisplayed()
@@ -103,7 +112,7 @@ class PushTimingCardTest {
 
     @Test
     fun `kinds that already differ are listed at once`() {
-        show(
+        showChoices(
             everythingAtOnce.copy(
                 delivery = mapOf("voicemails" to OnCall.DELIVERY_SUMMARY),
                 summary_at = "17:00",

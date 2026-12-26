@@ -26,6 +26,14 @@ final class AuditLogSectionTests: XCTestCase {
         XCTAssertEqual(query["lang"], "fr-CA")
     }
 
+    func testSaysHowManyFiltersAreOn() {
+        var filters = AuditFilters()
+        XCTAssertEqual(filters.count, 0)
+        filters.actor = "u1"
+        filters.period = .lastWeek
+        XCTAssertEqual(filters.count, 2)
+    }
+
     func testTheLastWeekStartsSixDaysAgo() throws {
         var filters = AuditFilters()
         filters.period = .lastWeek

@@ -61,9 +61,9 @@ describe(PushSetting, () => {
     expect(device.unsubscribe).not.toHaveBeenCalled();
   });
 
-  it("says when push is on but this device is not, with the way to fix it", () => {
+  it("shows only the way to turn it on here while this device is off", () => {
     show("idle", true);
-    expect(screen.getByText("Off for this device.")).toBeDefined();
+    expect(screen.queryByRole("switch")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Turn on here" }));
     expect(device.subscribe).toHaveBeenCalledOnce();
   });
@@ -78,12 +78,12 @@ describe(PushSetting, () => {
   it("explains a block, and offers no button that cannot work", () => {
     show("denied", true);
     expect(screen.getByText(/blocked for Loonext in this browser/)).toBeDefined();
+    expect(pushSwitch()).toBeDefined();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("says nothing about this device while push is off", () => {
     show("idle", false);
-    expect(screen.queryByText("Off for this device.")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
   });
 });

@@ -355,8 +355,7 @@ class DeveloperPagesTest {
         )
     }
 
-    @Test
-    fun `switched off keys are listed apart, with nothing to press`() {
+    private fun showKeys() {
         server.answer(
             "GET /v1/api-keys",
             """{"cap":10,"live":1,"keys":[
@@ -365,9 +364,32 @@ class DeveloperPagesTest {
                  "revoked_at":"2026-11-25T15:00:00Z"}]}""",
         )
         show { ApiKeysSection(it) }
+    }
+
+    @Test
+    fun `a key opens what it can do, and Switch off asks first`() {
+        showKeys()
+        waitForText("Zapier")
+        assertEquals(listOf(0, 0), listOf(count("See tasks"), count("Switch off")))
+        press("Zapier")
+        waitForText("See tasks")
+        compose.onNodeWithText("lnx_4f2a91c0…").assertIsDisplayed()
+        press("Switch off")
+        waitForText("Switch off “Zapier”?")
+        assertEquals(emptyList<String>(), server.sent.toList())
+        confirm("Switch it off")
+        compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.isNotEmpty() && count("Switch off “Zapier”?") == 0 }
+        assertEquals(1, server.sent.size)
+    }
+
+    @Test
+    fun `switched off keys are folded, with nothing to press`() {
+        showKeys()
+        waitForText("Switched off")
+        assertEquals(0, count("Old website"))
+        press("Switched off")
         waitForText("Old website")
-        compose.onNodeWithText("Switched off").assertIsDisplayed()
-        assertEquals(1, compose.onAllNodes(hasText("Switch off") and hasClickAction()).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodes(hasText("Old website") and hasClickAction()).fetchSemanticsNodes().size)
         assertEquals(1, compose.onAllNodes(hasContentDescription("2026", substring = true)).fetchSemanticsNodes().size)
     }
 

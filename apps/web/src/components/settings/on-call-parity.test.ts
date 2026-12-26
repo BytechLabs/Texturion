@@ -46,7 +46,7 @@ const FRAGMENTS: readonly string[] = [
   "You have this. The rest of the crew has been told.",
   "was told first",
   "Quiet hours",
-  "Notifications wait until quiet hours end.",
+  "Notifications wait until they end. Emergencies still come through.",
   // #297. The promise about emergencies is what makes a quieter choice safe to
   // pick, so every client has to make it.
   "When push notifications arrive",

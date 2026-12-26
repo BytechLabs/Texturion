@@ -104,6 +104,7 @@ describe("your devices", () => {
 
   it("asks before signing a device out, and says where it was", () => {
     render(<DevicesSettingsPage />);
+    expect(screen.queryByText("Toronto, Ontario, CA")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Android app/ }));
     const dialog = within(screen.getByRole("dialog", { name: "Android app" }));
     expect(dialog.getByText("Toronto, Ontario, CA")).toBeInstanceOf(Element);
@@ -120,7 +121,7 @@ describe("your devices", () => {
       device("s-old-phone", { client: "android", last_active_at: "2026-07-02T18:00:00.000Z" }),
     ];
     render(<DevicesSettingsPage />);
-    expect(screen.getByText(/^2 sign-ins, last active/)).toBeInstanceOf(Element);
+    expect(screen.queryByText(/sign-ins/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Android app/ }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(signOutMine.mock.calls[0][0]).toEqual({ sessionIds: ["s-phone", "s-old-phone"] });
@@ -156,8 +157,7 @@ describe("your team's devices", () => {
       expect.stringContaining("Avery Admin"),
       expect.stringContaining("Riley Tech"),
     ]);
-    expect(team.getByText(/^2 devices, last active/)).toBeInstanceOf(Element);
-    expect(team.getByText(/^1 device, last active/)).toBeInstanceOf(Element);
+    expect(team.getAllByText(/^Last active/)).toHaveLength(2);
   });
 
   it("says it signs them out everywhere before it does", () => {

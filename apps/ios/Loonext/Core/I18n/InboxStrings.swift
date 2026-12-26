@@ -502,7 +502,7 @@ enum InboxStrings {
                 "{what} for today. This workspace hit its daily limit."
                 + "{still}{resumes} Your messages are all still here.",
 
-            // --- Notification settings (NotificationPrefsCards / PushTimingCard) ------------------------
+            // --- Notification settings (NotificationPrefsCards / PushTimingRows) ------------------------
             "inbox.notifEmailTitle": "Email",
             "inbox.notifEmailSupporting":
                 "When a new conversation starts, or a customer writes back after a while.",
@@ -516,7 +516,6 @@ enum InboxStrings {
             "inbox.notifPushUnavailable":
                 "Push isn't available in this build yet. Everything still shows "
                 + "up in the app.",
-            "inbox.notifDeviceOffBody": "Off for this phone.",
             "inbox.notifTurnOn": "Turn on here",
             "inbox.notifDeviceBlockedBody": "Off for Loonext in this phone's settings.",
             "inbox.notifOpenSettings": "Open settings",
@@ -963,7 +962,7 @@ enum InboxStrings {
                 + "limite quotidienne.{still}{resumes} Vos messages sont tous "
                 + "encore là.",
 
-            // --- Notification settings (NotificationPrefsCards / PushTimingCard) ------------------------
+            // --- Notification settings (NotificationPrefsCards / PushTimingRows) ------------------------
             "inbox.notifEmailTitle": "Courriel",
             "inbox.notifEmailSupporting":
                 "Quand une conversation commence ou qu'un client réécrit après un moment.",
@@ -980,7 +979,6 @@ enum InboxStrings {
             "inbox.notifPushUnavailable":
                 "Les notifications poussées ne sont pas encore offertes dans "
                 + "cette version. Tout reste visible dans l'application.",
-            "inbox.notifDeviceOffBody": "Désactivées sur ce téléphone.",
             "inbox.notifTurnOn": "Activer ici",
             "inbox.notifDeviceBlockedBody":
                 "Désactivées pour Loonext dans les paramètres de ce téléphone.",

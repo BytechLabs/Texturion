@@ -22,8 +22,8 @@ private func scopeLabelKey(_ scope: String) -> String {
 }
 
 /// #243 — API keys. Parity with the web's /settings/api-keys and Android's `ApiKeysSection.kt`.
-/// "Last used" is the fact each card leads with, because the question here is whether a key can
-/// be switched off safely.
+/// "Last used" is on each row, because the question here is whether a key can be switched off
+/// safely.
 @MainActor
 struct ApiKeysSectionView: View {
     let scope: SettingsScope
@@ -32,6 +32,7 @@ struct ApiKeysSectionView: View {
     @State private var failed: String?
     @State private var isCreating = false
     @State private var newToken: String?
+    @State private var opened: ApiKey?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -67,6 +68,12 @@ struct ApiKeysSectionView: View {
             DeveloperGuideButton()
         }
         .task { await load() }
+        .sheet(item: $opened) { key in
+            ApiKeySheet(scope: scope, apiKey: key) {
+                opened = nil
+                Task { await load() }
+            }
+        }
     }
 
     @ViewBuilder
@@ -74,8 +81,19 @@ struct ApiKeysSectionView: View {
         let live = list.keys.filter { $0.revoked_at == nil }
         let switchedOff = list.keys.filter { $0.revoked_at != nil }
 
-        ForEach(live) { key in
-            ApiKeyCard(scope: scope, apiKey: key) { Task { await load() } }
+        if !live.isEmpty {
+            PaperCard {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(live) { key in
+                        if key.id != live.first?.id { RowDivider() }
+                        ItemRow(title: key.name, detail: usage(key), onOpen: { opened = key })
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
         }
 
         if isCreating {
@@ -103,6 +121,13 @@ struct ApiKeysSectionView: View {
         }
 
         if !switchedOff.isEmpty { SwitchedOffKeysCard(keys: switchedOff) }
+    }
+
+    private func usage(_ key: ApiKey) -> TimedText {
+        timedText(locale: appLocale) { time in
+            guard let at = key.last_used_at else { return words("apiKeys.neverUsed") }
+            return AppStrings.translate(appLocale, "apiKeys.lastUsed", ["when": time(at)])
+        }
     }
 
     private func load() async {
@@ -180,27 +205,16 @@ struct CreateApiKeyCard: View {
     }
 }
 
-private struct TokenPrefix: View {
-    let prefix: String
-
-    init(_ prefix: String) {
-        self.prefix = prefix
-    }
-
-    var body: some View {
-        Text("\(prefix)…")
-            .font(.caption.monospaced())
-            .foregroundStyle(BrandColor.muted600)
-    }
-}
-
+/// What a key can do, and Switch off, which takes the place of the rest to ask first.
 @MainActor
-private struct ApiKeyCard: View {
+struct ApiKeySheet: View {
     let scope: SettingsScope
     let apiKey: ApiKey
-    let onSwitchedOff: () -> Void
+    let onSwitchedOff: @MainActor () -> Void
 
-    @State private var isConfirming = false
+    @State private var isAsking = false
+    @State private var isWorking = false
+    @State private var error: String?
     @Environment(\.appLocale) private var appLocale
 
     private func words(_ key: String) -> String {
@@ -208,40 +222,41 @@ private struct ApiKeyCard: View {
     }
 
     var body: some View {
-        SettingsCard(title: apiKey.name) {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    TokenPrefix(apiKey.token_prefix)
-                    ReadOnlyLine(usage.visible).spokenAs(usage)
+        if isAsking {
+            ConfirmSheet(
+                title: AppStrings.translate(appLocale, "apiKeys.revokeTitle", ["name": apiKey.name]),
+                message: consequence.visible,
+                messageSpoken: consequence.spoken,
+                confirmLabel: words("apiKeys.revokeConfirm"),
+                destructive: true,
+                pending: isWorking,
+                error: error,
+                dismissLabel: words("apiKeys.keepIt"),
+                onConfirm: { switchOff() },
+                onDismiss: {
+                    error = nil
+                    isAsking = false
                 }
-                VStack(alignment: .leading, spacing: 4) {
+            )
+        } else {
+            SettingSheet(title: apiKey.name, message: "\(apiKey.token_prefix)…") {
+                VStack(alignment: .leading, spacing: 10) {
                     ForEach(apiKey.scopes, id: \.self) { key in
-                        Text(words(scopeLabelKey(key)))
-                            .font(.golos(14))
-                            .foregroundStyle(BrandColor.ink)
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark")
+                                .font(.scaled(IconSize.small))
+                                .foregroundStyle(BrandColor.muted600)
+                                .accessibilityHidden(true)
+                            Text(words(scopeLabelKey(key)))
+                                .font(.golos(14))
+                                .foregroundStyle(BrandColor.ink)
+                        }
                     }
                 }
-                Button(words("apiKeys.revokeAction"), role: .destructive) { isConfirming = true }
-                    .buttonStyle(.secondary(BrandColor.destructive))
-                    .controlSize(.small)
+                .padding(.bottom, 12)
+                RowDivider()
+                ItemRow(title: words("apiKeys.revokeAction"), onOpen: { isAsking = true })
             }
-        }
-        .confirmDialog(
-            words("apiKeys.revokeTitle"),
-            isPresented: $isConfirming,
-            message: consequence.visible,
-            messageSpoken: consequence.spoken,
-            confirmLabel: words("apiKeys.revokeConfirm"),
-            cancelLabel: words("apiKeys.keepIt")
-        ) {
-            Task { await switchOff() }
-        }
-    }
-
-    private var usage: TimedText {
-        timedText(locale: appLocale) { time in
-            guard let at = apiKey.last_used_at else { return words("apiKeys.neverUsed") }
-            return AppStrings.translate(appLocale, "apiKeys.lastUsed", ["when": time(at)])
         }
     }
 
@@ -254,12 +269,17 @@ private struct ApiKeyCard: View {
         }
     }
 
-    private func switchOff() async {
-        do {
-            try await scope.repo.revokeApiKey(scope.companyId, id: apiKey.id)
-            onSwitchedOff()
-        } catch {
-            scope.showMessage(error.userMessage)
+    private func switchOff() {
+        isWorking = true
+        error = nil
+        Task {
+            defer { isWorking = false }
+            do {
+                try await scope.repo.revokeApiKey(scope.companyId, id: apiKey.id)
+                onSwitchedOff()
+            } catch {
+                self.error = error.userMessage
+            }
         }
     }
 }
@@ -268,26 +288,35 @@ private struct ApiKeyCard: View {
 private struct SwitchedOffKeysCard: View {
     let keys: [ApiKey]
 
+    @State private var isOpen = false
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        SettingsCard(title: AppStrings.translate(appLocale, "apiKeys.revoked")) {
-            ForEach(keys) { key in
-                if key.id != keys.first?.id { RowDivider() }
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(key.name)
-                            .font(.golos(14))
-                            .foregroundStyle(BrandColor.ink)
-                        TokenPrefix(key.token_prefix)
-                    }
-                    Spacer(minLength: 0)
-                    if let at = key.revoked_at {
-                        ReadOnlyLine(relativeTime(at)).exactTime(at)
+        PaperCard {
+            VStack(alignment: .leading, spacing: 0) {
+                ItemRow(
+                    title: AppStrings.translate(appLocale, "apiKeys.revoked"),
+                    isExpanded: isOpen,
+                    onOpen: { isOpen.toggle() }
+                )
+                if isOpen {
+                    ForEach(keys) { key in
+                        let prefix = "\(key.token_prefix)…"
+                        let at = timedText(locale: appLocale) { time in time(key.revoked_at) }
+                        RowDivider()
+                        ItemRow(
+                            title: key.name,
+                            detail: TimedText(visible: prefix, spoken: prefix),
+                            value: at.visible,
+                            valueSpoken: at.spoken
+                        )
                     }
                 }
-                .padding(.vertical, 10)
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
     }
 }
