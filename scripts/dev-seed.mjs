@@ -257,6 +257,12 @@ values
    'received', null, null, null, null, null, null, now() - interval '5 days')
 on conflict (id) do nothing;
 
+-- A file in Maria's thread, so her photos and files can be opened.
+insert into public.message_attachments (id, message_id, company_id, storage_path, content_type, size_bytes)
+values ('c2000000-0000-4000-8000-000000000001', '${M(1)}', '${COMPANY}',
+        'mms-media/${COMPANY}/${M(1)}/0', 'application/pdf', 48213)
+on conflict (id) do nothing;
+
 insert into public.opt_outs (company_id, phone_e164, source)
 select '${COMPANY}', '+14155560155', 'stop_keyword'
 where not exists (

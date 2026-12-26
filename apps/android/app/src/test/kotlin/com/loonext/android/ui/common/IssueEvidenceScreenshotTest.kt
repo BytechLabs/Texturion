@@ -75,6 +75,7 @@ import com.loonext.android.features.settings.SettingsScope
 import com.loonext.android.features.settings.UsageSection
 import com.loonext.android.features.settings.TeamSection
 import com.loonext.android.features.settings.TeamNotificationsCard
+import com.loonext.android.features.settings.WHATS_NEW_ENTRIES
 import com.loonext.android.features.settings.WhatsNewSection
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.compose.material3.MaterialTheme
@@ -101,6 +102,7 @@ import com.loonext.android.AppGraph
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.data.CacheKeys
+import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.CallOutcome
@@ -1807,11 +1809,13 @@ class IssueEvidenceScreenshotTest {
         pressRow("Different for each kind")
     }
 
+    private fun newestTitle() = AppStrings.translate(MessageLocale.EN, WHATS_NEW_ENTRIES.first().title)
+
     @Test fun `whats-new light`() =
-        rowPage("whats-new", waitFor = "One simple Tasks list") { WhatsNewSection() }
+        rowPage("whats-new", waitFor = newestTitle()) { WhatsNewSection() }
     @Test @Config(qualifiers = "w390dp-h1900dp-xhdpi")
     fun `whats-new-older light`() =
-        rowPage("whats-new-older", waitFor = "One simple Tasks list", heightDp = 1900, press = { pressRow("Show older") }) {
+        rowPage("whats-new-older", waitFor = newestTitle(), heightDp = 1900, press = { pressRow("Show older") }) {
             WhatsNewSection()
         }
 
