@@ -111,7 +111,8 @@ private fun rememberAnchorHighlight(anchor: String?): AnchorHighlight {
 
 @Composable
 fun SettingsCard(
-    title: String,
+    /** Left out when the page has one card and its own title says it. */
+    title: String? = null,
     description: String? = null,
     modifier: Modifier = Modifier,
     /** #719: this card's id in the settings index (see SettingsSearch.kt). */
@@ -151,7 +152,9 @@ fun SettingsCard(
             // A number that copies brings its own space above and below: it is a touch target.
             .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = if (phoneNumber == null) 16.dp else 4.dp),
     ) {
-        CopyablePhoneNumber(phoneNumber, label = title, style = MaterialTheme.typography.titleMedium)
+        if (title != null) {
+            CopyablePhoneNumber(phoneNumber, label = title, style = MaterialTheme.typography.titleMedium)
+        }
         if (description != null) {
             Text(
                 description,
@@ -160,7 +163,7 @@ fun SettingsCard(
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
-        if (phoneNumber == null || description != null) Spacer(Modifier.height(12.dp))
+        if (title != null && (phoneNumber == null || description != null)) Spacer(Modifier.height(12.dp))
         content()
     }
 }

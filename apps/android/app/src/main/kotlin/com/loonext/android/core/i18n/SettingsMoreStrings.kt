@@ -709,8 +709,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tagLockSupporting" to "Everyone can still use the tags you have.",
 
         // -- The team --------------------------------------------------------
-        "settingsMore.members" to "Members",
-        "settingsMore.removedHeading" to "Removed teammates",
+        "settingsMore.removedCount" to "Removed ({count})",
         "settingsMore.onlyAdminsInvite" to
             "Only owners and admins can invite or remove teammates.",
         "settingsMore.roleOwner" to "Owner",
@@ -745,39 +744,37 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.email" to "Email",
         "settingsMore.inviteAddNote" to "Add a note",
         "settingsMore.inviteNoteLabel" to "Note",
-        "settingsMore.inviteNotePlaceholder" to
-            "You'll be running the Bathurst jobs. Text Dave before quoting anything big.",
+        "settingsMore.inviteNotePlaceholder" to "What they'll be doing, or anything they should know on day one.",
         "settingsMore.inviteNoteOneShot" to "They see it once, when they join.",
         "settingsMore.enterTeammateEmail" to "Enter the teammate's email address.",
         "settingsMore.inviteEmailFailed" to
             "We couldn't email {email}. The invite link is copied, so you can send it " +
             "yourself.",
-        "settingsMore.emailOrLink" to "Leave it empty for a link you can text them.",
-        "settingsMore.adminNeedsEmail" to "Enter their email to invite an admin.",
         "settingsMore.shareInviteLink" to "Share a link",
-        "settingsMore.newInviteLink" to "New link",
+        "settingsMore.shareNewLink" to "Share a new link",
+        "settingsMore.inviteByLink" to "Link",
+        "settingsMore.linkRules" to "Text them the link. It works once, for 7 days.",
+        "settingsMore.sendInvite" to "Send invite",
         "settingsMore.inviteShareText" to "Join {company} on Loonext: {link}",
         "settingsMore.inviteSentTo" to "Invite sent to {email}.",
-        "settingsMore.inviting" to "Inviting…",
-        "settingsMore.invite" to "Invite",
         "settingsMore.seatsFull" to "All {limit} seats are in use.",
         "settingsMore.seatsFullTopPlan" to
             "All {limit} seats are in use. Remove a teammate or cancel an invite first.",
-        "settingsMore.pendingInvites" to "Not joined yet",
+        "settingsMore.inviteWaiting" to "Waiting",
         "settingsMore.inviteExpired" to "Expired",
+        "settingsMore.linkMadeAt" to "{role}, made {when}",
+        "settingsMore.inviteWorksUntil" to "Works until {when}.",
+        "settingsMore.linkWorksUntil" to "Works once, until {when}. A new link stops this one.",
+        "settingsMore.inviteExpiredOn" to "Expired on {when}.",
         "settingsMore.inviteLinkClipLabel" to "Invite link",
-        "settingsMore.inviteLinkCopied" to "Invite link copied.",
+        "settingsMore.inviteLinkCopied" to "Link copied. Text it to them.",
         "settingsMore.copyLink" to "Copy link",
         "settingsMore.inviteRevoked" to "Invite cancelled.",
-        "settingsMore.resendInvite" to "Resend",
-        "settingsMore.inviteResent" to "Invite resent.",
+        "settingsMore.resendInvite" to "Send again",
+        "settingsMore.inviteResent" to "Invite sent again.",
         "settingsMore.revoke" to "Cancel invite",
         "settingsMore.done" to "Done",
-        "settingsMore.chooseNumbers" to "Choose numbers",
-        "settingsMore.memberNumbersTitle" to "Numbers {name} can use",
-        "settingsMore.memberNumbersDesc" to "Changes are saved as you make them.",
         "settingsMore.numberAccessDiffers" to "Different for {names}.",
-        "settingsMore.noNumbersInWorkspace" to "This workspace has no numbers yet.",
 
         // -- Saved replies ---------------------------------------------------
         // The merge-field chips are `MergeFields.VARIABLES`', in the composer.
@@ -1976,8 +1973,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "Tout le monde peut encore utiliser les étiquettes existantes.",
 
         // -- The team --------------------------------------------------------
-        "settingsMore.members" to "Membres",
-        "settingsMore.removedHeading" to "Anciens coéquipiers",
+        "settingsMore.removedCount" to "Retirés ({count})",
         "settingsMore.onlyAdminsInvite" to
             "Seuls les propriétaires et les administrateurs peuvent inviter ou retirer " +
             "des collègues.",
@@ -2013,43 +2009,39 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.email" to "Courriel",
         "settingsMore.inviteAddNote" to "Ajouter une note",
         "settingsMore.inviteNoteLabel" to "Note",
-        "settingsMore.inviteNotePlaceholder" to
-            "Tu t'occuperas des chantiers de Bathurst. Écris à Dave avant de " +
-            "donner un gros prix.",
+        "settingsMore.inviteNotePlaceholder" to "Ce qu'elle fera, ou tout ce qu'elle devrait savoir dès le premier jour.",
         "settingsMore.inviteNoteOneShot" to "Affichée une seule fois, à son arrivée.",
         "settingsMore.enterTeammateEmail" to
             "Entrez l'adresse courriel du coéquipier.",
         "settingsMore.inviteEmailFailed" to
             "Nous n'avons pas pu écrire à {email}. Le lien d'invitation est copié, vous " +
             "pouvez l'envoyer vous-même.",
-        "settingsMore.emailOrLink" to "Laissez vide pour un lien à envoyer par texto.",
-        "settingsMore.adminNeedsEmail" to "Entrez son courriel pour inviter un administrateur.",
         "settingsMore.shareInviteLink" to "Partager un lien",
-        "settingsMore.newInviteLink" to "Nouveau lien",
+        "settingsMore.shareNewLink" to "Partager un nouveau lien",
+        "settingsMore.inviteByLink" to "Lien",
+        "settingsMore.linkRules" to "Envoyez-lui le lien par texto. Il fonctionne une seule fois, pendant 7 jours.",
+        "settingsMore.sendInvite" to "Envoyer l'invitation",
         "settingsMore.inviteShareText" to "Rejoignez {company} sur Loonext : {link}",
         "settingsMore.inviteSentTo" to "Invitation envoyée à {email}.",
-        "settingsMore.inviting" to "Invitation…",
-        "settingsMore.invite" to "Inviter",
         "settingsMore.seatsFull" to "Les {limit} places sont toutes occupées.",
         "settingsMore.seatsFullTopPlan" to
             "Les {limit} places sont toutes occupées. Retirez d'abord un coéquipier ou " +
             "annulez une invitation.",
-        "settingsMore.pendingInvites" to "Pas encore arrivés",
+        "settingsMore.inviteWaiting" to "En attente",
         "settingsMore.inviteExpired" to "Expirée",
+        "settingsMore.linkMadeAt" to "{role}, créé {when}",
+        "settingsMore.inviteWorksUntil" to "Valide jusqu'au {when}.",
+        "settingsMore.linkWorksUntil" to "Valide une seule fois, jusqu'au {when}. Un nouveau lien remplace celui-ci.",
+        "settingsMore.inviteExpiredOn" to "Expirée depuis le {when}.",
         "settingsMore.inviteLinkClipLabel" to "Lien d'invitation",
-        "settingsMore.inviteLinkCopied" to "Lien d'invitation copié.",
+        "settingsMore.inviteLinkCopied" to "Lien copié. Envoyez-le par texto.",
         "settingsMore.copyLink" to "Copier le lien",
         "settingsMore.inviteRevoked" to "Invitation annulée.",
         "settingsMore.resendInvite" to "Renvoyer",
         "settingsMore.inviteResent" to "Invitation renvoyée.",
         "settingsMore.revoke" to "Annuler l'invitation",
         "settingsMore.done" to "Terminé",
-        "settingsMore.chooseNumbers" to "Choisir les numéros",
-        "settingsMore.memberNumbersTitle" to "Numéros que {name} peut utiliser",
-        "settingsMore.memberNumbersDesc" to "Les changements sont enregistrés au fur et à mesure.",
         "settingsMore.numberAccessDiffers" to "Différent pour {names}.",
-        "settingsMore.noNumbersInWorkspace" to
-            "Cet espace de travail n'a encore aucun numéro.",
 
         // -- Saved replies ---------------------------------------------------
         "settingsMore.templatesIntro" to

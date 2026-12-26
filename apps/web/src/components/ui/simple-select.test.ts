@@ -109,8 +109,12 @@ describe("#746 one SimpleSelect", () => {
   });
 
   it("the role fields of the form, an invite and a member are the same control", () => {
-    const team = files.find((f) => f.path === "app/(app)/settings/team/page.tsx");
-    expect(team?.text.match(/<RoleSelect\b/g)?.length).toBe(3);
+    const roles = files.filter(({ text }) => text.includes("<RoleSelect")).map(({ path }) => path);
+    expect(roles.toSorted()).toEqual([
+      "components/settings/invite-row.tsx",
+      "components/settings/invite-teammate.tsx",
+      "components/settings/member-row.tsx",
+    ]);
   });
 });
 

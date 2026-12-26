@@ -3,11 +3,10 @@ package com.loonext.android.features.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,24 +25,25 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Invite
 import com.loonext.android.core.model.Member
-import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.NumberAccessExplanation
 import com.loonext.android.core.model.numberAccessChoices
+import com.loonext.android.core.model.numberAccessIsChosen
 import com.loonext.android.core.model.numberAccessLevelLabel
-import com.loonext.android.core.model.numberAccessReason
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.RowDivider
-import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** D237: every number, and what one person can do on it. */
 @Composable
@@ -93,35 +93,34 @@ internal fun NumberLevels(
     }
 }
 
-/** D237: which numbers somebody on the team can use. A change is saved as it is made. */
+/**
+ * D237: the numbers somebody on the team can use. A change is saved as it is made.
+ * Draws nothing for a role that reaches every number, or none.
+ */
 @Composable
-internal fun MemberNumbersDialog(scope: SettingsScope, member: Member, name: String, onDismiss: () -> Unit) {
-    if (member.role == MemberRole.OWNER || member.role == MemberRole.ADMIN) {
-        NumbersDialog(name, numberAccessReason("role-override", member.role, locale = LocalAppLocale.current), onDismiss) {}
-        return
-    }
-    SavedNumbersDialog(
-        name = name,
+internal fun MemberNumbers(scope: SettingsScope, member: Member) {
+    if (!numberAccessIsChosen(member.role)) return
+    SavedNumbers(
         role = member.role,
         load = { scope.repo.memberNumberAccess(scope.companyId, member.user_id).numbers },
         save = { numberId, level -> scope.repo.setMemberNumber(scope.companyId, member.user_id, numberId, level) },
-        onDismiss = onDismiss,
+        onLateFailure = scope.showMessage,
     )
 }
 
 /** The same for somebody who has not joined yet. */
 @Composable
-internal fun InviteNumbersDialog(scope: SettingsScope, invite: Invite, name: String, onChanged: () -> Unit, onDismiss: () -> Unit) {
+internal fun InviteNumbers(scope: SettingsScope, invite: Invite, onChanged: () -> Unit) {
+    if (!numberAccessIsChosen(invite.role)) return
     var chosen by remember(invite.id) { mutableStateOf(invite.numbers) }
-    SavedNumbersDialog(
-        name = name,
+    SavedNumbers(
         role = invite.role,
         load = { scope.repo.newcomerNumbers(scope.companyId, invite.role).withChosen(chosen) },
         save = { numberId, level ->
             chosen = scope.repo.changeInviteNumbers(scope.companyId, invite.id, chosen + (numberId to level)).numbers
             onChanged()
         },
-        onDismiss = onDismiss,
+        onLateFailure = scope.showMessage,
     )
 }
 
@@ -129,12 +128,12 @@ internal fun List<NumberAccessExplanation>.withChosen(chosen: Map<String, String
     map { it.copy(level = chosen[it.phone_number_id] ?: it.level) }
 
 @Composable
-private fun SavedNumbersDialog(
-    name: String,
+private fun SavedNumbers(
     role: String,
     load: suspend () -> List<NumberAccessExplanation>,
     save: suspend (numberId: String, level: String) -> Unit,
-    onDismiss: () -> Unit,
+    /** Told when the sheet was closed before a change came back refused. */
+    onLateFailure: (String) -> Unit,
 ) {
     var state by remember { mutableStateOf<LoadState<List<NumberAccessExplanation>>>(LoadState.Loading) }
     var tries by remember { mutableIntStateOf(0) }
@@ -144,7 +143,7 @@ private fun SavedNumbersDialog(
     val haptics = rememberHaptics()
     val coroutines = rememberCoroutineScope()
 
-    LaunchedEffect(tries) {
+    LaunchedEffect(role, tries) {
         state = LoadState.Loading
         state = try {
             LoadState.Ready(load())
@@ -161,51 +160,32 @@ private fun SavedNumbersDialog(
         saving = true
         state = LoadState.Ready(numbers.withChosen(mapOf(numberId to level)))
         coroutines.launch {
-            try {
-                save(numberId, level)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (cause: Exception) {
-                state = LoadState.Ready(numbers)
-                error = cause.userMessage(locale)
-            } finally {
-                saving = false
-            }
-        }
-    }
-
-    // Closed halfway, a change could be lost with nobody told.
-    NumbersDialog(name, t("settingsMore.memberNumbersDesc"), onDismiss = { if (!saving) onDismiss() }) {
-        when (val current = state) {
-            is LoadState.Loading -> LoadingIndicator()
-            is LoadState.Failed -> LoadError(current.message, onRetry = { tries++ }, variant = LoadErrorVariant.Inline)
-            is LoadState.Ready ->
-                if (current.value.isEmpty()) {
-                    Text(t("settingsMore.noNumbersInWorkspace"), style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    NumberLevels(current.value, role, enabled = !saving) { numberId, level -> change(current.value, numberId, level) }
+            val sheet = coroutineContext.job
+            // Closing the sheet halfway neither loses the change nor hides that it failed.
+            withContext(NonCancellable) {
+                try {
+                    save(numberId, level)
+                } catch (cause: Exception) {
+                    state = LoadState.Ready(numbers)
+                    error = cause.userMessage(locale)
+                    if (!sheet.isActive) onLateFailure(cause.userMessage(locale))
+                } finally {
+                    saving = false
                 }
-        }
-        InlineError(error)
-    }
-}
-
-@Composable
-private fun NumbersDialog(name: String, hint: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { SecondaryButton(onClick = onDismiss) { Text(t("settingsMore.done")) } },
-        title = { Text(t("settingsMore.memberNumbersTitle", "name" to name)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    hint,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-                content()
             }
-        },
-    )
+        }
+    }
+
+    val current = state
+    if (current is LoadState.Ready && current.value.isEmpty()) return
+    Spacer(Modifier.height(20.dp))
+    Text(t("settingsMore.numbersLink"), style = MaterialTheme.typography.labelLarge)
+    when (current) {
+        is LoadState.Loading -> LoadingIndicator()
+        is LoadState.Failed -> LoadError(current.message, onRetry = { tries++ }, variant = LoadErrorVariant.Inline)
+        is LoadState.Ready -> NumberLevels(current.value, role, enabled = !saving) { numberId, level ->
+            change(current.value, numberId, level)
+        }
+    }
+    InlineError(error)
 }

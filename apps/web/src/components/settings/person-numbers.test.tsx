@@ -9,7 +9,7 @@ import { ApiError } from "@/lib/api/error";
 import type { Invite } from "@/lib/api/types";
 import { chooseOption, selectedValue } from "@/test/simple-select-driver";
 
-import { InviteNumbersDialog, MemberAccessDialog } from "./member-access-dialog";
+import { InviteNumbers, MemberNumbers } from "./person-numbers";
 
 const { apiFetch, say } = vi.hoisted(() => ({ apiFetch: vi.fn(), say: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
@@ -28,22 +28,22 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function show(dialog: React.ReactNode) {
+function show(numbers: React.ReactNode) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <LocaleProvider userLocale="en">{dialog}</LocaleProvider>
+      <LocaleProvider userLocale="en">{numbers}</LocaleProvider>
     </QueryClientProvider>,
   );
 }
-function showPerson(name: string, role: MemberRole) {
-  show(<MemberAccessDialog userId="u2" name={name} role={role} open onOpenChange={vi.fn()} />);
+function showPerson(role: MemberRole) {
+  show(<MemberNumbers userId="u2" role={role} />);
 }
 const office = () => screen.findByRole("combobox", { name: /^Office/ });
 const changes = () => apiFetch.mock.calls.filter(([, options]) => options.method);
 
 describe("the numbers somebody can use", () => {
   it("changes one where it is shown", async () => {
-    showPerson("Sam", "member");
+    showPerson("member");
     chooseOption(await office(), "note");
     await waitFor(() => expect(changes()).toEqual([
       ["/v1/numbers/n1/access/people/u2", { method: "PUT", companyId: "c1", body: { level: "note" } }],
@@ -52,7 +52,7 @@ describe("the numbers somebody can use", () => {
   });
 
   it("puts it back when it doesn't go through", async () => {
-    showPerson("Sam", "member");
+    showPerson("member");
     await office();
     apiFetch.mockRejectedValueOnce(new ApiError("conflict", "Sam is an admin now.", 409));
     chooseOption(await office(), "none");
@@ -60,20 +60,20 @@ describe("the numbers somebody can use", () => {
     expect(selectedValue(await office())).toBe("text");
   });
 
-  it("asks for nothing when they have every number anyway", () => {
-    showPerson("Dana", "admin");
-    expect(screen.getByText("Admins reach every number").isConnected).toBe(true);
-    expect(screen.queryByRole("combobox")).toBeNull();
+  it.each(["owner", "admin", "bookkeeper"] as const)("has nothing to choose for the %s role", (role) => {
+    showPerson(role);
+    expect(document.querySelector("fieldset")).toBeNull();
+    expect(apiFetch).not.toHaveBeenCalled();
   });
 
   it("gives somebody who can only read two choices", async () => {
-    showPerson("Jo", "read_only");
+    showPerson("read_only");
     expect((await office()).textContent).toBe("Can read");
   });
 
   it("can be tried again when it doesn't load", async () => {
     apiFetch.mockRejectedValueOnce(new Error("offline"));
-    showPerson("Sam", "member");
+    showPerson("member");
     const again = await screen.findByRole("button", { name: "Try again" });
     again.click();
     expect((await office()).isConnected).toBe(true);
@@ -81,7 +81,7 @@ describe("the numbers somebody can use", () => {
 
   it("keeps what was chosen on an invite, on top of what the role starts with", async () => {
     const invite = { id: "i1", role: "member", numbers: { n2: "note" } } as unknown as Invite;
-    show(<InviteNumbersDialog invite={invite} name="Sam" open onOpenChange={vi.fn()} />);
+    show(<InviteNumbers invite={invite} />);
     chooseOption(await office(), "none");
     expect(selectedValue(screen.getByRole("combobox", { name: /^Emergency/ }))).toBe("note");
     await waitFor(() => expect(changes()).toEqual([

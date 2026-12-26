@@ -535,9 +535,6 @@ export const settingsEn = {
   leaveWorkspaceFailed: "Couldn't leave. Try again.",
 
   /* What one member reaches, and why (#348). */
-  memberAccessTitle: "Numbers {name} can use",
-  memberAccessDescription: "Changes are saved as you make them.",
-  memberAccessNoNumbers: "This workspace has no numbers yet.",
   memberAccessUnnamedNumber: "Number",
 
   /* Calls that arrived while the line was off (#490). */
@@ -1130,10 +1127,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "Vous êtes parti. Votre travail en cours est retourné à l'équipe.",
   leaveWorkspaceFailed: "Impossible de partir. Réessayez.",
 
-  memberAccessTitle: "Numéros que {name} peut utiliser",
-  memberAccessDescription: "Les changements sont enregistrés au fur et à mesure.",
-  memberAccessNoNumbers:
-    "Cet espace de travail n'a pas encore de numéros.",
   memberAccessUnnamedNumber: "Numéro",
 
   missedWhileOffOne:
