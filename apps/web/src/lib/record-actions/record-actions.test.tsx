@@ -203,7 +203,7 @@ describe("#712 message", () => {
     "make-task", "done", "copy-text", "pin",
   ]);
   expectOneList("a text that became a task", buildMessageActions({ ...base, hasTask: true, canDelete: false }), [
-    "open-task", "done", "copy-text", "pin",
+    "open-task", "make-task", "done", "copy-text", "pin",
   ]);
   expectOneList(
     "a member on the note they wrote",

@@ -272,7 +272,9 @@ jobPhotoShareRoutes.patch(
       ...unwrap<{ id: string }[]>(comments, "photo comment label"),
       ...unwrap<{ id: string }[]>(notes, "photo note label"),
     ];
-    if (changed.length === 0) return errorResponse(c, "not_found", "No such photos.");
+    if (changed.length === 0) {
+      return errorResponse(c, "not_found", "Those photos were already deleted.", { key: "apiRefusals.photosGone" });
+    }
     return c.json({ work_phase });
   },
 );

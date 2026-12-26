@@ -11597,9 +11597,9 @@ Repeat was only on the task itself. Somebody booking a weekly clean looks for it
 
 Payments (D230) and quotes (D223) each grew a row of buttons, on For you and above the message box, and each change added a line to the conversation. One $450 payment could fill half a phone.
 
-- **Above the message box there is one line**, for the payment or quote that needs somebody first, with one button for its next step: book the work, mark it paid, send the draft, send a reminder. The rest is behind its three dots, and the other payments and quotes open from "2 more".
+- **In a conversation each payment and each quote is one line behind the line under the name** (D245), with one button on the first for its next step: book the work, mark it paid, send the draft, send a reminder. Pressing a line offers the rest.
 - **On For you a row is who, what for and how much.** Pressing it offers what can be done. Three of each show, oldest first.
-- **In the conversation each payment and each quote has one line**, with the latest thing that happened. Marking something paid and undoing it leaves no line behind. This changes D223 and D230, which gave every change its own.
+- **What happened to each is one line of history**, with the latest thing. Marking something paid and undoing it leaves no line behind. This changes D223 and D230, which gave every change its own.
 - Asking for a payment and writing a quote are both in the plus menu.
 - The words say the state: "owed", "not opened yet", "opened, no answer", "accepted and booked". Each has its own icon, so colour is never the only difference.
 
@@ -11614,3 +11614,17 @@ Blocking a number changed only the menu, so nobody could see who was blocked, an
 - **A row in the calls list is who, when and what happened.** Only a missed call or a voicemail draws a button, Call back, and a blocked one doesn't. Pressing the row opens the page, which has the rest; pressing and holding still opens the menu.
 - Voicemails and missed calls each have their own icon in the lists. A call the crew placed keeps its arrow. A missed call from a blocked number isn't marked as waiting, because nobody calls it back.
 - **A short activity list has no filters, date box or day headings**, on every record. They come back once it runs past twelve lines.
+
+## D245 - a conversation is what was said, and one line says what the customer needs (amends D14, D21, D173, D243)
+
+Texts, calls, notes, statuses, money, quotes, tasks and history were all in one list, on one white ground. Nobody could tell what was what, and what a customer needed was wherever it had scrolled to.
+
+- **The conversation holds what people said**: their texts on the left, ours on the right, calls and voicemails, and the crew's notes in yellow across the whole width where they were written. A time shows once for a stretch of talk. Only our newest text says whether it arrived. A text that did not go has a dashed outline and "Send again".
+- **One line under the name says what the customer needs first**, with its one button: book the work they said yes to, "On my way" on the day of a visit, mark paid what they owe, answer a quote that was opened. Its colour is its kind. When nothing presses it quietly says what comes next, and when nothing is open it isn't there.
+- **Pressing that line opens everything that isn't a text**: money, tasks and notes, each with a plus, then photos and files, and what happened. On a computer it sits beside the texts. On a phone it covers them, and the arrow goes back.
+- **Pressing the name opens the customer.** What the panel used to repeat, their tasks and the activity list, is gone from it, and so are "Customer since" and the filter that hid notes or events (D21).
+- The header shows only what is out of the ordinary: urgent, blocked, opted out, spam, closed, waiting, muted, back later. The call button sits next to the menu.
+- **A text's own menu is where it is marked done or made a task** (D173): tap it on Android, hold it on iPhone, point at it on a computer. No text carries a control. One that has a task says so in a few grey words until the task is done.
+- **What happened keeps one line for each thing**, with its latest state. Something done and taken back leaves no line.
+- A note is written in the same box, which turns yellow so it is never sent to the customer by mistake.
+- A customer who opted out has no "Report this": there is nothing wrong to report.

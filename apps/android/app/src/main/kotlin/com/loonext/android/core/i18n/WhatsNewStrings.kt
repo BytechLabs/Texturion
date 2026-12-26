@@ -25,8 +25,8 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.emailCodesBody" to "Forgot your password? We email you a code instead of a link, on the website and in both apps. Owners can now require two-factor for everyone from their phone too.",
         "whatsNew.auditLogEverywhereTitle" to "See who changed what, on any app",
         "whatsNew.auditLogEverywhereBody" to "Settings, Audit log now says each change in one sentence: who did it, to whom, and what it is now. It's on your phone too. Pick a person, a kind of change or a month to narrow it down.",
-        "whatsNew.moneyOwedTitle" to "See who owes you money",
-        "whatsNew.moneyOwedBody" to "For you lists what customers still owe, with the total. Remind them with one press, or mark it paid: cash, cheque or transfer. You can write down a payment in the conversation, even without card payments.",
+        "whatsNew.whatTheyNeedFirstTitle" to "See what a customer needs first",
+        "whatsNew.whatTheyNeedFirstBody" to "A line under the customer’s name says it: money owed, a quote to answer, a visit today. Press it for their tasks, notes and files. The texts below are only what was said. For you lists everyone who owes you.",
     )
 
     override val frCA = mapOf(
@@ -52,7 +52,7 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.emailCodesBody" to "Mot de passe oublié? Nous vous envoyons un code au lieu d’un lien, sur le site et dans les apps. Le propriétaire peut aussi exiger la double authentification depuis son téléphone.",
         "whatsNew.auditLogEverywhereTitle" to "Voyez qui a changé quoi, sur toutes les applis",
         "whatsNew.auditLogEverywhereBody" to "Paramètres, Journal d’audit décrit chaque changement en une phrase : qui l’a fait, à qui, et le résultat. Il est aussi sur votre téléphone. Choisissez une personne, un type de changement ou un mois.",
-        "whatsNew.moneyOwedTitle" to "Voyez qui vous doit de l’argent",
-        "whatsNew.moneyOwedBody" to "Pour vous affiche ce que vos clients doivent encore, avec le total. Relancez-les d’une pression, ou indiquez que c’est payé : comptant, chèque ou virement. Un paiement se note aussi dans la conversation.",
+        "whatsNew.whatTheyNeedFirstTitle" to "Voyez d’abord ce qu’il faut au client",
+        "whatsNew.whatTheyNeedFirstBody" to "Une ligne sous son nom le dit : argent dû, devis sans réponse, visite du jour. Touchez-la pour ses tâches, notes et fichiers. Les textos restent entre vous deux. Pour vous montre tous ceux qui vous doivent.",
     )
 }

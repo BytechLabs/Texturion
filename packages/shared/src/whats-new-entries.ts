@@ -70,8 +70,8 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   },
   {
     date: "2026-12-24",
-    title: "whatsNew.moneyOwedTitle",
-    body: "whatsNew.moneyOwedBody",
-    href: "/for-you",
+    title: "whatsNew.whatTheyNeedFirstTitle",
+    body: "whatsNew.whatTheyNeedFirstBody",
+    href: "/inbox",
   },
 ];

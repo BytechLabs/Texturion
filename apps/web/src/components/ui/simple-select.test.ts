@@ -31,10 +31,6 @@ const RADIO_MENU_EXCEPTIONS: Record<string, string> = {
     "a task's priority, opened from its own row or a small button",
   "components/shell/member-menu.tsx":
     "the account menu theme choice, inside a menu of actions",
-  "components/thread/panel-width.tsx":
-    "the thread panel width, inside its options menu",
-  "components/thread/thread-header.tsx":
-    "the conversation status pill and assignee avatar: icon triggers in a header",
 };
 
 const SELECT_MAKERS = new Set([

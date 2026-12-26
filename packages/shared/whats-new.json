@@ -153,16 +153,16 @@
       }
     },
     {
-      "id": "moneyOwed",
+      "id": "whatTheyNeedFirst",
       "date": "2026-12-24",
-      "href": "/for-you",
+      "href": "/inbox",
       "en": {
-        "title": "See who owes you money",
-        "body": "For you lists what customers still owe, with the total. Remind them with one press, or mark it paid: cash, cheque or transfer. You can write down a payment in the conversation, even without card payments."
+        "title": "See what a customer needs first",
+        "body": "A line under the customer’s name says it: money owed, a quote to answer, a visit today. Press it for their tasks, notes and files. The texts below are only what was said. For you lists everyone who owes you."
       },
       "fr": {
-        "title": "Voyez qui vous doit de l’argent",
-        "body": "Pour vous affiche ce que vos clients doivent encore, avec le total. Relancez-les d’une pression, ou indiquez que c’est payé : comptant, chèque ou virement. Un paiement se note aussi dans la conversation."
+        "title": "Voyez d’abord ce qu’il faut au client",
+        "body": "Une ligne sous son nom le dit : argent dû, devis sans réponse, visite du jour. Touchez-la pour ses tâches, notes et fichiers. Les textos restent entre vous deux. Pour vous montre tous ceux qui vous doivent."
       }
     },
     {

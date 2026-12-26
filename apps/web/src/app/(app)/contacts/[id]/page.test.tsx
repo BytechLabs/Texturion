@@ -393,7 +393,9 @@ describe("/contacts/[id] activity (#714)", () => {
   it("shows the one activity timeline in place of the History and Call history cards", () => {
     const html = render("c-1");
     expect(html).toContain("Activity");
-    for (const filter of ["All", "Messages", "Calls", "Changes"]) expect(html).toContain(filter);
+    expect(html).toContain("Texts, calls and changes show up here as they happen.");
+    // Nothing to sort through yet, so nothing to filter it with (D244).
+    expect(html).not.toContain("Changes");
     expect(html).not.toContain("Call history");
   });
 });
@@ -439,7 +441,7 @@ describe("/contacts/[id] sections (#740)", () => {
   };
   const tabs = ["activity", "conversations", "calls", "tasks", "files"] as const;
   const marks = {
-    activity: "Messages",
+    activity: "Texts, calls and changes show up here",
     conversations: "conversation-row",
     calls: "No calls yet",
     tasks: "No tasks yet",
@@ -460,12 +462,8 @@ describe("/contacts/[id] sections (#740)", () => {
       const html = render("c-1");
       expect(html, tab).toContain(marks[tab]);
       for (const other of tabs.filter((name) => name !== tab)) {
-        if (other === "activity") continue;
         expect(html, `${tab} hides ${other}`).not.toContain(marks[other]);
       }
-      // The timeline is the only list with its own filter row.
-      if (tab === "activity") continue;
-      expect(html).not.toContain("Changes");
     }
   });
 
