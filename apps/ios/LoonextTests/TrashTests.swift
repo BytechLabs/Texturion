@@ -63,7 +63,12 @@ final class TrashTests: XCTestCase {
           "deleted_at": "2026-11-09T15:00:00Z",
           "deleted_by_user_id": null,
           "purge_after": "2026-12-09T15:00:00Z",
-          "file": { "contact_name": "Dana Whitcomb", "contact_phone": null, "file_name": "quote.pdf" }
+          "file": {
+            "contact_name": "Dana Whitcomb",
+            "contact_phone": null,
+            "file_name": "quote.pdf",
+            "content_type": "application/pdf"
+          }
         },
         {
           "kind": "task",
@@ -136,45 +141,103 @@ final class TrashTests: XCTestCase {
     func testARowNamesTheCustomerThenWhatIsInside() throws {
         let rows = try decode().data
         let en = MessageLocale.en
-        XCTAssertEqual(TrashText.subject(rows[0], locale: en), "Conversation, Dana Whitcomb")
+        XCTAssertEqual(TrashText.whoLabel(rows[0], locale: en), "Dana Whitcomb")
         XCTAssertEqual(TrashText.detailLabel(rows[0], locale: en), "12 messages")
         // No name: the number; a note with no text says so.
-        XCTAssertEqual(TrashText.subject(rows[1], locale: en), "Note, (415) 555-0188")
+        XCTAssertEqual(TrashText.kindLabel(rows[1], locale: en), "Note")
+        XCTAssertEqual(TrashText.whoLabel(rows[1], locale: en), "(415) 555-0188")
         XCTAssertEqual(TrashText.detailLabel(rows[1], locale: en), "No text")
+        let text = TrashRow(
+            id: "t", kind: "message", deleted_at: "", purge_after: "", message: TrashDetails(snippet: " Thursday ")
+        )
+        XCTAssertEqual(TrashText.words(text), "Thursday")
+        XCTAssertEqual(TrashText.detailLabel(text, locale: en), "“Thursday”")
         XCTAssertEqual(TrashText.detailLabel(rows[2], locale: en), "Missed. Includes a voicemail")
         // No name and no number.
-        XCTAssertEqual(TrashText.subject(rows[3], locale: en), "Voicemail, Unknown contact")
+        XCTAssertEqual(TrashText.whoLabel(rows[3], locale: en), "Unknown contact")
         XCTAssertEqual(TrashText.detailLabel(rows[3], locale: en), "42s voicemail")
-        // A file is its own name, then the customer it belongs to.
-        XCTAssertEqual(TrashText.whoLabel(rows[4], locale: en), "quote.pdf")
+        // A file is whose it is, then its name.
+        XCTAssertEqual(TrashText.whoLabel(rows[4], locale: en), "Dana Whitcomb")
         XCTAssertEqual(TrashText.kindLabel(rows[4], locale: en), "File")
-        XCTAssertEqual(TrashText.detailLabel(rows[4], locale: en), "Dana Whitcomb")
+        XCTAssertEqual(TrashText.detailLabel(rows[4], locale: en), "quote.pdf")
     }
 
-    func testDeleteForeverNamesWhatWillBeErased() throws {
-        let row = try decode().data[0]
-        XCTAssertTrue(
-            TrashText.deleteForeverBody(row, locale: MessageLocale.en)
-                .hasPrefix("Conversation, Dana Whitcomb will be erased now")
+    private func file(name: String? = nil, contact: String? = nil, type: String = "image/jpeg") -> TrashRow {
+        TrashRow(
+            id: "f1",
+            kind: "file",
+            deleted_at: "2026-11-09T15:00:00Z",
+            purge_after: "2026-12-09T15:00:00Z",
+            file: TrashDetails(contact_name: contact, file_name: name, content_type: type)
         )
+    }
+
+    func testAPhotoIsNamedByItsCustomerAndNeverByItsFileName() {
+        let en = MessageLocale.en
+        let photo = file(name: "IMG_4021.jpg", contact: "Dana Whitcomb")
+        XCTAssertEqual(TrashText.kindLabel(photo, locale: en), "Photo")
+        XCTAssertEqual(TrashText.whoLabel(photo, locale: en), "Dana Whitcomb")
+        XCTAssertEqual(TrashText.detailLabel(photo, locale: en), "Photo")
+        XCTAssertEqual(TrashText.symbol(photo), "photo")
+        // Nobody to name it by.
+        let alone = file(name: "IMG_4021.jpg")
+        XCTAssertEqual(TrashText.whoLabel(alone, locale: en), "IMG_4021.jpg")
+        XCTAssertEqual(TrashText.detailLabel(alone, locale: en), "Photo")
+        XCTAssertEqual(TrashText.whoLabel(file(), locale: en), "Photo")
+        XCTAssertEqual(TrashText.detailLabel(file(), locale: en), "")
+        XCTAssertEqual(TrashText.detailLabel(file(contact: "Dana Whitcomb", type: "application/pdf"), locale: en), "File")
+    }
+
+    func testATaskGoesByItsTitleAndByItsNumberWithoutOne() throws {
+        let en = MessageLocale.en
+        let task = TrashLinkedTask(id: "k1", number: 7, trashed: true, title: "Replace the tap")
+        XCTAssertEqual(TrashText.taskLabel(task, locale: en), "Includes the task \u{201C}Replace the tap\u{201D}")
+        let old = try JSONDecoder().decode(
+            TrashLinkedTask.self, from: Data(#"{"id":"k1","number":7,"trashed":false}"#.utf8)
+        )
+        XCTAssertEqual(TrashText.taskLabel(old, locale: en), "Linked task #7")
+    }
+
+    func testDeleteForeverSaysOnlyWhatIsTrueOfWhatIsErased() throws {
+        let rows = try decode().data
+        let en = MessageLocale.en
+        XCTAssertEqual(
+            rows.prefix(5).map { TrashText.purgeLabel($0, locale: en) },
+            [
+                "This conversation with Dana Whitcomb can't be brought back.",
+                "This note about (415) 555-0188 can't be brought back.",
+                "This call with Marta Reyes can't be brought back.",
+                "This can't be brought back.",
+                "The file \u{201C}quote.pdf\u{201D} can't be brought back.",
+            ]
+        )
+        let photo = file(name: "IMG_4021.jpg", contact: "Dana Whitcomb")
+        XCTAssertEqual(TrashText.purgeLabel(photo, locale: en), "This photo can't be brought back.")
     }
 
     func testWhoDeletedItIsYouAColleagueOrNobodyKnown() throws {
         let rows = try decode().data
-        let now = ISO8601DateFormatter().date(from: "2026-11-10T00:00:00Z")!
-        let names = ["u-other": "Ari Bell"]
-        let mine = TrashText.metaLine(
-            rows[0], locale: MessageLocale.en, meUserId: "u-me", memberNames: names, now: now
-        )
-        XCTAssertTrue(mine.contains("by you"), mine)
-        let theirs = TrashText.metaLine(
-            rows[2], locale: MessageLocale.en, meUserId: "u-me", memberNames: names, now: now
-        )
-        XCTAssertTrue(theirs.contains("by Ari Bell"), theirs)
-        let unknown = TrashText.metaLine(
-            rows[1], locale: MessageLocale.en, meUserId: "u-me", memberNames: names, now: now
-        )
-        XCTAssertFalse(unknown.contains(" by "), unknown)
-        XCTAssertTrue(unknown.hasSuffix("30 days left"), unknown)
+        func line(_ row: TrashRow, names: [String: String] = ["u-other": "Ari Bell"]) -> String {
+            TrashText.deletedLine(
+                row, when: "3:42 PM", locale: MessageLocale.en, meUserId: "u-me", memberNames: names
+            )
+        }
+        XCTAssertEqual(line(rows[0]), "Deleted 3:42 PM by you")
+        XCTAssertEqual(line(rows[2]), "Deleted 3:42 PM by Ari Bell")
+        XCTAssertEqual(line(rows[2], names: [:]), "Deleted 3:42 PM by someone")
+        XCTAssertEqual(line(rows[1]), "Deleted 3:42 PM")
+    }
+
+    func testALabelIsANumberToCopyOnlyWhenItIsTheCustomersNumber() throws {
+        let rows = try decode().data
+        XCTAssertEqual(TrashText.number(in: "(415) 555-0188", of: rows[1]), "+14155550188")
+        XCTAssertNil(TrashText.number(in: "No text", of: rows[1]))
+        XCTAssertNil(TrashText.number(in: "Dana Whitcomb", of: rows[0]))
+        XCTAssertNil(TrashText.number(in: "Marta Reyes", of: rows[2]))
+    }
+
+    func testEachKindHasItsOwnSymbol() throws {
+        let rows = try TrashText.usable(decode().data)
+        XCTAssertEqual(Set(rows.map(TrashText.symbol)).count, rows.count)
     }
 }

@@ -1,47 +1,36 @@
 "use client";
 
+import { AlertTriangle, CalendarDays } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  CalendarSync,
-  CloudOff,
-  RefreshCw,
-} from "lucide-react";
 import { toast } from "sonner";
 
 import { CalendarAttentionPanel, calendarProviderName, offersCalendarAction } from "@/components/for-you/calendar-attention-panel";
-import { Badge } from "@/components/ui/badge";
+import { ActionNeededBadge } from "@/components/settings/warn-badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { GoogleMark } from "@/components/ui/google-mark";
+import { ItemRow } from "@/components/ui/item-row";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from '@/i18n/provider';
-import type { Translate } from '@/i18n/provider';
+import type { MessageKey, Translate } from '@/i18n/provider';
 import { useAuthorizeCalendarConnection, useCalendarConnections, useDisconnectCalendarConnection, useFinishCalendarConnection } from '@/lib/api/calendar';
-import type { CalendarConnection, CalendarConnectionOutcome, CalendarConnectionsView, CalendarHandover, CalendarProvider } from '@/lib/api/calendar';
-import { formatTimestamp } from "@/lib/format/time";
+import type { CalendarConnection, CalendarConnectionOutcome, CalendarHandover, CalendarOwnerDisclosure, CalendarProvider } from '@/lib/api/calendar';
 
 const PROVIDERS = ["google", "microsoft"] as const;
 
-/** Whether there is a Google or Microsoft calendar to connect, or one already connected. */
-export function hasCalendarConnections({ data }: { data?: CalendarConnectionsView }): boolean {
-  if (!data) return false;
-  return (
-    data.connections.length > 0 ||
-    data.disclosures.length > 0 ||
-    PROVIDERS.some((provider) => data.configured[provider])
-  );
-}
-
-function connectLabel(t: Translate, provider: CalendarProvider): string {
-  return provider === "google"
-    ? t("calendarFeed.connectGoogle")
-    : t("calendarFeed.connectMicrosoft");
-}
-
-function relative(iso: string, t: Translate): string {
-  return formatTimestamp(iso, { style: "long", t });
-}
+const PROBLEMS: Record<CalendarOwnerDisclosure["reason"], MessageKey> = {
+  reauth_required: "calendarFeed.connectionError",
+  sync_stale: "calendarFeed.connectionStale",
+  cleanup_failed: "calendarFeed.connectionCleanupFailed",
+};
 
 /** What the provider sent back, which the API left after the "#". */
 function handoverFrom(hash: string): CalendarHandover | null {
@@ -64,55 +53,210 @@ function announceOutcome(t: Translate, outcome: CalendarConnectionOutcome | "fai
   }
 }
 
-function ConnectionStatus({ connection }: { connection: CalendarConnection }) {
-  const t = useT();
-
-  if (connection.status === "active") return null;
-
-  if (connection.status === "reauth_required") {
-    return (
-      <Badge className="border-transparent bg-warning/10 text-amber-800 dark:text-warning">
-        <RefreshCw aria-hidden />
-        {t("calendarFeed.reauthRequired")}
-      </Badge>
-    );
-  }
-
-  if (connection.status === "disconnected") {
-    return (
-      <Badge variant="secondary">
-        <CloudOff aria-hidden />
-        {t("calendarFeed.disconnected")}
-      </Badge>
-    );
-  }
-
-  // A new server state must not leak an enum into the interface. Until this
-  // client learns the state, the only honest promise is that it needs review.
+function ProviderMark({ provider }: { provider: CalendarProvider }) {
+  if (provider === "google") return <GoogleMark className="size-5 shrink-0" />;
   return (
-    <Badge variant="destructive">
-      <AlertTriangle aria-hidden />
-      {t("calendarFeed.needsAttention")}
-    </Badge>
+    <CalendarDays className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
   );
 }
 
-/**
- * #245 — writable Google/Microsoft calendars. Shows nothing where neither can be
- * connected.
- *
- * The disclosure is intentionally visible at rest. Connecting revokes a live
- * credential and changes which copy can be dragged, so burying that fact in an
- * OAuth consent screen would tell somebody only after the consequential click.
- */
-export function CalendarConnectionsCard() {
+/** Goes to Google or Microsoft. They send the person back to this page. */
+function useConnect(provider: CalendarProvider) {
+  const t = useT();
+  const authorize = useAuthorizeCalendarConnection();
+  return {
+    isPending: authorize.isPending,
+    connect: () =>
+      authorize.mutate(
+        { provider },
+        {
+          onSuccess: ({ url }) => window.location.assign(url),
+          onError: () => toast.error(t("calendarFeed.authorizationFailed")),
+        },
+      ),
+  };
+}
+
+/** A calendar that can be connected. What connecting does is said beside the button that does it (D137). */
+function ConnectRow({ provider }: { provider: CalendarProvider }) {
+  const t = useT();
+  const { connect, isPending } = useConnect(provider);
+  const [isOpen, setIsOpen] = useState(false);
+  const name = calendarProviderName(t, provider);
+
+  return (
+    <>
+      <ItemRow
+        leading={<ProviderMark provider={provider} />}
+        title={name}
+        value={t("account.off")}
+        onOpen={() => setIsOpen(true)}
+      />
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{name}</DialogTitle>
+            <DialogDescription>{t("calendarFeed.twoWayDisclosure")}</DialogDescription>
+          </DialogHeader>
+          <Button className="justify-self-start" disabled={isPending} onClick={connect}>
+            {isPending
+              ? t("calendarFeed.connecting")
+              : t(
+                  provider === "google"
+                    ? "calendarFeed.connectGoogle"
+                    : "calendarFeed.connectMicrosoft",
+                )}
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/** The connected calendar. Pressing it opens what can be done with it. */
+function ConnectionRow({
+  connection,
+  reason,
+}: {
+  connection: CalendarConnection;
+  reason?: CalendarOwnerDisclosure["reason"];
+}) {
+  const t = useT();
+  const { connect, isPending } = useConnect(connection.provider);
+  const disconnect = useDisconnectCalendarConnection();
+  const [view, setView] = useState<"details" | "disconnect" | null>(null);
+  const { status, provider } = connection;
+  const name = calendarProviderName(t, provider);
+  const mark = <ProviderMark provider={provider} />;
+
+  if (status === "disconnected" && reason !== "cleanup_failed") {
+    return (
+      <div role="status">
+        <ItemRow leading={mark} title={name} detail={t("calendarFeed.connectionDisconnecting")} />
+      </div>
+    );
+  }
+
+  const problem = status === "reauth_required" ? "reauth_required" : reason;
+  // A state this client doesn't know yet still says that somebody should look.
+  const needsSomebody = problem !== undefined || status !== "active";
+  const isRetrying = !needsSomebody && connection.last_error_key !== null;
+  const canReconnect =
+    status === "reauth_required" && offersCalendarAction(connection.allowed_actions, "reconnect");
+  const canDisconnect =
+    status !== "disconnected" && offersCalendarAction(connection.allowed_actions, "disconnect");
+
+  // One dialog at a time: opening the next one closes this one.
+  const dialog = (which: "details" | "disconnect") => ({
+    open: view === which,
+    onOpenChange: (open: boolean) => setView(open ? which : null),
+  });
+
+  return (
+    <>
+      <ItemRow
+        leading={mark}
+        title={name}
+        state={needsSomebody && <ActionNeededBadge />}
+        detail={
+          <>
+            <span className="block break-words">{connection.account_label}</span>
+            {isRetrying && (
+              <span className="block">{t("calendarFeed.connectionRetrying")}</span>
+            )}
+          </>
+        }
+        onOpen={() => setView("details")}
+      />
+      <Dialog {...dialog("details")}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{name}</DialogTitle>
+            <DialogDescription className="break-words">{connection.account_label}</DialogDescription>
+          </DialogHeader>
+          {problem && <Problem reason={problem} />}
+          {canReconnect && (
+            <Button className="justify-self-start" disabled={isPending} onClick={connect}>
+              {t(isPending ? "calendarFeed.connecting" : "calendarFeed.reauthorize")}
+            </Button>
+          )}
+          {canDisconnect && (
+            <div className="border-t border-border-subtle">
+              <ItemRow title={t("calendarFeed.disconnect")} onOpen={() => setView("disconnect")} />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+      <ConfirmDialog
+        {...dialog("disconnect")}
+        title={t("calendarFeed.disconnectTitle")}
+        confirmLabel={t("calendarFeed.disconnect")}
+        pending={disconnect.isPending}
+        onConfirm={() =>
+          disconnect.mutate(connection.id, {
+            onSuccess: () => {
+              setView(null);
+              toast.success(t("calendarFeed.disconnectedToast"));
+            },
+            onError: () => toast.error(t("calendarFeed.disconnectFailed")),
+          })
+        }
+      />
+    </>
+  );
+}
+
+function Problem({ reason }: { reason: CalendarOwnerDisclosure["reason"] }) {
+  const t = useT();
+  return (
+    <p className="flex items-start gap-2.5 text-sm">
+      <AlertTriangle
+        className="mt-0.5 size-4 shrink-0 text-warning"
+        strokeWidth={1.75}
+        aria-hidden
+      />
+      {t(PROBLEMS[reason])}
+    </p>
+  );
+}
+
+/** A calendar that is gone, and may have been a teammate's, with something left to look at. */
+function LeftoverRow({ disclosure }: { disclosure: CalendarOwnerDisclosure }) {
+  const t = useT();
+  const [isOpen, setIsOpen] = useState(false);
+  const name = calendarProviderName(t, disclosure.provider);
+  return (
+    <>
+      <ItemRow
+        leading={<ProviderMark provider={disclosure.provider} />}
+        title={name}
+        state={<ActionNeededBadge />}
+        detail={t("calendarFeed.disconnected")}
+        onOpen={() => setIsOpen(true)}
+      />
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>{name}</DialogTitle>
+          </DialogHeader>
+          <Problem reason={disclosure.reason} />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/** #245 — writable Google/Microsoft calendars. A person has one at a time. */
+export function CalendarConnectionsCard({
+  children,
+}: {
+  /** The other way to see tasks in a calendar. It steps aside while one is being connected. */
+  children?: React.ReactNode;
+}) {
   const t = useT();
   const view = useCalendarConnections();
-  const authorize = useAuthorizeCalendarConnection();
-  const disconnect = useDisconnectCalendarConnection();
   const finish = useFinishCalendarConnection();
   const { mutate: finishConnection } = finish;
-  const [disconnecting, setDisconnecting] = useState<CalendarConnection | null>(null);
   const handledOauthOutcome = useRef<string | null>(null);
 
   useEffect(() => {
@@ -148,223 +292,68 @@ export function CalendarConnectionsCard() {
     }
   }, [t, finishConnection]);
 
-  const connections = view.data?.connections ?? [];
-  const disclosures = view.data?.disclosures ?? [];
-  const cleanupInProgress = connections.some(
-    (connection) => connection.status === "disconnected",
-  );
-  const connectedProviders = new Set(
-    connections.map((connection) => connection.provider),
-  );
-
-  function startAuthorization(provider: CalendarProvider) {
-    authorize.mutate(
-      { provider },
-      {
-        onSuccess: ({ url }) => window.location.assign(url),
-        onError: () => toast.error(t("calendarFeed.authorizationFailed")),
-      },
+  if (finish.isPending) {
+    return (
+      <div role="status">
+        <ItemRow
+          leading={<ProviderMark provider={finish.variables.provider} />}
+          title={calendarProviderName(t, finish.variables.provider)}
+          detail={t("calendarFeed.finishing")}
+        />
+      </div>
     );
   }
-
-  function disconnectConnection(id: string) {
-    disconnect.mutate(id, {
-      onSuccess: () => {
-        setDisconnecting(null);
-        toast.success(t("calendarFeed.disconnectedToast"));
-      },
-      onError: () => toast.error(t("calendarFeed.disconnectFailed")),
-    });
-  }
-
   if (view.isLoading) {
     return (
       <div role="status">
         <span className="sr-only">{t("calendarFeed.connectionsLoading")}</span>
-        <Skeleton className="h-9 w-48" aria-hidden />
+        <Skeleton className="h-11 w-full" aria-hidden />
       </div>
     );
   }
   if (view.isError) {
     return (
-      <LoadError
-        variant="inline"
-        message={t("calendarFeed.connectionsLoadFailed")}
-        onRetry={() => void view.refetch()}
-      />
+      <div className="space-y-4">
+        <LoadError
+          variant="inline"
+          message={t("calendarFeed.connectionsLoadFailed")}
+          onRetry={() => void view.refetch()}
+        />
+        {children}
+      </div>
     );
   }
-  if (!hasCalendarConnections(view)) return null;
+
+  const connections = view.data?.connections ?? [];
+  const disclosures = view.data?.disclosures ?? [];
+  const leftovers = disclosures.filter(
+    (disclosure) => !connections.some(({ id }) => id === disclosure.connection_id),
+  );
+  // Another one is refused until the connected one is disconnected.
+  const offered =
+    connections.length > 0
+      ? []
+      : PROVIDERS.filter((provider) => view.data?.configured[provider]);
 
   return (
     <div className="space-y-4">
-      <p
-        id="calendar-connection-disclosure"
-        className="text-sm leading-relaxed text-muted-foreground"
-      >
-        {t("calendarFeed.twoWayDisclosure")}
-      </p>
-      {finish.isPending && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("calendarFeed.finishing")}
-        </p>
-      )}
-      {disclosures.length > 0 && (
-        <ul className="space-y-2">
-          {disclosures.map((disclosure) => (
-            <li
-              key={`${disclosure.connection_id}:${disclosure.reason}`}
-              role="status"
-              className="flex items-start gap-2 rounded-md bg-warning/10 px-3 py-2 text-sm text-amber-800 dark:text-warning"
-            >
-              <AlertTriangle
-                className="mt-0.5 size-4 shrink-0"
-                aria-hidden
-              />
-              {disclosure.reason === "cleanup_failed"
-                ? t("calendarFeed.connectionCleanupFailed")
-                : (disclosure.reason === "sync_stale"
-                  ? t("calendarFeed.connectionStale")
-                  : t("calendarFeed.connectionError"))}
-            </li>
-          ))}
-        </ul>
-      )}
-      {connections.length > 0 && (
-        <ul className="divide-y divide-border-subtle">
-          {connections.map((connection) => {
-            const reconnect = connection.status === "reauth_required";
-            const cleaningUp = connection.status === "disconnected";
-            const retrying =
-              connection.status === "active" &&
-              connection.last_error_key !== null;
-            return (
-              <li key={connection.id} className="space-y-4 py-4 first:pt-0 last:pb-0">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0 space-y-1">
-                    <h3 className="font-medium">
-                      {calendarProviderName(t, connection.provider)}
-                    </h3>
-                    <p className="truncate text-sm text-muted-foreground">
-                      {connection.account_label}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {t("calendarFeed.calendarNamed", {
-                        calendar: connection.calendar_label,
-                      })}
-                    </p>
-                  </div>
-                  <ConnectionStatus connection={connection} />
-                </div>
-
-                <p className="text-sm text-muted-foreground">
-                  {connection.last_sync_at
-                    ? t("calendarFeed.lastSynced", { when: relative(connection.last_sync_at, t) })
-                    : t("calendarFeed.neverSynced")}
-                </p>
-
-                {(retrying || reconnect || cleaningUp) && (
-                  <p
-                    role="status"
-                    className="flex items-start gap-2 rounded-md bg-warning/10 px-3 py-2 text-sm text-amber-800 dark:text-warning"
-                  >
-                    <AlertTriangle
-                      className="mt-0.5 size-4 shrink-0"
-                      aria-hidden
-                    />
-                    {cleaningUp
-                      ? t("calendarFeed.connectionDisconnecting")
-                      : (retrying
-                        ? t("calendarFeed.connectionRetrying")
-                        : t("calendarFeed.connectionError"))}
-                  </p>
-                )}
-
-                {connection.conflict_count > 0 && (
-                  <a
-                    href="#calendar-attention"
-                    className="block text-sm font-medium text-amber-800 underline-offset-4 hover:underline dark:text-warning"
-                  >
-                    {connection.conflict_count === 1
-                      ? t("calendarFeed.conflictsOne")
-                      : t("calendarFeed.conflictsMany", {
-                          count: connection.conflict_count,
-                        })}
-                  </a>
-                )}
-
-                <div className="flex flex-wrap gap-2">
-                  {reconnect && offersCalendarAction(connection.allowed_actions, "reconnect") && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={authorize.isPending || finish.isPending}
-                      aria-describedby="calendar-connection-disclosure"
-                      onClick={() => startAuthorization(connection.provider)}
-                    >
-                      <RefreshCw aria-hidden />
-                      {authorize.isPending &&
-                      authorize.variables?.provider === connection.provider
-                        ? t("calendarFeed.connecting")
-                        : t("calendarFeed.reauthorize")}
-                    </Button>
-                  )}
-
-                  {!cleaningUp &&
-                    offersCalendarAction(connection.allowed_actions, "disconnect") && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => setDisconnecting(connection)}
-                      >
-                        {t("calendarFeed.disconnect")}
-                      </Button>
-                    )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      {!cleanupInProgress && (
-        <div className="flex flex-wrap gap-2">
-          {PROVIDERS.filter(
-            (provider) =>
-              view.data?.configured[provider] && !connectedProviders.has(provider),
-          ).map((provider) => (
-            <Button
-              key={provider}
-              variant="outline"
-              size="sm"
-              disabled={authorize.isPending || finish.isPending}
-              aria-describedby="calendar-connection-disclosure"
-              onClick={() => startAuthorization(provider)}
-            >
-              <CalendarSync aria-hidden />
-              {authorize.isPending && authorize.variables?.provider === provider
-                ? t("calendarFeed.connecting")
-                : connectLabel(t, provider)}
-            </Button>
-          ))}
-        </div>
-      )}
-
-      <CalendarAttentionPanel />
-
-      <ConfirmDialog
-        open={disconnecting !== null}
-        onOpenChange={(open) => {
-          if (!open) setDisconnecting(null);
-        }}
-        title={t("calendarFeed.disconnectTitle")}
-        confirmLabel={t("calendarFeed.disconnect")}
-        pending={disconnect.isPending}
-        onConfirm={() => {
-          if (disconnecting) disconnectConnection(disconnecting.id);
-        }}
-      />
+      <div className="divide-y divide-border-subtle">
+        {leftovers.map((disclosure) => (
+          <LeftoverRow key={disclosure.connection_id} disclosure={disclosure} />
+        ))}
+        {connections.map((connection) => (
+          <ConnectionRow
+            key={connection.id}
+            connection={connection}
+            reason={disclosures.find(({ connection_id }) => connection_id === connection.id)?.reason}
+          />
+        ))}
+        {offered.map((provider) => (
+          <ConnectRow key={provider} provider={provider} />
+        ))}
+        {children}
+      </div>
+      {connections.length > 0 && <CalendarAttentionPanel />}
     </div>
   );
 }

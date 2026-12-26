@@ -38,9 +38,12 @@ struct CallingSectionView: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 20)
             .padding(.vertical, 6)
-            .task(id: scope.companyId) {
+            // Choosing another greeting changes which ones are in use.
+            .task(id: [scope.companyId, company.voicemail_greeting_id, company.after_hours_greeting_id]) {
                 // Both cards still work without the list: they offer to record.
-                recordings = (try? await scope.repo.voicemailGreetings(scope.companyId)) ?? []
+                if let loaded = try? await scope.repo.voicemailGreetings(scope.companyId) {
+                    recordings = loaded
+                }
             }
         if onlyHostedNumbers(company) {
             Text(AppStrings.translate(appLocale, "settings.callingHostedOnly"))

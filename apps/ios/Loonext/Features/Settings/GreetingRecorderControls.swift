@@ -71,7 +71,7 @@ struct GreetingRecorderControls: View {
     @State private var micFailed = false
     @State private var phoneCall: PhoneCall?
     @State private var callError: String?
-    @State private var deleting: VoicemailGreeting?
+    @State private var isDeletingOne = false
 
     @Environment(\.appLocale) private var appLocale
 
@@ -88,6 +88,8 @@ struct GreetingRecorderControls: View {
     /// One recording needs no name; a second one has to be told apart from it.
     private var hasEarlier: Bool { !recordings.isEmpty }
 
+    private var isFull: Bool { recordings.count >= maxGreetings }
+
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
     }
@@ -102,14 +104,17 @@ struct GreetingRecorderControls: View {
                 }
             } else if let current = take {
                 takeControls(current)
-            } else if recordings.count >= maxGreetings {
-                fullControls
+            } else if isFull {
+                Text(t("settingsMore.greetingsFull", ["count": String(recordings.count)]))
+                    .font(.golos(15))
+                Button(t("settingsMore.greetingDeleteOne")) { isDeletingOne = true }
+                    .buttonStyle(.secondary)
             } else {
                 Button(t(hasEarlier ? "settingsMore.recordAnother" : use.recordKey)) { record() }
                     .buttonStyle(.secondary)
             }
             InlineError(error)
-            if recording || micFailed {
+            if (recording || micFailed) && !isFull {
                 LinkButton(t("settingsMore.recordOnPhone")) { recordByPhone() }
             }
         }
@@ -123,38 +128,14 @@ struct GreetingRecorderControls: View {
         ) {
             phoneCallSheet
         }
-        .confirmDialog(
-            t("settingsMore.deleteGreetingTitle", ["name": deleting?.name ?? ""]),
-            isPresented: Binding(
-                get: { deleting != nil },
-                set: { if !$0 { deleting = nil } }
-            ),
-            message: t("settingsMore.deleteGreetingBody"),
-            confirmLabel: t("common.delete"),
-            cancelLabel: t("settingsMore.keepIt")
-        ) {
-            if let deleting { delete(deleting) }
-            deleting = nil
+        .sheet(isPresented: $isDeletingOne) {
+            DeleteGreetingSheet(
+                scope: scope,
+                recordings: recordings,
+                onDeleted: onRecorded,
+                onDismiss: { isDeletingOne = false }
+            )
         }
-    }
-
-    /// Nothing can be recorded until one goes. Any of them can, without being put to
-    /// use first.
-    @ViewBuilder
-    private var fullControls: some View {
-        Text(t("apiRefusals.greetingLimit", ["count": String(recordings.count)]))
-            .font(.golos(15))
-        SelectField(
-            options: [SelectOption<String?>(nil, title: t("settingsMore.greetingPickToDelete"))]
-                + recordings.map {
-                    let length = formatGreetingDuration($0.duration_ms)
-                    return SelectOption<String?>($0.id, title: "\($0.name) (\(length))")
-                },
-            selected: nil,
-            label: t("settingsMore.greetingPickToDelete"),
-            enabled: !pending,
-            onSelect: { id in deleting = recordings.first { $0.id == id } }
-        )
     }
 
     @ViewBuilder
@@ -313,22 +294,6 @@ struct GreetingRecorderControls: View {
         }
     }
 
-    private func delete(_ recording: VoicemailGreeting) {
-        let deleted = t("settingsMore.greetingDeleted")
-        Task { @MainActor in
-            pending = true
-            error = nil
-            defer { pending = false }
-            do {
-                try await scope.repo.deleteGreeting(scope.companyId, id: recording.id)
-                try await onRecorded()
-                scope.showMessage(deleted)
-            } catch {
-                self.error = error.userMessage
-            }
-        }
-    }
-
     private func callMe() {
         guard let call = phoneCall else { return }
         let wantedName = call.name.trimmingCharacters(in: .whitespaces)
@@ -363,6 +328,81 @@ struct GreetingRecorderControls: View {
                 phoneCall = nil
                 scope.showMessage(saved)
                 return
+            }
+        }
+    }
+}
+
+/// The greetings, any of which can go without being put to use first, and then the
+/// question about the picked one. Keeping it goes back to the list.
+private struct DeleteGreetingSheet: View {
+    let scope: SettingsScope
+    let recordings: [VoicemailGreeting]
+    let onDeleted: @MainActor () async throws -> Void
+    let onDismiss: @MainActor () -> Void
+
+    @State private var deleting: VoicemailGreeting?
+    @State private var pending = false
+    @State private var error: String?
+
+    @Environment(\.appLocale) private var appLocale
+
+    /// The ones that can go without a caller noticing come first.
+    private var rows: [VoicemailGreeting] {
+        recordings.filter { $0.in_use != true } + recordings.filter { $0.in_use == true }
+    }
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    var body: some View {
+        if let deleting {
+            ConfirmSheet(
+                title: t("settingsMore.deleteGreetingTitle", ["name": deleting.name]),
+                message: deleting.in_use == false ? nil : t("settingsMore.deleteGreetingBody"),
+                confirmLabel: t("common.delete"),
+                destructive: true,
+                pending: pending,
+                error: error,
+                dismissLabel: t("settingsMore.keepIt"),
+                onConfirm: { delete(deleting) },
+                onDismiss: {
+                    self.deleting = nil
+                    error = nil
+                }
+            )
+        } else {
+            SettingSheet(title: t("settingsMore.greetingDeleteOne")) {
+                ForEach(rows) { recording in
+                    if recording.id != rows.first?.id { RowDivider() }
+                    ItemRow(
+                        title: recording.name,
+                        value: formatGreetingDuration(recording.duration_ms),
+                        onOpen: { deleting = recording }
+                    ) {
+                        if recording.in_use == true {
+                            StatusPill(label: t("settingsMore.greetingInUse"), tone: .neutral)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func delete(_ recording: VoicemailGreeting) {
+        let deleted = t("settingsMore.greetingDeleted")
+        Task { @MainActor in
+            pending = true
+            error = nil
+            defer { pending = false }
+            do {
+                try await scope.repo.deleteGreeting(scope.companyId, id: recording.id)
+                try await onDeleted()
+                scope.showMessage(deleted)
+                onDismiss()
+            } catch {
+                self.error = error.userMessage
             }
         }
     }

@@ -39,6 +39,8 @@ data class VoicemailGreeting(
     val mime_type: String = "",
     val byte_size: Int = 0,
     val created_at: String = "",
+    /** Whether callers hear it now. Null from an API that doesn't say. */
+    val in_use: Boolean? = null,
 )
 
 /** AAC in an MPEG-4 container: what [GreetingRecorder] writes. */

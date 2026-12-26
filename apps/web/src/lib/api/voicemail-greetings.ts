@@ -16,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCompanyId } from "@/lib/company/provider";
 
 import { apiFetch } from "./client";
-import { keys as apiKeys } from "./keys";
+import { keys } from "./keys";
 
 /** Which calls a new recording answers as soon as it is saved. */
 export type GreetingUse = "voicemail" | "after_hours";
@@ -28,11 +28,9 @@ export interface VoicemailGreeting {
   mime_type: string;
   byte_size: number;
   created_at: string;
+  /** Whether callers hear it today. An older server doesn't say. */
+  in_use?: boolean;
 }
-
-const keys = {
-  all: (companyId: string) => ["voicemail-greetings", companyId] as const,
-};
 
 /**
  * GET /v1/voicemail-greetings — what this workspace has recorded.
@@ -47,7 +45,7 @@ export function useVoicemailGreetings(
 ) {
   const companyId = useCompanyId();
   return useQuery({
-    queryKey: keys.all(companyId),
+    queryKey: keys.voicemailGreetings(companyId),
     queryFn: () =>
       apiFetch<{ data: VoicemailGreeting[] }>("/v1/voicemail-greetings", {
         companyId,
@@ -87,8 +85,8 @@ export function useRecordGreeting() {
       });
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: keys.all(companyId) });
-      void queryClient.invalidateQueries({ queryKey: apiKeys.company(companyId) });
+      void queryClient.invalidateQueries({ queryKey: keys.voicemailGreetings(companyId) });
+      void queryClient.invalidateQueries({ queryKey: keys.company(companyId) });
     },
   });
 }
@@ -131,11 +129,11 @@ export function useDeleteGreeting() {
         companyId,
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: keys.all(companyId) });
+      void queryClient.invalidateQueries({ queryKey: keys.voicemailGreetings(companyId) });
       // A number and the company carry their selection, and deleting the
       // recording cleared it server-side (the FK's `on delete set null`).
       // Anything showing that selection is now wrong.
-      void queryClient.invalidateQueries({ queryKey: apiKeys.company(companyId) });
+      void queryClient.invalidateQueries({ queryKey: keys.company(companyId) });
       void queryClient.invalidateQueries({ queryKey: ["number-identity"] });
     },
   });

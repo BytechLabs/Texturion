@@ -199,11 +199,15 @@ export function useUpdateCompany() {
         companyId,
         body: patch,
       }),
-    onSuccess: (updated) => {
+    onSuccess: (updated, patch) => {
       queryClient.setQueryData<CompanyView>(
         keys.company(companyId),
         (company) => (company ? { ...company, ...updated } : company),
       );
+      if ("voicemail_greeting_id" in patch || "after_hours_greeting_id" in patch) {
+        // Each greeting says whether callers hear it.
+        void queryClient.invalidateQueries({ queryKey: keys.voicemailGreetings(companyId) });
+      }
       void queryClient.invalidateQueries({ queryKey: keys.settingChoices(companyId) });
       if (updated.name !== undefined) {
         // The sidebar company block reads /v1/me.

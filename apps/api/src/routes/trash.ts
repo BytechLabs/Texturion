@@ -24,6 +24,7 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { z } from "zod";
 
+import { assertEgressWithinAllowance, assertMintRateWithinLimit } from "../attachments/egress";
 import { recordAuditFromRequest } from "../audit/log";
 import { requireCapability, roleRefused } from "../auth/company";
 import { resolveNumberAccess } from "../auth/number-access";
@@ -34,6 +35,8 @@ import { ApiError, errorResponse } from "../http/errors";
 import { buildPage } from "../http/pagination";
 import { purgeTrashItem, TRASH_KINDS } from "../trash/purge";
 import { enqueueWebhookEvent } from "../webhooks/outbound";
+import { signObjects } from "./attachments";
+import { ATTACHMENT_SIGNED_URL_TTL_SECONDS, ATTACHMENTS_BUCKET } from "./core/attachments";
 import {
   parseCursor,
   parseJsonBody,
@@ -61,6 +64,7 @@ type Ctx = Context<AppEnv>;
 interface LinkedTrashTask {
   id: string;
   number: number;
+  title: string;
   trashed: boolean;
 }
 
@@ -100,6 +104,10 @@ async function mayMoveMessage(c: Ctx, id: string, deleted: boolean): Promise<boo
     "own note lookup",
   );
   return own.length > 0;
+}
+
+function notInTrash(c: Ctx) {
+  return errorResponse(c, "not_found", "That item is not in the Trash.");
 }
 
 /** DELETE /v1/messages/:id — one message or internal note into the Trash. */
@@ -302,6 +310,54 @@ trashRoutes.get("/trash", requireCapability("records.delete"), async (c) => {
   return c.json(buildPage(rows.map(nestTrashDetails), limit, "deleted_at"));
 });
 
+/**
+ * GET /v1/trash/file/:id/url: a short-lived link to a deleted photo, so that somebody
+ * can see it before they restore it. `api_trashed_photo` answers only for the rows the
+ * list above shows this person, and never for a photo that was reported. The limits on
+ * how much is downloaded are the ones every other file link has.
+ */
+trashRoutes.get("/trash/file/:id/url", requireCapability("records.delete"), async (c) => {
+  const id = pathUuid(c, "id");
+  const who = await whoIs(c);
+  await assertMintRateWithinLimit(getEnv(c.env), who.companyId, who.userId);
+
+  const [photo] = unwrap<
+    {
+      storage_path: string;
+      size_bytes: number | null;
+      preview_path: string | null;
+      preview_bytes: number | null;
+      content_type: string;
+    }[]
+  >(
+    await who.db.rpc("api_trashed_photo", {
+      p_company_id: who.companyId,
+      p_id: id,
+      p_hidden_number_ids: who.hidden,
+    }),
+    "trashed photo",
+  );
+  if (!photo) return notInTrash(c);
+
+  const served = photo.preview_path
+    ? { path: photo.preview_path, sizeBytes: photo.preview_bytes }
+    : { path: photo.storage_path, sizeBytes: photo.size_bytes };
+  const object = {
+    ...served,
+    bucket: ATTACHMENTS_BUCKET,
+    ttlSeconds: ATTACHMENT_SIGNED_URL_TTL_SECONDS,
+    contentType: photo.content_type,
+  };
+  await assertEgressWithinAllowance(who.db, who.companyId, [object], object.ttlSeconds);
+  const [signed] = await signObjects(who.db, [object]);
+  if ("error" in signed) throw new Error(`trashed photo link failed: ${signed.error}`);
+  return c.json({
+    url: signed.url,
+    expires_at: signed.expiresAt,
+    ttl_seconds: object.ttlSeconds,
+  });
+});
+
 const TRASH_ROW_FIELDS = new Set(["kind", "id", "deleted_at", "deleted_by_user_id", "purge_after"]);
 
 /**
@@ -350,7 +406,7 @@ trashRoutes.post(
       );
     }
     if (result.outcome !== "restored") {
-      return errorResponse(c, "not_found", "That item is not in the Trash.");
+      return notInTrash(c);
     }
     await recordAuditFromRequest(who.db, c, {
       companyId: who.companyId,
@@ -389,7 +445,7 @@ trashRoutes.delete(
       );
     }
     if (result.outcome !== "purged") {
-      return errorResponse(c, "not_found", "That item is not in the Trash.");
+      return notInTrash(c);
     }
     return c.body(null, 204);
   },

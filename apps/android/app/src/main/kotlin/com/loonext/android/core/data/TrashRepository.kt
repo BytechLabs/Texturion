@@ -1,5 +1,6 @@
 package com.loonext.android.core.data
 
+import com.loonext.android.core.model.AttachmentUrl
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.RestoredRecord
 import com.loonext.android.core.model.TrashItem
@@ -23,6 +24,10 @@ class TrashRepository(private val api: ApiClient) {
             query = mapOf("cursor" to cursor, "limit" to limit.toString(), "include" to "files"),
             companyId = companyId,
         )
+
+    /** A signed address for a deleted photo, good for a few minutes. */
+    suspend fun photoUrl(companyId: String, id: String): AttachmentUrl =
+        api.get("/v1/trash/file/${pathSegment(id)}/url", companyId = companyId)
 
     suspend fun restore(companyId: String, item: TrashItem): RestoredRecord =
         deletion.restore(companyId, item.kind, item.id)

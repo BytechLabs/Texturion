@@ -37,7 +37,8 @@ import com.loonext.android.core.i18n.t
 @Composable
 fun ConfirmDialog(
     title: String,
-    body: String,
+    /** Null when the title already says all of it. */
+    body: String?,
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -65,11 +66,13 @@ fun ConfirmDialog(
             // watches extraContent text fields (release-confirm, start-order)
             // in case that ever stops being true.
             Column(Modifier.assertAboveIme("dialog").verticalScroll(rememberScrollState())) {
-                Text(
-                    body,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = if (bodySpoken == null) Modifier else Modifier.semantics { contentDescription = bodySpoken },
-                )
+                if (body != null) {
+                    Text(
+                        body,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = if (bodySpoken == null) Modifier else Modifier.semantics { contentDescription = bodySpoken },
+                    )
+                }
                 extraContent?.invoke(this)
                 InlineError(error, Modifier.announcesChanges())
             }

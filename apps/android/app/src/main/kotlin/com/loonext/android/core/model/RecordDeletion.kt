@@ -25,7 +25,13 @@ data class DeletedRecord(
 data class DeletedConversations(val deleted: List<String> = emptyList())
 
 @Serializable
-data class TrashLinkedTask(val id: String, val number: Long, val trashed: Boolean = false)
+data class TrashLinkedTask(
+    val id: String,
+    val number: Long,
+    val trashed: Boolean = false,
+    /** Null from an API that only sends the number. */
+    val title: String? = null,
+)
 
 @Serializable
 data class TrashSourceTasks(val linked_tasks: List<TrashLinkedTask> = emptyList())
@@ -84,6 +90,7 @@ data class TrashFileDetail(
     val contact_name: String? = null,
     val contact_phone: String? = null,
     val file_name: String? = null,
+    val content_type: String? = null,
 )
 
 @Serializable

@@ -361,7 +361,7 @@ describe("/settings/usage details content", () => {
     // Every kind is named, including the two that were invisible before.
     expect(html).toContain("Attachments received");
     expect(html).toContain("Attachments sent");
-    expect(html).toContain("Files on notes");
+    expect(html).toContain("Files your crew added");
     expect(html).toContain("Voicemail recordings");
     // The old wording claimed every attachment was a picture.
     expect(html).not.toContain("picture messages");

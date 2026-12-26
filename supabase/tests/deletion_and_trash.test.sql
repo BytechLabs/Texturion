@@ -1086,6 +1086,8 @@ begin
 
   if (public.api_trash_source_tasks_preview(v_company, 'message', v_message, null)->0->>'id')::uuid
        is distinct from v_message_task
+     or public.api_trash_source_tasks_preview(v_company, 'message', v_message, null)->0->>'title'
+       is distinct from 'Boiler check'
      or public.api_trash_source_tasks_preview(v_company, 'message', v_message, array[v_line]) is distinct from '[]'::jsonb
      or public.api_trash_source_tasks_preview(v_other_company, 'call', v_call, null) is distinct from '[]'::jsonb then
     raise exception 'The linked-job preview must apply workspace and number access';
@@ -1103,7 +1105,8 @@ begin
      or not exists (select 1 from public.tasks where id = v_message_task and deleted_at = trashed_with_source_at)
      or not exists (select 1 from public.scheduled_messages where id = v_reminder and status = 'canceled')
      or not exists (select 1 from public.api_list_trash(v_company, 100, null, null) row
-       where row->>'id' = v_message::text and (row->'linked_tasks'->0->>'id')::uuid = v_message_task) then
+       where row->>'id' = v_message::text and (row->'linked_tasks'->0->>'id')::uuid = v_message_task
+         and row->'linked_tasks'->0->>'title' = 'Boiler check') then
     raise exception 'Deleting the job and message must trash both and disclose the link: %', v_result;
   end if;
   perform public.api_restore_trash(v_company, v_actor, 'message', v_message);

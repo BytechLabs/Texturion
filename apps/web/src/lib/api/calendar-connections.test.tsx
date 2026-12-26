@@ -97,6 +97,28 @@ describe("#245 calendar connection client contract", () => {
     for (const key of changed) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
   });
 
+  it("is still connecting until the list says what is connected", async () => {
+    let listed: (view: unknown) => void = () => undefined;
+    apiFetch.mockResolvedValueOnce({ connections: [] });
+    const { Wrapper } = harness();
+    const { result } = renderHook(
+      () => ({ list: useCalendarConnections(), finish: useFinishCalendarConnection() }),
+      { wrapper: Wrapper },
+    );
+    await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
+
+    apiFetch
+      .mockResolvedValueOnce({ outcome: "connected" })
+      .mockReturnValueOnce(new Promise((resolve) => { listed = resolve; }));
+    act(() => result.current.finish.mutate({ provider: "google", state: "s", code: "c" }));
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(3));
+    expect(result.current.finish.isPending).toBe(true);
+
+    act(() => listed({ connections: [{ id: "calendar-1" }] }));
+    await waitFor(() => expect(result.current.finish.isPending).toBe(false));
+    expect(result.current.list.data?.connections).toHaveLength(1);
+  });
+
   it("disconnects one connection and invalidates the list", async () => {
     apiFetch.mockResolvedValueOnce(null);
     const { client, Wrapper } = harness();

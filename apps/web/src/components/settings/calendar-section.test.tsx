@@ -113,8 +113,11 @@ describe("#744 the one Calendar section", () => {
   it("keeps the link as a second choice where a calendar can be connected", () => {
     mocks.canConnect = true;
     renderSection();
-    expect(screen.getByRole("button", { name: "Connect Google Calendar" })).toBeInstanceOf(Element);
-    expect(screen.queryByRole("button", { name: "Set up my calendar" })).toBeNull();
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Google CalendarOff",
+      "Microsoft 365Off",
+      "Calendar linkOff",
+    ]);
     press("Calendar link Off");
     expect(screen.getByRole("button", { name: "Set up my calendar" })).toBeInstanceOf(Element);
   });

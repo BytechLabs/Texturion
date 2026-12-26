@@ -37,7 +37,7 @@ export interface StorageSlice {
  *                              message proved the old wording wrong)
  *   - attachments sent         (media we sent out, previously folded in with
  *                              received so neither could be seen)
- *   - files on notes           (generic attachments a crew uploads)
+ *   - files your crew added    (on notes, comments and tasks)
  *   - voicemail recordings     (we download every voicemail into our bucket and
  *                              delete the Telnyx copy, so it is ours to hold —
  *                              and it was missing from this page entirely)
@@ -124,8 +124,9 @@ export function StorageBreakdown({ storage }: { storage: UsageStorage }) {
         </span>
       </div>
 
-      {/* One full-width bar split by proportion. No track showing "remaining",
-          because there is no limit to remain under. */}
+      {/* One full-width bar split by proportion. No track showing "remaining": the
+          plan's ceiling counts only the crew's own files, the ones in the Trash too,
+          and this payload has neither that sum nor the ceiling. */}
       <div
         className="mt-2 flex h-2 w-full overflow-hidden rounded-full"
         role="img"

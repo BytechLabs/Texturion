@@ -117,7 +117,7 @@ const ALLOWED = new Map<string, string>([
       "chrome, not by our CSS",
   ],
   [
-    "components/auth/oauth-buttons.tsx",
+    "components/ui/google-mark.tsx",
     "Google's four brand colours in their logo. Their brand guidelines require " +
       "these exact values, and theming them would make the button unrecognisable " +
       "as the thing it is",

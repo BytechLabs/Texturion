@@ -193,23 +193,20 @@ struct MfaGateView: View {
     }
 
     private var codeField: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            FieldLabel(
-                AppStrings.translate(
-                    appLocale,
-                    step == .recovery
-                        ? "shell.mfaRecoveryCodeLabel"
-                        : "shell.mfaSixDigitLabel"
-                )
-            )
-            .padding(.horizontal, 4)
+        let label = AppStrings.translate(
+            appLocale,
+            step == .recovery ? "shell.mfaRecoveryCodeLabel" : "shell.mfaSixDigitLabel"
+        )
+        return VStack(alignment: .leading, spacing: 6) {
+            FieldLabel(label)
+                .padding(.horizontal, 4)
             Group {
                 if step == .recovery {
-                    TextField("ABCDE-FGHJK", text: $code)
+                    TextField(label, text: $code, prompt: Text(verbatim: ""))
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
                 } else {
-                    TextField("123456", text: $code)
+                    TextField(label, text: $code, prompt: Text(verbatim: ""))
                         // The OS offers the code straight from the SMS/keychain
                         // prompt with this, so the common path is one tap.
                         .textContentType(.oneTimeCode)

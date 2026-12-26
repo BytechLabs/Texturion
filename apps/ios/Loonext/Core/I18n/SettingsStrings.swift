@@ -1587,7 +1587,7 @@ private let settingsCoreEn: [String: String] = [
             + "your included usage. At the cap, sending and calling pause until "
             + "you raise it. Nothing bills past it.",
     "settingsMore.storage": "Storage",
-    "settingsMore.storageNotes": "Files on notes",
+    "settingsMore.storageNotes": "Files your crew added",
     "settingsMore.storageOther": "Other files",
     "settingsMore.storageReceived": "Attachments received",
     "settingsMore.storageSent": "Attachments sent",
@@ -2085,7 +2085,7 @@ private let settingsCoreFr: [String: String] = [
             + "plafond, les envois et les appels s'arrêtent tant que vous ne "
             + "l'augmentez pas. Rien n'est facturé au-delà.",
     "settingsMore.storage": "Stockage",
-    "settingsMore.storageNotes": "Fichiers dans les notes",
+    "settingsMore.storageNotes": "Fichiers ajoutés par votre équipe",
     "settingsMore.storageOther": "Autres fichiers",
     "settingsMore.storageReceived": "Pièces jointes reçues",
     "settingsMore.storageSent": "Pièces jointes envoyées",

@@ -202,6 +202,47 @@ function upload(fields: {
   return { method: "POST", body: form } as RequestInit;
 }
 
+describe("which greetings callers hear today", () => {
+  const ID = (n: number) => `99999999-0000-4000-8000-00000000000${n}`;
+  const NAMES = ["Voicemail", "Closed", "One line", "One line closed", "Given up", "Unused"];
+
+  async function inUse(pointers: (harness: ReturnType<typeof buildHarness>) => void) {
+    const harness = buildHarness({
+      greetings: NAMES.map((name, n) => ({ id: ID(n), name, created_at: "2026-01-01T00:00:00Z" })),
+    });
+    pointers(harness);
+    const res = await harness.request("/v1/voicemail-greetings");
+    expect(res.status).toBe(200);
+    const { data } = await res.json<{ data: { name: string; in_use: boolean }[] }>();
+    expect(data).toHaveLength(NAMES.length);
+    return data.filter((greeting) => greeting.in_use).map((greeting) => greeting.name).toSorted();
+  }
+
+  it("marks one picked for the workspace or for a number, by voicemail or after hours", async () => {
+    await expect(inUse(({ rest }) => {
+      Object.assign(rest.rows("companies")[0], {
+        voicemail_greeting_id: ID(0),
+        after_hours_greeting_id: ID(1),
+      });
+      Object.assign(rest.rows("phone_numbers")[0], {
+        voicemail_greeting_id: ID(2),
+        after_hours_greeting_id: ID(3),
+      });
+    })).resolves.toEqual(["Closed", "One line", "One line closed", "Voicemail"]);
+  });
+
+  it.each(["released", "ported_out"])("does not count a %s number, or another workspace", async (status) => {
+    await expect(inUse(({ rest }) => {
+      Object.assign(rest.rows("phone_numbers")[0], { status, voicemail_greeting_id: ID(4) });
+      rest.insert("companies", {
+        id: "cccccccc-0000-4000-8000-0000000000ff",
+        name: "Other",
+        voicemail_greeting_id: ID(5),
+      });
+    })).resolves.toEqual([]);
+  });
+});
+
 describe("#309 recording a greeting", () => {
   it("VG-R1: a recording lands, and the row says what it is", async () => {
     const harness = buildHarness();

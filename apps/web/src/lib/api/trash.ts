@@ -24,6 +24,8 @@ export type TrashSourceKind = "message" | "call";
 export interface TrashLinkedTask {
   id: string;
   number: number;
+  /** An older server sends only the number. */
+  title?: string;
   trashed: boolean;
 }
 
@@ -234,6 +236,22 @@ export function useTrash() {
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextCursorParam,
+  });
+}
+
+/**
+ * A deleted photo, so that somebody can see it before they restore it. The link works
+ * for five minutes. A server or a photo that has none answers with an error, and the
+ * page shows the rest without it.
+ */
+export function useTrashedPhoto(id: string) {
+  const companyId = useCompanyId();
+  return useQuery({
+    queryKey: [companyId, "trashed-photo", id],
+    queryFn: () =>
+      apiFetch<{ url: string }>(`/v1/trash/file/${encodeURIComponent(id)}/url`, { companyId }),
+    staleTime: 4 * 60_000,
+    retry: false,
   });
 }
 
