@@ -288,7 +288,7 @@ export const onboardingEn = {
   newToLoonext: "New to Loonext?",
   createAccount: "Create an account",
   useDifferentAccount: "Use a different account",
-  signedOutElsewhere: "This device was signed out. Log in again to continue.",
+  signedOutElsewhere: "This device was signed out.",
   switchAccountTitle: "Switch accounts?",
   switchAccountLinkFor: "This link is for {email}.",
   switchAccountSignedInAs: "You're signed in as {email}.",
@@ -895,8 +895,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   newToLoonext: "Nouveau sur Loonext ?",
   createAccount: "Créer un compte",
   useDifferentAccount: "Utiliser un autre compte",
-  signedOutElsewhere:
-    "Cet appareil a été déconnecté. Reconnectez-vous pour continuer.",
+  signedOutElsewhere: "Cet appareil a été déconnecté.",
   switchAccountTitle: "Changer de compte ?",
   switchAccountLinkFor: "Ce lien est pour {email}.",
   switchAccountSignedInAs: "Vous êtes connecté en tant que {email}.",

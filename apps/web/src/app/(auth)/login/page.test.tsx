@@ -89,5 +89,5 @@ it("asks somebody who never confirmed their email for a new code", async () => {
 it("says why when this device was signed out elsewhere", async () => {
   address.search = "reason=signed-out&next=%2Finbox";
   await act(async () => { render(<LoginPage />); });
-  expect(screen.getByRole("status").textContent).toBe("This device was signed out. Log in again to continue.");
+  expect(screen.getByRole("status").textContent).toBe("This device was signed out.");
 });
