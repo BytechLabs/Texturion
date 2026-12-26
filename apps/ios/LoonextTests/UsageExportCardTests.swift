@@ -303,8 +303,7 @@ final class UsageExportCardTests: XCTestCase {
         for (name, text) in [
             ("action", UsageExport.action),
             // The caveat, which is the one a customer is entitled to read the
-            // same way on every client: it counts what we measured, and it is
-            // not the invoice.
+            // same way on every client: it is not the invoice.
             ("note", UsageExport.note),
         ] {
             XCTAssertTrue(

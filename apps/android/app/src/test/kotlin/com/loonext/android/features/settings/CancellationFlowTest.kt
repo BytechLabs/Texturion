@@ -654,10 +654,18 @@ class CancellationFlowTest {
     }
 
     @Test
-    fun `the question and what we answer sit under the way out`() {
+    fun `the question comes before the way out, and what we answer after it`() {
         val body = cancelCard()
         val confirm = body.indexOf(ExitPath.EXIT_KEY)
-        listOf("ReasonQuestion(", "pausedCancelNote(", "CancellationOfferNote(").forEach { below ->
+        assertTrue(
+            "the button leaves the app, so a question under it is never answered",
+            body.indexOf("ReasonQuestion(") in 0..confirm,
+        )
+        assertTrue(
+            "the question must arrive folded, or it pushes the way out down the page",
+            reasonQuestion().contains("var open by rememberSaveable { mutableStateOf(false) }"),
+        )
+        listOf("pausedCancelNote(", "CancellationOfferNote(").forEach { below ->
             assertTrue("$below must stay under the button that leaves", body.indexOf(below) > confirm)
         }
         assertFalse("nothing on this card is louder than leaving", Regex("(?m)^\\s*Button\\(").containsMatchIn(body))

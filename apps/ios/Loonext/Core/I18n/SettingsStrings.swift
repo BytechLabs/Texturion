@@ -805,21 +805,15 @@ private let settingsBillingEn: [String: String] = [
         + "after the plan ends.",
     "settings.noticeKeepMyPlan": "Keep my plan",
 
-    "settings.subscriptionTitle": "Subscription",
-    "settings.subscriptionCanceled": "Your subscription is canceled.",
+    "settings.planEndedHeld": "Your plan has ended. We hold your number until {date}.",
+    "settings.planEndedHoldOver":
+        "Your plan has ended, and we stopped holding your number on {date}. You may get a new "
+        + "one if you come back. Your messages are still here.",
+    "settings.planEndedUndated":
+        "Your plan has ended. We hold your number for {days} days after that.",
     "settings.resubscribe": "Resubscribe",
     "settings.winbackNoThanks": "No thanks",
     "settings.winbackDismissFailed": "Couldn't save that. You may see this again.",
-    "settings.holdRule":
-        "We hold your number for {days} days after the plan ends. "
-        + "Resubscribe before then and everything picks up where it left off.",
-    "settings.holdUntil":
-        "We hold your number until {date}. Resubscribe before then and everything picks up "
-        + "where it left off.",
-    "settings.holdEndedOn":
-        "The {days}-day hold on your number ended on {date}. We are not keeping it for you "
-        + "any more, so plan on a new number if you resubscribe. Your message history is "
-        + "still here either way.",
 
     "settings.planTitle": "Plan",
     "settings.starterStarts": "Starter starts {date}.",
@@ -932,7 +926,7 @@ private let settingsBillingEn: [String: String] = [
 
     "settings.cancelTitle": "Cancel",
     "settings.cancelWhyAsk": "Tell us why (optional)",
-    "settings.cancelDetailLabel": "Anything you want to tell us (optional)",
+    "settings.cancelDetailLabel": "Anything else worth telling us?",
     "settings.cancelExportAction": "Export contacts",
     "settings.cancelExporting": "Exporting…",
 ]
@@ -951,22 +945,17 @@ private let settingsBillingFr: [String: String] = [
         + "numéro {days} jours après la fin du forfait.",
     "settings.noticeKeepMyPlan": "Garder mon forfait",
 
-    "settings.subscriptionTitle": "Abonnement",
-    "settings.subscriptionCanceled": "Votre abonnement est annulé.",
+    "settings.planEndedHeld":
+        "Votre forfait est terminé. Nous gardons votre numéro jusqu'au {date}.",
+    "settings.planEndedHoldOver":
+        "Votre forfait est terminé, et nous ne gardons plus votre numéro depuis le {date}. Vous "
+        + "pourriez en recevoir un nouveau si vous revenez. Vos messages sont toujours ici.",
+    "settings.planEndedUndated":
+        "Votre forfait est terminé. Nous gardons votre numéro {days} jours après la fin.",
     "settings.resubscribe": "Se réabonner",
     "settings.winbackNoThanks": "Non merci",
     "settings.winbackDismissFailed":
         "Impossible d'enregistrer. Ceci pourrait réapparaître.",
-    "settings.holdRule":
-        "Nous conservons votre numéro pendant {days} jours après la fin du forfait. "
-        + "Réabonnez-vous avant cette date et tout reprend là où vous l'aviez laissé.",
-    "settings.holdUntil":
-        "Nous conservons votre numéro jusqu'au {date}. Réabonnez-vous avant cette date et "
-        + "tout reprend là où vous l'aviez laissé.",
-    "settings.holdEndedOn":
-        "La conservation de votre numéro pendant {days} jours a pris fin le {date}. Nous ne "
-        + "le gardons plus pour vous : prévoyez un nouveau numéro si vous vous réabonnez. "
-        + "Votre historique de messages reste ici dans tous les cas.",
 
     "settings.planTitle": "Forfait",
     "settings.starterStarts": "Le forfait Starter commence le {date}.",
@@ -1088,7 +1077,7 @@ private let settingsBillingFr: [String: String] = [
 
     "settings.cancelTitle": "Annuler",
     "settings.cancelWhyAsk": "Dites-nous pourquoi (facultatif)",
-    "settings.cancelDetailLabel": "Ce que vous voulez nous dire (facultatif)",
+    "settings.cancelDetailLabel": "Autre chose à nous dire ?",
     "settings.cancelExportAction": "Exporter les clients",
     "settings.cancelExporting": "Exportation…",
 ]
@@ -1280,7 +1269,7 @@ private let settingsCoreEn: [String: String] = [
         "It keeps receiving texts the whole time, so nothing a customer sends is lost. You cannot reply until you are back, and your message history stays put. The {days} days run after the plan ends, so a quiet season longer than that outruns the hold and the number goes back to the phone company.",
     "settings.offerSeasonalGraceBody":
         "It is still receiving texts, so nothing a customer sends is lost, though you cannot reply until you are back. That date is {days} days after the plan ended. Resubscribe before then and the number and your whole message history come back with you.",
-    "settings.offerSeasonalGraceHeading": "Your number is still yours until the date below",
+    "settings.offerSeasonalGraceHeading": "Your number is still yours until the date above",
     "settings.offerSeasonalHeading":
         "Your number is held for {days} days after the plan ends",
     "settings.offerStarterCovers":
@@ -1413,7 +1402,7 @@ private let settingsCoreEn: [String: String] = [
         "An extra number needs US texting turned on for your workspace "
             + "first.",
     "settingsMore.howCounted": "How messages are counted",
-    "settingsMore.lastSixMonths": "Last 6 months",
+    "settingsMore.messagesByMonth": "Messages by month",
     "settingsMore.legalName": "Legal name",
     "settingsMore.louThisMonth": "Lou this month",
     "settingsMore.nightTextDesc":
@@ -1447,13 +1436,6 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.signaturePreview":
         "Adds “{suffix}”. A long text can then count as two.",
     "settingsMore.spendingCap": "Spending cap",
-    "settingsMore.storage": "Storage",
-    "settingsMore.storageNotes": "Files your crew added",
-    "settingsMore.storageOther": "Other files",
-    "settingsMore.storageReceived": "Attachments received",
-    "settingsMore.storageSent": "Attachments sent",
-    "settingsMore.storageVoicemail": "Voicemail recordings",
-    "settingsMore.storedFree": "{size} stored. Free on every plan.",
     "settingsMore.timezoneDesc":
         "It's {time} now. Your business hours and reports use this time.",
     "settingsMore.usRegPausedHeading": "You can start this while your plan is paused",
@@ -1478,8 +1460,7 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.usageWithinFairUse": "Within fair use",
     "settingsMore.usageOnPacePast": "On pace to go past your plan",
     "settingsMore.usagePastPlan": "Past what your plan includes",
-    "settingsMore.usageMessagesUsed": "{used} of {included} included messages used.",
-    "settingsMore.usageMinutesUsed": "{used} of {included} included calling minutes used.",
+    "settingsMore.usageExtraSoFar": "{amount} extra so far.",
     "settingsMore.usageExtraByEnd": "About {amount} extra by the end of the period.",
     "settingsMore.usageDelivered": "Texts delivered",
     "settingsMore.usageNotDelivered": "{count} didn't get through",
@@ -1488,6 +1469,7 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.usageMessagesCount": "{count} messages",
     "settingsMore.usageOnlyOwnerCap": "Only the owner can change this",
     "settingsMore.usageCapNote": "At the cap, sending and calling pause. Nothing is billed past it.",
+    "settingsMore.usageCapMostExtra": "At most {amount} extra a month.",
     "settingsMore.usageCallsPauseAt": "Calls pause at {count} minutes.",
     "settingsMore.usageCapSaved": "Sending now pauses at {count} messages.",
     "settingsMore.usagePausedTexts":
@@ -1513,7 +1495,6 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.usageAlwaysFree": "Always free",
     "settingsMore.usageCallingMinutes": "Calling minutes",
     "settingsMore.usageExtraMinutes": "Extra minutes",
-    "settingsMore.usageExtraMinutesRate": "Extra minutes are 1¢ each",
     "settingsMore.usageCallingPausesAt": "Calling pauses at",
     "settingsMore.usageMinutesCount": "{count} minutes",
     "settingsMore.usageCounting":
@@ -1698,7 +1679,7 @@ private let settingsCoreFr: [String: String] = [
     "settings.offerSeasonalGraceBody":
         "Il reçoit encore les textos, alors rien de ce qu'un client envoie n'est perdu, même si vous ne pouvez pas répondre avant votre retour. Cette date tombe {days} jours après la fin du forfait. Réabonnez-vous avant, et le numéro ainsi que tout votre historique de messages reviennent avec vous.",
     "settings.offerSeasonalGraceHeading":
-        "Votre numéro vous appartient encore jusqu'à la date ci-dessous",
+        "Votre numéro vous appartient encore jusqu'à la date ci-dessus",
     "settings.offerSeasonalHeading":
         "Votre numéro est conservé {days} jours après la fin du forfait",
     "settings.offerStarterCovers":
@@ -1851,7 +1832,7 @@ private let settingsCoreFr: [String: String] = [
         "Un numéro supplémentaire exige d'abord que les textos américains "
             + "soient activés pour votre espace de travail.",
     "settingsMore.howCounted": "Comment les textos sont comptés",
-    "settingsMore.lastSixMonths": "6 derniers mois",
+    "settingsMore.messagesByMonth": "Messages par mois",
     "settingsMore.legalName": "Dénomination sociale",
     "settingsMore.louThisMonth": "Lou ce mois-ci",
     "settingsMore.nightTextDesc":
@@ -1887,14 +1868,6 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.signaturePreview":
         "Ajoute « {suffix} ». Un long texto peut alors compter comme deux.",
     "settingsMore.spendingCap": "Plafond de dépenses",
-    "settingsMore.storage": "Stockage",
-    "settingsMore.storageNotes": "Fichiers ajoutés par votre équipe",
-    "settingsMore.storageOther": "Autres fichiers",
-    "settingsMore.storageReceived": "Pièces jointes reçues",
-    "settingsMore.storageSent": "Pièces jointes envoyées",
-    "settingsMore.storageVoicemail": "Enregistrements de boîte vocale",
-    "settingsMore.storedFree":
-        "{size} stockés. Gratuit sur tous les forfaits.",
     "settingsMore.timezoneDesc":
         "Il est {time}. Vos heures d'ouverture et vos rapports utilisent cette "
         + "heure.",
@@ -1925,8 +1898,7 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.usageWithinFairUse": "Dans les limites de l'utilisation équitable",
     "settingsMore.usageOnPacePast": "En voie de dépasser votre forfait",
     "settingsMore.usagePastPlan": "Au-delà de ce que votre forfait inclut",
-    "settingsMore.usageMessagesUsed": "{used} messages utilisés sur {included} inclus.",
-    "settingsMore.usageMinutesUsed": "{used} minutes d'appel utilisées sur {included} incluses.",
+    "settingsMore.usageExtraSoFar": "{amount} de plus jusqu'ici.",
     "settingsMore.usageExtraByEnd": "Environ {amount} de plus d'ici la fin de la période.",
     "settingsMore.usageDelivered": "Textos livrés",
     "settingsMore.usageNotDelivered": "{count} ne sont pas passés",
@@ -1935,6 +1907,7 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.usageMessagesCount": "{count} messages",
     "settingsMore.usageOnlyOwnerCap": "Seul le propriétaire peut changer ceci",
     "settingsMore.usageCapNote": "Au plafond, les envois et les appels s'arrêtent. Rien n'est facturé au-delà.",
+    "settingsMore.usageCapMostExtra": "Au plus {amount} de plus par mois.",
     "settingsMore.usageCallsPauseAt": "Les appels s'arrêtent à {count} minutes.",
     "settingsMore.usageCapSaved": "Les envois s'arrêtent maintenant à {count} messages.",
     "settingsMore.usagePausedTexts":
@@ -1961,7 +1934,6 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.usageAlwaysFree": "Toujours gratuits",
     "settingsMore.usageCallingMinutes": "Minutes d'appel",
     "settingsMore.usageExtraMinutes": "Minutes supplémentaires",
-    "settingsMore.usageExtraMinutesRate": "Les minutes supplémentaires coûtent 1 ¢ chacune",
     "settingsMore.usageCallingPausesAt": "Pause des appels à",
     "settingsMore.usageMinutesCount": "{count} minutes",
     "settingsMore.usageCounting":

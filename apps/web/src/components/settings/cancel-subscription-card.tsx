@@ -99,8 +99,10 @@ export const CANCEL_ADMIN_CONSEQUENCE = EN("settings.cancelAdminConsequence", {
 });
 
 /**
- * #277: the way out, then the optional question.
+ * #277: the optional question, folded, then the way out.
  *
+ * - The question comes first, because the button leaves the page and nobody comes back to
+ *   answer. Folded it is one line, so the button stays in view.
  * - One press from landing on Billing reaches Stripe, answering nothing. The
  *   button is never folded away, never waits for an answer or for the pause
  *   read, and only its own request disables it. Regulators hold a cancel path to
@@ -109,8 +111,7 @@ export const CANCEL_ADMIN_CONSEQUENCE = EN("settings.cancelAdminConsequence", {
  *   than it. There is no "Never mind": nothing has started.
  * - No reason is picked for anybody. A default would be an answer we made up.
  * - The portal call goes first and the reason rides beside it, unawaited.
- * - What we can say back to a reason comes last, so answering an optional
- *   question never pushes the way out down the page.
+ * - What we can say back to a reason comes last, under the button.
  * - Only the owner's portal can cancel (#421), so others are told who can.
  */
 export function CancelSubscriptionCard({
@@ -270,19 +271,6 @@ export function CancelSubscriptionCard({
           {t("settings.cancelConsequence", { days: CANCELLATION_GRACE_DAYS })}
         </p>
 
-        <div className="space-y-2">
-          {/* Disabled by its own request and by nothing else. */}
-          <Button variant="outline" disabled={portal.isPending} onClick={leave}>
-            {portal.isPending ? t("settings.opening") : cancelActionLabel}
-            <ExternalLink strokeWidth={1.75} aria-hidden />
-          </Button>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-        </div>
-
         <details className="group">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium text-muted-foreground">
             <ChevronDown
@@ -332,6 +320,19 @@ export function CancelSubscriptionCard({
             </div>
           </div>
         </details>
+
+        <div className="space-y-2">
+          {/* Disabled by its own request and by nothing else. */}
+          <Button variant="outline" disabled={portal.isPending} onClick={leave}>
+            {portal.isPending ? t("settings.opening") : cancelActionLabel}
+            <ExternalLink strokeWidth={1.75} aria-hidden />
+          </Button>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
 
         {/* One answer to one reason: the pause, when there is one to offer,
             replaces the note about the 30-day hold. */}

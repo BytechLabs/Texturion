@@ -13,11 +13,7 @@ import { toast } from "sonner";
 
 import { AttentionNotice } from "@/components/settings/attention-notice";
 import { CancelSubscriptionCard } from "@/components/settings/cancel-subscription-card";
-import {
-  HoldSentence,
-  ResubscribeButton,
-  WinbackAnswer,
-} from "@/components/settings/cancellation-answer";
+import { PlanEndedNotice, WinbackAnswer } from "@/components/settings/cancellation-answer";
 import { ChangePlanDialog } from "@/components/settings/change-plan-dialog";
 import { HeldNumbersCard } from "@/components/settings/held-numbers-card";
 import { MissedWhileOff } from "@/components/settings/missed-while-off";
@@ -132,10 +128,14 @@ function PaymentRow() {
   const t = useT();
   const { isOpening, error, open } = usePortal();
   return (
-    <div id="payment-invoices" className="-mb-3 border-t border-border-subtle pt-1">
+    <div
+      id="payment-invoices"
+      className="-mb-3 border-t border-border-subtle pt-1 first:-mt-3 first:border-t-0 first:pt-0"
+    >
       <ItemRow
         title={t("appShell.billingPaymentTitle")}
         value={isOpening ? t("appShell.billingOpening") : undefined}
+        isExternal
         disabled={isOpening}
         onOpen={open}
       />
@@ -209,7 +209,7 @@ function StatusNotices({
         action={
           isOwner && (
             <div className="flex flex-wrap gap-2">
-              <PortalButton label={t("appShell.billingKeepPlan")} variant="outline" />
+              <PortalButton label={t("appShell.billingKeepPlan")} variant="default" />
               <ExportContactsButton />
             </div>
           )
@@ -223,6 +223,9 @@ function StatusNotices({
           : t("appShell.billingPlanEndsUndated", { days: CANCELLATION_GRACE_DAYS })}
       </AttentionNotice>
     );
+  }
+  if (company.subscription_status === "canceled") {
+    return <PlanEndedNotice company={company} canManage={canManage} />;
   }
   return null;
 }
@@ -308,9 +311,7 @@ export default function BillingSettingsPage() {
       ? fullDate(company.data.current_period_end, t.locale)
       : null;
 
-  // "Update card" at the top opens the same page.
-  const paymentRow =
-    company.data && canManage && !asksForCard(company.data, canManage) ? <PaymentRow /> : null;
+  const paymentRow = canManage ? <PaymentRow /> : null;
 
   return (
     <SettingsPage title={t("appShell.billingTitle")}>
@@ -352,28 +353,16 @@ export default function BillingSettingsPage() {
           <OffRampCard />
 
           {company.data.subscription_status === "canceled" ? (
-            <SettingsCard id="subscription" title={t("appShell.billingSubscription")}>
-              <div className="space-y-3">
-                <p className="text-sm">{t("appShell.billingCanceled")}</p>
-
-                {/* #277 follow-up: the answer to what they told us on the way
-                    out, said once more while the number can still be saved.
-                    ABOVE the deadline line on purpose — the shared seasonal
-                    copy points at "the date below", and the date is the next
-                    thing in this card. Gated on billing.manage because both the
-                    reason route and `winback_dismissed_at` are. Renders nothing
-                    for the four reasons we have nothing honest to add to, once
-                    it has been dismissed, and once the hold has expired. */}
-                {canManage && <WinbackAnswer company={company.data} />}
-
-                <HoldSentence company={company.data} />
-
-                {canManage && companyAllows(company.data, "resubscribe") && (
-                  <ResubscribeButton plan={company.data.plan ?? "starter"} />
-                )}
-                {paymentRow}
-              </div>
-            </SettingsCard>
+            canManage && (
+              <SettingsCard id="subscription">
+                <div className="space-y-4">
+                  {/* #277: the answer to what they told us on the way out, while the number can
+                      still be saved. Renders nothing when we have nothing honest to add. */}
+                  <WinbackAnswer company={company.data} />
+                  <PaymentRow />
+                </div>
+              </SettingsCard>
+            )
           ) : (company.data.plan === null ? (
             <SettingsCard id="plan" title={t("appShell.billingPlan")}>
               <div className="space-y-4">

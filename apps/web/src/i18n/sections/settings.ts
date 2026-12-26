@@ -28,13 +28,6 @@ export const settingsEn = {
    */
   defaultVoicemailGreeting:
     "You've reached {name}. We can't take your call right now. Please leave a message after the beep, or hang up and text us at this number.",
-  /* #228 — the spending cap's confirm dialog. Three keys rather than
-     one with clauses: a raise, a raise to the ceiling and a lowering
-     say different things about money, and only the ceiling one names
-     the overage rate. */
-  capRaised: "Sending pauses at {next} messages this period instead of {current}.",
-  capRaisedToCeiling: "Sending pauses at {next} messages this period instead of {current}. That's the highest the cap goes. Every message over your {included} included is billed at the overage rate until sending pauses.",
-  capLowered: "Sending pauses at {next} messages this period. If you're already past that, sends pause right away.",
   /* #228 — ending a prepaid year. {plan} is "Pro" or "Starter", which
      are product names and are not translated. */
   prepaidHeading: "You have a prepaid {plan} year running.",
@@ -105,7 +98,7 @@ export const settingsEn = {
   offerRegistrationFeePaid: " You have already paid the one-time registration fee, and it is charged at most once per workspace, ever. Coming back does not charge it again.",
   offerSeasonalBody: "It keeps receiving texts the whole time, so nothing a customer sends is lost. You cannot reply until you are back, and your message history stays put. The {days} days run after the plan ends, so a quiet season longer than that outruns the hold and the number goes back to the phone company.",
   offerSeasonalGraceBody: "It is still receiving texts, so nothing a customer sends is lost, though you cannot reply until you are back. That date is {days} days after the plan ended. Resubscribe before then and the number and your whole message history come back with you.",
-  offerSeasonalGraceHeading: "Your number is still yours until the date below",
+  offerSeasonalGraceHeading: "Your number is still yours until the date above",
   offerSeasonalHeading: "Your number is held for {days} days after the plan ends",
   offerStarterCovers: "It covers {seats} people and {numbers} business numbers.",
   offerStarterCoversOne: "It covers {seats} people and {numbers} business number.",
@@ -211,15 +204,10 @@ export const settingsEn = {
     "Only the owner can cancel. The plan then runs to the end of the billing period, and we hold the number for {days} days after the plan ends.",
 
   /* The hold on the number, after cancelling. */
-  holdGeneral:
-    "We hold your number for {days} days after the plan ends. Resubscribe before then and everything picks up where it left off.",
-  holdEndedLead: "The {days}-day hold on your number ended on",
-  holdEndedTail:
-    ". We are not keeping it for you any more, so plan on a new number if you " +
-    "resubscribe. Your message history is still here either way.",
-  holdUntilLead: "We hold your number until",
-  holdUntilTail:
-    ". Resubscribe before then and everything picks up where it left off.",
+  planEndedHeld: "Your plan has ended. We hold your number until {date}.",
+  planEndedHoldOver:
+    "Your plan has ended, and we stopped holding your number on {date}. You may get a new one if you come back. Your messages are still here.",
+  planEndedUndated: "Your plan has ended. We hold your number for {days} days after that.",
   checkoutFailed: "Couldn't start checkout. Try again.",
   resubscribe: "Resubscribe",
   winbackNoThanks: "No thanks",
@@ -384,7 +372,6 @@ export const settingsEn = {
   exportUsageExpired: "This file was deleted after 7 days. Ask for a new one.",
   exportUsageFrom: "From",
   exportUsageTo: "To",
-  exportUsageStart: "Start it",
   exportUsageAlready: "An export is already in progress. You can download it here when it’s ready.",
   exportUsageStarted: "You can download your export here when it’s ready.",
   exportUsageFailed: "That could not be started.",
@@ -621,9 +608,6 @@ export const settingsEn = {
 export const settingsFr: Translated<typeof settingsEn> = {
   defaultVoicemailGreeting:
     "Vous avez joint {name}. Nous ne pouvons pas répondre pour le moment. Laissez un message après le signal, ou raccrochez et écrivez-nous à ce numéro.",
-  capRaised: "Les envois s'arrêtent à {next} textos pour cette période au lieu de {current}.",
-  capRaisedToCeiling: "Les envois s'arrêtent à {next} textos pour cette période au lieu de {current}. C'est le plafond le plus élevé possible. Chaque texto au-delà des {included} compris est facturé au tarif de dépassement jusqu'à l'arrêt des envois.",
-  capLowered: "Les envois s'arrêtent à {next} textos pour cette période. Si vous avez déjà dépassé ce nombre, les envois s'arrêtent tout de suite.",
   prepaidHeading: "Vous avez une année prépayée {plan} en cours.",
   prepaidEndsPlain: "Changer met fin à l'année prépayée. Vous payez ensuite le prix mensuel normal du forfait {plan}.",
   prepaidEndsCredited: "Changer met fin à l'année prépayée et remet {credit} en crédit sur votre compte, qui sera déduit de vos prochaines factures. Vous payez ensuite le prix mensuel normal du forfait {plan}.",
@@ -673,7 +657,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   offerRegistrationFeePaid: " Vous avez déjà payé les frais d'inscription uniques, et ils sont facturés au plus une fois par espace de travail, à jamais. Revenir ne les facture pas de nouveau.",
   offerSeasonalBody: "Il continue de recevoir les textos tout du long, alors rien de ce qu'un client envoie n'est perdu. Vous ne pouvez pas répondre avant votre retour, et votre historique de messages reste en place. Les {days} jours courent après la fin du forfait : une saison tranquille plus longue dépasse donc la conservation, et le numéro retourne à la compagnie de téléphone.",
   offerSeasonalGraceBody: "Il reçoit encore les textos, alors rien de ce qu'un client envoie n'est perdu, même si vous ne pouvez pas répondre avant votre retour. Cette date tombe {days} jours après la fin du forfait. Réabonnez-vous avant, et le numéro ainsi que tout votre historique de messages reviennent avec vous.",
-  offerSeasonalGraceHeading: "Votre numéro vous appartient encore jusqu'à la date ci-dessous",
+  offerSeasonalGraceHeading: "Votre numéro vous appartient encore jusqu'à la date ci-dessus",
   offerSeasonalHeading: "Votre numéro est conservé {days} jours après la fin du forfait",
   offerStarterCovers: "Il couvre {seats} personnes et {numbers} numéros d'entreprise.",
   offerStarterCoversOne: "Il couvre {seats} personnes et {numbers} numéro d'entreprise.",
@@ -769,17 +753,10 @@ export const settingsFr: Translated<typeof settingsEn> = {
   cancelAdminConsequence:
     "Seul le propriétaire peut annuler. Le forfait se poursuit alors jusqu'à la fin de la période de facturation, et nous gardons le numéro {days} jours après la fin du forfait.",
 
-  holdGeneral:
-    "Nous conservons votre numéro pendant {days} jours après la fin du forfait. Réabonnez-vous avant cette date et tout reprend là où vous l'aviez laissé.",
-  holdEndedLead:
-    "La conservation de votre numéro pendant {days} jours a pris fin le",
-  holdEndedTail:
-    ". Nous ne le gardons plus pour vous : prévoyez un nouveau numéro si vous " +
-    "vous réabonnez. Votre historique de messages reste ici dans tous les cas.",
-  holdUntilLead: "Nous conservons votre numéro jusqu'au",
-  holdUntilTail:
-    ". Réabonnez-vous avant cette date et tout reprend là où vous l'aviez " +
-    "laissé.",
+  planEndedHeld: "Votre forfait est terminé. Nous gardons votre numéro jusqu'au {date}.",
+  planEndedHoldOver:
+    "Votre forfait est terminé, et nous ne gardons plus votre numéro depuis le {date}. Vous pourriez en recevoir un nouveau si vous revenez. Vos messages sont toujours ici.",
+  planEndedUndated: "Votre forfait est terminé. Nous gardons votre numéro {days} jours après la fin.",
   checkoutFailed: "Impossible de démarrer le paiement. Réessayez.",
   resubscribe: "Se réabonner",
   winbackNoThanks: "Non merci",
@@ -940,7 +917,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   exportUsageExpired: "Ce fichier a été supprimé après 7 jours. Demandez-en un nouveau.",
   exportUsageFrom: "Du",
   exportUsageTo: "Au",
-  exportUsageStart: "Lancer",
   exportUsageAlready: "Une exportation est déjà en cours. Vous pourrez la télécharger ici dès qu’elle sera prête.",
   exportUsageStarted: "Vous pourrez télécharger votre exportation ici dès qu’elle sera prête.",
   exportUsageFailed: "Impossible de démarrer cela.",

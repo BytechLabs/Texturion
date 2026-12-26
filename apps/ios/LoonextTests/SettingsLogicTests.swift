@@ -293,19 +293,19 @@ final class SettingsLogicTests: XCTestCase {
 
     func testOnlyTheQuestionFoldsNeverTheWayOut() throws {
         let question = try reasonQuestionSource()
-        XCTAssertTrue(question.contains("DisclosureGroup"))
+        XCTAssertTrue(question.contains("DisclosureGroup {"), "it arrives folded")
         XCTAssertFalse(question.contains("settings.cancelExitAction"))
     }
 
-    /// The question and what we answer sit under the way out, so neither costs a scroll.
-    func testTheQuestionSitsUnderTheWayOutAndNothingIsLouder() throws {
+    /// The button leaves the app, so a question under it is never answered. It is one folded line.
+    func testTheQuestionComesBeforeTheWayOutAndNothingIsLouder() throws {
         let card = try cancelCardSource()
         let rendered = try section(of: card, from: "private var leaving: some View {")
         guard let question = rendered.range(of: "CancellationReasonQuestion("),
               let leave = rendered.range(of: "settings.cancelExitAction") else {
             return XCTFail("the cancel card no longer renders the question and the way out together")
         }
-        XCTAssertLessThan(leave.lowerBound, question.lowerBound)
+        XCTAssertLessThan(question.lowerBound, leave.lowerBound)
         XCTAssertFalse(card.contains(".buttonStyle(.filled)"), "nothing on this card is louder than leaving")
     }
 
@@ -1569,7 +1569,7 @@ final class SettingsLogicTests: XCTestCase {
 
     /// #481's card forbids persuasion in as many words — "a screen that argues
     /// with them about leaving... is the last thing they will remember about
-    /// us". The win-back goes in the Subscription card beside Resubscribe.
+    /// us". The win-back goes in the card under it.
     func testTheWinBackIsNowhereNearTheOffRampCard() throws {
         let offRamp = try billingStructSource("private struct OffRampCard: View {")
         for forbidden in ["cancellationOffer(", "WinbackNote", "Resubscribe", "No thanks"] {
@@ -1644,7 +1644,7 @@ final class SettingsLogicTests: XCTestCase {
 
         // The three states are all wired to the catalogue. Checking only the
         // catalogue would let the view silently stop using one of them.
-        for key in ["settings.holdRule", "settings.holdUntil", "settings.holdEndedOn"] {
+        for key in ["settings.planEndedUndated", "settings.planEndedHeld", "settings.planEndedHoldOver"] {
             XCTAssertTrue(
                 source.contains("t(\"\(key)\""),
                 "the billing screen no longer reads \(key)"
@@ -1678,8 +1678,10 @@ final class SettingsLogicTests: XCTestCase {
         var mentions = 0
         while let hit = searched.range(of: "\(cancellationGraceDays) days") {
             let after = String(searched[hit.upperBound...].prefix(30))
+            let before = String(searched[..<hit.lowerBound].suffix(60))
             XCTAssertTrue(
-                after.contains("after the plan end"),
+                after.contains("after the plan end")
+                    || (before.contains("Your plan has ended.") && after.hasPrefix(" after that")),
                 "a sentence names the \(cancellationGraceDays)-day hold without its "
                     + "anchor: …\(searched[hit.lowerBound...].prefix(80))"
             )
@@ -1738,11 +1740,11 @@ final class SettingsLogicTests: XCTestCase {
         // The positive half: it still says what IS certain at that boundary,
         // which is that the hold is over and we can no longer promise it.
         XCTAssertTrue(
-            rendered.contains("hold on your number ended on"),
+            rendered.contains("we stopped holding your number on"),
             "the expired branch no longer says the hold ended"
         )
         XCTAssertTrue(
-            rendered.contains("plan on a new number if you resubscribe"),
+            rendered.contains("You may get a new one if you come back"),
             "the expired branch should prepare returning customers for a new number"
         )
     }
@@ -1780,7 +1782,7 @@ final class SettingsLogicTests: XCTestCase {
     /// Slots are filled with representative values so the semantic guards keep
     /// testing complete sentences rather than catalogue templates.
     private func billingCopyAndHoldCatalogue() throws -> String {
-        let keys = ["settings.holdRule", "settings.holdUntil", "settings.holdEndedOn"]
+        let keys = ["settings.planEndedUndated", "settings.planEndedHeld", "settings.planEndedHoldOver"]
         let hold = try keys.map { key in
             let copy = try XCTUnwrap(AppStrings.en[key], "missing English copy for \(key)")
             return copy
@@ -2268,12 +2270,21 @@ final class SettingsLogicTests: XCTestCase {
         )
     }
 
-    func testTheHotterMeterIsNamedAndBothOnceBothRunHot() {
-        XCTAssertEqual(hotMeters(usage(usedSegments: 450, usedMinutes: 100)), [.messages])
-        XCTAssertEqual(hotMeters(usage(usedSegments: 50, usedMinutes: 2400)), [.calling])
-        XCTAssertEqual(hotMeters(usage(usedSegments: 600, usedMinutes: 2000)), [.messages, .calling])
-        XCTAssertEqual(hotMeters(usage(usedSegments: 600, usedMinutes: 1500)), [.messages])
-        XCTAssertEqual(hotMeters(usage(includedSegments: 0, includedMinutes: 0)), [.messages])
+    /// The server can call a period quiet while the plan is already used up.
+    func testPastThePlanIsReadFromTheNumbersThemselves() {
+        var past = usage(usedSegments: 620)
+        past.projected_overage_cents = 360
+        XCTAssertEqual(fairUseStanding(past), FairUseStanding(isPast: true, extraSoFar: 360, extraByEnd: 0))
+        XCTAssertTrue(fairUseStanding(usage(usedMinutes: 2501)).isPast)
+        XCTAssertFalse(fairUseStanding(usage(usedSegments: 500, usedMinutes: 2500)).isPast)
+    }
+
+    func testTheProjectionCountsOnlyOnceTheServerSaysSo() {
+        var loud = usage(status: UsageStatus.pacing, usedSegments: 450)
+        loud.overage_projection = UsageOverageProjection(trending_over: true, projected_overage_cents: 4200)
+        XCTAssertEqual(fairUseStanding(loud), FairUseStanding(isPast: false, extraSoFar: 0, extraByEnd: 4200))
+        loud.status = UsageStatus.quiet
+        XCTAssertEqual(fairUseStanding(loud).extraByEnd, 0)
     }
 
     func testAMissingMessageCapMeansTheCeilingAndCallingCanHaveNone() {

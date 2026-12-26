@@ -193,21 +193,27 @@ func capSegments(includedSegments: Int, multiplier: Double?) -> Int {
     Int((Double(includedSegments) * normalizeCapMultiplier(multiplier)).rounded())
 }
 
-enum UsageMeter: Sendable { case messages, calling }
-
-/// Past this share of what the plan includes, a meter is named.
-private let hotShare = 0.8
-
 private func usedShare(_ used: Int, of included: Int) -> Double {
     included > 0 ? Double(used) / Double(included) : 0
 }
 
-/// #178: what is running hot. Both past the line name both; below it, the hotter one leads.
-func hotMeters(_ usage: Usage) -> [UsageMeter] {
-    let messages = usedShare(usage.used_segments, of: usage.included_segments)
-    let calling = usedShare(usage.voice.used_minutes, of: usage.voice.included_minutes)
-    if messages >= hotShare && calling >= hotShare { return [.messages, .calling] }
-    return calling > messages ? [.calling] : [.messages]
+/// #178: whether a period is past its plan, and what that costs so far and by its end, in cents.
+struct FairUseStanding: Equatable, Sendable {
+    let isPast: Bool
+    let extraSoFar: Int
+    /// 0 while the server calls the period quiet.
+    let extraByEnd: Int
+}
+
+func fairUseStanding(_ usage: Usage) -> FairUseStanding {
+    let voice = usage.voice
+    let isLoud = usage.status == UsageStatus.pacing || usage.status == UsageStatus.capped
+    return FairUseStanding(
+        isPast: usage.used_segments > usage.included_segments
+            || (voice.included_minutes > 0 && voice.used_minutes > voice.included_minutes),
+        extraSoFar: usage.projected_overage_cents + voice.projected_overage_cents,
+        extraByEnd: isLoud ? usage.overage_projection.projected_overage_cents : 0
+    )
 }
 
 /// What this period used of a cap. The server counts seconds, so its word on `isReached` wins.

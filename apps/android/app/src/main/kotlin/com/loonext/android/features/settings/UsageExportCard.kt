@@ -272,7 +272,7 @@ private fun UsageExportForm(scope: SettingsScope) {
     InlineError(error)
     Spacer(Modifier.height(16.dp))
     Button(onClick = ::start, enabled = !isStarting) {
-        Text(if (isStarting) t("settingsMore.starting") else t("settingsMore.startIt"))
+        Text(if (isStarting) t("settingsMore.starting") else t(EXPORT_USAGE_ACTION_KEY))
     }
 
     InlineError(listError)

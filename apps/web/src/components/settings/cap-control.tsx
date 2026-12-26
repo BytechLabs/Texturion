@@ -1,6 +1,7 @@
 "use client";
 
 import { companySettingDefault } from "@loonext/shared";
+import type { BillingCurrency } from "@loonext/shared";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
@@ -18,7 +19,8 @@ import {
 import { useT } from "@/i18n/provider";
 import { useUpdateCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
-import { capSegments, describeCapChange, MAX_CAP_MULTIPLIER } from "@/lib/settings/cap-control";
+import { capSegments, MAX_CAP_MULTIPLIER } from "@/lib/settings/cap-control";
+import { ownMoney } from "@/lib/settings/own-money";
 
 /** Below the included messages, sending would pause before the plan is used up. */
 const MIN_CAP_MULTIPLIER = 1;
@@ -29,6 +31,9 @@ interface CapProps {
   includedMessages: number;
   /** Null when calling has no cap. */
   includedMinutes: number | null;
+  /** What a whole extra allowance costs, in cents. Null when the server doesn't say. */
+  allowanceCost: number | null;
+  currency: BillingCurrency | undefined;
 }
 
 /** The spending cap, opened from its row on Usage. */
@@ -47,10 +52,17 @@ export function CapDialog({
 }
 
 /**
- * Moving the slider shows where sending would pause. Nothing is saved until
+ * Moving the slider shows where sending would pause and what that could cost. Nothing is saved until
  * "Save cap": this is money.
  */
-function CapForm({ current, includedMessages, includedMinutes, onSaved }: CapProps & { onSaved: () => void }) {
+function CapForm({
+  current,
+  includedMessages,
+  includedMinutes,
+  allowanceCost,
+  currency,
+  onSaved,
+}: CapProps & { onSaved: () => void }) {
   const t = useT();
   const update = useUpdateCompany();
   const sliderId = useId();
@@ -61,7 +73,6 @@ function CapForm({ current, includedMessages, includedMinutes, onSaved }: CapPro
     t("settingsMore.usageMessagesCount", {
       count: capSegments(includedMessages, multiplier).toLocaleString(t.locale),
     });
-  const change = describeCapChange(current, proposed, includedMessages, t, t.locale);
 
   function save() {
     setError(null);
@@ -125,7 +136,13 @@ function CapForm({ current, includedMessages, includedMinutes, onSaved }: CapPro
           <span>{capSegments(includedMessages, MAX_CAP_MULTIPLIER).toLocaleString(t.locale)}</span>
         </div>
 
-        {change.summary && <p className="mt-3 text-sm">{change.summary}</p>}
+        {allowanceCost !== null && (
+          <p className="mt-3 text-sm tabular-nums">
+            {t("settingsMore.usageCapMostExtra", {
+              amount: ownMoney(allowanceCost * (proposed - 1), currency, t.locale),
+            })}
+          </p>
+        )}
         <SettingChoiceNote
           settingKey="overage_cap_multiplier"
           defaultLabel={messagesAt(companySettingDefault("overage_cap_multiplier"))}

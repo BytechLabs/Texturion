@@ -11,8 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * #178: which meter a warning names, what this period used of each cap, and
- * the decode default that keeps
+ * #178: what this period used of each cap, and the decode default that keeps
  * pre-#178 payloads rendering as the calm state.
  */
 class UsageStatusLogicTest {
@@ -33,16 +32,6 @@ class UsageStatusLogicTest {
             cap_minutes = capMinutes,
         ),
     )
-
-    @Test
-    fun `the hotter meter is named, and both once both run hot`() {
-        val messages = listOf(UsageMeter.MESSAGES)
-        assertEquals(messages, hotMeters(usage(usedSegments = 450, usedMinutes = 100)))
-        assertEquals(listOf(UsageMeter.CALLING), hotMeters(usage(usedSegments = 50, usedMinutes = 2400)))
-        assertEquals(UsageMeter.entries, hotMeters(usage(usedSegments = 600, usedMinutes = 2000)))
-        assertEquals(messages, hotMeters(usage(usedSegments = 600, usedMinutes = 1500)))
-        assertEquals(messages, hotMeters(usage(includedSegments = 0, includedMinutes = 0)))
-    }
 
     @Test
     fun `a missing message cap means the ceiling, and calling can have none`() {

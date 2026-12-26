@@ -57,8 +57,8 @@ class UsageSectionTest {
 
     private fun usage(status: String = "quiet", used: Int = 1240, extra: String = "") =
         """{"status":"$status","currency":"usd","period_start":"2026-12-14T12:00:00Z","period_end":"2027-01-14T12:00:00Z",
-            "included_segments":2500,"cap_segments":7500,"used_segments":$used,
-            "voice":{"used_minutes":310,"included_minutes":2500,"cap_minutes":7500},
+            "included_segments":2500,"cap_segments":7500,"allowance_overage_cents":12250,"used_segments":$used,
+            "voice":{"used_minutes":310,"included_minutes":6000,"cap_minutes":18000},
             "delivery":{"delivered":1229,"failed":3,"by_country":[{"country":"CA","delivered":1229,"failed":3}]}$extra}"""
 
     private object SignedIn : SessionSource {
@@ -143,6 +143,9 @@ class UsageSectionTest {
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
             .performSemanticsAction(SemanticsActions.SetProgress) { it(5f) }
         await("12,500 messages")
+        // Said once: four more allowances at $122.50 each.
+        assertEquals(1, count("12,500"))
+        assertEquals(1, count("At most $490.00 extra a month."))
         compose.onNodeWithText("Save cap").assertIsEnabled().performClick()
         compose.waitUntil(20_000) { changes.isNotEmpty() }
         assertEquals("""{"overage_cap_multiplier":5.0}""", changes.single())
@@ -178,11 +181,35 @@ class UsageSectionTest {
 
     @Test
     fun `the numbers unfold for the owner`() {
-        usageJson = usage(used = 2620, extra = ""","overage_segments":120,"projected_overage_cents":360""")
+        usageJson = usage(used = 2620, extra = ""","overage_segments":120,"projected_overage_cents":300""")
         show()
         assertEquals(0, count("Messages sent"))
+        assertEquals(1, count("$3.00"))
         press("Show the numbers")
         await("2,620 of 2,500 included")
-        assertEquals(1, count("$3.60"))
+        assertEquals(2, count("$3.00"))
+        for (words in listOf("stored", "Attachments")) assertEquals(words, 0, count(words))
+    }
+
+    @Test
+    fun `past the plan it says so, even while the server is quiet`() {
+        usageJson = usage(used = 2620, extra = ""","overage_segments":120,"projected_overage_cents":300""")
+        show()
+        assertEquals(1, count("Past what your plan includes"))
+        assertEquals(1, count("$3.00 extra so far."))
+        for (words in listOf("Within fair use", "2,620", "2,500")) assertEquals(words, 0, count(words))
+    }
+
+    @Test
+    fun `on pace to go past it says what that would cost`() {
+        usageJson = usage(
+            status = "pacing",
+            used = 2390,
+            extra = ""","overage_projection":{"projected_overage_cents":4200}""",
+        )
+        show()
+        assertEquals(1, count("On pace to go past your plan"))
+        assertEquals(1, count("About $42.00 extra by the end of the period."))
+        assertEquals(0, count("so far"))
     }
 }

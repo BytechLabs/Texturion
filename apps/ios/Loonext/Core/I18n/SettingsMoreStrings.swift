@@ -2187,8 +2187,7 @@ private let settingsMoreIosExportEn: [String: String] = [
     "settingsMore.exportTo": "To",
     "settingsMore.exportUsageAction": "Export usage",
     "settingsMore.exportUsageNote":
-        "It counts what we measured. It has no prices and is not a copy of your Stripe invoice.",
-    "settingsMore.startIt": "Start it",
+        "The file has no prices and is not a copy of your Stripe invoice.",
     "settingsMore.starting": "Starting…",
 ]
 
@@ -2223,9 +2222,7 @@ private let settingsMoreIosExportFr: [String: String] = [
     "settingsMore.exportTo": "Au",
     "settingsMore.exportUsageAction": "Exporter l'utilisation",
     "settingsMore.exportUsageNote":
-        "Le fichier compte ce que nous avons mesuré. Il ne contient aucun prix et n'est pas "
-        + "une copie de votre facture Stripe.",
-    "settingsMore.startIt": "Lancer",
+        "Le fichier ne contient aucun prix et n'est pas une copie de votre facture Stripe.",
     "settingsMore.starting": "Démarrage…",
 ]
 

@@ -219,8 +219,6 @@ export const appShellEn = {
   billingPlanEndsUndated:
     "Your plan ends with this billing period. We hold your number for {days} days after the plan ends.",
   billingKeepPlan: "Keep my plan",
-  billingSubscription: "Subscription",
-  billingCanceled: "Your subscription is canceled.",
   billingPlan: "Plan",
   billingStarterStarts: "Starter starts {date}.",
   billingKeepPro: "Keep Pro",
@@ -513,7 +511,7 @@ export const appShellEn = {
      are already locale-formatted by Intl; the word joining them was not. */
   usagePeriodRange: "{start} to {end}",
   usageLouTitle: "Lou this month",
-  usageLastSixMonths: "Last 6 months",
+  usageByMonth: "Messages by month",
   usageHistoryAria: "Messages sent by month: {months}.",
   usageCountingTitle: "How messages are counted",
 
@@ -749,8 +747,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
   billingPlanEndsUndated:
     "Votre forfait se termine avec cette période de facturation. Nous gardons votre numéro {days} jours après la fin du forfait.",
   billingKeepPlan: "Garder mon forfait",
-  billingSubscription: "Abonnement",
-  billingCanceled: "Votre abonnement est annulé.",
   billingPlan: "Forfait",
   billingStarterStarts: "Le forfait Starter commence le {date}.",
   billingKeepPro: "Garder Pro",
@@ -1044,7 +1040,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
   usageThisPeriod: "Cette période",
   usagePeriodRange: "Du {start} au {end}",
   usageLouTitle: "Lou ce mois-ci",
-  usageLastSixMonths: "6 derniers mois",
+  usageByMonth: "Messages par mois",
   usageHistoryAria: "Messages envoyés par mois : {months}.",
   usageCountingTitle: "Comment les messages sont comptés",
 

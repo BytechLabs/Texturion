@@ -118,7 +118,7 @@ function ExportUsageForm() {
           disabled={request.isPending || from === ""}
           onClick={() => void submit()}
         >
-          {t("settings.exportUsageStart")}
+          {t(EXPORT_USAGE_ACTION)}
         </Button>
       </DialogFooter>
     </>

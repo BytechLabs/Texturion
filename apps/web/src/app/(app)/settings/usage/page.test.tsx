@@ -54,15 +54,6 @@ function baseUsage(overrides: Partial<Usage> = {}): Usage {
     projected_overage_cents: 0,
     overage_projection: { trending_over: false, projected_overage_cents: 0 },
     history: [],
-    storage: {
-      received_media_bytes: 0,
-      sent_media_bytes: 0,
-      voicemail_bytes: 0,
-      other_bytes: 0,
-      total_bytes: 0,
-      attachments_bytes: 0,
-      mms_bytes: 0,
-    },
     voice: {
       used_minutes: 0,
       included_minutes: 2500,
@@ -108,7 +99,13 @@ describe("/settings/usage, a quiet period", () => {
     expect(page).toContain("1,500 messages");
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByRole("meter")).toBeNull();
-    expect(page).not.toContain("included messages used");
+    expect(page).not.toContain("120");
+  });
+
+  it("opens for somebody without billing, whose prices are null", () => {
+    const page = show(baseUsage({ status: "pacing", overage_projection: null }), "member");
+    expect(page).toContain("Within fair use");
+    expect(page).not.toContain("$");
   });
 
   it("speaks in messages, never in multiples of the plan", () => {
@@ -198,6 +195,23 @@ describe("/settings/usage, the spending cap", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("says the most a cap could cost, and the count only once", () => {
+    // One more allowance: 500 messages at 3 cents and 2,500 minutes at 1 cent.
+    show(baseUsage({ allowance_overage_cents: 4000 }));
+    open();
+    const dialog = () => screen.getByRole("dialog").textContent ?? "";
+    expect(dialog()).toContain("At most $80.00 extra a month.");
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "4.5" } });
+    expect(dialog()).toContain("At most $140.00 extra a month.");
+    expect(dialog().match(/2,250/g)).toHaveLength(1);
+  });
+
+  it("leaves the cost out when the server doesn't say it", () => {
+    show(baseUsage());
+    open();
+    expect(screen.getByRole("dialog").textContent).not.toContain("$");
+  });
+
   it("starts again from the saved cap after it was closed", () => {
     show(baseUsage());
     open();
@@ -225,36 +239,40 @@ describe("/settings/usage, a period running hot", () => {
       }),
     );
 
-  it("names the messages and what they will cost", () => {
-    const page = pacing({ used_segments: 480 });
+  it("says what it will cost, and leaves the counts behind the numbers", () => {
+    const page = pacing({ used_segments: 480, voice: voice({ used_minutes: 2300 }) });
     expect(page).toContain("On pace to go past your plan");
-    expect(page).toContain("480 of 500 included messages used.");
     expect(page).toContain("About $42.00 extra by the end of the period.");
     expect(page).not.toContain("Within fair use");
-    expect(page).not.toContain("calling minutes used");
+    expect(page).not.toContain("480");
+    expect(page).not.toContain("2,300");
   });
 
-  it("names calling when that is the hot one", () => {
-    const page = pacing({ used_segments: 100, voice: voice({ used_minutes: 2300 }) }, 900);
-    expect(page).toContain("2,300 of 2,500 included calling minutes used.");
-    expect(page).toContain("$9.00");
-    expect(page).not.toContain("messages used");
-  });
-
-  it("names both when both run hot", () => {
-    const page = pacing({ used_segments: 450, voice: voice({ used_minutes: 2200 }) });
-    expect(page).toContain("450 of 500 included messages used.");
-    expect(page).toContain("2,200 of 2,500 included calling minutes used.");
-  });
-
-  it("gives no amount when there is none", () => {
-    const page = pacing({ used_segments: 480 }, 0);
-    expect(page).toContain("On pace to go past your plan");
-    expect(page).not.toContain("$");
+  it("is within fair use when nothing extra is coming", () => {
+    // The server can call a period hot for what it costs us, with nothing extra to bill.
+    expect(pacing({ used_segments: 480 }, 0)).toContain("Within fair use");
   });
 
   it("says so once it is already past the plan", () => {
-    expect(pacing({ used_segments: 620 })).toContain("Past what your plan includes");
+    const page = pacing({ used_segments: 620, projected_overage_cents: 360 });
+    expect(page).toContain("Past what your plan includes");
+    expect(page).toContain("$3.60 extra so far. About $42.00 extra by the end of the period.");
+  });
+
+  it("agrees with the numbers when a quiet period is past the plan", () => {
+    show(
+      baseUsage({
+        used_segments: 2620,
+        included_segments: 2500,
+        overage_segments: 120,
+        projected_overage_cents: 360,
+      }),
+    );
+    expect(text()).toContain("Past what your plan includes$3.60 extra so far.");
+    expect(text()).not.toContain("Within fair use");
+    cleanup();
+    show(baseUsage({ voice: voice({ used_minutes: 2510, projected_overage_cents: 10 }) }));
+    expect(text()).toContain("$0.10 extra so far.");
   });
 });
 
@@ -301,7 +319,7 @@ describe("/settings/usage, at the spending cap", () => {
   });
 });
 
-/** #178: the only home for raw numbers, history bars and storage, for the owner. */
+/** #178: the only home for raw numbers and history bars, for the owner. */
 describe("/settings/usage, the numbers", () => {
   it("keeps them folded away on arrival, and from everybody else", () => {
     show(baseUsage());
@@ -330,42 +348,12 @@ describe("/settings/usage, the numbers", () => {
     expect(page).toContain("$0.60");
     expect(page).toContain("Messages receivedAlways free38");
     expect(page).toContain("120 of 2,500 included");
-    // The price of an extra minute, before anybody uses one.
-    expect(page).toContain("Extra minutes are 1¢ each");
+    // Files are free on every plan, so they aren't here (D34).
+    expect(page).not.toContain("stored");
     expect(page).toContain("Calling pauses at7,500 minutes");
   });
 
-  it("breaks storage down by kind and never reads as a budget (#121)", () => {
-    show(
-      baseUsage({
-        storage: {
-          attachments_bytes: 1024 * 1024,
-          mms_bytes: 5 * 1024 * 1024,
-          received_media_bytes: 3 * 1024 * 1024,
-          sent_media_bytes: 2 * 1024 * 1024,
-          voicemail_bytes: 512 * 1024,
-          other_bytes: 0,
-          total_bytes: 6.5 * 1024 * 1024,
-        },
-      }),
-    );
-    showNumbers();
-    const page = text();
-    expect(page).toContain("Free on every plan");
-    for (const kind of [
-      "Attachments received",
-      "Attachments sent",
-      "Files your crew added",
-      "Voicemail recordings",
-    ]) {
-      expect(page).toContain(kind);
-    }
-    expect(page).not.toContain("Other files");
-    expect(page).not.toContain("of your storage");
-    expect(page).not.toContain("remaining");
-  });
-
-  it("holds the six-month history", () => {
+  it("holds the months there are", () => {
     show(
       baseUsage({
         history: [
@@ -374,9 +362,9 @@ describe("/settings/usage, the numbers", () => {
         ],
       }),
     );
-    expect(text()).not.toContain("Last 6 months");
+    expect(text()).not.toContain("Messages by month");
     showNumbers();
-    expect(text()).toContain("Last 6 months");
+    expect(text()).toContain("Messages by month");
     expect(text()).toContain("210");
   });
 

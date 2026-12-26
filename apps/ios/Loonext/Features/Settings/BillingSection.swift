@@ -27,8 +27,8 @@ private func relativeDay(_ iso: String?, locale: String? = nil) -> String? {
 /// 2026" — or nil when nothing has been cancelled.
 ///
 /// ONE FUNCTION, because three surfaces on this screen name this same date: the
-/// off-ramp card, the canceled-state Subscription card, and the win-back note
-/// inside it. Three of them disagreeing about when somebody loses their
+/// off-ramp card, the notice that the plan has ended, and the win-back note.
+/// Three of them disagreeing about when somebody loses their
 /// business number is worse than none of them saying it.
 ///
 /// WITH THE YEAR. English keeps the same shape the mail uses; French follows
@@ -218,22 +218,27 @@ struct BillingSectionView: View {
     }
 }
 
-// MARK: - Portal
+// MARK: - Stripe pages
 
-/// Opens the hosted Stripe Billing Portal in the EXTERNAL browser.
+/// A Stripe page, opened in the EXTERNAL browser: the billing portal, or with a `plan` the checkout
+/// that starts it.
 @MainActor
 @Observable
-private final class Portal {
+private final class HostedPage {
     private(set) var isOpening = false
     private(set) var error: String?
 
-    func open(_ scope: SettingsScope) {
+    func open(_ scope: SettingsScope, plan: String? = nil) {
         isOpening = true
         error = nil
         Task {
             do {
-                let hosted = try await scope.repo.billingPortal(scope.companyId)
-                openExternal(hosted.url)
+                let url = if let plan {
+                    try await scope.repo.checkout(scope.companyId, plan: plan).url
+                } else {
+                    try await scope.repo.billingPortal(scope.companyId).url
+                }
+                openExternal(url)
             } catch {
                 self.error = error.userMessage
             }
@@ -242,31 +247,32 @@ private final class Portal {
     }
 }
 
-private struct PortalButton: View {
+private struct HostedPageButton: View {
     let scope: SettingsScope
     let label: String
+    var plan: String?
     var solid = false
 
-    @State private var portal = Portal()
+    @State private var page = HostedPage()
 
     @Environment(\.appLocale) private var appLocale
 
     private var caption: String {
-        portal.isOpening ? AppStrings.translate(appLocale, "settings.billingOpening") : label
+        page.isOpening ? AppStrings.translate(appLocale, "settings.billingOpening") : label
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if solid {
-                Button(caption) { portal.open(scope) }
+                Button(caption) { page.open(scope, plan: plan) }
                     .buttonStyle(.filled)
-                    .disabled(portal.isOpening)
+                    .disabled(page.isOpening)
             } else {
-                Button(caption) { portal.open(scope) }
+                Button(caption) { page.open(scope, plan: plan) }
                     .buttonStyle(.secondary)
-                    .disabled(portal.isOpening)
+                    .disabled(page.isOpening)
             }
-            InlineError(portal.error)
+            InlineError(page.error)
         }
     }
 }
@@ -274,14 +280,15 @@ private struct PortalButton: View {
 /// The last line of whichever plan card is showing.
 private struct PaymentRow: View {
     let scope: SettingsScope
+    var hasLine = true
 
-    @State private var portal = Portal()
+    @State private var portal = HostedPage()
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Divider().padding(.top, 12)
+            if hasLine { Divider().padding(.top, 12) }
             SettingsRowAnchor(anchor: "payment-invoices") {
                 ItemRow(
                     title: AppStrings.translate(appLocale, "settings.billingPortalTitle"),
@@ -357,16 +364,36 @@ private struct StatusNotices: View {
         return t("settings.noticePlanEnds", ["date": date, "release": release])
     }
 
+    /// Past the hold it says only that we stopped holding the number. The job that gives it back
+    /// runs once a day and can fail, so coming back may still bring the same one.
+    private var endedText: String {
+        guard let day = numberReleaseDay(company.canceled_at, locale: appLocale) else {
+            return t("settings.planEndedUndated", ["days": "\(cancellationGraceDays)"])
+        }
+        return isWithinCancellationGrace(company.canceled_at)
+            ? t("settings.planEndedHeld", ["date": day])
+            : t("settings.planEndedHoldOver", ["date": day])
+    }
+
+    /// #722: resubscribe is offered only where the server lists it.
+    private var canComeBack: Bool { canManage && company.allowed_actions.allows("resubscribe") }
+
     var body: some View {
-        if company.hasFailedPayment {
+        if company.subscription_status == SubscriptionStatus.canceled {
+            AttentionNotice(endedText, hasButtons: canComeBack) {
+                HostedPageButton(
+                    scope: scope, label: t("settings.resubscribe"), plan: company.plan ?? "starter", solid: true
+                )
+            }
+        } else if company.hasFailedPayment {
             AttentionNotice(
                 t("shell.needsYouPaymentFailed"), hasButtons: company.asksForCard(canManage: canManage)
             ) {
-                PortalButton(scope: scope, label: t("shell.needsYouUpdateCard"), solid: true)
+                HostedPageButton(scope: scope, label: t("shell.needsYouUpdateCard"), solid: true)
             }
         } else if company.subscriptionActive && company.cancel_at_period_end {
             AttentionNotice(endingText, hasButtons: canUndo) {
-                PortalButton(scope: scope, label: t("settings.noticeKeepMyPlan"))
+                HostedPageButton(scope: scope, label: t("settings.noticeKeepMyPlan"), solid: true)
                 ExportContactsButton(scope: scope)
             }
         }
@@ -432,8 +459,6 @@ private struct PlanCard: View {
     let onPauseChanged: @MainActor () -> Void
     let onRefreshCompany: @MainActor () -> Void
 
-    @State private var opening = false
-    @State private var error: String?
     @State private var changingPlan = false
     @State private var keepingPro = false
     @State private var resuming = false
@@ -496,42 +521,14 @@ private struct PlanCard: View {
         // itself mid-render.
         let shape = planCardShape(read)
         if company.subscription_status == SubscriptionStatus.canceled {
-            SettingsCard(title: t("settings.subscriptionTitle"), anchor: "subscription") {
-                Text(t("settings.subscriptionCanceled"))
-                    .font(.golos(15))
-                // #277 follow-up: the answer to what they told us on the way
-                // out, said once more while the number can still be saved.
-                // ABOVE the hold sentence on purpose — the shared seasonal copy
-                // points at "the date below", and that date is the next thing
-                // in this card. Draws nothing for the four reasons we have
-                // nothing honest to add to, once it has been waved away, and
-                // once the hold has expired.
-                if canManage {
+            // The notice at the top says what happened and has the way back.
+            if canManage {
+                SettingsCard(anchor: "subscription") {
+                    // #277: the answer to what they told us on the way out, once, while the number
+                    // can still be saved. Draws nothing when we have nothing honest to add.
                     WinbackNote(scope: scope, company: company)
+                    PaymentRow(scope: scope, hasLine: false)
                 }
-                Text(holdSentence)
-                    .font(.golos(15))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 12)
-                InlineError(error)
-                // #722: resubscribe is offered only where the server lists it.
-                if canManage && company.allowed_actions.allows("resubscribe") {
-                    // Unchanged, and still the loud one: "come back on exactly
-                    // what you had". The win-back's own control is quieter,
-                    // because steering somebody who has already left toward the
-                    // cheaper plan is a decision that should be theirs.
-                    Button(
-                        opening
-                            ? t("settings.billingOpening")
-                            : t("settings.resubscribe")
-                    ) {
-                        resubscribe(plan: company.plan ?? "starter")
-                    }
-                    .buttonStyle(.filled)
-                    .disabled(opening)
-                    .padding(.top, 10)
-                }
-                paymentRow
             }
         } else if shape == .paused {
             pausedPlan
@@ -575,10 +572,9 @@ private struct PlanCard: View {
         }
     }
 
-    /// "Update card" at the top opens the same page, so the row goes while that shows.
     @ViewBuilder
     private var paymentRow: some View {
-        if canManage && !company.asksForCard(canManage: canManage) { PaymentRow(scope: scope) }
+        if canManage { PaymentRow(scope: scope) }
     }
 
     private func planTerms(_ facts: PlanFacts) -> some View {
@@ -816,46 +812,6 @@ private struct PlanCard: View {
         }
     }
 
-    /// What is true about the number on a workspace that has already left.
-    ///
-    /// Three states, because the hold really does have three and the sentence
-    /// this replaced ("30 days after your last period") described none of them:
-    ///
-    ///   inside the hold   the date it goes, which is the only actionable fact.
-    ///   past the hold     the hold ENDED. Deliberately not "your number has
-    ///                     been released": the release job runs daily, so
-    ///                     between the deadline and the next run the number may
-    ///                     still be ours, and the honest claim at that boundary
-    ///                     is about the hold rather than about the carrier.
-    ///   no `canceled_at`  the general rule, with no date invented for it.
-    ///
-    /// THE EXPIRED BRANCH MAY NOT SPEAK IN THE PAST TENSE EITHER. It used to
-    /// end "resubscribing now sets you up with a new number", which is the same
-    /// claim in different words: this sentence flips on the DEVICE clock at
-    /// `canceled_at + 30d`, while the release runs on a once-daily cron
-    /// (`0 14 * * *`) that can also fail and retry. For up to a day the number
-    /// is still suspended-not-released, and `runGraceJob` only ever looks at
-    /// companies whose `subscription_status` is still `canceled` — so somebody
-    /// who came back inside that window would keep the number we had just told
-    /// them was gone. What is certain at that boundary is that we can no longer
-    /// PROMISE it, and that is what it says. It does not promise the reverse
-    /// either: inviting somebody to race a cron is not an offer.
-    /// The guards in `SettingsLogicTests` follow these three keys into the
-    /// English catalogue. That preserves the two load-bearing claims after the
-    /// extraction: the hold starts on cancellation, and an expired hold says we
-    /// cannot promise the number rather than claiming the daily release job has
-    /// already run.
-    private var holdSentence: String {
-        let days = String(cancellationGraceDays)
-        guard let day = numberReleaseDay(company.canceled_at, locale: appLocale) else {
-            return t("settings.holdRule", ["days": days])
-        }
-        if !isWithinCancellationGrace(company.canceled_at) {
-            return t("settings.holdEndedOn", ["days": days, "date": day])
-        }
-        return t("settings.holdUntil", ["date": day])
-    }
-
     private func keepPro() {
         keepingPro = true
         Task {
@@ -867,20 +823,6 @@ private struct PlanCard: View {
             } catch {
                 scope.showMessage(error.userMessage)
             }
-        }
-    }
-
-    private func resubscribe(plan: String) {
-        opening = true
-        error = nil
-        Task {
-            do {
-                let hosted = try await scope.repo.checkout(scope.companyId, plan: plan)
-                openExternal(hosted.url)
-            } catch {
-                self.error = error.userMessage
-            }
-            opening = false
         }
     }
 }
@@ -1404,7 +1346,7 @@ private struct OffRampCard: View {
 
     /// Through `numberReleaseDay`, which is the one place on this screen the
     /// release date is computed. This card used to add its own 30 days in its own
-    /// arithmetic; the Subscription card above it now names the same day, and two
+    /// arithmetic; the notice above it names the same day, and two
     /// independently-derived deadlines is one drift away from telling an owner
     /// two different days they lose their number.
     ///
@@ -1437,15 +1379,17 @@ private struct OffRampCard: View {
 
 // MARK: - Cancelling (#277)
 
-/// #277: the way out, then the optional question.
+/// #277: the optional question, folded, then the way out.
 ///
+///  - The question comes first, because the button leaves the app and nobody comes back to answer.
+///    Folded it is one line, so the button stays in view.
 ///  - One press from landing on Billing reaches Stripe, answering nothing. The button is never
 ///    folded away, never waits for an answer or for the pause read, and only its own request
 ///    disables it. Regulators hold a cancel path to no more steps than subscribing took.
 ///  - Nothing on the card is filled, so nothing is louder than leaving. There is no "Never mind":
 ///    nothing has started.
 ///  - The reason is recorded beside the handoff and never awaited.
-///  - What we can say back to a reason comes last, so it never pushes the way out down the page.
+///  - What we can say back to a reason comes last, under the button.
 ///  - Only the owner's portal can cancel (#421), so others are told who can.
 @MainActor
 private struct CancelCard: View {
@@ -1498,6 +1442,8 @@ private struct CancelCard: View {
 
     private var leaving: some View {
         VStack(alignment: .leading, spacing: 0) {
+            CancellationReasonQuestion(chosen: $chosen, detail: $detail, opening: opening)
+                .padding(.top, 4)
             // One line with the key on it: `CancelOneActionTests` finds the way out by that line.
             Button(opening ? t("settings.billingOpening") : t("settings.cancelExitAction")) { handOff() }
                 .buttonStyle(.secondary)
@@ -1505,8 +1451,6 @@ private struct CancelCard: View {
                 .disabled(opening)
                 .padding(.top, 10)
             InlineError(error)
-            CancellationReasonQuestion(chosen: $chosen, detail: $detail, opening: opening)
-                .padding(.top, 8)
             // LAST, and after the exit on purpose: see the card's comment.
             // Computed from the LOCAL selection rather than read back from the
             // server: the answer belongs to the tap, and a round trip would put
@@ -1944,8 +1888,7 @@ private struct PauseOfferNote: View {
 ///
 /// That card's docblock forbids persuasion in as many words — "a screen that
 /// argues with them about leaving... is the last thing they will remember about
-/// us" — and it is right. This sits in the Subscription card beside
-/// Resubscribe, which is the control it is about.
+/// us" — and it is right. This sits under it, above "Payment and invoices".
 ///
 /// # The three gates, in the order they cost something
 ///
@@ -1973,8 +1916,6 @@ private struct WinbackNote: View {
 
     @State private var stated: String?
     @State private var dismissed = false
-    @State private var opening = false
-    @State private var error: String?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -2021,11 +1962,9 @@ private struct WinbackNote: View {
                         }
                         .buttonStyle(.secondary)
                     }
-                    .padding(.top, 6)
-                    InlineError(error)
+                    .padding(.top, 10)
+                    Divider().padding(.top, 12)
                 }
-                .cancellationNoteBox()
-                .padding(.top, 12)
             }
         }
         .task(id: open) {
@@ -2067,11 +2006,7 @@ private struct WinbackNote: View {
         case .resubscribeStarter:
             // #722: resubscribe is offered only where the server lists it.
             if company.allowed_actions.allows("resubscribe") {
-                Button(opening ? t("settings.billingOpening") : label) {
-                    comeBack(on: "starter")
-                }
-                .buttonStyle(.secondary)
-                .disabled(opening)
+                HostedPageButton(scope: scope, label: label, plan: "starter")
             }
         case .openHelp:
             NavigationLink(label, value: SettingsSection.help)
@@ -2118,20 +2053,6 @@ private struct WinbackNote: View {
                     AppStrings.translate(locale, "settings.winbackDismissFailed")
                 )
             }
-        }
-    }
-
-    private func comeBack(on plan: String) {
-        opening = true
-        error = nil
-        Task {
-            do {
-                let hosted = try await scope.repo.checkout(scope.companyId, plan: plan)
-                openExternal(hosted.url)
-            } catch {
-                self.error = error.userMessage
-            }
-            opening = false
         }
     }
 }

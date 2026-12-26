@@ -1,7 +1,6 @@
 "use client";
 
-import { DEFAULT_LOCALE, roleHasCapability, USAGE_EXPORT_CAPABILITY } from "@loonext/shared";
-import type { BillingCurrency } from "@loonext/shared";
+import { roleHasCapability, USAGE_EXPORT_CAPABILITY } from "@loonext/shared";
 import { Gauge, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -12,7 +11,6 @@ import { CapDialog } from "@/components/settings/cap-control";
 import { ExportUsage } from "@/components/settings/export-usage";
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
 import { onSettingsAnchor } from "@/components/settings/settings-search";
-import { StorageBreakdown } from "@/components/settings/storage-breakdown";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ItemRow } from "@/components/ui/item-row";
@@ -25,33 +23,8 @@ import type { Usage, UsageMonth } from "@/lib/api/types";
 import { useUsage } from "@/lib/api/usage";
 import { useActiveCompany } from "@/lib/company/provider";
 import { capSegments, MAX_CAP_MULTIPLIER, normalizeMultiplier } from "@/lib/settings/cap-control";
+import { ownMoney } from "@/lib/settings/own-money";
 import { cn } from "@/lib/utils";
-
-/**
- * #522: money in the currency the workspace is actually charged in.
- *
- * This hardcoded `currency: "USD"` — harmless while every workspace really was
- * billed USD, and actively wrong the moment one is not: the API now prices these
- * figures at the customer's own rates, so a hardcoded label would have printed a
- * CA$40 overage as "US$40". Worse than the bug it replaced, which is exactly the
- * trap this issue keeps setting.
- *
- * The currency arrives ON the payload rather than being read from the company
- * row, so the number and its label cannot come from two different places.
- */
-function dollars(
-  cents: number,
-  currency: BillingCurrency = "usd",
-  locale: string = DEFAULT_LOCALE,
-): string {
-  return (cents / 100).toLocaleString(locale, {
-    style: "currency",
-    currency: currency.toUpperCase(),
-    // A Canadian reading their own invoice should see "$40.00", not "CA$40.00" —
-    // the qualifier belongs on a foreign price, and this is their own money.
-    currencyDisplay: "narrowSymbol",
-  });
-}
 
 function periodRange(t: Translate, usage: Usage): string | null {
   if (!usage.period_start || !usage.period_end) return null;
@@ -64,66 +37,36 @@ function periodRange(t: Translate, usage: Usage): string | null {
 }
 
 /**
- * #178 'pacing': name what is running hot by comparing each meter against its
- * included allowance (used_segments vs included_segments, voice.used_minutes
- * vs voice.included_minutes). Both past the 80% alert line name both; below
- * it, the hotter share leads.
- */
-function pacingSubjects(usage: Usage): ("messages" | "calling")[] {
-  const messages =
-    usage.included_segments > 0
-      ? usage.used_segments / usage.included_segments
-      : 0;
-  const calling =
-    usage.voice.included_minutes > 0
-      ? usage.voice.used_minutes / usage.voice.included_minutes
-      : 0;
-  const HOT = 0.8;
-  // #228/D100: these are DISCRIMINATORS, not labels. The subject used to be its
-  // own English name, so translating the sentence would have silently broken
-  // the `includes` branches that read it.
-  if (messages >= HOT && calling >= HOT) return ["messages", "calling"];
-  if (calling >= HOT) return ["calling"];
-  if (messages >= HOT) return ["messages"];
-  return calling > messages ? ["calling"] : ["messages"];
-}
-
-/**
- * #178: where this period stands, in words and never as a meter. Figures show
- * only once usage runs past what the plan covers.
+ * #178: where this period stands, in words. The amounts of texts and minutes are behind
+ * "Show the numbers" (D34).
+ *
+ * The server's status is about how the whole period is going, so it can be quiet while the
+ * plan is already used up. Being past the plan is read from the numbers themselves.
  */
 function FairUseRow({ usage }: { usage: Usage }) {
   const t = useT();
-  if (usage.status === "quiet") {
-    return <ItemRow title={t("settingsMore.usageWithinFairUse")} href="/legal/fair-use" />;
-  }
-
   const { voice } = usage;
+  const money = (cents: number) => ownMoney(cents, usage.currency, t.locale);
   const isPast =
     usage.used_segments > usage.included_segments ||
     (voice.included_minutes > 0 && voice.used_minutes > voice.included_minutes);
-  const amount = usage.overage_projection.projected_overage_cents;
-  const detail = pacingSubjects(usage).map((subject) =>
-    subject === "messages"
-      ? t("settingsMore.usageMessagesUsed", {
-          used: usage.used_segments.toLocaleString(t.locale),
-          included: usage.included_segments.toLocaleString(t.locale),
-        })
-      : t("settingsMore.usageMinutesUsed", {
-          used: voice.used_minutes.toLocaleString(t.locale),
-          included: voice.included_minutes.toLocaleString(t.locale),
-        }),
-  );
-  if (amount > 0) {
-    detail.push(
-      t("settingsMore.usageExtraByEnd", { amount: dollars(amount, usage.currency, t.locale) }),
-    );
+  const soFar = usage.projected_overage_cents + (voice.projected_overage_cents ?? 0);
+  // The prices are null for a role that can't see billing.
+  const byEnd =
+    usage.status === "quiet" ? 0 : (usage.overage_projection?.projected_overage_cents ?? 0);
+
+  if (!isPast && byEnd === 0) {
+    return <ItemRow title={t("settingsMore.usageWithinFairUse")} href="/legal/fair-use" />;
   }
+  const detail = [
+    isPast && soFar > 0 && t("settingsMore.usageExtraSoFar", { amount: money(soFar) }),
+    byEnd > soFar && t("settingsMore.usageExtraByEnd", { amount: money(byEnd) }),
+  ].filter(Boolean);
   return (
     <ItemRow
       // The notice above a paused period already has the triangle.
       leading={
-        usage.status === "pacing" && (
+        usage.status !== "capped" && (
           <TriangleAlert className="size-4 shrink-0 text-warning" strokeWidth={1.75} aria-hidden />
         )
       }
@@ -206,7 +149,7 @@ function monthLabel(month: string, locale: string, long = false): string {
   );
 }
 
-/** G8: 6-month history bars — petrol fill, tabular counts, month labels. */
+/** G8: the months we have, up to six: petrol fill, tabular counts, month labels. */
 function HistoryBars({ history }: { history: UsageMonth[] }) {
   const t = useT();
   const max = Math.max(1, ...history.map((entry) => entry.segments));
@@ -298,7 +241,7 @@ function UsageNumbers({ usage }: { usage: Usage }) {
                 <ItemRow
                   title={t("settingsMore.usageExtraMessages")}
                   detail={number(usage.overage_segments)}
-                  value={dollars(usage.projected_overage_cents, usage.currency, t.locale)}
+                  value={ownMoney(usage.projected_overage_cents, usage.currency, t.locale)}
                 />
               )}
               {usage.inbound_segments > 0 && (
@@ -311,7 +254,6 @@ function UsageNumbers({ usage }: { usage: Usage }) {
               {voice.included_minutes > 0 && (
                 <ItemRow
                   title={t("settingsMore.usageCallingMinutes")}
-                  detail={voice.overage_billed ? t("settingsMore.usageExtraMinutesRate") : undefined}
                   value={t("settingsMore.usageOfIncluded", {
                     used: number(voice.used_minutes),
                     included: number(voice.included_minutes),
@@ -322,7 +264,7 @@ function UsageNumbers({ usage }: { usage: Usage }) {
                 <ItemRow
                   title={t("settingsMore.usageExtraMinutes")}
                   detail={number(voice.overage_minutes)}
-                  value={dollars(voice.projected_overage_cents ?? 0, usage.currency, t.locale)}
+                  value={ownMoney(voice.projected_overage_cents ?? 0, usage.currency, t.locale)}
                 />
               )}
               {voice.cap_minutes !== null && (
@@ -331,9 +273,6 @@ function UsageNumbers({ usage }: { usage: Usage }) {
                   value={t("settingsMore.usageMinutesCount", { count: number(voice.cap_minutes) })}
                 />
               )}
-            </div>
-            <div className="mt-4">
-              <StorageBreakdown storage={usage.storage} />
             </div>
           </NumbersSection>
 
@@ -344,7 +283,7 @@ function UsageNumbers({ usage }: { usage: Usage }) {
           )}
 
           {usage.history.length > 0 && (
-            <NumbersSection id="usage-history" title={t("appShell.usageLastSixMonths")}>
+            <NumbersSection id="usage-history" title={t("appShell.usageByMonth")}>
               <HistoryBars history={usage.history} />
             </NumbersSection>
           )}
@@ -477,6 +416,8 @@ function PeriodUsage({ usage, capMultiplier }: { usage: Usage; capMultiplier: nu
         current={capMultiplier}
         includedMessages={usage.included_segments}
         includedMinutes={usage.voice.cap_minutes === null ? null : usage.voice.included_minutes}
+        allowanceCost={usage.allowance_overage_cents ?? null}
+        currency={usage.currency}
       />
     </div>
   );

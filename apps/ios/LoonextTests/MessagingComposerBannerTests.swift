@@ -16,7 +16,6 @@ final class MessagingComposerBannerTests: XCTestCase {
             projected_overage_cents: 0,
             overage_projection: UsageOverageProjection(),
             history: [],
-            storage: UsageStorage(),
             voice: UsageVoice()
         )
     }

@@ -903,7 +903,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportTo" to "To",
         "settingsMore.exportAlreadyBuilding" to
             "Another one is still being put together. Ask again once it's ready.",
-        "settingsMore.startIt" to "Start it",
         "settingsMore.export" to "Export",
         "settingsMore.download" to "Download",
         "settingsMore.exportQueued" to "Queued.",
@@ -931,8 +930,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.usageWithinFairUse" to "Within fair use",
         "settingsMore.usageOnPacePast" to "On pace to go past your plan",
         "settingsMore.usagePastPlan" to "Past what your plan includes",
-        "settingsMore.usageMessagesUsed" to "{used} of {included} included messages used.",
-        "settingsMore.usageMinutesUsed" to "{used} of {included} included calling minutes used.",
+        "settingsMore.usageExtraSoFar" to "{amount} extra so far.",
         "settingsMore.usageExtraByEnd" to "About {amount} extra by the end of the period.",
         "settingsMore.usageDelivered" to "Texts delivered",
         "settingsMore.usageNotDelivered" to "{count} didn't get through",
@@ -941,6 +939,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.usageMessagesCount" to "{count} messages",
         "settingsMore.usageOnlyOwnerCap" to "Only the owner can change this",
         "settingsMore.usageCapNote" to "At the cap, sending and calling pause. Nothing is billed past it.",
+        "settingsMore.usageCapMostExtra" to "At most {amount} extra a month.",
         "settingsMore.usageCallsPauseAt" to "Calls pause at {count} minutes.",
         "settingsMore.usageCapSaved" to "Sending now pauses at {count} messages.",
         "settingsMore.usagePausedTexts" to
@@ -964,7 +963,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.usageAlwaysFree" to "Always free",
         "settingsMore.usageCallingMinutes" to "Calling minutes",
         "settingsMore.usageExtraMinutes" to "Extra minutes",
-        "settingsMore.usageExtraMinutesRate" to "Extra minutes are 1¢ each",
         "settingsMore.usageCallingPausesAt" to "Calling pauses at",
         "settingsMore.usageMinutesCount" to "{count} minutes",
         "settingsMore.usageCounting" to
@@ -986,16 +984,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.usedOfCap" to "{used} of {cap}",
         "settingsMore.off" to "Off",
         "settingsMore.aiNearLimit" to "Close to this month's limit. It resets on the 1st.",
-        "settingsMore.storageReceived" to "Attachments received",
-        "settingsMore.storageSent" to "Attachments sent",
-        "settingsMore.storageNotes" to "Files your crew added",
-        "settingsMore.storageVoicemail" to "Voicemail recordings",
-        "settingsMore.storageOther" to "Other files",
-        "settingsMore.storedFree" to "{size} stored. Free on every plan.",
         "settingsMore.showNumbers" to "Show the numbers",
-        "settingsMore.storage" to "Storage",
         "settingsMore.louThisMonth" to "Lou this month",
-        "settingsMore.lastSixMonths" to "Last 6 months",
+        "settingsMore.messagesByMonth" to "Messages by month",
         "settingsMore.howCounted" to "How messages are counted",
         "settingsMore.countryUs" to "United States",
         "settingsMore.countryCa" to "Canada",
@@ -1113,7 +1104,7 @@ object SettingsMoreStrings : AppStrings.Section {
         // guard fails, which is the point of it.
         "settingsMore.exportUsageAction" to "Export usage",
         "settingsMore.exportUsageNote" to
-            "It counts what we measured. It has no prices and is not a copy of your Stripe invoice.",
+            "The file has no prices and is not a copy of your Stripe invoice.",
 
         // -- The two refusals the settings screens raise themselves -----------
         // Everything the API refuses with arrives already phrased for a person
@@ -2087,7 +2078,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportTo" to "Au",
         "settingsMore.exportAlreadyBuilding" to
             "Une autre est encore en préparation. Redemandez une fois qu'elle sera prête.",
-        "settingsMore.startIt" to "Lancer",
         "settingsMore.export" to "Exportation",
         "settingsMore.download" to "Télécharger",
         "settingsMore.exportQueued" to "En file d'attente.",
@@ -2116,8 +2106,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.usageWithinFairUse" to "Dans les limites de l'utilisation équitable",
         "settingsMore.usageOnPacePast" to "En voie de dépasser votre forfait",
         "settingsMore.usagePastPlan" to "Au-delà de ce que votre forfait inclut",
-        "settingsMore.usageMessagesUsed" to "{used} messages utilisés sur {included} inclus.",
-        "settingsMore.usageMinutesUsed" to "{used} minutes d'appel utilisées sur {included} incluses.",
+        "settingsMore.usageExtraSoFar" to "{amount} de plus jusqu'ici.",
         "settingsMore.usageExtraByEnd" to "Environ {amount} de plus d'ici la fin de la période.",
         "settingsMore.usageDelivered" to "Textos livrés",
         "settingsMore.usageNotDelivered" to "{count} ne sont pas passés",
@@ -2126,6 +2115,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.usageMessagesCount" to "{count} messages",
         "settingsMore.usageOnlyOwnerCap" to "Seul le propriétaire peut changer ceci",
         "settingsMore.usageCapNote" to "Au plafond, les envois et les appels s'arrêtent. Rien n'est facturé au-delà.",
+        "settingsMore.usageCapMostExtra" to "Au plus {amount} de plus par mois.",
         "settingsMore.usageCallsPauseAt" to "Les appels s'arrêtent à {count} minutes.",
         "settingsMore.usageCapSaved" to "Les envois s'arrêtent maintenant à {count} messages.",
         "settingsMore.usagePausedTexts" to
@@ -2152,7 +2142,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.usageAlwaysFree" to "Toujours gratuits",
         "settingsMore.usageCallingMinutes" to "Minutes d'appel",
         "settingsMore.usageExtraMinutes" to "Minutes supplémentaires",
-        "settingsMore.usageExtraMinutesRate" to "Les minutes supplémentaires coûtent 1 ¢ chacune",
         "settingsMore.usageCallingPausesAt" to "Pause des appels à",
         "settingsMore.usageMinutesCount" to "{count} minutes",
         "settingsMore.usageCounting" to
@@ -2176,17 +2165,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.off" to "Désactivé",
         "settingsMore.aiNearLimit" to
             "Proche de la limite du mois. Elle se réinitialise le 1er.",
-        "settingsMore.storageReceived" to "Pièces jointes reçues",
-        "settingsMore.storageSent" to "Pièces jointes envoyées",
-        "settingsMore.storageNotes" to "Fichiers ajoutés par votre équipe",
-        "settingsMore.storageVoicemail" to "Enregistrements de boîte vocale",
-        "settingsMore.storageOther" to "Autres fichiers",
-        "settingsMore.storedFree" to
-            "{size} stockés. Gratuit sur tous les forfaits.",
         "settingsMore.showNumbers" to "Afficher les chiffres",
-        "settingsMore.storage" to "Stockage",
         "settingsMore.louThisMonth" to "Lou ce mois-ci",
-        "settingsMore.lastSixMonths" to "6 derniers mois",
+        "settingsMore.messagesByMonth" to "Messages par mois",
         "settingsMore.howCounted" to "Comment les textos sont comptés",
         "settingsMore.countryUs" to "États-Unis",
         "settingsMore.countryCa" to "Canada",
@@ -2296,8 +2277,7 @@ object SettingsMoreStrings : AppStrings.Section {
 
         "settingsMore.exportUsageAction" to "Exporter l'utilisation",
         "settingsMore.exportUsageNote" to
-            "Le fichier compte ce que nous avons mesuré. Il ne contient aucun prix et n'est pas " +
-            "une copie de votre facture Stripe.",
+            "Le fichier ne contient aucun prix et n'est pas une copie de votre facture Stripe.",
 
         // Copié de `thread.cantReachLoonext` : même refus, mêmes mots.
         "settingsMore.cantReachLoonext" to

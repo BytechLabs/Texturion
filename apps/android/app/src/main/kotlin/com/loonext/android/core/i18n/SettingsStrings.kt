@@ -928,7 +928,7 @@ private val BILLING_EN = mapOf(
         "Your plan runs to the end of the billing period. We hold your number for {days} days " +
         "after the plan ends, then release it for good.",
     "settings.cancelWhyAsk" to "Tell us why (optional)",
-    "settings.cancelDetailLabel" to "Anything you want to tell us (optional)",
+    "settings.cancelDetailLabel" to "Anything else worth telling us?",
     "settings.cancelCharactersLeft" to "{count} characters left.",
     "settings.cancelExportAction" to "Export contacts",
     "settings.cancelExporting" to "Exporting…",
@@ -970,26 +970,14 @@ private val BILLING_EN = mapOf(
         "the plan ends.",
     "settings.noticeKeepMyPlan" to "Keep my plan",
 
-    "settings.subscriptionTitle" to "Subscription",
-    "settings.subscriptionCanceled" to "Your subscription is canceled.",
-    "settings.subscriptionCanceledInGrace" to
-        "Your subscription is canceled. You can't send until you're back, but your " +
-        "number is still taking messages and your history is untouched.",
+    "settings.planEndedHeld" to "Your plan has ended. We hold your number until {date}.",
+    "settings.planEndedHoldOver" to
+        "Your plan has ended, and we stopped holding your number on {date}. You may get a new " +
+        "one if you come back. Your messages are still here.",
+    "settings.planEndedUndated" to
+        "Your plan has ended. We hold your number for {days} days after that.",
     "settings.winbackNoThanks" to "No thanks",
     "settings.winbackDismissFailed" to "Couldn't save that. Try again.",
-    "settings.holdEndedOn" to
-        "The {days}-day hold on your number ended on {date}. We are not keeping it for you " +
-        "any more, so plan on a new number if you resubscribe. Your message history is " +
-        "still here either way.",
-    "settings.holdEnded" to
-        "The {days}-day hold on your number has ended. Resubscribing now sets you up " +
-        "with a new number. Your message history is still here.",
-    "settings.holdUntil" to
-        "We hold your number until {date}. Resubscribe before then and everything picks up " +
-        "where it left off.",
-    "settings.holdRule" to
-        "We hold your number for {days} days after the plan ends. " +
-        "Resubscribe before then and everything picks up where it left off.",
     "settings.resubscribe" to "Resubscribe",
 
     "settings.planTitle" to "Plan",
@@ -1069,7 +1057,7 @@ private val BILLING_EN = mapOf(
     "settings.offerRegistrationFeePaid" to " You have already paid the one-time registration fee, and it is charged at most once per workspace, ever. Coming back does not charge it again.",
     "settings.offerSeasonalBody" to "It keeps receiving texts the whole time, so nothing a customer sends is lost. You cannot reply until you are back, and your message history stays put. The {days} days run after the plan ends, so a quiet season longer than that outruns the hold and the number goes back to the phone company.",
     "settings.offerSeasonalGraceBody" to "It is still receiving texts, so nothing a customer sends is lost, though you cannot reply until you are back. That date is {days} days after the plan ended. Resubscribe before then and the number and your whole message history come back with you.",
-    "settings.offerSeasonalGraceHeading" to "Your number is still yours until the date below",
+    "settings.offerSeasonalGraceHeading" to "Your number is still yours until the date above",
     "settings.offerSeasonalHeading" to "Your number is held for {days} days after the plan ends",
     "settings.offerStarterCovers" to "It covers {seats} people and {numbers} business numbers.",
     "settings.offerStarterCoversOne" to "It covers {seats} people and {numbers} business number.",
@@ -1254,7 +1242,7 @@ private val BILLING_FR = mapOf(
         "Votre forfait se poursuit jusqu'à la fin de la période de facturation. Nous gardons " +
         "votre numéro {days} jours après la fin du forfait, puis il est libéré définitivement.",
     "settings.cancelWhyAsk" to "Dites-nous pourquoi (facultatif)",
-    "settings.cancelDetailLabel" to "Ce que vous voulez nous dire (facultatif)",
+    "settings.cancelDetailLabel" to "Autre chose à nous dire ?",
     "settings.cancelCharactersLeft" to "Il reste {count} caractères.",
     "settings.cancelExportAction" to "Exporter les clients",
     "settings.cancelExporting" to "Exportation…",
@@ -1304,28 +1292,15 @@ private val BILLING_FR = mapOf(
         "{days} jours après la fin du forfait.",
     "settings.noticeKeepMyPlan" to "Garder mon forfait",
 
-    "settings.subscriptionTitle" to "Abonnement",
-    "settings.subscriptionCanceled" to "Votre abonnement est annulé.",
-    "settings.subscriptionCanceledInGrace" to
-        "Votre abonnement est annulé. Vous ne pouvez pas envoyer tant que vous n'êtes " +
-        "pas de retour, mais votre numéro reçoit toujours les textos et votre " +
-        "historique est intact.",
+    "settings.planEndedHeld" to
+        "Votre forfait est terminé. Nous gardons votre numéro jusqu'au {date}.",
+    "settings.planEndedHoldOver" to
+        "Votre forfait est terminé, et nous ne gardons plus votre numéro depuis le {date}. Vous " +
+        "pourriez en recevoir un nouveau si vous revenez. Vos messages sont toujours ici.",
+    "settings.planEndedUndated" to
+        "Votre forfait est terminé. Nous gardons votre numéro {days} jours après la fin.",
     "settings.winbackNoThanks" to "Non merci",
     "settings.winbackDismissFailed" to "Impossible d'enregistrer. Réessayez.",
-    "settings.holdEndedOn" to
-        "La conservation de votre numéro pendant {days} jours a pris fin le {date}. Nous ne " +
-        "le gardons plus pour vous : prévoyez un nouveau numéro si vous vous réabonnez. " +
-        "Votre historique de messages reste ici dans tous les cas.",
-    "settings.holdEnded" to
-        "La conservation de {days} jours de votre numéro a pris fin. Vous réabonner " +
-        "maintenant vous donne un nouveau numéro. Votre historique de textos est " +
-        "toujours là.",
-    "settings.holdUntil" to
-        "Nous conservons votre numéro jusqu'au {date}. Réabonnez-vous avant cette date et " +
-        "tout reprend là où vous l'aviez laissé.",
-    "settings.holdRule" to
-        "Nous conservons votre numéro pendant {days} jours après la fin du forfait. " +
-        "Réabonnez-vous avant cette date et tout reprend là où vous l'aviez laissé.",
     "settings.resubscribe" to "Se réabonner",
 
     "settings.planTitle" to "Forfait",
@@ -1385,7 +1360,7 @@ private val BILLING_FR = mapOf(
     "settings.offerRegistrationFeePaid" to " Vous avez déjà payé les frais d'inscription uniques, et ils sont facturés au plus une fois par espace de travail, à jamais. Revenir ne les facture pas de nouveau.",
     "settings.offerSeasonalBody" to "Il continue de recevoir les textos tout du long, alors rien de ce qu'un client envoie n'est perdu. Vous ne pouvez pas répondre avant votre retour, et votre historique de messages reste en place. Les {days} jours courent après la fin du forfait : une saison tranquille plus longue dépasse donc la conservation, et le numéro retourne à la compagnie de téléphone.",
     "settings.offerSeasonalGraceBody" to "Il reçoit encore les textos, alors rien de ce qu'un client envoie n'est perdu, même si vous ne pouvez pas répondre avant votre retour. Cette date tombe {days} jours après la fin du forfait. Réabonnez-vous avant, et le numéro ainsi que tout votre historique de messages reviennent avec vous.",
-    "settings.offerSeasonalGraceHeading" to "Votre numéro vous appartient encore jusqu'à la date ci-dessous",
+    "settings.offerSeasonalGraceHeading" to "Votre numéro vous appartient encore jusqu'à la date ci-dessus",
     "settings.offerSeasonalHeading" to "Votre numéro est conservé {days} jours après la fin du forfait",
     "settings.offerStarterCovers" to "Il couvre {seats} personnes et {numbers} numéros d'entreprise.",
     "settings.offerStarterCoversOne" to "Il couvre {seats} personnes et {numbers} numéro d'entreprise.",

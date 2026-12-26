@@ -65,8 +65,7 @@ export function OffRampCard() {
   // tense: it would print a date that has already gone by as though it were
   // still coming. The release runs on a once-daily cron and can fail and be
   // retried, so this says the hold has ENDED rather than asserting the number
-  // is already back with the carrier, which is the same hedge HoldSentence
-  // makes a few lines down the page.
+  // is already back with the carrier, the same hedge the notice above makes.
   const holdEnded = releaseAt !== null && releaseAt.getTime() <= Date.now();
   const trimmed = draft.trim();
   const dirty = trimmed !== (saved ?? "");
@@ -139,7 +138,9 @@ export function OffRampCard() {
                 {t("settingsMore.offRampTurnOff")}
               </Button>
             )}
+            {/* Outline: "Resubscribe" at the top is the page's filled button. */}
             <Button
+              variant="outline"
               disabled={!dirty || trimmed.length === 0 || update.isPending}
               onClick={() => update.mutate({ offramp_message: trimmed })}
             >

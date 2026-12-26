@@ -34,7 +34,7 @@ export const settingsMoreEn = {
   /* #228 — the usage export. Both phones have had these three; the web
      read the English off packages/shared. */
   exportUsageAction: "Export usage",
-  exportUsageNote: "It counts what we measured. It has no prices and is not a copy of your Stripe invoice.",
+  exportUsageNote: "The file has no prices and is not a copy of your Stripe invoice.",
   /*
    * #244 — the on-call card's heading. Both phones read it from settingsMore.onCallTitle; the shared module held the English.
    */
@@ -852,8 +852,7 @@ export const settingsMoreEn = {
   usageWithinFairUse: "Within fair use",
   usageOnPacePast: "On pace to go past your plan",
   usagePastPlan: "Past what your plan includes",
-  usageMessagesUsed: "{used} of {included} included messages used.",
-  usageMinutesUsed: "{used} of {included} included calling minutes used.",
+  usageExtraSoFar: "{amount} extra so far.",
   usageExtraByEnd: "About {amount} extra by the end of the period.",
   usageDelivered: "Texts delivered",
   usageNotDelivered: "{count} didn't get through",
@@ -863,6 +862,7 @@ export const settingsMoreEn = {
   usageOnlyOwnerCap: "Only the owner can change this",
   usageCapNote: "At the cap, sending and calling pause. Nothing is billed past it.",
   usageCallsPauseAt: "Calls pause at {count} minutes.",
+  usageCapMostExtra: "At most {amount} extra a month.",
   usageCapSaved: "Sending now pauses at {count} messages.",
   usagePausedTexts: "Sending is paused until {date}. You reached your spending cap. Texts to you still arrive.",
   usagePausedCalls: "Calling is paused until {date}. You reached your spending cap. Missed callers still get your text-back.",
@@ -877,23 +877,9 @@ export const settingsMoreEn = {
   usageAlwaysFree: "Always free",
   usageCallingMinutes: "Calling minutes",
   usageExtraMinutes: "Extra minutes",
-  usageExtraMinutesRate: "Extra minutes are 1¢ each",
   usageCallingPausesAt: "Calling pauses at",
   usageMinutesCount: "{count} minutes",
   usageCounting: "A text counts as one message for every 160 characters, or 70 with emoji. A photo counts as three. Texts you receive are free.",
-
-  storageReceived: "Attachments received",
-  storageSent: "Attachments sent",
-  storageNotes: "Files your crew added",
-  storageVoicemail: "Voicemail recordings",
-  storageOther: "Other files",
-  storageEmpty:
-    "Nothing stored yet. Attachments in and out, files your crew adds, and " +
-    "voicemail recordings are all free on every plan.",
-  storageTotal: "{size} stored",
-  storageFree: "Free on every plan",
-  storageBarAria: "Storage: {parts}. Free on every plan.",
-  storageBarPart: "{size} {kind}",
 
   /* The timezone picker (D15) */
   timezoneSearchPlaceholder: "Search time zones…",
@@ -1094,7 +1080,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   extraNumberStarterCap: "Le forfait Starter s'arrête à {max} numéros (1 inclus + 1 supplémentaire). Passez à Pro pour en avoir plus.",
   extraNumberCurrency: "Les numéros supplémentaires sont facturés en dollars américains et ne peuvent pas encore être ajoutés à un abonnement facturé dans une autre devise. Écrivez au soutien et nous arrangerons cela.",
   exportUsageAction: "Exporter l'utilisation",
-  exportUsageNote: "Le fichier compte ce que nous avons mesuré. Il ne contient aucun prix et n'est pas une copie de votre facture Stripe.",
+  exportUsageNote: "Le fichier ne contient aucun prix et n'est pas une copie de votre facture Stripe.",
   onCallTitle: "De garde",
 
 
@@ -1937,8 +1923,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   usageWithinFairUse: "Dans les limites de l'utilisation équitable",
   usageOnPacePast: "En voie de dépasser votre forfait",
   usagePastPlan: "Au-delà de ce que votre forfait inclut",
-  usageMessagesUsed: "{used} messages utilisés sur {included} inclus.",
-  usageMinutesUsed: "{used} minutes d'appel utilisées sur {included} incluses.",
+  usageExtraSoFar: "{amount} de plus jusqu'ici.",
   usageExtraByEnd: "Environ {amount} de plus d'ici la fin de la période.",
   usageDelivered: "Textos livrés",
   usageNotDelivered: "{count} ne sont pas passés",
@@ -1948,6 +1933,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   usageOnlyOwnerCap: "Seul le propriétaire peut changer ceci",
   usageCapNote: "Au plafond, les envois et les appels s'arrêtent. Rien n'est facturé au-delà.",
   usageCallsPauseAt: "Les appels s'arrêtent à {count} minutes.",
+  usageCapMostExtra: "Au plus {amount} de plus par mois.",
   usageCapSaved: "Les envois s'arrêtent maintenant à {count} messages.",
   usagePausedTexts: "Les envois sont en pause jusqu'au {date}. Vous avez atteint votre plafond de dépenses. Les textos entrants arrivent toujours.",
   usagePausedCalls: "Les appels sont en pause jusqu'au {date}. Vous avez atteint votre plafond de dépenses. Les appelants manqués reçoivent toujours votre texto de rappel.",
@@ -1962,25 +1948,9 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   usageAlwaysFree: "Toujours gratuits",
   usageCallingMinutes: "Minutes d'appel",
   usageExtraMinutes: "Minutes supplémentaires",
-  usageExtraMinutesRate: "Les minutes supplémentaires coûtent 1 ¢ chacune",
   usageCallingPausesAt: "Pause des appels à",
   usageMinutesCount: "{count} minutes",
   usageCounting: "Un texto compte pour un message par tranche de 160 caractères, ou 70 avec des émojis. Une photo compte pour trois. Les textos reçus sont gratuits.",
-
-  storageReceived: "Pièces jointes reçues",
-  storageSent: "Pièces jointes envoyées",
-  storageNotes: "Fichiers ajoutés par votre équipe",
-  storageVoicemail: "Enregistrements de boîte vocale",
-  storageOther: "Autres fichiers",
-  storageEmpty:
-    "Rien de stocké pour l'instant. Les pièces jointes reçues et envoyées, " +
-    "les fichiers ajoutés par votre équipe et les enregistrements de boîte vocale sont " +
-    "gratuits sur tous les forfaits.",
-  storageTotal: "{size} stockés",
-  storageFree: "Gratuit sur tous les forfaits",
-  storageBarAria:
-    "Stockage : {parts}. Gratuit sur tous les forfaits.",
-  storageBarPart: "{size} de {kind}",
 
   timezoneSearchPlaceholder: "Rechercher un fuseau horaire…",
   timezoneNoMatch: "Aucun fuseau horaire ne correspond.",

@@ -235,7 +235,7 @@ const {
   CancelSubscriptionCard,
 } = await import("@/components/settings/cancel-subscription-card");
 
-const { HoldSentence, WinbackAnswer } = await import(
+const { PlanEndedNotice, WinbackAnswer } = await import(
   "@/components/settings/cancellation-answer"
 );
 
@@ -593,14 +593,14 @@ describe("#277 saying why, on the way out", () => {
     ).toEqual([CANCEL_ACTION]);
   });
 
-  it("CR-2b: only the optional question folds, and it sits below the exit", () => {
+  it("CR-2b: only the optional question folds, and it sits above the exit, which leaves the page", () => {
     const leave = renderCard();
     const question = screen.getByText(CANCEL_QUESTION).closest("details");
     expect(question?.open).toBe(false);
     expect(question?.contains(screen.getAllByRole("radio")[0])).toBe(true);
     expect(leave.closest("details")).toBeNull();
     expect(
-      Boolean(leave.compareDocumentPosition(question!) & Node.DOCUMENT_POSITION_FOLLOWING),
+      Boolean(leave.compareDocumentPosition(question!) & Node.DOCUMENT_POSITION_PRECEDING),
     ).toBe(true);
   });
 
@@ -841,7 +841,7 @@ function pick(label: string): void {
 }
 
 /** The buttons the card carries once a reason has been given, and no offer. */
-const QUIET_CARD_BUTTONS = [CANCEL_ACTION, "Clear"];
+const QUIET_CARD_BUTTONS = ["Clear", CANCEL_ACTION];
 
 /** Every filled control on screen: the ones that would outshout an outlined exit. */
 function louderThanLeaving(): (string | undefined)[] {
@@ -2047,7 +2047,8 @@ describe("#277 follow-up: the deadline on the canceled-state card", () => {
     const periodEnd = new Date(Date.now() + 20 * DAY_MS);
 
     render(
-      <HoldSentence
+      <PlanEndedNotice
+        canManage
         company={company({
           canceled_at: canceledAt.toISOString(),
           current_period_end: periodEnd.toISOString(),
@@ -2068,16 +2069,16 @@ describe("#277 follow-up: the deadline on the canceled-state card", () => {
     // daily, so between the deadline and the next sweep the number may still be
     // ours. The claim that is true at exactly this boundary is about the hold.
     render(
-      <HoldSentence
+      <PlanEndedNotice
+        canManage
         company={company({ canceled_at: daysAgo(CANCELLATION_GRACE_DAYS + 2) })}
       />,
     );
     const copy = (document.body.textContent ?? "").toLowerCase();
-    expect(copy).toContain("ended on");
-    expect(copy).toContain("new number");
+    expect(copy).toContain("stopped holding your number on");
+    expect(copy).toContain("may get a new one");
     expect(copy).not.toContain("hold your number until");
-    expect(copy).not.toContain("picks up where it left off");
-  });
+      });
 
   it("HOLD-2a: says nothing only the release cron can make true", () => {
     // This branch flips on the READER'S clock at `canceled_at + 30d`. Release
@@ -2093,7 +2094,8 @@ describe("#277 follow-up: the deadline on the canceled-state card", () => {
     // somebody the number is gone at a moment when pressing Resubscribe would
     // have kept it.
     render(
-      <HoldSentence
+      <PlanEndedNotice
+        canManage
         company={company({ canceled_at: daysAgo(CANCELLATION_GRACE_DAYS + 2) })}
       />,
     );
@@ -2129,7 +2131,7 @@ describe("#277 follow-up: the deadline on the canceled-state card", () => {
           Date.parse(canceledAt) + CANCELLATION_GRACE_DAYS * DAY_MS,
         ).getUTCFullYear(),
       );
-      render(<HoldSentence company={company({ canceled_at: canceledAt })} />);
+      render(<PlanEndedNotice canManage company={company({ canceled_at: canceledAt })} />);
       expect(document.body.textContent ?? "", `${days} days ago`).toContain(
         year,
       );
@@ -2138,17 +2140,17 @@ describe("#277 follow-up: the deadline on the canceled-state card", () => {
   });
 
   it("HOLD-3: with no `canceled_at`, no date is invented", () => {
-    render(<HoldSentence company={company({ canceled_at: null })} />);
+    render(<PlanEndedNotice canManage company={company({ canceled_at: null })} />);
     const copy = document.body.textContent ?? "";
     // The general rule, said as a rule.
     expect(copy).toContain(
-      `${CANCELLATION_GRACE_DAYS} days after the plan ends`,
+      `Your plan has ended. We hold your number for ${CANCELLATION_GRACE_DAYS} days after that.`,
     );
     // NOT a deadline sentence with the date missing out of it. React renders a
     // null date as nothing, so "…ended on ." is a shape this can actually take
     // — the digit check below passes on it, and it is worse than the rule.
-    expect(copy).not.toContain("ended on");
     expect(copy).not.toContain("until");
+    expect(copy).not.toContain("number on");
     // And 30 is the only number on screen: no day, no month, no made-up date.
     expect(copy.match(/\d+/g)).toEqual([String(CANCELLATION_GRACE_DAYS)]);
   });
@@ -3017,8 +3019,9 @@ describe("what needs somebody, at the top of the billing screen", () => {
       );
       const update = screen.getByRole("button", { name: sayEnglish("shell.needsYouUpdateCard") });
       expect(update.dataset.variant).toBe("default");
-      // The card and the invoices open the same Stripe page, so they aren't offered twice.
-      expect(buttons()).toEqual([sayEnglish("shell.needsYouUpdateCard")]);
+      // What they owe is on the row, and the way to pay is the only button that stands out.
+      expect(louderThanLeaving()).toEqual([sayEnglish("shell.needsYouUpdateCard")]);
+      expect(buttons()).toContain(sayEnglish("appShell.billingPaymentTitle"));
       fireEvent.click(update);
       expect(portal.mutate).toHaveBeenCalledOnce();
     },
@@ -3045,6 +3048,7 @@ describe("what needs somebody, at the top of the billing screen", () => {
     // They can take their contacts, all of them: "" is every contact.
     fireEvent.click(screen.getByRole("button", { name: "Export contacts" }));
     expect(exportContacts.mutate.mock.calls[0][0]).toBe("");
+    expect(louderThanLeaving()).toEqual(["Keep my plan"]);
     fireEvent.click(screen.getByRole("button", { name: /Keep my plan/ }));
     expect(portal.mutate).toHaveBeenCalledOnce();
   });
@@ -3055,6 +3059,27 @@ describe("what needs somebody, at the top of the billing screen", () => {
       `${CANCELLATION_GRACE_DAYS} days after the plan ends`,
     );
     expect(screen.queryByRole("button", { name: /Keep my plan/ })).toBeNull();
+  });
+
+  it("NOTICE-6: a plan that has ended says until when we hold the number, and brings it back", () => {
+    renderPage("owner", {
+      subscription_status: "canceled",
+      canceled_at: daysAgo(2),
+      allowed_actions: ["resubscribe"],
+    });
+    expect(screen.getByRole("status").textContent).toContain("We hold your number until");
+    expect(louderThanLeaving()).toEqual(["Resubscribe"]);
+    fireEvent.click(screen.getByRole("button", { name: "Resubscribe" }));
+    expect(checkout.mutate.mock.calls[0][0]).toBe("pro");
+    const payment = screen.getByRole("button", { name: "Payment and invoices" });
+    expect(payment.closest("section")?.id).toBe("subscription");
+  });
+
+  it("NOTICE-7: somebody who can't pay is told the plan has ended and handed no button", () => {
+    renderPage("member", { subscription_status: "canceled", allowed_actions: ["resubscribe"] });
+    expect(screen.getByRole("status").textContent).toContain("Your plan has ended.");
+    expect(screen.queryByRole("button", { name: "Resubscribe" })).toBeNull();
+    expect(document.querySelector("#subscription")).toBeNull();
   });
 
   it("NOTICE-5: a plan that is fine has no notice and nothing louder than leaving", () => {

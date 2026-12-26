@@ -1193,16 +1193,17 @@ class CancellationOfferTest {
      * last period", which is a different date from the one the number dies on.
      */
     @Test
-    fun `the canceled card names the release date the job will actually act on`() {
-        val card = composable("CanceledSubscriptionCard")
+    fun `the canceled screen names the release date the job will actually act on`() {
+        val notice = composable("PlanEndedNotice")
         assertFalse(
             "the period end is not the clock the release job runs on",
-            card.contains("after your last period") || card.contains("last period"),
+            notice.contains("current_period_end"),
         )
         assertTrue(
             "the deadline must come from the shared grace arithmetic",
-            card.contains("releaseDate(canceledAt, locale)"),
+            notice.contains("releaseDate(company.canceled_at,"),
         )
+        val card = composable("CanceledSubscriptionCard")
         assertTrue(
             "and the offer must be gated on the window still being open",
             card.contains("shouldOfferWinback("),
@@ -1321,25 +1322,25 @@ class CancellationOfferTest {
      * a sentence.
      *
      * Reading the composable for the past tense would now pass on the empty set
-     * — the card contains keys — which is the decorative-guard failure this repo
-     * keeps re-learning. So the SOURCE is still checked for the wiring (the card
+     * — the notice contains keys — which is the decorative-guard failure this repo
+     * keeps re-learning. So the SOURCE is still checked for the wiring (the notice
      * must reach the hold copy at all), and the CLAIM is checked where the claim
      * now lives: in both languages, because a French translator has the same
      * opportunity to promise a release that the daily cron has not performed.
      */
     @Test
     fun `the expired branch says the hold ended, not that the number is already gone`() {
-        val card = readableCopy(composable("CanceledSubscriptionCard"))
+        val notice = readableCopy(composable("PlanEndedNotice"))
         assertTrue(
             "the expired branch must still say the hold is over, or somebody reads " +
-                "a canceled card with nothing on it about their number",
-            card.contains("settings.holdEnded"),
+                "that their plan ended with nothing about their number",
+            notice.contains("settings.planEndedHoldOver"),
         )
 
         val holdCopy = AppStrings.SECTIONS
             .flatMap { section -> section.en.entries + section.frCA.entries }
-            .filter { it.key.startsWith("settings.hold") }
-        assertTrue("the hold sentences are not in the catalogue", holdCopy.size >= 8)
+            .filter { it.key.startsWith("settings.planEnded") }
+        assertTrue("the hold sentences are not in the catalogue", holdCopy.size == 6)
         holdCopy.forEach { (key, sentence) ->
             assertFalse(
                 "$key: the release runs on a daily cron, so the past tense is a claim " +

@@ -255,24 +255,8 @@ fun capLabel(multiplier: Double?): String {
 fun capSegments(includedSegments: Long, multiplier: Double?): Long =
     Math.round(includedSegments * normalizeCapMultiplier(multiplier))
 
-enum class UsageMeter { MESSAGES, CALLING }
-
-/** Past this share of what the plan includes, a meter is named. */
-private const val HOT_SHARE = 0.8
-
 private fun shareOf(used: Long, included: Long): Double =
     if (included > 0) used.toDouble() / included else 0.0
-
-/** #178: what is running hot. Both past the line name both; below it, the hotter one leads. */
-fun hotMeters(usage: Usage): List<UsageMeter> {
-    val messages = shareOf(usage.used_segments, usage.included_segments)
-    val calling = shareOf(usage.voice.used_minutes, usage.voice.included_minutes)
-    return when {
-        messages >= HOT_SHARE && calling >= HOT_SHARE -> UsageMeter.entries
-        calling > messages -> listOf(UsageMeter.CALLING)
-        else -> listOf(UsageMeter.MESSAGES)
-    }
-}
 
 /** What this period used of a cap. The server counts seconds, so its word on [isReached] wins. */
 data class CapUse(val used: Long, val cap: Long, val isReached: Boolean = used >= cap) {

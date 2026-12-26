@@ -147,8 +147,11 @@ private struct PeriodUsage: View {
     }
 }
 
-/// #178: where this period stands, in words and never as a meter. Figures show only once usage
-/// runs past what the plan covers.
+/// #178: where this period stands, in words. The amounts of texts and minutes are behind
+/// "Show the numbers" (D34).
+///
+/// The server's status is about how the whole period is going, so it can be quiet while the
+/// plan is already used up. Being past the plan is read from the numbers themselves.
 private struct FairUseRow: View {
     let usage: Usage
 
@@ -158,50 +161,31 @@ private struct FairUseRow: View {
         AppStrings.translate(appLocale, key, vars)
     }
 
-    private func digits(_ value: Int) -> String { groupDigits(value, locale: appLocale) }
-
-    private var isPast: Bool {
-        usage.used_segments > usage.included_segments
-            || (usage.voice.included_minutes > 0 && usage.voice.used_minutes > usage.voice.included_minutes)
-    }
+    private var standing: FairUseStanding { fairUseStanding(usage) }
 
     private var detail: String {
-        var sentences = hotMeters(usage).map { meter in
-            switch meter {
-            case .messages:
-                t(
-                    "settingsMore.usageMessagesUsed",
-                    ["used": digits(usage.used_segments), "included": digits(usage.included_segments)]
-                )
-            case .calling:
-                t(
-                    "settingsMore.usageMinutesUsed",
-                    [
-                        "used": digits(usage.voice.used_minutes),
-                        "included": digits(usage.voice.included_minutes),
-                    ]
-                )
-            }
+        var sentences: [String] = []
+        if standing.isPast && standing.extraSoFar > 0 {
+            let amount = formatCents(standing.extraSoFar, locale: appLocale)
+            sentences.append(t("settingsMore.usageExtraSoFar", ["amount": amount]))
         }
-        let amount = usage.overage_projection.projected_overage_cents
-        if amount > 0 {
-            sentences.append(
-                t("settingsMore.usageExtraByEnd", ["amount": formatCents(amount, locale: appLocale)])
-            )
+        if standing.extraByEnd > standing.extraSoFar {
+            let amount = formatCents(standing.extraByEnd, locale: appLocale)
+            sentences.append(t("settingsMore.usageExtraByEnd", ["amount": amount]))
         }
         return sentences.joined(separator: " ")
     }
 
     var body: some View {
-        if usage.status == UsageStatus.pacing || usage.status == UsageStatus.capped {
+        if standing.isPast || standing.extraByEnd > 0 {
             ItemRow(
-                title: t(isPast ? "settingsMore.usagePastPlan" : "settingsMore.usageOnPacePast"),
-                detail: plain(detail),
-                detailLines: 4,
+                title: t(standing.isPast ? "settingsMore.usagePastPlan" : "settingsMore.usageOnPacePast"),
+                detail: detail.isEmpty ? nil : plain(detail),
+                detailLines: 3,
                 onOpen: { openExternal(fairUseUrl) },
                 leading: {
                     // The notice above a paused period already has the triangle.
-                    if usage.status == UsageStatus.pacing {
+                    if usage.status != UsageStatus.capped {
                         Image(systemName: "exclamationmark.triangle")
                             .font(.scaled(IconSize.small))
                             .foregroundStyle(BrandColor.overdueAmber)
@@ -381,8 +365,8 @@ private struct FigureLine: View {
 
 // MARK: - Spending cap
 
-/// The spending cap, opened from its row. Moving the slider shows where sending would pause;
-/// nothing is saved until "Save cap", because this is money.
+/// The spending cap, opened from its row. Moving the slider shows where sending would pause and
+/// what that could cost; nothing is saved until "Save cap", because this is money.
 @MainActor
 private struct CapSheet: View {
     let scope: SettingsScope
@@ -426,10 +410,11 @@ private struct CapSheet: View {
         t("settingsMore.usageMessagesCount", ["count": digits(at: multiplier)])
     }
 
-    private var summary: String {
-        describeCapChange(
-            current: current, next: proposed, includedSegments: usage.included_segments, locale: appLocale
-        ).summary
+    /// Nil when the server doesn't give a price.
+    private var mostExtra: String? {
+        guard let cost = usage.allowance_overage_cents else { return nil }
+        let cents = Int((Double(cost) * (proposed - minCapMultiplier)).rounded())
+        return t("settingsMore.usageCapMostExtra", ["amount": formatCents(cents, locale: appLocale)])
     }
 
     var body: some View {
@@ -460,8 +445,8 @@ private struct CapSheet: View {
                 ReadOnlyLine(digits(at: maxCapMultiplier))
             }
 
-            if !summary.isEmpty {
-                Text(summary)
+            if let mostExtra {
+                Text(mostExtra)
                     .font(.golos(15))
                     .foregroundStyle(BrandColor.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -537,8 +522,6 @@ private struct UsageNumbers: View {
             if isOpen {
                 NumbersSection(anchor: "usage-this-period", title: periodTitle) {
                     PeriodNumbers(usage: usage)
-                    StorageLines(storage: usage.storage)
-                        .padding(.top, 10)
                 }
                 if !usage.ai.isEmpty {
                     NumbersSection(anchor: "usage-lou", title: t("settingsMore.louThisMonth")) {
@@ -546,7 +529,7 @@ private struct UsageNumbers: View {
                     }
                 }
                 if !usage.history.isEmpty {
-                    NumbersSection(anchor: "usage-history", title: t("settingsMore.lastSixMonths")) {
+                    NumbersSection(anchor: "usage-history", title: t("settingsMore.messagesByMonth")) {
                         HistoryBars(history: usage.history)
                     }
                 }
@@ -621,7 +604,6 @@ private struct PeriodNumbers: View {
             Divider()
             ItemRow(
                 title: t("settingsMore.usageCallingMinutes"),
-                detail: voice.overage_billed ? plain(t("settingsMore.usageExtraMinutesRate")) : nil,
                 value: ofIncluded(voice.used_minutes, voice.included_minutes)
             )
         }
@@ -643,44 +625,12 @@ private struct PeriodNumbers: View {
     }
 }
 
-/// Every kind is named, with a catch-all only for what is unaccounted for. Not a meter: storage
-/// is free.
-private struct StorageLines: View {
-    let storage: UsageStorage
-
-    @Environment(\.appLocale) private var appLocale
-
-    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
-        AppStrings.translate(appLocale, key, vars)
-    }
-
-    private var rows: [(key: String, bytes: Int)] {
-        let rows: [(key: String, bytes: Int)] = [
-            ("settingsMore.storageReceived", storage.received_media_bytes),
-            ("settingsMore.storageSent", storage.sent_media_bytes),
-            ("settingsMore.storageNotes", storage.attachments_bytes),
-            ("settingsMore.storageVoicemail", storage.voicemail_bytes),
-            ("settingsMore.storageOther", storage.other_bytes),
-        ]
-        return rows.filter { $0.bytes > 0 || $0.key != "settingsMore.storageOther" }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ReadOnlyLine(t("settingsMore.storedFree", ["size": formatBytes(storage.totalStored)]))
-            ForEach(rows, id: \.key) { row in
-                FigureLine(label: t(row.key), figure: formatBytes(row.bytes))
-            }
-        }
-    }
-}
-
 /// What Lou has done this month, per feature.
 ///
 /// These limits were enforced server-side and shown nowhere: a crew reached one
 /// mid-sentence, got a message saying that one thing had stopped, and had no
-/// way to have seen it coming. Unlike storage this IS a meter, because an AI
-/// limit is a hard stop rather than a fair-use line.
+/// way to have seen it coming. This IS a meter, because an AI limit is a hard
+/// stop rather than a fair-use line.
 private struct AiUsageBars: View {
     let features: [AiFeatureUsage]
 

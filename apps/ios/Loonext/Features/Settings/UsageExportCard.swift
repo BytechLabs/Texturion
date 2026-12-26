@@ -336,7 +336,7 @@ private struct UsageExportForm: View {
             )
             InlineError(problem)
             Button(
-                starting ? t("settingsMore.starting") : t("settingsMore.startIt")
+                starting ? t("settingsMore.starting") : t("settingsMore.exportUsageAction")
             ) { start() }
                 .buttonStyle(.filled)
                 .disabled(starting)

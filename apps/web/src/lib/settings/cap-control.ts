@@ -1,7 +1,5 @@
 /**
- * Overage-cap control logic for /settings/usage (G8, SPEC §2): owner-only, and
- * every change described in a plain sentence before it is saved. Pure logic —
- * the component renders it as a slider over (0, 10].
+ * Overage-cap arithmetic for /settings/usage (G8, SPEC §2).
  *
  * #42 honesty: there is no "no cap" any more. The API clamps a null cap to 10
  * (PATCH /v1/company) and the DB rejects anything outside (0, 10]
@@ -43,72 +41,4 @@ export function capSegments(
   return Math.round(
     includedSegments * (multiplier ?? MAX_CAP_MULTIPLIER),
   );
-}
-
-export type CapChangeKind = "same" | "raise" | "lower";
-
-export interface CapChange {
-  kind: CapChangeKind;
-  /** True whenever the value actually changes — every change is confirmed. */
-  requiresConfirmation: boolean;
-  /** One G10 sentence for the confirmation dialog ("" when nothing changes). */
-  summary: string;
-}
-
-/**
- * Describe a cap change for the confirmation dialog. Selecting the current
- * value is a no-op (no dialog); everything else needs an explicit confirm.
- * `null` on either side resolves to the 10× ceiling (see normalizeMultiplier),
- * so a legacy "no cap" value and the Maximum preset compare as the same thing.
- */
-/** Every catalogue key this module names. */
-export type CapChangeKey =
-  | "settings.capRaised"
-  | "settings.capRaisedToCeiling"
-  | "settings.capLowered";
-
-/** The reader's resolver. */
-export type SayCapChange = (
-  key: CapChangeKey,
-  vars: Record<string, string>,
-) => string;
-
-export function describeCapChange(
-  current: number | null,
-  next: number | null,
-  includedSegments: number,
-  say: SayCapChange,
-  locale = "en",
-): CapChange {
-  const currentValue = current ?? MAX_CAP_MULTIPLIER;
-  const nextValue = next ?? MAX_CAP_MULTIPLIER;
-
-  if (currentValue === nextValue) {
-    return { kind: "same", requiresConfirmation: false, summary: "" };
-  }
-
-  const nextTotal = capSegments(includedSegments, nextValue);
-  const currentTotal = capSegments(includedSegments, currentValue);
-
-  if (nextValue > currentValue) {
-    const atCeiling = nextValue >= MAX_CAP_MULTIPLIER;
-    return {
-      kind: "raise",
-      requiresConfirmation: true,
-      summary: say(
-        atCeiling ? "settings.capRaisedToCeiling" : "settings.capRaised",
-        {
-          next: nextTotal.toLocaleString(locale),
-          current: currentTotal.toLocaleString(locale),
-          included: includedSegments.toLocaleString(locale),
-        },
-      ),
-    };
-  }
-
-  return {
-    kind: "lower",
-    requiresConfirmation: true,
-    summary: say("settings.capLowered", { next: nextTotal.toLocaleString(locale) }),
-  };
 }

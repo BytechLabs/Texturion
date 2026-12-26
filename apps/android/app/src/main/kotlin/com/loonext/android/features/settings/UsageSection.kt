@@ -52,7 +52,6 @@ import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.Usage
 import com.loonext.android.core.model.UsageMonth
 import com.loonext.android.core.model.UsageStatus
-import com.loonext.android.core.model.UsageStorage
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.compose.NoteAmber
@@ -195,43 +194,34 @@ private fun PeriodUsage(
 }
 
 /**
- * #178: where this period stands, in words and never as a meter. Figures show only once usage
- * runs past what the plan covers.
+ * #178: where this period stands, in words. The amounts of texts and minutes are behind
+ * "Show the numbers" (D34).
+ *
+ * The server's status is about how the whole period is going, so it can be quiet while the
+ * plan is already used up. Being past the plan is read from the numbers themselves.
  */
 @Composable
 private fun FairUseRow(usage: Usage, onOpen: () -> Unit) {
-    if (usage.status != UsageStatus.PACING && usage.status != UsageStatus.CAPPED) {
-        ItemRow(title = t("settingsMore.usageWithinFairUse"), onOpen = onOpen)
-        return
-    }
+    val locale = LocalAppLocale.current
     val voice = usage.voice
     val isPast = usage.used_segments > usage.included_segments ||
         (voice.included_minutes > 0 && voice.used_minutes > voice.included_minutes)
-    val amount = usage.overage_projection.projected_overage_cents
-    val detail = buildList {
-        for (meter in hotMeters(usage)) {
-            add(
-                when (meter) {
-                    UsageMeter.MESSAGES -> t(
-                        "settingsMore.usageMessagesUsed",
-                        "used" to digits(usage.used_segments),
-                        "included" to digits(usage.included_segments),
-                    )
+    val soFar = usage.projected_overage_cents + voice.projected_overage_cents
+    val isLoud = usage.status == UsageStatus.PACING || usage.status == UsageStatus.CAPPED
+    val byEnd = if (isLoud) usage.overage_projection.projected_overage_cents else 0
 
-                    UsageMeter.CALLING -> t(
-                        "settingsMore.usageMinutesUsed",
-                        "used" to digits(voice.used_minutes),
-                        "included" to digits(voice.included_minutes),
-                    )
-                },
-            )
-        }
-        if (amount > 0) {
-            add(t("settingsMore.usageExtraByEnd", "amount" to formatCents(amount, LocalAppLocale.current)))
-        }
+    if (!isPast && byEnd == 0L) {
+        ItemRow(title = t("settingsMore.usageWithinFairUse"), onOpen = onOpen)
+        return
     }
+    val detail = listOfNotNull(
+        t("settingsMore.usageExtraSoFar", "amount" to formatCents(soFar, locale)).takeIf { isPast && soFar > 0 },
+        t("settingsMore.usageExtraByEnd", "amount" to formatCents(byEnd, locale)).takeIf { byEnd > soFar },
+    )
     // The notice above a paused period already has the triangle.
-    val triangle: (@Composable () -> Unit)? = if (usage.status == UsageStatus.PACING) {
+    val triangle: (@Composable () -> Unit)? = if (usage.status == UsageStatus.CAPPED) {
+        null
+    } else {
         {
             Icon(
                 Icons.Outlined.WarningAmber,
@@ -240,13 +230,11 @@ private fun FairUseRow(usage: Usage, onOpen: () -> Unit) {
                 modifier = Modifier.size(IconSize.Default),
             )
         }
-    } else {
-        null
     }
     ItemRow(
         title = t(if (isPast) "settingsMore.usagePastPlan" else "settingsMore.usageOnPacePast"),
-        detail = plain(detail.joinToString(" ")),
-        detailLines = 4,
+        detail = if (detail.isEmpty()) null else plain(detail.joinToString(" ")),
+        detailLines = 3,
         leading = triangle,
         onOpen = onOpen,
     )
@@ -362,8 +350,8 @@ private fun countryLabel(code: String): String = when (code) {
 }
 
 /**
- * The spending cap, opened from its row. Moving the slider shows where sending would pause;
- * nothing is saved until "Save cap", because this is money.
+ * The spending cap, opened from its row. Moving the slider shows where sending would pause and
+ * what that could cost; nothing is saved until "Save cap", because this is money.
  */
 @Composable
 private fun CapSheet(
@@ -445,10 +433,12 @@ private fun CapSheet(
             ReadOnlyLine(digitsAt(MAX_CAP_MULTIPLIER))
         }
 
-        val summary = describeCapChange(current, proposed, usage.included_segments, locale).summary
-        if (summary.isNotEmpty()) {
+        usage.allowance_overage_cents?.let { cost ->
             Text(
-                summary,
+                t(
+                    "settingsMore.usageCapMostExtra",
+                    "amount" to formatCents(Math.round((proposed - MIN_CAP_MULTIPLIER) * cost), locale),
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 12.dp),
             )
@@ -492,14 +482,12 @@ private fun UsageNumbers(usage: Usage) {
         },
     ) {
         PeriodNumbers(usage)
-        Spacer(Modifier.height(10.dp))
-        StorageBreakdown(usage.storage)
     }
     if (usage.ai.isNotEmpty()) {
         NumbersSection("usage-lou", t("settingsMore.louThisMonth")) { AiUsageBars(usage.ai) }
     }
     if (usage.history.isNotEmpty()) {
-        NumbersSection("usage-history", t("settingsMore.lastSixMonths")) { HistoryBars(usage.history) }
+        NumbersSection("usage-history", t("settingsMore.messagesByMonth")) { HistoryBars(usage.history) }
     }
     NumbersSection("usage-counting", t("settingsMore.howCounted")) {
         ReadOnlyLine(t("settingsMore.usageCounting"))
@@ -551,7 +539,6 @@ private fun PeriodNumbers(usage: Usage) {
         HorizontalDivider()
         ItemRow(
             title = t("settingsMore.usageCallingMinutes"),
-            detail = if (voice.overage_billed) plain(t("settingsMore.usageExtraMinutesRate")) else null,
             value = t(
                 "settingsMore.usageOfIncluded",
                 "used" to digits(voice.used_minutes),
@@ -656,25 +643,6 @@ private fun AiUsageBars(features: List<AiFeatureUsage>) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun StorageBreakdown(storage: UsageStorage) {
-    // The CATCH-ALL is filtered on its key rather than on its words: comparing
-    // two translated labels is a test that quietly stops matching in French.
-    val rows = listOf(
-        "settingsMore.storageReceived" to storage.received_media_bytes,
-        "settingsMore.storageSent" to storage.sent_media_bytes,
-        "settingsMore.storageNotes" to storage.attachments_bytes,
-        "settingsMore.storageVoicemail" to storage.voicemail_bytes,
-        "settingsMore.storageOther" to storage.other_bytes,
-    ).filter { (key, bytes) -> bytes > 0 || key != "settingsMore.storageOther" }
-
-    ReadOnlyLine(t("settingsMore.storedFree", "size" to formatBytes(storage.totalStored)))
-    Spacer(Modifier.height(6.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for ((key, bytes) in rows) FigureLine(t(key), formatBytes(bytes))
     }
 }
 

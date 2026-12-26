@@ -8,8 +8,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -224,6 +227,10 @@ class UsageExportCardTest {
     /** The form and the files are in the sheet the row opens. */
     private fun open() = compose.onNodeWithText(action).performScrollTo().performClick()
 
+    /** The row that opened the sheet has the same words; the sheet's own button comes last. */
+    private fun start() =
+        compose.onAllNodes(hasText(action) and hasClickAction()).onLast().performScrollTo().performClick()
+
     private val messages = CopyOnWriteArrayList<String>()
 
     /** Wall-clock wait: the network is real here, and off the compose clock. */
@@ -274,7 +281,7 @@ class UsageExportCardTest {
         // The caveat is in front of the decision, not in the finished file.
         compose.onNodeWithText(note).assertExists()
 
-        compose.onNodeWithText("Start it").performScrollTo().performClick()
+        start()
         awaitUntil("the usage export request") { bodies.isNotEmpty() }
 
         val body = bodies.single()
