@@ -566,7 +566,7 @@ private val CALLING_EN = mapOf(
     "settings.afterHoursOnCallOnly" to "Ring only whoever's on call",
     "settings.afterHoursOnCallOnlyDetail" to "If nobody is on call, everyone's phone rings.",
     "settings.afterHoursVoicemail" to "Send to voicemail",
-    "settings.afterHoursVoicemailDetail" to "If someone is on call, their phone still rings.",
+    "settings.afterHoursVoicemailDetail" to "If somebody is on call, their phone still rings.",
     "settings.afterHoursUpdated" to "After-hours calling updated.",
     "settings.afterHoursUsualGreeting" to "Your usual greeting",
     "settings.afterHoursReadOnly" to

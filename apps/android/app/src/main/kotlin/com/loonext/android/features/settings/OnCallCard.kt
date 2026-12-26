@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
  *   after-hours setting.
  * - Three presets instead of start and end times. "Dana has tonight" is the
  *   decision, and a form does not get filled in from a van.
- * - What happens when that person sleeps through it is said where they are chosen.
+ * - What being on call does is said where the person is chosen.
  * - A shift is a row, and pressing it ends it. The question only says which one:
  *   ending one fails safe. Shifts that have not started are under "Coming up".
  */
@@ -90,6 +90,7 @@ fun OnCallCard(scope: SettingsScope, company: CompanyView) {
 
     val roster = members.filter { it.deactivated_at == null }
     val alone = roster.size == 1
+    val hasHours = hasBusinessHours(company.business_hours)
 
     fun isLive(shift: OnCallShift): Boolean {
         val now = System.currentTimeMillis()
@@ -145,7 +146,6 @@ fun OnCallCard(scope: SettingsScope, company: CompanyView) {
 
         val (live, later) = shifts.partition(::isLive)
         if (live.isEmpty()) {
-            val hasHours = hasBusinessHours(company.business_hours)
             ReadOnlyLine(t(OnCall.nobodyKey(alone, hasHours, company.after_hours_calls)))
         }
         ShiftRows(live, ::lineOf, onOpen = if (canEdit) ({ ending = it }) else null)
@@ -169,13 +169,23 @@ fun OnCallCard(scope: SettingsScope, company: CompanyView) {
     }
 
     if (isAdding) {
-        PutOnCallSheet(scope, roster, onPut = ::reload, onDismiss = { isAdding = false })
+        PutOnCallSheet(
+            scope,
+            roster,
+            rings = t(OnCall.ringsKey(hasHours, company.after_hours_calls)),
+            onPut = ::reload,
+            onDismiss = { isAdding = false },
+        )
     }
     ending?.let { shift ->
+        val endWords = t(
+            if (isLive(shift)) "settingsMore.onCallEndShift" else "settingsMore.onCallRemoveShift",
+        )
         ConfirmDialog(
-            title = t("settingsMore.onCallEndShift"),
+            title = endWords,
             body = lineOf(shift),
-            confirmLabel = t("settingsMore.onCallEndShift"),
+            confirmLabel = endWords,
+            dismissLabel = t("settingsMore.keepIt"),
             pending = busy,
             error = endError,
             onConfirm = { end(shift) },
@@ -204,6 +214,8 @@ private fun ShiftRows(
 private fun PutOnCallSheet(
     scope: SettingsScope,
     roster: List<Member>,
+    /** What being on call does under the workspace's own after-hours setting. */
+    rings: String,
     onPut: suspend () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -257,7 +269,7 @@ private fun PutOnCallSheet(
 
     SettingSheet(
         t("settingsMore.onCallPut"),
-        body = plain(t(OnCall.ESCALATION_KEY)),
+        body = plain(rings),
         onDismiss = onDismiss,
     ) {
         SelectField(

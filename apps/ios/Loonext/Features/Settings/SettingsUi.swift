@@ -139,7 +139,7 @@ struct SettingsCard<Content: View>: View {
             } else {
                 header
             }
-            SpaceAboveUnlessEmpty(space: 12) {
+            SpaceAboveUnlessEmpty(space: title == nil && description == nil ? 0 : 12) {
                 VStack(alignment: .leading, spacing: 0) { content() }
             }
         }

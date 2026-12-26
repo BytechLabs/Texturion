@@ -190,7 +190,7 @@ private fun PickerRow(
         Box(Modifier.padding(top = 6.dp)) {
             SelectField(
                 options = AutoTexts.choicesWithCurrent(field, current).map {
-                    SelectOption(it, AutoTexts.choiceLabel(field, it, locale))
+                    SelectOption(it, AutoTexts.durationLabel(it, field.unit, locale))
                 },
                 selected = current,
                 enabled = enabled,

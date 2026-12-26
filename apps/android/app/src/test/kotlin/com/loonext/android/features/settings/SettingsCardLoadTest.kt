@@ -229,9 +229,6 @@ class SettingsCardLoadTest {
         awaitUntil("the first reminder") { compose.onAllNodes(first).fetchSemanticsNodes().size == 1 }
     }
 
-    private fun crosses() = compose.onAllNodes(hasContentDescription("Remove reminder", substring = true))
-        .fetchSemanticsNodes().size
-
     @Test
     fun `a reminder's switch saves at once, folds it to its row and keeps its words`() {
         showReminders(TWO_REMINDERS)
@@ -265,20 +262,16 @@ class SettingsCardLoadTest {
     }
 
     @Test
-    fun `only a reminder that is off can be removed, and Discard brings it back`() {
+    fun `at the limit a reminder that is off is used for another time`() {
         showReminders(TWO_REMINDERS)
-        assertEquals(1, crosses())
+        assertEquals(0, count(en("settingsMore.remindersAddAnother")))
 
-        compose.onNodeWithContentDescription("Remove reminder: 2 hours before").performScrollTo().performClick()
+        press("2 hours before")
+        press("1 hour before")
         assertEquals(0, savedBodies.size)
-        assertEquals(1, count(en("settingsMore.remindersAddAnother")))
-        press(en("settingsMore.discard"))
-        compose.onNode(hoursBefore).assertIsOff()
-
-        compose.onNodeWithContentDescription("Remove reminder: 2 hours before").performScrollTo().performClick()
         press(en("settingsMore.remindersSave"))
         awaitUntil("the save") { savedBodies.isNotEmpty() }
-        assertTrue(!savedBodies.single().contains("On our way"))
+        assertTrue(savedBodies.single().contains(""""offset_minutes":60,"body":"On our way","enabled":false"""))
     }
 
     @Test
@@ -286,7 +279,6 @@ class SettingsCardLoadTest {
         showReminders("""{"rules":[],"suggested":$TWO_RULES,"cap":2}""")
         compose.onNode(dayBefore).assertIsOff()
         compose.onNode(hoursBefore).assertIsOff()
-        assertEquals(0, crosses())
 
         compose.onNode(dayBefore).performClick()
         awaitUntil("the save") { savedBodies.isNotEmpty() }

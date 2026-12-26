@@ -7,8 +7,8 @@ import SwiftUI
 /// - A switch saves when it is pressed, like every other automatic text. Changed
 ///   words or times wait for Save, because saving them moves reminders that are
 ///   already planned. A switch pressed in between waits for that same Save.
-/// - One that is off is its row and nothing more, and keeps its words. Only then
-///   can it be removed, to make room for another.
+/// - One that is off is its row and nothing more, and keeps its words. At the limit
+///   its time is changed instead, so there is nothing to remove.
 /// - Two at most, at fixed times: the day before, so the customer can still move
 ///   it, and a couple of hours out, so somebody is home.
 @MainActor
@@ -84,8 +84,7 @@ struct ReminderRulesCard: View {
                     var next = draft
                     next[index].enabled = isOn
                     if dirty { draft = next } else { commit(next) }
-                },
-                onRemove: removal(of: rule)
+                }
             )
             .padding(.top, index == 0 ? 0 : 12)
         }
@@ -106,12 +105,6 @@ struct ReminderRulesCard: View {
             }
             .buttonStyle(.secondary)
         }
-    }
-
-    /// Nil while the reminder is on, or is the only one, or was never saved.
-    private func removal(of rule: ReminderRule) -> (@MainActor () -> Void)? {
-        guard canEdit, !saved.isEmpty, draft.count > 1, !rule.enabled else { return nil }
-        return { draft.removeAll { $0.rowId == rule.rowId } }
     }
 
     @ViewBuilder
@@ -184,7 +177,6 @@ private struct ReminderRuleRow: View {
     let takenOffsets: [Int]
     let onChange: @MainActor (ReminderRule) -> Void
     let onToggle: @MainActor (Bool) -> Void
-    let onRemove: (@MainActor () -> Void)?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -233,17 +225,6 @@ private struct ReminderRuleRow: View {
 
                 Spacer(minLength: 0)
 
-                if let onRemove {
-                    Button(action: onRemove) {
-                        Image(systemName: "xmark")
-                            .font(.scaled(IconSize.small, weight: .medium))
-                            .foregroundStyle(BrandColor.muted500)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(t("settingsMore.remindersRemoveAria", spokenWhen))
-                }
                 Toggle(whenLabel, isOn: Binding(get: { rule.enabled }, set: { onToggle($0) }))
                     .labelsHidden()
                     .tint(BrandColor.accentMark)

@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -27,8 +27,8 @@ import type { ReminderRule } from '@/lib/api/appointment-reminders';
  * - A switch saves when it is pressed, like every other automatic text. Changed
  *   words or times wait for Save, because saving them moves reminders that are
  *   already planned. A switch pressed in between waits for that same Save.
- * - One that is off is its row and nothing more, and keeps its words. Only then
- *   can it be removed, to make room for another.
+ * - One that is off is its row and nothing more, and keeps its words. At the limit
+ *   its time is changed instead, so there is nothing to remove.
  * - Two at most, at fixed times: the day before, so the customer can still move
  *   it, and a couple of hours out, so somebody is home.
  */
@@ -101,7 +101,6 @@ export function ReminderRulesCard({
   const saved = query.data ? startingRules(query.data) : [];
   const dirty = JSON.stringify(contentOf(draft)) !== JSON.stringify(contentOf(saved));
   const disabled = !canEdit || save.isPending;
-  const canRemove = canEdit && draft.length > 1 && (query.data?.rules.length ?? 0) > 0;
 
   function update(index: number, patch: Partial<ReminderRule>) {
     setDraft((current) =>
@@ -165,30 +164,18 @@ export function ReminderRulesCard({
                   options={OFFSET_CHOICES.map((minutes) => ({
                     value: String(minutes),
                     label: reminderOffsetLabel(minutes, t),
+                    // The server refuses two at the same time.
+                    disabled: draft.some((other, i) => i !== index && other.offset_minutes === minutes),
                   }))}
                   className="w-48"
                 />
-                <div className="ml-auto flex items-center gap-3">
-                  {canRemove && !rule.enabled && (
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      aria-label={t("settingsMore.remindersRemoveAria", {
-                        when: when.toLowerCase(),
-                      })}
-                      onClick={() => setDraft(draft.filter((_, i) => i !== index))}
-                      className="tap-target rounded-app-ctrl p-1 text-app-muted transition-colors duration-150 hover:bg-app-line-soft hover:text-app-ink"
-                    >
-                      <X className="size-4" strokeWidth={1.75} aria-hidden />
-                    </button>
-                  )}
-                  <Switch
-                    aria-label={when}
-                    checked={rule.enabled}
-                    disabled={disabled}
-                    onCheckedChange={(enabled) => toggle(index, enabled)}
-                  />
-                </div>
+                <Switch
+                  className="ml-auto"
+                  aria-label={when}
+                  checked={rule.enabled}
+                  disabled={disabled}
+                  onCheckedChange={(enabled) => toggle(index, enabled)}
+                />
               </div>
               {rule.enabled && (
                 <MessageBox

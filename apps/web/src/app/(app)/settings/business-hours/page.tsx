@@ -14,6 +14,7 @@ import { useCompany, useUpdateCompany } from "@/lib/api/companies";
 import { WeeklyHoursGrid } from "@/components/settings/weekly-hours-grid";
 import { ApiError } from "@/lib/api/error";
 import { timezoneName } from "@/lib/format/time";
+import { cn } from "@/lib/utils";
 
 import { useT } from "@/i18n/provider";
 import {
@@ -99,7 +100,8 @@ function BusinessHoursCard({
         ) : undefined
       }
     >
-      <div className="space-y-3">
+      {/* The first row brings its own space above. */}
+      <div className={cn("space-y-3", hoursSet && "-mt-4")}>
         {!hoursSet && (
           <p className="text-sm">
             {t("settingsMore.hoursNotSet")}

@@ -290,15 +290,17 @@ enum DomainStrings {
             "domain.onCallPresetWeek": "The next 7 days",
             "domain.onCallPresetWeekDetail": "Starting now",
             "domain.onCallNobody": "Nobody is on call.",
-            "domain.onCallNobodyRings":
-                "Nobody is on call, so after-hours calls ring everyone who can see the number.",
+            "domain.onCallNobodyRings": "Nobody is on call, so after-hours calls ring everyone.",
             "domain.onCallNobodyVoicemail": "Nobody is on call, so after-hours calls go to voicemail.",
             "domain.onCallAlone": "It's only you here, so every call comes to you.",
             "domain.onCallAloneVoicemail": "It's only you here, and after-hours calls go to voicemail.",
             "domain.onCallUntil": "on call until",
             "domain.onCallLine": "{name} is on call until {until}",
-            "domain.onCallEscalation":
-                "After-hours alerts go to them first. If they miss one, everyone else is told a few minutes later.",
+            "domain.onCallRingsOnlyThem":
+                "After-hours calls ring only them. If they miss one, everyone else is told a few minutes later.",
+            "domain.onCallRingsEveryone":
+                "After-hours calls ring everyone. If one is missed, the person on call is told first, and everyone else a few minutes later.",
+            "domain.onCallNoHours": "Calls ring everyone until your business hours are set.",
             "domain.onCallReadOnly": "Only an owner or admin can change who is on call.",
             "domain.onCallBannerWaiting": "Nobody has picked this up yet",
             "domain.onCallBannerClaim": "I have this",
@@ -348,19 +350,18 @@ enum DomainStrings {
             "domain.autoTextsHoldScheduled": "Hold texts I scheduled",
             "domain.autoTextsHoldReminders": "Hold appointment reminders",
             "domain.autoTextsHoldRating": "Hold asking how it went",
-            "domain.autoTextsHoldUnverified": "Hold reminders until the calendar is checked",
+            "domain.autoTextsHoldUnverified": "Hold appointment reminders until the calendar is checked",
             "domain.autoTextsHoldUnverifiedCaption":
                 "A reminder repeats a time from your calendar, so it waits until that calendar was checked recently.",
-            "domain.autoTextsDefault": "{value} (default)",
             "domain.autoTextsRatingEnabled": "Ask how it went after a task",
             "domain.autoTextsRatingPreview": "What the customer gets",
             "domain.autoTextsRatingDelay": "Wait before asking",
             "domain.autoTextsRatingExpiry": "Stop trying to ask how it went after",
             "domain.autoTextsRatingCooldown": "Ask the same customer again after",
             "domain.autoTextsWaitTitle": "How long texts wait",
-            "domain.autoTextsScheduledExpiry": "A held text I scheduled expires after",
-            "domain.autoTextsReminderExpiry": "A held reminder expires after the appointment by",
-            "domain.autoTextsReplyCooldown": "Away and missed-call replies: at most one every",
+            "domain.autoTextsScheduledExpiry": "Keep held scheduled texts for",
+            "domain.autoTextsReminderExpiry": "After the appointment, keep held reminders for",
+            "domain.autoTextsReplyCooldown": "Text the same customer back again after",
             "domain.autoTextsFixedRules":
                 "Somebody who texts STOP gets none of these. At night we never send reminders or ask how it went.",
             "domain.autoTextsRightAway": "Right away",
@@ -788,7 +789,7 @@ enum DomainStrings {
             "domain.onCallPresetWeekDetail": "À partir de maintenant",
             "domain.onCallNobody": "Personne n'est de garde.",
             "domain.onCallNobodyRings":
-                "Personne n'est de garde, alors les appels en dehors des heures font sonner toutes les personnes qui voient le numéro.",
+                "Personne n'est de garde, alors les appels en dehors des heures font sonner tout le monde.",
             "domain.onCallNobodyVoicemail":
                 "Personne n'est de garde, alors les appels en dehors des heures vont à la messagerie vocale.",
             "domain.onCallAlone": "Il n'y a que vous ici, alors tous les appels vous parviennent.",
@@ -796,8 +797,12 @@ enum DomainStrings {
                 "Il n'y a que vous ici, et les appels en dehors des heures vont à la messagerie vocale.",
             "domain.onCallUntil": "de garde jusqu'à",
             "domain.onCallLine": "{name} est de garde jusqu'à {until}",
-            "domain.onCallEscalation":
-                "Les alertes en dehors des heures vont d'abord à cette personne. Si elle en manque une, tout le monde est prévenu quelques minutes plus tard.",
+            "domain.onCallRingsOnlyThem":
+                "Les appels en dehors des heures font sonner seulement son téléphone. Si un appel est manqué, tout le monde est prévenu quelques minutes plus tard.",
+            "domain.onCallRingsEveryone":
+                "Les appels en dehors des heures font sonner tout le monde. Si un appel est manqué, la personne de garde est prévenue en premier, puis tout le monde quelques minutes plus tard.",
+            "domain.onCallNoHours":
+                "Les appels font sonner tout le monde tant que vos heures d'ouverture ne sont pas définies.",
             "domain.onCallReadOnly":
                 "Seul un propriétaire ou un administrateur peut changer qui est de "
                 + "garde.",
@@ -852,20 +857,19 @@ enum DomainStrings {
             "domain.autoTextsHoldScheduled": "Retenir les textos que j'ai planifiés",
             "domain.autoTextsHoldReminders": "Retenir les rappels de rendez-vous",
             "domain.autoTextsHoldRating": "Retenir la question « Comment ça s'est passé ? »",
-            "domain.autoTextsHoldUnverified": "Retenir les rappels jusqu'à la vérification du calendrier",
+            "domain.autoTextsHoldUnverified":
+                "Retenir les rappels de rendez-vous jusqu'à la vérification du calendrier",
             "domain.autoTextsHoldUnverifiedCaption":
                 "Un rappel répète une heure de votre calendrier : il attend que ce calendrier ait été vérifié récemment.",
-            "domain.autoTextsDefault": "{value} (par défaut)",
             "domain.autoTextsRatingEnabled": "Demander comment ça s'est passé après une tâche",
             "domain.autoTextsRatingPreview": "Ce que le client reçoit",
             "domain.autoTextsRatingDelay": "Attendre avant de demander",
             "domain.autoTextsRatingExpiry": "Cesser de demander comment ça s'est passé après",
             "domain.autoTextsRatingCooldown": "Redemander au même client après",
             "domain.autoTextsWaitTitle": "Combien de temps les textos attendent",
-            "domain.autoTextsScheduledExpiry": "Un texto planifié retenu expire après",
-            "domain.autoTextsReminderExpiry": "Un rappel retenu expire après le rendez-vous de",
-            "domain.autoTextsReplyCooldown":
-                "Réponses d'absence et d'appel manqué : au plus une toutes les",
+            "domain.autoTextsScheduledExpiry": "Garder les textos planifiés retenus pendant",
+            "domain.autoTextsReminderExpiry": "Après le rendez-vous, garder les rappels retenus pendant",
+            "domain.autoTextsReplyCooldown": "Répondre de nouveau par texto au même client après",
             "domain.autoTextsFixedRules":
                 "Un client qui envoie STOP n'en reçoit plus aucun. La nuit, nous n'envoyons pas de rappel et ne demandons pas comment ça s'est passé.",
             "domain.autoTextsRightAway": "Tout de suite",

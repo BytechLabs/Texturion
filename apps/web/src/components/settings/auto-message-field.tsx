@@ -111,11 +111,11 @@ export function AutoMessageField({
         }}
       />
       {(notes || status) && (
-        // Room for a status that comes and goes, taken partly from the card's own edge.
+        // A status that comes and goes sits in the space the card leaves under the box.
         <div
           className={cn(
             "flex items-baseline justify-between gap-3 text-xs text-muted-foreground",
-            !notes && "-mb-3",
+            !notes && "-mt-1 -mb-4 leading-none",
           )}
         >
           <p>{notes}</p>

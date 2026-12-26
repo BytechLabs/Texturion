@@ -37,7 +37,6 @@ import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.net.ApiClient
-import com.loonext.android.core.oncall.OnCall
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionSource
 import java.time.LocalDate
@@ -388,7 +387,7 @@ class HoursCardsTest {
         awaitUntil("the button") { count(en("settingsMore.onCallPut")) == 1 }
         assertEquals(1, count(en("domain.onCallNobody")))
         press(en("settingsMore.onCallPut"))
-        assertEquals(1, count(en(OnCall.ESCALATION_KEY)))
+        assertEquals(1, count(en("domain.onCallNoHours")))
         press(en("domain.onCallPresetWeek"))
         press(en("settingsMore.onCallPutConfirm"))
         awaitUntil("the shift") { shiftBodies.isNotEmpty() }
@@ -429,6 +428,22 @@ class HoursCardsTest {
         compose.onNode(row).performScrollTo().performClick()
         compose.onNode(hasText(en("settingsMore.onCallEndShift")) and hasClickAction()).performClick()
         awaitUntil("nobody on call") { count(en("domain.onCallNobody")) == 1 }
+    }
+
+    @Test
+    fun `a shift that has not started is removed, not ended`() {
+        members = TWO_MEMBERS
+        shifts = """[{"id":"s-1","user_id":"user-2","starts_at":"2098-01-01T00:00:00Z","ends_at":"2098-01-02T00:00:00Z"}]"""
+        render { OnCallCard(it, company) }
+        awaitUntil("the shift") { count(en("settingsMore.onCallLater")) == 1 }
+        val row = hasText("Sam, ", substring = true)
+        compose.onNode(row).performScrollTo().performClick()
+        compose.onNodeWithText(en("settingsMore.keepIt")).performClick()
+        assertEquals(1, compose.onAllNodes(row).fetchSemanticsNodes().size)
+        compose.onNode(row).performScrollTo().performClick()
+        assertEquals(0, count(en("settingsMore.onCallEndShift")))
+        compose.onNode(hasText(en("settingsMore.onCallRemoveShift")) and hasClickAction()).performClick()
+        awaitUntil("nobody on call") { count(en("settingsMore.onCallLater")) == 0 }
     }
 
     @Test

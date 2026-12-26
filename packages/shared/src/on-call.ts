@@ -103,8 +103,6 @@ export const ON_CALL_COPY = {
   heading: "settingsMore.onCallTitle",
   /** Somebody is, and this is only ever shown with their name in front. */
   until: "domain.onCallUntil",
-  /** The escalation promise, so an owner knows the risk they are taking. */
-  escalation: "domain.onCallEscalation",
   /** A member looking at a card they cannot change. */
   read_only: "domain.onCallReadOnly",
 } as const;
@@ -125,6 +123,20 @@ export function nobodyOnCallKey(input: {
   }
   if (!input.hasHours) return "domain.onCallNobody";
   return goesToVoicemail ? "domain.onCallNobodyVoicemail" : "domain.onCallNobodyRings";
+}
+
+/**
+ * What being on call changes about a call after hours, said where somebody is
+ * chosen. Both other settings ring only the person on call.
+ */
+export function onCallRingsKey(input: {
+  hasHours: boolean;
+  afterHoursCalls: AfterHoursCalls;
+}): string {
+  if (!input.hasHours) return "domain.onCallNoHours";
+  return input.afterHoursCalls === "ring_everyone"
+    ? "domain.onCallRingsEveryone"
+    : "domain.onCallRingsOnlyThem";
 }
 
 /** "Dana is on call until 8 AM", assembled in one place, not three. */

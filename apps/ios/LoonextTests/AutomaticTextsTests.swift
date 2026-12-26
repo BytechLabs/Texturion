@@ -121,20 +121,11 @@ final class AutomaticTextsTests: XCTestCase {
         for number in AutoTextNumber.allCases {
             for locale in [en, fr] {
                 for value in number.choices {
-                    let words = AutomaticTexts.label(number, value: value, locale: locale)
+                    let words = AutomaticTexts.duration(value, unit: number.unit, locale: locale)
                     XCTAssertFalse(words.contains("domain."), "\(number.key) \(value)")
                 }
             }
         }
-    }
-
-    func testTheListMarksTheDefaultAndNothingElse() {
-        XCTAssertEqual(AutomaticTexts.label(.ratingDelay, value: 4, locale: en), "4 hours (default)")
-        XCTAssertEqual(AutomaticTexts.label(.ratingDelay, value: 8, locale: en), "8 hours")
-        XCTAssertEqual(
-            AutomaticTexts.label(.autoReplyCooldown, value: 180, locale: fr),
-            "3 heures (par défaut)"
-        )
     }
 
     // MARK: more options

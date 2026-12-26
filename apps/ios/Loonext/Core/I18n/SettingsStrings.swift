@@ -606,7 +606,7 @@ private let settingsCallingEn: [String: String] = [
     "settings.afterHoursOnCallOnly": "Ring only whoever's on call",
     "settings.afterHoursOnCallOnlyDetail": "If nobody is on call, everyone's phone rings.",
     "settings.afterHoursVoicemail": "Send to voicemail",
-    "settings.afterHoursVoicemailDetail": "If someone is on call, their phone still rings.",
+    "settings.afterHoursVoicemailDetail": "If somebody is on call, their phone still rings.",
     "settings.afterHoursUpdated": "After-hours calling updated.",
     "settings.afterHoursUsualGreeting": "Your usual greeting",
     "settings.afterHoursReadOnly":

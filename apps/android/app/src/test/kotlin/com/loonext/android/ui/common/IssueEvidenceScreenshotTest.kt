@@ -1516,6 +1516,13 @@ class IssueEvidenceScreenshotTest {
     @Test fun `on-call-put light`() = shootOnCall("on-call-put", dark = false) { pressText("Put somebody on call") }
     @Test fun `on-call-put dark`() = shootOnCall("on-call-put", dark = true) { pressText("Put somebody on call") }
 
+    @Test fun `on-call-end light`() = shootOnCall("on-call-end", dark = false, isBusy = true) {
+        compose.onNodeWithText(" is on call until", substring = true).performScrollTo().performClick()
+    }
+    @Test fun `on-call-remove light`() = shootOnCall("on-call-remove", dark = false, isBusy = true) {
+        compose.onNodeWithText(" 6 PM to ", substring = true).performScrollTo().performClick()
+    }
+
     private fun shootOnCall(name: String, dark: Boolean, isBusy: Boolean = false, then: () -> Unit = {}) {
         if (isBusy) extraJson["/v1/on-call"] = onCallJson()
         shoot(name, dark, settle = true, afterShow = {

@@ -866,6 +866,7 @@ private let settingsMoreNotificationsFr: [String: String] = [
 private let settingsMoreOncallEn: [String: String] = [
     "settingsMore.onCallChecking": "Checking the rota…",
     "settingsMore.onCallEndShift": "End shift",
+    "settingsMore.onCallRemoveShift": "Remove shift",
     "settingsMore.onCallNowOn": "{name} is on call",
     "settingsMore.onCallPut": "Put somebody on call",
     "settingsMore.onCallPutConfirm": "Put on call",
@@ -880,6 +881,7 @@ private let settingsMoreOncallEn: [String: String] = [
 private let settingsMoreOncallFr: [String: String] = [
     "settingsMore.onCallChecking": "Vérification du tour de garde…",
     "settingsMore.onCallEndShift": "Terminer le quart",
+    "settingsMore.onCallRemoveShift": "Retirer le quart",
     "settingsMore.onCallNowOn": "{name} est de garde",
     "settingsMore.onCallPut": "Mettre quelqu'un de garde",
     "settingsMore.onCallPutConfirm": "Mettre de garde",
@@ -1056,7 +1058,6 @@ private let settingsMoreIosRemindersEn: [String: String] = [
     "settingsMore.remindersSaved": "Saved. New tasks will carry these reminders.",
     "settingsMore.remindersUpdatingOne": "Saved. Reminders for one booked task are being updated.",
     "settingsMore.remindersUpdatingMany": "Saved. Reminders for {count} booked tasks are being updated.",
-    "settingsMore.remindersRemoveAria": "Remove reminder: {when}",
     "settingsMore.remindersBodyAria": "Reminder text: {when}",
     "settingsMore.remindersTitle": "Appointment reminders",
 ]
@@ -1072,7 +1073,6 @@ private let settingsMoreIosRemindersFr: [String: String] = [
     "settingsMore.remindersSaved": "Enregistré. Les nouvelles tâches porteront ces rappels.",
     "settingsMore.remindersUpdatingOne": "Enregistré. Les rappels d'une tâche planifiée sont en cours de mise à jour.",
     "settingsMore.remindersUpdatingMany": "Enregistré. Les rappels de {count} tâches planifiées sont en cours de mise à jour.",
-    "settingsMore.remindersRemoveAria": "Retirer le rappel : {when}",
     "settingsMore.remindersBodyAria": "Texte du rappel : {when}",
     "settingsMore.remindersTitle": "Rappels de rendez-vous",
 ]
