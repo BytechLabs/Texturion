@@ -62,7 +62,7 @@ function stub(rows: {
       created_at: "2026-07-02T09:00:00+00:00",
     },
   ]);
-  sb.on("GET", "/rest/v1/attachments", () => [
+  sb.on("POST", "/rest/v1/rpc/api_files", () => [
     {
       id: "20000000-0000-4000-8000-000000000002",
       owner_type: "task",
@@ -107,10 +107,8 @@ describe("GET /v1/contacts/:id/attachments", () => {
     expect(mms.url.searchParams.get("messages.conversation_id")).toBe(
       `in.(${OPEN_ID},${CLOSED_ID})`,
     );
-    const [files] = sb.find("GET", "/rest/v1/attachments");
-    expect(files.url.searchParams.get("or")).toBe(
-      `(conversation_id.in.(${OPEN_ID},${CLOSED_ID}),and(owner_type.eq.task,owner_id.in.(${TASK_ID})))`,
-    );
+    const [files] = sb.find("POST", "/rest/v1/rpc/api_files");
+    expect(files.body).toMatchObject({ p_conversation_ids: [OPEN_ID, CLOSED_ID], p_task_ids: [TASK_ID] });
   });
 
   it("leaves out a conversation on a number the person can't see", async () => {
@@ -123,15 +121,15 @@ describe("GET /v1/contacts/:id/attachments", () => {
     expect((await read()).status).toBe(200);
     const [mms] = sb.find("GET", "/rest/v1/message_attachments");
     expect(mms.url.searchParams.get("messages.conversation_id")).toBe(`in.(${OPEN_ID})`);
-    const [files] = sb.find("GET", "/rest/v1/attachments");
-    expect(files.url.searchParams.get("or")).toBe(`(conversation_id.in.(${OPEN_ID}),and(owner_type.eq.task,owner_id.in.()))`);
+    const [files] = sb.find("POST", "/rest/v1/rpc/api_files");
+    expect(files.body).toMatchObject({ p_conversation_ids: [OPEN_ID], p_task_ids: [] });
   });
 
   it("is an empty page, with nothing signed, for a customer with no history", async () => {
     const sb = stub({});
     const res = await read();
     await expect(res.json()).resolves.toEqual({ data: [], next_cursor: null });
-    expect(sb.find("GET", "/rest/v1/attachments")).toHaveLength(0);
+    expect(sb.find("POST", "/rest/v1/rpc/api_files")).toHaveLength(0);
     expect(sb.find("POST", /^\/storage\//)).toHaveLength(0);
   });
 

@@ -437,7 +437,7 @@ class IssueEvidenceScreenshotTest {
                     onAskForPayment = {},
                 )
                 Column {
-                    if (!part.formOpen) MoneyLines(part.lines, pressing = null)
+                    if (!part.formOpen) MoneyLines(part.lines)
                     part.panel()
                 }
             }

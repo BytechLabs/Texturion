@@ -14,7 +14,8 @@ final class CallsLogicTests: XCTestCase {
         screening: String? = nil,
         answeredByName: String? = nil,
         conversationId: String? = nil,
-        contactId: String? = nil
+        contactId: String? = nil,
+        returned: Bool? = nil
     ) -> Call {
         Call(
             id: "c1",
@@ -33,7 +34,8 @@ final class CallsLogicTests: XCTestCase {
             voicemail_seconds: nil,
             answered_by_user_id: nil,
             answered_by_name: answeredByName,
-            started_at: "2026-07-15T12:00:00Z"
+            started_at: "2026-07-15T12:00:00Z",
+            returned: returned
         )
     }
 
@@ -178,6 +180,7 @@ final class CallsLogicTests: XCTestCase {
         XCTAssertTrue(isActionableMiss(call(outcome: "missed")))
         XCTAssertFalse(isActionableMiss(call(outcome: "missed", direction: "outbound")))
         XCTAssertFalse(isActionableMiss(call(outcome: "answered")))
+        XCTAssertFalse(isActionableMiss(call(outcome: "missed", returned: true)))
     }
 
     private struct ScreeningVector: Decodable {
@@ -349,6 +352,7 @@ final class CallsLogicTests: XCTestCase {
         XCTAssertTrue(callWantsCallBack(call(outcome: "missed", callerE164: number)))
         XCTAssertTrue(callWantsCallBack(call(outcome: "voicemail", callerE164: number)))
         XCTAssertFalse(callWantsCallBack(call(outcome: "answered", callerE164: number)))
+        XCTAssertFalse(callWantsCallBack(call(outcome: "missed", callerE164: number, returned: true)))
         XCTAssertFalse(callWantsCallBack(call(outcome: "missed", direction: "outbound", callerE164: number)))
         // A caller we cannot reach gets none; a thread alone can still be rung.
         XCTAssertFalse(callWantsCallBack(call(outcome: "missed")))

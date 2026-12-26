@@ -1012,7 +1012,7 @@ teamRoutes.patch("/invites/:id", requireCapability("team.manage"), async (c) => 
       .limit(1),
     "invite lookup",
   );
-  if (!current) return errorResponse(c, "not_found", "No pending invite to change.");
+  if (!current) return errorResponse(c, "not_found", "No pending invite to change.", { key: "apiRefusals.teamInviteGone" });
   if (role && current.email === null && roleHasCapability(role, "team.manage")) return linkNeedsAnEmail(c);
 
   const changed = unwrap<unknown>(
@@ -1021,7 +1021,7 @@ teamRoutes.patch("/invites/:id", requireCapability("team.manage"), async (c) => 
       .select(INVITE_COLUMNS),
     "invite update",
   ) as InviteRow[];
-  if (changed.length === 0) return errorResponse(c, "not_found", "No pending invite to change.");
+  if (changed.length === 0) return errorResponse(c, "not_found", "No pending invite to change.", { key: "apiRefusals.teamInviteGone" });
   await recordAuditFromRequest(db, c, {
     companyId,
     action: role ? "member.invite_role_changed" : "member.invite_numbers_changed",
@@ -1122,7 +1122,7 @@ teamRoutes.delete("/invites/:id", requireCapability("team.manage"), async (c) =>
   // conditional update above matches (not accepted, not revoked). The database
   // filter is the atomic check, so no extra read: a miss is a wrong state.
   if (rows.length === 0) {
-    return errorResponse(c, "not_found", "No pending invite to revoke.");
+    return errorResponse(c, "not_found", "No pending invite to revoke.", { key: "apiRefusals.teamInviteGone" });
   }
   await recordAuditFromRequest(db, c, {
     companyId: c.get("companyId"),

@@ -1,6 +1,7 @@
 package com.loonext.android.features.foryou
 
 import com.loonext.android.core.model.ForYou
+import com.loonext.android.core.model.ForYouFollowUp
 import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.core.model.ForYouTotals
 import com.loonext.android.core.model.ForYouTriageTask
@@ -74,5 +75,13 @@ class QueuedTaskTextTest {
         assertEquals(listOf("t2"), left.my_tasks.map { it.task_id })
         assertEquals(ForYouTotals(my_tasks = 1), left.totals)
         assertEquals(queue, queue.withoutMyTask("gone"))
+    }
+
+    @Test
+    fun `clearing a reminder takes it off the list`() {
+        val day = fullDay().forYou
+        val left = day.withoutReminder("c2")
+        assertEquals(emptyList<ForYouFollowUp>(), left.follow_ups)
+        assertEquals(day, day.withoutReminder("gone"))
     }
 }

@@ -68,7 +68,7 @@ class QuoteRowTest {
                 onDecision = { pressed += it.name },
                 onEdit = {},
                 onDelete = {},
-            )), pressing = null)
+            )))
         }
     }
 
@@ -85,7 +85,6 @@ class QuoteRowTest {
                             main = NextStep("Go", listOf(LineAction("Go with $title") { pressed += title })),
                         )
                     },
-                    pressing = null,
                 )
             }
         }

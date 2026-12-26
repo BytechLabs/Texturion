@@ -47,6 +47,7 @@ import com.loonext.android.ui.common.showUndo
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.settings.SettingsSection
 import com.loonext.android.features.shell.availableLines
+import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.ResyncOnResume
@@ -395,7 +396,7 @@ fun ForYouTab(
             if (failure != null) {
                 snackbar.showSnackbar(failure.userMessage(locale))
             } else if (undo != null) {
-                snackbar.showUndo(AppStrings.translate(locale, said), AppStrings.translate(locale, "thread.undo"), undo)
+                snackbar.showUndo(AppStrings.translate(locale, said), AppStrings.translate(locale, "thread.undo"), onUndo = undo)
             }
         }
     }

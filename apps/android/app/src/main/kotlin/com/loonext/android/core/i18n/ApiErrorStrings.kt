@@ -243,6 +243,7 @@ object ApiErrorStrings : AppStrings.Section {
             "Sole Proprietor registration allows 1 phone number.",
         "apiRefusals.teamAlreadyMember" to
             "Already a member of this company.",
+        "apiRefusals.teamInviteGone" to "This invite was already used or canceled.",
         "apiRefusals.teamInviteNoLongerValid" to
             "This invite has expired or was already used. Ask your team for a new one.",
         "apiRefusals.moneyBackOwnerOnly" to "Only the owner can ask for the money back.",
@@ -672,6 +673,7 @@ object ApiErrorStrings : AppStrings.Section {
             "L’inscription comme entreprise individuelle permet un seul numéro.",
         "apiRefusals.teamAlreadyMember" to
             "Cette personne est déjà membre de cet espace de travail.",
+        "apiRefusals.teamInviteGone" to "Cette invitation a déjà été utilisée ou annulée.",
         "apiRefusals.teamInviteNoLongerValid" to
             "Cette invitation a expiré ou a déjà été utilisée. Demandez-en une nouvelle à votre équipe.",
         "apiRefusals.moneyBackOwnerOnly" to "Seul le propriétaire peut demander le remboursement.",

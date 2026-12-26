@@ -1801,7 +1801,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
       size_bytes: pngBytes().byteLength,
       created_at: "2026-07-02T10:00:00+00:00",
     };
-    const sb = stubWithRole("member");
+    const sb = uploader();
     sb.on("GET", "/rest/v1/messages", () => [{ conversation_id: CONV_ID, direction: "note" }]);
     const contentHash = await sha256Hex(pngBytes());
     sb.on("GET", "/rest/v1/attachments", () => [

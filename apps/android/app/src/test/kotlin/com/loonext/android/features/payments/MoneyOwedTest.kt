@@ -130,7 +130,7 @@ class MoneyOwedTest {
                 formOpen = open,
                 onFormOpen = { open = it },
             )
-            if (!part.formOpen) MoneyLines(part.lines, pressing = null)
+            if (!part.formOpen) MoneyLines(part.lines)
             part.panel()
         }
     }

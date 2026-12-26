@@ -473,7 +473,7 @@ export function MessageList({
     if (!atBottomRef.current) return;
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [totalSize, items, virtualizer]);
+  }, [totalSize, items, isAt, virtualizer]);
 
   // The space under the list grows and shrinks with what is above the message
   // box, and the newest message stays in view through that too.

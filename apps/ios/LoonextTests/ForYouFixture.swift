@@ -200,6 +200,7 @@ struct ForYouFixture {
                 openUnanswered: {},
                 openLeadSources: {},
                 completeTask: { _ in },
+                finishReminder: { _ in },
                 remindAboutQuote: { _ in },
                 answerSpamReview: { _, _ in },
                 pickReportDays: { _ in },

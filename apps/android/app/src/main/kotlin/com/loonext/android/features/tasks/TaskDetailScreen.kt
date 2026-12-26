@@ -279,7 +279,6 @@ private fun TaskDetailContent(
                 companyId = companyId,
                 meUserId = me.user_id,
                 role = role,
-                meUserId = me.user_id,
                 timezone = me.company?.timezone,
                 bookTask = start.bookTask,
                 startDay = start.day,

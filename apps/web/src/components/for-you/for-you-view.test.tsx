@@ -7,14 +7,13 @@
  */
 import { DEFAULT_DASHBOARD_LAYOUT } from "@loonext/shared";
 import type { DashboardLayout } from "@loonext/shared";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dayKey } from "@/components/tasks/day-keys";
 import type { CalendarAttentionItem } from "@/lib/api/calendar";
 import type { Call, ConversationSnippet, ForYou, ForYouTask, SpamReviewItem } from "@/lib/api/types";
 import { ForYouView } from "./for-you-view";
-import { chooseOption } from "@/test/simple-select-driver";
 
 // Hoisted mock state the hooks read; tests seed it before rendering.
 const state: {
@@ -97,6 +96,7 @@ vi.mock("@/lib/api/for-you", () => ({
     };
   },
   useCompleteForYouTask: () => ({ isPending: false, mutate: vi.fn() }),
+  useFinishReminder: () => ({ mutate: (change: unknown) => world.changed.push(change) }),
   // #342: the spam-review strip. Empty by default so every existing case
   // still describes the queue alone; `state.spamReview` fills it.
   useSpamReview: () => ({ data: { data: state.spamReview } }),
@@ -284,9 +284,16 @@ describe("the list of what needs this member", () => {
     });
     show();
     expect(link(/Al.*May want to stop getting texts/)).toBe("/inbox/conv-a");
-    expect(link(/Bea.*Not delivered/)).toBe("/inbox/conv-b");
+    expect(link(/Bea.*Text not delivered/)).toBe("/inbox/conv-b");
     expect(link(/Frank Quote.*chase the quote/)).toBe("/inbox/conv-f");
     expect(link(/Frank Quote.*No reply since/)).toBe("/inbox/conv-g");
+  });
+
+  it("ticks off a reminder that is dealt with (#293)", async () => {
+    state.forYou = queue({ follow_ups: [followUpItem] });
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Clear the reminder about Frank Quote" }));
+    await waitFor(() => expect(world.changed).toEqual([{ reminder: followUpItem, done: true }]));
   });
 
   it("says what a waiting customer wants, and what the crew said last", () => {
@@ -330,12 +337,12 @@ describe("the list of what needs this member", () => {
   });
 
   it("shows five and then the rest, and more to begin with on a computer", () => {
-    const waiting = Array.from({ length: 12 }, (_, i) => ({ ...waitingItem, conversation_id: `c${i}` }));
+    const waiting = Array.from({ length: 14 }, (_, i) => ({ ...waitingItem, conversation_id: `c${i}` }));
     state.forYou = queue({ waiting_on_you: waiting });
     show();
     expect(screen.getAllByText("Wendy Lead")).toHaveLength(5);
-    fireEvent.click(line(/^Show all 12$/));
-    expect(screen.getAllByText("Wendy Lead")).toHaveLength(12);
+    fireEvent.click(line(/^Show all 14$/));
+    expect(screen.getAllByText("Wendy Lead")).toHaveLength(14);
     expect(screen.queryByRole("button", { name: /^Show all/ })).toBeNull();
     cleanup();
     state.computer = true;
@@ -579,17 +586,21 @@ describe("a page the member arranged (#736)", () => {
     expect(text(show())).toContain("Wendy Lead");
   });
 
-  const howItShows = (panel: string) => screen.getByRole("combobox", { name: `How ${panel} shows` });
+  const howItShows = (panel: string) => screen.getByRole("button", { name: `How ${panel} shows` });
+  const choose = (panel: string, item: string) => {
+    fireEvent.keyDown(howItShows(panel), { key: "Enter" });
+    fireEvent.click(screen.getByText(item, { selector: "[role^=menuitem]" }));
+  };
   const lastSaved = () => (world.saved.at(-1) as DashboardLayout).panels;
 
   it("changes how one shows, and takes one off, from one list", () => {
     seeded();
     show();
     fireEvent.click(line(/^Arrange this page$/));
-    expect(screen.getAllByRole("button", { name: /^Move / })).toHaveLength(DEFAULT_DASHBOARD_LAYOUT.panels.length);
-    chooseOption(howItShows("Recent calls"), "third");
+    expect(screen.getAllByRole("button", { name: /^How .* shows$/ })).toHaveLength(DEFAULT_DASHBOARD_LAYOUT.panels.length);
+    choose("Recent calls", "Open");
     expect(lastSaved().find(({ id }) => id === "recent_calls")?.size).toBe("third");
-    chooseOption(howItShows("My other tasks"), "hidden");
+    choose("My other tasks", "Hidden");
     expect(lastSaved()).toHaveLength(DEFAULT_DASHBOARD_LAYOUT.panels.length - 1);
   });
 
@@ -598,8 +609,8 @@ describe("a page the member arranged (#736)", () => {
     state.layout = { panels: [{ id: "tasks", size: "line" }] };
     show();
     fireEvent.click(line(/^Arrange this page$/));
-    expect(howItShows("Recent calls").dataset.value).toBe("hidden");
-    chooseOption(howItShows("Recent calls"), "line");
+    expect(howItShows("Recent calls").textContent).toBe("Hidden");
+    choose("Recent calls", "One line");
     expect(lastSaved()).toEqual([{ id: "tasks", size: "line" }, { id: "recent_calls", size: "line" }]);
   });
 
@@ -621,22 +632,9 @@ describe("a page the member arranged (#736)", () => {
     state.layout = { panels: [{ id: "tasks", size: "line" }, { id: "recent_calls", size: "line" }] };
     show();
     fireEvent.click(line(/^Arrange this page$/));
-    const handle = line(/^Move Recent calls$/);
-    handle.setPointerCapture = () => undefined;
-    fireEvent.pointerDown(handle, { pointerId: 1 });
-    expect(screen.queryByRole("menu")).toBeNull();
-    fireEvent.pointerUp(handle, { pointerId: 1 });
+    fireEvent.keyDown(howItShows("Recent calls"), { key: "Enter" });
     expect(screen.queryByRole("menuitem", { name: "Move down" })).toBeNull();
     fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
-    expect(lastSaved().map(({ id }) => id)).toEqual(["recent_calls", "tasks"]);
-  });
-
-  it("moves one with the arrow keys", () => {
-    seeded();
-    state.layout = { panels: [{ id: "tasks", size: "line" }, { id: "recent_calls", size: "line" }] };
-    show();
-    fireEvent.click(line(/^Arrange this page$/));
-    fireEvent.keyDown(line(/^Move Recent calls$/), { key: "ArrowUp" });
     expect(lastSaved().map(({ id }) => id)).toEqual(["recent_calls", "tasks"]);
   });
 });

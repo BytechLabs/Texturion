@@ -116,7 +116,7 @@ describe("#566 the meta line cannot be reflowed by a name", () => {
       <CallRow call={{ ...base, outcome: "missed", answered_by_name: null }} />,
     );
     const meta = metaLine(html);
-    const pill = meta.slice(meta.indexOf("bg-warning/10") - 120);
+    const pill = meta.slice(meta.indexOf("bg-app-clay/10") - 120);
     expect(pill).toContain("shrink-0");
     expect(pill).toContain("whitespace-nowrap");
   });

@@ -31,6 +31,7 @@ import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ConnectionWatch
 import com.loonext.android.core.realtime.RealtimeClient
 import com.loonext.android.core.update.UpdateRepository
+import com.loonext.android.features.compose.ComposerDrafts
 import com.loonext.android.features.contacts.MultipartClient
 import com.loonext.android.features.tasks.TaskNotice
 import com.loonext.android.features.tasks.TaskMutations

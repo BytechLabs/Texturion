@@ -21,6 +21,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -87,6 +88,7 @@ class ForYouPageTest {
             openUnanswered = { pressed += "unanswered" },
             openLeadSources = {},
             completeTask = { pressed += "done ${it.task_id}" },
+            finishReminder = { pressed += "reminded ${it.conversation_id}" },
             remindAboutQuote = { pressed += "remind ${it.id}" },
             answerSpamReview = { id, notSpam -> pressed += "$id $notSpam" },
             pickReportDays = {},
@@ -126,25 +128,34 @@ class ForYouPageTest {
 
     private fun press(text: String) = compose.onNodeWithText(text).performClick()
     private fun scrollTo(text: String) = compose.onNode(hasScrollAction()).performScrollToNode(hasText(text))
+    private fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
     private fun assertShown(text: String) = compose.onNodeWithText(text).assertExists()
     private fun assertGone(text: String) = compose.onNodeWithText(text).assertDoesNotExist()
 
     @Test
     fun `the list leads with what went wrong, and the rest is one press away`() {
         val day = fullDay()
-        val another = day.forYou.waiting_on_you.first().copy(conversation_id = "c9", contact = null)
-        open(day.copy(forYou = day.forYou.copy(waiting_on_you = day.forYou.waiting_on_you + another)))
-        assertShown("Not delivered")
+        val texted = day.forYou.waiting_on_you.first()
+        val others = (7..9).map { texted.copy(conversation_id = "c$it", contact = null, last_message_at = "2026-01-0${10 - it}T09:00:00Z") }
+        open(day.copy(forYou = day.forYou.copy(waiting_on_you = listOf(texted) + others)))
+        assertShown("Text not delivered")
         assertShown("New lead")
         assertShown("Send Dana the estimate")
         assertShown("Chase the deck quote")
         assertShown("Maria Alvarez")
         assertGone("Unknown")
-        scrollTo("Show all 7")
-        press("Show all 7")
+        scrollTo("Show all 9")
+        press("Show all 9")
         scrollTo("Unknown")
-        press("Unknown")
+        compose.onAllNodesWithText("Unknown")[2].performClick()
         assertEquals(listOf("conversation c9"), pressed)
+    }
+
+    @Test
+    fun `a reminder that is dealt with is ticked off`() {
+        open()
+        compose.onNodeWithContentDescription("Clear the reminder about Priya Natarajan").performClick()
+        assertEquals(listOf("reminded c2"), pressed)
     }
 
     @Test
@@ -157,9 +168,8 @@ class ForYouPageTest {
             missed_call = ForYouMissedCall(Instant.now().minus(40, ChronoUnit.MINUTES).toString()),
         )
         open(day.copy(forYou = day.forYou.copy(waiting_on_you = listOf(texted, called))))
-        assertShown("Leo Martin")
         assertShown("Missed call")
-        assertGone("Maria Alvarez")
+        assertTrue(top("Leo Martin") < top("Maria Alvarez"))
         shoot("for-you-missed-call")
     }
 
@@ -167,10 +177,11 @@ class ForYouPageTest {
     fun `a line says how much is there and what is late, and opens where it stands`() {
         open()
         assertGone("Swap the kitchen faucet")
+        assertShown("1 overdue")
         press("Unassigned tasks")
         press("Swap the kitchen faucet")
         assertEquals(listOf("task t5"), pressed)
-        assertShown("1 overdue")
+        assertGone("1 overdue")
         press("Unassigned tasks")
         assertGone("Swap the kitchen faucet")
     }

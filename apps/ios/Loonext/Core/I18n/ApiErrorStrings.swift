@@ -244,6 +244,7 @@ enum ApiErrorStrings {
                 "Sole Proprietor registration allows 1 phone number.",
             "apiRefusals.teamAlreadyMember":
                 "Already a member of this company.",
+            "apiRefusals.teamInviteGone": "This invite was already used or canceled.",
             "apiRefusals.teamInviteNoLongerValid":
                 "This invite has expired or was already used. Ask your team for a new one.",
             "apiRefusals.moneyBackOwnerOnly": "Only the owner can ask for the money back.",
@@ -674,6 +675,7 @@ enum ApiErrorStrings {
                 "L’inscription comme entreprise individuelle permet un seul numéro.",
             "apiRefusals.teamAlreadyMember":
                 "Cette personne est déjà membre de cet espace de travail.",
+            "apiRefusals.teamInviteGone": "Cette invitation a déjà été utilisée ou annulée.",
             "apiRefusals.teamInviteNoLongerValid":
                 "Cette invitation a expiré ou a déjà été utilisée. Demandez-en une nouvelle à votre équipe.",
             "apiRefusals.moneyBackOwnerOnly": "Seul le propriétaire peut demander le remboursement.",

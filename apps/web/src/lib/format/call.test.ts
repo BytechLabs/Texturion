@@ -13,6 +13,7 @@ import {
   callerName,
   callOutcomeLabel,
   formatCallDuration,
+  isStillMissed,
   knownCaller,
 } from "./call";
 
@@ -175,6 +176,16 @@ describe(callOutcomeLabel, () => {
     expect(callOutcomeLabel({ outcome: null, forward_seconds: 0 })).toBe(
       "In progress",
     );
+  });
+});
+
+describe(isStillMissed, () => {
+  it("is a call from them that nobody took or returned (D247)", () => {
+    const missed = { direction: "inbound", outcome: "missed" };
+    expect(isStillMissed(missed)).toBe(true);
+    expect(isStillMissed({ ...missed, returned: true })).toBe(false);
+    expect(isStillMissed({ ...missed, direction: "outbound" })).toBe(false);
+    expect(isStillMissed({ ...missed, outcome: "answered" })).toBe(false);
   });
 });
 

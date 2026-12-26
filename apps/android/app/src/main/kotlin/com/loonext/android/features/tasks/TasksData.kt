@@ -300,9 +300,10 @@ class TaskMutations(private val api: ApiClient) {
         done: Boolean,
         expectedUserId: String? = null,
     ) {
+        val id = requireNotNull(messageId ?: taskId)
         // The answer is a raw row; nothing here reads it, so it is not decoded as one.
         api.patch<JsonObject, JsonObject>(
-            if (messageId != null) "/v1/messages/${pathSegment(messageId)}" else "/v1/tasks/${pathSegment(requireNotNull(taskId))}",
+            if (messageId != null) "/v1/messages/${pathSegment(id)}" else "/v1/tasks/${pathSegment(id)}",
             buildJsonObject { put("done", done) },
             companyId = companyId,
             expectedUserId = expectedUserId,
@@ -324,7 +325,7 @@ class TaskMutations(private val api: ApiClient) {
             )
             else -> Triple(
                 "PATCH",
-                "$path/${pathSegment(change.id)}",
+                "$path/${pathSegment(requireNotNull(change.id))}",
                 buildJsonObject {
                     if (change.text != null) put("text", change.text)
                     if (change.done != null) put("done", change.done)

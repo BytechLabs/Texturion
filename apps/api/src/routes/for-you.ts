@@ -95,7 +95,7 @@ const COUNTED_CALLS =
 
 /** A call from the customer that nobody took, with nothing said on either side since. */
 function toMissedCall({ calls: [call], conversation_unread_basis: said }: PreviewRow) {
-  if (!call || call.direction !== "inbound" || call.outcome === "answered") return null;
+  if (call?.direction !== "inbound" || call.outcome === "answered") return null;
   const at = Date.parse(call.started_at);
   const since = [said?.customer_said_at, said?.crew_said_at].some((time) => time && Date.parse(time) > at);
   return since ? null : { at: call.started_at, voicemail: call.outcome === "voicemail" };

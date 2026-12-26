@@ -112,8 +112,9 @@ class PaymentStripTest {
         assertEquals(LineTone.PLAIN, toneFor(PaymentState.EXPIRED))
         // And no tone is unreachable — a colour nothing can ever paint is a
         // colour somebody later reuses for something it does not mean.
+        // Late is about the day it was due, which the row says and the state does not.
         assertEquals(
-            LineTone.entries.toSet(),
+            LineTone.entries.toSet() - LineTone.LATE,
             PaymentState.entries.map { toneFor(it) }.toSet(),
         )
     }

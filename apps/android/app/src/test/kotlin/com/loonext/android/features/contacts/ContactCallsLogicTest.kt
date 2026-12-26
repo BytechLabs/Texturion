@@ -6,9 +6,7 @@ import com.loonext.android.core.model.Page
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private val utc: ZoneId = ZoneId.of("UTC")
@@ -131,14 +129,6 @@ class ContactCallsLogicTest {
             "Answered",
             contactCallOutcomeLabel(call(outcome = "answered", direction = "inbound")),
         )
-    }
-
-    @Test
-    fun `only an inbound miss is the coral urgency`() {
-        assertTrue(isContactActionableMiss(call(outcome = "missed")))
-        assertFalse(isContactActionableMiss(call(outcome = "missed", direction = "outbound")))
-        assertFalse(isContactActionableMiss(call(outcome = "answered")))
-        assertFalse(isContactActionableMiss(call(outcome = null)))
     }
 
     @Test

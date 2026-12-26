@@ -269,7 +269,9 @@ class ConversationScreenTest {
         waitFor("Said yes to $1,850")
         press("Said yes to")
         waitFor("Send the invoice")
-        assertEquals("only its task offers it", 1, compose.onAllNodes(hasText("Book the work")).fetchSemanticsNodes().size)
+        assertFalse("said when it is pressed", shows("Book the work"))
+        press("Quote for $1,850")
+        waitFor("Book the work")
     }
 
     @Test fun `on the day of a visit the button is On my way, and says what it sends`() {

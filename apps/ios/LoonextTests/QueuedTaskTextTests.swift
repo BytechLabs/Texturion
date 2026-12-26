@@ -86,4 +86,15 @@ final class QueuedTaskTextTests: XCTestCase {
         XCTAssertEqual(left.totals?.my_tasks, 1)
         XCTAssertEqual(queue.withoutMyTask("gone").my_tasks.count, 2)
     }
+
+    func testClearingAReminderTakesItOffTheList() throws {
+        let queue: ForYou = try decode(
+            #"""
+            {"follow_ups":[{"conversation_id":"c1","status":"open","last_message_at":"2026-12-01T09:00:00Z",
+                            "due_at":"2026-12-20T09:00:00Z"}]}
+            """#
+        )
+        XCTAssertTrue(queue.withoutReminder("c1").follow_ups.isEmpty)
+        XCTAssertEqual(queue.withoutReminder("gone").follow_ups.count, 1)
+    }
 }

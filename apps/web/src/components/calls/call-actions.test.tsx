@@ -4,7 +4,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Call } from "@/lib/api/types";
-import { CallActionsMenu, useCallActions } from "./call-actions";
+import { CallActionsMenu, callWantsCallBack, useCallActions } from "./call-actions";
 
 afterEach(cleanup);
 
@@ -78,6 +78,12 @@ describe("CallActions (#691)", () => {
     open();
     fireEvent.click(screen.getByText("Call back"));
     expect(place).toHaveBeenCalledExactlyOnceWith({ to: "+14165550133", contactName: "(416) 555-0133" });
+  });
+
+  it("wants a call back only until somebody has talked to them (D247)", () => {
+    const missed = { direction: "inbound", outcome: "missed", conversation_id: null, contact_id: null, caller_e164: "+14155550101" };
+    expect(callWantsCallBack(missed)).toBe(true);
+    expect(callWantsCallBack({ ...missed, returned: true })).toBe(false);
   });
 
   it("blocks the number after saying what that does, and offers to unblock it", async () => {

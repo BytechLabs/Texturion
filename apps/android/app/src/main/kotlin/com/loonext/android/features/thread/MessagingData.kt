@@ -1020,7 +1020,7 @@ class MessagingRepository(private val api: ApiClient) {
         cursor: String? = null,
         limit: Int = 50,
     ): Page<GalleryItem> = api.get(
-        "/v1/${scope.owner}/${pathSegment(scope.id)}/attachments",
+        "/v1/${pathSegment(scope.owner)}/${pathSegment(scope.id)}/attachments",
         query = mapOf("cursor" to cursor, "limit" to limit.toString()),
         companyId = companyId,
     )

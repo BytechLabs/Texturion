@@ -13,7 +13,10 @@ vi.mock("@/lib/api/attachments", () => ({
   useAttachmentUrl: () => ({ data: { url: "https://x.test/a.jpg", variant: "original" }, isError: false, refetch: vi.fn() }),
   useReportAttachment: () => ({ isPending: false, isError: false, mutate: vi.fn() }),
 }));
-vi.mock("@/lib/company/provider", () => ({ useCompanyId: () => "c-1" }));
+vi.mock("@/lib/company/provider", () => ({
+  useCompanyId: () => "c-1",
+  useActiveCompany: () => ({ companyId: "c-1", userId: "u1", role: "member" }),
+}));
 
 const photo: TaskAttachmentItem = {
   id: "a",
@@ -26,6 +29,7 @@ const photo: TaskAttachmentItem = {
   note_id: "n1",
   work_phase: "after",
   added_by_user_id: "u1",
+  uploaded_by_user_id: "u1",
 };
 
 function openPhoto(over: Partial<TaskAttachmentItem> = {}) {

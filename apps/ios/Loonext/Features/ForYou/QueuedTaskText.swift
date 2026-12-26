@@ -50,7 +50,6 @@ func queuedTaskPlace(_ task: some QueuedTask) -> String {
 }
 
 extension ForYou {
-    /// The queue as it will be once my task is done, so the row goes on the tap.
     /// Without a reminder that is dealt with. A customer who waits as well is still on it.
     func withoutReminder(_ conversationId: String) -> ForYou {
         var left = self
@@ -58,6 +57,7 @@ extension ForYou {
         return left
     }
 
+    /// The queue as it will be once my task is done, so the row goes on the tap.
     func withoutMyTask(_ taskId: String) -> ForYou {
         guard my_tasks.contains(where: { $0.task_id == taskId }) else { return self }
         var left = self

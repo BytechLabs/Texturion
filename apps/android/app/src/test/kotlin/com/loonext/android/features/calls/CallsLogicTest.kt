@@ -217,6 +217,7 @@ class CallsLogicTest {
         assertTrue(isActionableMiss(call(outcome = "missed")))
         assertFalse(isActionableMiss(call(outcome = "missed", direction = "outbound")))
         assertFalse(isActionableMiss(call(outcome = "answered")))
+        assertFalse(isActionableMiss(call(outcome = "missed").copy(returned = true)))
     }
 
     /**
@@ -308,6 +309,7 @@ class CallsLogicTest {
         assertTrue(callWantsCallBack(call(outcome = "missed", callerE164 = number)))
         assertTrue(callWantsCallBack(call(outcome = "voicemail", callerE164 = number)))
         assertFalse(callWantsCallBack(call(outcome = "answered", callerE164 = number)))
+        assertFalse(callWantsCallBack(call(outcome = "missed", callerE164 = number).copy(returned = true)))
         assertFalse(callWantsCallBack(call(outcome = "missed", direction = "outbound", callerE164 = number)))
         // A caller we cannot reach gets none; a thread alone can still be rung.
         assertFalse(callWantsCallBack(call(outcome = "missed")))

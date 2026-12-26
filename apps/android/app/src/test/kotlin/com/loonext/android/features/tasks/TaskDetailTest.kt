@@ -500,7 +500,7 @@ class TaskDetailTest {
     @Test
     fun `a photo that didn't load is asked for again when it's pressed`() {
         showPhotos()
-        waitForText("Didn't load. Retry")
+        waitUntil { compose.onAllNodes(crewPhoto and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         server.answer("GET /v1/attachments/f1/url", """{"url":"https://x.test/f1.jpg","expires_at":"$opensUntil"}""")
         fun asks() = server.asked.count { "/v1/attachments/f1/url" in it }
         val before = asks()

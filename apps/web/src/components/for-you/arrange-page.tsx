@@ -2,14 +2,16 @@
 
 import { LAYOUT_PANEL_IDS } from "@loonext/shared";
 import type { LayoutEntry, LayoutPanelId, PanelSize } from "@loonext/shared";
-import { GripVertical } from "lucide-react";
+import { ChevronDown, GripVertical } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { PANEL_LABEL_KEYS, PANEL_SIZE_KEYS } from "@/components/for-you/panel-catalogue";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { SimpleSelect } from "@/components/ui/simple-select";
 import { useT } from "@/i18n/provider";
 import { useIsXl } from "@/lib/use-is-xl";
 import { cn } from "@/lib/utils";
@@ -25,9 +27,9 @@ export interface Arranging {
 }
 
 /**
- * #736: the page as one list, in its order. Each row is dragged to its place,
- * or moved from what pressing its handle opens, and says whether it is a line,
- * stays open, or isn't there. Beside the page on a computer, which changes as
+ * #736: the page as one list, in its order. Each row is dragged to its place, and
+ * says whether it is a line, stays open, or isn't there. Pressing those words
+ * changes that, or moves the row without a drag. Beside the page on a computer, which changes as
  * they go.
  */
 export function ArrangePage({
@@ -47,7 +49,6 @@ export function ArrangePage({
   const hasWidths = useIsXl();
   const list = useRef<HTMLUListElement>(null);
   const [dragged, setDragged] = useState<{ id: LayoutPanelId; to: number } | null>(null);
-  const [menuOf, setMenuOf] = useState<LayoutPanelId | null>(null);
   const shown = new Map(entries.map(({ id, size }) => [id, size]));
   const ids = entries.map(({ id }) => id);
   const order = dragged
@@ -61,31 +62,52 @@ export function ArrangePage({
   };
   const drop = () => {
     if (dragged && ids[dragged.to] !== dragged.id) onMoveTo(dragged.id, ids[dragged.to]);
-    else if (dragged && ids.length > 1) setMenuOf(dragged.id);
     setDragged(null);
   };
 
   const sizes: PanelSize[] = hasWidths ? ["line", "third", "two_thirds"] : ["line", "third"];
   // The widest choice here stands for any wider one that was saved, which it keeps.
   const widest = sizes.at(-1);
-  const options = (size: PanelSize | undefined) => [
-    ...sizes.map((option) => ({
-      value: option === widest && size && !sizes.includes(size) ? size : option,
-      label: t(PANEL_SIZE_KEYS[option]),
-    })),
+  const shownAs = (id: LayoutPanelId): PanelShows => shown.get(id) ?? "hidden";
+  const options = (id: LayoutPanelId): { value: PanelShows; label: string }[] => [
+    ...sizes.map((option) => {
+      const saved = shown.get(id);
+      return {
+        value: option === widest && saved && !sizes.includes(saved) ? saved : option,
+        label: t(PANEL_SIZE_KEYS[option]),
+      };
+    }),
     { value: "hidden", label: t("inbox.forYouSizeHidden") },
   ];
-  const picker = (id: LayoutPanelId) => (
-    <SimpleSelect
-      size="sm"
-      // One on every row, so it is the words and their arrow alone.
-      className="-mr-3 w-auto shrink-0 border-transparent bg-transparent text-app-muted shadow-none"
-      ariaLabel={t("inbox.forYouHowItShows", { panel: t(PANEL_LABEL_KEYS[id]) })}
-      value={shown.get(id) ?? "hidden"}
-      onValueChange={(value) => onShow(id, value as PanelShows)}
-      options={options(shown.get(id))}
-    />
-  );
+  const menu = (id: LayoutPanelId) => {
+    const at = ids.indexOf(id);
+    const choices = options(id);
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={t("inbox.forYouHowItShows", { panel: t(PANEL_LABEL_KEYS[id]) })}
+          className="-mr-2 flex min-h-11 shrink-0 items-center gap-1 rounded-app-ctrl px-2 text-[14px] text-app-muted outline-none hover:text-app-ink focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {choices.find(({ value }) => value === shownAs(id))?.label}
+          <ChevronDown className="size-4" strokeWidth={1.75} aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuRadioGroup value={shownAs(id)} onValueChange={(value) => onShow(id, value as PanelShows)}>
+            {choices.map(({ value, label }) => (
+              <DropdownMenuRadioItem key={value} value={value}>{label}</DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+          {at !== -1 && ids.length > 1 && <DropdownMenuSeparator />}
+          {at > 0 && (
+            <DropdownMenuItem onSelect={() => onMoveTo(id, ids[at - 1])}>{t("inbox.forYouMoveUp")}</DropdownMenuItem>
+          )}
+          {at !== -1 && at < ids.length - 1 && (
+            <DropdownMenuItem onSelect={() => onMoveTo(id, ids[at + 1])}>{t("inbox.forYouMoveDown")}</DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  };
 
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
@@ -99,48 +121,31 @@ export function ArrangePage({
             return (
               <li
                 key={id}
-                className={cn("flex min-h-14 items-center gap-1 bg-app-paper pl-1 pr-4", menuOf === id && "bg-app-hover", dragged?.id === id && "relative bg-app-hover app-shadow-float")}
+                className={cn("flex min-h-14 items-center gap-1 bg-app-paper pl-1 pr-4", dragged?.id === id && "relative bg-app-hover app-shadow-float")}
               >
-                <DropdownMenu open={menuOf === id} onOpenChange={(isOpen) => setMenuOf(isOpen ? id : null)}>
-                  <DropdownMenuTrigger
-                    aria-label={t("inbox.forYouMovePanel", { panel })}
-                    onPointerDown={(event) => {
-                      // Its menu waits for the finger to lift, in case it is dragged.
-                      event.preventDefault();
-                      event.currentTarget.setPointerCapture(event.pointerId);
-                      setDragged({ id, to: ids.indexOf(id) });
-                    }}
-                    onPointerMove={(event) => dragged && drag(id, event.clientY)}
-                    onPointerUp={drop}
-                    onPointerCancel={() => setDragged(null)}
-                    onKeyDown={(event) => {
-                      const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
-                      const target = step && ids[ids.indexOf(id) + step];
-                      if (!target) return;
-                      event.preventDefault();
-                      onMoveTo(id, target);
-                      // Its row has moved, which takes the focus off it.
-                      const handle = event.currentTarget;
-                      requestAnimationFrame(() => handle.focus());
-                    }}
-                    className="grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-app-ctrl text-app-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
-                  >
-                    <GripVertical className="size-4" strokeWidth={1.75} aria-hidden />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    {id !== ids[0] && <DropdownMenuItem onSelect={() => onMoveTo(id, ids[ids.indexOf(id) - 1])}>{t("inbox.forYouMoveUp")}</DropdownMenuItem>}
-                    {id !== ids.at(-1) && <DropdownMenuItem onSelect={() => onMoveTo(id, ids[ids.indexOf(id) + 1])}>{t("inbox.forYouMoveDown")}</DropdownMenuItem>}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                {/* Its menu moves it too, for anybody who can't drag. */}
+                <span
+                  aria-hidden
+                  onPointerDown={(event) => {
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    setDragged({ id, to: ids.indexOf(id) });
+                  }}
+                  onPointerMove={(event) => dragged && drag(id, event.clientY)}
+                  onPointerUp={drop}
+                  onPointerCancel={() => setDragged(null)}
+                  className="grid size-11 shrink-0 cursor-grab touch-none place-items-center text-app-muted active:cursor-grabbing"
+                >
+                  <GripVertical className="size-4" strokeWidth={1.75} />
+                </span>
                 <span className="min-w-0 flex-1 text-[14px] font-medium text-app-ink">{panel}</span>
-                {picker(id)}
+                {menu(id)}
               </li>
             );
           })}
           {LAYOUT_PANEL_IDS.filter((id) => !shown.has(id)).map((id) => (
             <li key={id} className="flex min-h-14 items-center gap-1 pl-13 pr-4">
               <span className="min-w-0 flex-1 text-[14px] text-app-muted">{t(PANEL_LABEL_KEYS[id])}</span>
-              {picker(id)}
+              {menu(id)}
             </li>
           ))}
         </ul>
