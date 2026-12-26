@@ -631,6 +631,7 @@ private struct ThreadBody: View {
                 meUserId: me.user_id,
                 isCalling: placingCall,
                 onBack: { if panels.isEmpty { onBack() } else { panels.removeLast() } },
+                isNameOpened: panels.last == .work,
                 onOpenCustomer: { if panels.last == .work { panels.removeLast() } else { open(.work) } },
                 onAddName: { detailSheet = .contactPanel },
                 onCall: call,
@@ -796,10 +797,7 @@ private struct ThreadBody: View {
             guard let target = findTarget else { return }
             let isLoaded = await controller.ensureMessageLoaded(target)
             guard !Task.isCancelled else { return }
-            if isLoaded {
-                jumpToMessageId = target
-                flashMessageId = target
-            }
+            if isLoaded { show(target) }
             findTarget = nil
         }
     }
@@ -1134,10 +1132,7 @@ private struct ThreadBody: View {
                     .task(id: highlightMessageId) {
                         guard let target = highlightMessageId, flashMessageId != target
                         else { return }
-                        if await controller.ensureMessageLoaded(target) {
-                            jumpToMessageId = target
-                            flashMessageId = target
-                        }
+                        if await controller.ensureMessageLoaded(target) { show(target) }
                     }
                     // Clear the flash after it has played (~2.2s, Android parity).
                     .task(id: flashMessageId) {
@@ -1206,6 +1201,14 @@ private struct ThreadBody: View {
 
     /// True when this timeline item is the search-highlight target currently
     /// flashing (#186 item 2).
+    /// Goes to a text and marks it for a moment. One that was sent again isn't drawn, so
+    /// what points at it lands on the one that is.
+    private func show(_ messageId: String) {
+        let drawn = resentTexts(controller.messages)[messageId] ?? messageId
+        jumpToMessageId = drawn
+        flashMessageId = drawn
+    }
+
     private func isFlashed(_ item: TimelineItem) -> Bool {
         guard let flashMessageId, case .message(let message, _) = item else { return false }
         return message.id == flashMessageId

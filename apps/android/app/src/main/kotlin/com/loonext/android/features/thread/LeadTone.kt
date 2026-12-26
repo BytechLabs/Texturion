@@ -11,7 +11,6 @@ internal enum class LeadTone { GOOD, TODAY, LATE, NOTE, PLAIN }
 
 internal class ToneColors(val fill: Color, val ink: Color)
 
-/** The same colours carry the same thing in the list behind the line. */
 @Composable
 internal fun LeadTone.colors(): ToneColors {
     val dark = isDarkTheme()

@@ -107,13 +107,6 @@ internal fun contactCallDuration(seconds: Int, locale: String? = null): String =
 internal fun contactCallOutcomeLabel(call: Call, locale: String? = null): String =
     callOutcomeLabel(call, locale)
 
-/**
- * An INBOUND miss is the row's one urgent (coral) element; nothing else is.
- * Source: features/calls/CallsLogic.kt isActionableMiss.
- */
-internal fun isContactActionableMiss(call: Call): Boolean =
-    call.outcome == CallOutcome.MISSED && call.direction != "outbound"
-
 /** "0:42" / "12:04" / "1:02:33". Source: features/calls/CallsLogic.kt formatTimer. */
 internal fun contactCallTimer(elapsedMs: Long): String {
     val total = maxOf(0L, elapsedMs / 1000)

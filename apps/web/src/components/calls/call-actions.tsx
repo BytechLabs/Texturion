@@ -67,10 +67,14 @@ export function callBackTarget(call: {
   return null;
 }
 
-/** #734: whether the row draws Call back. A missed call or a voicemail wants one; any other call opens its page. */
+/**
+ * #734: whether the row draws Call back. A missed call or a voicemail wants one
+ * until somebody has talked to them; any other call opens its page.
+ */
 export function callWantsCallBack(call: {
   direction: string;
   outcome: string | null;
+  returned?: boolean;
   conversation_id: string | null;
   contact_id: string | null;
   caller_e164: string | null;
@@ -79,6 +83,7 @@ export function callWantsCallBack(call: {
   return (
     call.direction !== "outbound" &&
     (call.outcome === "missed" || call.outcome === "voicemail") &&
+    !call.returned &&
     callBackTarget(call) !== null &&
     // #722: the server's list, when the row carries one.
     (call.allowed_actions?.includes("call_back") ?? true)

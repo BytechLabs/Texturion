@@ -177,12 +177,14 @@ fun callCanCallBack(call: Call): Boolean =
         call.allowed_actions.allows("call_back")
 
 /**
- * #734: whether a row draws Call back. A missed call or a voicemail wants one;
- * any other call opens its page. Mirrors the web's callWantsCallBack.
+ * #734: whether a row draws Call back. A missed call or a voicemail wants one
+ * until somebody has talked to them; any other call opens its page. Mirrors the
+ * web's callWantsCallBack.
  */
 fun callWantsCallBack(call: Call): Boolean =
     call.direction != "outbound" &&
         (call.outcome == CallOutcome.MISSED || call.outcome == CallOutcome.VOICEMAIL) &&
+        !call.returned &&
         callCanCallBack(call)
 
 /**
@@ -240,9 +242,9 @@ fun callTranscriptState(call: Call): TranscriptState? {
     )
 }
 
-/** An INBOUND miss is the row's one urgent element (amber); nothing else is. */
+/** D247: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing. */
 fun isActionableMiss(call: Call): Boolean =
-    call.outcome == CallOutcome.MISSED && call.direction != "outbound"
+    call.outcome == CallOutcome.MISSED && call.direction != "outbound" && !call.returned
 
 private const val SPAM_LIKELY = "spam_likely"
 private val SPAM_WORD_SEPARATORS = Regex("""[\s-]+""")

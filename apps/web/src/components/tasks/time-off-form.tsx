@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -62,7 +62,7 @@ export function TimeOffForm({ week, people, startWith, saving, onSave, onRemove,
             <li key={off.id} className="app-hatch flex items-center justify-between gap-2 rounded-md pl-1.5 text-sm text-app-ink">
               <span className="rounded-md bg-app-inset px-1.5 py-1 tabular-nums">{label(off)}</span>
               <Button variant="ghost" size="icon" disabled={saving} aria-label={t("tasks.planTimeOffRemove", { days: label(off) })}
-                onClick={() => onRemove(person, off)}><X strokeWidth={1.75} aria-hidden /></Button>
+                onClick={() => onRemove(person, off)}><Trash2 strokeWidth={1.75} aria-hidden /></Button>
             </li>
           ))}
         </ul>

@@ -7,7 +7,6 @@ import type { ReactNode } from "react";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import { LinkedTasks } from "@/components/tasks/linked-tasks";
 import { openNewTask } from "@/components/tasks/new-task";
-import { assigneeNames } from "@/components/tasks/task-assignees";
 import { taskGroup, taskWhen } from "@/components/tasks/task-when";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
 import { LEAD_TONES } from "@/components/thread/lead-tone";
@@ -15,7 +14,7 @@ import type { LeadTone } from "@/components/thread/lead-tone";
 import { pinnedSnippet } from "@/components/thread/pinned-banner";
 import { MoneyLines, NextStep } from "@/components/thread/use-money";
 import type { Money, NextAction } from "@/components/thread/use-money";
-import { taskLine } from "@/components/thread/use-work";
+import { crewLine, taskLine } from "@/components/thread/use-work";
 import type { Work } from "@/components/thread/use-work";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -30,6 +29,7 @@ import { LoadError } from "@/components/ui/load-error";
 import { Timestamp } from "@/components/ui/timestamp";
 import { useT } from "@/i18n/provider";
 import type { ChecklistTask, Message } from "@/lib/api/types";
+import { useActiveCompany } from "@/lib/company/provider";
 import { cn } from "@/lib/utils";
 
 const ROW = "flex w-full items-center gap-3 px-4 text-left transition-colors hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
@@ -37,8 +37,9 @@ const ROW = "flex w-full items-center gap-3 px-4 text-left transition-colors hov
 /**
  * Everything about a customer that isn't a text (D245): the money and the
  * tasks, under who they are, then the ways to the rest, their notes first. On a computer
- * it sits beside the conversation; on a phone the name and the line under it
- * both open it. What that line leads with carries the same colour here.
+ * it sits beside the conversation, in place of the line under the name, so what
+ * that line would lead with carries its colour and its button here. On a phone the
+ * line and the name both open it, and it is a plain list. Late is amber on both.
  */
 export function WorkPanel({
   who,
@@ -47,6 +48,7 @@ export function WorkPanel({
   money,
   canAddTasks,
   hasFiles,
+  leads,
   onJump,
   onOpenGallery,
   onOpenHistory,
@@ -59,6 +61,8 @@ export function WorkPanel({
   money: Money;
   canAddTasks: boolean;
   hasFiles: boolean;
+  /** Nothing else on the page says what needs somebody now. */
+  leads: boolean;
   onJump: (noteId: string) => void;
   onOpenGallery: () => void;
   onOpenHistory: () => void;
@@ -67,7 +71,7 @@ export function WorkPanel({
   const t = useT();
   const { tasks } = work;
   // What can wait is an ordinary row here.
-  const lead = work.lead?.quiet ? null : work.lead;
+  const lead = leads && !work.lead?.quiet ? work.lead : null;
   const [showsDone, setShowsDone] = useState(false);
   const [showsNotes, setShowsNotes] = useState(false);
   const open = tasks.filter((task) => !task.done);
@@ -223,9 +227,9 @@ function TaskRow({
   const names = useMemberNames();
   const now = new Date();
   const when = taskWhen(task, now);
-  const crew = new Intl.ListFormat(t.locale, { style: "long", type: "conjunction" }).format(assigneeNames(task, names, t("tasks.aTeammate")));
+  const { userId } = useActiveCompany();
   const late = !task.done && taskGroup(task, when, now) === "overdue";
-  const line = taskLine(task, crew, now, t);
+  const line = taskLine(task, crewLine(task, names, userId, t), now, t);
   return (
     <li className={cn("relative flex min-h-12 flex-wrap items-start gap-x-3 gap-y-1.5 px-4 py-2", tone ? LEAD_TONES[tone] : "hover:bg-app-hover")}>
       <button

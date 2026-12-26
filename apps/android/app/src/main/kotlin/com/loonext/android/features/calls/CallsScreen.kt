@@ -1353,9 +1353,9 @@ internal fun VoicemailIntakeSummary(intake: VoicemailIntake?, modifier: Modifier
     }
 }
 
-/** The colour of a call somebody still has to answer. */
+/** The colour of a call somebody still has to return. */
 @Composable
-internal fun missedInk(): Color = if (isDarkTheme()) BrandColor.DarkCoral else BrandColor.Coral
+internal fun missedInk(): Color = MaterialTheme.colorScheme.error
 
 internal fun directionIcon(call: Call): ImageVector = when {
     call.direction == "outbound" -> Icons.Outlined.PhoneForwarded

@@ -276,6 +276,7 @@ struct ForYouTab: View {
                 AppRouter.shared.openSettingsSection = .numbers
             },
             completeTask: { setDone($0, true) },
+            finishReminder: { finishReminder($0, true) },
             remindAboutQuote: remind,
             answerSpamReview: answerSpamReview,
             pickReportDays: { pickedDays = $0 },
@@ -343,23 +344,53 @@ struct ForYouTab: View {
 
     private func setDone(_ task: ForYouTask, _ done: Bool) {
         let before = state
-        if done {
-            Haptics.confirm()
-            if case .ready(let queue) = state { state = .ready(queue.withoutMyTask(task.task_id)) }
+        if done, case .ready(let queue) = state { state = .ready(queue.withoutMyTask(task.task_id)) }
+        tick(before: before, said: done ? "contactsTasks.markedDone" : nil) {
+            try await graph.outbox.setTaskDone(
+                companyId: companyId, taskId: task.task_id, messageId: task.message_id, done: done
+            )
+        } undo: {
+            setDone(task, false)
         }
+    }
+
+    private func finishReminder(_ reminder: ForYouFollowUp, _ done: Bool) {
+        let before = state
+        if done, case .ready(let queue) = state { state = .ready(queue.withoutReminder(reminder.conversation_id)) }
+        let conversations = MessagingRepository(api: graph.api)
+        let id = reminder.conversation_id
+        tick(before: before, said: done ? "inbox.forYouReminderDone" : nil) {
+            if done {
+                try await conversations.unsnooze(companyId: companyId, conversationId: id)
+            } else {
+                try await conversations.snooze(
+                    companyId: companyId, conversationId: id,
+                    untilISO: reminder.due_at, note: reminder.note, kind: .followUp
+                )
+            }
+        } undo: {
+            finishReminder(reminder, false)
+        }
+    }
+
+    /// Saves a row that was ticked off, or put back. `said` is nil when putting it back.
+    private func tick(
+        before: LoadState<ForYou>,
+        said: String?,
+        save: @escaping @MainActor () async throws -> Void,
+        undo: @escaping @MainActor () -> Void
+    ) {
+        if said != nil { Haptics.confirm() }
         Task {
             do {
-                try await graph.outbox.setTaskDone(
-                    companyId: companyId, taskId: task.task_id, messageId: task.message_id, done: done
-                )
-                if done {
+                try await save()
+                if let said {
                     AppRouter.shared.notice = Toast.undoable(
                         id: AppRouter.newNoticeId(),
-                        text: AppStrings.translate(appLocale, "contactsTasks.markedDone"),
-                        locale: appLocale
-                    ) {
-                        setDone(task, false)
-                    }
+                        text: AppStrings.translate(appLocale, said),
+                        locale: appLocale,
+                        undo
+                    )
                 }
             } catch {
                 state = before

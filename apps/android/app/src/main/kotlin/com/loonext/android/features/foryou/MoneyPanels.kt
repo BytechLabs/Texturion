@@ -37,7 +37,7 @@ internal fun MoneyOwedPanel(
     onOpenConversation: (String) -> Unit,
 ) {
     var showsAll by rememberSaveable { mutableStateOf(false) }
-    val rows = if (showsAll) owed.data else owed.data.take(MENU_ROWS_SHOWN)
+    val rows = if (showsAll) owed.data else owed.data.firstMenuRows()
     val locale = LocalAppLocale.current
     val late = owed.data.count(::isLate)
     PanelSection(
@@ -94,7 +94,7 @@ internal fun OutstandingQuotesPanel(
 ) {
     var showsAll by rememberSaveable { mutableStateOf(false) }
     val waiting = quotes.sortedWith(compareBy(nullsLast()) { it.sent_at })
-    val rows = if (showsAll) waiting else waiting.take(MENU_ROWS_SHOWN)
+    val rows = if (showsAll) waiting else waiting.firstMenuRows()
     PanelSection(t("quotes.outstandingTitle"), figure = waiting.size.toString()) {
         rows.forEachIndexed { index, quote ->
             if (index > 0) RowDivider()

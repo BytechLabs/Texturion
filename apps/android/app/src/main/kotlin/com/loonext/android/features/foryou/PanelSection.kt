@@ -133,7 +133,8 @@ private fun LineHeading(label: String, figure: TimedText?, alert: String?, isOpe
         val quiet = MaterialTheme.colorScheme.onSurfaceVariant
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            if (alert != null) {
+            // Opened, the rows say it themselves.
+            if (alert != null && !isOpen) {
                 Text(alert, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = warningInk())
             }
         }

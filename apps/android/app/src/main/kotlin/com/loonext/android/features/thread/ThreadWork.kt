@@ -45,8 +45,6 @@ internal class LeadLine(
     val title: String,
     val detail: String,
     val step: NextStep? = null,
-    /** The step marks a task done, which its own row in the list can do already. */
-    val finishes: Boolean = false,
 )
 
 /**
@@ -200,7 +198,8 @@ internal fun rememberThreadWork(
     }
     var seenNote by remember(controller) { mutableStateOf<String?>(null) }
     val teammate = t("thread.teammate")
-    fun crewOf(task: Task) = task.assigneeIdList.map { id -> names[id] ?: teammate }
+    val you = t("thread.you")
+    fun crewOf(task: Task) = task.assigneeIdList.map { id -> if (id == meUserId) you else names[id] ?: teammate }
 
     val all = (controller.conversationTasks as? LoadState.Ready)?.value.orEmpty()
     @Composable
@@ -310,8 +309,7 @@ private class LeadWords(
         val owed = money.payments.filter { it.state == PaymentState.REQUESTED || it.can("mark_paid") }
         if (owed.size > 1 || kind.quiet) {
             return LeadLine(
-                // About all of them, so no one amount carries its colour.
-                id = if (owed.size > 1) "owed" else row.id,
+                id = row.id,
                 quiet = kind.quiet,
                 tone = if (kind.quiet) LeadTone.PLAIN else LeadTone.LATE,
                 title = t("payments.owes", "amount" to amount(owed.sumOf { it.amount_cents }, row.money)),
@@ -339,8 +337,7 @@ private class LeadWords(
         }
         val toBook = kind == LeadKind.TO_BOOK
         return LeadLine(
-            // Booking it is about the work, so the button is with the task.
-            id = row.task?.id?.takeIf { toBook } ?: row.id,
+            id = row.id,
             tone = if (toBook) LeadTone.GOOD else LeadTone.PLAIN,
             title = when (kind) {
                 LeadKind.TO_BOOK -> t("thread.leadSaidYes", said)
@@ -369,7 +366,6 @@ private class LeadWords(
                 title = t(if (visit) "thread.leadWasBooked" else "thread.leadWasDue", "when" to said),
                 detail = task.title,
                 step = done,
-                finishes = true,
             )
         }
         val day = if (visit) said.replaceFirstChar { it.titlecase() } else t("contactsTasks.dueWhen", "when" to said)
@@ -380,7 +376,6 @@ private class LeadWords(
             title = (listOf(day) + listOfNotNull(joinNames(crewOf(task), LocalAppLocale.current))).joinToString(", "),
             detail = task.title,
             step = goes ?: done,
-            finishes = goes == null,
         )
     }
 }
@@ -419,10 +414,10 @@ private fun taskLine(time: TaskWhen?, late: Boolean, crew: List<String>, now: Zo
     val day = time?.let {
         t(if (it.booked) booked else due, "when" to formatWhen(it, now, locale))
     }
-    return listOfNotNull(day, joinNames(crew, locale)).joinToString(", ")
+    return listOfNotNull(day, joinNames(crew, locale)).joinToString(", ").replaceFirstChar { it.titlecase() }
 }
 
-/** "Sam", "Sam and Alex", "Sam, Alex, and Dana". */
+/** "Sam", "Sam and you", "Sam, Alex, and Dana". */
 private fun joinNames(names: List<String>, locale: String): String? =
     names.takeIf { it.isNotEmpty() }?.let { ListFormatter.getInstance(Locale.forLanguageTag(locale)).format(it) }
 

@@ -3,11 +3,10 @@
 import { CalendarClock } from "lucide-react";
 import { toast } from "sonner";
 
-import { Row, SeeAll } from "@/components/for-you/row";
+import { Row, SeeAll, TickRow } from "@/components/for-you/row";
 import { Section } from "@/components/for-you/section";
 import { formatWhen, taskWhen, visitWhen } from "@/components/tasks/task-when";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
-import { useLeaveTransition } from "@/components/ui/motion";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
@@ -67,44 +66,32 @@ export function MyTaskRow({ task }: { task: ForYouTask }) {
   const t = useT();
   const { openTask } = useTaskDrawer();
   const complete = useCompleteForYouTask();
-  const { leaving, leave } = useLeaveTransition();
   const failed = (error: Error, fallback: string) =>
     toast.error(error instanceof ApiError ? error.message : fallback);
 
   const onComplete = () => {
-    leave(() =>
-      complete.mutate(
-        { task, done: true },
-        {
-          onError: (error) => failed(error, t("inbox.forYouTaskCompleteFailed")),
-          onSuccess: () =>
-            undoableToast({
-              undoLabel: t("thread.undo"),
-              message: t("inbox.forYouTaskCompleted"),
-              onUndo: () =>
-                complete.mutate(
-                  { task, done: false },
-                  { onError: (error) => failed(error, t("inbox.forYouUndoFailed")) },
-                ),
-            }),
-        },
-      ),
+    complete.mutate(
+      { task, done: true },
+      {
+        onError: (error) => failed(error, t("inbox.forYouTaskCompleteFailed")),
+        onSuccess: () =>
+          undoableToast({
+            undoLabel: t("thread.undo"),
+            message: t("inbox.forYouTaskCompleted"),
+            onUndo: () =>
+              complete.mutate(
+                { task, done: false },
+                { onError: (error) => failed(error, t("inbox.forYouUndoFailed")) },
+              ),
+          }),
+      },
     );
   };
 
   return (
-    <div className={cn("flex items-center", leaving && "app-motion-row-leave")}>
-      <button
-        type="button"
-        onClick={onComplete}
-        disabled={complete.isPending}
-        aria-label={t("inbox.forYouCompleteTaskAria", { title: task.title })}
-        className="group ml-4 grid size-9 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-      >
-        <span className="size-5 rounded-[6px] border-[1.6px] border-app-muted-2 transition-colors group-hover:border-app-olive" />
-      </button>
+    <TickRow label={t("inbox.forYouCompleteTaskAria", { title: task.title })} busy={complete.isPending} onTick={onComplete}>
       <Row title={task.title} detail={taskDetail(task, t)} onOpen={() => openTask(task.task_id)} className="pl-3" />
-    </div>
+    </TickRow>
   );
 }
 

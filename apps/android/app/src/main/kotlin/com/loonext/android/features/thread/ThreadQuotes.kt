@@ -462,7 +462,6 @@ internal fun quoteLine(
         main = next.firstOrNull()?.let {
             NextStep(if (sending) t("quotes.sending") else it.label, listOf(it), busy = sending)
         },
-        withTask = toBook != null,
         more = next.drop(1) + rest,
     )
 }

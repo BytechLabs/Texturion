@@ -2196,6 +2196,8 @@ export interface Call {
    *  an un-answered call, or a blank profile). */
   answered_by_name: string | null;
   started_at: string;
+  /** D247: somebody has talked to them since this missed call or voicemail. */
+  returned?: boolean;
   /**
    * #170/#208 CALLS-V3 §3/§8.4: the DO-mirrored live phase. NULLABLE by
    * design — legacy rows and every outbound row are null; readers derive

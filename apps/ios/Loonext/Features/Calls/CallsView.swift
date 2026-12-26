@@ -922,7 +922,7 @@ private struct CallRow: View {
     private var directionIcon: String { callDirectionSymbol(call) }
 
     private var metaColor: Color {
-        isActionableMiss(call) && !isBlocked ? BrandColor.overdueAmber : BrandColor.muted500
+        isActionableMiss(call) && !isBlocked ? BrandColor.destructive : BrandColor.muted500
     }
 
     private var showsVoicemail: Bool {

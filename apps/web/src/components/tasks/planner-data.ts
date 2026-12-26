@@ -253,9 +253,17 @@ export function awayOn(person: PlannerPerson, date: string): TimeOff | undefined
   return person.time_off.find(({ from, to }) => from <= date && date <= to);
 }
 
-/** Whether something booked that day still needs somebody, or a problem looked at. */
+/** Whether nobody of these can work that day. One of them being off is said beside their name, and on their visit. */
+export function areAllOff(people: readonly PlannerPerson[], date: string): boolean {
+  return people.length > 0 && people.every((person) => person.days[date]?.off ?? false);
+}
+
+/**
+ * Whether something booked that day still needs somebody, or a problem looked at.
+ * An hour somebody chose outside the working day is said on the visit and is no problem.
+ */
 export function needsLook(week: PlannerWeek, date: string): boolean {
-  return bookedOn(week, date).some((booking) => booking.warning !== null || booking.assignee_id === null);
+  return bookedOn(week, date).some(({ warning, assignee_id }) => assignee_id === null || (warning !== null && warning.reason !== "hours"));
 }
 
 /** Tasks waiting for a day, the first ones due first. */

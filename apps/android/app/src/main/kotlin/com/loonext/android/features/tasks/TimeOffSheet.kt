@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -120,7 +120,7 @@ private fun TimeOffRow(days: String, enabled: Boolean, onRemove: () -> Unit) {
     ) {
         AwayWords(days)
         IconButton(onClick = onRemove, enabled = enabled) {
-            Icon(Icons.Outlined.Close, contentDescription = t("contactsTasks.planTimeOffRemove", "days" to days))
+            Icon(Icons.Outlined.DeleteOutline, contentDescription = t("contactsTasks.planTimeOffRemove", "days" to days))
         }
     }
 }

@@ -50,12 +50,10 @@ export interface MoneyLine {
   /** What needs somebody first: the lowest is the line that comes first. */
   rank: number;
   icon: LucideIcon;
-  tone?: "good" | "alert";
+  tone?: "good" | "alert" | "late";
   title: string;
   detail: string;
   main?: NextAction;
-  /** The next step is about its task, and the task carries it. */
-  withTask?: boolean;
   /** Everything else, in the menu. */
   more: LineAction[];
 }
@@ -184,8 +182,9 @@ function Line({ line, tone }: { line: MoneyLine; tone?: LeadTone }) {
   const Icon = line.icon;
   // Only what the conversation leads with has its button. Beside a row of amounts one
   // button gets pressed for the wrong amount, so the others keep it in the menu.
-  const showsStep = tone !== undefined && !line.withTask;
-  const more = showsStep || line.withTask ? line.more : [...(line.main?.actions ?? []), ...line.more];
+  const showsStep = tone !== undefined;
+  const more = showsStep ? line.more : [...(line.main?.actions ?? []), ...line.more];
+  const late = !tone && line.tone === "late" && "text-warning";
   const look = cn(
     "flex min-w-0 flex-1 basis-52 items-center gap-2.5 px-4 py-2 text-left",
     more.length > 0 && !tone && "transition-colors hover:bg-app-hover",
@@ -200,13 +199,14 @@ function Line({ line, tone }: { line: MoneyLine; tone?: LeadTone }) {
           !tone && "text-app-muted",
           !tone && line.tone === "good" && "text-success",
           !tone && line.tone === "alert" && "text-app-amber",
+          late,
         )}
         strokeWidth={1.75}
         aria-hidden
       />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1 font-medium">
-          <span className="truncate tabular-nums">{line.title}</span>
+          <span className={cn("truncate tabular-nums", late)}>{line.title}</span>
           {more.length > 0 && <ChevronDown className="size-3.5 shrink-0 opacity-60" strokeWidth={1.75} aria-hidden />}
         </span>
         <span className={cn("line-clamp-2 break-words text-[13px]", tone ? "opacity-80" : "text-app-muted")}>{line.detail}</span>

@@ -92,9 +92,8 @@ struct BookingDays: View {
     private func dayToggle(_ date: String) -> some View {
         let chosen = dates.contains(date)
         let open = isOpen(date)
-        let counted = people.isEmpty ? week.people.map(\.id) : people
-        let everyoneOff = counted.allSatisfy { week.person($0)?.days[date]?.off ?? false }
-        let isOff = !chosen && (everyoneOff || counted.contains { week.person($0)?.away(on: date) != nil })
+        let counted = week.people.filter { people.isEmpty || people.contains($0.id) }
+        let isOff = !chosen && counted.areAllOff(on: date)
         return Button { onPick(date) } label: {
             Text(PlannerClock.dayNumber(date))
                 .font(.golos(15, weight: .medium))

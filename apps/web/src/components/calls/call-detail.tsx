@@ -23,7 +23,7 @@ import type { CallDetail as CallDetailRow } from "@/lib/api/types";
 import type { RecordAction } from "@/lib/record-actions/types";
 import { cn } from "@/lib/utils";
 import { transcriptState } from "./call-detail-copy";
-import { callerName, callOutcomeLabel } from "@/lib/format/call";
+import { callerName, callOutcomeLabel, isStillMissed } from "@/lib/format/call";
 import { Timestamp } from "@/components/ui/timestamp";
 import { formatPhone } from "@/lib/format/phone";
 import { useDocumentTitle } from "@/lib/push/document-title";
@@ -148,7 +148,7 @@ function CallPage({ row, fromList }: { row: CallDetailRow; fromList: boolean }) 
         title={<CallerTitle row={row} blocked={blocked} />}
         meta={
           <div className="text-sm text-muted-foreground">
-            <p className={cn(row.outcome === "missed" && row.direction !== "outbound" && !blocked && "font-medium text-amber-800 dark:text-warning")}>{row.outcome === null ? t("shell.outcomeInProgress") : callOutcomeLabel(row, t)}</p>
+            <p className={cn(isStillMissed(row) && !blocked && "font-medium text-app-clay")}>{row.outcome === null ? t("shell.outcomeInProgress") : callOutcomeLabel(row, t)}</p>
             <p className="flex flex-wrap gap-x-2">
               <Timestamp at={row.started_at} style="long" />
               {row.caller_e164 && who !== formatPhone(row.caller_e164) && (

@@ -76,12 +76,14 @@ struct RecentCallsPanel: View {
     private func row(_ call: Call) -> some View {
         let outcome = callOutcomeLabel(call, locale: appLocale)
         let names = [call.contact_name, call.caller_name].compactMap { $0 }
+        let waits = isActionableMiss(call)
         return PersonRow(
             name: names.first(where: { !$0.isBlank }),
             phone: call.caller_e164,
             detail: plainText(outcome),
-            detailColor: isActionableMiss(call) ? BrandColor.overdueAmber : BrandColor.muted600,
+            detailColor: waits ? BrandColor.destructive : BrandColor.muted600,
             at: call.started_at,
+            sign: waits ? RowSign(symbol: "phone.down", color: BrandColor.destructive) : nil,
             onOpen: { open(call) }
         )
     }

@@ -37,6 +37,7 @@ import com.loonext.android.core.dashboard.DashboardLayouts
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.ForYou
+import com.loonext.android.core.model.ForYouFollowUp
 import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.core.model.LeadSourceReport
 import com.loonext.android.core.model.PipelineReportResponse
@@ -88,6 +89,7 @@ internal class ForYouActions(
     val openUnanswered: () -> Unit,
     val openLeadSources: () -> Unit,
     val completeTask: (ForYouTask) -> Unit,
+    val finishReminder: (ForYouFollowUp) -> Unit,
     val remindAboutQuote: (Quote) -> Unit,
     val answerSpamReview: (conversationId: String, notSpam: Boolean) -> Unit,
     val pickReportDays: (Int) -> Unit,
@@ -228,6 +230,7 @@ internal fun ForYouPage(
                 onOpenConversation = actions.openConversation,
                 onOpenTask = actions.openTask,
                 onTaskDone = actions.completeTask,
+                onReminderDone = actions.finishReminder,
                 onOpenInbox = actions.openUnanswered,
                 modifier = Modifier.padding(top = GAP),
             )

@@ -348,9 +348,16 @@ internal fun PlannerWeek.movableOn(date: String): List<PlannerBooking> =
 /** The days off this one is part of. A weekday they never work isn't one. */
 internal fun PlannerPerson.awayOn(date: String): TimeOff? = time_off.firstOrNull { date in it.from..it.to }
 
-/** Whether something booked that day still needs somebody, or a problem looked at. */
+/**
+ * Whether something booked that day still needs somebody, or a problem looked at.
+ * An hour somebody chose outside the working day is said on the visit and is no problem.
+ */
 internal fun PlannerWeek.needsLook(date: String): Boolean =
-    movableOn(date).any { it.warning != null || it.assignee_id == null }
+    movableOn(date).any { it.assignee_id == null || (it.warning != null && it.warning.reason != "hours") }
+
+/** Whether nobody of these can work that day. One of them being off is said beside their name, and on their visit. */
+internal fun List<PlannerPerson>.areAllOff(date: String): Boolean =
+    isNotEmpty() && all { it.days[date]?.off == true }
 
 internal fun PlannerTask.isOverdue(today: String): Boolean = due != null && due < today
 

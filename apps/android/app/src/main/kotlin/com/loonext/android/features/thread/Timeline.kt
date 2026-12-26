@@ -5,6 +5,7 @@ import com.loonext.android.core.model.ConversationEvent
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
+import com.loonext.android.core.model.MessageStatus
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.payments.PAID_BY_HAND
@@ -204,6 +205,36 @@ internal fun visibleEvents(
     else inWindow.filter { it.created_at <= newestLoadedMessageAt }
 }
 
+/** How long after a text didn't go the same words are still that text. */
+private val SENT_AGAIN_WITHIN: Duration = Duration.ofHours(24)
+
+/**
+ * The texts that didn't go and were sent again, each with the text that stands for
+ * it now: the last one with the same words, within a day. Left in the conversation,
+ * a failed text still says "Send again", and the customer gets the same price twice.
+ * A photo that didn't go stays: only its words were sent again. `resent-texts.ts`
+ * and `Timeline.swift` decide it the same way.
+ */
+internal fun resentTexts(messages: List<Message>): Map<String, String> {
+    val resent = mutableMapOf<String, String>()
+    val latest = mutableMapOf<String, Pair<Instant, String>>()
+    messages
+        .filter { it.direction == MessageDirection.OUTBOUND && it.body.isNotBlank() }
+        .mapNotNull { message -> parseServerTime(message.created_at)?.let { it to message } }
+        .sortedByDescending { (at, _) -> at }
+        .forEach { (at, message) ->
+            val words = message.body.trim()
+            val later = latest[words]
+            val again = later != null && Duration.between(at, later.first) <= SENT_AGAIN_WITHIN
+            if (again && message.status == MessageStatus.FAILED && message.attachments.isEmpty()) {
+                resent[message.id] = later.second
+            } else {
+                latest[words] = at to message.id
+            }
+        }
+    return resent
+}
+
 private fun senderOf(message: Message): String = when {
     message.direction == MessageDirection.INBOUND -> message.direction
     // An automated text is written in the owner's name; it is still not theirs.
@@ -217,7 +248,8 @@ private class Said(val at: Instant, val id: String, val item: TimelineItem)
  * What the conversation draws (D245): texts and the crew's notes, the calls where
  * they happened, and a heading for each new day and each long silence. Newest
  * first, because the list is drawn from the bottom up. A text still going out was
- * typed just now, so it is always the newest.
+ * typed just now, so it is always the newest. One that didn't go and was sent again
+ * is only the one sent last.
  */
 fun buildTimeline(
     messages: List<Message>,
@@ -238,7 +270,8 @@ fun buildTimeline(
         newestLoadedMessageAt = if (awayFromNewest) messages.firstOrNull()?.created_at else null,
     )
     fun said(at: String, id: String, item: TimelineItem) = parseServerTime(at)?.let { Said(it, id, item) }
-    val arrived = messages.mapNotNull { said(it.created_at, it.id, TimelineItem.MessageItem(it)) } +
+    val resent = resentTexts(messages)
+    val arrived = messages.filterNot { it.id in resent }.mapNotNull { said(it.created_at, it.id, TimelineItem.MessageItem(it)) } +
         shownEvents.mapNotNull { said(it.created_at, it.id, TimelineItem.EventItem(it)) }
     val rows = arrived.sortedWith(compareBy({ it.at }, { it.id })) +
         pending.sortedBy { it.createdAt }.mapNotNull { said(it.createdAt, it.localId, TimelineItem.PendingItem(it)) }

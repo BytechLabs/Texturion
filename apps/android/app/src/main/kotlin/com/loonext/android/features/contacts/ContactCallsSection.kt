@@ -62,6 +62,8 @@ import com.loonext.android.core.model.CallOutcome
 import com.loonext.android.core.model.allows
 import com.loonext.android.features.tasks.CallTaskButton
 import com.loonext.android.features.calls.directionIcon
+import com.loonext.android.features.calls.isActionableMiss
+import com.loonext.android.features.calls.missedInk
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.RowDivider
@@ -74,8 +76,6 @@ import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.VoicemailTranscript
-import com.loonext.android.ui.theme.BrandColor
-import com.loonext.android.ui.theme.isDarkTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -294,8 +294,7 @@ private fun ContactCallRow(
     makeTask: (@Composable () -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
-    val coral = if (isDarkTheme()) BrandColor.DarkCoral else BrandColor.Coral
-    val miss = isContactActionableMiss(call)
+    val miss = isActionableMiss(call)
     Column(Modifier.fillMaxWidth()) {
         SwipeActionRow(
             modifier = Modifier.fillMaxWidth(),
@@ -344,7 +343,7 @@ private fun ContactCallRow(
                 Icon(
                     directionIcon(call),
                     contentDescription = null,
-                    tint = if (miss) coral else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (miss) missedInk() else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(IconSize.Default),
                 )
                 Text(
@@ -353,7 +352,7 @@ private fun ContactCallRow(
                     // Coral for the actionable inbound miss — the row's one
                     // tinted element; everything else stays quiet.
                     fontWeight = if (miss) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (miss) coral else MaterialTheme.colorScheme.onSurface,
+                    color = if (miss) missedInk() else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),

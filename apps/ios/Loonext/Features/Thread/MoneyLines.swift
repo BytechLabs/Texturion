@@ -21,7 +21,7 @@ struct NextStep {
 
 /// One payment or one quote, in one line with its latest state.
 struct MoneyLine: Identifiable {
-    enum Tone { case plain, good, alert }
+    enum Tone { case plain, good, alert, late }
 
     let id: String
     /// What needs somebody first: the lowest is the line that comes first.
@@ -30,9 +30,8 @@ struct MoneyLine: Identifiable {
     var tone: Tone = .plain
     let title: String
     let detail: String
+    /// What the line under the name offers when it leads with this one.
     var main: NextStep?
-    /// The next step is about its task, and the task carries it.
-    var withTask = false
     /// Everything else, in the menu.
     var more: [LineAction] = []
 }
@@ -55,7 +54,6 @@ private let linesShown = 3
 /// Mirrors `MoneyLines` in `apps/web/src/components/thread/use-money.tsx`.
 struct MoneyLines: View {
     let lines: [MoneyLine]
-    let pressing: LeadLine?
 
     @Environment(\.appLocale) private var appLocale
     @State private var showsAll = false
@@ -64,7 +62,7 @@ struct MoneyLines: View {
         let hidden = lines.count - linesShown
         VStack(alignment: .leading, spacing: 0) {
             ForEach(showsAll ? lines : Array(lines.prefix(linesShown))) { line in
-                MoneyLineRow(line: line, tone: pressing?.id == line.id ? pressing?.tone : nil)
+                MoneyLineRow(line: line)
             }
             if hidden > 0 {
                 FoldButton(
@@ -79,53 +77,25 @@ struct MoneyLines: View {
     }
 }
 
+/// Beside a row of amounts one button gets pressed for the wrong amount, so what can be
+/// done is in the menu.
 private struct MoneyLineRow: View {
     let line: MoneyLine
-    let tone: LeadTone?
 
     @Environment(\.appLocale) private var appLocale
 
-    /// Only what the conversation leads with has its button. Beside a row of amounts one
-    /// button gets pressed for the wrong amount, so the others keep it in the menu.
-    private var step: NextStep? {
-        tone != nil && !line.withTask ? line.main : nil
-    }
-
-    private var more: [LineAction] {
-        step != nil || line.withTask ? line.more : (line.main?.actions ?? []) + line.more
-    }
+    private var more: [LineAction] { (line.main?.actions ?? []) + line.more }
 
     private var tint: Color {
-        if let tone { return tone.ink }
         switch line.tone {
         case .plain: return BrandColor.muted500
         case .good: return BrandColor.olive
         case .alert: return NoteAmber.ink
+        case .late: return BrandColor.overdueAmber
         }
     }
 
     var body: some View {
-        // With no room for both, the button goes under the words.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                pressable.frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
-                button.padding(.trailing, 16)
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                pressable.frame(maxWidth: .infinity, alignment: .leading)
-                button.padding(.horizontal, 16).padding(.bottom, 8)
-            }
-        }
-        .background(tone?.fill ?? .clear)
-    }
-
-    @ViewBuilder
-    private var button: some View {
-        if let step { NextStepButton(step: step, tone: tone) }
-    }
-
-    @ViewBuilder
-    private var pressable: some View {
         if more.isEmpty {
             words
         } else {
@@ -142,8 +112,7 @@ private struct MoneyLineRow: View {
     }
 
     private var words: some View {
-        let quiet = tone?.ink.opacity(underOpacity) ?? BrandColor.muted500
-        return HStack(spacing: 12) {
+        HStack(spacing: 12) {
             Image(systemName: line.symbol)
                 .font(.scaled(IconSize.standard))
                 .foregroundStyle(tint)
@@ -152,41 +121,40 @@ private struct MoneyLineRow: View {
                 HStack(spacing: 4) {
                     Text(line.title)
                         .font(.golos(15, weight: .medium))
-                        .foregroundStyle(tone?.ink ?? BrandColor.ink)
+                        .foregroundStyle(line.tone == .late ? tint : BrandColor.ink)
                         .lineLimit(1)
                     if !more.isEmpty {
                         Image(systemName: "chevron.down")
                             .font(.scaled(IconSize.small, weight: .medium))
-                            .foregroundStyle(quiet)
+                            .foregroundStyle(BrandColor.muted500)
                             .accessibilityHidden(true)
                     }
                 }
                 Text(line.detail)
                     .font(.golos(13))
-                    .foregroundStyle(quiet)
+                    .foregroundStyle(BrandColor.muted500)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
             Spacer(minLength: 0)
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 8)
+        .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .frame(minHeight: 48)
         .contentShape(Rectangle())
     }
 }
 
-/// Filled where it answers what the conversation leads with, and plain anywhere else.
+/// Filled where what the conversation leads with has a colour, and plain on a plain line.
 struct NextStepButton: View {
     let step: NextStep
-    var tone: LeadTone?
+    let tone: LeadTone
 
     private var style: CapsuleButtonStyle {
         switch tone {
         case .today: return CapsuleButtonStyle(fill: LeadTone.today.ink, label: LeadTone.today.fill)
         case .good, .late, .note: return .filled
-        case .plain, nil: return .secondary
+        case .plain: return .secondary
         }
     }
 

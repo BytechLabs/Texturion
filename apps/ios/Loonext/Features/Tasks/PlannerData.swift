@@ -72,6 +72,14 @@ struct PlannerPerson: Decodable, Identifiable, Sendable {
     func away(on date: String) -> TimeOff? { time_off?.first { $0.from <= date && date <= $0.to } }
 }
 
+extension [PlannerPerson] {
+    /// Whether nobody of these can work that day. One of them being off is said beside
+    /// their name, and on their visit.
+    func areAllOff(on date: String) -> Bool {
+        !isEmpty && allSatisfy { $0.days[date]?.off == true }
+    }
+}
+
 /// Texting the customer about a visit. It has to start after `from` for them to hear about it in time.
 struct CustomerText: Decodable, Equatable, Sendable {
     let customer: String?
@@ -456,9 +464,14 @@ extension PlannerWeek {
         date < today ? [] : bookings.filter { $0.date == date && task($0.task_id)?.done == false }
     }
 
-    /// Whether something booked that day still needs somebody, or a problem looked at.
+    /// Whether something booked that day still needs somebody, or a problem looked at. An
+    /// hour somebody chose outside the working day is said on the visit and is no problem.
     func needsLook(on date: String) -> Bool {
-        movable(on: date).contains { $0.warning != nil || $0.assignee_id == nil }
+        movable(on: date).contains { booking in
+            if booking.assignee_id == nil { return true }
+            guard let warning = booking.warning else { return false }
+            return warning.reason != "hours"
+        }
     }
 
     /// Open tasks nobody is booked on, the soonest due first.

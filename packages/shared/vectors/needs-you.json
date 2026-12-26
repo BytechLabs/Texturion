@@ -86,9 +86,11 @@
       { "kind": "visit", "id": "t5", "at": "2026-11-12T12:00:00Z" },
       { "kind": "visit", "id": "t6", "at": "2026-11-12T13:00:00Z" },
       { "kind": "waiting", "id": "c1", "at": "2026-11-12T09:00:00Z" },
-      { "kind": "waiting", "id": "c2", "at": "2026-11-12T08:00:00Z" }
+      { "kind": "waiting", "id": "c2", "at": "2026-11-12T08:00:00Z" },
+      { "kind": "waiting", "id": "c3", "at": "2026-11-12T07:00:00Z" },
+      { "kind": "waiting", "id": "c4", "at": "2026-11-12T06:00:00Z" }
     ],
-    "order": ["t1", "t2", "t3", "t4", "t5", "t6", "c1", "c2"],
+    "order": ["t1", "t2", "t3", "t4", "t5", "t6", "c1", "c2", "c3", "c4"],
     "first": ["t1", "t2", "t3", "t4", "t5", "t6", "c1"]
   },
   {
@@ -99,9 +101,41 @@
       { "kind": "task", "id": "t3" },
       { "kind": "task", "id": "t4" },
       { "kind": "task", "id": "t5" },
-      { "kind": "task", "id": "t6" }
+      { "kind": "task", "id": "t6" },
+      { "kind": "task", "id": "t7" },
+      { "kind": "task", "id": "t8" }
     ],
-    "order": ["t1", "t2", "t3", "t4", "t5", "t6"],
+    "order": ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8"],
     "first": ["t1", "t2", "t3", "t4", "t5"]
+  },
+  {
+    "name": "one or two are never left out alone",
+    "needs": [
+      { "kind": "task", "id": "t1" },
+      { "kind": "task", "id": "t2" },
+      { "kind": "task", "id": "t3" },
+      { "kind": "task", "id": "t4" },
+      { "kind": "task", "id": "t5" },
+      { "kind": "task", "id": "t6" },
+      { "kind": "task", "id": "t7" }
+    ],
+    "order": ["t1", "t2", "t3", "t4", "t5", "t6", "t7"],
+    "first": ["t1", "t2", "t3", "t4", "t5", "t6", "t7"]
+  },
+  {
+    "name": "one or two are never left out alone, however many already show",
+    "needs": [
+      { "kind": "visit", "id": "t1", "at": "2026-11-12T08:00:00Z" },
+      { "kind": "visit", "id": "t2", "at": "2026-11-12T09:00:00Z" },
+      { "kind": "visit", "id": "t3", "at": "2026-11-12T10:00:00Z" },
+      { "kind": "visit", "id": "t4", "at": "2026-11-12T11:00:00Z" },
+      { "kind": "visit", "id": "t5", "at": "2026-11-12T12:00:00Z" },
+      { "kind": "visit", "id": "t6", "at": "2026-11-12T13:00:00Z" },
+      { "kind": "waiting", "id": "c1", "at": "2026-11-12T07:00:00Z" },
+      { "kind": "waiting", "id": "c2", "at": "2026-11-12T06:00:00Z" },
+      { "kind": "waiting", "id": "c3", "at": "2026-11-12T05:00:00Z" }
+    ],
+    "order": ["t1", "t2", "t3", "t4", "t5", "t6", "c1", "c2", "c3"],
+    "first": ["t1", "t2", "t3", "t4", "t5", "t6", "c1", "c2", "c3"]
   }
 ]

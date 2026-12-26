@@ -1,5 +1,7 @@
 package com.loonext.android.features.foryou
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhoneMissed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -68,12 +70,14 @@ internal fun RecentCallsPanel(calls: List<Call>, onOpenConversation: (String) ->
         calls.forEachIndexed { index, call ->
             if (index > 0) RowDivider()
             val outcome = callOutcomeLabel(call, locale)
+            val waits = isActionableMiss(call)
             PersonRow(
                 name = call.contact_name?.ifBlank { null } ?: call.caller_name?.ifBlank { null },
                 phone = call.caller_e164,
                 detail = plainText(outcome),
-                detailColor = if (isActionableMiss(call)) missedInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+                detailColor = if (waits) missedInk() else MaterialTheme.colorScheme.onSurfaceVariant,
                 at = call.started_at,
+                sign = if (waits) ({ RowSign(Icons.Outlined.PhoneMissed, missedInk()) }) else null,
                 onOpen = { call.conversation_id?.let(onOpenConversation) ?: onOpenCalls?.invoke() },
             )
         }

@@ -67,7 +67,7 @@ export function Section({
           >
             <span className="min-w-0 flex-1">
               <span className="block text-[13.5px] font-medium text-app-ink">{label}</span>
-              {alert && <span className="mt-0.5 block text-[12px] font-medium text-warning">{alert}</span>}
+              {alert && !open && <span className="mt-0.5 block text-[12px] font-medium text-warning">{alert}</span>}
             </span>
             <span className="min-w-0 max-w-[50%] truncate text-[13.5px] tabular-nums text-app-muted">
               {figure ?? (open ? null : glance)}

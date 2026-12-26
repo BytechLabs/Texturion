@@ -292,7 +292,7 @@ struct Planner: View {
     }
 
     private func isEverybodyOff(on day: String) -> Bool {
-        shown?.people.allSatisfy { $0.days[day]?.off == true } ?? false
+        shown?.people.areAllOff(on: day) ?? false
     }
 
     private func dayHeading(_ week: PlannerWeek) -> some View {

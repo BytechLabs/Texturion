@@ -62,20 +62,21 @@ struct NeedsYouList: View {
         return PersonRow(
             name: alert.contact.name,
             phone: alert.contact.phone_e164,
-            detail: plainText(text(isOptOut ? "inbox.forYouOptOutHint" : "inbox.rowNotDelivered")),
+            detail: plainText(text(isOptOut ? "inbox.forYouOptOutHint" : "inbox.forYouTextFailed")),
             detailColor: color,
-            sign: RowSign(symbol: isOptOut ? "text.bubble" : "exclamationmark.triangle", color: color),
+            sign: RowSign(symbol: isOptOut ? "text.bubble" : "exclamationmark.bubble", color: color),
             onOpen: { actions.openConversation(alert.conversation_id) }
         )
     }
 
+    /// Somebody they asked to be reminded about. The tick is for when it is dealt with some other way.
     private func reminderRow(_ reminder: ForYouFollowUp) -> some View {
-        PersonRow(
-            name: reminder.contact?.name,
-            phone: reminder.contact?.phone_e164,
-            detail: reason(reminder),
-            sign: RowSign(symbol: "bell.badge"),
-            onOpen: { actions.openConversation(reminder.conversation_id) }
+        let name = menuRowName(reminder.contact?.name, reminder.contact?.phone_e164) ?? text("inbox.forYouUnknownCaller")
+        return TickRow(
+            title: name,
+            tick: RowTick(says: text("inbox.forYouFinishReminder", ["name": name])) { actions.finishReminder(reminder) },
+            onOpen: { actions.openConversation(reminder.conversation_id) },
+            details: { RowDetail(text: reason(reminder), symbol: "bell.badge") }
         )
     }
 
@@ -89,12 +90,12 @@ struct NeedsYouList: View {
 
     private func waitingRow(_ customer: WaitingCustomer) -> some View {
         let missed: ForYouMissedCall? = customer.missed
-        let sign: RowSign? = missed.map { RowSign(symbol: $0.voicemail ? "recordingtape" : "phone.down", color: BrandColor.overdueAmber) }
+        let sign: RowSign? = missed.map { RowSign(symbol: $0.voicemail ? "recordingtape" : "phone.down", color: BrandColor.destructive) }
         return PersonRow(
             name: customer.contact?.name,
             phone: customer.contact?.phone_e164,
             detail: plainText(whyTheyWait(customer)),
-            detailColor: missed == nil ? BrandColor.muted600 : BrandColor.overdueAmber,
+            detailColor: missed == nil ? BrandColor.muted600 : BrandColor.destructive,
             at: customer.at,
             chip: customer.isNew ? text("inbox.forYouNewLead") : nil,
             sign: sign,

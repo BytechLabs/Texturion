@@ -152,8 +152,7 @@ export function useWork({
       : null,
   });
 
-  const who = (task: ChecklistTask) =>
-    new Intl.ListFormat(t.locale, { style: "long", type: "conjunction" }).format(assigneeNames(task, names, t("tasks.aTeammate")));
+  const who = (task: ChecklistTask) => crewLine(task, names, userId, t);
   const moneyStep = (lineId: string) => held.lines.find((line) => line.id === lineId)?.main;
   const doneStep = (task: ChecklistTask): NextAction | undefined => canWrite
     ? { label: t("tasks.markDone"), actions: [{ id: "done", label: t("tasks.markDone"), onSelect: () => setDone(task, true) }] }
@@ -263,13 +262,20 @@ export function useWork({
   };
 }
 
+/** Who has it, by name: "Sam and you". */
+export function crewLine(task: ChecklistTask, names: ReadonlyMap<string, string>, userId: string, t: Translate): string {
+  const ids = taskAssigneeIds(task);
+  const crew = assigneeNames(task, names, t("tasks.aTeammate")).map((name, at) => (ids[at] === userId ? t("thread.you") : name));
+  return new Intl.ListFormat(t.locale, { style: "long", type: "conjunction" }).format(crew);
+}
+
 /** "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it. */
 export function taskLine(task: ChecklistTask, crew: string, now: Date, t: Translate): string {
   const when = taskWhen(task, now);
   const isOver = !task.done && taskGroup(task, when, now) === "overdue";
   const [booked, due] = isOver ? ["thread.leadWasBooked", "thread.leadWasDue"] as const : ["tasks.bookedWhen", "tasks.dueWhen"] as const;
   const day = when && t(when.booked ? booked : due, { when: formatWhen(when, now, t) });
-  return [day, crew].filter(Boolean).join(", ");
+  return upperFirst([day, crew].filter(Boolean).join(", "));
 }
 
 const noteRank = (note: Message) => (note.done_at ? 2 : (note.pinned_at ? 0 : 1));

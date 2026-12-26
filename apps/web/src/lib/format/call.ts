@@ -98,6 +98,11 @@ export function callEndReason(
   return key ? t(key) : null;
 }
 
+/** D247: they rang, nobody picked up, and nobody has talked to them since. */
+export function isStillMissed(call: { direction?: string; outcome: string | null; returned?: boolean }): boolean {
+  return call.outcome === "missed" && call.direction !== "outbound" && !call.returned;
+}
+
 /** The row's plain-language outcome line. D38: outbound calls speak from
  *  the crew's side ("You called…"; a customer no-answer is "No answer",
  *  never "Missed" — nothing was missed by the crew). A null outcome is a

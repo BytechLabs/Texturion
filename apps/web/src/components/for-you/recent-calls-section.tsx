@@ -1,11 +1,13 @@
 "use client";
 
-import { Avatar, Row, SeeAll } from "@/components/for-you/row";
+import { PhoneMissed } from "lucide-react";
+
+import { Avatar, Row, SeeAll, Sign } from "@/components/for-you/row";
 import { Section } from "@/components/for-you/section";
 import { Timestamp } from "@/components/ui/timestamp";
 import { useT } from "@/i18n/provider";
 import { useCalls } from "@/lib/api/calls";
-import { callerName, callOutcomeLabel, knownCaller } from "@/lib/format/call";
+import { callerName, callOutcomeLabel, isStillMissed, knownCaller } from "@/lib/format/call";
 
 const RECENT_CALLS_SHOWN = 5;
 
@@ -25,10 +27,10 @@ export function RecentCallsSection() {
         <Row
           key={call.id}
           href={call.conversation_id ? `/inbox/${call.conversation_id}` : "/calls"}
-          lead={<Avatar name={knownCaller(call) ?? ""} />}
+          lead={isStillMissed(call) ? <Sign icon={PhoneMissed} tone="failed" /> : <Avatar name={knownCaller(call) ?? ""} />}
           title={callerName(call, t)}
           detail={callOutcomeLabel(call, t)}
-          warn={call.outcome === "missed" && call.direction !== "outbound"}
+          tone={isStillMissed(call) ? "failed" : undefined}
           figure={<Timestamp at={call.started_at} style="short" />}
         />
       ))}

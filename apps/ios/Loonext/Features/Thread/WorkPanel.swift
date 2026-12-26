@@ -26,7 +26,8 @@ struct WorkPanelActions {
 
 /// Everything about a customer that isn't a text (D245): the money and the tasks, under
 /// who they are, then the ways to the rest, their notes first. The name and the line under it
-/// both open it. What that line leads with carries the same colour here.
+/// both open it. The line has already said what needs somebody now, so this is a plain
+/// list, with what is late in amber.
 ///
 /// Mirrors `apps/web/src/components/thread/work-panel.tsx`.
 struct WorkPanel<MoneyForm: View>: View {
@@ -46,14 +47,9 @@ struct WorkPanel<MoneyForm: View>: View {
     @State private var showsNotes = false
     @Environment(\.appLocale) private var appLocale
 
-    /// What can wait is an ordinary row here.
-    private var lead: LeadLine? { work.lead?.isQuiet == false ? work.lead : nil }
-
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
     }
-
-    private func tone(of id: String) -> LeadTone? { lead?.id == id ? lead?.tone : nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -79,7 +75,7 @@ struct WorkPanel<MoneyForm: View>: View {
     private var moneySection: some View {
         WorkSection(title: t("thread.workMoney"), addLabel: t("thread.addMoneyAria"), add: money.actions) {
             if money.failed { couldNotRead(onRetryMoney) }
-            MoneyLines(lines: money.lines, pressing: lead)
+            MoneyLines(lines: money.lines)
             moneyForm
         }
     }
@@ -102,16 +98,12 @@ struct WorkPanel<MoneyForm: View>: View {
     }
 
     private func taskLine(_ row: WorkTask) -> TaskLine {
-        // Ticking it is already here, so only a different step is worth a button.
-        let step = lead?.id == row.id && lead?.finishes == false ? lead?.step : nil
         var finish: (@MainActor () -> Void)?
         if canWrite && row.task.doneToggleAllowed {
             finish = { actions.onTaskDone(row.task) }
         }
         return TaskLine(
             row: row,
-            tone: tone(of: row.id),
-            step: step,
             onDone: finish,
             onOpen: { actions.onOpenTask(row.id) }
         )
@@ -124,8 +116,7 @@ struct WorkPanel<MoneyForm: View>: View {
             ForEach(work.notes, id: \.id) { note in
                 NoteLine(
                     note: note,
-                    author: note.sent_by_user_id.flatMap { memberNames[$0] } ?? t("thread.teammate"),
-                    tone: tone(of: note.id)
+                    author: note.sent_by_user_id.flatMap { memberNames[$0] } ?? t("thread.teammate")
                 ) { actions.onOpenNote(note.id) }
             }
         }
@@ -187,20 +178,12 @@ private let finishedOpacity = 0.65
 
 private struct TaskLine: View {
     let row: WorkTask
-    let tone: LeadTone?
-    let step: NextStep?
     let onDone: (@MainActor () -> Void)?
     let onOpen: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
 
     private var done: Bool { row.task.done }
-    private var ink: Color { tone?.ink ?? BrandColor.ink }
-
-    private var quiet: Color {
-        if let tone { return tone.ink.opacity(underOpacity) }
-        return row.isLate ? BrandColor.overdueAmber : BrandColor.muted500
-    }
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
@@ -209,32 +192,16 @@ private struct TaskLine: View {
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             Button { onDone?() } label: {
-                TaskDoneRing(isDone: done, outline: tone?.ink ?? BrandColor.muted500)
+                TaskDoneRing(isDone: done, outline: BrandColor.muted500)
             }
             .buttonStyle(.plain)
             .disabled(onDone == nil)
             .accessibilityLabel(t(done ? "contactsTasks.markNotDone" : "contactsTasks.markDone"))
             .accessibilityValue(row.task.title)
-            // With no room for both, the button goes under the words.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    words.frame(minWidth: 150, maxWidth: .infinity, alignment: .leading)
-                    next
-                }
-                VStack(alignment: .leading, spacing: 0) {
-                    words.frame(maxWidth: .infinity, alignment: .leading)
-                    next.padding(.bottom, 8)
-                }
-            }
+            words
         }
         .padding(.leading, 5)
         .padding(.trailing, 16)
-        .background(tone?.fill ?? .clear)
-    }
-
-    @ViewBuilder
-    private var next: some View {
-        if let step { NextStepButton(step: step, tone: tone) }
     }
 
     private var words: some View {
@@ -242,12 +209,17 @@ private struct TaskLine: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.task.title)
                     .font(.golos(15, weight: done ? .regular : .medium))
-                    .foregroundStyle(ink)
+                    .foregroundStyle(BrandColor.ink)
                     .strikethrough(done)
                     .lineLimit(2)
                     .opacity(done ? finishedOpacity : 1)
                 if !row.line.isEmpty, !done {
-                    LineUnder(text: row.line, isVisit: row.when?.booked == true, color: quiet, lines: 2)
+                    LineUnder(
+                        text: row.line,
+                        isVisit: row.when?.booked == true,
+                        color: row.isLate ? BrandColor.overdueAmber : BrandColor.muted500,
+                        lines: 2
+                    )
                 }
             }
             .multilineTextAlignment(.leading)
@@ -264,7 +236,6 @@ private struct TaskLine: View {
 private struct NoteLine: View {
     let note: Message
     let author: String
-    let tone: LeadTone?
     let onOpen: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -272,34 +243,31 @@ private struct NoteLine: View {
     private var done: Bool { note.done_at != nil }
 
     var body: some View {
-        let ink = tone?.ink ?? BrandColor.ink
-        let quiet = tone == nil ? BrandColor.muted500 : ink.opacity(underOpacity)
         Button(action: onOpen) {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     if note.pinned_at != nil {
                         Image(systemName: "pin")
                             .font(.scaled(IconSize.small))
-                            .foregroundStyle(quiet)
+                            .foregroundStyle(BrandColor.muted500)
                             .accessibilityLabel(AppStrings.translate(appLocale, "thread.pinnedOnTop"))
                     }
                     Text(noteSnippet(note, locale: appLocale))
                         .font(.golos(15))
-                        .foregroundStyle(ink)
+                        .foregroundStyle(BrandColor.ink)
                         .strikethrough(done)
                         .lineLimit(3)
                         .opacity(done ? finishedOpacity : 1)
                 }
                 Text("\(author), \(relativeTime(note.created_at))")
                     .font(.golos(13))
-                    .foregroundStyle(quiet)
+                    .foregroundStyle(BrandColor.muted500)
                     .accessibilityLabel("\(author), \(TimestampFormat.spoken(note.created_at, locale: appLocale))")
             }
             .multilineTextAlignment(.leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .background(tone?.fill ?? .clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

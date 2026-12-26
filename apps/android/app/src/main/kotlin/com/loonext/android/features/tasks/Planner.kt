@@ -521,7 +521,7 @@ private fun DayStrip(monday: LocalDate, chosen: LocalDate, today: LocalDate, wee
             val on = day == chosen
             val booked = week?.bookings?.any { it.date == day.toString() } == true
             val needsLook = week?.needsLook(day.toString()) == true
-            val everybodyOff = !on && week != null && week.people.all { it.days[day.toString()]?.off == true }
+            val everybodyOff = !on && week != null && week.people.areAllOff(day.toString())
             val spoken = listOfNotNull(
                 TimestampFormat.fullDay(day, locale),
                 t("contactsTasks.planNeedsLook").takeIf { needsLook },
@@ -599,12 +599,18 @@ private fun DayCard(
         if (idle.isNotEmpty()) {
             if (shown.isNotEmpty()) RowDivider()
             val teammate = t("contactsTasks.teammate")
-            Text(
-                t("contactsTasks.planNotWorking", "names" to idle.joinToString(", ") { it.name ?: teammate }),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            )
+            val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(Icons.Outlined.EventBusy, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Default))
+                Text(
+                    t("contactsTasks.planNotWorking", "names" to idle.joinToString(", ") { it.name ?: teammate }),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = quiet,
+                )
+            }
         }
     }
 }

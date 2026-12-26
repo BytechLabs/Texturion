@@ -180,6 +180,33 @@ func visibleEvents(
     return inWindow.filter { $0.created_at <= newestLoadedMessageAt }
 }
 
+/// How long after a text didn't go the same words are still that text.
+private let sentAgainWithin: TimeInterval = 24 * 60 * 60
+
+/// The texts that didn't go and were sent again, each with the text that stands for it
+/// now: the last one with the same words, within a day. Left in the conversation, a
+/// failed text still says "Send again", and the customer gets the same price twice. A
+/// photo that didn't go stays: only its words were sent again. `resent-texts.ts` and
+/// `Timeline.kt` decide it the same way.
+func resentTexts(_ messages: [Message]) -> [String: String] {
+    var resent: [String: String] = [:]
+    var latest: [String: (at: Date, id: String)] = [:]
+    let sent = messages.filter { $0.direction == MessageDirection.outbound && !$0.body.isBlank }
+    let newestFirst = sent
+        .compactMap { message in parseWireTimestamp(message.created_at).map { (at: $0, message: message) } }
+        .sorted { $0.at > $1.at }
+    for (at, message) in newestFirst {
+        let words = message.body.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let later = latest[words], later.at.timeIntervalSince(at) <= sentAgainWithin,
+           message.status == MessageStatus.failed, message.attachments.isEmpty {
+            resent[message.id] = later.id
+        } else {
+            latest[words] = (at: at, id: message.id)
+        }
+    }
+    return resent
+}
+
 private func sender(of message: Message) -> String {
     if message.direction == MessageDirection.inbound { return message.direction }
     // An automated text is written in the owner's name; it is still not theirs.
@@ -196,7 +223,8 @@ private struct Said {
 /// What the conversation draws (D245): texts and the crew's notes, the calls where
 /// they happened, and a heading for each new day and each long silence. Newest
 /// first, because the list is drawn from the bottom up. A text still going out was
-/// typed just now, so it is always the newest.
+/// typed just now, so it is always the newest. One that didn't go and was sent again is
+/// only the one sent last.
 func buildTimeline(
     messages: [Message],
     events: [ConversationEvent],
@@ -218,7 +246,8 @@ func buildTimeline(
     func said(_ at: String, _ id: String, _ item: TimelineItem) -> Said? {
         parseWireTimestamp(at).map { Said(at: $0, id: id, item: item) }
     }
-    let texts = messages.compactMap { said($0.created_at, $0.id, .message($0, opensRun: true)) }
+    let resent = resentTexts(messages)
+    let texts = messages.filter { resent[$0.id] == nil }.compactMap { said($0.created_at, $0.id, .message($0, opensRun: true)) }
     let calls = shownEvents.compactMap { said($0.created_at, $0.id, .event($0, time: nil)) }
     let waiting = pending
         .sorted { $0.createdAt < $1.createdAt }

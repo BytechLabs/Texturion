@@ -38,7 +38,7 @@ import { useT } from '@/i18n/provider';
 import type { Call } from "@/lib/api/types";
 import { useAiSettings } from "@/lib/api/ai-settings";
 import { useActiveCompany } from "@/lib/company/provider";
-import { callerName, callOutcomeLabel, knownCaller } from "@/lib/format/call";
+import { callerName, callOutcomeLabel, isStillMissed, knownCaller } from "@/lib/format/call";
 import { RecordContextMenu } from "@/components/ui/record-menu";
 import { Timestamp } from "@/components/ui/timestamp";
 import { cn } from "@/lib/utils";
@@ -60,18 +60,17 @@ function DirectionIcon({ call }: { call: Call }) {
   );
 }
 
-/** The one tinted element per row (accent budget): INBOUND misses only —
- *  an outbound no-answer is not crew-actionable urgency, and nobody calls a
- *  blocked number back. */
+/** The one tinted element per row (accent budget): a call somebody still has
+ *  to return. Nobody calls a blocked number back. */
 function OutcomePill({ call, blocked }: { call: Call; blocked: boolean }) {
   const t = useT();
   const label = callOutcomeLabel(call, t);
-  if (call.outcome === "missed" && call.direction !== "outbound" && !blocked) {
+  if (isStillMissed(call) && !blocked) {
     // "Missed" / "No answer" — fixed and short, so it never yields. `shrink-0`
     // matters even here: a pill that shrinks breaks its text at the space and
     // becomes a two-line rounded rect, which is worse than anything it saves.
     return (
-      <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-warning/15 dark:text-warning">
+      <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-app-clay/10 px-2 py-0.5 text-[11px] font-medium text-app-clay dark:bg-app-clay/15">
         {label}
       </span>
     );

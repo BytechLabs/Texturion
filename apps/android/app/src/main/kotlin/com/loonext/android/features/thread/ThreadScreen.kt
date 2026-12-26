@@ -675,18 +675,20 @@ private fun ThreadLoaded(
     // The row to FLASH (search-result indication). Set when the highlight
     // target lands in the timeline; cleared after the flash animation.
     var flashMessageId by remember { mutableStateOf<String?>(null) }
+    // One that was sent again isn't drawn, so what points at it lands on the one that is.
+    fun drawn(messageId: String) = resentTexts(controller.messages)[messageId] ?: messageId
     var findOpen by remember(controller) { mutableStateOf(!findQuery.isNullOrBlank()) }
     var findTarget by remember(controller) { mutableStateOf<String?>(null) }
     LaunchedEffect(findTarget) {
         val target = findTarget ?: return@LaunchedEffect
         if (controller.ensureMessageLoaded(target)) {
-            jumpToMessageId = target
-            flashMessageId = target
+            jumpToMessageId = drawn(target)
+            flashMessageId = drawn(target)
         }
         findTarget = null
     }
     LaunchedEffect(highlightMessageId, timeline.size) {
-        val target = highlightMessageId ?: return@LaunchedEffect
+        val target = drawn(highlightMessageId ?: return@LaunchedEffect)
         if (flashMessageId == target) return@LaunchedEffect
         if (timeline.any { it.key == "m:$target" }) {
             jumpToMessageId = target
@@ -856,6 +858,7 @@ private fun ThreadLoaded(
             onLeave = onBack,
             calling = placingCall,
             onCall = callOrAskForMic.takeIf { detail.viewer_level == "text" && controller.threadOptedOut != true },
+            nameOpened = panel == ThreadPanel.WORK,
             onOpenCustomer = {
                 if (panel == ThreadPanel.WORK) onPanels(panels.dropLast(1)) else open(ThreadPanel.WORK)
             },

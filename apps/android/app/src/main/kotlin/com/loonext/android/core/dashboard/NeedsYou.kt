@@ -36,6 +36,9 @@ object NeedsYou {
     /** What fits on a phone with the rest of the page still in view. */
     const val SHOWN = 5
 
+    /** "Show all" is a press and a line of its own, so it has to be worth more than two rows. */
+    private const val WORTH_FOLDING = 3
+
     /** Every need in order, each thing once: a conversation there for two reasons keeps the first. */
     fun <T : Need> inOrder(needs: List<T>): List<T> =
         NeedKind.entries
@@ -55,7 +58,7 @@ object NeedsYou {
     /**
      * The few to show first. Today's visits all show, however many there are,
      * because somebody who thinks the day is over goes home. Every other kind
-     * there is keeps a place.
+     * there is keeps a place. One or two are never left out alone.
      */
     fun <T : Need> first(inOrder: List<T>, limit: Int = SHOWN): List<T> {
         if (inOrder.size <= limit) return inOrder
@@ -63,6 +66,7 @@ object NeedsYou {
             need.kind == NeedKind.VISIT || inOrder.indexOfFirst { it.kind == need.kind } == index
         }.toMutableList()
         inOrder.filterNot { it in kept }.take((limit - kept.size).coerceAtLeast(0)).let(kept::addAll)
+        if (inOrder.size - kept.size < WORTH_FOLDING) return inOrder
         return inOrder.filter { it in kept }
     }
 }

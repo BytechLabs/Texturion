@@ -98,6 +98,8 @@ internal fun ThreadHeader(
     /** Absent for somebody who can't call this customer (#106), and for a customer who opted out. */
     onCall: (() -> Unit)?,
     calling: Boolean,
+    /** What the name opens is open, so there is nowhere on for it to point. */
+    nameOpened: Boolean,
     /** The name was pressed: their money, tasks, notes and who they are. */
     onOpenCustomer: () -> Unit,
     /** To their details, where the name is typed. */
@@ -146,12 +148,14 @@ internal fun ThreadHeader(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).semantics { heading() },
                 )
-                Icon(
-                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(IconSize.Large),
-                )
+                if (!nameOpened) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(IconSize.Large),
+                    )
+                }
             }
             UnderTheName(
                 controller = controller,

@@ -29,6 +29,7 @@ struct ForYouActions {
     let openUnanswered: @MainActor () -> Void
     let openLeadSources: @MainActor () -> Void
     let completeTask: @MainActor (ForYouTask) -> Void
+    let finishReminder: @MainActor (ForYouFollowUp) -> Void
     let remindAboutQuote: @MainActor (Quote) -> Void
     let answerSpamReview: @MainActor (_ conversationId: String, _ notSpam: Bool) -> Void
     let pickReportDays: @MainActor (Int) -> Void

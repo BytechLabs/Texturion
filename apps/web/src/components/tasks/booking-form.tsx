@@ -18,7 +18,7 @@ import { formatScheduleDay } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
 import { BookingDaysGrid } from "./booking-days-grid";
-import { addMinutes, awayOn, customerToText, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf } from "./planner-data";
+import { addMinutes, areAllOff, customerToText, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
 import { repeatSummary, USUAL_REPEATS } from "./task-planning";
 
@@ -138,8 +138,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
             chosen={dates}
             today={week.today}
             onPick={(date) => setDates(adding ? toggled(dates, date) : [date])}
-            isOff={(date) => chosen.some((person) => awayOn(person, date)) ||
-              (chosen.length > 0 ? chosen : week.people).every((person) => person.days[date]?.off ?? false)}
+            isOff={(date) => areAllOff(chosen.length > 0 ? chosen : week.people, date)}
             isDisabled={(date) => date < week.today && !dates.includes(date) && date !== start.date}
           />
         </fieldset>

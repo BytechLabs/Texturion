@@ -62,6 +62,7 @@ import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.PickerOption
 import com.loonext.android.ui.common.SearchablePicker
+import com.loonext.android.ui.common.SearchablePickerSheet
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
@@ -119,6 +120,34 @@ internal fun BookingSheet(
     val visit = editing?.let(week::visitOf).orEmpty()
     val ready = taskId.isNotEmpty() && dates.isNotEmpty() && dates.all { it in week.days } && begins != ends
 
+    // The late ones come first. What has a day already comes up when it is searched for.
+    val choices = (week.toBook() + week.tasks.filter { it.booked && !it.done }).map { choice ->
+        val next = week.bookings.firstOrNull { it.task_id == choice.id && it.date >= week.today }?.takeIf { choice.booked }
+        PickerOption(
+            choice.id, choice.title,
+            description = next?.let { t("contactsTasks.bookedWhen", "when" to TimestampFormat.weekdayDate(LocalDate.parse(it.date), false, locale)) },
+            isOnlyFound = choice.booked,
+        )
+    }
+    fun choose(id: String) {
+        taskId = id
+        text = null
+        if (start.assigneeId == null) people = week.likelyPeople(BookingStart(taskId = id))
+    }
+    if (taskId.isEmpty()) {
+        // Which task comes first, on a sheet of its own: the rest has nothing to be about yet.
+        SearchablePickerSheet(
+            options = choices,
+            selected = taskId,
+            onPick = ::choose,
+            onDismiss = onDismiss,
+            title = t("contactsTasks.planBookTask"),
+            searchPlaceholder = t("contactsTasks.planTaskSearch"),
+            onTyped = { taskId = it },
+        )
+        return
+    }
+
     PlannerSheet(
         if (start.taskId == null) t("contactsTasks.planBookTask") else task?.title.orEmpty(),
         onDismiss,
@@ -169,26 +198,13 @@ internal fun BookingSheet(
     ) {
         if (start.taskId == null) {
             SearchablePicker(
-                // The late ones come first. What has a day already comes up when it is searched for.
-                options = (week.toBook() + week.tasks.filter { it.booked && !it.done }).map { choice ->
-                    val next = week.bookings.firstOrNull { it.task_id == choice.id && it.date >= week.today }?.takeIf { choice.booked }
-                    PickerOption(
-                        choice.id, choice.title,
-                        description = next?.let { t("contactsTasks.bookedWhen", "when" to TimestampFormat.weekdayDate(LocalDate.parse(it.date), false, locale)) },
-                        isOnlyFound = choice.booked,
-                    )
-                },
+                options = choices,
                 selected = taskId,
-                onSelect = {
-                    taskId = it
-                    text = null
-                    if (start.assigneeId == null) people = week.likelyPeople(BookingStart(taskId = it))
-                },
-                placeholder = taskId.ifEmpty { t("contactsTasks.planTaskPlaceholder") },
+                onSelect = ::choose,
+                placeholder = taskId,
                 label = t("contactsTasks.planTask"),
                 searchPlaceholder = t("contactsTasks.planTaskSearch"),
                 fillWidth = true,
-                openAtStart = true,
                 onTyped = { taskId = it },
             )
         }
@@ -323,7 +339,7 @@ internal fun BookingDays(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (day in row) {
                     val on = day in dates
-                    val isOff = !on && (counted.all { it.days[day]?.off == true } || counted.any { it.awayOn(day) != null })
+                    val isOff = !on && counted.areAllOff(day)
                     val open = isOpen(day)
                     val date = LocalDate.parse(day)
                     val spoken = TimestampFormat.fullDay(date, locale) + if (isOff) ", $dayOff" else ""

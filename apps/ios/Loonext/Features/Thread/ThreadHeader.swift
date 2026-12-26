@@ -22,6 +22,8 @@ struct ThreadHeader: View {
     let meUserId: String
     let isCalling: Bool
     let onBack: @MainActor () -> Void
+    /// What the name opens is open, so there is nowhere on for it to point.
+    let isNameOpened: Bool
     /// The name was pressed: their money, tasks, notes and who they are.
     let onOpenCustomer: @MainActor () -> Void
     /// To their details, where the name is typed.
@@ -77,10 +79,12 @@ struct ThreadHeader: View {
                     .font(.golos(17, weight: .bold))
                     .foregroundStyle(BrandColor.ink)
                     .lineLimit(1)
-                Image(systemName: "chevron.right")
-                    .font(.scaled(IconSize.small, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted500)
-                    .accessibilityHidden(true)
+                if !isNameOpened {
+                    Image(systemName: "chevron.right")
+                        .font(.scaled(IconSize.small, weight: .semibold))
+                        .foregroundStyle(BrandColor.muted500)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, 4)
             // With nothing under it, the whole height of the bar is the name's.

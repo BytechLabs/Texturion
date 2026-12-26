@@ -49,6 +49,10 @@ internal fun queuedTaskTiming(task: QueuedTask, now: ZonedDateTime, locale: Stri
 internal fun queuedTaskPlace(task: QueuedTask): String =
     listOfNotNull(task.customer, task.address).filter { it.isNotBlank() }.joinToString(", ")
 
+/** The queue without a reminder that is dealt with. A customer who waits as well is still on it. */
+internal fun ForYou.withoutReminder(conversationId: String): ForYou =
+    copy(follow_ups = follow_ups.filterNot { it.conversation_id == conversationId })
+
 /** The queue as it will be once my task is done, so the row goes on the tap. */
 internal fun ForYou.withoutMyTask(taskId: String): ForYou {
     if (my_tasks.none { it.task_id == taskId }) return this

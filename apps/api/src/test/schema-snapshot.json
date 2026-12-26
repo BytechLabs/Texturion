@@ -464,6 +464,7 @@
     "api_calendar_feed_tasks": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":false},{"name":"p_since","hasDefault":false}]],
     "api_calendar_visit_changes": [[{"name":"p_connection_id","hasDefault":false},{"name":"p_limit","hasDefault":false}]],
     "api_call_effect_counts": [[{"name":"p_company","hasDefault":false},{"name":"p_since","hasDefault":false}]],
+    "api_call_returned": [[{"name":"p_call_id","hasDefault":false}]],
     "api_cancel_calendar_outbox": [[{"name":"p_outbox_id","hasDefault":false},{"name":"p_worker_id","hasDefault":false},{"name":"p_generation","hasDefault":false},{"name":"p_reason","hasDefault":false}]],
     "api_cancel_ownership_transfer": [[{"name":"p_company_id","hasDefault":false},{"name":"p_actor","hasDefault":false}]],
     "api_cancel_scheduled_for_company": [[{"name":"p_company_id","hasDefault":false},{"name":"p_reason","hasDefault":false}]],

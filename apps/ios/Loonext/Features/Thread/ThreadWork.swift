@@ -12,8 +12,6 @@ struct LeadLine: Identifiable {
     let title: String
     let detail: String
     var step: NextStep?
-    /// The step marks a task done, which its own row in the list can do already.
-    var finishes = false
 }
 
 /// A task of this conversation, and when it is.
@@ -197,9 +195,9 @@ private struct LeadWords {
         userId.flatMap { viewer.memberNames[$0] } ?? t("thread.teammate")
     }
 
-    /// "Sam", "Sam and Alex", "Sam, Alex, and Dana".
+    /// "Sam", "Sam and you", "Sam, Alex, and Dana".
     private func crew(_ task: TaskItem) -> String? {
-        let names = task.assigneeIds.map { name($0) }
+        let names = task.assigneeIds.map { $0 == viewer.userId ? t("thread.you") : name($0) }
         return names.isEmpty ? nil : listed(names, locale: locale)
     }
 
@@ -221,7 +219,7 @@ private struct LeadWords {
             )
         }
         let line = [day, crew(task)].compactMap { $0 }.joined(separator: ", ")
-        return WorkTask(task: task, when: when, isLate: isLate, line: line)
+        return WorkTask(task: task, when: when, isLate: isLate, line: line.capitalizedFirst)
     }
 
     func note(_ note: Message, onShow: @escaping @MainActor () -> Void) -> LeadLine {
@@ -257,8 +255,7 @@ private struct LeadWords {
                 owed.reduce(0) { $0 + $1.amount_cents }, currency, audience: currency, locale: locale
             )
             return LeadLine(
-                // About all of them, so no one amount carries its colour.
-                id: owed.count > 1 ? "owed" : row.id,
+                id: row.id,
                 isQuiet: kind.isQuiet,
                 tone: kind.isQuiet ? .plain : .late,
                 title: t("payments.owes", ["amount": whole(sum)]),
@@ -290,10 +287,8 @@ private struct LeadWords {
         case .draft: title = "thread.leadNotSent"
         default: title = "thread.leadNoAnswer"
         }
-        // Booking it is about the work, so the button is with the task.
-        let taskId = kind == .toBook ? row.task?.id : nil
         return LeadLine(
-            id: taskId ?? row.id,
+            id: row.id,
             tone: kind == .toBook ? .good : .plain,
             title: t(title, said),
             detail: row.description,
@@ -317,8 +312,7 @@ private struct LeadWords {
                 tone: .late,
                 title: t(isVisit ? "thread.leadWasBooked" : "thread.leadWasDue", ["when": said]),
                 detail: row.task.title,
-                step: done(row.task),
-                finishes: true
+                step: done(row.task)
             )
         }
         let day = isVisit
@@ -331,8 +325,7 @@ private struct LeadWords {
             tone: .today,
             title: [day, crew(row.task)].compactMap { $0 }.joined(separator: ", "),
             detail: row.task.title,
-            step: goes ?? done(row.task),
-            finishes: goes == nil
+            step: goes ?? done(row.task)
         )
     }
 

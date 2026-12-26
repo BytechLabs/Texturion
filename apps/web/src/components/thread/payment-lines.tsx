@@ -87,7 +87,7 @@ export function usePaymentLines(conversationId: string): MoneyLine[] {
       id: row.id,
       rank: rankOf(row.state, owed),
       icon: wasReminded(row, can("remind")) ? Bell : ICONS[row.state],
-      tone: toneOf(row.state),
+      tone: isLate(row) ? "late" : toneOf(row.state),
       title: owed || row.state === "requested"
         ? owedTitle(row, now, t)
         : t("payments.lineIs", { state: t(paymentRequestLabel(row.state)), amount }),

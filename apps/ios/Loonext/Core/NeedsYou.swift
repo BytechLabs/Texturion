@@ -27,6 +27,9 @@ enum NeedsYou {
     /// What fits on a phone with the rest of the page still in view.
     static let shown = 5
 
+    /// "Show all" is a press and a line of its own, so it has to be worth more than two rows.
+    private static let worthFolding = 3
+
     /// Every need in order, each thing once: a conversation there for two reasons keeps the first.
     static func inOrder<Row: Need>(_ needs: [Row]) -> [Row] {
         var listed = Set<String>()
@@ -43,11 +46,13 @@ enum NeedsYou {
 
     /// The few to show first. Today's visits all show, however many there are, because
     /// somebody who thinks the day is over goes home. Every other kind there is keeps a place.
+    /// One or two are never left out alone.
     static func first<Row: Need>(_ inOrder: [Row], limit: Int = shown) -> [Row] {
         guard inOrder.count > limit else { return inOrder }
         var kept = Set(NeedKind.allCases.compactMap { kind in inOrder.firstIndex(where: { $0.kind == kind }) })
         kept.formUnion(inOrder.indices.filter { inOrder[$0].kind == .visit })
         for index in inOrder.indices where kept.count < limit { kept.insert(index) }
+        guard inOrder.count - kept.count >= worthFolding else { return inOrder }
         return kept.sorted().map { inOrder[$0] }
     }
 

@@ -492,7 +492,6 @@ func quoteLine(
         main: next.first.map { first in
             NextStep(label: isSending ? t("quotes.sending") : first.label, actions: [first], isBusy: isSending)
         },
-        withTask: toBook,
         more: Array(next.dropFirst()) + rest
     )
 }

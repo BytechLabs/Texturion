@@ -291,7 +291,7 @@ func paymentLine(_ request: PaymentRequest, changer: PaymentChanger?, locale: St
         id: request.id,
         rank: state == .disputed ? 0 : (owed || state == .requested ? 2 : 6),
         symbol: wasReminded(request) ? "bell" : paymentSymbol(state),
-        tone: paymentTone(state),
+        tone: isLate(request) ? .late : paymentTone(state),
         title: owed || state == .requested
             ? owedTitle(request, now: .now, locale: locale)
             : t("payments.lineIs", ["state": t(paymentRequestLabel(state)), "amount": amount]),

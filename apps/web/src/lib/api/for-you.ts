@@ -10,6 +10,7 @@ import { apiFetch } from "./client";
 import { keys } from "./keys";
 import type {
   ForYou,
+  ForYouFollowUp,
   ForYouTask,
   Message,
   SpamReviewItem,
@@ -88,6 +89,48 @@ export function forYouWithoutTask(
     };
   }
   return next;
+}
+
+/** #293: a due reminder ticked off, or put back as due as it was. The member's own, so nobody else's page changes. */
+export function useFinishReminder() {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  const key = keys.forYou(companyId);
+
+  return useMutation({
+    mutationFn: ({ reminder: { conversation_id: id, due_at: until, note }, done }: { reminder: ForYouFollowUp; done: boolean }) =>
+      apiFetch(`/v1/conversations/${id}/snooze`, {
+        companyId,
+        ...(done
+          ? { method: "DELETE" }
+          : { method: "POST", body: { until, kind: "follow_up", ...(note ? { note } : {}) } }),
+      }),
+    onMutate: async ({ reminder, done }) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueriesData<ForYou>({ queryKey: key });
+      if (done) {
+        queryClient.setQueriesData<ForYou>({ queryKey: key }, (data) => forYouWithoutReminder(data, reminder.conversation_id));
+      }
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      for (const [queryKey, previous] of context?.previous ?? []) queryClient.setQueryData(queryKey, previous);
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: key }),
+  });
+}
+
+/** The list without one reminder. A customer who waits as well is still on it, and still counted. */
+export function forYouWithoutReminder(data: ForYou | undefined, conversationId: string): ForYou | undefined {
+  if (!data?.follow_ups?.some((reminder) => reminder.conversation_id === conversationId)) return data;
+  const waits = [...data.waiting_on_you, ...(data.triage?.conversations ?? [])].some(
+    (row) => row.conversation_id === conversationId,
+  );
+  return {
+    ...data,
+    follow_ups: data.follow_ups.filter((reminder) => reminder.conversation_id !== conversationId),
+    ...(data.totals && !waits && { totals: { ...data.totals, distinct_work: Math.max(0, data.totals.distinct_work - 1) } }),
+  };
 }
 
 /**

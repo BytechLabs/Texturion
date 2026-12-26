@@ -20,6 +20,9 @@ export interface Need {
 /** What fits on a phone with the rest of the page still in view. */
 export const NEEDS_SHOWN = 5;
 
+/** "Show all" is a press and a line of its own, so it has to be worth more than two rows. */
+const WORTH_FOLDING = 3;
+
 /**
  * Every need in order, each thing once: a conversation that is there for two
  * reasons keeps the first. Visits run through the day. Customers run newest
@@ -46,10 +49,11 @@ function time({ at }: Need): number {
 /**
  * The few to show before anybody asks for the rest. Today's visits all show,
  * however many there are, because somebody who thinks the day is over goes
- * home. Every other kind there is keeps a place.
+ * home. Every other kind there is keeps a place. One or two are never left out
+ * alone.
  */
 export function firstNeeds<T extends Need>(inOrder: readonly T[], limit = NEEDS_SHOWN): T[] {
-  if (inOrder.length <= limit) return [...inOrder];
+  if (inOrder.length < limit + WORTH_FOLDING) return [...inOrder];
   const kinds = new Set<NeedKind>();
   const kept = new Set(inOrder.filter(({ kind }) => {
     const first = !kinds.has(kind);
@@ -60,5 +64,6 @@ export function firstNeeds<T extends Need>(inOrder: readonly T[], limit = NEEDS_
     if (kept.size >= limit) break;
     kept.add(need);
   }
+  if (inOrder.length - kept.size < WORTH_FOLDING) return [...inOrder];
   return inOrder.filter((need) => kept.has(need));
 }

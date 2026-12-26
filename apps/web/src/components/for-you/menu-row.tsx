@@ -9,7 +9,12 @@ import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/utils";
 
 /** How many show until somebody asks for the rest. */
-export const MENU_ROWS_SHOWN = 5;
+const MENU_ROWS_SHOWN = 5;
+
+/** The rows to show first. One or two are never left out alone: "Show all" takes a press and a line itself. */
+export function firstMenuRows<T>(rows: readonly T[]): readonly T[] {
+  return rows.length < MENU_ROWS_SHOWN + 3 ? rows : rows.slice(0, MENU_ROWS_SHOWN);
+}
 
 /** Who, what for and how much. Pressing it says what can be done about it (D243). */
 export function MenuRow({

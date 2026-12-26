@@ -66,8 +66,13 @@ struct PlannerDayCard: View {
 
     private var notWorking: some View {
         let names = idle.map { $0.shownName(locale: appLocale) }.joined(separator: ", ")
-        return Text(text("contactsTasks.planNotWorking", ["names": names]))
-            .font(.golos(14))
+        return HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: "calendar.badge.minus")
+                .font(.scaled(IconSize.standard))
+                .accessibilityHidden(true)
+            Text(text("contactsTasks.planNotWorking", ["names": names]))
+                .font(.golos(14))
+        }
             .foregroundStyle(BrandColor.muted600)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 15)

@@ -95,7 +95,8 @@ struct PanelSection<Action: View, Content: View>: View {
                     Text(label)
                         .font(.golos(13.5, weight: .medium))
                         .foregroundStyle(BrandColor.ink)
-                    alertText(size: 12)
+                    // Opened, the rows say it themselves.
+                    if !isOpen { alertText(size: 12) }
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)

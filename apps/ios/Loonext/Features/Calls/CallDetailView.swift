@@ -182,7 +182,7 @@ struct CallDetailView: View {
         return VStack(alignment: .leading, spacing: 2) {
             Text(callOutcomeLabel(call, locale: appLocale))
                 .fontWeight(waits ? .semibold : .regular)
-                .foregroundStyle(waits ? BrandColor.overdueAmber : BrandColor.muted500)
+                .foregroundStyle(waits ? BrandColor.destructive : BrandColor.muted500)
             Text(TimestampFormat.exact(call.started_at, locale: appLocale))
             if let number = call.caller_e164, !number.isBlank, !isUnnamed(call) {
                 CopyablePhoneNumber(number: number)

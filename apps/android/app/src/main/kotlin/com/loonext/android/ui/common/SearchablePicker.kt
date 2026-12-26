@@ -49,8 +49,7 @@ data class PickerOption<T>(
  * zones, teammates. The closed field is drawn exactly like [SelectField]'s; it
  * opens a bottom sheet with a search field over the list, so the keyboard never
  * covers the rows. The web twin is `apps/web/src/components/ui/searchable-picker.tsx`.
- * With [openAtStart] the sheet is up from the start, for a form whose first
- * question this is. With [onTyped], what was typed can be used as it is.
+ * With [onTyped], what was typed can be used as it is.
  *
  * `SearchablePickerGuardTest` fails on a second sheet or dropdown with a search
  * field over a list outside this file.
@@ -67,10 +66,9 @@ fun <T> SearchablePicker(
     title: String? = null,
     searchPlaceholder: String = t("common.pickerSearch"),
     fillWidth: Boolean = false,
-    openAtStart: Boolean = false,
     onTyped: ((String) -> Unit)? = null,
 ) {
-    var open by remember { mutableStateOf(openAtStart) }
+    var open by remember { mutableStateOf(false) }
     val chosen = options.firstOrNull { it.value == selected }
     SelectTrigger(
         text = chosen?.label ?: placeholder,

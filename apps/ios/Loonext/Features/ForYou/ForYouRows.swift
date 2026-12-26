@@ -99,64 +99,106 @@ struct TaskQueueRow<Row: QueuedTask>: View {
     let onOpen: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        TickRow(title: task.title, tick: tick, onOpen: onOpen) { details }
+    }
+
+    private var tick: RowTick? {
+        onDone.map { RowTick(says: AppStrings.translate(appLocale, "contactsTasks.markDone"), action: $0) }
+    }
+
+    @ViewBuilder
+    private var details: some View {
+        let place = queuedTaskPlace(task)
+        if let timing = queuedTaskTiming(task, now: Date(), locale: appLocale) {
+            RowDetail(
+                text: timing.text,
+                symbol: timing.booked ? "calendar.badge.checkmark" : nil,
+                isLate: timing.late
+            )
+        }
+        if !place.isEmpty { RowDetail(text: plainText(place)) }
+    }
+}
+
+/// Ticks a row off, and what a screen reader calls that.
+struct RowTick {
+    let says: String
+    let action: @MainActor () -> Void
+}
+
+/// What to do, and under it when and where.
+struct TickRow<Details: View>: View {
+    let title: String
+    let tick: RowTick?
+    let onOpen: @MainActor () -> Void
+    @ViewBuilder let details: Details
+
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         HStack(spacing: 7) {
-            if let onDone {
-                Button(action: onDone) { TaskDoneRing(isDone: false) }
+            if let tick {
+                Button(action: tick.action) { TaskDoneRing(isDone: false) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(AppStrings.translate(appLocale, "contactsTasks.markDone"))
-                    .accessibilityValue(task.title)
+                    .accessibilityLabel(tick.says)
+                    .accessibilityValue(title)
             }
             Button(action: onOpen) { words }
                 .buttonStyle(.plain)
         }
         // The ring sits inside its 44 points, so this puts it level with the faces.
-        .padding(.leading, onDone == nil ? 16 : 13)
+        .padding(.leading, tick == nil ? 16 : 13)
         .padding(.trailing, 16)
     }
 
     private var words: some View {
-        let place = queuedTaskPlace(task)
-        return VStack(alignment: .leading, spacing: 2) {
-            Text(task.title)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
                 .font(.golos(13.5, weight: .semibold))
                 .foregroundStyle(BrandColor.ink)
                 .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
                 .multilineTextAlignment(.leading)
-            WrappingRows(spacing: 10, lineSpacing: 0) {
-                if let timing = queuedTaskTiming(task, now: Date(), locale: appLocale) { when(timing) }
-                if !place.isEmpty {
-                    Text(place)
-                        .font(.golos(12))
-                        .lineLimit(1)
-                }
-            }
-            .foregroundStyle(BrandColor.muted600)
+            WrappingRows(spacing: 10, lineSpacing: 0) { details }
         }
         .padding(.vertical, 11)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
     }
+}
 
-    private func when(_ timing: QueuedTaskTiming) -> some View {
+struct RowDetail: View {
+    let text: TimedText
+    var symbol: String?
+    var isLate = false
+
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
         HStack(spacing: 4) {
-            if timing.booked {
-                Image(systemName: "calendar.badge.checkmark")
+            if let symbol {
+                Image(systemName: symbol)
                     .font(.scaled(IconSize.small))
                     .accessibilityHidden(true)
             }
-            Text(timing.text.visible)
-                .spokenAs(timing.text)
-                .font(.golos(12, weight: timing.late ? .semibold : .regular))
+            Text(text.visible)
+                .spokenAs(text)
+                .font(.golos(12, weight: isLate ? .semibold : .regular))
+                .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
+                .multilineTextAlignment(.leading)
         }
-        .foregroundStyle(timing.late ? BrandColor.overdueAmber : BrandColor.muted600)
+        .foregroundStyle(isLate ? BrandColor.overdueAmber : BrandColor.muted600)
     }
 }
 
 /// How many rows with a menu show until somebody asks for the rest.
-let menuRowsShown = 5
+private let menuRowsShown = 5
+
+extension Array {
+    /// The rows to show first. One or two are never left out alone: "Show all" takes a press and a line itself.
+    var firstMenuRows: [Element] { count < menuRowsShown + 3 ? self : Array(prefix(menuRowsShown)) }
+}
 
 /// Who, what for and how much. Pressing it says what can be done about it (D243).
 struct MenuRow: View {

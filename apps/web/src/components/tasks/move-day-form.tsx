@@ -14,7 +14,7 @@ import { useT } from "@/i18n/provider";
 import { formatScheduleDay, formatWallDay, formatWallDays, formatWallTimes } from "@/lib/format/time";
 
 import { BookingDaysGrid } from "./booking-days-grid";
-import { awayOn, bookedOn, useBookingDays, useDayMove, warningText } from "./planner-data";
+import { areAllOff, bookedOn, useBookingDays, useDayMove, warningText } from "./planner-data";
 import type { BookingChange, PlannerWeek } from "./planner-data";
 
 const EVERYBODY = "everybody";
@@ -97,8 +97,7 @@ export function MoveDayForm({ week: opened, date, personId, saving, onMove }: {
         <fieldset className="min-w-0 space-y-1.5">
           <legend className="sr-only">{t("tasks.planDays")}</legend>
           <BookingDaysGrid shown={shown} chosen={move ? [to ?? move.to] : []} today={week.today} onPick={setTo}
-            isOff={(day) => working.some((candidate) => awayOn(candidate, day)) ||
-              (working.length > 0 && working.every(({ days }) => days[day]?.off ?? false))}
+            isOff={(day) => areAllOff(working, day)}
             isDisabled={(day) => day < week.today || (day === date && !giveTo)} />
         </fieldset>
         {isError && <LoadError variant="inline" onRetry={() => void refetch()} />}

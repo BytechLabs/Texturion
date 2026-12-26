@@ -1,3 +1,4 @@
+import { resentTexts } from "@loonext/shared";
 import { format, isSameDay, isSameYear, subDays } from "date-fns";
 
 import { makeTranslate } from "@/i18n/translate";
@@ -97,6 +98,7 @@ function headingLabel(date: Date, now: Date, t: Translate): string {
  * Build the render list from chronology: `messages` and `events` may arrive
  * in any order; output is ascending (created_at, id) with a heading for each
  * new day and each long silence. A call between two texts breaks the cluster.
+ * A text that didn't go and was sent again is only the one sent last.
  */
 export function buildThreadItems(
   messages: readonly Message[],
@@ -104,8 +106,9 @@ export function buildThreadItems(
   now: Date = new Date(),
   t: Translate = english,
 ): ThreadItem[] {
+  const resent = resentTexts(messages);
   const entries: Entry[] = [
-    ...messages.map((message) => ({
+    ...messages.filter((message) => !resent.has(message.id)).map((message) => ({
       at: Date.parse(message.created_at),
       id: message.id,
       message,

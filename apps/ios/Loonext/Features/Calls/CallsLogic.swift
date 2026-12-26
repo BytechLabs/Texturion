@@ -157,11 +157,13 @@ func callCanCallBack(_ call: Call) -> Bool {
     return canReach && call.allowed_actions.allows("call_back")
 }
 
-/// #734: whether a row draws Call back. A missed call or a voicemail wants one;
-/// any other call opens its page. Mirrors the web's callWantsCallBack.
+/// #734: whether a row draws Call back. A missed call or a voicemail wants one
+/// until somebody has talked to them; any other call opens its page. Mirrors the
+/// web's callWantsCallBack.
 func callWantsCallBack(_ call: Call) -> Bool {
     call.direction != "outbound"
         && (call.outcome == CallOutcome.missed || call.outcome == CallOutcome.voicemail)
+        && call.returned != true
         && callCanCallBack(call)
 }
 
@@ -225,9 +227,9 @@ func callDirectionSymbol(_ call: Call) -> String {
     return call.outcome == CallOutcome.voicemail ? "recordingtape" : "phone.arrow.down.left"
 }
 
-/// An INBOUND miss is the row's one urgent element (amber); nothing else is.
+/// D247: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing.
 func isActionableMiss(_ call: Call) -> Bool {
-    call.outcome == CallOutcome.missed && call.direction != "outbound"
+    call.outcome == CallOutcome.missed && call.direction != "outbound" && call.returned != true
 }
 
 private func isSpamLikelyWord(_ value: String) -> Bool {

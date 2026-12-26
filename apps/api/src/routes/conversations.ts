@@ -2491,7 +2491,8 @@ conversationsRoutes.post(
 
     const until = new Date(body.until);
     const now = Date.now();
-    if (until.getTime() <= now) {
+    // A reminder is ticked off once it is due, so one put back is due already.
+    if (until.getTime() <= now && body.kind !== "follow_up") {
       // A snooze into the past is invisible for zero seconds and then simply
       // gone — silently accepting it would look exactly like a broken feature.
       throw new ApiError(

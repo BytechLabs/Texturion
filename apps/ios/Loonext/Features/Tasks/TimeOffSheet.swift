@@ -134,7 +134,7 @@ struct TimeOffSheet: View {
         return ZStack(alignment: .trailing) {
             AwayBand(label: days)
             Button { send { await onRemove(person, off) } } label: {
-                Image(systemName: "xmark")
+                Image(systemName: "trash")
                     .font(.scaled(IconSize.standard, weight: .semibold))
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())

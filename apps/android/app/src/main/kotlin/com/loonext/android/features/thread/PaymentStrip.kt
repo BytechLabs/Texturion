@@ -102,7 +102,7 @@ internal fun paymentLine(
             PaymentState.CANCELLED -> Icons.Outlined.Block
             PaymentState.REFUNDED, PaymentState.DISPUTED -> Icons.Outlined.WarningAmber
         },
-        tone = toneFor(state),
+        tone = if (isLate(row)) LineTone.LATE else toneFor(state),
         title = if (owed || state == PaymentState.REQUESTED) {
             owedTitle(row, Instant.now())
         } else {

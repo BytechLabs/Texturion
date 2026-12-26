@@ -4,10 +4,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PhoneMissed
+import androidx.compose.material.icons.outlined.SmsFailed
 import androidx.compose.material.icons.outlined.SpeakerNotesOff
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Voicemail
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.loonext.android.core.dashboard.NeedsYou
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.ForYouFollowUp
 import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.core.model.ForYouTextAlert
 import com.loonext.android.features.calls.missedInk
@@ -28,6 +29,7 @@ import com.loonext.android.ui.common.EmptyStateSize
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.TimedText
+import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.plainText
 import com.loonext.android.ui.common.timedText
 
@@ -44,6 +46,7 @@ internal fun NeedsYouList(
     onOpenConversation: (String) -> Unit,
     onOpenTask: (String) -> Unit,
     onTaskDone: (ForYouTask) -> Unit,
+    onReminderDone: (ForYouFollowUp) -> Unit,
     onOpenInbox: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -67,15 +70,7 @@ internal fun NeedsYouList(
 
                     is NeedRow.Work -> TaskQueueRow(need.item, onClick = { onOpenTask(need.id) }, onDone = { onTaskDone(need.item) })
 
-                    is NeedRow.Reminder -> PersonRow(
-                        name = need.item.contact?.name,
-                        phone = need.item.contact?.phone_e164,
-                        // What they wrote down, which three days later is the only thing that says what to do.
-                        detail = need.item.note?.takeIf { it.isNotBlank() }?.let(::plain)
-                            ?: timedText { time -> t("inbox.forYouWhyNoReply", "when" to time(need.item.last_message_at)) },
-                        sign = { RowSign(Icons.Outlined.NotificationsActive) },
-                        onOpen = { onOpenConversation(need.id) },
-                    )
+                    is NeedRow.Reminder -> ReminderRow(need.item, { onOpenConversation(need.id) }) { onReminderDone(need.item) }
 
                     is NeedRow.Waiting -> WaitingRow(need) { onOpenConversation(need.id) }
                 }
@@ -86,6 +81,20 @@ internal fun NeedsYouList(
         } else if (notSent > 0) {
             SeeAllRow(t("inbox.forYouMoreInInbox", "count" to notSent.toString()), onOpenInbox)
         }
+    }
+}
+
+/** Somebody they asked to be reminded about. The tick is for when it is dealt with some other way. */
+@Composable
+private fun ReminderRow(reminder: ForYouFollowUp, onOpen: () -> Unit, onDone: () -> Unit) {
+    val name = reminder.contact?.name?.ifBlank { null }
+        ?: reminder.contact?.phone_e164?.let(::formatPhone)
+        ?: t("inbox.forYouUnknownCaller")
+    TickRow(name, onOpen, onDone, doneLabel = t("inbox.forYouFinishReminder", "name" to name)) {
+        // What they wrote down, which three days later is the only thing that says what to do.
+        val why = reminder.note?.ifBlank { null }?.let(::plainText)
+            ?: timedText { time -> t("inbox.forYouWhyNoReply", "when" to time(reminder.last_message_at)) }
+        RowDetail(why, sign = Icons.Outlined.NotificationsActive)
     }
 }
 
@@ -117,9 +126,9 @@ private fun TextAlertRow(alert: ForYouTextAlert, onOpen: () -> Unit) {
     PersonRow(
         name = alert.contact.name,
         phone = alert.contact.phone_e164,
-        detail = plain(t(if (failed) "inbox.rowNotDelivered" else "inbox.forYouOptOutHint")),
+        detail = plain(t(if (failed) "inbox.forYouTextFailed" else "inbox.forYouOptOutHint")),
         detailColor = ink,
-        sign = { RowSign(if (failed) Icons.Outlined.WarningAmber else Icons.Outlined.SpeakerNotesOff, ink) },
+        sign = { RowSign(if (failed) Icons.Outlined.SmsFailed else Icons.Outlined.SpeakerNotesOff, ink) },
         onOpen = onOpen,
     )
 }

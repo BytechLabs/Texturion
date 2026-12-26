@@ -9,7 +9,7 @@ struct MoneyOwedPanel: View {
     @Environment(\.appLocale) private var appLocale
     @State private var showsAll = false
 
-    private var rows: [PaymentRequest] { showsAll ? owed.data : Array(owed.data.prefix(menuRowsShown)) }
+    private var rows: [PaymentRequest] { showsAll ? owed.data : owed.data.firstMenuRows }
 
     private var alert: String? {
         let late = owed.data.filter { isLate($0) }.count
@@ -89,7 +89,7 @@ struct OutstandingQuotesPanel: View {
 
     private var rows: [Quote] {
         let waiting = quotes.sorted { ($0.sent_at ?? "\u{FFFF}") < ($1.sent_at ?? "\u{FFFF}") }
-        return showsAll ? waiting : Array(waiting.prefix(menuRowsShown))
+        return showsAll ? waiting : waiting.firstMenuRows
     }
 
     var body: some View {

@@ -1859,7 +1859,7 @@ private struct ContactCallRow: View {
     private var directionIcon: String { callDirectionSymbol(call) }
 
     private var metaColor: Color {
-        isActionableMiss(call) ? BrandColor.overdueAmber : BrandColor.muted500
+        isActionableMiss(call) ? BrandColor.destructive : BrandColor.muted500
     }
 
     private var showsVoicemail: Bool {
@@ -1875,7 +1875,7 @@ private struct ContactCallRow: View {
                     .frame(width: 20)
                 Text(callOutcomeLabel(call, locale: appLocale))
                     .font(.golos(13, weight: isActionableMiss(call) ? .semibold : .regular))
-                    .foregroundStyle(isActionableMiss(call) ? BrandColor.overdueAmber : BrandColor.ink)
+                    .foregroundStyle(isActionableMiss(call) ? BrandColor.destructive : BrandColor.ink)
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 Text(relativeTime(call.started_at))

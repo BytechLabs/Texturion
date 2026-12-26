@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { formatMoney } from "@loonext/shared";
 
-import { MENU_ROWS_SHOWN, MenuRow, MenuRowSign } from "@/components/for-you/menu-row";
+import { firstMenuRows, MenuRow, MenuRowSign } from "@/components/for-you/menu-row";
 import { ShowAll } from "@/components/for-you/row";
 import { Section } from "@/components/for-you/section";
 import { isLate, paidWays } from "@/components/thread/payment-lines";
@@ -28,7 +28,7 @@ export function MoneyOwedSection() {
   const now = useNow();
 
   const all = owed.data?.data ?? [];
-  const rows = showAll ? all : all.slice(0, MENU_ROWS_SHOWN);
+  const rows = showAll ? all : firstMenuRows(all);
   if (rows.length === 0) return null;
 
   const total = (owed.data?.totals ?? [])

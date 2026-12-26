@@ -48,6 +48,7 @@ import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.TimedText
 import com.loonext.android.ui.common.Timestamp
 import com.loonext.android.ui.common.formatPhone
+import com.loonext.android.ui.common.plainText
 import com.loonext.android.ui.common.spokenAs
 import java.time.ZonedDateTime
 
@@ -142,8 +143,27 @@ internal fun RowSign(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.
 internal fun TaskQueueRow(task: QueuedTask, onClick: () -> Unit, onDone: (() -> Unit)? = null) {
     val timing = queuedTaskTiming(task, ZonedDateTime.now(), LocalAppLocale.current)
     val place = queuedTaskPlace(task)
-    val largeText = LocalDensity.current.fontScale > 1.3f
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    TickRow(task.title, onClick, onDone) {
+        if (timing != null) {
+            RowDetail(
+                timing.text,
+                sign = Icons.Outlined.EventAvailable.takeIf { timing.booked },
+                late = timing.late,
+            )
+        }
+        if (place.isNotEmpty()) RowDetail(plainText(place))
+    }
+}
+
+/** What to do, and under it when and where. [onDone] ticks it off. */
+@Composable
+internal fun TickRow(
+    title: String,
+    onClick: () -> Unit,
+    onDone: (() -> Unit)?,
+    doneLabel: String = t("contactsTasks.markDone"),
+    details: @Composable () -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -154,41 +174,46 @@ internal fun TaskQueueRow(task: QueuedTask, onClick: () -> Unit, onDone: (() -> 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        if (onDone != null) DoneCircle(done = false, onToggle = { onDone() })
+        if (onDone != null) DoneCircle(done = false, onToggle = { onDone() }, label = doneLabel)
         Column(Modifier.weight(1f).padding(vertical = 11.dp)) {
             Text(
-                task.title,
+                title,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = if (largeText) 2 else 1,
+                maxLines = linesForText(),
                 overflow = TextOverflow.Ellipsis,
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val small = MaterialTheme.typography.bodySmall
-                if (timing != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (timing.booked) {
-                            Icon(Icons.Outlined.EventAvailable, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Small))
-                        }
-                        Text(
-                            timing.text.visible,
-                            style = small,
-                            fontWeight = if (timing.late) FontWeight.SemiBold else null,
-                            color = if (timing.late) warningInk() else quiet,
-                            modifier = Modifier.spokenAs(timing.text),
-                        )
-                    }
-                }
-                if (place.isNotEmpty()) {
-                    Text(place, style = small, color = quiet, maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) { details() }
         }
     }
 }
 
+@Composable
+internal fun RowDetail(text: TimedText, sign: ImageVector? = null, late: Boolean = false) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (sign != null) Icon(sign, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Small))
+        Text(
+            text.visible,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (late) FontWeight.SemiBold else null,
+            color = if (late) warningInk() else quiet,
+            maxLines = linesForText(),
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.spokenAs(text),
+        )
+    }
+}
+
+/** Large text gets a second line before it is cut. */
+@Composable
+private fun linesForText(): Int = if (LocalDensity.current.fontScale > 1.3f) 2 else 1
+
 /** How many rows with a menu show until somebody asks for the rest. */
-internal const val MENU_ROWS_SHOWN = 5
+private const val MENU_ROWS_SHOWN = 5
+
+/** The rows to show first. One or two are never left out alone: "Show all" takes a press and a line itself. */
+internal fun <T> List<T>.firstMenuRows(): List<T> = if (size < MENU_ROWS_SHOWN + 3) this else take(MENU_ROWS_SHOWN)
 
 /** Who, what for and how much. Pressing it says what can be done about it (D243). */
 @Composable

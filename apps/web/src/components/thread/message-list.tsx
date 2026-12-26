@@ -1,6 +1,6 @@
 "use client";
 
-import { foldTapbacks, mmsMediaKind } from "@loonext/shared";
+import { foldTapbacks, mmsMediaKind, resentTexts } from "@loonext/shared";
 import { LoadError } from "@/components/ui/load-error";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown } from "lucide-react";
@@ -210,6 +210,12 @@ export function MessageList({
     () => buildThreadItems(messages, visibleEvents, undefined, t),
     [messages, visibleEvents, t],
   );
+  // One that was sent again isn't drawn, so what points at it lands on the one that is.
+  const resent = useMemo(() => resentTexts(messages), [messages]);
+  const isAt = useCallback(
+    (item: ThreadItem, target: JumpTarget) => itemHasTarget(item, { ...target, id: resent.get(target.id) ?? target.id }),
+    [resent],
+  );
 
   // #718: a link that opens the thread at a message or a call owns the first position.
   const liveAnchor = (anchorId !== null && !anchorMissing) || callSessionId !== null;
@@ -283,10 +289,10 @@ export function MessageList({
   const settle = useRef<{ target: JumpTarget; until: number } | null>(null);
   const markFound = useCallback((target: JumpTarget) => {
     if (foundTimer.current) clearTimeout(foundTimer.current);
-    setFoundMessageId(target.id);
+    setFoundMessageId(resent.get(target.id) ?? target.id);
     settle.current = { target, until: Date.now() + 900 };
     foundTimer.current = setTimeout(() => setFoundMessageId(null), 1600);
-  }, []);
+  }, [resent]);
   useEffect(
     () => () => {
       if (foundTimer.current) clearTimeout(foundTimer.current);
@@ -295,7 +301,7 @@ export function MessageList({
   );
   const scrollToTarget = useCallback(
     (target: JumpTarget) => {
-      const index = items.findIndex((item) => itemHasTarget(item, target));
+      const index = items.findIndex((item) => isAt(item, target));
       if (index !== -1) {
         virtualizer.scrollToIndex(index, { align: "center" });
         markFound(target);
@@ -307,7 +313,7 @@ export function MessageList({
         void messagesQuery.fetchNextPage();
       }
     },
-    [items, virtualizer, messagesQuery, markFound],
+    [items, isAt, virtualizer, messagesQuery, markFound],
   );
   // #3: jump to a pinned message from the banner.
   const scrollToMessage = useCallback(
@@ -320,12 +326,12 @@ export function MessageList({
     if (!findHit || findHit === lastFindHit.current || !messagesQuery.data) return;
     lastFindHit.current = findHit;
     const target = { kind: "message", id: findHit.id } as const;
-    if (items.some((item) => itemHasTarget(item, target))) {
+    if (items.some((item) => isAt(item, target))) {
       scrollToMessage(findHit.id);
     } else {
       updateSearch((params) => params.set(THREAD_MESSAGE_PARAM, findHit.id));
     }
-  }, [items, findHit, messagesQuery.data, scrollToMessage]);
+  }, [items, isAt, findHit, messagesQuery.data, scrollToMessage]);
 
   // #718: opened at a message (or a call) by a link. The window the API sent
   // is already the first page, so this is the same jump as a pin's, just
@@ -355,7 +361,7 @@ export function MessageList({
   useEffect(() => {
     const target = pendingJump.current;
     if (target === null || !messagesQuery.data) return;
-    const index = items.findIndex((item) => itemHasTarget(item, target));
+    const index = items.findIndex((item) => isAt(item, target));
     if (index !== -1) {
       pendingJump.current = null;
       virtualizer.scrollToIndex(index, { align: "center" });
@@ -376,7 +382,7 @@ export function MessageList({
     } else {
       pendingJump.current = null; // fully loaded, still absent — stop.
     }
-  }, [items, virtualizer, messagesQuery, eventsQuery, markFound]);
+  }, [items, isAt, virtualizer, messagesQuery, eventsQuery, markFound]);
 
   // Anchored prepend: remember total size + scrollTop before older pages
   // land, restore the visual position after (G5 "anchored scroll on
@@ -458,7 +464,7 @@ export function MessageList({
     prevTotalSize.current = totalSize;
     const settling = settle.current;
     if (settling && Date.now() < settling.until) {
-      const index = items.findIndex((item) => itemHasTarget(item, settling.target));
+      const index = items.findIndex((item) => isAt(item, settling.target));
       if (index !== -1) virtualizer.scrollToIndex(index, { align: "center" });
       return;
     }

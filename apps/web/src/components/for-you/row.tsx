@@ -5,11 +5,17 @@ import { ArrowRight, ChevronDown } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 
+import { useLeaveTransition } from "@/components/ui/motion";
 import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/utils";
 
 const ROW =
   "flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+
+/** Red for what failed or was missed, amber for what somebody should look at. */
+type Tone = "failed" | "check";
+
+const TONE_TEXT = { failed: "text-app-clay", check: "text-warning" } as const satisfies Record<Tone, string>;
 
 /** Who or what, and one line about it. Pressing it opens the thing itself. */
 export function Row({
@@ -17,7 +23,7 @@ export function Row({
   title,
   chip,
   detail,
-  warn = false,
+  tone,
   figure,
   className,
   ...opens
@@ -27,7 +33,7 @@ export function Row({
   chip?: string;
   detail?: React.ReactNode;
   /** The detail is something wrong. */
-  warn?: boolean;
+  tone?: Tone;
   figure?: React.ReactNode;
   className?: string;
 } & ({ href: string } | { onOpen: () => void })) {
@@ -45,7 +51,7 @@ export function Row({
           {figure && <span className="ml-auto shrink-0 text-[11.5px] text-app-muted-2">{figure}</span>}
         </span>
         {detail && (
-          <span className={cn("mt-0.5 block truncate text-[12.5px]", warn ? "font-medium text-app-clay" : "text-app-muted")}>
+          <span className={cn("mt-0.5 block truncate text-[12.5px]", tone ? cn("font-medium", TONE_TEXT[tone]) : "text-app-muted")}>
             {detail}
           </span>
         )}
@@ -54,6 +60,35 @@ export function Row({
   );
   if ("href" in opens) return <Link href={opens.href} className={cn(ROW, className)}>{content}</Link>;
   return <button type="button" onClick={() => opens.onOpen()} className={cn(ROW, className)}>{content}</button>;
+}
+
+/** A row ticked off where it stands. The box is its own button, beside the one that opens the thing. */
+export function TickRow({
+  label,
+  busy,
+  onTick,
+  children,
+}: {
+  label: string;
+  busy: boolean;
+  onTick: () => void;
+  children: React.ReactNode;
+}) {
+  const { leaving, leave } = useLeaveTransition();
+  return (
+    <div className={cn("flex items-center", leaving && "app-motion-row-leave")}>
+      <button
+        type="button"
+        onClick={() => leave(onTick)}
+        disabled={busy}
+        aria-label={label}
+        className="group ml-4 grid size-9 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+      >
+        <span className="size-5 rounded-[6px] border-[1.6px] border-app-muted-2 transition-colors group-hover:border-app-olive" />
+      </button>
+      {children}
+    </div>
+  );
 }
 
 /** A flat single-tone avatar. */
@@ -69,13 +104,14 @@ export function Avatar({ name }: { name: string }) {
 }
 
 /** Stands where the face would, for a row that is about something else. */
-export function Sign({ icon: Icon, warn = false }: { icon: LucideIcon; warn?: boolean }) {
+export function Sign({ icon: Icon, tone }: { icon: LucideIcon; tone: Tone }) {
   return (
     <span
       aria-hidden
       className={cn(
         "grid size-9 shrink-0 place-items-center rounded-full",
-        warn ? "bg-warning/10 text-app-clay dark:bg-warning/15" : "bg-app-inset text-app-muted",
+        TONE_TEXT[tone],
+        tone === "failed" ? "bg-app-clay/10 dark:bg-app-clay/15" : "bg-warning/10 dark:bg-warning/15",
       )}
     >
       <Icon className="size-4" strokeWidth={1.75} />

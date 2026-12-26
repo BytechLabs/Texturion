@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { billingCurrencyOf, formatMoney } from "@loonext/shared";
 
-import { MENU_ROWS_SHOWN, MenuRow, MenuRowSign } from "@/components/for-you/menu-row";
+import { firstMenuRows, MenuRow, MenuRowSign } from "@/components/for-you/menu-row";
 import { ShowAll } from "@/components/for-you/row";
 import { Section } from "@/components/for-you/section";
 import { useLocale, useT } from "@/i18n/provider";
@@ -26,7 +26,7 @@ export function OutstandingQuotesSection() {
 
   const waiting = (quotes.data?.data ?? [])
     .toSorted((a, b) => (a.sent_at ?? "\uFFFF").localeCompare(b.sent_at ?? "\uFFFF"));
-  const rows = showAll ? waiting : waiting.slice(0, MENU_ROWS_SHOWN);
+  const rows = showAll ? waiting : firstMenuRows(waiting);
   if (rows.length === 0) return null;
 
   return (

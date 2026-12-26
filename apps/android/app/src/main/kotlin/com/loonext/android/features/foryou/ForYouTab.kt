@@ -40,6 +40,7 @@ import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.ReferralMoment
+import com.loonext.android.core.model.ForYouFollowUp
 import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.showUndo
@@ -378,25 +379,42 @@ fun ForYouTab(
         }
     }
 
-    fun setDone(task: ForYouTask, done: Boolean) {
+    /** Ticks a row off, so it goes on the tap, or puts it back. [undo] is null when putting it back. */
+    fun tick(without: (ForYou) -> ForYou, said: String, undo: (() -> Unit)?, save: suspend () -> Unit) {
         val before = graph.storeCache.flowOf<ForYou>(queueKey).value
-        if (done) {
+        if (undo != null) {
             haptics.confirm()
-            before?.let { graph.storeCache.put(queueKey, it.withoutMyTask(task.task_id)) }
+            before?.let { graph.storeCache.put(queueKey, without(it)) }
         }
         coroutines.launch {
             // Saved even when they leave this screen straight away.
-            val failure = withContext(NonCancellable) {
-                runCatching { graph.outbox.setTaskDone(companyId, task.task_id, task.message_id, done) }.exceptionOrNull()
-            }
+            val failure = withContext(NonCancellable) { runCatching { save() }.exceptionOrNull() }
             if (failure != null) before?.let { graph.storeCache.put(queueKey, it) }
             refreshKey++
             snackbar.currentSnackbarData?.dismiss()
             if (failure != null) {
                 snackbar.showSnackbar(failure.userMessage(locale))
-            } else if (done) {
-                val said = AppStrings.translate(locale, "contactsTasks.markedDone")
-                snackbar.showUndo(said, AppStrings.translate(locale, "thread.undo")) { setDone(task, false) }
+            } else if (undo != null) {
+                snackbar.showUndo(AppStrings.translate(locale, said), AppStrings.translate(locale, "thread.undo"), undo)
+            }
+        }
+    }
+
+    fun setDone(task: ForYouTask, done: Boolean) {
+        val undo = if (done) ({ setDone(task, false) }) else null
+        tick({ it.withoutMyTask(task.task_id) }, "contactsTasks.markedDone", undo) {
+            graph.outbox.setTaskDone(companyId, task.task_id, task.message_id, done)
+        }
+    }
+
+    fun finishReminder(reminder: ForYouFollowUp, done: Boolean) {
+        val undo = if (done) ({ finishReminder(reminder, false) }) else null
+        tick({ it.withoutReminder(reminder.conversation_id) }, "inbox.forYouReminderDone", undo) {
+            val conversations = MessagingRepository(graph.api)
+            if (done) {
+                conversations.unsnooze(companyId, reminder.conversation_id)
+            } else {
+                conversations.snooze(companyId, reminder.conversation_id, reminder.due_at, reminder.note, kind = "follow_up")
             }
         }
     }
@@ -438,6 +456,7 @@ fun ForYouTab(
         openUnanswered = onOpenUnanswered,
         openLeadSources = onOpenLeadSources,
         completeTask = { setDone(it, true) },
+        finishReminder = { finishReminder(it, true) },
         remindAboutQuote = ::remindAbout,
         answerSpamReview = { conversationId, notSpam ->
             coroutines.launch {

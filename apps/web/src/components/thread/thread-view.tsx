@@ -466,6 +466,7 @@ function ThreadLoaded({
       money={money}
       canAddTasks={canWrite}
       hasFiles={hasFiles}
+      leads={wide}
       onJump={jumpTo}
       onOpenGallery={() => setGalleryOpen(true)}
       onOpenHistory={() => openFromWork("history")}
@@ -492,6 +493,7 @@ function ThreadLoaded({
             showPanel(fromWork.current && view !== "work" ? "work" : null, "replace");
             fromWork.current = false;
           } : undefined}
+          nameOpened={view === nameOpens}
           onOpenPanel={() => showPanel(view === nameOpens ? null : nameOpens, wide || covers ? "replace" : "push")}
           onAddName={() => showPanel("details")}
           onCatchUp={catchUp.offered ? catchUp.ask : undefined}

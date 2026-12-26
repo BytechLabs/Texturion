@@ -52,6 +52,7 @@ export function ThreadHeader({
   contact,
   backHref = inboxHref(),
   onBack,
+  nameOpened,
   onOpenPanel,
   onAddName,
   onCatchUp,
@@ -63,6 +64,8 @@ export function ThreadHeader({
   /** Takes the place of the way back to the inbox, while a panel covers the conversation. */
   onBack?: () => void;
   /** The name was pressed: everything about them. */
+  /** What the name opens is open, so there is nowhere on for it to point. */
+  nameOpened?: boolean;
   onOpenPanel: () => void;
   /** To their details, where the name is typed. */
   onAddName: () => void;
@@ -163,7 +166,7 @@ export function ThreadHeader({
           >
             <span className="min-w-0 truncate">{name}</span>
             {/* Where the work isn't always beside it, the name is a way to it. */}
-            <ChevronRight className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
+            {!nameOpened && <ChevronRight className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />}
           </button>
         </h1>
         <div className="flex min-w-0 items-center gap-1 px-1 text-[13px] text-app-muted empty:hidden">

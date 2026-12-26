@@ -1,19 +1,15 @@
 package com.loonext.android.features.thread
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
@@ -74,8 +70,8 @@ internal fun whoLines(detail: ConversationDetail, contact: Contact?): List<Strin
 /**
  * Everything about a customer that isn't a text (D245): the money and the
  * tasks, under who they are, then the ways to the rest, their notes first. The
- * name and the line under it both open it. What that line leads with carries the same
- * colour here.
+ * name and the line under it both open it. The line has already said what needs
+ * somebody now, so this is a plain list, with what is late in amber.
  *
  * Mirrors apps/web/src/components/thread/work-panel.tsx.
  */
@@ -98,17 +94,13 @@ internal fun WorkPanel(
     onOpenDetails: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // What can wait is an ordinary row here.
-    val lead = work.lead?.takeUnless { it.quiet }
-    fun toneOf(id: String) = lead?.takeIf { it.id == id }?.tone
-
     Column(modifier.fillMaxWidth()) {
         MoreRow(who.firstOrNull() ?: t("thread.customerDetails"), who.drop(1), t("thread.customerDetails"), onOpen = onOpenDetails)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         if (money.lines.isNotEmpty() || money.actions.isNotEmpty() || money.failed) {
             WorkSection(t("thread.workMoney"), t("thread.addMoneyAria"), money.actions) {
                 if (money.failed) LoadError(onRetry = money.retry, modifier = Modifier.padding(horizontal = 16.dp), variant = LoadErrorVariant.Inline)
-                MoneyLines(money.lines, lead)
+                MoneyLines(money.lines)
                 money.panel()
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -122,9 +114,6 @@ internal fun WorkPanel(
             (if (showsDone) open + done else open).forEach { row ->
                 TaskLine(
                     row = row,
-                    tone = toneOf(row.task.id),
-                    // Ticking it is already here, so only a different step is worth a button.
-                    step = lead?.takeIf { it.id == row.task.id && !it.finishes }?.step,
                     onDone = if (canWrite && row.task.doneToggleAllowed()) ({ onTaskDone(row.task) }) else null,
                     onOpen = onOpenTask?.let { openTask -> { openTask(row.task.id) } },
                 )
@@ -143,7 +132,7 @@ internal fun WorkPanel(
             FoldRow(t("thread.workNotes"), work.notes.size, showsNotes) { showsNotes = !showsNotes }
             if (showsNotes) {
                 work.notes.forEach { note ->
-                    NoteLine(note, names[note.sent_by_user_id] ?: t("thread.teammate"), toneOf(note.id)) { onOpenNote(note.id) }
+                    NoteLine(note, names[note.sent_by_user_id] ?: t("thread.teammate")) { onOpenNote(note.id) }
                 }
             }
         }
@@ -188,23 +177,17 @@ private fun AddTo(label: String, actions: List<LineAction>) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskLine(
     row: TaskRow,
-    tone: LeadTone?,
-    step: NextStep?,
     onDone: (() -> Unit)?,
     onOpen: (() -> Unit)?,
 ) {
     val task = row.task
-    val colors = tone?.colors()
-    val ink = colors?.ink ?: MaterialTheme.colorScheme.onSurface
     val ticks = t(if (task.done) "contactsTasks.markNotDone" else "contactsTasks.markDone")
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (colors == null) Modifier else Modifier.background(colors.fill))
             .clickable(enabled = onOpen != null, onClickLabel = t("thread.openTaskAria", "title" to task.title), role = Role.Button) { onOpen?.invoke() }
             .padding(start = 4.dp, end = 16.dp),
     ) {
@@ -212,39 +195,27 @@ private fun TaskLine(
             checked = task.done,
             onCheckedChange = onDone?.let { press -> { press() } },
             enabled = onDone != null,
-            colors = CheckboxDefaults.colors(uncheckedColor = colors?.ink ?: MaterialTheme.colorScheme.outline),
+            colors = CheckboxDefaults.colors(uncheckedColor = MaterialTheme.colorScheme.outline),
             modifier = Modifier.semantics { contentDescription = ticks },
         )
-        FlowRow(
-            Modifier.weight(1f).padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f).widthIn(min = 150.dp).heightIn(min = 32.dp), verticalArrangement = Arrangement.Center) {
-                Text(
-                    task.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (task.done) FontWeight.Normal else FontWeight.Medium,
-                    textDecoration = if (task.done) TextDecoration.LineThrough else null,
-                    color = ink,
+        Column(Modifier.weight(1f).padding(vertical = 8.dp).heightIn(min = 32.dp), verticalArrangement = Arrangement.Center) {
+            Text(
+                task.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (task.done) FontWeight.Normal else FontWeight.Medium,
+                textDecoration = if (task.done) TextDecoration.LineThrough else null,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (task.done) Modifier.alpha(FINISHED_ALPHA) else Modifier,
+            )
+            if (row.line.isNotEmpty() && !task.done) {
+                LineUnder(
+                    row.line,
+                    visit = row.time?.booked == true,
+                    color = if (row.late) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = if (task.done) Modifier.alpha(FINISHED_ALPHA) else Modifier,
                 )
-                if (row.line.isNotEmpty() && !task.done) {
-                    LineUnder(
-                        row.line,
-                        visit = row.time?.booked == true,
-                        color = when {
-                            colors != null -> ink.copy(alpha = UNDER_ALPHA)
-                            row.late -> warningInk()
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 2,
-                    )
-                }
             }
-            step?.let { NextStepButton(it, tone) }
         }
     }
 }
@@ -253,25 +224,23 @@ private const val FINISHED_ALPHA = 0.65f
 
 /** Pressing it goes to the note, where it was written. */
 @Composable
-private fun NoteLine(note: Message, author: String, tone: LeadTone?, onOpen: () -> Unit) {
-    val colors = tone?.colors()
+private fun NoteLine(note: Message, author: String, onOpen: () -> Unit) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val done = note.done_at != null
     Column(
         Modifier
             .fillMaxWidth()
-            .then(if (colors == null) Modifier else Modifier.background(colors.fill))
             .clickable(role = Role.Button, onClick = onOpen)
             .heightIn(min = 48.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        val ink = colors?.ink ?: MaterialTheme.colorScheme.onSurface
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (note.pinned_at != null) {
                 Icon(
                     Icons.Outlined.PushPin,
                     contentDescription = t("thread.pinnedOnTop"),
-                    tint = ink.copy(alpha = UNDER_ALPHA),
+                    tint = quiet,
                     modifier = Modifier.padding(top = 2.dp).size(IconSize.Small),
                 )
             }
@@ -279,19 +248,17 @@ private fun NoteLine(note: Message, author: String, tone: LeadTone?, onOpen: () 
                 snippetOf(note),
                 style = MaterialTheme.typography.bodyMedium,
                 textDecoration = if (done) TextDecoration.LineThrough else null,
-                color = ink,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = if (done) Modifier.alpha(FINISHED_ALPHA) else Modifier,
             )
         }
-        val under = if (colors == null) MaterialTheme.colorScheme.onSurfaceVariant else ink.copy(alpha = UNDER_ALPHA)
         Row {
-            Text("$author, ", style = MaterialTheme.typography.bodySmall, color = under)
+            Text("$author, ", style = MaterialTheme.typography.bodySmall, color = quiet)
             Text(
                 relativeTime(note.created_at),
                 style = MaterialTheme.typography.bodySmall,
-                color = under,
+                color = quiet,
                 modifier = Modifier.spokenTimeOf(note.created_at),
             )
         }

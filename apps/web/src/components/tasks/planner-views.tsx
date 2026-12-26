@@ -11,7 +11,7 @@ import { formatScheduleDay, formatShortWeekday, formatWallDay, formatWallDays, f
 import { cn } from "@/lib/utils";
 
 import { mondayOf, shiftDay, WEEK_DAYS } from "./day-keys";
-import { awayOn, bookedOn, needsLook, tasksToBook, warningText } from "./planner-data";
+import { areAllOff, awayOn, bookedOn, needsLook, tasksToBook, warningText } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek, TimeOff } from "./planner-data";
 
 const TASK_MIME = "application/x-loonext-task";
@@ -367,7 +367,8 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff
           );
         })}
         {idle.length > 0 && (
-          <li className="px-4 py-3 text-sm text-app-muted">
+          <li className="flex gap-3 px-4 py-3 text-sm text-app-muted">
+            <span aria-hidden className="grid h-5 w-8 shrink-0 place-items-center"><CalendarOff className="size-4" strokeWidth={1.75} /></span>
             {t("tasks.planNotWorking", { names: new Intl.ListFormat(t.locale, { style: "short", type: "unit" }).format(idle.map(nameOf)) })}
           </li>
         )}
@@ -384,7 +385,7 @@ function WeekStrip({ week, date, onDate }: { week: PlannerWeek; date: string; on
       {week.days.slice(0, WEEK_DAYS).map((day) => {
         const isChosen = day === date;
         const isBooked = week.bookings.some((booking) => booking.date === day);
-        const isEverybodyOff = week.people.every((person) => person.days[day]?.off);
+        const isEverybodyOff = areAllOff(week.people, day);
         return (
           <button key={day} type="button" aria-pressed={isChosen} aria-current={day === week.today ? "date" : undefined} onClick={() => onDate(day)}
             className={cn(
