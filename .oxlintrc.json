@@ -241,6 +241,7 @@
         "**/*.config.{ts,mts,js,mjs,cjs}",
         "**/eslint.config.mjs",
         "apps/api/src/index.ts",
+        "apps/web/worker.mjs",
         "apps/api/load/do-entry.ts",
         "apps/api/scripts/capacity-fake-telnyx-worker.ts",
         "tools/edge/src/index.ts",

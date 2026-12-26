@@ -3,6 +3,7 @@ package com.loonext.android.push
 import com.loonext.android.BuildConfig
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.core.net.asRecordId
 import java.net.URI
 import java.net.URLDecoder
 
@@ -110,9 +111,12 @@ data class PushContent(
     /** A `call_end` revocation — cancel `call:<session>` and render NOTHING. */
     val isCallEnd: Boolean get() = kind == PushKind.CALL_END
 
-    /** `call` query param from the wake link (`/calls?call=<call_session_id>`). */
+    /**
+     * `call` query param from the wake link (`/calls?call=<call_session_id>`). Taken as
+     * the server wrote it, whatever its shape, because a call it cannot name does not ring.
+     */
     val callSessionId: String? get() = url?.let { queryParam(it, "call") }
-    val transferId: String? get() = if (isCall) url?.let { queryParam(it, "transfer") } else null
+    val transferId: String? get() = if (isCall) url?.let { queryParam(it, "transfer") }.asRecordId() else null
 }
 
 fun outboxNoticeTag(conversationId: String): String = "outbox:$conversationId"

@@ -2,6 +2,7 @@ package com.loonext.android.features.payments
 
 import com.loonext.android.core.model.HostedUrl
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.net.pathSegment
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.currencyForCountry
@@ -192,14 +193,14 @@ class PaymentsRepository(private val api: ApiClient) {
 
     /** Start or resume setting up. Owner-only server-side. */
     suspend fun startOnboarding(companyId: String): PayoutOnboarding =
-        api.post("/v1/payments/account/onboarding?return_to=android", companyId = companyId)
+        api.post("/v1/payments/account/onboarding", companyId = companyId, query = mapOf("return_to" to "android"))
 
     /** A login link to their own Stripe. THE REFUND AND DISPUTE PATH. */
     suspend fun dashboardLink(companyId: String): HostedUrl =
         api.get("/v1/payments/account/dashboard", companyId = companyId)
 
     suspend fun requests(companyId: String, conversationId: String): PaymentRequestPage =
-        api.get("/v1/conversations/$conversationId/payment-requests", companyId = companyId)
+        api.get("/v1/conversations/${pathSegment(conversationId)}/payment-requests", companyId = companyId)
 
     /**
      * Ask, and send.
@@ -218,7 +219,7 @@ class PaymentsRepository(private val api: ApiClient) {
         description: String,
         idempotencyKey: String,
     ): PaymentRequest = api.post(
-        "/v1/conversations/$conversationId/payment-requests",
+        "/v1/conversations/${pathSegment(conversationId)}/payment-requests",
         body = CreatePaymentRequestBody(amountCents, description),
         companyId = companyId,
         idempotencyKey = idempotencyKey,
@@ -230,5 +231,5 @@ class PaymentsRepository(private val api: ApiClient) {
      * double tap is never a failure the crew has to interpret.
      */
     suspend fun cancelRequest(companyId: String, id: String): PaymentRequest =
-        api.post("/v1/payment-requests/$id/cancel", companyId = companyId)
+        api.post("/v1/payment-requests/${pathSegment(id)}/cancel", companyId = companyId)
 }

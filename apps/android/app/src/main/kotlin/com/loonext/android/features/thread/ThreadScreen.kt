@@ -168,6 +168,7 @@ import com.loonext.android.core.realtime.RealtimeState
 import com.loonext.android.core.realtime.TYPING_THROTTLE_MS
 import com.loonext.android.core.realtime.TYPING_TTL_MS
 import com.loonext.android.core.realtime.presenceEntries
+import com.loonext.android.core.realtime.teammateEntries
 import com.loonext.android.core.realtime.presenceLabel
 import com.loonext.android.core.realtime.viewersOf
 import com.loonext.android.core.snooze.SnoozeLead
@@ -1225,10 +1226,16 @@ private fun ThreadLoaded(
         // stale-presence failure the `healthy` gate exists to prevent.
         val realtimeState by graph.realtime.state.collectAsState()
 
+        val teammates = remember(controller.members, teammateName) {
+            memberNames(controller.members.filter { it.deactivated_at == null }, teammateName)
+        }
         val viewers = viewersOf(
-            entries = presenceEntries(
-                presenceByTopic["realtime:company:$companyId:number:$numberId:presence"]
-                    ?: emptyMap(),
+            entries = teammateEntries(
+                presenceEntries(
+                    presenceByTopic["realtime:company:$companyId:number:$numberId:presence"]
+                        ?: emptyMap(),
+                ),
+                teammates,
             ),
             conversationId = controller.conversationId,
             selfUserId = me.user_id,

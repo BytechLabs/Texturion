@@ -24,6 +24,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import com.loonext.android.core.model.JobPhotoLink
+import com.loonext.android.core.net.pathSegment
 import java.time.ZoneId
 
 /**
@@ -90,7 +91,7 @@ class TaskMutations(private val api: ApiClient) {
         api.get("/v1/tags", companyId = companyId)
 
     suspend fun detail(companyId: String, taskId: String): TaskDetail =
-        api.get("/v1/tasks/$taskId", companyId = companyId)
+        api.get("/v1/tasks/${pathSegment(taskId)}", companyId = companyId)
 
     suspend fun members(companyId: String): Page<Member> =
         api.get("/v1/members", companyId = companyId)
@@ -102,11 +103,11 @@ class TaskMutations(private val api: ApiClient) {
      * again, so whatever the caller does with the URL it does immediately.
      */
     suspend fun shareJobPhotos(companyId: String, taskId: String): JobPhotoLink =
-        api.post("/v1/tasks/$taskId/photos/share", companyId = companyId)
+        api.post("/v1/tasks/${pathSegment(taskId)}/photos/share", companyId = companyId)
 
     /** #294 — the customer should not be able to open it any more. */
     suspend fun revokeJobPhotos(companyId: String, taskId: String) {
-        api.raw("DELETE", "/v1/tasks/$taskId/photos/share", companyId = companyId)
+        api.raw("DELETE", "/v1/tasks/${pathSegment(taskId)}/photos/share", companyId = companyId)
     }
 
     /**
@@ -118,7 +119,7 @@ class TaskMutations(private val api: ApiClient) {
         taskId: String,
         body: JsonObject,
         scope: TaskScope? = null,
-    ): Task = api.patch("/v1/tasks/$taskId", withScope(body, scope), companyId = companyId)
+    ): Task = api.patch("/v1/tasks/${pathSegment(taskId)}", withScope(body, scope), companyId = companyId)
 
     suspend fun rename(
         companyId: String,
@@ -200,7 +201,7 @@ class TaskMutations(private val api: ApiClient) {
         name: String? = null,
         scope: TaskScope? = null,
     ): TaskTagAdded = api.post(
-        "/v1/tasks/$taskId/tags",
+        "/v1/tasks/${pathSegment(taskId)}/tags",
         withScope(
             buildJsonObject {
                 if (tagId != null) put("tag_id", tagId) else put("name", name.orEmpty())
@@ -218,7 +219,7 @@ class TaskMutations(private val api: ApiClient) {
     ) {
         api.raw(
             "DELETE",
-            "/v1/tasks/$taskId/tags/$tagId",
+            "/v1/tasks/${pathSegment(taskId)}/tags/${pathSegment(tagId)}",
             query = mapOf("scope" to scope?.wire),
             companyId = companyId,
         )
@@ -233,17 +234,17 @@ class TaskMutations(private val api: ApiClient) {
      * this returns the thread strip is already right.
      */
     suspend fun setConfirmation(companyId: String, taskId: String, confirmed: Boolean): JsonObject =
-        api.put("/v1/tasks/$taskId/confirmation", buildJsonObject { put("confirmed", confirmed) }, companyId)
+        api.put("/v1/tasks/${pathSegment(taskId)}/confirmation", buildJsonObject { put("confirmed", confirmed) }, companyId)
 
     suspend fun setCustomer(companyId: String, taskId: String, contactId: String?, conversationId: String?): Task =
-        api.patch("/v1/tasks/$taskId", buildJsonObject {
+        api.patch("/v1/tasks/${pathSegment(taskId)}", buildJsonObject {
             if (contactId == null) put("contact_id", JsonNull) else put("contact_id", contactId)
             if (conversationId == null) put("conversation_id", JsonNull) else put("conversation_id", conversationId)
         }, companyId)
 
     suspend fun setReminders(companyId: String, taskId: String, off: Boolean): Task =
         api.put(
-            "/v1/tasks/$taskId/reminders",
+            "/v1/tasks/${pathSegment(taskId)}/reminders",
             body = buildJsonObject { put("off", off) },
             companyId = companyId,
         )
@@ -276,7 +277,7 @@ class TaskMutations(private val api: ApiClient) {
      */
     suspend fun setDone(companyId: String, messageId: String, done: Boolean): Message =
         api.patch(
-            "/v1/messages/$messageId",
+            "/v1/messages/${pathSegment(messageId)}",
             buildJsonObject { put("done", done) },
             companyId = companyId,
         )
@@ -296,7 +297,7 @@ class TaskMutations(private val api: ApiClient) {
     suspend fun setCallTaskDone(companyId: String, taskId: String, done: Boolean) {
         // The answer is the raw task row; nothing here reads it, so it is not decoded as one.
         api.patch<JsonObject, JsonObject>(
-            "/v1/tasks/$taskId",
+            "/v1/tasks/${pathSegment(taskId)}",
             buildJsonObject { put("done", done) },
             companyId = companyId,
         )
@@ -308,7 +309,7 @@ class TaskMutations(private val api: ApiClient) {
      * not bring it back.
      */
     suspend fun follow(companyId: String, taskId: String, follow: Boolean) {
-        val path = "/v1/tasks/$taskId/subscription"
+        val path = "/v1/tasks/${pathSegment(taskId)}/subscription"
         if (follow) {
             api.raw("POST", path, body = "{}", companyId = companyId)
         } else {
@@ -321,7 +322,7 @@ class TaskMutations(private val api: ApiClient) {
      * repeating job, "this" skips one and "future" ends the repeat.
      */
     suspend fun delete(companyId: String, taskId: String, scope: TaskScope? = null): BookingCorrection? {
-        val path = "/v1/tasks/$taskId"
+        val path = "/v1/tasks/${pathSegment(taskId)}"
         val response = api.raw(
             "DELETE",
             path,
@@ -340,7 +341,7 @@ class TaskMutations(private val api: ApiClient) {
         body: String,
         taskId: String,
     ): Message = api.post(
-        "/v1/conversations/$conversationId/notes",
+        "/v1/conversations/${pathSegment(conversationId)}/notes",
         buildJsonObject {
             put("body", body)
             put("task_id", taskId)
@@ -354,14 +355,14 @@ class TaskMutations(private val api: ApiClient) {
         taskId: String,
         cursor: String? = null,
     ): Page<TaskFeedItem> = api.get(
-        "/v1/tasks/$taskId/activity",
+        "/v1/tasks/${pathSegment(taskId)}/activity",
         query = if (cursor == null) emptyMap() else mapOf("cursor" to cursor),
         companyId = companyId,
     )
 
     suspend fun addComment(companyId: String, taskId: String, body: String): TaskFeedItem =
         api.post(
-            "/v1/tasks/$taskId/comments",
+            "/v1/tasks/${pathSegment(taskId)}/comments",
             buildJsonObject { put("body", body) },
             companyId = companyId,
         )
@@ -372,13 +373,13 @@ class TaskMutations(private val api: ApiClient) {
         commentId: String,
         body: String,
     ): TaskFeedItem = api.patch(
-        "/v1/tasks/$taskId/comments/$commentId",
+        "/v1/tasks/${pathSegment(taskId)}/comments/${pathSegment(commentId)}",
         buildJsonObject { put("body", body) },
         companyId = companyId,
     )
 
     suspend fun deleteComment(companyId: String, taskId: String, commentId: String) {
-        api.delete("/v1/tasks/$taskId/comments/$commentId", companyId = companyId)
+        api.delete("/v1/tasks/${pathSegment(taskId)}/comments/${pathSegment(commentId)}", companyId = companyId)
     }
 
     /**
@@ -400,18 +401,18 @@ class TaskMutations(private val api: ApiClient) {
         variant: String = "preview",
     ): AttachmentUrl =
         api.get(
-            "/v1/attachments/$attachmentId/url",
+            "/v1/attachments/${pathSegment(attachmentId)}/url",
             query = if (variant == "original") mapOf("variant" to "original") else emptyMap(),
             companyId = companyId,
         )
 
     suspend fun deleteAttachment(companyId: String, attachmentId: String) {
-        api.delete("/v1/attachments/$attachmentId", companyId = companyId)
+        api.delete("/v1/attachments/${pathSegment(attachmentId)}", companyId = companyId)
     }
 
     suspend fun sourceTasks(companyId: String, conversationId: String, messageId: String? = null, callId: String? = null): List<LinkedSourceTask> =
         api.get<Page<LinkedSourceTask>>(
-            "/v1/conversations/$conversationId/tasks/source",
+            "/v1/conversations/${pathSegment(conversationId)}/tasks/source",
             query = if (messageId != null) mapOf("message_id" to messageId) else mapOf("call_id" to requireNotNull(callId)),
             companyId = companyId,
         ).data

@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 
@@ -37,5 +38,14 @@ export async function getSupabaseServer(): Promise<SupabaseClient> {
         },
       },
     },
+  );
+}
+
+/** Keeps its session to itself: nothing it signs in to reaches the browser. */
+export function getSupabaseWithoutCookies(): SupabaseClient {
+  return createClient(
+    publicEnv.NEXT_PUBLIC_SUPABASE_URL,
+    publicEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    { auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false } },
   );
 }

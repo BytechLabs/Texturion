@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Message } from "@/lib/api/types";
-import { loadDraft, loadFailedSend } from "@/lib/messaging/composer-drafts";
+import { loadDraft, loadFailedSend, openComposerDraftsFor } from "@/lib/messaging/composer-drafts";
 import { Composer } from "./composer";
 import { DeliveryState } from "./message-bubble";
 
@@ -61,6 +61,7 @@ async function openNoteEditor() {
 }
 
 beforeEach(() => {
+  openComposerDraftsFor("user-1");
   apiFetch.mockResolvedValue({ data: [], next_cursor: null });
 });
 

@@ -22,6 +22,7 @@ import com.loonext.android.core.model.OptOut
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.contacts.ContactImport
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.time.parseServerTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
@@ -66,13 +67,13 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
     private val multipart = MultipartClient(api, baseUrl)
 
     suspend fun detail(companyId: String, contactId: String): Contact =
-        api.get("/v1/contacts/$contactId", companyId = companyId)
+        api.get("/v1/contacts/${pathSegment(contactId)}", companyId = companyId)
 
     suspend fun erasure(companyId: String, contactId: String): CustomerErasure =
-        api.get("/v1/contacts/$contactId/erase", companyId = companyId)
+        api.get("/v1/contacts/${pathSegment(contactId)}/erase", companyId = companyId)
 
     suspend fun erase(companyId: String, contactId: String, confirmation: String): CustomerErasure =
-        api.post("/v1/contacts/$contactId/erase", buildJsonObject { put("confirmation", confirmation) }, companyId = companyId)
+        api.post("/v1/contacts/${pathSegment(contactId)}/erase", buildJsonObject { put("confirmation", confirmation) }, companyId = companyId)
 
     /** A link that opens every text, photo and call with this customer as one page. Without days, all of them. */
     suspend fun historyLink(
@@ -82,7 +83,7 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
         from: LocalDate?,
         to: LocalDate?,
     ): HistoryLink = api.post(
-        "/v1/contacts/$contactId/document",
+        "/v1/contacts/${pathSegment(contactId)}/document",
         buildJsonObject {
             put("lang", locale)
             if (from != null) put("from", from.toString())
@@ -124,20 +125,20 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
         contactId: String,
         body: ContactAddressBody,
     ): ContactAddressCreated =
-        api.post("/v1/contacts/$contactId/addresses", body = body, companyId = companyId)
+        api.post("/v1/contacts/${pathSegment(contactId)}/addresses", body = body, companyId = companyId)
 
     suspend fun makeAddressPrimary(
         companyId: String,
         contactId: String,
         addressId: String,
     ): ContactAddressCreated = api.patch(
-        "/v1/contacts/$contactId/addresses/$addressId",
+        "/v1/contacts/${pathSegment(contactId)}/addresses/${pathSegment(addressId)}",
         body = ContactAddressBody(is_primary = true),
         companyId = companyId,
     )
 
     suspend fun removeAddress(companyId: String, contactId: String, addressId: String) {
-        api.delete("/v1/contacts/$contactId/addresses/$addressId", companyId = companyId)
+        api.delete("/v1/contacts/${pathSegment(contactId)}/addresses/${pathSegment(addressId)}", companyId = companyId)
     }
 
     /**
@@ -152,14 +153,14 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
         contactId: String,
         body: ContactPhoneBody,
     ): ContactPhoneCreated =
-        api.post("/v1/contacts/$contactId/phones", body = body, companyId = companyId)
+        api.post("/v1/contacts/${pathSegment(contactId)}/phones", body = body, companyId = companyId)
 
     suspend fun removePhone(companyId: String, contactId: String, phoneId: String) {
-        api.delete("/v1/contacts/$contactId/phones/$phoneId", companyId = companyId)
+        api.delete("/v1/contacts/${pathSegment(contactId)}/phones/${pathSegment(phoneId)}", companyId = companyId)
     }
 
     suspend fun makePrimaryPhone(companyId: String, contactId: String, phoneId: String) {
-        api.post<JsonObject>("/v1/contacts/$contactId/phones/$phoneId/make-primary", companyId = companyId)
+        api.post<JsonObject>("/v1/contacts/${pathSegment(contactId)}/phones/${pathSegment(phoneId)}/make-primary", companyId = companyId)
     }
 
     suspend fun updateField(
@@ -168,7 +169,7 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
         field: String,
         value: String?,
     ): Contact = api.patch(
-        "/v1/contacts/$contactId",
+        "/v1/contacts/${pathSegment(contactId)}",
         buildJsonObject {
             if (value == null) put(field, JsonNull) else put(field, value)
         },
@@ -214,7 +215,7 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
         contactId: String,
         values: Map<String, String>,
     ): Contact = api.patch(
-        "/v1/contacts/$contactId",
+        "/v1/contacts/${pathSegment(contactId)}",
         buildJsonObject {
             put(
                 "custom_fields",
@@ -226,14 +227,14 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
 
     /** Soft delete — hidden from lists only; resurrects on next text. */
     suspend fun delete(companyId: String, contactId: String) {
-        api.delete("/v1/contacts/$contactId", companyId = companyId)
+        api.delete("/v1/contacts/${pathSegment(contactId)}", companyId = companyId)
     }
 
     suspend fun optOut(companyId: String, contactId: String): OptOut =
-        api.post("/v1/contacts/$contactId/opt-out", companyId = companyId)
+        api.post("/v1/contacts/${pathSegment(contactId)}/opt-out", companyId = companyId)
 
     suspend fun revokeOptOut(companyId: String, contactId: String): OptOut =
-        api.post("/v1/contacts/$contactId/opt-out/revoke", companyId = companyId)
+        api.post("/v1/contacts/${pathSegment(contactId)}/opt-out/revoke", companyId = companyId)
 
     /**
      * The contact's existing conversation, found the way the web does (#82):
@@ -275,7 +276,7 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
      * data path as the call log's player (features/calls/CallsData.kt).
      */
     suspend fun voicemail(companyId: String, sessionId: String): ContactVoicemailPlayback =
-        api.get("/v1/calls/$sessionId/voicemail", companyId = companyId)
+        api.get("/v1/calls/${pathSegment(sessionId)}/voicemail", companyId = companyId)
 
     /** Raw UTF-8-BOM CSV of what the search and the tag leave on the list (≤50k rows). */
     suspend fun exportCsv(companyId: String, q: String? = null, tagId: String? = null): String =
@@ -405,7 +406,7 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
         fromContactId: String,
         intoContactId: String,
     ): ContactMergeResult = api.post(
-        "/v1/contacts/$fromContactId/merge",
+        "/v1/contacts/${pathSegment(fromContactId)}/merge",
         buildJsonObject { put("into_contact_id", intoContactId) },
         companyId = companyId,
     )
@@ -418,7 +419,7 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
      */
     suspend fun unmerge(companyId: String, mergedContactId: String) {
         api.post<kotlinx.serialization.json.JsonObject>(
-            "/v1/contacts/$mergedContactId/unmerge",
+            "/v1/contacts/${pathSegment(mergedContactId)}/unmerge",
             companyId = companyId,
         )
     }
@@ -434,7 +435,7 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
         tagId: String?,
         name: String?,
     ): ContactTag = api.post(
-        "/v1/contacts/$contactId/tags",
+        "/v1/contacts/${pathSegment(contactId)}/tags",
         buildJsonObject {
             if (tagId != null) put("tag_id", tagId) else put("name", name.orEmpty())
         },
@@ -442,7 +443,7 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
     )
 
     suspend fun removeTag(companyId: String, contactId: String, tagId: String) {
-        api.delete("/v1/contacts/$contactId/tags/$tagId", companyId = companyId)
+        api.delete("/v1/contacts/${pathSegment(contactId)}/tags/${pathSegment(tagId)}", companyId = companyId)
     }
 }
 

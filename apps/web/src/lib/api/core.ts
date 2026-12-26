@@ -18,6 +18,13 @@ export interface ApiClientConfig {
    * auth-js's AuthRetryableFetchError when a refresh was lost to the network.
    */
   getAccessToken: () => Promise<string | null>;
+  /**
+   * A fresh token to replace one the API refused, or null when the session is
+   * over. It throws when that could not be found out.
+   */
+  renewAccessToken?: (refused: string) => Promise<string | null>;
+  /** The API will not accept this session again. */
+  onSessionEnded?: () => void;
   /** Injectable fetch for tests; defaults to the global. */
   fetch?: typeof fetch;
   /**
@@ -50,6 +57,9 @@ export interface RequestOptions {
 
 export type ApiRequest = <T>(path: string, options?: RequestOptions) => Promise<T>;
 
+/** A `.` or `..` path segment, which the URL parser would resolve into another route. */
+const DOT_SEGMENT = /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i;
+
 export function createApiClient(config: ApiClientConfig): ApiRequest {
   const fetchImpl = config.fetch ?? fetch;
   const baseUrl = config.baseUrl.replace(/\/$/, "");
@@ -62,6 +72,10 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
     // `"use client"` module, and calling a client reference while rendering on
     // the server is a build failure rather than a fallback.
     const t = config.t ?? makeTranslate(DEFAULT_LOCALE);
+
+    if (DOT_SEGMENT.test(path.split(/[?#]/, 1)[0] ?? "")) {
+      throw new ApiError("not_found", t("misc.notFoundHeading"), 404);
+    }
 
     let token: string | null;
     try {
@@ -89,7 +103,6 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
     const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION;
 
     const headers: Record<string, string> = {
-      Authorization: `Bearer ${token}`,
       // #236: which app is calling, so the signed-in-devices list can say
       // "Web browser" instead of guessing from a user agent string. Set here
       // rather than per-call — a request that skipped it would show up in
@@ -114,12 +127,28 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
       body = JSON.stringify(options.body);
     }
 
-    const response = await fetchImpl(url.toString(), {
-      method: options.method ?? "GET",
-      headers,
-      body,
-      signal: options.signal,
-    });
+    const send = (accessToken: string) =>
+      fetchImpl(url.toString(), {
+        method: options.method ?? "GET",
+        headers: { ...headers, Authorization: `Bearer ${accessToken}` },
+        body,
+        signal: options.signal,
+      });
+
+    let response = await send(token);
+    if (response.status === 401 && config.renewAccessToken) {
+      // Also what a device with a slow clock gets for an expired token, so one
+      // renewal decides whether the session itself is over. The API refused
+      // before doing anything, so sending again cannot repeat an action.
+      let renewed: string | null | undefined;
+      try {
+        renewed = await config.renewAccessToken(token);
+      } catch {
+        // Offline. The next request asks again.
+      }
+      if (renewed) response = await send(renewed);
+      if (renewed === null || (renewed && response.status === 401)) config.onSessionEnded?.();
+    }
 
     if (response.status === 204) {
       return undefined as T;

@@ -207,3 +207,86 @@ describe("api client request building (G12)", () => {
     expect(init?.body).toBe(formData);
   });
 });
+
+describe("a session the API refuses", () => {
+  const refused = () =>
+    jsonResponse(401, { error: { code: "unauthorized", message: "Sign in again." } });
+
+  function clientWith(
+    renewAccessToken: () => Promise<string | null>,
+    answer: (token: string | null) => Response,
+  ) {
+    const onSessionEnded = vi.fn();
+    const tokens: (string | null)[] = [];
+    const request = createApiClient({
+      baseUrl: "https://api.loonext.test",
+      getAccessToken: async () => "old",
+      renewAccessToken,
+      onSessionEnded,
+      fetch: async (_input, init) => {
+        const token = new Headers(init?.headers).get("Authorization");
+        tokens.push(token);
+        return answer(token);
+      },
+    });
+    return { request, onSessionEnded, tokens };
+  }
+
+  it("ends the session when there is no new token to be had", async () => {
+    const { request, onSessionEnded, tokens } = clientWith(async () => null, refused);
+    await expect(request("/v1/me")).rejects.toMatchObject({ status: 401 });
+    expect(onSessionEnded).toHaveBeenCalledOnce();
+    expect(tokens).toEqual(["Bearer old"]);
+  });
+
+  it("ends the session when a new token is refused too", async () => {
+    const { request, onSessionEnded, tokens } = clientWith(async () => "new", refused);
+    await expect(request("/v1/me")).rejects.toMatchObject({ status: 401 });
+    expect(onSessionEnded).toHaveBeenCalledOnce();
+    expect(tokens).toEqual(["Bearer old", "Bearer new"]);
+  });
+
+  it("carries on with a new token when only the old one was stale", async () => {
+    const { request, onSessionEnded } = clientWith(
+      async () => "new",
+      (token) => (token === "Bearer new" ? jsonResponse(200, { ok: true }) : refused()),
+    );
+    await expect(request("/v1/me")).resolves.toEqual({ ok: true });
+    expect(onSessionEnded).not.toHaveBeenCalled();
+  });
+
+  it("keeps the session when the renewal was lost to the network", async () => {
+    const { request, onSessionEnded } = clientWith(async () => {
+      throw new AuthRetryableFetchError("offline", 0);
+    }, refused);
+    await expect(request("/v1/me")).rejects.toMatchObject({ status: 401 });
+    expect(onSessionEnded).not.toHaveBeenCalled();
+  });
+
+  it("keeps the session on a permission refusal", async () => {
+    const { request, onSessionEnded } = clientWith(
+      async () => null,
+      () => jsonResponse(403, { error: { code: "forbidden", message: "No." } }),
+    );
+    await expect(request("/v1/me")).rejects.toMatchObject({ status: 403 });
+    expect(onSessionEnded).not.toHaveBeenCalled();
+  });
+});
+
+describe("a path that would resolve to another route", () => {
+  it.each([
+    "/v1/conversations/../billing/pause",
+    "/v1/calls/live/%2e%2e/decline",
+    "/v1/conversations/./read",
+    "/v1/conversations/..",
+  ])("is never sent: %s", async (path) => {
+    const { request, fetchSpy } = makeClient(() => jsonResponse(200, {}));
+    await expect(request(path)).rejects.toMatchObject({ code: "not_found" });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not mind dots inside a segment or a query", async () => {
+    const { request } = makeClient(() => jsonResponse(200, { ok: true }));
+    await expect(request("/v1/files/a..b?next=/../x")).resolves.toEqual({ ok: true });
+  });
+});
