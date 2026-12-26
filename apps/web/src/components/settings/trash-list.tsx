@@ -198,7 +198,7 @@ function TrashedWords({ row, words }: { row: TrashRow; words: string }) {
         "w-fit max-w-full rounded-app-bub px-3.5 py-2.5 text-base break-words whitespace-pre-wrap",
         iconKind(row) === "note"
           ? "border border-app-amber-line bg-app-amber-bg text-app-amber-ink"
-          : "bg-muted",
+          : "border border-app-line bg-app-paper text-app-ink",
       )}
     >
       {words}
