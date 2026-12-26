@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.28.0...shared-v0.29.0) (2026-12-26)
+
+
+### Features
+
+* **clients:** press a blocked number, key or device for more ([#1476](https://github.com/BytechLabs/Texturion/issues/1476)) ([4822bbf](https://github.com/BytechLabs/Texturion/commit/4822bbfdfb923707ea78dfb106a40e8a596643f8))
+
 ## [0.28.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.27.0...shared-v0.28.0) (2026-12-26)
 
 
