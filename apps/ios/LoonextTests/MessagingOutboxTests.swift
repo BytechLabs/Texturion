@@ -120,7 +120,7 @@ final class MessagingOutboxTests: XCTestCase {
         outbox.clear()
         XCTAssertTrue(outbox.enqueue(
             queued("k1", "2026-07-28T10:00:00Z"),
-            media: [OutboxMediaBytes(bytes: Data([1]), contentType: "image/jpeg")]
+            media: [OutboxMediaBytes(contentType: "image/jpeg", bytes: Data([1]))]
         ))
         XCTAssertEqual(try excluded(), true)
     }
