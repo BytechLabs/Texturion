@@ -67,7 +67,7 @@ describe("#287 outstanding quotes", () => {
 
   it("carries the amount and can be pressed", () => {
     // A row that names a price and cannot be acted on is a notification.
-    rows = [quote({ conversation_id: "conv-42", amount_cents: 12_500 })];
+    rows = [quote({ conversation_id: "conv-42", amount_cents: 12_500, allowed_actions: ["remind"] })];
     const html = render();
     expect(html).toContain('aria-haspopup="menu"');
     expect(html).toContain("125");

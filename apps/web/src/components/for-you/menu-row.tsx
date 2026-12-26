@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown, Eye, Send } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -16,7 +17,13 @@ export function firstMenuRows<T>(rows: readonly T[]): readonly T[] {
   return rows.length < MENU_ROWS_SHOWN + 3 ? rows : rows.slice(0, MENU_ROWS_SHOWN);
 }
 
-/** Who, what for and how much. Pressing it says what can be done about it (D243). */
+const ROW_CLASS =
+  "flex w-full items-center px-4 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+
+/**
+ * Who, what for and how much. Pressing it says what can be done about it (D243), or
+ * opens the conversation when that is all there is to do.
+ */
 export function MenuRow({
   conversationId,
   title,
@@ -39,37 +46,42 @@ export function MenuRow({
 }) {
   const t = useT();
   const router = useRouter();
+  const hasMenu = actions.length > 0;
+  // Two lines of their own, so a long note never cuts the name or number above it.
+  const words = (
+    <span className="min-w-0 flex-1">
+      <span className="flex items-center gap-2 font-medium">
+        <span className="flex min-w-0 flex-1 items-center gap-1">
+          <span className="truncate">{title}</span>
+          {hasMenu && <ChevronDown className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />}
+        </span>
+        {amount && <span className="shrink-0 tabular-nums">{amount}</span>}
+      </span>
+      <span className="flex items-baseline gap-2 text-app-muted">
+        <span className="min-w-0 flex-1 truncate">{detail}</span>
+        {note && <span className="shrink-0 text-[12px]">{note}</span>}
+      </span>
+    </span>
+  );
   return (
     <div className="text-[13px]">
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          disabled={busy}
-          className="flex w-full items-center px-4 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60 data-[state=open]:bg-app-tint"
-        >
-          {/* Two lines of their own, so a long note never cuts the name or number above it. */}
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-2 font-medium">
-              <span className="flex min-w-0 flex-1 items-center gap-1">
-                <span className="truncate">{title}</span>
-                <ChevronDown className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
-              </span>
-              {amount && <span className="shrink-0 tabular-nums">{amount}</span>}
-            </span>
-            <span className="flex items-baseline gap-2 text-app-muted">
-              <span className="min-w-0 flex-1 truncate">{detail}</span>
-              {note && <span className="shrink-0 text-[12px]">{note}</span>}
-            </span>
-          </span>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          {actions.map((action) => (
-            <DropdownMenuItem key={action.id} onSelect={() => action.onSelect()}>{action.label}</DropdownMenuItem>
-          ))}
-          <DropdownMenuItem onSelect={() => router.push(`/inbox/${conversationId}`)}>
-            {t("payments.openConversation")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {hasMenu ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger disabled={busy} className={cn(ROW_CLASS, "disabled:opacity-60 data-[state=open]:bg-app-tint")}>
+            {words}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {actions.map((action) => (
+              <DropdownMenuItem key={action.id} onSelect={() => action.onSelect()}>{action.label}</DropdownMenuItem>
+            ))}
+            <DropdownMenuItem onSelect={() => router.push(`/inbox/${conversationId}`)}>
+              {t("payments.openConversation")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        <Link href={`/inbox/${conversationId}`} className={ROW_CLASS}>{words}</Link>
+      )}
       {error && <p role="alert" className="px-4 pb-2.5 text-destructive">{error}</p>}
     </div>
   );

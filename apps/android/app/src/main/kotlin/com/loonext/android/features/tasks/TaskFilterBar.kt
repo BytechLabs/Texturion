@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.Tag
+import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.ListFilterButton
 import com.loonext.android.ui.common.SearchField

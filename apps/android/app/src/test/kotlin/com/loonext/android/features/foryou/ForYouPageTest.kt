@@ -37,14 +37,20 @@ import com.loonext.android.core.dashboard.DashboardLayouts
 import com.loonext.android.core.dashboard.LayoutEntry
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.model.ContactSummary
+import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.ForYou
 import com.loonext.android.core.model.ForYouMissedCall
 import com.loonext.android.core.model.ForYouTotals
+import com.loonext.android.features.payments.PaymentChanger
+import com.loonext.android.features.payments.PaymentsRepository
+import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -59,7 +65,13 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class, qualifiers = "w390dp-h844dp-xhdpi")
 class ForYouPageTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val preferences = SessionPreferencesRule()
+
+    @get:Rule(order = 1)
+    internal val server = TaskTestServer(preferences)
+
+    @get:Rule(order = 2)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val pressed = mutableListOf<String>()
@@ -80,6 +92,7 @@ class ForYouPageTest {
         locale: String = "en",
         fontScale: Float = 1f,
         withLines: Boolean = true,
+        payments: PaymentChanger? = null,
     ) {
         val actions = ForYouActions(
             openConversation = { pressed += "conversation $it" },
@@ -93,7 +106,7 @@ class ForYouPageTest {
             remindAboutQuote = { pressed += "remind ${it.id}" },
             answerSpamReview = { id, notSpam -> pressed += "$id $notSpam" },
             pickReportDays = {},
-            payments = null,
+            payments = payments,
         )
         compose.setContent {
             CompositionLocalProvider(
@@ -212,7 +225,9 @@ class ForYouPageTest {
         scrollTo("Ada Bell")
         press("Ada Bell")
         press("Send a reminder")
-        assertEquals(listOf("remind q2"), pressed)
+        // Reminded already, so the conversation is all there is to do.
+        press("Tom Reyes")
+        assertEquals(listOf("remind q2", "conversation c-q3"), pressed)
     }
 
     @Test
@@ -404,13 +419,19 @@ class ForYouPageTest {
     }
 
     @Test
-    fun `picture of a payment pressed`() {
-        open()
+    fun `picture of a payment pressed`() = pressAPayment(dark = false, "for-you-payment")
+
+    @Test
+    fun `picture of a payment pressed in the dark`() = pressAPayment(dark = true, "for-you-payment-dark")
+
+    private fun pressAPayment(dark: Boolean, name: String) {
+        val payments = PaymentChanger(PaymentsRepository(server.graph.api), "co_1", CoroutineScope(Dispatchers.Unconfined), "en", {}, { _, _ -> }, {})
+        open(dark = dark, payments = payments)
         press("Money you're owed")
         scrollTo("Water heater, second half")
         press("Water heater, second half")
         compose.waitForIdle()
-        shootAll("for-you-payment")
+        shootAll(name)
     }
 
     @Test

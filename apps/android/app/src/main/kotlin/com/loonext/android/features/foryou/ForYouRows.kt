@@ -242,7 +242,7 @@ internal fun MenuRow(
                 .fillMaxWidth()
                 // Which row the menu is for: it covers the one next to it.
                 .background(if (open) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                .clickable(enabled = !busy, role = Role.Button) { open = true }
+                .clickable(enabled = !busy, role = Role.Button) { if (actions.isEmpty()) onOpen() else open = true }
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -255,12 +255,14 @@ internal fun MenuRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    Icon(
-                        Icons.Outlined.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = quiet,
-                        modifier = Modifier.padding(start = 2.dp).size(IconSize.Small),
-                    )
+                    if (actions.isNotEmpty()) {
+                        Icon(
+                            Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = quiet,
+                            modifier = Modifier.padding(start = 2.dp).size(IconSize.Small),
+                        )
+                    }
                 }
                 if (amount != null) Text(amount, style = strong, fontWeight = FontWeight.Medium)
             }
@@ -281,7 +283,8 @@ internal fun MenuRow(
                 }
             }
         }
-        Box(Modifier.align(Alignment.BottomStart).padding(start = 16.dp)) {
+        // As tall as the row, so with no room below, the menu stands over it and the name still shows.
+        Box(Modifier.matchParentSize().padding(start = 16.dp)) {
             ActionMenu(open, { open = false }, actions + LineAction(t("payments.openConversation"), onSelect = onOpen))
         }
     }

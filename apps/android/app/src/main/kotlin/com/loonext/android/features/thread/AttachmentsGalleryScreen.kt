@@ -38,7 +38,6 @@ import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -70,6 +69,7 @@ import com.loonext.android.features.compose.MmsKind
 import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.CenteredLoading
+import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText

@@ -14,7 +14,7 @@ class SelectFieldGuardTest {
 
     private val guard = PatternGuard(
         name = "SelectFieldGuardTest",
-        home = setOf("ui/common/SelectField.kt"),
+        home = setOf("ui/common/SelectField.kt", "ui/common/DropdownMenu.kt"),
         rules = listOf(
             regexRule(menu, Regex("""\bDropdownMenu\(""")),
         ),

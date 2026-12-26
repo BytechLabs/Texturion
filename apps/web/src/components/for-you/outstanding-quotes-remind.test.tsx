@@ -66,12 +66,11 @@ it("says who each quote is for, and reminds that customer from the row", () => {
   expect(world.reminded).toEqual(["q1"]);
 });
 
-it("says a reminder went out, and the row still opens the conversation", () => {
+it("says a reminder went out, and the row opens the conversation at once", () => {
   world.rows = [quote({ allowed_actions: ["revise"], reminded_at: "2026-08-10T09:00:00Z" })];
   render(<OutstandingQuotesSection />);
   expect(screen.getByText("Reminded")).toBeInstanceOf(Element);
-  openRow();
-  expect(items()).toEqual(["Open the conversation"]);
+  expect(screen.getByRole("link", { name: /Maria/ }).getAttribute("href")).toBe("/inbox/conv-42");
 });
 
 it("offers the conversation after what can be done", () => {

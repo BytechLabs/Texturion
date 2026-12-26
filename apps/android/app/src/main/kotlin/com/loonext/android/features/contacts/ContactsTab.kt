@@ -60,7 +60,6 @@ import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -132,6 +131,7 @@ import com.loonext.android.core.data.RecordDeletionRepository
 import com.loonext.android.features.shell.LocalShellPageActive
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.CopyablePhoneNumber
+import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.selectableRow
 import com.loonext.android.ui.common.PickedMark

@@ -200,7 +200,8 @@ extension Array {
     var firstMenuRows: [Element] { count < menuRowsShown + 3 ? self : Array(prefix(menuRowsShown)) }
 }
 
-/// Who, what for and how much. Pressing it says what can be done about it (D243).
+/// Who, what for and how much. Pressing it says what can be done about it (D243),
+/// or opens the conversation when that is all there is to do.
 struct MenuRow: View {
     let title: String
     var detail: String?
@@ -214,14 +215,20 @@ struct MenuRow: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        Menu {
-            LineActionButtons(actions: actions)
-            Button(AppStrings.translate(appLocale, "payments.openConversation")) { onOpen() }
-        } label: {
-            words
+        if actions.isEmpty {
+            Button { onOpen() } label: { words }
+                .buttonStyle(.plain)
+                .disabled(isBusy)
+        } else {
+            Menu {
+                LineActionButtons(actions: actions)
+                Button(AppStrings.translate(appLocale, "payments.openConversation")) { onOpen() }
+            } label: {
+                words
+            }
+            .buttonStyle(.plain)
+            .disabled(isBusy)
         }
-        .buttonStyle(.plain)
-        .disabled(isBusy)
     }
 
     /// Two lines of their own, so a long note never cuts the name or number above it.
@@ -230,10 +237,12 @@ struct MenuRow: View {
             HStack(spacing: 8) {
                 HStack(spacing: 4) {
                     Text(title).lineLimit(1)
-                    Image(systemName: "chevron.down")
-                        .font(.scaled(IconSize.small, weight: .medium))
-                        .foregroundStyle(BrandColor.muted600)
-                        .accessibilityHidden(true)
+                    if !actions.isEmpty {
+                        Image(systemName: "chevron.down")
+                            .font(.scaled(IconSize.small, weight: .medium))
+                            .foregroundStyle(BrandColor.muted600)
+                            .accessibilityHidden(true)
+                    }
                 }
                 Spacer(minLength: 0)
                 if let amount { Text(amount).monospacedDigit().fixedSize() }
