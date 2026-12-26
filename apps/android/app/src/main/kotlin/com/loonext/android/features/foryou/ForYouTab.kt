@@ -64,7 +64,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /**
- * The first tab, which everybody lands on (D258). This half reads and writes;
+ * The first tab, which everybody lands on (D261). This half reads and writes;
  * [ForYouPage] is what it looks like. Everything on it is cached, so coming back
  * draws at once and refreshes underneath (#176).
  */

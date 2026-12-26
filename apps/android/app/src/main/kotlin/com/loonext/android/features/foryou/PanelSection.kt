@@ -54,7 +54,7 @@ import com.loonext.android.ui.common.spokenAs
 
 private val LocalAsLine = staticCompositionLocalOf { false }
 
-/** D258: the panels nobody keeps open, a line each in one card. Pass only the ones with something in them. */
+/** D261: the panels nobody keeps open, a line each in one card. Pass only the ones with something in them. */
 @Composable
 internal fun PanelLines(panels: List<Panel>, modifier: Modifier = Modifier) {
     PaperCard(modifier.fillMaxWidth()) {

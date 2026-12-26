@@ -60,7 +60,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The first tab (D258): one short list, then a line for everything else. The website's `for-you-view.test.tsx` covers the same. */
+/** The first tab (D261): one short list, then a line for everything else. The website's `for-you-view.test.tsx` covers the same. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class, qualifiers = "w390dp-h844dp-xhdpi")

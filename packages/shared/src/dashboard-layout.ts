@@ -2,7 +2,7 @@
  * #736: what follows the list of needs on the For you page, as panels a member
  * arranges: which ones, in what order, and how wide. Stored per member
  * (`company_members.dashboard_layout`). Somebody who never arranges anything
- * gets one line for each, which opens where it stands (D258).
+ * gets one line for each, which opens where it stands (D261).
  *
  * Widths are thirds of the widest screen. Heights are the panels' own, so the
  * page is packed by `placePanels`, which never leaves a hole beside a shorter

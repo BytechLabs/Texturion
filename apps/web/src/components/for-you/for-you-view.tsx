@@ -60,7 +60,7 @@ function openCommand() {
 }
 
 /**
- * /for-you, the page everybody lands on (D258): one list of what needs this
+ * /for-you, the page everybody lands on (D261): one list of what needs this
  * member today, then a line for each thing worth a look, which opens where it
  * stands. Somebody who wants a panel open for good arranges the page (#736).
  */

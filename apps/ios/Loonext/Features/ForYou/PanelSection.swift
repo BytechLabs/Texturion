@@ -12,7 +12,7 @@ private extension EnvironmentValues {
     }
 }
 
-/// D258: the panels nobody keeps open, a line each in one card. Pass only the ones with something in them.
+/// D261: the panels nobody keeps open, a line each in one card. Pass only the ones with something in them.
 struct PanelLines<Panel: View>: View {
     let ids: [String]
     /// Scrolls to a panel by its id.

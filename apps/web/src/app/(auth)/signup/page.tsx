@@ -195,9 +195,9 @@ export default function SignupPage() {
         <h1 className="text-2xl font-semibold tracking-tight">
           {t("onboarding.createYourAccount")}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          {t(invitation ? "onboarding.signupToJoin" : "onboarding.signupSubtitle")}
-        </p>
+        {invitation ? (
+          <p className="text-sm text-muted-foreground">{t("onboarding.signupToJoin")}</p>
+        ) : null}
       </div>
       {/* SSO stacked above the email form (§1.7). A first-time OAuth user with
           no company goes through the SAME company-first onboarding as a

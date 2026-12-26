@@ -67,7 +67,7 @@ struct Call: Codable, Sendable {
     var ended_at: String? = nil
     var has_voicemail: Bool? = nil
     var voicemail_transcript_attempted_at: String? = nil
-    /// D258: somebody has talked to them since this missed call or voicemail. Nil from an older API.
+    /// D261: somebody has talked to them since this missed call or voicemail. Nil from an older API.
     var returned: Bool? = nil
     /// #722: What this member may do to the call now (call_back, transfer); nil on a legacy row. Nil from an older API, and nil keeps the screen's own check.
     var allowed_actions: [String]? = nil

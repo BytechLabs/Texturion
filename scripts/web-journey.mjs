@@ -187,9 +187,9 @@ async function checkShortThreadActions(inbox, api) {
     await waitingTexts.last().click({ trial: true });
     await waitingTexts.first().click({ trial: true });
     await money.click({ position: { x: 24, y: 24 } });
-    await payment.getByText("Draft, Draft quote 1", { exact: true }).waitFor();
+    await payment.getByText("Draft quote 1", { exact: true }).waitFor();
     await payment.getByRole("button", { name: "Send a quote or ask for a payment", exact: true }).click();
-    await payment.getByRole("menuitem", { name: "Ask for payment", exact: true }).click();
+    await payment.getByRole("menuitem", { name: "New payment", exact: true }).click();
     const amount = payment.getByLabel("Amount", { exact: true });
     await amount.fill("17.43");
     const amountBox = await amount.boundingBox();
@@ -239,25 +239,28 @@ async function checkNarrowTeamMember(page, web, api) {
 
     await team.setViewportSize({ width: 320, height: 640 });
     await team.goto(new URL("/settings/team", web).href);
-    const role = team.getByRole("combobox", { name: `Role for ${name}` });
-    await role.waitFor();
-    const row = team.locator("#team-members div").filter({ has: role, hasText: name }).last();
+    const row = team.getByRole("button", { name: new RegExp(name) });
+    await row.waitFor();
     const memberName = row.getByText(name, { exact: true });
     const identityFits = await memberName.evaluate((element) =>
       element.clientWidth > 0 && element.scrollWidth <= element.clientWidth,
     );
+    assert.ok(identityFits, "The team row shows the member's name at 320 pixels");
+    // Everything about somebody opens from their row.
+    await row.click();
+    const person = team.getByRole("dialog", { name, exact: true });
     const actions = [
-      ["Role", role],
-      ["Menu", team.getByRole("button", { name: `More actions for ${name}`, exact: true })],
+      ["Role", person.getByRole("combobox", { name: "Role", exact: true })],
+      ["Remove", person.getByRole("button", { name: "Remove from team", exact: true })],
     ];
     for (const [label, action] of actions) {
+      await action.click({ trial: true });
       const fits = await action.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
         return bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth;
       });
-      assert.ok(fits, `${label} fits in the 320-pixel team row`);
+      assert.ok(fits, `${label} fits on a 320-pixel screen`);
     }
-    assert.ok(identityFits, "The team row shows the member's name at 320 pixels");
   } finally {
     await team.unrouteAll({ behavior: "wait" });
     await team.close();
@@ -345,14 +348,16 @@ async function checkJourney(page, web, api, telnyx) {
     ]);
     assert.equal(scheduled.status(), 201);
     const preview = inbox.getByRole("button", { name: new RegExp(scheduledText) });
-    const cancel = inbox.getByRole("button", { name: /^Cancel the message scheduled for/ });
     await preview.scrollIntoViewIfNeeded();
-    for (const [button, minHeight] of [[preview, 44], [cancel, 24]]) {
-      const box = await button.boundingBox();
-      assert.ok(box && box.width >= 24 && box.height >= minHeight && box.x >= 0 && box.x + box.width <= 320);
-    }
+    const fits = async (control) => {
+      await control.click({ trial: true });
+      const box = await control.boundingBox();
+      assert.ok(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= 320);
+    };
+    await fits(preview);
     await preview.click();
-    assert.equal(await preview.getAttribute("aria-expanded"), "true");
+    const cancel = inbox.getByRole("menuitem", { name: "Don't send", exact: true });
+    await fits(cancel);
     await cancel.click();
     await preview.waitFor({ state: "hidden" });
 
@@ -379,15 +384,15 @@ async function checkJourney(page, web, api, telnyx) {
     await inbox.getByRole("textbox", { name: "The work", exact: true }).fill(quote);
     await inbox.getByRole("button", { name: "Save draft", exact: true }).click();
     // The draft is listed with the money, its next step under it and the rest behind a press.
-    const row = inbox.getByRole("button", { name: new RegExp(`^More for .*${marker}`) });
+    const row = inbox.getByRole("button", { name: new RegExp(`^Quote for .*${marker}`) });
     await row.click();
-    const remove = inbox.getByRole("menuitem", { name: "Delete draft", exact: true });
-    for (const item of [inbox.getByRole("menuitem", { name: "Edit draft", exact: true }), remove]) {
+    const remove = inbox.getByRole("menuitem", { name: "Delete quote", exact: true });
+    for (const item of [inbox.getByRole("menuitem", { name: "Change", exact: true }), remove]) {
       const box = await item.boundingBox();
       assert.ok(box && box.x >= 0 && box.x + box.width <= 320);
     }
     await remove.click();
-    await inbox.getByRole("dialog", { name: "Delete draft", exact: true }).getByRole("button", { name: "Delete draft", exact: true }).click();
+    await inbox.getByRole("dialog", { name: "Delete quote", exact: true }).getByRole("button", { name: "Delete quote", exact: true }).click();
     await row.waitFor({ state: "hidden" });
     await inbox.getByRole("button", { name: "Back", exact: true }).click();
     await checkShortThreadActions(inbox, api);

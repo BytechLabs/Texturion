@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "inviteWithALink",
+      "date": "2026-12-26",
+      "href": "/settings/team",
+      "en": {
+        "title": "Invite somebody with a link",
+        "body": "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name."
+      },
+      "fr": {
+        "title": "Invitez quelqu’un avec un lien",
+        "body": "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom."
+      }
+    },
+    {
       "id": "whatTheyNeedFirst",
       "date": "2026-12-26",
       "href": "/inbox",

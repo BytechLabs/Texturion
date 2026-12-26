@@ -133,7 +133,7 @@ private struct PanelCard: Identifiable {
     var id: String { panels[0] }
 }
 
-/// The page everybody lands on (D258): one list of what needs this member today,
+/// The page everybody lands on (D261): one list of what needs this member today,
 /// then a line for each thing worth a look, which opens where it stands. Mirrors
 /// `apps/web/src/components/for-you/for-you-view.tsx`.
 struct ForYouPage<Banner: View, Referral: View>: View {

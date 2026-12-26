@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The first tab, which everybody lands on (D258). This half reads and writes;
+/// The first tab, which everybody lands on (D261). This half reads and writes;
 /// `ForYouPage` is what it looks like.
 @MainActor
 struct ForYouTab: View {

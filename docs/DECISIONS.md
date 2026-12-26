@@ -11622,7 +11622,7 @@ A task typed by hand or made from a call keeps its files on its own comments. Th
 
 Inviting somebody needed their email address, which a boss standing on a site rarely has. A link that went missing could not be sent again for a day, a wrong role meant cancelling and starting over, and somebody who already had a workspace never saw an invite in the phone apps.
 
-- **With the email left empty, the invite is a link.** The phones open their own share sheet with it and the website copies it. The emailed invite works as before.
+- **An invite is a link first**, made from a name alone. The phones open their own share sheet with it and the website copies it. "Invite by email" is one press away and works as before.
 - The link is the only thing that lets somebody in, so it is shown once and we keep only its hash. It works once, for 7 days, and it can't make an admin: an admin is invited by email.
 - Whoever opens it first joins with their own email address. Somebody already on the team who opens it is told so, and the link stays good.
 - "New link" makes another at once, and the earlier one stops. An emailed invite can be sent again after 10 minutes instead of a day.
@@ -11790,7 +11790,7 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **A task's page follows the same rule.** The crew's notes stand on their own, oldest first and before the text it came from and the photos, because a gate code is what somebody at the gate opens it for. From six, the older ones fold. What happened is one closed line at the end, newest first, and it says how each thing stands, not every turn it took. "Done" is the circle beside the name, not a second time in the menu. What is out of the ordinary stands first, right under its name: "Urgent", with the sign it has over a conversation, and "Blocked by" with the task it waits on, until that is done. An urgent task says so in the customer's list too, unless it waits for another: then it names that one, since nobody can start it yet. A visit the customer said yes to says "Confirmed", and somebody who follows a task that isn't theirs, or muted one that is, sees that under its name. Its customer is taken off from the menu, with Undo, never from a cross beside the button that opens their conversation. A file opens when it is pressed, and pressing and holding saves or deletes it.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
 
-## D258 - For you is one short list, and everything else is a line (amends D23, D183, D209, D257, D243)
+## D261 - For you is one short list, and everything else is a line (amends D23, D183, D209, D257, D243)
 
 For you had nine headings, each with its own count and its own list, and a sentence at the top counting them all again. The one customer who had been waiting since morning was wherever the page had put them.
 

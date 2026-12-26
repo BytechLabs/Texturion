@@ -243,7 +243,7 @@ fun callTranscriptState(call: Call): TranscriptState? {
     )
 }
 
-/** D258: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing. */
+/** D261: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing. */
 fun isActionableMiss(call: Call): Boolean =
     call.outcome == CallOutcome.MISSED && call.direction != "outbound" && !call.returned
 
