@@ -41,6 +41,11 @@ export function errorResponse(
   );
 }
 
+/** An `Idempotency-Key` names one thing. This one already names another. */
+export function usedKeyResponse(c: Context) {
+  return errorResponse(c, "conflict", "Idempotency-Key was already used for something else.");
+}
+
 /**
  * What an unhandled throw becomes for the CLIENT (#251).
  *

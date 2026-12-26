@@ -25,7 +25,8 @@
  *
  *        Every conversation row carries `last_message`, the same preview the
  *        inbox list embeds, so a member can tell what somebody wants without
- *        opening the thread.
+ *        opening the thread, and `missed_call` when a call nobody has returned
+ *        is the last thing between them.
  */
 import { Hono } from "hono";
 import { z } from "zod";
@@ -74,6 +75,32 @@ interface NewestMessage {
   message_attachments: { content_type: string | null }[];
 }
 
+interface NewestCall {
+  direction: string;
+  outcome: string | null;
+  started_at: string;
+}
+
+interface PreviewRow {
+  id: string;
+  messages: NewestMessage[];
+  calls: NewestCall[];
+  conversation_unread_basis: { customer_said_at: string | null; crew_said_at: string | null } | null;
+}
+
+/** The calls api_for_you counts: answered by the customer, or theirs whatever came of it. */
+const COUNTED_CALLS =
+  "and(direction.eq.inbound,outcome.in.(answered,missed,voicemail))," +
+  "and(direction.eq.outbound,answered_by_user_id.not.is.null,or(outcome.eq.answered,forward_seconds.gte.10))";
+
+/** A call from the customer that nobody took, with nothing said on either side since. */
+function toMissedCall({ calls: [call], conversation_unread_basis: said }: PreviewRow) {
+  if (call?.direction !== "inbound" || call.outcome === "answered") return null;
+  const at = Date.parse(call.started_at);
+  const since = [said?.customer_said_at, said?.crew_said_at].some((time) => time && Date.parse(time) > at);
+  return since ? null : { at: call.started_at, voicemail: call.outcome === "voicemail" };
+}
+
 function toPreview(message: NewestMessage) {
   const kinds = message.message_attachments.map((a) => mmsMediaKind(a.content_type));
   return {
@@ -88,7 +115,7 @@ function toPreview(message: NewestMessage) {
   };
 }
 
-/** Adds each row's newest message. The queue has already dropped hidden numbers. */
+/** Adds each row's newest message, and the call nobody returned. The queue has already dropped hidden numbers. */
 async function withPreviews<T extends Queue>(
   db: ReturnType<typeof getDb>,
   companyId: string,
@@ -103,22 +130,34 @@ async function withPreviews<T extends Queue>(
   const ids = [...new Set(sections.flat().map((row) => row.conversation_id))];
   if (ids.length === 0) return queue;
 
-  const rows = unwrap<{ id: string; messages: NewestMessage[] }[]>(
+  const rows = unwrap(
     await db
       .from("conversations")
-      .select("id,messages(id,direction,body,created_at,message_attachments(content_type))")
+      .select(
+        `id,messages(id,direction,body,created_at,message_attachments(content_type)),
+         calls(direction,outcome,started_at),conversation_unread_basis(customer_said_at,crew_said_at)`,
+      )
       .eq("company_id", companyId)
       .in("id", ids)
       .is("messages.deleted_at", null)
       .order("created_at", { referencedTable: "messages", ascending: false })
       .order("id", { referencedTable: "messages", ascending: false })
-      .limit(1, { referencedTable: "messages" }),
+      .limit(1, { referencedTable: "messages" })
+      .is("calls.deleted_at", null)
+      .or(COUNTED_CALLS, { referencedTable: "calls" })
+      .order("started_at", { referencedTable: "calls", ascending: false })
+      .limit(1, { referencedTable: "calls" }),
     "for-you previews",
-  );
-  const newest = new Map(rows.map((row) => [row.id, row.messages[0]]));
+  ) as unknown as PreviewRow[];
+  const read = new Map(rows.map((row) => [row.id, row]));
   const add = <R extends QueueRow>(row: R) => {
-    const message = newest.get(row.conversation_id);
-    return { ...row, last_message: message ? toPreview(message) : null };
+    const found = read.get(row.conversation_id);
+    const message = found?.messages[0];
+    return {
+      ...row,
+      last_message: message ? toPreview(message) : null,
+      missed_call: found ? toMissedCall(found) : null,
+    };
   };
   return {
     ...queue,
