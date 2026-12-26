@@ -248,10 +248,10 @@ export async function galleryPage(
   const data = pageRows.flatMap((row, index) => {
     const result = signed[index];
     if ("error" in result) {
-      const failure = `gallery signed URL failed (${row.bucket}/${row.renderPath}): ${result.error}`;
-      if (!result.isGone) throw new Error(failure);
+      const reason = `gallery signed URL failed (${row.bucket}/${row.renderPath}): ${result.error}`;
+      if (!result.isGone) throw new Error(reason);
       // One lost file must not take every other photo with it.
-      console.error(failure);
+      console.error(reason);
       return [];
     }
     return [{
