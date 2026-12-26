@@ -59,9 +59,9 @@ class SavedTicksTest {
     @Test
     fun `my day leaves it out and counts one less`() {
         same(
-            """{"my_tasks":[{"task_id":"t2"}],"totals":{"my_tasks":1,"distinct_work":4,"needs_reply":3}}""",
+            """{"my_tasks":[{"task_id":"t2"}],"totals":{"my_tasks":1,"needs_reply":3}}""",
             showSavedTicks(
-                """{"my_tasks":[{"task_id":"t1"},{"task_id":"t2"}],"totals":{"my_tasks":2,"distinct_work":5,"needs_reply":3}}""",
+                """{"my_tasks":[{"task_id":"t1"},{"task_id":"t2"}],"totals":{"my_tasks":2,"needs_reply":3}}""",
                 emptyMap(),
                 listOf(done),
             ),

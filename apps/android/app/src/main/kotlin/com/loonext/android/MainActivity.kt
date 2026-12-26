@@ -1,5 +1,6 @@
 package com.loonext.android
 
+import com.loonext.android.features.foryou.needsYou
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.IconSize
@@ -143,6 +144,7 @@ import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.contentMaxWidth
 import com.loonext.android.ui.common.imeHost
 import com.loonext.android.ui.theme.LoonextTheme
+import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -705,6 +707,7 @@ private fun ReadyShell(
     // navigation they no longer remember making.
     var inboxDestination by remember { mutableStateOf<InboxDestination?>(null) }
     var destinationSeq by remember { mutableLongStateOf(0L) }
+    var tasksFor by remember { mutableStateOf<String?>(null) }
     var hydratedMe by remember(companyId) { mutableStateOf(me) }
 
     // #201: the avatar dot and the account sheet badge collect the SAME
@@ -882,7 +885,7 @@ private fun ReadyShell(
         currentCoroutineContext().ensureActive()
         workspace?.let { hydratedMe = it }
         counts = counts.updating(
-            forYou = forYou?.let { it.waiting_on_you.size + it.my_tasks.size },
+            forYou = forYou?.needsYou(ZonedDateTime.now())?.size,
             unread = badges?.unread_conversations,
             openTasks = openTasks,
         )
@@ -1040,6 +1043,12 @@ private fun ReadyShell(
                     },
                     inboxDestination = inboxDestination,
                     onInboxDestinationConsumed = { inboxDestination = null },
+                    tasksFor = tasksFor,
+                    onOpenTasks = { assignee ->
+                        tasksFor = assignee
+                        tab = ShellTab.Tasks
+                    },
+                    onTasksShown = { tasksFor = null },
                     onViewedConversationChanged = { tabViewedConversation = it },
                     selectedLine = selectedPhoneLine(hydratedMe.company?.numbers.orEmpty(), rememberedLineId),
                     onSelectLine = { id ->

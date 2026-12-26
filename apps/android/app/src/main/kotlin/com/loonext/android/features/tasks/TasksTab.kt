@@ -79,6 +79,9 @@ fun TasksTab(
     me: Me,
     modifier: Modifier = Modifier,
     onOpenTask: (taskId: String) -> Unit,
+    /** Whose tasks to land on, for somebody sent here from a shorter list of them. */
+    startWith: String? = null,
+    onStarted: () -> Unit = {},
 ) {
     val cache = graph.storeCache
     val mutations = remember(companyId) { TaskMutations(graph.api) }
@@ -121,6 +124,12 @@ fun TasksTab(
     }
     val openTasks = rememberLastLoaded(open, companyId)?.data
 
+    LaunchedEffect(startWith) {
+        if (startWith == null) return@LaunchedEffect
+        search = ""
+        filters = TaskListFilters(assignee = startWith)
+        onStarted()
+    }
     LaunchedEffect(search) {
         val q = search.trim()
         if (q == filters.q) return@LaunchedEffect

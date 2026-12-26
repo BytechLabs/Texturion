@@ -62,6 +62,7 @@ class ForYouTasksTest {
                         onOpenSettings = {},
                         onOpenLeadSources = {},
                         onOpenUnanswered = {},
+                        onOpenTasks = {},
                         onSwitchWorkspace = { switchedTo = it },
                     )
                 }

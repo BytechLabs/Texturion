@@ -255,7 +255,7 @@ class MoneyOwedTest {
     @Config(qualifiers = "w320dp-h700dp-xhdpi")
     fun `picture of the thread in French, dark and small`() {
         thread(ready = true, rows = wire(), dark = true, locale = "fr-CA")
-        waitUntil { shows("payer") }
+        waitUntil { shows("dus depuis") }
         shoot("owed-thread-fr")
     }
 

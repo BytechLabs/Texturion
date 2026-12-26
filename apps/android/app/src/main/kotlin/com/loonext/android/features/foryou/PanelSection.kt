@@ -1,0 +1,156 @@
+package com.loonext.android.features.foryou
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.loonext.android.features.tasks.warningInk
+import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.PaperCard
+import com.loonext.android.ui.common.RowDivider
+import com.loonext.android.ui.common.SectionLabel
+
+private val LocalAsLine = staticCompositionLocalOf { false }
+
+/** D247: the panels nobody keeps open, a line each in one card. Pass only the ones with something in them. */
+@Composable
+internal fun PanelLines(panels: List<Pair<String, @Composable () -> Unit>>, modifier: Modifier = Modifier) {
+    PaperCard(modifier.fillMaxWidth()) {
+        CompositionLocalProvider(LocalAsLine provides true) {
+            panels.forEachIndexed { index, (id, panel) ->
+                key(id) {
+                    if (index > 0) RowDivider()
+                    panel()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One panel of For you. As a line it is its name and the one figure that says
+ * whether to look, and pressing it opens the rest where it stands.
+ */
+@Composable
+internal fun PanelSection(
+    label: String,
+    modifier: Modifier = Modifier,
+    /** What it adds up to. */
+    figure: String? = null,
+    /** The same for the line alone, where the open panel leads with it. */
+    glance: String? = null,
+    /** Only for something wrong. */
+    alert: String? = null,
+    /** A control that changes what the panel shows. */
+    action: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (LocalAsLine.current) {
+        var isOpen by rememberSaveable { mutableStateOf(false) }
+        LineHeading(label, figure ?: glance, alert, isOpen) { isOpen = !isOpen }
+        if (isOpen) {
+            RowDivider()
+            Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
+                if (action != null) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.End) { action() }
+                }
+                content()
+            }
+        }
+        return
+    }
+    Column(modifier) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 7.dp).semantics { heading() },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // A long name wraps before it squeezes what stands at the end.
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionLabel(label)
+                if (alert != null) {
+                    Text(alert, style = MaterialTheme.typography.labelMedium, color = warningInk())
+                }
+            }
+            if (action != null) action() else if (figure != null) SectionLabel(figure)
+        }
+        PaperCard(Modifier.fillMaxWidth(), content = content)
+    }
+}
+
+@Composable
+private fun LineHeading(label: String, figure: String?, alert: String?, isOpen: Boolean, onPress: () -> Unit) {
+    val toggle = { onPress(); true }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onPress)
+            .semantics(mergeDescendants = true) {
+                heading()
+                if (isOpen) collapse(action = toggle) else expand(action = toggle)
+            }
+            .heightIn(min = 50.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            if (alert != null) {
+                Text(alert, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = warningInk())
+            }
+        }
+        if (figure != null) {
+            Text(
+                figure,
+                style = MaterialTheme.typography.bodyMedium,
+                color = quiet,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                // A long source or two currencies leaves the name its half.
+                modifier = Modifier.widthIn(max = 150.dp),
+            )
+        }
+        Icon(
+            if (isOpen) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+            contentDescription = null,
+            tint = quiet,
+            modifier = Modifier.size(IconSize.Default),
+        )
+    }
+}

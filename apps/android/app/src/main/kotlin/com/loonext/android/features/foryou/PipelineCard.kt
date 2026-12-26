@@ -1,11 +1,9 @@
 package com.loonext.android.features.foryou
 
 import androidx.compose.foundation.layout.Arrangement
-import com.loonext.android.ui.common.PaperCard
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -22,7 +20,6 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.PipelineReportResponse
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.formatMoney
-import com.loonext.android.ui.common.MeasureHeader
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.ShareBar
 import com.loonext.android.ui.common.ShareSegment
@@ -45,18 +42,14 @@ import com.loonext.android.ui.theme.accentMark
  *
  * # Absent rather than empty
  *
- * The card renders NOTHING when nothing has been quoted. A zero state would tell
+ * The page leaves the card out when nothing has been quoted. A zero state would tell
  * a crew who have not sent a quote that they have a 0% win rate, which is untrue
  * and discouraging in the same breath. The server is silent below five decided
  * jobs for the same reason: a 100% rate off two quotes is noise presented as an
  * achievement.
  */
 @Composable
-fun PipelineCard(report: PipelineReportResponse?, onOpenConversation: (String) -> Unit) {
-    // Null while it loads, and null forever for a workspace that has not quoted.
-    // Both mean the same thing on screen: say nothing.
-    if (report == null || report.current.quoted == 0) return
-
+fun PipelineCard(report: PipelineReportResponse, onOpenConversation: (String) -> Unit) {
     val locale = LocalAppLocale.current
     val rate = report.win_rate
     val delta = if (rate != null && report.previous_win_rate != null) {
@@ -65,18 +58,20 @@ fun PipelineCard(report: PipelineReportResponse?, onOpenConversation: (String) -
         null
     }
 
-    // #540: the same heading treatment as the other three measures. Two of the
-    // four carried their title inside the card and two above it, which read as
-    // two different species of panel in one list.
-    Column(Modifier.fillMaxWidth().padding(top = 15.dp)) {
-    MeasureHeader(t("inbox.pipelineTitle")) {
-        Text(
-            t("inbox.pipelineWindow"),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    PaperCard(Modifier.fillMaxWidth()) {
+    // Below five decided quotes a rate is noise, and `insight` is the server's
+    // own answer to whether it can be called one.
+    val showsRate = rate != null && (report.insight != null || report.insight_key != null)
+    PanelSection(
+        t("inbox.pipelineTitle"),
+        glance = if (showsRate) "$rate%" else "${report.current.won}/${report.current.quoted}",
+        action = {
+            Text(
+                t("inbox.pipelineWindow"),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+    ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
@@ -90,16 +85,7 @@ fun PipelineCard(report: PipelineReportResponse?, onOpenConversation: (String) -
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }
-                // #540: the figure rides with its SENTENCE, not with the
-                // arithmetic. `pipelineInsight` is deliberately silent below
-                // five decided jobs — "a 100% win rate off two quotes is noise
-                // presented as an achievement, and an owner who acts on it has
-                // been misled by us" — and this card printed that rate as the
-                // largest thing on it, next to the words "too early to call a
-                // win rate". The panel contradicted itself, on all three
-                // clients. `insight` is the server's own answer to whether the
-                // number is callable, so reading it needs no second rule.
-                if (rate != null && (report.insight != null || report.insight_key != null)) {
+                if (showsRate) {
                     Spacer(Modifier.width(12.dp))
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
@@ -188,7 +174,6 @@ fun PipelineCard(report: PipelineReportResponse?, onOpenConversation: (String) -
                 }
             }
         }
-    }
     }
 }
 

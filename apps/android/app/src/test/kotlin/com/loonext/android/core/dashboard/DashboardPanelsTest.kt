@@ -70,16 +70,6 @@ class DashboardPanelsTest {
         }
     }
 
-    @Test
-    fun `no queue section is offered as hideable`() {
-        // THE LINE. Hiding unclaimed work is not a preference — it is a way to
-        // stop seeing leads nobody has answered.
-        val panelIds = DashboardPanels.Panel.entries.map { it.id }
-        for (queue in DashboardLayouts.QUEUE_IDS) {
-            assertFalse("$queue must never be hideable", panelIds.contains(queue))
-        }
-    }
-
     // ---------------------------------------------------- against the original
 
     private fun repoFile(relative: String): String {

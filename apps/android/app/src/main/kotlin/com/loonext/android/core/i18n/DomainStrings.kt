@@ -536,7 +536,7 @@ object DomainStrings : AppStrings.Section {
         // The label has to be the heading shown on the screen, or the switch is
         // a guess.
         "domain.panelResponseTime" to "Response time",
-        "domain.panelPipeline" to "Quotes",
+        "domain.panelPipeline" to "Quotes won",
         "domain.panelSatisfaction" to "Satisfaction",
         "domain.panelLeadSources" to "Where your customers come from",
         "domain.panelRecentCalls" to "Recent calls",
@@ -1140,7 +1140,7 @@ object DomainStrings : AppStrings.Section {
 
         // ── Which measures a member may put away (#540) ──────────────────────
         "domain.panelResponseTime" to "Temps de réponse",
-        "domain.panelPipeline" to "Devis",
+        "domain.panelPipeline" to "Devis acceptés",
         "domain.panelSatisfaction" to "Satisfaction",
         "domain.panelLeadSources" to "D'où viennent vos clients",
         "domain.panelRecentCalls" to "Appels récents",

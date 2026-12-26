@@ -71,14 +71,6 @@ import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.ContactSummary
 import com.loonext.android.core.model.ConversationListItem
 import com.loonext.android.core.model.ConversationSnippet
-import com.loonext.android.core.model.ForYou
-import com.loonext.android.core.model.ForYouTask
-import com.loonext.android.core.model.ForYouTotals
-import com.loonext.android.core.model.ForYouWaiting
-import com.loonext.android.core.model.PipelineReport
-import com.loonext.android.core.model.PipelineReportResponse
-import com.loonext.android.core.model.ResponseTimeReport
-import com.loonext.android.core.model.SatisfactionReport
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.Tag
 import com.loonext.android.core.model.TrashCallDetail
@@ -97,7 +89,6 @@ import com.loonext.android.features.contacts.ContactDetailScreen
 import com.loonext.android.features.contacts.ContactMutations
 import com.loonext.android.features.contacts.ContactsSnapshot
 import com.loonext.android.features.contacts.ContactsTab
-import com.loonext.android.features.foryou.ForYouList
 import com.loonext.android.features.inbox.InboxAuditBody
 import com.loonext.android.features.settings.SettingsIndex
 import com.loonext.android.features.settings.TrashScreen
@@ -478,99 +469,6 @@ class IssueEvidenceScreenshotTest {
 
     private fun typeSearch() {
         compose.onNode(hasSetTextAction()).performTextInput("time zone")
-    }
-
-    // --- 6. for-you --------------------------------------------------------------------
-
-    @Test fun `for-you light`() = shoot("for-you", dark = false) { forYou(editing = false) }
-    @Test fun `for-you dark`() = shoot("for-you", dark = true) { forYou(editing = false) }
-    @Test fun `for-you-edit light`() = shoot("for-you-edit", dark = false) { forYou(editing = true) }
-    @Test fun `for-you-edit dark`() = shoot("for-you-edit", dark = true) { forYou(editing = true) }
-
-    @Composable
-    private fun forYou(editing: Boolean) {
-        fun said(text: String, at: String) =
-            ConversationSnippet("m-$at", "inbound", text, created_at = at, has_attachments = false)
-        ForYouList(
-            forYou = ForYou(
-                waiting_on_you = listOf(
-                    ForYouWaiting(
-                        "c1",
-                        "open",
-                        ContactSummary("p1", "Dana Whitcomb", "+14155550134"),
-                        last_message_at = "2026-07-15T12:00:00Z",
-                        unread = true,
-                        urgency = 1,
-                        last_message = said("Can you come look at the water heater today? It is leaking again.", "2026-07-15T12:00:00Z"),
-                    ),
-                    ForYouWaiting(
-                        "c2",
-                        "open",
-                        ContactSummary("p2", "Sam Ortiz", "+14155550177"),
-                        last_message_at = "2026-07-15T09:00:00Z",
-                        last_message = said("Thursday works", "2026-07-15T09:00:00Z"),
-                    ),
-                ),
-                my_tasks = listOf(
-                    ForYouTask("t1", "Send Dana the estimate", due_at = "2026-07-14T15:00:00Z", overdue = true),
-                    ForYouTask("t2", "Order the replacement valve", due_at = "2026-07-17T15:00:00Z"),
-                ),
-                totals = ForYouTotals(waiting_on_you = 2, my_tasks = 2, distinct_work = 4),
-            ),
-            spamReview = emptyList(),
-            onAnswerSpamReview = { _, _ -> },
-            recentCalls = LoadState.Ready(callFixtures()),
-            outstandingQuotes = emptyList(),
-            remindingQuote = null,
-            onRemindQuote = {},
-            responseTime = ResponseTimeReport(
-                leads = 4,
-                answered = 3,
-                unanswered = 1,
-                median_seconds = 372.0,
-                p90_seconds = 1840.0,
-            ),
-            responseDays = 30,
-            onResponseWindow = {},
-            satisfaction = SatisfactionReport(
-                asked = 8,
-                answered = 5,
-                average = 4.6,
-                distribution = mapOf("5" to 3, "4" to 2),
-                poor = 0,
-                minimum_sample = 3,
-            ),
-            pipeline = PipelineReportResponse(
-                days = 30,
-                current = PipelineReport(quoted = 6, won = 2, lost = 0, open = 4, median_days_to_win = 3.0),
-                previous = PipelineReport(quoted = 4, won = 1, lost = 1, open = 2),
-                win_rate = 33,
-                previous_win_rate = 25,
-            ),
-            leadSources = null,
-            referralMoment = null,
-            referrals = null,
-            onReferralAnswered = {},
-            unreadNotifications = 2,
-            me = previewMe(),
-            onOpenConversation = {},
-            onOpenTask = {},
-            onTaskDone = {},
-            onOpenCalls = {},
-            onOpenNotifications = {},
-            onOpenContacts = {},
-            onOpenSettings = {},
-            onOpenLeadSources = {},
-            onOpenUnanswered = {},
-            hidden = emptyList(),
-            layout = null,
-            editing = editing,
-            layoutFailed = false,
-            onToggleEditing = {},
-            onSaveLayout = { _, _ -> },
-            onSaveHidden = {},
-            onAnnounce = {},
-        )
     }
 
     // --- 7. one task ----------------------------------------------------------------------

@@ -1751,7 +1751,7 @@ private fun InboxList(
                 lineMenu = onSelectPhoneLine?.let { select ->
                     {
                         val numbers = me.company?.numbers.orEmpty()
-                        PhoneLineMenu(numbers, selectedPhoneLine(numbers, phoneLineId), allowAll = false, onSelect = select)
+                        PhoneLineMenu(numbers, selectedPhoneLine(numbers, phoneLineId), onSelect = select)
                     }
                 },
             )

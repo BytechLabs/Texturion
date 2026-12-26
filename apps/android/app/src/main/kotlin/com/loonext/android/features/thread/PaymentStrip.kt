@@ -41,7 +41,6 @@ fun toneFor(state: PaymentState): LineTone = when (state) {
     PaymentState.REQUESTED, PaymentState.CANCELLED, PaymentState.EXPIRED -> LineTone.PLAIN
 }
 
-/** What this customer owes, or has just paid. Mirrors apps/web's `payment-lines.tsx`. */
 /** Owed for long enough that they can be reminded, or already were. */
 internal fun isLate(row: PaymentRequest): Boolean =
     row.can("mark_paid") && (row.can("remind") || row.reminded_at != null)

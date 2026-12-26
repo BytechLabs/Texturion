@@ -84,13 +84,9 @@ private class Shown(private val ticks: List<SavedTick>, private val lists: List<
         val gone = mine.size - left.size
         fields["my_tasks"] = JsonArray(left)
         val totals = fields["totals"] as? JsonObject
-        if (gone > 0 && totals != null) {
-            fields["totals"] = JsonObject(
-                totals + listOf("my_tasks", "distinct_work").mapNotNull { name ->
-                    val count = (totals[name] as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
-                    name to JsonPrimitive((count - gone).coerceAtLeast(0))
-                },
-            )
+        val count = (totals?.get("my_tasks") as? JsonPrimitive)?.intOrNull
+        if (gone > 0 && totals != null && count != null) {
+            fields["totals"] = JsonObject(totals + ("my_tasks" to JsonPrimitive((count - gone).coerceAtLeast(0))))
         }
         return JsonObject(fields)
     }

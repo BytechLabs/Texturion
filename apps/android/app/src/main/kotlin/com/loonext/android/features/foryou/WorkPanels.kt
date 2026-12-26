@@ -1,0 +1,109 @@
+package com.loonext.android.features.foryou
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.Call
+import com.loonext.android.core.model.ForYouTask
+import com.loonext.android.core.model.ForYouTriageTask
+import com.loonext.android.core.model.SpamReviewItem
+import com.loonext.android.core.model.spamReviewReason
+import com.loonext.android.features.calls.callOutcomeLabel
+import com.loonext.android.features.calls.isActionableMiss
+import com.loonext.android.features.calls.missedInk
+import com.loonext.android.features.thread.LineAction
+import com.loonext.android.ui.common.RowDivider
+import com.loonext.android.ui.common.TimedText
+import com.loonext.android.ui.common.formatPhone
+
+/** Tasks nobody has yet. There is no tick: the thing to do with one is give it to somebody. */
+@Composable
+internal fun UnassignedTasksPanel(
+    tasks: List<ForYouTriageTask>,
+    total: Int,
+    onOpenTask: (String) -> Unit,
+    onSeeAll: () -> Unit,
+) {
+    val late = tasks.count { it.overdue }
+    PanelSection(
+        t("inbox.forYouSectionUnassigned"),
+        figure = total.toString(),
+        alert = if (late > 0) t("inbox.forYouLate", "count" to late.toString()) else null,
+    ) {
+        tasks.forEachIndexed { index, task ->
+            if (index > 0) RowDivider()
+            TaskQueueRow(task, onClick = { onOpenTask(task.task_id) })
+        }
+        if (total > tasks.size) SeeAllRow(t("quotes.showAll", "count" to total.toString()), onSeeAll)
+    }
+}
+
+/** The member's own tasks that can wait: another day, or no day yet. */
+@Composable
+internal fun OtherTasksPanel(
+    tasks: List<ForYouTask>,
+    total: Int,
+    onOpenTask: (String) -> Unit,
+    onDone: (ForYouTask) -> Unit,
+    onSeeAll: () -> Unit,
+) {
+    PanelSection(t("inbox.forYouSectionTasks"), figure = total.toString()) {
+        tasks.forEachIndexed { index, task ->
+            if (index > 0) RowDivider()
+            TaskQueueRow(task, onClick = { onOpenTask(task.task_id) }, onDone = { onDone(task) })
+        }
+        if (total > tasks.size) SeeAllRow(t("quotes.showAll", "count" to total.toString()), onSeeAll)
+    }
+}
+
+/**
+ * The last few calls, and the way in to the rest. Never part of what needs
+ * somebody: a missed call nobody answered is in that list as a customer waiting.
+ */
+@Composable
+internal fun RecentCallsPanel(calls: List<Call>, onOpenConversation: (String) -> Unit, onOpenCalls: (() -> Unit)?) {
+    val locale = LocalAppLocale.current
+    PanelSection(t("inbox.forYouRecentCalls")) {
+        calls.forEachIndexed { index, call ->
+            if (index > 0) RowDivider()
+            val outcome = callOutcomeLabel(call, locale)
+            PersonRow(
+                name = call.contact_name?.ifBlank { null } ?: call.caller_name?.ifBlank { null },
+                phone = call.caller_e164,
+                detail = TimedText(outcome, outcome),
+                detailColor = if (isActionableMiss(call)) missedInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+                at = call.started_at,
+                onOpen = { call.conversation_id?.let(onOpenConversation) ?: onOpenCalls?.invoke() },
+            )
+        }
+        if (onOpenCalls != null) SeeAllRow(t("inbox.forYouViewAllCalls"), onOpenCalls)
+    }
+}
+
+/**
+ * #342: spam marks that do not look like spam. A marked conversation is silent
+ * everywhere else, so after a slip a customer keeps texting nobody.
+ */
+@Composable
+internal fun SpamReviewPanel(
+    items: List<SpamReviewItem>,
+    onOpenConversation: (String) -> Unit,
+    onAnswer: (conversationId: String, notSpam: Boolean) -> Unit,
+) {
+    val locale = LocalAppLocale.current
+    PanelSection(t("inbox.forYouSectionSpamReview"), figure = items.size.toString()) {
+        items.forEachIndexed { index, item ->
+            if (index > 0) RowDivider()
+            MenuRow(
+                title = item.contact?.name?.ifBlank { null } ?: formatPhone(item.contact?.phone_e164),
+                detail = spamReviewReason(item, locale),
+                onOpen = { onOpenConversation(item.conversation_id) },
+                actions = listOf(
+                    LineAction(t("inbox.forYouNotSpam")) { onAnswer(item.conversation_id, true) },
+                    LineAction(t("inbox.forYouStillSpam")) { onAnswer(item.conversation_id, false) },
+                ),
+            )
+        }
+    }
+}

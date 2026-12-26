@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -31,29 +29,22 @@ internal fun selectedPhoneLine(numbers: List<PhoneNumberSummary>, rememberedId: 
     return lines.firstOrNull { it.id == rememberedId } ?: lines.firstOrNull()
 }
 
+/** "Main office, (415) 556-0100", or only the number until somebody names it. */
+internal fun phoneLineName(line: PhoneNumberSummary): String {
+    val number = formatPhone(line.number_e164)
+    return line.label?.trim()?.ifEmpty { null }?.let { "$it, $number" } ?: number
+}
+
 @Composable
 internal fun PhoneLineMenu(
     numbers: List<PhoneNumberSummary>,
     selected: PhoneNumberSummary?,
-    allowAll: Boolean,
     onSelect: (String?) -> Unit,
-    labelKey: String = "shell.phoneLine",
-    allowCopy: Boolean = true,
-    allNumbersKey: String = "shell.allPhoneLines",
 ) {
     val lines = availableLines(numbers)
     if (lines.isEmpty()) return
-    val all = t(allNumbersKey)
-    val options = buildList<SelectOption<String?>> {
-        if (allowAll) add(SelectOption(null, all))
-        lines.forEach { line ->
-            val number = formatPhone(line.number_e164)
-            val label = line.label?.trim()?.takeIf { it.isNotEmpty() }
-            val title = label?.let { "$it, $number" } ?: number
-            add(SelectOption(line.id, title, copyValue = line.number_e164.takeIf { allowCopy }))
-        }
-    }
-    SelectField(options = options, selected = selected?.id, onSelect = onSelect, label = t(labelKey))
+    val options = lines.map { SelectOption<String?>(it.id, phoneLineName(it), copyValue = it.number_e164) }
+    SelectField(options = options, selected = selected?.id, onSelect = onSelect, label = t("shell.phoneLine"))
 }
 
 @Composable
@@ -65,7 +56,7 @@ internal fun ConversationsHeader(
     onSelectTab: (ShellTab) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
-        PhoneLineMenu(numbers, selected, allowAll = false, onSelect = onSelectLine)
+        PhoneLineMenu(numbers, selected, onSelect = onSelectLine)
         SegmentedControl(
             segments = listOf(Segment(ShellTab.Inbox, t("shell.navInbox")), Segment(ShellTab.Calls, t("shell.navCalls"))),
             selected = tab,

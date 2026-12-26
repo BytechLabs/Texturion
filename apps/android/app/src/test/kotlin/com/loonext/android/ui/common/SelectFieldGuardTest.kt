@@ -23,6 +23,7 @@ class SelectFieldGuardTest {
             GuardException("ui/common/ListFilterHeader.kt", menu, 1, "The saved views menu: opens a view, saves one, deletes one."),
             GuardException("features/compose/AttachmentPicker.kt", menu, 1, "Opens the camera, photo library, or file picker."),
             GuardException("features/contacts/ContactsTab.kt", menu, 1, "The import menu: CSV or vCard, each starts a flow."),
+            GuardException("features/foryou/ForYouPage.kt", menu, 1, "The page's options: which number's work it shows, and arranging it."),
             GuardException("features/tasks/TasksTab.kt", menu, 1, "The page's overflow: actions."),
             GuardException("features/tasks/TaskBulkBar.kt", menu, 1, "The bulk bar's overflow: actions on the selected tasks."),
             GuardException("features/tasks/TaskFilterBar.kt", menu, 1, "The Filter button's list: any number of its boxes can be ticked."),

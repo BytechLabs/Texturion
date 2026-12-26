@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -100,8 +99,6 @@ fun SectionHeader(
     label: String,
     modifier: Modifier = Modifier,
     count: Int? = null,
-    /** Said at the far end of the line, such as what the rows add up to. */
-    note: String? = null,
 ) {
     Row(
         modifier = modifier
@@ -112,10 +109,6 @@ fun SectionHeader(
         SectionLabel(label)
         if (count != null && count > 0) {
             CountPill(count, modifier = Modifier.padding(start = 8.dp))
-        }
-        if (note != null) {
-            Spacer(Modifier.weight(1f))
-            SectionLabel(note)
         }
     }
 }

@@ -2,7 +2,6 @@ package com.loonext.android.features.foryou
 
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.background
-import com.loonext.android.ui.common.PaperCard
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,7 +32,6 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.LeadSourceReport
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
-import com.loonext.android.ui.common.MeasureHeader
 
 /**
  * #301 — where these customers came from, on the home surface.
@@ -55,14 +53,14 @@ import com.loonext.android.ui.common.MeasureHeader
  *
  * # Absent rather than empty
  *
- * A quiet month renders NOTHING — not a zero, not an encouraging placeholder.
+ * The page leaves out a quiet month: not a zero, not an encouraging placeholder.
  * A workspace that has named no sources gets one sentence about the cheapest
  * way to start, because a table whose only row reads "Don't know: 40" is a
  * scolding rather than a finding.
  */
 @Composable
 fun LeadSourcesCard(
-    report: LeadSourceReport?,
+    report: LeadSourceReport,
     /**
      * #540: where "put a source on the numbers you advertise" actually
      * happens. REQUIRED rather than nullable-with-a-default, for the reason
@@ -72,17 +70,13 @@ fun LeadSourcesCard(
      */
     onSetUpSources: () -> Unit,
 ) {
-    // Loading, or a month in which nothing happened. Silence, not a zero.
-    if (report == null || report.total + (report.returning ?: 0) + (report.outreach ?: 0) == 0) return
-
-    // #540: the same heading treatment as the other three measures — see
-    // PipelineCard for why the four have to agree.
     val locale = LocalAppLocale.current
     val haptics = rememberHaptics()
 
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-    MeasureHeader(t("inbox.leadSourcesTitle"))
-    PaperCard(Modifier.fillMaxWidth()) {
+    PanelSection(
+        t("inbox.leadSourcesTitle"),
+        glance = visibleRows(report, locale).firstOrNull()?.first,
+    ) {
         Column(Modifier.padding(16.dp)) {
             report.new_customer?.let { count ->
                 Text(
@@ -172,8 +166,11 @@ fun LeadSourcesCard(
             }
         }
     }
-    }
 }
+
+/** Nobody got in touch this month: nothing to say, so no panel. */
+internal val LeadSourceReport.hasCustomers: Boolean
+    get() = total + (returning ?: 0) + (outreach ?: 0) > 0
 
 @Composable
 private fun SourceRow(name: String, total: Int, max: Int, muted: Boolean) {

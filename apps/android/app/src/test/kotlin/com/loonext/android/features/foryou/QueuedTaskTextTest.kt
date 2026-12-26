@@ -69,10 +69,10 @@ class QueuedTaskTextTest {
 
     @Test
     fun `finishing a task takes it off the list and the counts`() {
-        val queue = ForYou(my_tasks = listOf(task, task.copy(task_id = "t2")), totals = ForYouTotals(my_tasks = 2, distinct_work = 5))
+        val queue = ForYou(my_tasks = listOf(task, task.copy(task_id = "t2")), totals = ForYouTotals(my_tasks = 2))
         val left = queue.withoutMyTask("t1")
         assertEquals(listOf("t2"), left.my_tasks.map { it.task_id })
-        assertEquals(ForYouTotals(my_tasks = 1, distinct_work = 4), left.totals)
+        assertEquals(ForYouTotals(my_tasks = 1), left.totals)
         assertEquals(queue, queue.withoutMyTask("gone"))
     }
 }

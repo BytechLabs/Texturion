@@ -31,7 +31,7 @@ internal fun WorkspaceInvitesCard(invites: List<Invite>, onJoin: suspend (Invite
     var joining by remember { mutableStateOf<String?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
 
-    QueueSection(t("shell.invitedTitle")) {
+    PanelSection(t("shell.invitedTitle"), Modifier.padding(top = 14.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             invites.forEach { invite ->
                 val company = invite.company_name?.ifBlank { null } ?: t("shell.aLoonextWorkspace")

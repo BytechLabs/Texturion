@@ -6,8 +6,6 @@ import androidx.compose.foundation.clickable
 import com.loonext.android.ui.common.SegmentedSize
 import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
-import com.loonext.android.ui.common.PaperCard
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,17 +35,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import com.loonext.android.core.format.ResponseTimeFormat
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.ui.common.MeasureHeader
 import com.loonext.android.core.model.ResponseTimeReport
 import com.loonext.android.ui.common.ProportionRing
 import com.loonext.android.ui.common.formatPhone
-import com.loonext.android.ui.common.asToggleButton
 import com.loonext.android.ui.theme.accentMark
 
 /**
@@ -131,44 +125,44 @@ fun ResponseTimeCard(
      * inert row instead of a compile error (#503).
      */
     onOpenUnanswered: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Column(modifier.padding(top = 14.dp)) {
-        // #540: the SHARED heading, not a second copy of it. This card and
-        // Satisfaction each carried their own Row+Text saying the same thing as
-        // MeasureHeader, which is how four cards on one screen end up two
-        // pixels apart in a list nobody can put a finger on.
-        MeasureHeader(t("inbox.responseTimeTitle")) {
-            // Segmented, not a menu: three choices are faster to hit, and the
-            // current window stays readable at a glance.
-            SegmentedControl(
-                segments = listOf(7, 30, 90).map { option ->
-                    Segment(option, t("inbox.analyticsWindowDays", "days" to option.toString()))
-                },
-                selected = days,
-                onSelect = onWindow,
-                size = SegmentedSize.Sm,
-                minSegmentWidth = 48.dp,
-            )
-        }
+    PanelSection(
+        t("inbox.responseTimeTitle"),
+        glance = report?.median_seconds?.let(ResponseTimeFormat::format),
+        action = { ReportWindow(days, onWindow) },
+    ) {
+        when {
+            report == null ->
+                Text(
+                    t("inbox.responseLoading"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(14.dp),
+                )
 
-        PaperCard(Modifier.fillMaxWidth()) {
-            when {
-                report == null ->
-                    Text(
-                        t("inbox.responseLoading"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(14.dp),
-                    )
+            !report.hasLeads -> NoLeadHeadline(report)
 
-                report.leads == 0 && (report.missed_callers?.total ?: 0) == 0 ->
-                    NoLeadHeadline(report)
-
-                else -> ResponseTimeBody(report, onOpenUnanswered)
-            }
+            else -> ResponseTimeBody(report, onOpenUnanswered)
         }
     }
+}
+
+/** Nobody new got in touch: nothing to say, so no panel. */
+internal val ResponseTimeReport.hasLeads: Boolean
+    get() = leads > 0 || (missed_callers?.total ?: 0) > 0
+
+/** Segmented, not a menu: three choices are faster to hit, and the current one stays readable. */
+@Composable
+internal fun ReportWindow(days: Int, onWindow: (Int) -> Unit) {
+    SegmentedControl(
+        segments = listOf(7, 30, 90).map { option ->
+            Segment(option, t("inbox.analyticsWindowDays", "days" to option.toString()))
+        },
+        selected = days,
+        onSelect = onWindow,
+        size = SegmentedSize.Sm,
+        minSegmentWidth = 48.dp,
+    )
 }
 
 @Composable
