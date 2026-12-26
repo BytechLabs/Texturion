@@ -45,8 +45,8 @@ export function TheirTime({
   if (!clock?.quiet) return null;
 
   return (
-    <div className="px-1 pb-1.5">
-      <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+    <div className="px-1 pb-2">
+      <p className="flex items-start gap-1.5 text-[13px] text-app-ink">
         <Moon
           className="mt-0.5 size-3.5 shrink-0"
           strokeWidth={1.75}

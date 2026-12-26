@@ -227,6 +227,14 @@ private fun TaskLine(
                 )
             }
         }
+        if (onOpen != null) {
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterVertically).size(IconSize.Default),
+            )
+        }
     }
 }
 

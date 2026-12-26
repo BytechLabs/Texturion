@@ -29,6 +29,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,6 +56,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.outlined.ContactPage
 import androidx.compose.material.icons.outlined.Description as DescriptionOutlined
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Mic
@@ -927,32 +929,6 @@ fun ThreadComposer(
             )
         }
 
-        // #225: above the box, below any banner, once there is something to send. Never over a
-        // note: it has no recipient to wake up.
-        if (!isNote && (state.text.isNotBlank() || state.photos.isNotEmpty())) {
-            theirTimeLine(destinationClock, locale)?.let { line ->
-                val guessed = destinationClock?.source != "contact"
-                Text(
-                    buildAnnotatedString {
-                        append(line)
-                        if (guessed && onSetTheirTimezone != null) {
-                            append(" ")
-                            withLink(
-                                LinkAnnotation.Clickable(
-                                    tag = "their-timezone",
-                                    styles = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline)),
-                                    linkInteractionListener = { onSetTheirTimezone() },
-                                ),
-                            ) { append(t("thread.setTheirTimezone")) }
-                        }
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
-                )
-            }
-        }
-
         if (!isNote && (suggestions.isNotEmpty() || suggesting)) {
             ReplySuggestionsRow(
                 suggestions = suggestions,
@@ -990,6 +966,14 @@ fun ThreadComposer(
             label = "composer-area",
         )
         Column(Modifier.fillMaxWidth().background(area)) {
+            // #225: over what is being written, once there is something to send. Never over a
+            // note: it has no recipient to wake up.
+            if (!isNote && (state.text.isNotBlank() || state.photos.isNotEmpty())) {
+                theirTimeLine(destinationClock, locale)?.let { line ->
+                    TheirNight(line, onSetTheirTimezone.takeIf { destinationClock?.source != "contact" })
+                }
+            }
+
             if (isNote) {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 20.dp, end = 12.dp),
@@ -2440,3 +2424,36 @@ suspend fun stageMmsMedia(
             StagedMediaInfo(name, bytes.size.toLong()),
         )
     }
+
+/** How late it is where the customer is, and the way to correct it when it is a guess. */
+@Composable
+private fun TheirNight(line: String, onSetTheirTimezone: (() -> Unit)?) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            Icons.Outlined.DarkMode,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(IconSize.Small),
+        )
+        Text(
+            buildAnnotatedString {
+                append(line)
+                if (onSetTheirTimezone != null) {
+                    append(" ")
+                    withLink(
+                        LinkAnnotation.Clickable(
+                            tag = "their-timezone",
+                            styles = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline)),
+                            linkInteractionListener = { onSetTheirTimezone() },
+                        ),
+                    ) { append(t("thread.setTheirTimezone")) }
+                }
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}

@@ -216,21 +216,28 @@ private struct TaskLine: View {
 
     private var words: some View {
         Button(action: onOpen) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(row.task.title)
-                    .font(.golos(15, weight: done ? .regular : .medium))
-                    .foregroundStyle(BrandColor.ink)
-                    .strikethrough(done)
-                    .lineLimit(2)
-                    .opacity(done ? finishedOpacity : 1)
-                if !row.line.isEmpty, !done {
-                    LineUnder(
-                        text: row.line,
-                        isVisit: row.when?.booked == true,
-                        color: row.isLate ? BrandColor.overdueAmber : BrandColor.muted500,
-                        lines: 2
-                    )
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(row.task.title)
+                        .font(.golos(15, weight: done ? .regular : .medium))
+                        .foregroundStyle(BrandColor.ink)
+                        .strikethrough(done)
+                        .lineLimit(2)
+                        .opacity(done ? finishedOpacity : 1)
+                    if !row.line.isEmpty, !done {
+                        LineUnder(
+                            text: row.line,
+                            isVisit: row.when?.booked == true,
+                            color: row.isLate ? BrandColor.overdueAmber : BrandColor.muted500,
+                            lines: 2
+                        )
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.scaled(IconSize.small, weight: .medium))
+                    .foregroundStyle(BrandColor.muted500)
+                    .accessibilityHidden(true)
             }
             .multilineTextAlignment(.leading)
             .padding(.vertical, 8)

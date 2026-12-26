@@ -351,17 +351,6 @@ struct ThreadComposerView: View {
     @ViewBuilder
     private var composerBody: some View {
         VStack(spacing: 0) {
-            // #225: above the box, below any banner, once there is something to send. Never over a
-            // note: it has no recipient to wake up.
-            if !isNote, canSend, let line = theirTimeLine(destinationClock, locale: appLocale) {
-                theirTime(line)
-                    .font(.golos(11))
-                    .foregroundStyle(BrandColor.muted600)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 6)
-            }
-
             if !isNote, !suggestions.isEmpty || suggesting {
                 replySuggestionsRow
             }
@@ -492,6 +481,12 @@ struct ThreadComposerView: View {
     private var writingArea: some View {
         VStack(spacing: 0) {
             if isNote { noteHeading }
+
+            // #225: over what is being written, once there is something to send. Never over a
+            // note: it has no recipient to wake up.
+            if !isNote, canSend, let line = theirTimeLine(destinationClock, locale: appLocale) {
+                theirNight(line)
+            }
 
             if !isNote, !state.photos.isEmpty {
                 PhotoChipsRow(photos: state.photos) { id in
@@ -624,6 +619,20 @@ struct ThreadComposerView: View {
                 }
             }
         }
+    }
+
+    private func theirNight(_ line: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "moon")
+                .font(.scaled(IconSize.small))
+                .accessibilityHidden(true)
+            theirTime(line)
+                .font(.golos(13))
+        }
+        .foregroundStyle(BrandColor.ink)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
     }
 
     @ViewBuilder

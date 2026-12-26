@@ -273,10 +273,12 @@ function TaskRow({
           </span>
         )}
       </span>
-      {step && (
+      {step ? (
         <span className="relative ml-auto shrink-0 self-center">
           <NextStep {...step} tone={tone} />
         </span>
+      ) : (
+        <ChevronRight className={cn("pointer-events-none size-4 shrink-0 self-center", tone ? "opacity-70" : "text-app-muted-2")} strokeWidth={1.75} aria-hidden />
       )}
     </li>
   );
