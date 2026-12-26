@@ -423,7 +423,7 @@ private fun CapCard(
  * catch-all that only appears when something is unaccounted for, so the parts
  * can never quietly add up to less than what is really held.
  *
- * Deliberately NOT a meter: storage is free and capless, so there is no maximum
+ * Deliberately NOT a meter: storage is free, so there is no maximum
  * to fill and no remaining to run out of.
  */
 /**

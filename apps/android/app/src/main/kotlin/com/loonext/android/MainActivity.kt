@@ -117,6 +117,7 @@ import com.loonext.android.features.setup.Setup
 import com.loonext.android.ui.common.LocalOpenTrash
 import com.loonext.android.features.shell.AccountSheet
 import com.loonext.android.features.shell.MainShell
+import com.loonext.android.features.shell.NumberNeedsYouBanner
 import com.loonext.android.features.auth.MfaGate
 import com.loonext.android.features.auth.NewPasswordScreen
 import com.loonext.android.features.shell.RootState
@@ -314,9 +315,8 @@ fun settingsSectionFor(slug: String?): SettingsSection? = when (slug?.trim()) {
     "help" -> SettingsSection.Help
     "ai" -> SettingsSection.Ai
     "whats-new" -> SettingsSection.WhatsNew
-    // Two web routes, one Android section: "Profile & account" is a single
-    // screen here, so both land on it rather than one of them landing nowhere.
-    "profile", "account" -> SettingsSection.Profile
+    // Account was called Profile, and older links still say so.
+    "account", "profile" -> SettingsSection.Account
     "business-hours" -> SettingsSection.Hours
     // The away reply had a page of its own before it joined the automatic texts.
     "automatic-texts", "away-reply" -> SettingsSection.AutomaticTexts
@@ -907,7 +907,7 @@ private fun ReadyShell(
             val myRead = event.event.startsWith("read.") &&
                 (event.payload["user_id"] as? JsonPrimitive)?.contentOrNull == me.user_id
             when (event.event.substringBefore('.')) {
-                "message", "conversation", "task", "call" -> countsKey++
+                "message", "conversation", "task", "call", "registration", "port" -> countsKey++
                 "read" -> if (myRead) countsKey++
                 else -> Unit
             }
@@ -971,10 +971,18 @@ private fun ReadyShell(
                 onOpenAccountSheet = { sheetOpen = true },
                 topNotice = {
                     TwoFactorDeadlineBanner(hydratedMe.company) {
-                        push(Overlay.Settings(SettingsSection.Profile))
+                        push(Overlay.Settings(SettingsSection.Account))
                     }
-                    RegistrationSetupBanner(hydratedMe.company?.registration?.completion_step, role) {
-                        push(Overlay.Registration)
+                    val setupStep = hydratedMe.company?.registration?.completion_step
+                    RegistrationSetupBanner(setupStep, role) { push(Overlay.Registration) }
+                    NumberNeedsYouBanner(hydratedMe.company?.needs_you.takeIf { setupStep == null }) { need ->
+                        push(
+                            if (need.kind.startsWith("registration_")) {
+                                Overlay.Registration
+                            } else {
+                                Overlay.Settings(SettingsSection.Numbers)
+                            },
+                        )
                     }
                 },
                 floatingAction = if (tab == ShellTab.Inbox) {
@@ -1307,7 +1315,7 @@ private fun ReadyShell(
                                 }
                                 if (!hasInbox && section == SettingsSection.Billing) {
                                     TwoFactorDeadlineBanner(hydratedMe.company) {
-                                        section = SettingsSection.Profile
+                                        section = SettingsSection.Account
                                     }
                                 }
                                 SettingsHome(

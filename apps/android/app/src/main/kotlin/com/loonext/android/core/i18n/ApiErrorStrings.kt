@@ -199,10 +199,14 @@ object ApiErrorStrings : AppStrings.Section {
             "The number is from {numberCountry}. Your workspace is registered in {workspaceCountry}.",
         "apiRefusals.workspaceBeingErased" to
             "This workspace is being erased and can't be reopened.",
+        "apiRefusals.accountDeleteSignInAgain" to
+            "To delete your account, sign out, sign in again, and delete it within 10 minutes.",
+        "apiRefusals.teamRoleJustChanged" to
+            "This person's role just changed. Refresh and try again.",
         "apiRefusals.workspaceReopenOwnerOnly" to
             "Only the owner can reopen this workspace.",
         "apiRefusals.billingAccountRequired" to
-            "No billing account yet — complete checkout first.",
+            "No billing account yet. Complete checkout first.",
         "apiRefusals.billingDowngradeReleaseNumber" to
             "Release your extra phone number before downgrading to Starter.",
         "apiRefusals.billingNoSubscriptionToResume" to
@@ -212,11 +216,11 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.billingPlanNotPaused" to
             "Your plan isn't paused.",
         "apiRefusals.billingResubscribeToChange" to
-            "Your subscription is canceled — resubscribe to change plans.",
+            "Your subscription is canceled. Resubscribe to change plans.",
         "apiRefusals.billingStartBeforeRestoringNumber" to
-            "Start your subscription again first — then you can bring this number back.",
+            "Start your subscription again first. Then you can bring this number back.",
         "apiRefusals.billingSubscriptionRequired" to
-            "No subscription to change — complete checkout first.",
+            "No subscription to change. Complete checkout first.",
         "apiRefusals.extraNumberUnavailable" to
             "Extra numbers aren't available yet. Contact support.",
         "apiRefusals.idempotencyKeyRequired" to
@@ -232,7 +236,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.portResubmitNeedsFix" to
             "Only a port that needs a fix can be resubmitted.",
         "apiRefusals.portWirelessPinRequired" to
-            "This is a wireless number — the port-out PIN / passcode from your current carrier is required to transfer it.",
+            "This is a wireless number. The port-out PIN / passcode from your current carrier is required to transfer it.",
         "apiRefusals.scheduledPlanNumberLimit" to
             "Your scheduled plan has no room for another phone number.",
         "apiRefusals.soleProprietorNumberLimit" to
@@ -252,11 +256,11 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.teamOwnerRoleFixed" to
             "The owner role cannot be changed.",
         "apiRefusals.textEnablementResubmitLimit" to
-            "This order has been resubmitted too many times — cancel it and start again, or contact support.",
+            "This order has been resubmitted too many times. Cancel it and start again, or contact support.",
         "apiRefusals.textEnablementUnsupportedNumber" to
             "This number isn't a US or Canadian local number we can text-enable.",
         "apiRefusals.textEnablementVerificationLimit" to
-            "Too many verification attempts for this order — cancel it and start again, or contact support.",
+            "Too many tries to confirm this number. Try again tomorrow, or contact support if it still doesn't work.",
         "apiRefusals.textEnablementVerificationUnavailable" to
             "The hosted-messaging order hasn't been created yet; verification isn't available until it exists.",
         "apiRefusals.areaCodeCountryMismatch" to
@@ -268,6 +272,18 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.carrierOptOutNeedsStart" to
             "This customer texted STOP, so their carrier is blocking your texts. Only they can undo it, by texting START to your number.",
         "apiRefusals.contactNotFound" to "No such contact.",
+        "apiRefusals.contactInTrash" to
+            "This contact is in the Trash. Ask an owner or admin to restore it.",
+        "apiRefusals.fileDeleteNotYours" to
+            "Only the person who added this file, or an owner or admin, can delete it.",
+        "apiRefusals.fileStorageFull" to
+            "Your workspace's file storage is full. Delete files you don't need, then delete them forever from the Trash. Contact support if you need more room.",
+        "apiRefusals.uploadNeedsPlan" to
+            "Adding files needs an active plan. An owner can restart it in billing.",
+        "apiRefusals.exportsTooFast" to
+            "Too many exports in a row. Wait a minute and try again.",
+        "apiRefusals.uploadsTooFast" to
+            "Too many files at once. Wait a minute and add the rest.",
         "apiRefusals.contactNumberNotFound" to
             "No such contact number.",
         "apiRefusals.contactUnmergeMainNumberInUse" to
@@ -303,6 +319,19 @@ object ApiErrorStrings : AppStrings.Section {
             "Texting is paused while we deal with an issue. Nothing you sent was lost.",
         "apiRefusals.paymentsNotSetUp" to
             "This workspace has not set up payments yet.",
+        "apiRefusals.tooManyTries" to "Too many tries. Wait a minute and try again.",
+        "apiRefusals.callingSignInPaused" to
+            "Calling is off for you for now, because calls were placed from outside Loonext. Try again tomorrow, or contact support.",
+        "apiRefusals.dailyCallLimit" to
+            "You've reached today's limit for calling out. It opens again in about {hours} h. People can still call you.",
+        "apiRefusals.greetingLimit" to
+            "You have {count} greetings, the most a workspace can keep. Delete one to record another.",
+        "apiRefusals.portNumberInUse" to
+            "This number is already in service on Loonext, so it can't be transferred in. Contact support if it's yours.",
+        "apiRefusals.textEnablementDailyLimit" to
+            "You've started texting on several numbers today. Try again tomorrow.",
+        "apiRefusals.textEnablementUnconfirmedLimit" to
+            "Several numbers you asked for were never confirmed. Contact support to add another.",
         "apiRefusals.portAlreadyPending" to
             "A transfer for this number is already in progress.",
         "apiRefusals.publicTaskInvalidRepeat" to "repeat: not a valid rule.",
@@ -578,6 +607,10 @@ object ApiErrorStrings : AppStrings.Section {
             "Ce numéro provient du pays {numberCountry}. Votre espace de travail est inscrit dans le pays {workspaceCountry}.",
         "apiRefusals.workspaceBeingErased" to
             "Cet espace de travail est en cours d’effacement et ne peut plus être rouvert.",
+        "apiRefusals.accountDeleteSignInAgain" to
+            "Pour supprimer votre compte, déconnectez-vous, reconnectez-vous, puis supprimez-le dans les 10 minutes.",
+        "apiRefusals.teamRoleJustChanged" to
+            "Le rôle de cette personne vient de changer. Actualisez et réessayez.",
         "apiRefusals.workspaceReopenOwnerOnly" to
             "Seul le propriétaire peut rouvrir cet espace de travail.",
         "apiRefusals.billingAccountRequired" to
@@ -635,7 +668,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.textEnablementUnsupportedNumber" to
             "L’activation des textos est offerte pour les numéros locaux admissibles du Canada et des États-Unis.",
         "apiRefusals.textEnablementVerificationLimit" to
-            "Vous avez atteint la limite de tentatives de vérification. Annulez la demande et recommencez, ou communiquez avec le soutien.",
+            "Trop de tentatives pour confirmer ce numéro. Réessayez demain ou communiquez avec le soutien si le problème persiste.",
         "apiRefusals.textEnablementVerificationUnavailable" to
             "Attendez la création de la demande d’activation des textos avant de vérifier le numéro.",
         "apiRefusals.areaCodeCountryMismatch" to
@@ -647,6 +680,18 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.carrierOptOutNeedsStart" to
             "Ce client a texté STOP. Son fournisseur bloque vos textos. Seul le client peut lever ce blocage en textant START à votre numéro.",
         "apiRefusals.contactNotFound" to "Ce contact est introuvable.",
+        "apiRefusals.contactInTrash" to
+            "Ce contact est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",
+        "apiRefusals.fileDeleteNotYours" to
+            "Seule la personne qui a ajouté ce fichier, un propriétaire ou un administrateur peut le supprimer.",
+        "apiRefusals.fileStorageFull" to
+            "L'espace de stockage de vos fichiers est plein. Supprimez les fichiers inutiles, puis supprimez-les définitivement de la corbeille. Écrivez au soutien s'il vous faut plus d'espace.",
+        "apiRefusals.uploadNeedsPlan" to
+            "Il faut un forfait actif pour ajouter des fichiers. Un propriétaire peut le réactiver dans la facturation.",
+        "apiRefusals.exportsTooFast" to
+            "Trop d'exportations de suite. Attendez une minute, puis réessayez.",
+        "apiRefusals.uploadsTooFast" to
+            "Trop de fichiers à la fois. Attendez une minute, puis ajoutez les autres.",
         "apiRefusals.contactNumberNotFound" to
             "Ce numéro ne figure pas dans cette fiche de contact.",
         "apiRefusals.contactUnmergeMainNumberInUse" to
@@ -682,6 +727,20 @@ object ApiErrorStrings : AppStrings.Section {
             "L’envoi de textos est suspendu pendant que nous réglons un problème. Vos textos ont été conservés.",
         "apiRefusals.paymentsNotSetUp" to
             "Les paiements ne sont pas encore configurés dans cet espace de travail.",
+        "apiRefusals.tooManyTries" to
+            "Trop de tentatives. Attendez une minute et réessayez.",
+        "apiRefusals.callingSignInPaused" to
+            "Vos appels sont désactivés pour le moment, car des appels ont été passés en dehors de Loonext. Réessayez demain ou communiquez avec le soutien.",
+        "apiRefusals.dailyCallLimit" to
+            "Vous avez atteint la limite d’appels sortants pour aujourd’hui. Vous pourrez rappeler dans environ {hours} h. On peut toujours vous joindre.",
+        "apiRefusals.greetingLimit" to
+            "Vous avez {count} messages d’accueil, le maximum par espace de travail. Supprimez-en un pour en enregistrer un autre.",
+        "apiRefusals.portNumberInUse" to
+            "Ce numéro est déjà en service sur Loonext et ne peut pas être transféré. Communiquez avec le soutien s’il est à vous.",
+        "apiRefusals.textEnablementDailyLimit" to
+            "Vous avez demandé l’activation des textos pour plusieurs numéros aujourd’hui. Réessayez demain.",
+        "apiRefusals.textEnablementUnconfirmedLimit" to
+            "Plusieurs des numéros demandés n’ont jamais été confirmés. Communiquez avec le soutien pour en ajouter un autre.",
         "apiRefusals.portAlreadyPending" to
             "Un transfert est déjà en cours pour ce numéro.",
         "apiRefusals.publicTaskInvalidRepeat" to "La règle de récurrence n’est pas valide.",

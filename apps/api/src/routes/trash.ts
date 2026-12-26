@@ -1,6 +1,7 @@
 /**
  * #691 — deleting a message, a conversation, a call or a voicemail, and the
- * workspace Trash that holds them for 30 days.
+ * workspace Trash that holds them for 30 days. A file waits there too; its delete
+ * route is in routes/attachments.ts, because its uploader may also delete it.
  *
  * Every route here asks for `records.delete`: owner and admin by default, never a
  * member. Deleting is a soft move into the Trash: the item is hidden from every
@@ -251,7 +252,11 @@ trashRoutes.get("/trash/source-tasks/:kind/:id", requireCapability("records.dele
   return c.json({ linked_tasks: linkedTasks });
 });
 
-/** GET /v1/trash — what is in the Trash, newest deletion first. */
+/**
+ * GET /v1/trash — what is in the Trash, newest deletion first. `include=files` adds
+ * deleted files. An app that does not ask for them was made before they were kept
+ * here, and could not show one.
+ */
 trashRoutes.get("/trash", requireCapability("records.delete"), async (c) => {
   const limit = parseLimit(c, 25, 100);
   const cursor = parseCursor(c);
@@ -264,6 +269,7 @@ trashRoutes.get("/trash", requireCapability("records.delete"), async (c) => {
       p_cursor_ts: cursor?.ts ?? null,
       p_cursor_id: cursor?.id ?? null,
       p_hidden_number_ids: who.hidden,
+      p_include_files: c.req.query("include") === "files",
     }),
     "trash list",
   );

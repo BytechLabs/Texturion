@@ -84,7 +84,8 @@ ${IOS_SECTION}
 - [ ] Close this issue. It is open precisely because the work is not done.
 BODY
 
-EXISTING=$(gh issue list --state open --search "$TITLE in:title" \
+# Only issues this workflow filed: anybody can open one with the same title.
+EXISTING=$(gh issue list --state open --app github-actions --label P1 --search "$TITLE in:title" \
   --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -1)
 
 if [ -n "$EXISTING" ]; then
@@ -135,7 +136,7 @@ tag_for() {
 # filed by this point, so a GitHub hiccup during cleanup must not fail the step
 # and make a green release look broken. The worst case is one stale P1 that the
 # next release retires instead.
-OPEN_HANDOFFS=$(gh issue list --state open --search 'Upload to the stores in:title' \
+OPEN_HANDOFFS=$(gh issue list --state open --app github-actions --label P1 --search 'Upload to the stores in:title' \
   --json number,title --jq '.[] | "\(.number)\t\(.title)"' || true)
 
 while IFS=$'\t' read -r OLD_NUMBER OLD_TITLE; do

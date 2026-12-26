@@ -29,12 +29,23 @@ describe("#719 settings search", () => {
         "business-hours",
         "numbers-list", // per-number hours
         "closed-dates",
-        "calendar",
         "quiet-hours-row",
       ]),
     );
     // The workspace's own setting, named by its label, comes first.
     expect(found[0]).toBe("time-zone");
+  });
+
+  it("SS-2b: each client finds only the settings it has", () => {
+    const onPhone = (query: string) =>
+      searchSettings(query, "en", everything, "phone").map((r) => r.entry.anchor);
+    for (const word of ["lock", "face id"]) {
+      expect(onPhone(word), word).toContain("app-lock");
+      expect(anchorsOf(word), word).not.toContain("app-lock");
+    }
+    expect(onPhone("mobile data")).toContain("mobile-data");
+    expect(onPhone("keyboard shortcuts")).toEqual([]);
+    expect(anchorsOf("keyboard shortcuts")).toContain("shortcuts");
   });
 
   it("SS-3: the words people actually type find the time zone and the hours", () => {

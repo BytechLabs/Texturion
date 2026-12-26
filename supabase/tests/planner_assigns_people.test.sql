@@ -41,6 +41,10 @@ begin
   if (select assigned_user_id from public.tasks where id = task) is distinct from owner_id
   then raise exception 'Booking somebody replaced the person who already had the task'; end if;
 
+  if (public.api_dispatch_read(company, owner_id, current_date, 7) #>> '{tasks,0,last_visit_ends}')::timestamptz
+    is distinct from monday + interval '4 hours'
+  then raise exception 'The Planner cannot tell when the last visit ends'; end if;
+
   my_task := public.api_for_you_by_line(company, sam, now(), 20, null, null) -> 'my_tasks' -> 0;
   if (my_task ->> 'task_id')::uuid is distinct from task or (my_task ->> 'scheduled_at')::timestamptz is distinct from monday
   then raise exception 'Sam cannot see when he is booked: %', my_task; end if;

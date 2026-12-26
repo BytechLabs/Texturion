@@ -163,6 +163,7 @@ fun MessageBubble(
     mintOriginalAttachmentUrl: suspend (String) -> String = mintAttachmentUrl,
     /** Only a note's files can be deleted. What a customer sent or was sent stays. */
     onDeleteFile: ((AttachmentSummary) -> Unit)? = null,
+    canDeleteFile: (AttachmentSummary) -> Boolean = { true },
     gettingFiles: Boolean = false,
 ) {
     val outbound = message.direction == MessageDirection.OUTBOUND
@@ -248,6 +249,7 @@ fun MessageBubble(
                         onLongPress = onLongPress,
                         onOpenAttachment = onOpenAttachment,
                         onDeleteFile = onDeleteFile.takeIf { note },
+                        canDeleteFile = canDeleteFile,
                     )
                 }
                 if (!note) media()
@@ -357,8 +359,10 @@ private fun MessageMedia(
     onLongPress: () -> Unit,
     onOpenAttachment: (AttachmentSummary) -> Unit,
     onDeleteFile: ((AttachmentSummary) -> Unit)?,
+    canDeleteFile: (AttachmentSummary) -> Boolean,
 ) {
-    fun deleteAction(file: AttachmentSummary): (() -> Unit)? = onDeleteFile?.let { delete -> { delete(file) } }
+    fun deleteAction(file: AttachmentSummary): (() -> Unit)? =
+        onDeleteFile?.takeIf { canDeleteFile(file) }?.let { delete -> { delete(file) } }
     val spacing = Modifier.padding(bottom = 4.dp)
     val byKind = message.attachments.groupBy { mmsKindOf(it.content_type) }
     byKind[MmsKind.Image].orEmpty().forEach { attachment ->

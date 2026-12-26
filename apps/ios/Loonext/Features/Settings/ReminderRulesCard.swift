@@ -236,6 +236,7 @@ private struct ReminderRuleRow: View {
                     )
                 )
                 .labelsHidden()
+                .tint(BrandColor.accentMark)
                 .disabled(!canEdit)
 
                 Spacer()

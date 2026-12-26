@@ -97,6 +97,7 @@ internal fun ContactRecordMenu(
                 canBlock = false,
                 canDelete = canDelete,
                 canExport = false,
+                canOptIn = contact.can_opt_in != false,
             ),
         ),
         onSelect = { actionId, _ ->

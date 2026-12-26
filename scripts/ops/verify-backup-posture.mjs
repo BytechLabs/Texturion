@@ -38,9 +38,18 @@
  * Exits 1 while PITR is off, so it can gate answering a security questionnaire
  * or quoting an RPO anywhere: a non-zero exit is the script refusing to let the
  * tighter claim be made.
+ *
+ * WITH --newest it asks one other question: did last night's backup happen? It
+ * exits 1 when the newest backup failed, is missing or is over MAX_AGE_HOURS
+ * old, whatever PITR says, and prints no project ref. .github/workflows/ops.yml
+ * runs that every day.
  */
+import { resolve } from "node:path";
 
 const API = "https://api.supabase.com/v1";
+
+/** Backups are daily; the rest is room for one that starts late. */
+const MAX_AGE_HOURS = 30;
 
 function required(name) {
   const value = process.env[name]?.trim();
@@ -60,6 +69,26 @@ function hoursBetween(fromIso, toIso) {
   return Math.round((ms / 3_600_000) * 10) / 10;
 }
 
+/** What is wrong with the newest backup in the Management API's answer, or null. */
+export function newestBackupProblem(data, now = new Date()) {
+  // With PITR on there may be no daily rows, only the window it can restore to.
+  const latest = data.physical_backup_data?.latest_physical_backup_date_unix;
+  const rows = [
+    ...(data.backups ?? []),
+    ...(data.pitr_enabled === true && latest
+      ? [{ inserted_at: new Date(latest * 1000).toISOString(), status: "COMPLETED" }]
+      : []),
+  ].toSorted((a, b) => new Date(b.inserted_at) - new Date(a.inserted_at));
+  if (rows.length === 0) return "there is no backup at all";
+  if (rows[0].status === "FAILED") return `the newest backup, from ${rows[0].inserted_at}, failed`;
+  // One still running is not a backup yet, so the age is the last finished one's.
+  const done = rows.find((row) => row.status === "COMPLETED");
+  if (!done) return "no backup in the list has completed";
+  const age = hoursBetween(done.inserted_at, now.toISOString());
+  if (!(age <= MAX_AGE_HOURS)) return `the newest completed backup is ${age}h old, over ${MAX_AGE_HOURS}h`;
+  return null;
+}
+
 async function main() {
   const token = required("SUPABASE_ACCESS_TOKEN");
   const ref = required("SUPABASE_PROJECT_REF");
@@ -75,6 +104,20 @@ async function main() {
     process.exit(1);
   }
   const data = await response.json();
+
+  if (process.argv.includes("--newest")) {
+    const problem = newestBackupProblem(data);
+    if (problem) {
+      console.error(
+        `Production's database backup needs a look: ${problem}. Supabase's ` +
+          `Database > Backups page has the list; docs/DISASTER-RECOVERY.md says what to do.`,
+      );
+      process.exit(1);
+    }
+    console.log(`The newest database backup completed within the last ${MAX_AGE_HOURS} hours.`);
+    return;
+  }
+
   const backups = (data.backups ?? [])
     .map((row) => row.inserted_at)
     .toSorted();
@@ -114,4 +157,4 @@ async function main() {
   process.exit(pitr ? 0 : 1);
 }
 
-await main();
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) await main();

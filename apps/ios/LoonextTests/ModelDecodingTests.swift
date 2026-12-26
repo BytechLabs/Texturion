@@ -78,7 +78,7 @@ final class ModelDecodingTests: XCTestCase {
         // of thing only a rendered picture shows you.
         XCTAssertEqual(
             leadSourceHeadline(report),
-            "Most of the work you can account for came from your website — 45 of 85."
+            "Most of the work you can account for came from your website, 45 of 85."
         )
     }
 

@@ -147,6 +147,12 @@ private func handoverProveThenRetry(
         guard let again = HandoverConfirmation.kind(of: (error as? ApiError)?.code) else {
             return .failed(message: error.userMessage)
         }
+        // An authenticator set up during this sign-in is followed by the emailed code.
+        // Nothing was refused, and the email has not been sent yet.
+        if again == .email {
+            try? await scope.repo.requestHandoverCode(scope.companyId, action: proof.action)
+            return .needsCode(kind: again, refused: false)
+        }
         return .needsCode(kind: again, refused: true)
     }
 }

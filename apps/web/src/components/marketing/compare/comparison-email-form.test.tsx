@@ -4,17 +4,22 @@
 import { requireString } from "../../../lib/api/test-support";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stubTurnstile } from "@/test/turnstile";
 import { ComparisonEmailForm } from "./comparison-email-form";
 
-vi.mock("@/env", () => ({
-  publicEnv: { NEXT_PUBLIC_API_URL: "https://api.test" },
+const env = vi.hoisted((): { NEXT_PUBLIC_API_URL: string; NEXT_PUBLIC_TURNSTILE_SITE_KEY?: string } => ({
+  NEXT_PUBLIC_API_URL: "https://api.test",
 }));
+vi.mock("@/public-env", () => ({ clientEnv: env }));
 vi.mock("@/lib/analytics/events", () => ({
   trackComparisonRequested: vi.fn(),
 }));
 
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  delete env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+});
 
 async function submit(locale: "en" | "fr-CA") {
   let submitted: Record<string, unknown> | null = null;
@@ -54,5 +59,16 @@ describe("comparison request locale", () => {
 
   it("keeps the English request explicit", async () => {
     await expect(submit("en")).resolves.toMatchObject({ locale: "en" });
+  });
+
+  it("sends the security check's token", async () => {
+    env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = "site-key";
+    const turnstile = stubTurnstile();
+    turnstile.render.mockImplementation((_container, options) => {
+      expect(options.action).toBe("comparison");
+      options.callback("token-1");
+      return "widget";
+    });
+    await expect(submit("en")).resolves.toMatchObject({ turnstileToken: "token-1" });
   });
 });

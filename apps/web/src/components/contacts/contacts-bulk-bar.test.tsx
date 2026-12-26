@@ -53,10 +53,10 @@ const ROWS = [
   { id: "c2", name: "Ben", phone_e164: "+16135550102", tags: [] },
 ] as unknown as ContactListItem[];
 
-function renderBar(canMerge: boolean) {
+function renderBar(canMerge: boolean, canExport = false) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ContactsBulkBar selected={ROWS} canEdit canMerge={canMerge} onClear={vi.fn()} />
+      <ContactsBulkBar selected={ROWS} canEdit canMerge={canMerge} canExport={canExport} onClear={vi.fn()} />
     </QueryClientProvider>,
   );
 }
@@ -71,6 +71,14 @@ describe(ContactsBulkBar, () => {
     expect(
       screen.getByRole("menuitemcheckbox", { name: "Warranty" }).getAttribute("aria-checked"),
     ).toBe("mixed");
+  });
+
+  it("offers Export only to somebody who may export", () => {
+    renderBar(false);
+    expect(screen.queryByRole("button", { name: /export/i })).toBeNull();
+    cleanup();
+    renderBar(false, true);
+    expect(screen.getByRole("button", { name: /export/i })).toBeInstanceOf(Element);
   });
 
   it("shows no More menu to a member who may neither merge nor delete", () => {

@@ -46,7 +46,7 @@ export const miscEn = {
   photosNone: "There are no photos on this job yet.",
   photosIntro: "The work on your job, as it was photographed.",
   photosTruncated:
-    "This job has more photos than fit on one page — these are the first " +
+    "This job has more photos than fit on one page. These are the first " +
     "{count}. Ask {business} if you need the rest.",
   /* Words more than one of these surfaces says. */
   retry: "Retry",
@@ -100,9 +100,9 @@ export const miscEn = {
   fileDeleteFailed: "Couldn't delete that file. Try again.",
   deleteFileTitle: "Delete this file?",
   deleteFileNamedBody:
-    "\"{name}\" is removed for everyone on the crew. This can't be undone.",
+    "\"{name}\" is removed for everyone on the crew. An owner or admin can restore it from the Trash for 30 days.",
   deleteFileBody:
-    "This file is removed for everyone on the crew. This can't be undone.",
+    "This file is removed for everyone on the crew. An owner or admin can restore it from the Trash for 30 days.",
   deleteFileAction: "Delete file",
 
   /* Attachments — drawing on a photo (photo-markup-dialog.tsx). The tool
@@ -135,7 +135,7 @@ export const miscEn = {
   alertsPausedPush: "Push alerts are paused",
   alertsPausedStillPush: "You're still getting push.",
   alertsPausedBody:
-    "{what} for today — this workspace hit its daily limit.{still} They resume",
+    "{what} for today. This workspace hit its daily limit.{still} They resume",
   alertsPausedBodyEnd: ". Your messages are all still here.",
 
   /* Push on this device, under the push switch on /settings/notifications */
@@ -194,7 +194,7 @@ export const miscEn = {
   ownershipSettled: "Nothing is changing hands",
   ownershipYouOwnIt:
     "You own this workspace. If you ever can't get in, a backup owner is the " +
-    "one person who can ask to take over — name one before you need one.",
+    "one person who can ask to take over. Name one before you need one.",
   ownershipUnchanged:
     "This workspace has the owner it has always had. If that ever needs to " +
     "change, whoever it involves will find it here.",
@@ -210,14 +210,14 @@ export const miscEn = {
     "told either way. The offer expires {when}.",
   ownershipDetailCompleteClaim:
     "The waiting period is over and nobody stopped it. Completing this makes " +
-    "you the owner — billing, the spending cap and your numbers — and puts " +
+    "you the owner, with billing, the spending cap and your numbers, and puts " +
     "the previous owner on the team as an admin.",
   ownershipDetailClaimWaiting:
     "The owner has been emailed and can stop this until {when}. If nobody " +
     "stops it, you can complete the takeover after that.",
   ownershipDetailBackupStanding:
-    "If the owner ever can't get in — they leave, they lose access to their " +
-    "email, or worse — you're the one person who can ask to take over. They " +
+    "If the owner ever can't get in (they leave, they lose access to their " +
+    "email, or worse), you're the one person who can ask to take over. They " +
     "get a week to say no, and everyone on the team is told. Nothing " +
     "changes until you ask.",
   ownershipDetailOfferPending:
@@ -357,8 +357,8 @@ export const miscFr: Translated<typeof miscEn> = {
   aiVoicemailIntakeSends: "la transcription du message vocal, pour en extraire le problème décrit par l'appelant et l'adresse qu'il a donnée",
   aiCallWrapupLabel: "Comptes rendus d'appel",
   aiCallWrapupSends: "la dictée du membre de l'équipe après la fin de l'appel, pour la mettre par écrit sous forme de note. Jamais l'appel lui-même et jamais la voix du client",
-  aiThreadSummaryLabel: "Récapitulatifs de conversation",
-  aiThreadSummarySends: "jusqu'aux 40 messages les plus récents de cette conversation, pour rédiger un court récapitulatif à l'intention d'un membre de l'équipe qui ne l'a pas lue. Les notes internes ne sont jamais incluses",
+  aiThreadSummaryLabel: "Résumés de conversation",
+  aiThreadSummarySends: "jusqu'aux 40 messages les plus récents de cette conversation, pour rédiger un court résumé à l'intention d'un membre de l'équipe qui ne l'a pas lue. Les notes internes ne sont jamais incluses",
   photoLinkUnavailableTitle: "Ce lien n'est pas disponible",
   photoLinkUnavailableDetail:
     "Il a peut-être expiré. Demandez-en un nouveau à la personne qui vous l'a envoyé.",
@@ -370,8 +370,8 @@ export const miscFr: Translated<typeof miscEn> = {
   photosNone: "Il n'y a pas encore de photos pour ces travaux.",
   photosIntro: "Les travaux effectués chez vous, tels qu'ils ont été photographiés.",
   photosTruncated:
-    "Ces travaux comptent plus de photos qu'une seule page peut afficher — " +
-    "voici les {count} premières. Demandez le reste à {business} si vous en " +
+    "Ces travaux comptent plus de photos qu'une seule page peut afficher. " +
+    "Voici les {count} premières. Demandez le reste à {business} si vous en " +
     "avez besoin.",
   retry: "Réessayer",
   turnOn: "Activer",
@@ -426,9 +426,9 @@ export const miscFr: Translated<typeof miscEn> = {
   fileDeleteFailed: "Impossible de supprimer ce fichier. Réessayez.",
   deleteFileTitle: "Supprimer ce fichier ?",
   deleteFileNamedBody:
-    "« {name} » est retiré pour toute l'équipe. Cette action est irréversible.",
+    "« {name} » est retiré pour toute l'équipe. Un propriétaire ou un administrateur peut le restaurer depuis la corbeille pendant 30 jours.",
   deleteFileBody:
-    "Ce fichier est retiré pour toute l'équipe. Cette action est irréversible.",
+    "Ce fichier est retiré pour toute l'équipe. Un propriétaire ou un administrateur peut le restaurer depuis la corbeille pendant 30 jours.",
   deleteFileAction: "Supprimer le fichier",
 
   markupTitle: "Pointez quelque chose",
@@ -456,7 +456,7 @@ export const miscFr: Translated<typeof miscEn> = {
   alertsPausedPush: "Les alertes push sont en pause",
   alertsPausedStillPush: "Vous recevez encore les alertes push.",
   alertsPausedBody:
-    "{what} pour aujourd'hui — cet espace de travail a atteint sa limite " +
+    "{what} pour aujourd'hui. Cet espace de travail a atteint sa limite " +
     "quotidienne.{still} Elles reprennent",
   alertsPausedBodyEnd: ". Vos messages sont tous encore là.",
 
@@ -517,18 +517,18 @@ export const miscFr: Translated<typeof miscEn> = {
   ownershipOfferedOut:
     "La propriété de cet espace de travail a été offerte à un coéquipier.",
   ownershipClaimedByBackup:
-    "Le propriétaire suppléant a demandé à reprendre cet espace de travail.",
+    "Le propriétaire de relève a demandé à reprendre cet espace de travail.",
   ownershipStopThis: "Arrêter cela",
   ownershipSettled: "Rien ne change de mains",
   ownershipYouOwnIt:
     "Vous êtes propriétaire de cet espace de travail. Si vous ne pouvez plus " +
-    "y accéder un jour, un propriétaire suppléant est la seule personne qui " +
-    "peut demander à reprendre — nommez-en un avant d'en avoir besoin.",
+    "y accéder un jour, un propriétaire de relève est la seule personne qui " +
+    "peut demander à reprendre. Nommez-en un avant d'en avoir besoin.",
   ownershipUnchanged:
     "Cet espace de travail a le propriétaire qu'il a toujours eu. Si cela " +
     "doit changer un jour, les personnes concernées le trouveront ici.",
   ownershipManageSuccession: "Gérer la succession",
-  ownershipNameBackup: "Nommer un propriétaire suppléant",
+  ownershipNameBackup: "Nommer un propriétaire de relève",
   ownershipForYou: "Ceci est pour vous",
   ownershipAcceptAction: "Accepter la propriété",
   ownershipCompleteAction: "Terminer la reprise",
@@ -540,16 +540,16 @@ export const miscFr: Translated<typeof miscEn> = {
     "L'offre expire {when}.",
   ownershipDetailCompleteClaim:
     "Le délai d'attente est écoulé et personne ne l'a arrêté. Terminer cette " +
-    "reprise fait de vous le propriétaire — la facturation, le plafond de " +
-    "dépenses et vos numéros — et place l'ancien propriétaire dans l'équipe " +
+    "reprise fait de vous le propriétaire, avec la facturation, le plafond de " +
+    "dépenses et vos numéros, et place l'ancien propriétaire dans l'équipe " +
     "comme administrateur.",
   ownershipDetailClaimWaiting:
     "Le propriétaire a reçu un courriel et peut arrêter cette demande " +
     "jusqu'au {when}. Si personne ne l'arrête, vous pourrez terminer la " +
     "reprise après ce moment.",
   ownershipDetailBackupStanding:
-    "Si le propriétaire ne peut plus accéder au compte un jour — il quitte, " +
-    "il perd l'accès à son courriel, ou pire — vous êtes la seule personne " +
+    "Si le propriétaire ne peut plus accéder au compte un jour (il quitte, " +
+    "il perd l'accès à son courriel, ou pire), vous êtes la seule personne " +
     "qui peut demander à reprendre. Il a une semaine pour refuser, et toute " +
     "l'équipe en est informée. Rien ne change tant que vous ne demandez pas.",
   ownershipDetailOfferPending:

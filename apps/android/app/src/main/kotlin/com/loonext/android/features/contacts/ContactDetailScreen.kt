@@ -505,6 +505,7 @@ private fun ContactDetailBody(
             canBlock = canBlock,
             canDelete = canDelete,
             canExport = MemberRole.has(role, Capability.CONTACTS_BULK),
+            canOptIn = contact.can_opt_in != false,
         ),
     )
     fun startCall(number: String? = null) {
@@ -712,7 +713,7 @@ private fun ContactDetailBody(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    } else {
+                    } else if (contact.can_opt_in != false) {
                         SecondaryButton(
                             enabled = !working,
                             onClick = {

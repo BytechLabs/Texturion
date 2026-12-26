@@ -247,7 +247,7 @@ export function ReminderRulesCard({ canEdit }: { canEdit: boolean }) {
             {t("settingsMore.remindersSaveAction")}
           </Button>
           <Button
-            variant="ghost"
+            variant="outline"
             onClick={() => setDraft(draftRules(query.data?.rules ?? []))}
           >
             {t("settingsMore.discard")}

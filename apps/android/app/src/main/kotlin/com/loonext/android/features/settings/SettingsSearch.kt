@@ -66,7 +66,8 @@ private fun phraseMatches(query: String, phrase: String): Boolean {
 
 /**
  * The settings that match [query], label matches first, then synonyms, each
- * group in index order. Only sections [canSee] allows are searched.
+ * group in index order. Only sections [canSee] allows are searched, and never a
+ * setting that only the website has.
  */
 internal fun searchSettings(
     query: String,
@@ -78,7 +79,7 @@ internal fun searchSettings(
     val french = locale?.startsWith("fr") == true
     val results = ArrayList<SettingsSearchResult>()
     for (item in SETTINGS_INDEX) {
-        if (!canSee(item.section)) continue
+        if (!canSee(item.section) || item.only == "web") continue
         val words = if (french) item.fr else item.en
         val label = words.firstOrNull() ?: continue
         val rank = when {
@@ -95,8 +96,6 @@ internal fun searchSettings(
 internal fun phoneSectionOf(entry: SettingsIndexEntry): SettingsSection? = when (entry.section) {
     "hours" ->
         if (entry.page == "automatic-texts") SettingsSection.AutomaticTexts else SettingsSection.Hours
-    // Sign-in, password, two-factor and account deletion live under Profile here.
-    "account" -> SettingsSection.Profile
     else -> SettingsSection.entries.firstOrNull { it.sharedId == entry.section }
 }
 
@@ -119,8 +118,7 @@ internal fun searchPhoneSettings(
 ): List<PhoneSettingResult> {
     val visible = visibleSettingsSections(role).toSet()
     return searchSettings(query, locale) { shared ->
-        shared == "account" && SettingsSection.Profile in visible ||
-            visible.any { it.sharedId == shared }
+        visible.any { it.sharedId == shared }
     }.mapNotNull { result ->
         val section = phoneSectionOf(result.entry)?.takeIf { it in visible } ?: return@mapNotNull null
         PhoneSettingResult(result.entry, result.label, settingsGroupOf(section), section)

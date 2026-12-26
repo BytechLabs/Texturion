@@ -191,7 +191,7 @@ private fun ScheduledRow(
                 Text(
                     buildString {
                         append(if (held) t("thread.scheduledWaiting") else sendAtOf(row, locale))
-                        append(" — ")
+                        append(". ")
                         append(row.body)
                     },
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),

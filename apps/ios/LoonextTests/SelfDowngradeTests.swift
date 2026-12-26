@@ -44,7 +44,7 @@ final class SelfDowngradeTests: XCTestCase {
         XCTAssertTrue(SelfDowngrade.losesRoleControl(from: "admin", to: "member"))
         let warning = SelfDowngrade.warning(from: "admin", to: "member")!
         XCTAssertTrue(warning.contains("change it back"), warning)
-        XCTAssertTrue(warning.contains("only an owner can"), warning)
+        XCTAssertTrue(warning.contains("Only an owner can"), warning)
     }
 
     func testSaysWhatThingsAreNotWhatTheyAreCalledInTheCode() {

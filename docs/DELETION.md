@@ -43,7 +43,10 @@ all of it with `POST /v1/company/reopen` (D206).
 
 **Phase 2 — the erasure (resumable job, after the window).** The order below,
 running in batches with a recorded position, so an interrupted run resumes
-rather than restarting or stranding the workspace half-erased. The phone numbers
+rather than restarting or stranding the workspace half-erased. Each daily run
+takes the five workspaces that have waited longest. One that ran out of time goes
+behind the others, and one that failed waits a day, then two, then four, then a
+week at most (`companies.purge_retry_at`), so it never holds up the rest. The phone numbers
 and the texting campaign go back to Telnyx first, while the rows that name them
 still exist.
 

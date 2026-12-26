@@ -9,8 +9,8 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const QUARTER_HOUR = 15 * MINUTE;
 /** When a day starts if nobody has set any hours. */
-const USUAL_START = "08:00";
-const USUAL_END = "17:00";
+export const USUAL_START = "08:00";
+export const USUAL_END = "17:00";
 const FROM_MONDAY: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 /** A gap between two bookings shorter than this isn't offered. */
 const SHORTEST_GAP = 60 * MINUTE;
@@ -55,6 +55,7 @@ export interface PlannerWeek {
     title: string;
     due: string | null;
     done: boolean;
+    /** It has a visit today or later. One that is over puts the task back on the list to book. */
     booked: boolean;
     minutes: number | null;
     assignee_ids: string[];
@@ -75,7 +76,7 @@ const ms = Date.parse;
 
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
-function wallClock(instant: number, timeZone: string) {
+export function wallClock(instant: number, timeZone: string) {
   const at = new Date(instant);
   const wall = wallClockInZone(at, timeZone);
   if (!wall) return { date: at.toISOString().slice(0, 10), time: at.toISOString().slice(11, 16) };
@@ -85,7 +86,7 @@ function wallClock(instant: number, timeZone: string) {
   };
 }
 
-function instantAt(date: string, time: string, timeZone: string): number | null {
+export function instantAt(date: string, time: string, timeZone: string): number | null {
   const [year, month, day] = date.split("-").map(Number);
   const [hour, minute] = time.split(":").map(Number);
   return instantForWallClock({ year, month, day, hour, minute }, timeZone)?.getTime() ?? null;
@@ -116,7 +117,7 @@ export function ownShifts(
   }));
 }
 
-function hoursOn(plan: StoredPlan, day: DispatchDay, assigneeId: string) {
+export function hoursOn(plan: StoredPlan, day: DispatchDay, assigneeId: string) {
   const own = plan.members.find((member) => member.id === assigneeId)?.availability?.[day.date];
   return own
     ? { off: own.start === null, opens: own.start, closes: own.end }
@@ -179,9 +180,10 @@ function savedBooking(block: StoredPlan["blocks"][number], timeZone: string): Om
 
 export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
   const warned = warnings(assignedPlan(plan), now);
+  const today = wallClock(now, plan.timezone).date;
   const textable = wallClock(visitTextSendAt(now, plan.timezone, null).getTime() + VISIT_TEXT_LEAD, plan.timezone);
   return {
-    today: wallClock(now, plan.timezone).date,
+    today,
     days: plan.days.map((day) => day.date),
     people: plan.members.map(({ id, name, shifts = {} }) => ({
       id, name,
@@ -198,7 +200,8 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
       })),
     })),
     tasks: plan.tasks.map((task) => ({
-      id: task.id, title: task.title, done: task.done, booked: task.scheduled_count > 0,
+      id: task.id, title: task.title, done: task.done,
+      booked: Boolean(task.last_visit_ends) && wallClock(ms(task.last_visit_ends ?? "") - 1, plan.timezone).date >= today,
       due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),
       minutes: task.dispatch_estimate, assignee_ids: task.assignee_ids ?? [],
       customer_text: task.customer_text ? { ...task.customer_text, from: `${textable.date}T${textable.time}` } : null,
@@ -236,6 +239,11 @@ export function bookingChanges(
     });
   }
   return changes;
+}
+
+/** The first problem with a booking just saved, whichever plan its day is in. */
+export function savedWarning(saved: ReadonlySet<string>, weeks: PlannerWeek[]): PlannerWarning | null {
+  return weeks.flatMap((week) => week.bookings).find((booking) => saved.has(booking.id) && booking.warning)?.warning ?? null;
 }
 
 /** The request that puts every changed booking back. */

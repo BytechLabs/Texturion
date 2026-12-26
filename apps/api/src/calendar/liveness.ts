@@ -4,3 +4,6 @@
  * reminders hold and the connection owner is told that verification is stale.
  */
 export const CALENDAR_VERIFICATION_MAX_AGE_MS = 15 * 60 * 1000;
+
+/** `last_error_code` of a calendar whose read stopped partway and carries on by itself. */
+export const PULL_PAUSED = "calendar_pull_paused";

@@ -59,6 +59,7 @@ import { miscEn, miscFr } from "./sections/misc";
 import { onboardingEn, onboardingFr } from "./sections/onboarding";
 import { settingsEn, settingsFr } from "./sections/settings";
 import { settingsMoreEn, settingsMoreFr } from "./sections/settingsMore";
+import { accountEn, accountFr } from "./sections/account";
 import { activityEn, activityFr } from "./sections/activity";
 import { apiKeysEn, apiKeysFr } from "./sections/apiKeys";
 import { blockedNumbersEn, blockedNumbersFr } from "./sections/blockedNumbers";
@@ -96,7 +97,7 @@ const paymentsEn = {
   sendFailed: "That didn't send.",
   footnote:
     "Goes out as a text with a secure payment link. The money lands in your " +
-    "bank account — we take nothing on top.",
+    "bank account. We take nothing on top.",
 
   /*
    * What Stripe is still waiting for, in words rather than in its own
@@ -132,11 +133,11 @@ const paymentsEn = {
    * means "ask the device", and only the client knows what the device says.
    */
   payoutNotConnectedTitle: "Not set up yet",
-  payoutNotConnectedDetail: "Connect a Stripe account and you can ask a customer for a deposit or a final payment straight from the conversation. Money goes to your bank account — we never hold it, and we take nothing on top.",
+  payoutNotConnectedDetail: "Connect a Stripe account and you can ask a customer for a deposit or a final payment straight from the conversation. Money goes to your bank account. We never hold it, and we take nothing on top.",
   payoutIncompleteTitle: "Nearly there",
   payoutIncompleteDetail: "Stripe still needs a few details about your business before it can take a payment. Picking up where you left off takes a couple of minutes.",
   payoutPendingTitle: "Stripe is checking your details",
-  payoutPendingDetail: "You have given Stripe everything it asked for. Verification is usually minutes, occasionally a day or two. We will switch payment requests on the moment it clears — nothing for you to do.",
+  payoutPendingDetail: "You have given Stripe everything it asked for. Verification is usually minutes, occasionally a day or two. We will switch payment requests on the moment it clears. Nothing for you to do.",
   payoutRestrictedTitle: "Payments are paused",
   payoutRestrictedDetail: "Stripe has paused payments on your account and needs something from you before it can take another one. Your Stripe dashboard says what.",
   payoutReadyTitle: "Ready to take payments",
@@ -161,12 +162,12 @@ const paymentsEn = {
 
   stripeNeeds: "Stripe still needs:",
   payouts: "Payouts",
-  payoutsOn: "On — money reaches your bank",
+  payoutsOn: "On. Money reaches your bank",
   payoutsOff: "Stripe has not switched payouts on yet",
   chargedIn: "Charged in",
   refundNote:
     "Refunds, receipts and payout history all live in your Stripe dashboard. " +
-    "We never hold your money and we take nothing on top of what you charge — " +
+    "We never hold your money and we take nothing on top of what you charge. " +
     "Stripe's own card fee is the only deduction.",
   stripeOpenFailed: "Couldn't open Stripe. Try again in a moment.",
   refundedBack: "{amount} went back to them.",
@@ -179,13 +180,13 @@ const paymentsEn = {
   customerPageTitle: "Pay",
   linkUnavailableDetail:
     "It may have expired, or already been paid. Ask the business for a new " +
-    "one — and never send money to a link you were not expecting.",
+    "one, and never send money to a link you were not expecting.",
   theBusiness: "the business",
   asksFor: "{business} asks for",
   payAmount: "Pay {amount}",
   cardHandledByStripe:
     "Card details are handled by Stripe. {business} receives the payment " +
-    "directly — nobody else holds your card.",
+    "directly. Nobody else holds your card.",
   settledPaidTitle: "This has been paid",
   settledCancelledTitle: "This request was cancelled",
   settledExpiredTitle: "This request has expired",
@@ -231,7 +232,7 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   sendFailed: "L'envoi a échoué.",
   footnote:
     "Envoyé par texto avec un lien de paiement sécurisé. L'argent arrive dans " +
-    "votre compte bancaire — nous ne prenons rien de plus.",
+    "votre compte bancaire. Nous ne prenons rien de plus.",
   reqBankAccount: "Les coordonnées de votre compte bancaire",
   reqWebsite: "Votre site web ou une description de ce que vous faites",
   reqWorkKind: "Le type de travail que vous faites",
@@ -248,11 +249,11 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   reqSignatoryId: "Une pièce d'identité avec photo de la personne qui signe pour l'entreprise",
 
   payoutNotConnectedTitle: "Pas encore configuré",
-  payoutNotConnectedDetail: "Connectez un compte Stripe et vous pourrez demander un acompte ou un paiement final directement depuis la conversation. L'argent va dans votre compte bancaire — nous ne le détenons jamais et nous ne prenons rien au passage.",
+  payoutNotConnectedDetail: "Connectez un compte Stripe et vous pourrez demander un acompte ou un paiement final directement depuis la conversation. L'argent va dans votre compte bancaire. Nous ne le détenons jamais et nous ne prenons rien au passage.",
   payoutIncompleteTitle: "Presque terminé",
   payoutIncompleteDetail: "Stripe a encore besoin de quelques renseignements sur votre entreprise avant de pouvoir encaisser un paiement. Reprendre où vous en étiez prend quelques minutes.",
   payoutPendingTitle: "Stripe vérifie vos renseignements",
-  payoutPendingDetail: "Vous avez donné à Stripe tout ce qu'il a demandé. La vérification prend habituellement quelques minutes, parfois un jour ou deux. Nous activerons les demandes de paiement dès que ce sera fait — rien à faire de votre côté.",
+  payoutPendingDetail: "Vous avez donné à Stripe tout ce qu'il a demandé. La vérification prend habituellement quelques minutes, parfois un jour ou deux. Nous activerons les demandes de paiement dès que ce sera fait. Rien à faire de votre côté.",
   payoutRestrictedTitle: "Les paiements sont suspendus",
   payoutRestrictedDetail: "Stripe a suspendu les paiements sur votre compte et a besoin de quelque chose de votre part avant d'en encaisser un autre. Votre tableau de bord Stripe précise quoi.",
   payoutReadyTitle: "Prêt à encaisser des paiements",
@@ -271,13 +272,13 @@ const paymentsFr: Translated<typeof paymentsEn> = {
 
   stripeNeeds: "Stripe a encore besoin de :",
   payouts: "Versements",
-  payoutsOn: "Actifs — l'argent se rend à votre banque",
+  payoutsOn: "Actifs. L'argent se rend à votre banque",
   payoutsOff: "Stripe n'a pas encore activé les versements",
   chargedIn: "Facturé en",
   refundNote:
     "Les remboursements, les reçus et l'historique des versements se trouvent " +
     "dans votre tableau de bord Stripe. Nous ne détenons jamais votre argent et " +
-    "nous ne prenons rien de plus que ce que vous facturez — seuls les frais de " +
+    "nous ne prenons rien de plus que ce que vous facturez. Seuls les frais de " +
     "carte de Stripe sont retenus.",
   stripeOpenFailed: "Impossible d'ouvrir Stripe. Réessayez dans un moment.",
   refundedBack: "{amount} leur a été remboursé.",
@@ -288,14 +289,14 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   customerPageTitle: "Payer",
   linkUnavailableDetail:
     "Il a peut-être expiré, ou le paiement a déjà été fait. Demandez un " +
-    "nouveau lien à l'entreprise — et n'envoyez jamais d'argent par un lien " +
+    "nouveau lien à l'entreprise, et n'envoyez jamais d'argent par un lien " +
     "auquel vous ne vous attendiez pas.",
   theBusiness: "l'entreprise",
   asksFor: "{business} vous demande",
   payAmount: "Payer {amount}",
   cardHandledByStripe:
     "Les données de votre carte sont traitées par Stripe. {business} reçoit le " +
-    "paiement directement — personne d'autre ne détient votre carte.",
+    "paiement directement. Personne d'autre ne détient votre carte.",
   settledPaidTitle: "Ce paiement a été effectué",
   settledCancelledTitle: "Cette demande a été annulée",
   settledExpiredTitle: "Cette demande a expiré",
@@ -355,6 +356,7 @@ export const EN = {
   webhooks: webhooksEn,
   apiKeys: apiKeysEn,
   blockedNumbers: blockedNumbersEn,
+  account: accountEn,
   activity: activityEn,
   recordMenu: recordMenuEn,
   calendarFeed: calendarFeedEn,
@@ -388,6 +390,7 @@ export const FR_CA: Catalog = {
   webhooks: webhooksFr,
   apiKeys: apiKeysFr,
   blockedNumbers: blockedNumbersFr,
+  account: accountFr,
   activity: activityFr,
   recordMenu: recordMenuFr,
   calendarFeed: calendarFeedFr,

@@ -1,0 +1,39 @@
+<!doctype html>
+{{ $french := eq (printf "%v" .Data.locale) "fr-CA" }}
+<html lang="{{ if $french }}fr-CA{{ else }}en{{ end }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<title>{{ if $french }}Confirmez que c’est bien vous{{ else }}Confirm it’s you{{ end }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#ffffff;">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">{{ if $french }}Votre code pour changer votre mot de passe Loonext.{{ else }}Your code to change your Loonext password.{{ end }}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;">
+  <tr>
+    <td align="center" style="padding:32px 16px;">
+      <table role="presentation" width="480" cellpadding="0" cellspacing="0" border="0" style="width:480px;max-width:100%;">
+        <tr>
+          <td style="padding:0 0 28px 0;font-family:'Golos Text',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;font-weight:600;color:#191B14;">Lo<span style="color:#66801F;">o</span>next</td>
+        </tr>
+        <tr>
+          <td style="padding:0 0 12px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;font-weight:700;color:#191B14;">{{ if $french }}Confirmez que c’est bien vous{{ else }}Confirm it’s you{{ end }}</td>
+        </tr>
+        <tr>
+          <td style="padding:0 0 20px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:24px;color:#191B14;">{{ if $french }}Entrez ce code dans Loonext pour enregistrer votre nouveau mot de passe. Il est valide pendant 10 minutes.{{ else }}Enter this code in Loonext to save your new password. It works for 10 minutes.{{ end }}</td>
+        </tr>
+        <tr>
+          <td style="padding:0 0 20px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:36px;line-height:44px;font-weight:700;letter-spacing:8px;color:#191B14;">{{ .Token }}</td>
+        </tr>
+        <tr>
+          <td style="border-top:1px solid #E8E8E0;padding:16px 0 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#6E7163;">
+            {{ if $french }}Ce courriel a été envoyé à {{ .Email }}. Si vous n’essayez pas de changer votre mot de passe, ne communiquez ce code à personne et réinitialisez votre mot de passe.{{ else }}This email was sent to {{ .Email }}. If you are not changing your password, do not share this code, and reset your password.{{ end }}<br>
+            Loonext, <a href="https://loonext.com" target="_blank" style="color:#6E7163;">loonext.com</a>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

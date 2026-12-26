@@ -142,11 +142,11 @@ class PaymentTimelineTest {
 
     @Test
     fun `each payment line is the shared wording, with the amount in it`() {
-        assertEquals("Dana asked for \$250 — Deposit", line("payment_requested"))
-        assertEquals("They paid \$250 — Deposit", line("payment_paid"))
-        assertEquals("Dana called off the \$250 request — Deposit", line("payment_cancelled"))
-        assertEquals("\$250 went back to them — Deposit", line("payment_refunded"))
-        assertEquals("Their bank pulled back \$250 — Deposit", line("payment_disputed"))
+        assertEquals("Dana asked for \$250: Deposit", line("payment_requested"))
+        assertEquals("They paid \$250: Deposit", line("payment_paid"))
+        assertEquals("Dana called off the \$250 request: Deposit", line("payment_cancelled"))
+        assertEquals("\$250 went back to them: Deposit", line("payment_refunded"))
+        assertEquals("Their bank pulled back \$250: Deposit", line("payment_disputed"))
     }
 
     @Test

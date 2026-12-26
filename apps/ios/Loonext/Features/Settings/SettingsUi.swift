@@ -138,6 +138,57 @@ struct SettingsRowAnchor<Content: View>: View {
     }
 }
 
+/// A setting by name with its hint under it and its control on the right, or below when
+/// the two don't fit side by side.
+struct SettingRow<Control: View>: View {
+    let label: String
+    let hint: String?
+    @ViewBuilder let control: () -> Control
+
+    /// A hint squeezed narrower than this is harder to read than a control on its own line.
+    @ScaledMetric(relativeTo: .body) private var narrowestHint: CGFloat = 150
+
+    init(label: String, hint: String? = nil, @ViewBuilder control: @escaping () -> Control) {
+        self.label = label
+        self.hint = hint
+        self.control = control
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                words
+                control().fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                words
+                control()
+            }
+        }
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.golos(13.5, weight: .semibold))
+                .foregroundStyle(BrandColor.ink)
+            if let hint {
+                ReadOnlyLine(hint)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(idealWidth: narrowestHint, maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension SettingRow where Control == EmptyView {
+    init(label: String, hint: String? = nil) {
+        self.init(label: label, hint: hint) { EmptyView() }
+    }
+}
+
 /// Honest read-only line for members ("Only owners and admins can…").
 struct ReadOnlyLine: View {
     let text: String
@@ -193,7 +244,7 @@ struct LabeledToggleRow: View {
                 }
             }
         }
-        .tint(BrandColor.olive)
+        .tint(BrandColor.accentMark)
         .disabled(!enabled)
         .padding(.vertical, 4)
     }

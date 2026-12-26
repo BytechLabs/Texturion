@@ -240,6 +240,9 @@ struct TaskDetailView: View {
             let workspace = workspaceCalendar(timeZoneId: me.company?.timezone, base: Calendar(identifier: .gregorian))
             let day = booking?.at.map { taskDateKey($0, calendar: workspace) }
             actions.openPlanner = { planner = PlannerOpening(day: day) }
+            if let booking, !task.done, booking.day < taskDateKey(Date()) {
+                actions.bookAgain = { planner = PlannerOpening(day: nil) }
+            }
         }
         guard !task.isFromSource else { return actions }
         actions.setCustomer = { model.setCustomer($0) }
@@ -262,7 +265,8 @@ struct TaskDetailView: View {
                 mutations: model.mutations,
                 companyId: companyId,
                 nameOf: { model.name(of: $0) },
-                onDelete: fileDeleter,
+                onDelete: { file in Task { await model.deleteFile(file.id) } },
+                canDelete: mayDeleteFile,
                 onError: { AppRouter.shared.say($0) }
             )
         }
@@ -272,10 +276,11 @@ struct TaskDetailView: View {
         TaskActivitySection(model: model, me: me, onOpenConversation: onOpenConversation)
     }
 
-    private var fileDeleter: (@MainActor (TaskAttachmentItem) -> Void)? {
+    private func mayDeleteFile(_ file: TaskAttachmentItem) -> Bool {
         let role = me.memberships.first { $0.company_id == companyId }?.role
-        guard MemberRole.has(role, Capability.conversationsNote) else { return nil }
-        return { file in Task { await model.deleteFile(file.id) } }
+        return RecordDeletion.canDeleteFile(
+            role: role, meUserId: me.user_id, uploadedBy: file.uploaded_by_user_id
+        )
     }
 
     private var sourceOpener: (@MainActor (TaskSourceLink) -> Void)? {
@@ -308,7 +313,7 @@ struct TaskDetailView: View {
 
     private func actions(_ task: TaskDetail) -> [RecordAction] {
         let role = me.memberships.first { $0.company_id == companyId }?.role
-        let canConfirm = task.confirmed_at != nil || (!task.done && task.due != nil)
+        let canConfirm = task.confirmed_at != nil || (!task.done && (task.due != nil || task.booking != nil))
         return taskActions(
             TaskActionsInput(
                 done: task.done,

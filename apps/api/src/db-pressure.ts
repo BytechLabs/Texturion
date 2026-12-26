@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { Context, MiddlewareHandler } from "hono";
 
 import { overloadedResponse } from "./http/errors";
+import { loggedPath } from "./observability/scrub";
 
 /**
  * What a request does once the database stops keeping up (docs/CAPACITY.md 2b).
@@ -95,7 +96,7 @@ export function databasePressure(
       await next();
       if (databaseTrouble() && c.res.status >= 500 && c.res.status !== 503) {
         console.warn(
-          `[503] database trouble: ${c.req.method} ${new URL(c.req.url).pathname} was ${c.res.status}`,
+          `[503] database trouble: ${c.req.method} ${loggedPath(c.req.url)} was ${c.res.status}`,
         );
         const busy = overloadedResponse(c, allowedOrigins(c));
         // Keep every header the chain already set (CORS, security headers, the

@@ -128,7 +128,7 @@ export async function noticeCancellation(
       `you can undo this yourself in billing settings.\n\n` +
       `What happens if you do not:\n\n` +
       `Thirty days after the plan ends we release your business number. A ` +
-      `released number does not sit idle waiting for you — it goes back to the ` +
+      `released number does not sit idle waiting for you. It goes back to the ` +
       `carrier and is given to another business. Customers who text the number ` +
       `on your van, your invoices and your website will reach somebody else, ` +
       `and there is no way for us to get it back.\n\n` +
@@ -148,7 +148,7 @@ export async function noticeCancellation(
         `<p>Someone cancelled the Loonext subscription for <strong>${company.name}</strong>.</p>` +
           `<p>Your plan stays active until <strong>${when}</strong>, and you can undo this yourself.</p>` +
           `<p>Thirty days after the plan ends we release your business number. A released number ` +
-          `goes back to the carrier and is given to another business — customers who text the ` +
+          `goes back to the carrier and is given to another business. Customers who text the ` +
           `number on your van and your invoices will reach somebody else, and we cannot get it back.</p>` +
           `<p><a href="${settingsUrl}" style="color:#66801F;text-decoration:underline;">Undo the cancellation</a></p>` +
           `<p style="font-size:14px;color:#6E7163;">You are getting this because you own this workspace. ` +

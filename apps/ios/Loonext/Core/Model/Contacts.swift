@@ -146,6 +146,8 @@ struct Contact: Codable, Sendable {
     var conversation_count: Int? = nil
     var first_conversation_at: String? = nil
     @Default<DefaultFalse> var opted_out: Bool
+    /// False when this member may not allow texts again: they cannot text the customer.
+    var can_opt_in: Bool? = nil
     /// Which kind of opt-out this is, because only some of them can be undone
     /// from inside the app. "stop_keyword" and "carrier" are both CARRIER
     /// blocks: clearing our record would not clear theirs, so every send would

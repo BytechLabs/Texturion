@@ -167,8 +167,8 @@
         "Global boundary error"
       ]
     },
-    "components/auth/turnstile.tsx": {
-      "why": "Private rejected-Promise detail that is deliberately swallowed; the catch sets failed and the person sees onboarding.securityCheckFailed from the catalogue. Translating this hidden Error would duplicate the real user-facing sentence and make diagnostic wording depend on UI locale.",
+    "components/captcha/captcha-check.tsx": {
+      "why": "Private rejected-Promise detail that is deliberately swallowed; the catch sets failed and the person sees the translated failure label. Translating this hidden Error would duplicate the real user-facing sentence and make diagnostic wording depend on UI locale.",
       "literals": [
         "Failed to load the Turnstile script."
       ]
@@ -215,7 +215,8 @@
         "We cannot text this number any more, so this was not sent.",
         "The send window passed before this could go, so it was not sent. A late message is usually worse than none.",
         "The workspace was closed before this was due to send.",
-        "That task is no longer booked, so this reminder was not sent."
+        "That task is no longer booked, so this reminder was not sent.",
+        "The person who scheduled this can no longer text from this number. Change the time to send it yourself."
       ]
     },
     "prohibited-categories.ts": {
@@ -256,7 +257,7 @@
         "Nothing was imported. Read the header row of the file being uploaded and ",
         "Name, phone and version are not in that list because this import does ",
         "(yes/no, 1/0, or x on the rows to block) and import again.",
-        "file: the column declaration does not describe this file — ${detail}.",
+        "file: the column declaration does not describe this file: ${detail}.",
         "send one \\`${CONTACT_IMPORT_COLUMN_FIELD}\\` per column, by index."
       ]
     },

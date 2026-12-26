@@ -366,7 +366,7 @@ private struct CapCard: View {
                         in: 1...maxCapMultiplier,
                         step: 0.5
                     )
-                    .tint(BrandColor.olive)
+                    .tint(BrandColor.accentMark)
                     .disabled(saving)
 
                     HStack {
@@ -646,8 +646,8 @@ private struct StorageDetail: View {
         // "photos and attachments", which left voicemail recordings out of the
         // total entirely and called an audio message a photo. Every kind is
         // named now, with a catch-all that appears only when something is
-        // unaccounted for. Deliberately not a meter: storage is free and
-        // capless, so there is no maximum to fill.
+        // unaccounted for. Deliberately not a meter: storage is free, and
+        // its ceiling is far above ordinary use.
         VStack(alignment: .leading, spacing: 2) {
             DetailHeader(t("settingsMore.storage"))
             DetailLine(
@@ -727,7 +727,7 @@ struct AiUsageDetail: View {
                         ZStack(alignment: .leading) {
                             Capsule().fill(BrandColor.inset)
                             Capsule()
-                                .fill(nearCap ? BrandColor.overdueAmber : BrandColor.olive)
+                                .fill(nearCap ? BrandColor.overdueAmber : BrandColor.accentMark)
                                 .frame(
                                     width: geo.size.width
                                         * (feature.enabled ? CGFloat(pct) / 100 : 0)
@@ -824,7 +824,7 @@ private struct HistoryBars: View {
                             .foregroundStyle(.secondary)
                         let fraction = min(max(Double(month.segments) / Double(maxSegments), 0.02), 1)
                         UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
-                            .fill(BrandColor.olive.opacity(index == months.count - 1 ? 1 : 0.45))
+                            .fill(BrandColor.accentMark.opacity(index == months.count - 1 ? 1 : 0.45))
                             .frame(width: 30, height: CGFloat(fraction) * 84)
                         Text(monthLabel(month.month))
                             .font(.golos(11))

@@ -268,6 +268,7 @@ function graphWriteBody(input: WriteCalendarEventInput): Record<string, unknown>
       contentType: "text",
       content: withTaskLink(input.description, input.taskUrl),
     },
+    ...(input.location === undefined ? {} : { location: { displayName: input.location } }),
     start: { dateTime: start, timeZone: "UTC" },
     end: { dateTime: end, timeZone: "UTC" },
   };
@@ -285,6 +286,7 @@ function graphPatchBody(
   return {
     ...(changes.title ? { subject: full.subject } : {}),
     ...(changes.description ? { body: full.body } : {}),
+    ...(full.location ? { location: full.location } : {}),
     ...(changes.timing ? { start: full.start, end: full.end } : {}),
   };
 }
@@ -870,6 +872,7 @@ export class MicrosoftCalendarProvider implements CalendarProvider {
         body: JSON.stringify({
           subject: SCRUBBED_EVENT_TITLE,
           body: { contentType: "text", content: "" },
+          location: { displayName: "" },
         }),
       },
       { provider: "microsoft", operation: "scrub event" },

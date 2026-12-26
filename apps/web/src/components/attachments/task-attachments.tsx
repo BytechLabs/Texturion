@@ -6,6 +6,7 @@ import { groupJobPhotos } from "@loonext/shared";
 
 import { useT } from "@/i18n/provider";
 import type { TaskAttachmentItem } from "@/lib/api/types";
+import { useCanDeleteFile } from "@/lib/hooks/use-records-delete";
 
 import { AttachmentItem } from "./attachment-item";
 import { DeleteFileDialog } from "./delete-file-dialog";
@@ -21,8 +22,8 @@ import { taskAttachmentView } from "./derived-attachments";
  * tag (Message / Note / Legacy) and signs its own url via the shared per-item
  * hook.
  *
- * Delete stays available ONLY on generic rows (note/legacy-task — the D30
- * free-space path); MMS items are the conversation's carrier record and are
+ * Delete is offered ONLY on generic rows (note/legacy-task), to the person who added
+ * the file or somebody who may delete records; MMS items are the conversation's carrier record and are
  * view/download only. The empty state teaches the D28 model instead of
  * pointing at a button that no longer exists.
  *
@@ -33,10 +34,9 @@ import { taskAttachmentView } from "./derived-attachments";
  * (task, contact, template) all confirm first, so it was an inconsistency as well
  * as a hazard.
  *
- * A CONFIRMATION rather than an undo, and the audit's rule is why: the house
- * pattern is undo for reversible STATE FLIPS (spam, assignment, done, close) and a
- * confirmation for DELETIONS that destroy data. A file is the second kind — the
- * bytes are the thing, and the customer may have sent the only copy they have.
+ * A deleted file waits in the Trash for 30 days, and only somebody who may delete
+ * records can open the Trash. The person who added a file may not be able to bring it
+ * back alone, so this still asks first.
  * See `docs/UNDO-AUDIT.md`.
  */
 export function TaskAttachments({
@@ -54,6 +54,7 @@ export function TaskAttachments({
   names?: Map<string, string>;
 }) {
   const t = useT();
+  const canDelete = useCanDeleteFile();
   const [pendingDelete, setPendingDelete] = useState<TaskAttachmentItem | null>(
     null,
   );
@@ -92,7 +93,9 @@ export function TaskAttachments({
                       attachment={item}
                       meta={view.sourceTag}
                       onRemove={
-                        view.deletable ? () => setPendingDelete(item) : undefined
+                        view.deletable && canDelete(item)
+                          ? () => setPendingDelete(item)
+                          : undefined
                       }
                     />
                   </li>

@@ -254,12 +254,14 @@ const RECORDS_EN: Record<string, (name: string) => string> = {
   conversation: (name) => `the conversation with ${name}`,
   call: (name) => `a call with ${name}`,
   voicemail: (name) => `a voicemail from ${name}`,
+  file: () => "a file",
 };
 const RECORDS_FR: Record<string, (name: string) => string> = {
   message: (name) => `un message avec ${name}`,
   conversation: (name) => `la conversation avec ${name}`,
   call: (name) => `un appel avec ${name}`,
   voicemail: (name) => `un message vocal ${de(name)}`,
+  file: () => "un fichier",
 };
 
 /** "the conversation with Maria", or "a customer" for the customer's own record. */
@@ -328,6 +330,13 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     kind: "team",
     en: ({ who, name }) => `${who} signed ${name} out on every device`,
     fr: ({ who, name }) => `${who} a déconnecté ${name} sur tous les appareils`,
+  },
+  "call.unregistered_placed": {
+    kind: "team",
+    en: ({ who, after }) =>
+      `${who} placed a call to ${phone(after.to) ?? "a phone"} from outside Loonext, and it was ended`,
+    fr: ({ who, after }) =>
+      `${who} a passé un appel au ${phone(after.to) ?? "téléphone"} hors de Loonext, et nous y avons mis fin`,
   },
   "ownership.backup_named": {
     kind: "team",
@@ -448,12 +457,12 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
   "spam.suspected": {
     kind: "customers",
     en: ({ name }) => `a text from ${name} looked like spam`,
-    fr: ({ name }) => `un texto ${de(name)} ressemblait à du pourriel`,
+    fr: ({ name }) => `un texto ${de(name)} ressemblait à un pourriel`,
   },
   "spam.cleared": {
     kind: "customers",
     en: ({ who, name }) => `${who} marked ${name} as not spam`,
-    fr: ({ who, name }) => `${who} a indiqué que ${name} n'est pas du pourriel`,
+    fr: ({ who, name }) => `${who} a indiqué que ${name} n'est pas un pourriel`,
   },
   "spam.blocked_sender_arrived": {
     kind: "customers",

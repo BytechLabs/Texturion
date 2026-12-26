@@ -26,7 +26,7 @@ package com.loonext.android.core.i18n
  *
  * Two vocabulary decisions that recur, taken from web so the two clients agree:
  *
- * - **Indésirable**, not "spam", for a thread the crew has marked. It is the word
+ * - **Pourriel**, not "spam", for a thread the crew has marked. It is the word
  *   every French mailbox on this continent uses for the same action.
  * - **Mise en veille** for a snoozed conversation: it is deferred, not archived,
  *   and "reportée" would read as a rescheduled appointment.
@@ -263,7 +263,7 @@ object InboxStrings : AppStrings.Section {
             "Open a conversation and reply. It goes out from the business number, and the whole crew can see it.",
         "inbox.startedMemberNoteLabel" to "Leave a note for the crew",
         "inbox.startedMemberNoteHint" to
-            "Switch the composer to Note. Notes stay inside the app — the customer never sees them.",
+            "Switch the composer to Note. Notes stay inside the app. The customer never sees them.",
         "inbox.startedMemberDoneLabel" to "Mark something done",
         "inbox.startedMemberDoneHint" to
             "Tick a message off when it is handled, so the rest of the crew knows nobody needs to chase it.",
@@ -335,7 +335,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.forYouHiddenQueue" to "{panel}: {count} waiting, not on your page",
         "inbox.forYouShowPanel" to "Put it back",
         "inbox.forYouLayoutSaveFailed" to
-            "We couldn't save that — it's back the way it was. Try again in a moment.",
+            "We couldn't save that. It's back the way it was. Try again in a moment.",
         "inbox.forYouPanelNoteFollowUps" to "Quotes and conversations you asked to be reminded about.",
         "inbox.forYouPanelNoteUnassigned" to "New conversations and tasks nobody has claimed.",
         "inbox.forYouPanelNoteWaiting" to "Your conversations where the customer spoke last.",
@@ -351,7 +351,7 @@ object InboxStrings : AppStrings.Section {
         // both phones printed the instruction and offered no way to follow it.
         "inbox.leadSourcesSetOneUp" to "Set one up",
         "inbox.leadSourcesLeading" to
-            "Most of the work you can account for came from {name} — " +
+            "Most of the work you can account for came from {name}, " +
             "{count} of {total}.",
         "inbox.leadSourcesMore" to "{count} more",
         "inbox.leadSourcesWebsite" to "Your website",
@@ -428,7 +428,7 @@ object InboxStrings : AppStrings.Section {
             "Nobody has answered yet. Most people do not, which is why one answer " +
             "is worth reading rather than counting.",
         "inbox.satisfactionGapTooFew" to
-            "Too few answers to average yet — {answered} of {minimum}",
+            "Too few answers to average yet, {answered} of {minimum}",
         "inbox.satisfactionRingAria" to "{score} out of 5, from {count} answers",
         "inbox.satisfactionOutOfFive" to "out of 5, from {count} answers",
         "inbox.satisfactionArcUp" to "Up from {previous} in the prior {days} days",
@@ -444,7 +444,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.satisfactionByMemberOff" to
             "Per-person scores are off. In a small crew a bad week is " +
             "noise, so this stays a coaching signal rather than a " +
-            "scoreboard — turn it on in Settings.",
+            "scoreboard. Turn it on in Settings.",
         "inbox.satisfactionMemberFallback" to "Member",
         "inbox.satisfactionPoorOne" to "1 task needed a call back",
         "inbox.satisfactionPoorMany" to "{count} tasks needed a call back",
@@ -519,7 +519,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.rowPreviewYou" to "Vous : {body}",
         "inbox.rowNotDelivered" to "Non livré",
         "inbox.tagOverflow" to "+{count}",
-        "inbox.spamLabel" to "Indésirable",
+        "inbox.spamLabel" to "Pourriel",
 
         // --- Swipe outcomes ----------------------------------------------------
         "inbox.inboundToastView" to "Voir",
@@ -563,7 +563,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.filterAnyTag" to "Toute étiquette",
         "inbox.filterUnansweredOnly" to "Sans réponse seulement",
         "inbox.filterUnreadOnly" to "Non lues seulement",
-        "inbox.filterSpamOnly" to "Indésirables seulement",
+        "inbox.filterSpamOnly" to "Pourriels seulement",
         "inbox.filterSnoozedOnly" to "En veille seulement",
         "inbox.filtersApply" to "Afficher les conversations",
 
@@ -598,13 +598,13 @@ object InboxStrings : AppStrings.Section {
         "inbox.bulkSelectAllMatching" to "Sélectionner tout ce qui correspond à ce filtre",
         "inbox.bulkMarkRead" to "Marquer comme lues",
         "inbox.bulkClose" to "Fermer",
-        "inbox.bulkSpam" to "Indésirable",
+        "inbox.bulkSpam" to "Pourriel",
         "inbox.bulkMarkedReadOne" to "{count} conversation marquée comme lue",
         "inbox.bulkMarkedReadMany" to "{count} conversations marquées comme lues",
         "inbox.bulkClosedOne" to "{count} conversation fermée",
         "inbox.bulkClosedMany" to "{count} conversations fermées",
-        "inbox.bulkMarkedSpamOne" to "{count} conversation marquée comme indésirable",
-        "inbox.bulkMarkedSpamMany" to "{count} conversations marquées comme indésirables",
+        "inbox.bulkMarkedSpamOne" to "{count} conversation marquée comme pourriel",
+        "inbox.bulkMarkedSpamMany" to "{count} conversations marquées comme pourriel",
         "inbox.bulkAssignedOne" to "{count} conversation assignée",
         "inbox.bulkAssignedMany" to "{count} conversations assignées",
         "inbox.bulkUnassignedOne" to "{count} conversation désassignée",
@@ -651,7 +651,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.viewOpenHereByDefault" to "Ouvrir ici par défaut",
         "inbox.viewNameAssigned" to "Assignées",
         "inbox.viewNameUnread" to "Non lues",
-        "inbox.viewNameSpam" to "Indésirables",
+        "inbox.viewNameSpam" to "Pourriels",
         "inbox.viewNameSnoozed" to "En veille",
         "inbox.viewNameUnanswered" to "Sans réponse",
 
@@ -685,7 +685,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.startedMemberNoteLabel" to "Laisser une note à l'équipe",
         "inbox.startedMemberNoteHint" to
             "Basculez le champ de rédaction en mode Note. Les notes restent dans " +
-            "l'application — le client ne les voit jamais.",
+            "l'application. Le client ne les voit jamais.",
         "inbox.startedMemberDoneLabel" to "Marquer quelque chose comme fait",
         "inbox.startedMemberDoneHint" to
             "Cochez un message une fois qu'il est réglé, pour que le reste de " +
@@ -712,7 +712,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.forYouWorkOne" to "1 chose demande votre attention",
         "inbox.forYouWorkMany" to "{count} choses demandent votre attention",
         "inbox.forYouNotificationsAria" to "Notifications",
-        "inbox.forYouSectionSpamReview" to "Marquées indésirables, textent encore",
+        "inbox.forYouSectionSpamReview" to "Marquées comme pourriel, textent encore",
         "inbox.forYouSectionUnassigned" to "Non assignées",
         "inbox.forYouSectionWaiting" to "En attente de vous",
         "inbox.forYouSectionTasks" to "Mes tâches",
@@ -733,8 +733,8 @@ object InboxStrings : AppStrings.Section {
         "inbox.forYouCaughtUpBody" to
             "Rien ne demande votre attention pour l'instant. Les nouveaux textos, " +
             "les tâches et les appels manqués arrivent ici en premier.",
-        "inbox.forYouNotSpam" to "Pas indésirable",
-        "inbox.forYouStillSpam" to "Toujours indésirable",
+        "inbox.forYouNotSpam" to "Pas un pourriel",
+        "inbox.forYouStillSpam" to "Toujours un pourriel",
 
         // --- Arranging the For you page -----------------------------------------------------------
         "inbox.forYouEditLayout" to "Modifier la disposition",
@@ -759,7 +759,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.forYouHiddenQueue" to "{panel} : {count} en attente, absent de votre page",
         "inbox.forYouShowPanel" to "Le remettre",
         "inbox.forYouLayoutSaveFailed" to
-            "Impossible d'enregistrer — tout est revenu comme avant. Réessayez dans un moment.",
+            "Impossible d'enregistrer. Tout est revenu comme avant. Réessayez dans un moment.",
         "inbox.forYouPanelNoteFollowUps" to "Les soumissions et conversations à relancer que vous avez demandées.",
         "inbox.forYouPanelNoteUnassigned" to "Les nouvelles conversations et tâches que personne n’a prises.",
         "inbox.forYouPanelNoteWaiting" to "Vos conversations où le client a parlé en dernier.",
@@ -773,7 +773,7 @@ object InboxStrings : AppStrings.Section {
             "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
         "inbox.leadSourcesSetOneUp" to "En configurer une",
         "inbox.leadSourcesLeading" to
-            "La majorité du travail que vous pouvez attribuer vient de {name} — " +
+            "La majorité du travail que vous pouvez attribuer vient de {name}, " +
             "{count} sur {total}.",
         "inbox.leadSourcesMore" to "{count} de plus",
         "inbox.leadSourcesWebsite" to "Votre site web",
@@ -849,7 +849,7 @@ object InboxStrings : AppStrings.Section {
             "c'est pourquoi une seule réponse vaut la peine d'être lue plutôt que " +
             "comptée.",
         "inbox.satisfactionGapTooFew" to
-            "Trop peu de réponses pour faire une moyenne — {answered} sur {minimum}",
+            "Trop peu de réponses pour faire une moyenne, {answered} sur {minimum}",
         "inbox.satisfactionRingAria" to "{score} sur 5, à partir de {count} réponses",
         "inbox.satisfactionOutOfFive" to "sur 5, à partir de {count} réponses",
         "inbox.satisfactionArcUp" to "En hausse par rapport à {previous} au cours des {days} jours précédents",
@@ -866,7 +866,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.satisfactionByMemberOff" to
             "Les scores par personne sont désactivés. Dans une petite équipe, une " +
             "mauvaise semaine n'est que du bruit ; cela reste donc un signal " +
-            "d'accompagnement plutôt qu'un tableau de classement — activez-les " +
+            "d'accompagnement plutôt qu'un tableau de classement. Activez-les " +
             "dans les paramètres.",
         "inbox.satisfactionMemberFallback" to "Membre",
         "inbox.satisfactionPoorOne" to "1 tâche a nécessité un rappel",

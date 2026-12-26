@@ -246,6 +246,7 @@ struct NumberIdentitySheet: View {
                 }
                 Toggle("", isOn: $mctbEnabled)
                     .labelsHidden()
+                    .tint(BrandColor.accentMark)
                     .disabled(pending)
             }
             Text(hint).font(.golos(12)).foregroundStyle(.secondary)

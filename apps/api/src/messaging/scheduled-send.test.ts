@@ -52,6 +52,8 @@ function scheduledRow(overrides: Record<string, unknown> = {}) {
 }
 
 interface HarnessOptions {
+  /** Texts held this run because their author can no longer text from the line. */
+  withoutAuthor?: Record<string, unknown>[];
   due?: Record<string, unknown>[];
   expired?: Record<string, unknown>[];
   /** Newest inbound in the thread, at fire time. */
@@ -102,6 +104,9 @@ function harness(options: HarnessOptions = {}) {
   const fails: Record<string, unknown>[] = [];
   const fires: Record<string, unknown>[] = [];
 
+  sb.on("POST", "/rest/v1/rpc/api_hold_scheduled_texts_without_author", () =>
+    options.withoutAuthor ?? [],
+  );
   sb.on("POST", "/rest/v1/rpc/api_expire_scheduled_messages", () =>
     options.expired ?? [],
   );
@@ -464,6 +469,44 @@ describe("#233 expiry is disclosed, not silent", () => {
     expect(summary.expired).toBe(1);
     expect(summary.sent).toBe(1);
     expect(fires).toHaveLength(1);
+  });
+});
+
+describe("a text whose author can no longer text from the line", () => {
+  const lost = () => scheduledRow({ id: "ffffffff-0000-4000-8000-0000000000aa" });
+
+  it("is held before the claim, and everybody on the conversation is told", async () => {
+    const { sb } = harness({ withoutAuthor: [lost()], due: [] });
+    stubFetch(sb.route);
+
+    await expect(runScheduledSendJob(env, NOW)).resolves.toMatchObject({ held: 1, sent: 0, failed: 0 });
+    // The audience is looked up for the conversation, not taken from the author.
+    expect(sb.find("GET", "/rest/v1/company_members").length).toBeGreaterThan(0);
+  });
+
+  it("does not stop the run when the notice cannot be delivered", async () => {
+    const { sb, fires } = harness({
+      withoutAuthor: [lost()],
+      due: [scheduledRow()],
+      audienceReadFails: true,
+    });
+    stubFetch(sb.route);
+
+    await expect(runScheduledSendJob(env, NOW)).resolves.toMatchObject({ held: 1, sent: 1 });
+    expect(fires).toHaveLength(1);
+  });
+
+  it("is held when the author lost the line between the check and the send", async () => {
+    const { sb } = harness({
+      fireResult: {
+        outcome: "held",
+        reason_key: "author_lost_access",
+        entered: true,
+        scheduled_message: scheduledRow(),
+      },
+    });
+    stubFetch(sb.route);
+    await expect(runScheduledSendJob(env, NOW)).resolves.toMatchObject({ held: 1, sent: 0 });
   });
 });
 

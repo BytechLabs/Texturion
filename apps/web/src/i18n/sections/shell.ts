@@ -130,7 +130,7 @@ export const shellEn = {
   numberCopied: "Number copied.",
   copyBlocked: "Couldn't copy. Your browser blocked clipboard access.",
   copyNumber: "Copy {number}",
-  numberSetupFailed: "Couldn't set up — choose a number",
+  numberSetupFailed: "Couldn't set up. Choose a number",
   numberSettingUp: "Setting up your number…",
 
   // ── The workspace status strip (SPEC §4.4, DESIGN.md G7) ─────────────────
@@ -158,6 +158,17 @@ export const shellEn = {
   regBusinessDetailsNeeded: "Enter your business details for US texting",
   regTextingDetailsNeeded: "Finish your US texting setup",
   regFinishRegistration: "Continue setup",
+  needsYouRegistrationRejected: "The carriers need a change before your US texts can go out",
+  needsYouRegistrationSuspended: "The carriers stopped your US texts. We're sorting it out",
+  needsYouRegistrationCode: "Enter the code we texted you to start texting the US",
+  needsYouTransferRejected: "{number} can't move yet. Your old provider needs a change",
+  needsYouTransferDocuments: "{number} can't move until you add two documents",
+  needsYouTransferCampaign: "{number} can't text yet. Your old provider still has its texting",
+  needsYouTextingFailed: "We couldn't turn on texting for {number}",
+  needsYouFix: "Fix it",
+  needsYouEnterCode: "Enter code",
+  needsYouAddDocuments: "Add them",
+  needsYouSeeMore: "See more",
   regOtpPending:
     "One step left: enter the verification code we sent to {phone} to finish US registration.",
   regRejected:
@@ -173,9 +184,9 @@ export const shellEn = {
   /* The two later tiers of `provisioningWaitCopy`: the under-a-minute promise
      de-escalating as the clock runs, so a slow setup is never a frozen lie. */
   regWaitLonger:
-    "Your number is taking a little longer than usual. We're still on it — you don't have to wait here.",
+    "Your number is taking a little longer than usual. We're still on it. You don't have to wait here.",
   regWaitStill:
-    "Still setting up your number — this is taking a little longer than usual. Hang tight.",
+    "Still setting up your number. This is taking a little longer than usual. Hang tight.",
   /* The honest timeline shown before payment (SPEC §4.1 step 4). */
   /* The strip's own action links, and the two stand-ins for a fact we do not
      have: the mobile number the code went to, and the carrier's reason. */
@@ -217,7 +228,7 @@ export const shellEn = {
   paletteSearchPlaceholder: "Search conversations, contacts, tasks, files…",
   noMatches: "No matches.",
   searching: "Searching…",
-  searchFailed: "Couldn't search — check your connection and try again.",
+  searchFailed: "Couldn't search. Check your connection and try again.",
   thisConversation: "this conversation",
   conversationActionsContext: "{name}, actions apply to this conversation",
   actionsOnConversation: "Actions on this conversation",
@@ -261,7 +272,7 @@ export const shellEn = {
     "This browser won't ring for incoming calls. It keeps trying, and " +
     "reloading the page retries now.",
   phoneConnectingTitle:
-    "Connecting your phone — incoming calls won't ring until this is ready",
+    "Connecting your phone. Incoming calls won't ring until this is ready",
 
   // ── The call bar ─────────────────────────────────────────────────────────
   transferTo: "Transfer to",
@@ -414,7 +425,7 @@ export const shellEn = {
 
   // ── The recording, and its words ─────────────────────────────────────────
   voicemailRecording: "Voicemail recording",
-  voicemailLoadFailed: "Couldn't load — retry",
+  voicemailLoadFailed: "Couldn't load. Retry",
   playVoicemail: "Play voicemail",
   playVoicemailWithLength: "Play voicemail ({duration})",
   spamLikely: "Spam likely",
@@ -559,7 +570,7 @@ export const shellFr: Translated<typeof shellEn> = {
   copyBlocked:
     "Impossible de copier. Votre navigateur a bloqué l'accès au presse-papiers.",
   copyNumber: "Copier {number}",
-  numberSetupFailed: "Configuration impossible — choisissez un numéro",
+  numberSetupFailed: "Configuration impossible. Choisissez un numéro",
   regNumberProvisioning:
     "Configuration de votre numéro d'entreprise, généralement en moins d'une minute.",
   regNumberDelayed:
@@ -575,6 +586,17 @@ export const shellFr: Translated<typeof shellEn> = {
   regBusinessDetailsNeeded: "Fournissez les renseignements sur votre entreprise pour les textos vers les États-Unis",
   regTextingDetailsNeeded: "Terminez la configuration des textos vers les États-Unis",
   regFinishRegistration: "Continuer la configuration",
+  needsYouRegistrationRejected: "Les fournisseurs demandent une correction avant vos textos vers les États-Unis",
+  needsYouRegistrationSuspended: "Les fournisseurs ont arrêté vos textos vers les États-Unis. Nous nous en occupons",
+  needsYouRegistrationCode: "Entrez le code reçu par texto pour texter aux États-Unis",
+  needsYouTransferRejected: "{number} est bloqué en route. Votre ancien fournisseur demande une correction",
+  needsYouTransferDocuments: "Il manque deux documents pour transférer {number}",
+  needsYouTransferCampaign: "{number} ne peut pas encore texter. Votre ancien fournisseur retient ses textos",
+  needsYouTextingFailed: "Les textos n'ont pas pu être activés pour {number}",
+  needsYouFix: "Corriger",
+  needsYouEnterCode: "Entrer le code",
+  needsYouAddDocuments: "Les ajouter",
+  needsYouSeeMore: "En savoir plus",
   regOtpPending:
     "Une dernière étape : entrez le code de vérification envoyé au {phone} pour terminer l'inscription américaine.",
   regRejected:
@@ -589,9 +611,9 @@ export const shellFr: Translated<typeof shellEn> = {
   regPaymentIssue:
     "Le paiement n'a pas été accepté. L'envoi de textos est suspendu. Mettez votre carte à jour pour le rétablir.",
   regWaitLonger:
-    "Votre numéro prend un peu plus de temps que d'habitude. Nous nous en occupons — vous n'avez pas à attendre ici.",
+    "Votre numéro prend un peu plus de temps que d'habitude. Nous nous en occupons. Vous n'avez pas à attendre ici.",
   regWaitStill:
-    "Configuration de votre numéro en cours — cela prend un peu plus de temps que d'habitude. Patientez un instant.",
+    "Configuration de votre numéro en cours. Cela prend un peu plus de temps que d'habitude. Patientez un instant.",
   regBannerUpdateBilling: "Mettre la facturation à jour",
   regBannerEnterCode: "Entrer le code",
   regBannerFixResubmit: "Corriger et renvoyer",
@@ -633,7 +655,7 @@ export const shellFr: Translated<typeof shellEn> = {
   noMatches: "Aucun résultat.",
   searching: "Recherche…",
   searchFailed:
-    "Recherche impossible — vérifiez votre connexion et réessayez.",
+    "Recherche impossible. Vérifiez votre connexion et réessayez.",
   thisConversation: "cette conversation",
   conversationActionsContext:
     "{name}, les actions s'appliquent à cette conversation",
@@ -641,10 +663,10 @@ export const shellFr: Translated<typeof shellEn> = {
   markDone: "Marquer comme terminée",
   conversationClosed: "Conversation fermée",
   updateFailed: "Mise à jour impossible.",
-  unassign: "Retirer l'attribution",
-  unassigned: "Attribution retirée",
-  assignTo: "Attribuer à {name}",
-  assignedTo: "Attribuée à {name}",
+  unassign: "Désassigner",
+  unassigned: "Assignation retirée",
+  assignTo: "Assigner à {name}",
+  assignedTo: "Assignée à {name}",
   teammate: "Coéquipier",
   teammateInline: "coéquipier",
   changeStatus: "Changer le statut",
@@ -675,7 +697,7 @@ export const shellFr: Translated<typeof shellEn> = {
     "Ce navigateur ne sonnera pas pour les appels entrants. Il continue " +
     "d'essayer, et recharger la page relance la tentative tout de suite.",
   phoneConnectingTitle:
-    "Connexion de votre téléphone — les appels entrants ne sonneront pas " +
+    "Connexion de votre téléphone. Les appels entrants ne sonneront pas " +
     "tant que ce n'est pas prêt",
 
   transferTo: "Transférer à",
@@ -820,7 +842,7 @@ export const shellFr: Translated<typeof shellEn> = {
     "Ce message vocal n'a pas encore été transcrit. Le lire s'en chargera.",
 
   voicemailRecording: "Enregistrement du message vocal",
-  voicemailLoadFailed: "Chargement impossible — réessayer",
+  voicemailLoadFailed: "Chargement impossible. Réessayer",
   playVoicemail: "Écouter le message vocal",
   playVoicemailWithLength: "Écouter le message vocal ({duration})",
   spamLikely: "Probablement du pourriel",

@@ -7,10 +7,10 @@
 --
 --   MC-1  consent is recorded with the words that were agreed to
 --   MC-2  a second submission does not rewrite the first consent
---   MC-3  the global daily cap holds
+--   MC-3  the global daily cap counts requests, and one connection gets a share
 --   MC-4  unsubscribing stops marketing WITHOUT touching global suppression
 --   MC-5  unsubscribe is idempotent and safe for an unknown token
---   MC-6  a fresh consent reverses an unsubscribe but NEVER a complaint
+--   MC-6  the form never reverses an unsubscribe, a bounce or a complaint
 --   MC-7  retention: two windows, and the live consent survives both
 --   MC-8  the selected language and exact localized consent survive the claim
 --
@@ -103,34 +103,58 @@ begin
 end $$;
 
 -- ===========================================================================
--- MC-3. The global daily cap.
+-- MC-3. The global daily cap counts REQUESTS.
 --
 --       Global rather than per-address, because the cost being protected is the
---       Resend bill and a bot army uses a different address every time. Same
---       reasoning as the contact form's cap.
+--       Resend bill. A repeated address costs a send too, so it counts. One
+--       connection gets a share, so the form stays open for everybody else.
 -- ===========================================================================
 do $$
 declare
   v_result jsonb;
   v_ok     int := 0;
 begin
-  -- Cap of 3, and one row already exists from MC-1/MC-2.
-  for i in 1..5 loop
+  -- MC-1 and MC-2 were two requests about one address, so one more fits.
+  for i in 1..3 loop
     v_result := public.api_claim_marketing_contact(
-      'cap' || i || '@example.test', 'compare_page', 'consent', 3
+      'prospect@example.test', 'compare_page', 'consent', 3
     );
     if (v_result ->> 'ok')::boolean then v_ok := v_ok + 1; end if;
   end loop;
-
-  -- One row pre-existed, so exactly 2 more fit under a cap of 3.
-  if v_ok is distinct from 2 then
-    raise exception 'MC-3 FAILED: % claims succeeded under a cap of 3 with 1 row already present (want 2)', v_ok;
+  if v_ok is distinct from 1 then
+    raise exception 'MC-3 FAILED: % more requests succeeded under a cap of 3 after 2 (want 1)', v_ok;
   end if;
   if (public.api_claim_marketing_contact('over@example.test', 'compare_page', 'c', 3)
         ->> 'reason') is distinct from 'daily_cap' then
     raise exception 'MC-3 FAILED: a claim over the cap was not reported as capped';
   end if;
-  raise notice 'MC-3 PASSED: global daily cap holds at the boundary';
+
+  for i in 1..2 loop
+    if (public.api_claim_marketing_contact(
+          'share' || i || '@example.test', 'compare_page', 'c', 500, 'en', '203.0.113.7', 2
+        ) ->> 'ok')::boolean is not true then
+      raise exception 'MC-3 FAILED: request % inside the share was refused', i;
+    end if;
+  end loop;
+  if (public.api_claim_marketing_contact(
+        'share3@example.test', 'compare_page', 'c', 500, 'en', '203.0.113.7', 2
+      ) ->> 'reason') is distinct from 'daily_cap' then
+    raise exception 'MC-3 FAILED: one connection went past its share';
+  end if;
+  if (public.api_claim_marketing_contact(
+        'share4@example.test', 'compare_page', 'c', 500, 'en', '203.0.113.8', 2
+      ) ->> 'ok')::boolean is not true then
+    raise exception 'MC-3 FAILED: another connection was refused';
+  end if;
+
+  -- The networks are kept for the day only.
+  insert into public.marketing_claim_days (day, network, claims)
+  values (current_date - 2, '203.0.113.9', 1);
+  perform public.api_claim_marketing_contact('share5@example.test', 'compare_page', 'c', 500);
+  if exists (select 1 from public.marketing_claim_days where network = '203.0.113.9') then
+    raise exception 'MC-3 FAILED: an earlier day''s network was kept';
+  end if;
+  raise notice 'MC-3 PASSED: the cap counts requests, and one connection gets a share';
 end $$;
 
 -- ===========================================================================
@@ -214,63 +238,48 @@ begin
 end $$;
 
 -- ===========================================================================
--- MC-6. A fresh consent reverses their own unsubscribe. It never reverses a
---       complaint.
+-- MC-6. The form never reverses an unsubscribe, a bounce or a complaint.
 --
---       Somebody submitting the form again IS them asking, so an unsubscribe
---       they made is theirs to undo. A complaint is different: they reported us
---       as spam, and they have not asked to hear from us because a checkbox got
---       ticked. Same principle as an SMS opt-out only the customer can lift,
---       applied where the customer's act is unambiguous and where it is not.
+--       Anybody can type anybody's address into it, so a submission is not the
+--       person asking.
 -- ===========================================================================
 do $$
 declare
-  v_result jsonb;
+  v_before public.marketing_contacts%rowtype;
+  v_after  public.marketing_contacts%rowtype;
+  v_reason text;
 begin
-  -- Their own unsubscribe, reversed by a fresh explicit consent.
-  v_result := public.api_claim_marketing_contact(
-    'prospect@example.test', 'compare_page', 'Yes, email me again.', 500
-  );
-  if (v_result ->> 'ok')::boolean is not true then
-    raise exception 'MC-6 FAILED: a re-consent after unsubscribing was refused';
+  select * into v_before from public.marketing_contacts
+   where email = 'prospect@example.test';
+  if (public.api_claim_marketing_contact(
+        'prospect@example.test', 'pricing_page', 'Yes, email me again.', 500
+      ) ->> 'reason') is distinct from 'unsubscribed' then
+    raise exception 'MC-6 FAILED: a submission was accepted for an unsubscribed address';
   end if;
-  if (select unsubscribed_at from public.marketing_contacts
-       where email = 'prospect@example.test') is not null then
-    raise exception 'MC-6 FAILED: the contact row is still marked unsubscribed';
-  end if;
-
-  -- A hard bounce IS cleared by a fresh consent: it is usually a typo, and
-  -- somebody retyping their address is the fix.
-  insert into public.marketing_contacts (email, consent_source, consent_text)
-  values ('typo@example.test', 'compare_page', 'c');
-  insert into public.email_suppressions (email, reason)
-  values ('typo@example.test', 'hard_bounce');
-  perform public.api_claim_marketing_contact(
-    'typo@example.test', 'compare_page', 'consent', 500
-  );
-  if (select cleared_at from public.email_suppressions
-       where email = 'typo@example.test') is null then
-    raise exception 'MC-6 FAILED: a fresh consent did not clear a hard bounce';
+  select * into v_after from public.marketing_contacts
+   where email = 'prospect@example.test';
+  if v_after is distinct from v_before then
+    raise exception 'MC-6 FAILED: an unsubscribed row was changed by the form';
   end if;
 
-  -- A complaint is permanent.
-  insert into public.email_suppressions (email, reason)
-  values ('angry@example.test', 'complaint');
-  v_result := public.api_claim_marketing_contact(
-    'angry@example.test', 'compare_page', 'consent', 500
-  );
-  if (v_result ->> 'reason') is distinct from 'suppressed' then
-    raise exception 'MC-6 FAILED: a complaint was reversed by a form submission (%)', v_result;
-  end if;
-  if exists (select 1 from public.marketing_contacts where email = 'angry@example.test') then
-    raise exception 'MC-6 FAILED: a complained address was added as a contact anyway';
-  end if;
-  if (select cleared_at from public.email_suppressions
-       where email = 'angry@example.test') is not null then
-    raise exception 'MC-6 FAILED: the complaint suppression was cleared';
-  end if;
-
-  raise notice 'MC-6 PASSED: unsubscribe and bounce reversible, complaint is not';
+  foreach v_reason in array array['hard_bounce', 'complaint'] loop
+    insert into public.email_suppressions (email, reason)
+    values (v_reason || '@example.test', v_reason);
+    if (public.api_claim_marketing_contact(
+          v_reason || '@example.test', 'compare_page', 'consent', 500
+        ) ->> 'reason') is distinct from 'suppressed' then
+      raise exception 'MC-6 FAILED: a submission was accepted over a %', v_reason;
+    end if;
+    if exists (select 1 from public.marketing_contacts
+                where email = v_reason || '@example.test') then
+      raise exception 'MC-6 FAILED: an address with a % was added as a contact', v_reason;
+    end if;
+    if (select cleared_at from public.email_suppressions
+         where email = v_reason || '@example.test') is not null then
+      raise exception 'MC-6 FAILED: a % was cleared by the form', v_reason;
+    end if;
+  end loop;
+  raise notice 'MC-6 PASSED: the form reverses nothing';
 end $$;
 
 -- ===========================================================================

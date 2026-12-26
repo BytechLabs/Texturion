@@ -2,7 +2,7 @@ import Foundation
 
 let plannerWeekDays = 7
 /// Two weeks are loaded, so a booking can run into the next one.
-private let loadedDays = 14
+let loadedDays = 14
 /// How long a task is booked for when nobody has said.
 private let usualMinutes = 120
 private let dayMinutes = 24 * 60
@@ -169,6 +169,8 @@ struct VisitText: Decodable, Equatable, Sendable {
 struct SavedBookings: Decodable, Sendable {
     let week: PlannerWeek
     let undo: BookingChange
+    /// The first problem with what was saved, on whichever day it is.
+    let warning: PlannerWarning?
     /// The text a customer will get because their visit changed.
     let correction: BookingCorrectionNotice?
     let text: VisitText?
@@ -189,6 +191,53 @@ struct BookingChoice: Sendable {
     let times: BookingTimes
     /// Whether the customer is told about the visit and reminded of it. Nil when that wasn't offered.
     var text: Bool? = nil
+}
+
+/// One visit of a day being moved, where it lands.
+struct MovedVisit: Decodable, Equatable, Sendable {
+    let task_id: String
+    let title: String
+    let date: String
+    let start: String
+    let end: String
+    let assignee_ids: [String]
+    var warning: PlannerWarning? = nil
+}
+
+/// Where a day's visits land when the day is moved, worked out by the server.
+struct DayMove: Decodable, Equatable, Sendable {
+    let to: String
+    let visits: [MovedVisit]
+    let save: [SavedBooking]
+    let remove: [String]
+    /// Tasks whose customer is told about the change.
+    let texts: [String]
+
+    func change(textsCustomers: Bool) -> BookingChange {
+        BookingChange(
+            save: save,
+            remove: remove,
+            reminders: textsCustomers ? nil : texts.map { ReminderChoice(task_id: $0, on: false) },
+            texts: textsCustomers ? texts : nil
+        )
+    }
+}
+
+/// What the sheet asks for. Without `to`, the server picks the day.
+struct DayMoveAsk: Equatable, Sendable {
+    let from: String
+    var to: String? = nil
+    var person: String? = nil
+    var giveTo: String? = nil
+
+    var query: [String: String?] {
+        ["from": from, "to": to, "person": person, "give_to": giveTo]
+    }
+}
+
+/// The day being moved.
+struct MovingDay: Identifiable, Sendable {
+    let id: String
 }
 
 /// What the booking sheet opens on.
@@ -263,14 +312,43 @@ extension PlannerWeek {
 
     func person(_ id: String?) -> PlannerPerson? { people.first { $0.id == id } }
 
-    /// The first problem with what was just saved.
-    func warning(in change: BookingChange) -> PlannerWarning? {
-        let saved = Set(change.save.map(\.id))
-        return bookings.first { saved.contains($0.id) && $0.warning != nil }?.warning
+    /// Everybody booked on the same task at the same time: one visit, which is moved and changed together.
+    func visit(of booking: PlannerBooking) -> [PlannerBooking] {
+        guard booking.assignee_id != nil else { return [booking] }
+        return bookings.filter {
+            $0.id == booking.id || ($0.assignee_id != nil && $0.task_id == booking.task_id
+                && $0.date == booking.date && $0.start == booking.start && $0.end == booking.end)
+        }
+    }
+
+    /// This week with the days of `more` added, so a booking can be made in any of them.
+    func withDays(of more: [PlannerWeek]) -> PlannerWeek {
+        more.reduce(self) { all, next in
+            let known = Set(all.bookings.map(\.id))
+            return PlannerWeek(
+                today: all.today,
+                days: all.days + next.days.filter { !all.days.contains($0) },
+                people: all.people.map { person in
+                    let added = next.person(person.id)?.days ?? [:]
+                    return PlannerPerson(
+                        id: person.id, name: person.name, hours: person.hours, own_hours: person.own_hours,
+                        days: person.days.merging(added) { first, _ in first }
+                    )
+                },
+                tasks: all.tasks,
+                bookings: all.bookings + next.bookings.filter { !known.contains($0.id) },
+                more_tasks: all.more_tasks
+            )
+        }
     }
 
     func bookings(for personId: String?, on date: String) -> [PlannerBooking] {
         bookings.filter { $0.assignee_id == personId && $0.date == date }
+    }
+
+    /// Visits that can still move off this day.
+    func movable(on date: String) -> [PlannerBooking] {
+        date < today ? [] : bookings.filter { $0.date == date && task($0.task_id)?.done == false }
     }
 
     /// Open tasks nobody is booked on, the soonest due first.
@@ -282,7 +360,7 @@ extension PlannerWeek {
     /// else the people on the task.
     func likelyPeople(_ start: BookingStart) -> [String] {
         if people.count == 1 { return [people[0].id] }
-        if let booking = start.booking { return booking.assignee_id.map { [$0] } ?? [] }
+        if let booking = start.booking { return visit(of: booking).compactMap(\.assignee_id) }
         if let assigneeId = start.assigneeId { return [assigneeId] }
         return (start.taskId.flatMap(task)?.assignee_ids ?? []).filter { person($0) != nil }
     }
@@ -317,26 +395,23 @@ extension PlannerWeek {
 
     /// One booking per person per day. A booking already there is changed rather than doubled,
     /// and one with nobody on it is filled first.
-    func change(for choice: BookingChoice, editing: PlannerBooking? = nil) -> BookingChange {
+    func change(for choice: BookingChoice, editing: [PlannerBooking] = []) -> BookingChange {
         let going: [String?] = choice.assigneeIds.isEmpty ? [nil] : choice.assigneeIds
-        var spareId: String?
-        if let editing, !going.contains(editing.assignee_id) || !choice.dates.contains(editing.date) {
-            spareId = editing.id
-        }
+        let edited = Set(editing.map(\.id))
+        // Bookings no longer needed where they were. A person's own is used again first.
+        var spare = editing.filter { !going.contains($0.assignee_id) || !choice.dates.contains($0.date) }
         var change = BookingChange()
         for date in choice.dates.sorted() {
             let sameDay = bookings.filter { $0.task_id == choice.taskId && $0.date == date }
-            var open = sameDay.filter { $0.assignee_id == nil && $0.id != editing?.id }
+            var open = sameDay.filter { $0.assignee_id == nil && !edited.contains($0.id) }
             for assigneeId in going {
                 let booked = { (candidate: PlannerBooking) in
                     candidate.assignee_id == assigneeId && candidate.date == date
                 }
-                var id = sameDay.first(where: booked)?.id
-                if let editing, booked(editing) { id = editing.id }
+                var id = (editing.first(where: booked) ?? sameDay.first(where: booked))?.id
                 if id == nil, !open.isEmpty { id = open.removeFirst().id }
-                if id == nil {
-                    id = spareId
-                    spareId = nil
+                if id == nil, !spare.isEmpty {
+                    id = spare.remove(at: spare.firstIndex { $0.assignee_id == assigneeId } ?? 0).id
                 }
                 change.save.append(SavedBooking(
                     id: id ?? UUID().uuidString.lowercased(), task_id: choice.taskId, assignee_id: assigneeId,
@@ -344,7 +419,7 @@ extension PlannerWeek {
                 ))
             }
         }
-        if let spareId { change.remove = [spareId] }
+        change.remove = spare.map(\.id)
         if let on = choice.text {
             change.reminders = [ReminderChoice(task_id: choice.taskId, on: on)]
             change.texts = on ? [choice.taskId] : []
