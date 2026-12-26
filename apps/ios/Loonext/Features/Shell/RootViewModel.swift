@@ -266,6 +266,11 @@ final class RootViewModel {
             do {
                 let companyId = try await open(idle)
                 graph.prefs.setActiveCompany(companyId)
+            } catch let error as ApiError where error.code == ApiErrorCode.mfaChallengeRequired {
+                // Reopening waits for the second sign-in step. The gate asks for it and
+                // comes back here.
+                state = .needsMfa(enrolmentRequired: false)
+                return
             } catch {
                 var failed = idle
                 failed.failure = error.userMessage

@@ -213,6 +213,15 @@ class RootJoinTest {
     }
 
     @Test
+    fun `reopening asks for the second sign-in step first`() {
+        isClosed = true
+        reopenAnswer = MockResponse(code = 403, body = """{"error":{"code":"mfa_challenge_required","message":"Enter the code."}}""")
+        invited()
+        root.reopen(TEAM) {}
+        awaitState("the code") { it == RootState.NeedsMfa(enrolmentRequired = false) }
+    }
+
+    @Test
     fun `not being able to read invites still offers setup`() {
         invitesStatus = 500
         assertEquals(emptyList<Any>(), invited().invites)

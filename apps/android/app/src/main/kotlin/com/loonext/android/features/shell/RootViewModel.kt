@@ -265,12 +265,19 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
-                _state.value = step.copy(
-                    opening = null,
-                    failure = cause.userMessage(uiLocale()),
-                    isInviteRefused = step.invites.any { it.id == id } &&
-                        (cause as? ApiException)?.code in setOf(ApiErrorCode.CONFLICT, ApiErrorCode.NOT_FOUND),
-                )
+                val code = (cause as? ApiException)?.code
+                // Reopening waits for the second sign-in step. The gate asks for it and
+                // comes back here.
+                _state.value = if (code == ApiErrorCode.MFA_CHALLENGE_REQUIRED) {
+                    RootState.NeedsMfa(enrolmentRequired = false)
+                } else {
+                    step.copy(
+                        opening = null,
+                        failure = cause.userMessage(uiLocale()),
+                        isInviteRefused = step.invites.any { it.id == id } &&
+                            code in setOf(ApiErrorCode.CONFLICT, ApiErrorCode.NOT_FOUND),
+                    )
+                }
                 return@launch
             }
             bootstrap()

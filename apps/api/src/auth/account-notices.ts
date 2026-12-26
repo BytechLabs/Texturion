@@ -1,0 +1,245 @@
+/**
+ * Emails about who can get in: a new authenticator, being signed out by a workspace,
+ * and a new way for another app to reach a workspace's messages.
+ *
+ * Each one is sent after the thing it describes has happened, so a failed send is
+ * reported and never fails the request.
+ */
+import { isLocale, resolveLocale } from "@loonext/shared";
+import type { Locale } from "@loonext/shared";
+import type { Context } from "hono";
+
+import type { AppEnv } from "../context";
+import { getDb } from "../db";
+import { renderEmailHtml } from "../email/html";
+import { sendEmail } from "../email/resend";
+import { getEnv } from "../env";
+import type { Env } from "../env";
+import { afterResponse } from "../http/after-response";
+import { reportHandledFailure } from "../observability/capture";
+import { unwrap } from "../routes/core/http";
+
+const SEND_INTERVAL_MS = 550;
+
+type Db = ReturnType<typeof getDb>;
+
+interface Notice {
+  subject: string;
+  body: string;
+  /** A path in the app where the reader can act on it. */
+  path: string;
+}
+
+interface Recipient {
+  email: string;
+  locale: Locale;
+}
+
+/** A way for another app to reach a workspace's messages. */
+export type AppAccess =
+  | { kind: "api_key"; id: string; name: string }
+  | { kind: "webhook"; id: string; url: string };
+
+interface SecondFactorNotice {
+  factor_id: string;
+  user_id: string;
+  email: string;
+  locale: string | null;
+}
+
+const SECOND_FACTOR_ADDED: Record<Locale, Notice> = {
+  en: {
+    subject: "An authenticator app was added to your account",
+    body:
+      "An authenticator app was just added to your Loonext account. From now on, " +
+      "signing in asks for a code from it.\n\n" +
+      "If this was you, there is nothing to do.\n\n" +
+      "If it was not, change your password now, then sign your other devices out.",
+    path: "/settings/devices",
+  },
+  "fr-CA": {
+    subject: "Une application d’authentification a été ajoutée à votre compte",
+    body:
+      "Une application d’authentification vient d’être ajoutée à votre compte Loonext. " +
+      "Un code de cette application sera maintenant demandé à la connexion.\n\n" +
+      "Si c’était vous, vous n’avez rien à faire.\n\n" +
+      "Sinon, changez votre mot de passe maintenant, puis déconnectez vos autres appareils.",
+    path: "/settings/devices",
+  },
+};
+
+function signedOutNotice(locale: Locale, workspace: string): Notice {
+  return locale === "fr-CA"
+    ? {
+        subject: `Vous avez été déconnecté de ${workspace}`,
+        body:
+          `Un administrateur de ${workspace} vous a déconnecté de cet espace de travail ` +
+          "sur tous vos appareils. Connectez-vous de nouveau pour continuer.",
+        path: "/login",
+      }
+    : {
+        subject: `You were signed out of ${workspace}`,
+        body:
+          `An admin of ${workspace} signed you out of the workspace on all your devices. ` +
+          "Sign in again to carry on.",
+        path: "/login",
+      };
+}
+
+function appAccessNotice(locale: Locale, workspace: string, access: AppAccess): Notice {
+  const french = locale === "fr-CA";
+  if (access.kind === "api_key") {
+    return french
+      ? {
+          subject: `Nouvelle clé API pour ${workspace}`,
+          body:
+            `Une clé API nommée « ${access.name} » vient d’être créée pour ${workspace}. ` +
+            "Une application qui la possède peut accéder à cet espace de travail.\n\n" +
+            "Si vous ne vous y attendiez pas, désactivez-la.",
+          path: "/settings/api-keys",
+        }
+      : {
+          subject: `New API key for ${workspace}`,
+          body:
+            `An API key named "${access.name}" was just created for ${workspace}. ` +
+            "An app that holds it can reach this workspace.\n\n" +
+            "If you were not expecting this, turn it off.",
+          path: "/settings/api-keys",
+        };
+  }
+  // The host alone: the rest of the address often carries that app's own password.
+  const { host } = new URL(access.url);
+  return french
+    ? {
+        subject: `${workspace} envoie maintenant ses messages à une autre application`,
+        body:
+          `${workspace} vient d’être connecté à ${host}. Ce qui se passe dans l’espace de ` +
+          "travail y est maintenant envoyé.\n\n" +
+          "Si vous ne vous y attendiez pas, supprimez la connexion.",
+        path: "/settings/webhooks",
+      }
+    : {
+        subject: `${workspace} now sends to another app`,
+        body:
+          `${workspace} was just connected to ${host}. What happens in the workspace is ` +
+          "now sent there.\n\n" +
+          "If you were not expecting this, remove the connection.",
+        path: "/settings/webhooks",
+      };
+}
+
+async function send(
+  env: Env,
+  recipient: Recipient,
+  notice: Notice,
+  idempotencyKey?: string,
+): Promise<void> {
+  const text = `${notice.body}\n\n${env.APP_ORIGIN}${notice.path}`;
+  await sendEmail(env, {
+    to: recipient.email,
+    subject: notice.subject,
+    text,
+    html: renderEmailHtml(text, recipient.locale),
+    locale: recipient.locale,
+    critical: true,
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+  });
+}
+
+async function accountHolder(db: Db, userId: string): Promise<Recipient | null> {
+  const [{ data, error }, profile] = await Promise.all([
+    db.auth.admin.getUserById(userId),
+    db.from("profiles").select("locale").eq("user_id", userId).maybeSingle(),
+  ]);
+  if (error) throw new Error(`account holder lookup failed: ${error.message}`);
+  const email = data.user?.email;
+  if (!email) return null;
+  const savedLocale: unknown = data.user?.user_metadata?.locale;
+  return {
+    email,
+    locale: resolveLocale(profile.data?.locale, isLocale(savedLocale) ? savedLocale : null),
+  };
+}
+
+async function workspaceNamed(
+  db: Db,
+  companyId: string,
+): Promise<{ name: string; owner_user_id: string }> {
+  const [company] = unwrap<{ name: string; owner_user_id: string }[]>(
+    await db.from("companies").select("name,owner_user_id").eq("id", companyId).limit(1),
+    "notice workspace lookup",
+  );
+  if (!company) throw new Error("notice workspace lookup found nothing");
+  return { ...company, name: company.name.replaceAll(/\s+/g, " ").trim() };
+}
+
+/** Tell the owner that another app can now reach the workspace, whoever set it up. */
+export function announceAppAccess(c: Context<AppEnv>, access: AppAccess): void {
+  const env = getEnv(c.env);
+  const db = getDb(env);
+  const companyId = c.get("companyId");
+  const work = async () => {
+    const company = await workspaceNamed(db, companyId);
+    const owner = await accountHolder(db, company.owner_user_id);
+    if (owner) await send(env, owner, appAccessNotice(owner.locale, company.name, access));
+  };
+  afterResponse(
+    c,
+    work().catch((error: unknown) => reportHandledFailure(env, "app-access-notice", error)),
+  );
+}
+
+/** Tell a member that an admin signed them out, so it does not look like a fault. */
+export function announceSignedOut(c: Context<AppEnv>, userId: string): void {
+  const env = getEnv(c.env);
+  const db = getDb(env);
+  const companyId = c.get("companyId");
+  const work = async () => {
+    const [company, member] = await Promise.all([
+      workspaceNamed(db, companyId),
+      accountHolder(db, userId),
+    ]);
+    if (member) await send(env, member, signedOutNotice(member.locale, company.name));
+  };
+  afterResponse(
+    c,
+    work().catch((error: unknown) => reportHandledFailure(env, "signed-out-notice", error)),
+  );
+}
+
+/** Supabase Auth adds an authenticator without telling the API, so a job looks for new ones. */
+export async function sendSecondFactorNotices(env: Env): Promise<void> {
+  const db = getDb(env);
+  const notices = unwrap<SecondFactorNotice[]>(
+    await db.rpc("claim_second_factor_notices"),
+    "claim second factor notices",
+  );
+
+  let failures = 0;
+  for (const [index, notice] of notices.entries()) {
+    if (index > 0) {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, SEND_INTERVAL_MS);
+      });
+    }
+    const locale = resolveLocale(isLocale(notice.locale) ? notice.locale : null, null);
+    try {
+      await send(
+        env,
+        { email: notice.email, locale },
+        SECOND_FACTOR_ADDED[locale],
+        `second-factor-added:${notice.factor_id}`,
+      );
+    } catch (error) {
+      void reportHandledFailure(env, "second-factor-notice-send", error);
+      const release = await db.rpc("release_second_factor_notice", {
+        p_factor_id: notice.factor_id,
+      });
+      if (release.error) {
+        void reportHandledFailure(env, "second-factor-notice-release", release.error);
+      }
+      failures += 1;
+    }
+  }
+  if (failures > 0) throw new Error(`Second factor notice errors: ${failures}.`);
+}

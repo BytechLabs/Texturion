@@ -71,15 +71,25 @@ export function expectedIssuer(supabaseUrl: string): string {
  * an old entry beside a fresh one means the factor was proved again just now.
  */
 function factorProvedAt(amr: unknown): number | null {
+  return latestProof(amr, isSecondFactor);
+}
+
+/** When the person last signed in on this session. Refreshing a token is not signing in. */
+function signedInAt(amr: unknown): number | null {
+  return latestProof(amr, (method) => !isSecondFactor(method) && method !== "token_refresh");
+}
+
+function isSecondFactor(method: string): boolean {
+  return method === "totp" || method.startsWith("mfa/");
+}
+
+function latestProof(amr: unknown, counts: (method: string) => boolean): number | null {
   if (!Array.isArray(amr)) return null;
   let latest: number | null = null;
   for (const raw of amr) {
     if (typeof raw !== "object" || raw === null) continue;
     const entry = raw as { method?: unknown; timestamp?: unknown };
-    if (typeof entry.method !== "string") continue;
-    const isSecondFactor =
-      entry.method === "totp" || entry.method.startsWith("mfa/");
-    if (!isSecondFactor) continue;
+    if (typeof entry.method !== "string" || !counts(entry.method)) continue;
     if (typeof entry.timestamp !== "number" || !Number.isFinite(entry.timestamp)) {
       continue;
     }
@@ -96,6 +106,7 @@ export async function verifyAccessToken(
   sessionId: string | null;
   aal: AssuranceLevel;
   factorProvedAt: number | null;
+  signedInAt: number | null;
   linkedAccounts: LinkedAccount[];
 }> {
   const { payload } = await jwtVerify(token, remoteJwks(env.SUPABASE_JWKS_URL), {
@@ -127,6 +138,7 @@ export async function verifyAccessToken(
     sessionId,
     aal,
     factorProvedAt: factorProvedAt(payload.amr),
+    signedInAt: signedInAt(payload.amr),
     linkedAccounts: linkedAccounts(payload.app_metadata),
   };
 }
@@ -174,11 +186,12 @@ export function jwtAuth() {
       return errorResponse(c, "unauthorized", "Missing or invalid access token.");
     }
     try {
-      const { userId, sessionId, aal, factorProvedAt: verifiedFactorAt, linkedAccounts: linked } =
-        await verifyAccessToken(token, env);
+      const verified = await verifyAccessToken(token, env);
+      const { userId, sessionId, aal, linkedAccounts: linked } = verified;
       c.set("userId", userId);
       c.set("aal", aal);
-      c.set("factorProvedAt", verifiedFactorAt);
+      c.set("factorProvedAt", verified.factorProvedAt);
+      c.set("signedInAt", verified.signedInAt);
       c.set("linkedAccounts", linked);
       if (sessionId) c.set("sessionId", sessionId);
     } catch (error) {

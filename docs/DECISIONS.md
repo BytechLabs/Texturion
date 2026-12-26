@@ -3365,6 +3365,18 @@ means a token minted before GoTrue emitted the claim. That is why an absent
 claim is admitted rather than rejected: failing those closed would sign out
 every existing customer to defend against something nobody can do.
 
+**A session Supabase Auth no longer has is over too.** Changing or resetting a
+password ends a person's other sessions inside Supabase Auth, which never writes to
+our table. The same round trip now looks the session up there, by its key, and a
+session that is gone gets the same `401`. A job that runs every five minutes closes
+its device row, its alerts registration and its phone line (D130). No client has to
+do anything for this to happen.
+
+**Alerts ask the same question when they are sent.** A phone or browser gets a
+workspace's alerts only while its own sign-in could open that workspace, second step
+included. A device that registered before finishing the second step gets them as soon
+as it finishes.
+
 **Push dies with the device, not with the person.** `device_push_tokens` and
 `push_subscriptions` gained a `session_id`. Before this, the only available
 granularity was "delete every registration this person has" — so "sign my old
@@ -3382,9 +3394,11 @@ part that matters.
 **An owner sees the workspace, and sees less of it.** Self-service alone would
 leave the only person who can act — the owner, who knows the tech quit —
 depending on the person who left. So `GET /v1/members/sessions` exists, and it
-returns which app, roughly where, and when last active: enough to recognise a
+returns which app, which region, and when last active: enough to recognise a
 phone that has not been near the business in three weeks, and not enough to
-read the crew's browsing setup. An admin cannot sign the **owner** out; that is
+read the crew's browsing setup. It reaches no further than the workspace: signing
+out somebody who also works elsewhere closes this workspace to their current
+sign-ins and leaves the other one alone. They are told by email. An admin cannot sign the **owner** out; that is
 not a security control, it is a hostage situation.
 
 ---
@@ -7786,6 +7800,15 @@ nothing of most of the people it exists to protect. So there is a second path �
 the order is fixed and not negotiable: somebody who HOLDS a factor is asked for it
 and is never offered the email. A fallback available to everybody makes the weaker
 mechanism the effective one for everybody, including whoever stole the session.
+
+An authenticator added during the current sign-in does not count as holding one yet,
+because it says nothing about who signed in. Somebody whose only authenticator is
+that new gets the emailed code. Somebody who also has an older one uses that, or the
+new one and the emailed code. The account holder is emailed whenever one is added.
+
+Deleting an account belongs to no workspace, so there is no emailed code to ask for.
+It asks for a sign-in within the last ten minutes, or an authenticator from before
+this sign-in proved within the last five.
 
 **Codes are scoped to one action, and the database enforces it.** A code minted to
 hand the business over must not close it instead; those are opposite decisions, and

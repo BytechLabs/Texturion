@@ -31,11 +31,16 @@ begin
   insert into public.company_members (company_id, user_id)
     values (other_workspace_id, browser_user), (other_workspace_id, outsider_user);
 
-  insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
-    select id, 'https://push.example.test/' || id, 'test-key', 'test-auth'
+  -- Each person's one sign-in shares their id.
+  insert into auth.sessions (id, user_id, created_at, updated_at)
+    select id, id, now(), now() from unnest(candidates) as id;
+  insert into public.user_sessions (session_id, user_id) select id, id from unnest(candidates) as id;
+  insert into public.push_subscriptions (user_id, endpoint, p256dh, auth, session_id)
+    select id, 'https://push.example.test/' || id, 'test-key', 'test-auth', id
     from unnest(array[browser_user, disabled_user, inactive_user, outsider_user]) as id;
-  insert into public.device_push_tokens (user_id, platform, token)
-    values (phone_user, 'ios', 'test-ios-token');
+  insert into public.device_push_tokens (user_id, platform, token, session_id)
+    values (phone_user, 'ios', 'test-ios-token', phone_user),
+           (no_channel_user, 'ios', 'test-ios-no-sign-in', null);
   insert into public.notification_prefs (user_id, company_id, push_enabled)
     values (disabled_user, workspace_id, false), (browser_user, other_workspace_id, false);
 
