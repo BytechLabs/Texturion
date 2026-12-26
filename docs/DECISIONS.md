@@ -11414,3 +11414,14 @@ A connected calendar showed a task's due date and nothing of the days somebody w
 **People.** Everybody named with `@` gets the task. "Send Mike and Jose to ..." gives it to them without the `@`, when both are teammates and the words after them say they are going somewhere. "Send Mike the invoice" does not. A name anywhere else stays a word, since it is often the customer's.
 
 **What it will not guess.** "2h" on its own is how long something takes, so it is a time only after "à" or beside a date. "At 12 Oak St" is an address. A shortened French weekday is left alone: "sam" is a person and "mar" is March. "12/11" is two different days depending on who wrote it.
+
+## D238 - a screen is judged whole and full before it merges (extends D207)
+
+Each new feature was drawn well by itself and pictured with one or two items. Put together, with a normal week in them, screens had the same buttons on every row, the same thing in two places and a line for every step of its history. Checks on parts could not see that, because every part passed.
+
+- **The nine rules in docs/DESIGN.md, G1.1, are what "not cluttered" means**, on all three apps.
+- **Whoever built a screen doesn't judge it.** A reviewer who has only the pictures and one sentence about the change answers ten questions, and a "no" is fixed before the merge.
+- **Pictures are whole screens with full data**, from the first press to the result, on the website, Android and iPhone.
+- **The answers go in the pull request under "Design review".** A check fails when screen files changed and they are missing or one is "no". It can see that a review was written down, not that it was a good one.
+- **The review is ours and in the repository (`.claude/skills/design-review`).** Its last question is about deslop-ui, a public skill with rules for sparse, literal screens. Ours win where the two differ.
+- **deslop-ui is fetched, never committed.** It has no licence and this repository is public. `scripts/fetch-deslop-ui.mjs` gets the one version that was read, when a session starts or by hand.
