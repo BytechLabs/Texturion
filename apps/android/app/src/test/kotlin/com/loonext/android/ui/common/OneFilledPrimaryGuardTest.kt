@@ -41,6 +41,7 @@ class OneFilledPrimaryGuardTest {
             GuardException("features/settings/RegistrationForm.kt", perFunction, 1, "Edit details is what shows before the form opens; Save is what shows after. They never share the screen."),
             GuardException("features/settings/GreetingRecorderControls.kt", perFunction, 2, "Stop and Save are two states of one recorder, and Call me is in the dialog over it."),
             GuardException("features/compose/SendLater.kt", perFunction, 1, "The date and the time are two steps of one picker."),
+            GuardException("features/settings/TextEnableCards.kt", perFunction, 1, "Call me shows filled until a code is sent; after that it is a secondary button, and Verify is the filled one."),
             GuardException("features/settings/WebsiteWidgetCard.kt", perFunction, 1, "Copy stays while the inline confirmation to rotate the snippet shows; the confirmation is the step the person is on."),
         ),
     )
