@@ -88,6 +88,7 @@ struct PanelSection<Action: View, Content: View>: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(BrandColor.inset)
+                .environment(\.rowDividerColor, BrandColor.muted250.opacity(0.35))
             }
         } else {
             VStack(alignment: .leading, spacing: 7) {

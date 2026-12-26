@@ -119,7 +119,7 @@ function Row({
       >
         {name}
       </span>
-      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-accent/60">
+      <span className="h-1.5 flex-1">
         <span
           className={`block h-full rounded-full ${  muted ? "bg-muted-foreground/40" : "bg-primary/70"}`}
           style={{ width: `${Math.round((total / max) * 100)}%` }}

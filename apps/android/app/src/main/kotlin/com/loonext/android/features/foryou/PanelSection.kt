@@ -112,11 +112,15 @@ internal fun PanelSection(
             }
             if (isOpen) {
                 RowDivider()
-                Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
-                    if (action != null) {
-                        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.End) { action() }
+                // The lines between rows are the grey this opens on, so in here they are a shade deeper.
+                val colors = MaterialTheme.colorScheme
+                MaterialTheme(colorScheme = colors.copy(outlineVariant = colors.outline.copy(alpha = 0.35f))) {
+                    Column(modifier.fillMaxWidth().background(colors.surfaceContainer)) {
+                        if (action != null) {
+                            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.End) { action() }
+                        }
+                        content()
                     }
-                    content()
                 }
             }
         }

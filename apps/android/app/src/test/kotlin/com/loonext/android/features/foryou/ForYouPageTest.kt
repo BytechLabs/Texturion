@@ -92,8 +92,8 @@ class ForYouPageTest {
         locale: String = "en",
         fontScale: Float = 1f,
         withLines: Boolean = true,
-        payments: PaymentChanger? = null,
     ) {
+        val payments = PaymentChanger(PaymentsRepository(server.graph.api), "co_1", CoroutineScope(Dispatchers.Unconfined), "en", {}, { _, _ -> }, {})
         val actions = ForYouActions(
             openConversation = { pressed += "conversation $it" },
             openTask = { pressed += "task $it" },
@@ -425,8 +425,7 @@ class ForYouPageTest {
     fun `picture of a payment pressed in the dark`() = pressAPayment(dark = true, "for-you-payment-dark")
 
     private fun pressAPayment(dark: Boolean, name: String) {
-        val payments = PaymentChanger(PaymentsRepository(server.graph.api), "co_1", CoroutineScope(Dispatchers.Unconfined), "en", {}, { _, _ -> }, {})
-        open(dark = dark, payments = payments)
+        open(dark = dark)
         press("Money you're owed")
         scrollTo("Water heater, second half")
         press("Water heater, second half")
