@@ -1,26 +1,33 @@
 package com.loonext.android.features.settings
 
 import android.content.Context
-import com.loonext.android.ui.common.PaperCard
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.common.ItemRow
+import com.loonext.android.ui.common.PaperCard
+import com.loonext.android.ui.common.RowDivider
+import com.loonext.android.ui.common.SecondaryButton
+import java.time.LocalDate
 
 /**
  * #321 — what shipped, in the app.
@@ -89,16 +96,6 @@ fun hasUnseenWhatsNew(
     return latest > floor.take(10)
 }
 
-/** Entries newer than the floor, for the list to mark as new. */
-fun unseenEntries(
-    lastSeen: String?,
-    joinedAt: String?,
-    entries: List<WhatsNewEntry> = WHATS_NEW,
-): List<WhatsNewEntry> {
-    val floor = lastSeen ?: joinedAt ?: return emptyList()
-    return entries.filter { it.date > floor.take(10) }
-}
-
 private const val PREFS = "loonext.whats-new"
 private const val KEY_SEEN = "seen_at"
 
@@ -119,62 +116,41 @@ fun markWhatsNewSeen(context: Context, now: String) {
         .apply()
 }
 
-/**
- * The section body.
- *
- * Applying: Zen of Clarity (a dated list, one line and two sentences each),
- * Chunking (the new ones are MARKED rather than split into a second list, which
- * would be a decision the reader has to make for no reason), and the design
- * grammar this settings screen already uses.
- */
-@Composable
-fun WhatsNewSection(scope: SettingsScope, joinedAt: String?) {
-    val context = LocalContext.current
-    // Captured before the stamp below, so entries stay marked while they read.
-    val seenAtOpen = remember { readWhatsNewSeen(context) }
-    val unseen = remember(seenAtOpen, joinedAt) {
-        unseenEntries(seenAtOpen, joinedAt).map { it.title }.toSet()
-    }
-    remember {
-        markWhatsNewSeen(context, java.time.Instant.now().toString())
-        true
-    }
+/** The rest is one press away. */
+private const val ENTRIES_SHOWN = 5
 
-    Column(Modifier.fillMaxWidth()) {
+/** What shipped, a day at a time. Opening it is what "I have seen it" means. */
+@Composable
+fun WhatsNewSection() {
+    val context = LocalContext.current
+    val locale = LocalAppLocale.current
+    LaunchedEffect(Unit) { markWhatsNewSeen(context, java.time.Instant.now().toString()) }
+
+    var showsAll by remember { mutableStateOf(false) }
+    val shown = if (showsAll) WHATS_NEW else WHATS_NEW.take(ENTRIES_SHOWN)
+    shown.groupBy { it.date }.forEach { (day, entries) ->
         Text(
-            t("settingsMore.whatsNewIntro"),
-            style = MaterialTheme.typography.bodyMedium,
+            TimestampFormat.longDate(LocalDate.parse(day), locale),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                .semantics { heading() },
         )
-        Spacer(Modifier.height(14.dp))
-        WHATS_NEW.forEach { entry ->
-            PaperCard(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(entry.date, style = MaterialTheme.typography.labelSmall)
-                        if (unseen.contains(entry.title)) {
-                            Spacer(Modifier.width(8.dp))
-                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
-                                Text(
-                                    t("settingsMore.whatsNewBadge"),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(t(entry.title), style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(4.dp))
-                    Text(t(entry.body), style = MaterialTheme.typography.bodyMedium)
+        PaperCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                entries.forEachIndexed { index, entry ->
+                    if (index > 0) RowDivider()
+                    ItemRow(title = t(entry.title), detail = plain(t(entry.body)), detailLines = Int.MAX_VALUE)
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            t("settingsMore.whatsNewFooter"),
-            style = MaterialTheme.typography.bodySmall,
-        )
+    }
+    if (shown.size < WHATS_NEW.size) {
+        SecondaryButton(
+            onClick = { showsAll = true },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        ) { Text(t("settingsMore.auditShowOlder")) }
     }
 }
 

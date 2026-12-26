@@ -181,6 +181,14 @@ struct SetupPage<Content: View>: View {
 
     @Environment(\.appLocale) private var appLocale
 
+    /// For whoever is stuck: there is no workspace yet to write to us from.
+    private var needHelp: AttributedString {
+        var email = AttributedString("support@loonext.com")
+        email.link = URL(string: "mailto:support@loonext.com")
+        email.underlineStyle = .single
+        return AttributedString(AppStrings.translate(appLocale, "setup.needHelp") + " ") + email + AttributedString(".")
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -205,7 +213,10 @@ struct SetupPage<Content: View>: View {
                 }
                 Spacer().frame(height: 16)
                 content
-                SupportEmailText(words: AppStrings.translate(appLocale, "setup.needHelp"))
+                Text(needHelp)
+                    .font(.golos(12.5))
+                    .foregroundStyle(BrandColor.muted600)
+                    .tint(BrandColor.muted600)
                     .padding(.top, 24)
             }
             // The cap keeps the column from stretching on iPad.

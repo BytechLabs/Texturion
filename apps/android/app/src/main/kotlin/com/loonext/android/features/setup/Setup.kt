@@ -26,6 +26,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
@@ -35,13 +41,14 @@ import com.loonext.android.features.settings.NumberPick
 import com.loonext.android.features.settings.PortRequest
 import com.loonext.android.features.settings.PortabilityCheck
 import com.loonext.android.features.settings.SettingsRepository
-import com.loonext.android.features.settings.SupportEmailText
 import com.loonext.android.features.shell.RootState
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.RefreshBox
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.contentMaxWidth
 import com.loonext.android.ui.common.formatPhone
+
+private const val SUPPORT_EMAIL = "support@loonext.com"
 
 /** A number at another carrier, checked and ready to bring over. */
 internal data class MovingNumber(val e164: String, val check: PortabilityCheck)
@@ -229,8 +236,24 @@ internal fun SetupPage(
             }
             Spacer(Modifier.height(16.dp))
             content()
-            SupportEmailText(t("setup.needHelp"), Modifier.padding(top = 24.dp))
+            NeedHelp()
         }
     }
     if (onRefresh == null) page() else RefreshBox(isRefreshing = false, onRefresh = onRefresh) { page() }
+}
+
+/** For whoever is stuck: there is no workspace yet to write to us from. */
+@Composable
+private fun NeedHelp() {
+    val underlined = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
+    Text(
+        buildAnnotatedString {
+            append(t("setup.needHelp") + " ")
+            withLink(LinkAnnotation.Url("mailto:$SUPPORT_EMAIL", underlined)) { append(SUPPORT_EMAIL) }
+            append(".")
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 24.dp),
+    )
 }

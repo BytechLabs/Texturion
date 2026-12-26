@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -73,17 +74,34 @@ class AuditLogSectionTest {
     }
 
     @Test
-    fun `a filter asks the server again and clearing it brings everything back`() {
+    fun `an empty log has nothing to filter or export`() {
         show("")
         waitForText("No changes yet")
+        compose.onNodeWithText("Who changed what in your workspace. Kept for 12 months.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Filter").assertDoesNotExist()
+        compose.onNodeWithContentDescription("More").assertDoesNotExist()
+    }
 
+    @Test
+    fun `a filter asks the server again, says it is on, and clearing it brings everything back`() {
+        show(REMOVED)
+        waitForText("Sam removed Dana Lee from the workspace")
+        compose.onNodeWithContentDescription("More").assertIsDisplayed()
+
+        server.answer("GET /v1/audit-log", """{"data":[],"next_cursor":null}""")
+        compose.onNodeWithContentDescription("Filter").performClick()
+        waitForText("All changes")
         compose.onNodeWithContentDescription("Change: All changes").performClick()
-        compose.onNodeWithText("Team").performClick()
+        compose.onNodeWithText("Billing and account").performClick()
         waitForText("No changes match")
-        assertTrue(lastRequest().contains("kind=team"))
+        assertTrue(lastRequest().contains("kind=billing"))
+        compose.onNodeWithContentDescription("Filters: 1 on").assertExists()
+        // Nothing to export.
+        compose.onNodeWithContentDescription("More").assertDoesNotExist()
 
-        compose.onNodeWithText("Clear filters").performClick()
-        waitForText("No changes yet")
+        server.answer("GET /v1/audit-log", """{"data":[$REMOVED],"next_cursor":null}""")
+        compose.onAllNodesWithText("Clear filters").onFirst().performClick()
+        waitForText("Sam removed Dana Lee from the workspace")
         assertFalse(lastRequest().contains("kind="))
     }
 

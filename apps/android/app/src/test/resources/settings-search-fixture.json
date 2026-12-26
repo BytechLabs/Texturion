@@ -1068,13 +1068,15 @@
    "anchor": "usage-history",
    "page": null,
    "en": [
-    "Last 6 months",
+    "Messages by month",
     "usage history",
+    "last 6 months",
     "past usage",
     "chart",
     "trend"
    ],
    "fr": [
+    "Messages par mois",
     "6 derniers mois",
     "historique d'utilisation",
     "graphique",
@@ -1108,7 +1110,7 @@
    "anchor": "usage-delivery",
    "page": null,
    "en": [
-    "Are your texts arriving?",
+    "Texts delivered",
     "delivery",
     "undelivered",
     "failed texts",
@@ -1116,7 +1118,7 @@
     "carrier blocking"
    ],
    "fr": [
-    "Vos textos arrivent-ils ?",
+    "Textos livrés",
     "livraison",
     "non livrés",
     "textos échoués",
@@ -1248,10 +1250,10 @@
     "unsubscribe"
    ],
    "fr": [
-    "Annuler",
+    "Résilier",
+    "annuler",
     "annuler l'abonnement",
-    "arrêter la facturation",
-    "résilier"
+    "arrêter la facturation"
    ]
   },
   {

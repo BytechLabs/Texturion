@@ -71,11 +71,15 @@ final class TemplateGroupingTests: XCTestCase {
         XCTAssertEqual(total, rows.count)
     }
 
-    func testTheFirstHourSinceAChangeIsInWords() {
+    func testATimeInASentenceIsInWords() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        XCTAssertEqual(minutesAgoInWords(since: now - 20, locale: "en", now: now), "just now")
-        XCTAssertEqual(minutesAgoInWords(since: now - 60, locale: "en", now: now), "1 minute ago")
-        XCTAssertEqual(minutesAgoInWords(since: now - 490, locale: "fr-CA", now: now), "il y a 8 minutes")
-        XCTAssertNil(minutesAgoInWords(since: now - 5_400, locale: "en", now: now))
+        func words(_ secondsAgo: TimeInterval, _ locale: String) -> String {
+            momentInWords(ISO8601DateFormatter().string(from: now - secondsAgo), locale: locale, now: now)
+        }
+        XCTAssertEqual(words(20, "en"), "just now")
+        XCTAssertEqual(words(60, "en"), "1 minute ago")
+        XCTAssertEqual(words(490, "fr-CA"), "il y a 8 minutes")
+        XCTAssertEqual(words(86_400, "en"), "yesterday")
+        XCTAssertEqual(words(86_400, "fr-CA"), "hier")
     }
 }

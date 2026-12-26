@@ -7,8 +7,13 @@ import { toast } from "sonner";
 
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FilterButton } from "@/components/ui/filter-button";
+import { HeaderMoreMenu } from "@/components/ui/header-more-menu";
+import { Label } from "@/components/ui/label";
 import { LoadError } from "@/components/ui/load-error";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Timestamp } from "@/components/ui/timestamp";
@@ -60,7 +65,6 @@ function clearFilters() {
 export default function AuditLogPage() {
   const { locale, t } = useLocale();
   const companyId = useCompanyId();
-  const members = useMembers();
   const search = useSearchParams();
   const [exporting, setExporting] = useState(false);
 
@@ -72,10 +76,14 @@ export default function AuditLogPage() {
     ...auditWindow(search.get("when"), now),
     lang: locale,
   };
-  const filtered = Boolean(filters.actor ?? filters.kind ?? filters.since);
+  const when = filters.since ? (search.get("when") ?? ANY) : ANY;
+  const isFiltered = Boolean(filters.actor ?? filters.kind ?? filters.since);
 
   const log = useAuditLog(filters);
   const entries = log.data?.pages.flatMap((page) => page.data) ?? [];
+  // Rows of the filter before stay until the new ones are here. An empty answer doesn't.
+  const isLoading = log.isPending || (log.isPlaceholderData && entries.length === 0);
+  const hasFilter = isFiltered || log.isPlaceholderData || entries.length > 0;
 
   async function exportCsv() {
     setExporting(true);
@@ -91,7 +99,7 @@ export default function AuditLogPage() {
   let list;
   if (log.isError) {
     list = <LoadError onRetry={() => void log.refetch()} />;
-  } else if (log.isPending) {
+  } else if (isLoading) {
     list = (
       <SettingsCard>
         <div className="space-y-6">
@@ -107,10 +115,10 @@ export default function AuditLogPage() {
         <EmptyState
           size="panel"
           icon={<ShieldCheck strokeWidth={1.75} />}
-          title={t(filtered ? "appShell.historyNoMatch" : "appShell.historyEmptyTitle")}
-          description={filtered ? undefined : t("appShell.historyEmptyBody")}
+          title={t(isFiltered ? "appShell.historyNoMatch" : "appShell.historyEmptyTitle")}
+          description={isFiltered ? undefined : t("appShell.historyEmptyBody")}
           action={
-            filtered && (
+            isFiltered && (
               <Button variant="outline" size="sm" onClick={clearFilters}>
                 {t("tasks.clearFilters")}
               </Button>
@@ -160,58 +168,106 @@ export default function AuditLogPage() {
       id="audit-log"
       title={t("appShell.historyTitle")}
       description={t("appShell.historyDescription")}
+      actions={
+        hasFilter && (
+          <>
+            <AuditFilter filters={filters} when={when} now={now} />
+            {entries.length > 0 && (
+              <HeaderMoreMenu>
+                <DropdownMenuItem disabled={exporting} onSelect={() => void exportCsv()}>
+                  <Download strokeWidth={1.75} aria-hidden />
+                  {t("appShell.historyExportCsv")}
+                </DropdownMenuItem>
+              </HeaderMoreMenu>
+            )}
+          </>
+        )
+      }
     >
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <SimpleSelect
-            ariaLabel={t("appShell.historyFilterPerson")}
-            className="w-fit"
-            value={filters.actor ?? ANY}
-            onValueChange={(value) => setFilter("actor", value)}
-            options={[
-              { value: ANY, label: t("appShell.historyFilterEveryone") },
-              ...(members.data?.data ?? []).map((member) => ({
-                value: member.user_id,
-                label: member.display_name,
-              })),
-            ]}
-          />
-          <SimpleSelect
-            ariaLabel={t("appShell.historyFilterChange")}
-            className="w-fit"
-            value={filters.kind ?? ANY}
-            onValueChange={(value) => setFilter("kind", value)}
-            options={[
-              { value: ANY, label: t("appShell.historyFilterEverything") },
-              ...AUDIT_KINDS.map((kind) => ({ value: kind, label: t(KIND_LABELS[kind]) })),
-            ]}
-          />
-          <SimpleSelect
-            ariaLabel={t("appShell.historyFilterWhen")}
-            className="w-fit"
-            value={filters.since ? (search.get("when") ?? ANY) : ANY}
-            onValueChange={(value) => setFilter("when", value)}
-            options={[
-              { value: ANY, label: t("appShell.historyFilterAnyTime") },
-              { value: LAST_WEEK, label: t("appShell.historyFilterLastWeek") },
-              ...auditMonths(now).map((month) => ({
-                value: month,
-                label: formatWallPeriod(`${month}-01`, "month", locale),
-              })),
-            ]}
-          />
-          <Button
-            variant="outline"
-            className="sm:ml-auto"
-            onClick={() => void exportCsv()}
-            disabled={exporting || entries.length === 0}
-          >
-            <Download className="size-4" strokeWidth={1.75} aria-hidden />
-            {t(exporting ? "appShell.historyExporting" : "appShell.historyExportCsv")}
-          </Button>
-        </div>
-        {list}
-      </div>
+      {list}
     </SettingsPage>
+  );
+}
+
+/** The three filters, behind the button that says how many are on. */
+function AuditFilter({
+  filters,
+  when,
+  now,
+}: {
+  filters: AuditLogFilters;
+  when: string;
+  now: Date;
+}) {
+  const { locale, t } = useLocale();
+  const members = useMembers();
+  const count = [filters.actor, filters.kind, filters.since].filter(Boolean).length;
+
+  const choices = [
+    {
+      name: "actor",
+      label: t("appShell.historyFilterPerson"),
+      value: filters.actor ?? ANY,
+      options: [
+        { value: ANY, label: t("appShell.historyFilterEveryone") },
+        ...(members.data?.data ?? []).map((member) => ({
+          value: member.user_id,
+          label: member.display_name,
+        })),
+      ],
+    },
+    {
+      name: "kind",
+      label: t("appShell.historyFilterChange"),
+      value: filters.kind ?? ANY,
+      options: [
+        { value: ANY, label: t("appShell.historyFilterEverything") },
+        ...AUDIT_KINDS.map((kind) => ({ value: kind, label: t(KIND_LABELS[kind]) })),
+      ],
+    },
+    {
+      name: "when",
+      label: t("appShell.historyFilterWhen"),
+      value: when,
+      options: [
+        { value: ANY, label: t("appShell.historyFilterAnyTime") },
+        { value: LAST_WEEK, label: t("appShell.historyFilterLastWeek") },
+        ...auditMonths(now).map((month) => ({
+          value: month,
+          label: formatWallPeriod(`${month}-01`, "month", locale),
+        })),
+      ],
+    },
+  ] as const;
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <FilterButton count={count} />
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        collisionPadding={16}
+        className="w-64 space-y-4"
+        aria-label={t("inbox.filterAction")}
+      >
+        {choices.map(({ name, label, value, options }) => (
+          <div key={name} className="space-y-1.5">
+            <Label htmlFor={`audit-${name}`}>{label}</Label>
+            <SimpleSelect
+              id={`audit-${name}`}
+              value={value}
+              onValueChange={(next) => setFilter(name, next)}
+              options={options}
+            />
+          </div>
+        ))}
+        {count > 0 && (
+          <Button variant="outline" size="sm" className="w-full" onClick={clearFilters}>
+            {t("tasks.clearFilters")}
+          </Button>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }

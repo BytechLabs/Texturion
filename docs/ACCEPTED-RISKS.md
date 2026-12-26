@@ -26,7 +26,7 @@ Table shape is D85's, verbatim, because it already worked.
 - **Short.** A register of forty is a document nobody reads. If a risk does not
   warrant a trigger, it does not belong here.
 - **Pruned, not grown.** An entry whose risk has been closed is deleted, not
-  archived. Two were deleted before this file was first committed (below).
+  archived. What came out, and why, is below.
 - **Judged by whether it ever fires.** #326's own devil's advocate is right: if
   nothing here is ever triggered and nothing revisited, this is theatre and
   should be deleted rather than maintained.
@@ -48,6 +48,21 @@ exception to it:
   evidence for #326's central claim that D4's risk is unwatchable, and it is
   no longer true. **D4 now has a scoreboard**, which is why its entry below
   names a threshold instead of an apology.
+
+Four entries have come out since. Their numbers are not used again.
+
+- **R5, unlimited storage.** A crew's own uploads now have a ceiling by plan
+  (D34).
+- **R6, up to a day of data between backups.** Not accepted any more, and not
+  closed: turning on point-in-time recovery is a purchase waiting to be made. A
+  scheduled check (`backups` in `.github/workflows/ops.yml`) reads the newest
+  backup every day and fails when it is late. `docs/DISASTER-RECOVERY.md` has the
+  figures.
+- **R7, usage that didn't say its channel.** `usage_events` has had a channel
+  since `supabase/migrations/20260802050000_usage_events_channel.sql`.
+- **R9, live updates after a sign-out.** Not accepted any more. Joining live
+  updates asks what every request asks (D66), and an open connection ends with
+  its sign-in token.
 
 ---
 
@@ -96,36 +111,6 @@ trigger on purpose, so neither can be revisited without the other.
 | **Trigger to revisit** | **Whichever comes first:** (a) a real security questionnaire arrives — one, not a hypothetical; (b) a deal is lost with compliance cited as the reason; (c) we choose to sell to a segment that has a compliance function, which is a positioning decision and would make this a cost of entry. |
 | **Not a trigger** | A competitor publishing a badge. Heymarket has SOC 2 Type 2 and we say so plainly on `/compare/heymarket`; conceding where they win is the posture, not a reason to buy an audit. |
 
-## R5 — storage is free, with alerting instead of caps (D34)
-
-| | |
-|---|---|
-| **Exposure** | A workspace can store an unbounded amount, and the cost lands on the founder. The tiers (25/50/100/200/400 GB) alert; they do not stop anything. |
-| **Bound** | The abuse arm exists and fires; what is absent is a hard ceiling. Attachment ingest is capped per item and per message, so the growth is many-small rather than one-enormous. |
-| **Why accepted** | A founder ruling: dropping a customer's photos to save storage money is the wrong trade for a product whose users send pictures of broken furnaces. Cheaper to pay than to lose the job. |
-| **Trigger to revisit** | **Whichever comes first:** (a) any single workspace crosses the 400 GB tier — the top of the ladder means the ladder stopped describing reality; (b) storage becomes the largest line on the infrastructure bill; (c) #240's derivative-serving work lands, which changes the arithmetic enough that this entry should be re-read rather than assumed. |
-| **Not a trigger** | Total storage growing. Growth is the product working. The question is concentration in one tenant, which is what (a) measures. |
-
-## R6 — real RPO is up to 24 hours (D74)
-
-| | |
-|---|---|
-| **Exposure** | Point-in-time recovery is not enabled on the production database, so the recoverable window is the last daily backup — up to 24 hours of messages, not the five minutes PITR would give. Nothing alerts if the daily backups themselves stop: Supabase offers no backup-failure alert, so the check is the Database > Backups page or the script below, run by hand. |
-| **Bound** | RTO is unaffected. This is data loss on a restore, not availability, and it applies to a disaster scenario rather than ordinary operation. |
-| **Why accepted** | PITR is a paid tier on a database that currently holds one production workspace's traffic. The cost is real and the exposure scales with customers rather than with time. |
-| **Trigger to revisit** | **Whichever comes first:** (a) any paying customer beyond the founder's own workspace — at that point the 24 hours belongs to somebody who did not choose it; (b) a DPA or questionnaire asks for an RPO, since the honest answer is this entry; (c) a near-miss that would have needed a restore. |
-| **Not a trigger** | Time passing. **Run `node scripts/ops/verify-backup-posture.mjs` before quoting an RPO anywhere** — D74's stated five minutes was corrected to this once already, and the script exists so the number is read rather than remembered. |
-
-## R7 — RCS is deferred, and the ledger cannot tell channels apart (D111)
-
-| | |
-|---|---|
-| **Exposure** | `usage_events` has no channel dimension, so a second revenue stream cannot be separated from SMS after the fact. **No backfill can reclassify rows that were never tagged.** |
-| **Bound** | Not RCS-specific and not hypothetical — voice already needed its own Stripe meter for exactly this reason. The 35 other RCS-shaped sites in `docs/RCS-READINESS.md` cost the same whenever they are fixed; this one does not. |
-| **Why accepted** | Recorded rather than accepted, honestly. #230's acceptance required the spike to change no production behaviour, and a schema change is production. |
-| **Trigger to revisit** | **Already fired.** Tracked as #506. This entry exists so that if #506 is closed without being done, the reason is written next to the risk rather than lost in an issue thread. |
-| **Not a trigger** | RCS shipping. That is D111's question and it has its own gate; this is about the ledger being able to record whatever comes next, which is true regardless of whether RCS ever does. |
-
 ## R8 — one workspace is one crew, one subscription, one carrier identity (D114)
 
 | | |
@@ -135,13 +120,3 @@ trigger on purpose, so neither can be revisited without the other.
 | **Why accepted** | Production holds ~3,448 rows. There is no customer with this shape, and `company_id` is the unit of money, carrier identity AND authority at once — so either model splits an identity in three places for a customer who does not exist yet. |
 | **Trigger to revisit** | A **real** instance: a paying workspace that has opened a second location, or a lost deal where this was diagnosed as the reason. One real case, not a prospect's question. |
 | **Not a trigger** | The architecture being interesting, or a prospect asking whether we support it. Wanting it is not the same as having the shape, and D114 records that the franchise case is a reporting feature rather than a tenancy one. |
-
-## R9 — a revoked session keeps an ALREADY-OPEN realtime channel until its token expires
-
-| | |
-|---|---|
-| **Exposure** | Realtime topic authorization now consults `user_sessions.revoked_at`, so a signed-out device is refused every `phx_join` and re-join. Supabase does not re-authorize a channel that is **already joined** — so a socket connected before the revoke keeps receiving events on the topics it holds until the access token expires. |
-| **Bound** | Ids and enums only. All 16 broadcast call sites were enumerated: no payload carries message text, a contact name or a number. What survives is traffic volume, timing and opaque correlation ids. The window is the remaining access-token lifetime, it cannot be extended (the refresh tokens are deleted, so it self-heals permanently), and every other surface is already closed — `/v1` 401s and the push tokens are gone. |
-| **Why accepted** | Closing it means either shortening `jwt_expiry` for every request in the product to bound one edge case, or Supabase adding re-authorization of live channels. The join path — which is what a phone actually does, because it reconnects constantly as it moves between networks and sleeps — IS closed. The preconditions on the rest are heavier than they look: the app signs itself out on a 401, so the holder has to extract the raw token and drive a hand-written Phoenix client. |
-| **Trigger to revisit** | **Whichever comes first:** (a) Supabase Realtime gains re-authorization of joined channels, at which point this becomes free; (b) any broadcast payload starts carrying customer content — that changes what the window is worth, and the enumeration above is the thing to re-run; (c) the hosted `jwt_expiry` is read and turns out to be longer than an hour, since this entry's bound assumes it is not. |
-| **Not a trigger** | Time passing, or the entry looking untidy next to the fix. The migration says the same thing in its own header on purpose: a limitation recorded only in a decisions document is one nobody reads while editing the code. |

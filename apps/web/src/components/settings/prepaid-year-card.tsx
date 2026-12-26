@@ -23,8 +23,9 @@ export function prepaidYearFigures(priceCents: number, monthlyCents: number, mon
 /**
  * Paying for a year up front (D107). The server decides who may, so this shows nothing
  * until it has said yes, and no error when it can't be asked: it is only an offer.
+ * `canBuy` is false for a plan that is ending; a year already paid for still shows.
  */
-export function PrepaidYearCard() {
+export function PrepaidYearCard({ canBuy }: { canBuy: boolean }) {
   const t = useT();
   const hasPaid = useSearchParams().get("prepay") === "success";
   const offer = usePrepayOffer(true, { untilPaid: hasPaid }).data;
@@ -57,7 +58,7 @@ export function PrepaidYearCard() {
   }
 
   const { eligible, price_cents: priceCents, monthly_cents: monthlyCents, currency, months } = offer;
-  if (!eligible || priceCents === null || monthlyCents === null) return null;
+  if (!canBuy || !eligible || priceCents === null || monthlyCents === null) return null;
   const figures = prepaidYearFigures(priceCents, monthlyCents, months);
   if (figures.savingCents <= 0) return null;
   const money = (cents: number) => formatMoney(cents, currency, currency, t.locale);

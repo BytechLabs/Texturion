@@ -173,7 +173,7 @@ private fun SkillRow(
             if (usage.used >= usage.cap) {
                 t("shell.louLimitReached")
             } else {
-                t("shell.louNearLimit", "used" to groupDigits(usage.used), "cap" to groupDigits(usage.cap))
+                t("shell.louNearLimit", "used" to groupDigits(usage.used, locale), "cap" to groupDigits(usage.cap, locale))
             },
             style = MaterialTheme.typography.bodySmall,
             color = NoteAmber.ink(),

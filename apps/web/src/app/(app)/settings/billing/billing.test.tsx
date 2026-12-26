@@ -31,11 +31,11 @@ describe("billing plan facts trace to PLAN_PRICING (findings 6 + 9)", () => {
   it("says the plan's terms with its own seats and numbers, and no text count (#85, #121)", () => {
     expect(PLAN_FACTS.starter.terms).toBe(
       `Texts and calls for ${PLAN_PRICING.starter.seats} team members and 1 phone number. ` +
-        "Extra texts and calls are billed, up to the limit you set.",
+        "Extra texts and calls are billed, up to your spending cap.",
     );
     expect(PLAN_FACTS.pro.terms).toBe(
       `Texts and calls for ${PLAN_PRICING.pro.seats} team members and ${PLAN_PRICING.pro.numbers} phone numbers. ` +
-        "Extra texts and calls are billed, up to the limit you set.",
+        "Extra texts and calls are billed, up to your spending cap.",
     );
   });
 });
@@ -229,15 +229,13 @@ const PORTAL_URL = "https://billing.stripe.com/session/test";
 const {
   CANCEL_ACTION,
   CANCEL_ADMIN_CONSEQUENCE,
-  CANCEL_ADMIN_NOTE,
   CANCEL_CONSEQUENCE,
-  CANCEL_EXPORT_ACTION,
   CANCEL_QUESTION,
   CANCELLATION_REASONS,
   CancelSubscriptionCard,
 } = await import("@/components/settings/cancel-subscription-card");
 
-const { HoldSentence, WinbackAnswer } = await import(
+const { PlanEndedNotice, WinbackAnswer } = await import(
   "@/components/settings/cancellation-answer"
 );
 
@@ -560,14 +558,13 @@ describe("#277 saying why, on the way out", () => {
     }
   });
 
-  it("CR-2: question, export offer and the way out are ONE screen", () => {
+  it("CR-2: the question and the way out are ONE screen", () => {
     // Not a funnel and not a modal: everything needed to decide is in the card,
     // beside the plan card that already offers the cheaper plan.
     const leave = renderCard();
     for (const { label } of CANCELLATION_REASONS) {
       expect(screen.getByText(label), label).toBeInstanceOf(Element);
     }
-    expect(screen.getByText(CANCEL_EXPORT_ACTION)).toBeInstanceOf(Element);
     expect(leave).toBeInstanceOf(Element);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -587,22 +584,23 @@ describe("#277 saying why, on the way out", () => {
     });
     expectTheExitLeaves(leave, "on arrival");
 
-    // And it is one of exactly two buttons, which is what pins the absence of
-    // BOTH a trigger in front of the card and a dismiss beside the confirm.
-    // (The reason rows are role=radio, and "Clear" only exists once an answer
-    // has been given, so neither counts here.)
+    // And it is the only button, which is what pins the absence of BOTH a
+    // trigger in front of the card and a dismiss beside the confirm.
+    // (The reason rows are role=radio, so they don't count here.)
     expect(
       screen.getAllByRole("button").map((button) => button.textContent?.trim()),
-    ).toEqual([CANCEL_EXPORT_ACTION, CANCEL_ACTION]);
+    ).toEqual([CANCEL_ACTION]);
   });
 
-  it("CR-2b: only the optional question folds, never the export or the exit", () => {
+  it("CR-2b: only the optional question folds, and it sits above the exit, which leaves the page", () => {
     const leave = renderCard();
     const question = screen.getByText(CANCEL_QUESTION).closest("details");
     expect(question?.open).toBe(false);
     expect(question?.contains(screen.getAllByRole("radio")[0])).toBe(true);
     expect(leave.closest("details")).toBeNull();
-    expect(screen.getByText(CANCEL_EXPORT_ACTION).closest("details")).toBeNull();
+    expect(
+      Boolean(leave.compareDocumentPosition(question!) & Node.DOCUMENT_POSITION_PRECEDING),
+    ).toBe(true);
   });
 
   it("CR-3: nothing is pre-selected", () => {
@@ -648,11 +646,11 @@ describe("#277 saying why, on the way out", () => {
   });
 
   it("CR-7: an answer given by accident can be taken back", () => {
-    // A radio cannot be un-picked. Without this the only way out of a stray
-    // click is to say something they did not mean.
+    // Pressing the chosen reason again clears it.
     const leave = renderCard();
     fireEvent.click(screen.getByRole("radio", { name: "Not using it" }));
-    fireEvent.click(screen.getByText("Clear"));
+    pick("Not using it");
+    expect(screen.getByRole("radio", { name: "Not using it" }).getAttribute("aria-checked")).toBe("false");
     fireEvent.click(leave);
 
     expect(record.mutate).toHaveBeenCalledWith({ reason: null, detail: null });
@@ -686,29 +684,14 @@ describe("#277 saying why, on the way out", () => {
     expect(assign).toHaveBeenCalledWith(PORTAL_URL);
   });
 
-  it("CR-10: leaving is the loudest thing in the card", () => {
+  it("CR-10: nothing in the card is louder than leaving", () => {
     // The dark pattern this card exists to avoid is an exit that is smaller,
     // greyer or lower-contrast than whatever keeps somebody subscribed. The
-    // way out is the only primary here; the export beside it is an outline,
-    // and nothing at all competes with the confirm.
+    // exit is an outlined button of the full size, and nothing here is filled.
     const leave = renderCard();
-    expect(leave.dataset.variant).toBe("default");
-    expect(
-      screen.getByText(CANCEL_EXPORT_ACTION).dataset.variant,
-    ).toBe("outline");
-    expect(
-      screen
-        .getAllByRole("button")
-        .filter((button) => button.dataset.variant === "default"),
-    ).toHaveLength(1);
-  });
-
-  it("CR-11: they can take their contacts, all of them", () => {
-    // "We made it hard to leave with your data" is the story told about us
-    // afterwards. "" is every contact, not the slice a search box was showing.
-    renderCard();
-    fireEvent.click(screen.getByText(CANCEL_EXPORT_ACTION));
-    expect(exportContacts.mutate.mock.calls[0][0]).toBe("");
+    expect(leave.dataset.variant).toBe("outline");
+    expect(leave.dataset.size).toBe("default");
+    expect(louderThanLeaving()).toEqual([]);
   });
 
   it("CR-12: a long note is trimmed here, not refused there", () => {
@@ -748,23 +731,21 @@ describe("#277 saying why, on the way out", () => {
     // #421 split the portal by role: an admin lands on Stripe's card-update
     // flow, which has no cancellation surface at all.
     render(<CancelSubscriptionCard isOwner={false} company={company()} />);
-    expect(screen.getByText(CANCEL_ADMIN_NOTE)).toBeInstanceOf(Element);
+    expect(screen.getByText(/Only the owner can cancel/)).toBeInstanceOf(Element);
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
   });
 
   it("CR-15: an admin is not promised something and then denied it", () => {
-    // The owner's copy opens "Cancel anytime", which is true for the person it
-    // is shown to and a runaround for anybody else: read directly above "only
-    // the owner can cancel" it says the screen is either broken or stalling.
-    // The non-owner gets the same three facts, said about the owner.
+    // "Your plan runs to..." above "only the owner can cancel" reads as an offer
+    // and its withdrawal. The non-owner gets the same facts, said about the owner.
     render(<CancelSubscriptionCard isOwner={false} company={company()} />);
     expect(screen.queryByText(CANCEL_CONSEQUENCE)).toBeNull();
 
     const copy = screen.getByText(CANCEL_ADMIN_CONSEQUENCE).textContent ?? "";
     // Still says what cancelling COSTS, which is the part an admin relays.
     expect(copy).toMatch(/30 days/);
-    expect(copy.toLowerCase()).toContain("texting stops");
+    expect(copy).toContain("the end of the billing period");
     expect(copy.toLowerCase()).not.toContain("cancel anytime");
   });
 
@@ -859,7 +840,19 @@ function pick(label: string): void {
 }
 
 /** The buttons the card carries once a reason has been given, and no offer. */
-const QUIET_CARD_BUTTONS = ["Clear", CANCEL_EXPORT_ACTION, CANCEL_ACTION];
+const QUIET_CARD_BUTTONS = [CANCEL_ACTION];
+
+/** An answer's first line: its heading, or the body when that says it all. */
+function lead(offer: { heading: string | null; body: string }): string {
+  return offer.heading ?? offer.body;
+}
+
+/** Every filled control on screen: the ones that would outshout an outlined exit. */
+function louderThanLeaving(): (string | undefined)[] {
+  return [...screen.getAllByRole("button"), ...screen.queryAllByRole("link")]
+    .filter((node) => node.dataset.variant === "default")
+    .map((node) => node.textContent?.trim());
+}
 
 /**
  * #277 follow-up — answering the reason, without standing in the doorway.
@@ -880,7 +873,7 @@ describe("#277 follow-up: answering the reason, on the cancel card", () => {
     renderCard();
     const visibleOffers = CANCELLATION_REASONS.flatMap(({ code }) => {
       const offer = cancellationOffer({ reason: code, plan: "pro" }, sayEnglish);
-      return offer && screen.queryByText(offer.heading) ? [code] : [];
+      return offer && screen.queryByText(lead(offer)) ? [code] : [];
     });
     expect(visibleOffers).toEqual([]);
   });
@@ -890,7 +883,7 @@ describe("#277 follow-up: answering the reason, on the cancel card", () => {
     pick("Too expensive");
 
     const heading = screen.getByText(
-      offerFor({ reason: "too_expensive", plan: "pro" }).heading,
+      lead(offerFor({ reason: "too_expensive", plan: "pro" })),
     );
     // The whole constraint, in one assertion. The answer is a heading, four or
     // five lines and a control — around 160px. On a 375px phone `Continue to
@@ -908,12 +901,13 @@ describe("#277 follow-up: answering the reason, on the cancel card", () => {
     expect(portal.mutate).toHaveBeenCalledOnce();
   });
 
-  it("OFFER-3: quotes Starter's real price, from the book", () => {
+  it("OFFER-3: one line, with Starter's real price, people and numbers", () => {
     renderCard();
     pick("Too expensive");
-    const copy = document.body.textContent ?? "";
-    expect(copy).toContain(formatMoney(PLAN_PRICE_CENTS.usd.starter, "usd"));
-    expect(copy).toContain(formatMoney(PLAN_PRICE_CENTS.usd.pro, "usd"));
+    const price = formatMoney(PLAN_PRICE_CENTS.usd.starter, "usd");
+    expect(
+      screen.getByText(`Starter is ${price} a month for 3 team members and 1 phone number.`),
+    ).toBeInstanceOf(Element);
   });
 
   it("OFFER-3a: a Canadian workspace is never quoted a US price", () => {
@@ -937,7 +931,7 @@ describe("#277 follow-up: answering the reason, on the cancel card", () => {
     renderCard({ plan: "starter" });
     pick("Too expensive");
     expect(
-      screen.queryByText(offerFor({ reason: "too_expensive", plan: "pro" }).heading),
+      screen.queryByText(lead(offerFor({ reason: "too_expensive", plan: "pro" }))),
     ).toBeNull();
     expect(
       screen.getAllByRole("button").map((button) => button.textContent?.trim()),
@@ -971,7 +965,7 @@ describe("#277 follow-up: answering the reason, on the cancel card", () => {
     renderCard();
     pick("Quiet season, I'll be back");
     const offer = offerFor({ reason: "seasonal", plan: "pro" });
-    expect(screen.getByText(offer.heading)).toBeInstanceOf(Element);
+    expect(screen.getByText(lead(offer))).toBeInstanceOf(Element);
     expect(screen.getByText(offer.body)).toBeInstanceOf(Element);
     expect(
       screen.getAllByRole("button").map((b) => b.textContent?.trim()),
@@ -1005,7 +999,7 @@ describe("#277 follow-up: answering the reason, on the cancel card", () => {
     ).toBe("/settings/help");
   });
 
-  it("OFFER-9: leaving stays the loudest thing in the card", () => {
+  it("OFFER-9: no answer is louder than leaving", () => {
     // CR-10's rule, re-checked in the two states that could break it. The dark
     // pattern this card exists to avoid is an exit that is quieter than
     // whatever keeps somebody subscribed, so every control the offer can put on
@@ -1018,13 +1012,7 @@ describe("#277 follow-up: answering the reason, on the cancel card", () => {
       pause.data = running();
       renderCard();
       pick(label);
-      const primaries = [
-        ...screen.getAllByRole("button"),
-        ...screen.queryAllByRole("link"),
-      ].filter((node) => node.dataset.variant === "default");
-      expect(primaries.map((n) => n.textContent?.trim()), label).toEqual([
-        CANCEL_ACTION,
-      ]);
+      expect(louderThanLeaving(), label).toEqual([]);
       cleanup();
     }
   });
@@ -1056,11 +1044,11 @@ describe("#277 follow-up: answering the reason, on the cancel card", () => {
   it("OFFER-11: taking the answer back takes the offer with it", () => {
     renderCard();
     pick("Too expensive");
-    const { heading } = offerFor({ reason: "too_expensive", plan: "pro" });
-    expect(screen.getByText(heading)).toBeInstanceOf(Element);
+    const { body } = offerFor({ reason: "too_expensive", plan: "pro" });
+    expect(screen.getByText(body)).toBeInstanceOf(Element);
 
-    fireEvent.click(screen.getByText("Clear"));
-    expect(screen.queryByText(heading)).toBeNull();
+    pick("Too expensive");
+    expect(screen.queryByText(body)).toBeNull();
   });
 
   it("OFFER-12: still no guilt, whichever answer is on screen", () => {
@@ -1222,7 +1210,7 @@ describe("#277 the paid pause, on the cancel card", () => {
 
       const copy = document.body.textContent ?? "";
       expect(copy, reason).toContain(
-        offerFor({ reason: "seasonal", plan: "pro", paused: isPaused }).heading,
+        lead(offerFor({ reason: "seasonal", plan: "pro", paused: isPaused })),
       );
       expect(copy, reason).not.toContain(reason);
       expect(
@@ -1245,7 +1233,7 @@ describe("#277 the paid pause, on the cancel card", () => {
     expect(screen.getByText(heading())).toBeInstanceOf(Element);
     expect(screen.getByText(pauseOfferBody(PAUSE_CENTS))).toBeInstanceOf(Element);
     expect(
-      screen.queryByText(offerFor({ reason: "seasonal", plan: "pro" }).heading),
+      screen.queryByText(lead(offerFor({ reason: "seasonal", plan: "pro" }))),
     ).toBeNull();
 
     // The amount is on the CONTROL, not only in the prose. Nobody agrees to a
@@ -1274,7 +1262,7 @@ describe("#277 the paid pause, on the cancel card", () => {
     expect(pausePlan.mutate).not.toHaveBeenCalled();
   });
 
-  it("PAUSE-4: leaving is still the loudest thing in the card", () => {
+  it("PAUSE-4: the pause is no louder than leaving", () => {
     // An offer that out-shouts the exit is the dark pattern this whole screen is
     // built against. The pause is an outline, like every other answer's control.
     pause.data = offered();
@@ -1284,11 +1272,7 @@ describe("#277 the paid pause, on the cancel card", () => {
     expect(screen.getByRole("button", { name: action() }).dataset.variant).toBe(
       "outline",
     );
-    expect(
-      [...screen.getAllByRole("button"), ...screen.queryAllByRole("link")]
-        .filter((node) => node.dataset.variant === "default")
-        .map((node) => node.textContent?.trim()),
-    ).toEqual([CANCEL_ACTION]);
+    expect(louderThanLeaving()).toEqual([]);
   });
 
   it("PAUSE-5: a pause we cannot quote is never offered", () => {
@@ -1601,9 +1585,9 @@ describe("#277 the answers a paused workspace gets on the cancel card", () => {
     pick("Quiet season, I'll be back");
 
     const answer = offerFor({ reason: "seasonal", plan: "pro", paused: true });
-    expect(screen.getByText(answer.heading)).toBeInstanceOf(Element);
+    expect(screen.getByText(lead(answer))).toBeInstanceOf(Element);
     expect(
-      screen.queryByText(offerFor({ reason: "seasonal", plan: "pro" }).heading),
+      screen.queryByText(lead(offerFor({ reason: "seasonal", plan: "pro" }))),
     ).toBeNull();
 
     const copy = document.body.textContent ?? "";
@@ -1923,12 +1907,12 @@ describe("#277 follow-up: the win-back inside the canceled-state card", () => {
       plan: "pro",
       phase: "grace",
     });
-    expect(screen.getByText(grace.heading)).toBeInstanceOf(Element);
+    expect(screen.getByText(lead(grace))).toBeInstanceOf(Element);
     expect(screen.getByText(grace.body)).toBeInstanceOf(Element);
     // Not the cancel card's wording: the subscription is over, so the verb is
     // coming back rather than switching.
     expect(
-      screen.queryByText(offerFor({ reason: "too_expensive", plan: "pro" }).heading),
+      screen.queryByText(lead(offerFor({ reason: "too_expensive", plan: "pro" }))),
     ).toBeNull();
   });
 
@@ -1962,7 +1946,7 @@ describe("#277 follow-up: the win-back inside the canceled-state card", () => {
     expect(stated.asked).toBe(true);
     expect(
       screen.getByText(
-        offerFor({ reason: "seasonal", plan: "pro", phase: "grace" }).heading,
+        lead(offerFor({ reason: "seasonal", plan: "pro", phase: "grace" })),
       ),
     ).toBeInstanceOf(Element);
   });
@@ -2068,7 +2052,8 @@ describe("#277 follow-up: the deadline on the canceled-state card", () => {
     const periodEnd = new Date(Date.now() + 20 * DAY_MS);
 
     render(
-      <HoldSentence
+      <PlanEndedNotice
+        canManage
         company={company({
           canceled_at: canceledAt.toISOString(),
           current_period_end: periodEnd.toISOString(),
@@ -2089,16 +2074,16 @@ describe("#277 follow-up: the deadline on the canceled-state card", () => {
     // daily, so between the deadline and the next sweep the number may still be
     // ours. The claim that is true at exactly this boundary is about the hold.
     render(
-      <HoldSentence
+      <PlanEndedNotice
+        canManage
         company={company({ canceled_at: daysAgo(CANCELLATION_GRACE_DAYS + 2) })}
       />,
     );
     const copy = (document.body.textContent ?? "").toLowerCase();
-    expect(copy).toContain("ended on");
-    expect(copy).toContain("new number");
+    expect(copy).toContain("stopped holding your number on");
+    expect(copy).toContain("may get a new one");
     expect(copy).not.toContain("hold your number until");
-    expect(copy).not.toContain("picks up where it left off");
-  });
+      });
 
   it("HOLD-2a: says nothing only the release cron can make true", () => {
     // This branch flips on the READER'S clock at `canceled_at + 30d`. Release
@@ -2114,7 +2099,8 @@ describe("#277 follow-up: the deadline on the canceled-state card", () => {
     // somebody the number is gone at a moment when pressing Resubscribe would
     // have kept it.
     render(
-      <HoldSentence
+      <PlanEndedNotice
+        canManage
         company={company({ canceled_at: daysAgo(CANCELLATION_GRACE_DAYS + 2) })}
       />,
     );
@@ -2150,7 +2136,7 @@ describe("#277 follow-up: the deadline on the canceled-state card", () => {
           Date.parse(canceledAt) + CANCELLATION_GRACE_DAYS * DAY_MS,
         ).getUTCFullYear(),
       );
-      render(<HoldSentence company={company({ canceled_at: canceledAt })} />);
+      render(<PlanEndedNotice canManage company={company({ canceled_at: canceledAt })} />);
       expect(document.body.textContent ?? "", `${days} days ago`).toContain(
         year,
       );
@@ -2159,17 +2145,17 @@ describe("#277 follow-up: the deadline on the canceled-state card", () => {
   });
 
   it("HOLD-3: with no `canceled_at`, no date is invented", () => {
-    render(<HoldSentence company={company({ canceled_at: null })} />);
+    render(<PlanEndedNotice canManage company={company({ canceled_at: null })} />);
     const copy = document.body.textContent ?? "";
     // The general rule, said as a rule.
     expect(copy).toContain(
-      `${CANCELLATION_GRACE_DAYS} days after the plan ends`,
+      `Your plan has ended. We hold your number for ${CANCELLATION_GRACE_DAYS} days after that.`,
     );
     // NOT a deadline sentence with the date missing out of it. React renders a
     // null date as nothing, so "…ended on ." is a shape this can actually take
     // — the digit check below passes on it, and it is worse than the rule.
-    expect(copy).not.toContain("ended on");
     expect(copy).not.toContain("until");
+    expect(copy).not.toContain("number on");
     // And 30 is the only number on screen: no day, no month, no made-up date.
     expect(copy.match(/\d+/g)).toEqual([String(CANCELLATION_GRACE_DAYS)]);
   });
@@ -2202,7 +2188,7 @@ describe("#315 the billing screen is gated by capability, not by rank", () => {
 
   /** Every control on this screen sits behind `billing.manage`. */
   function billingControlsVisible(): boolean {
-    return screen.queryByRole("button", { name: /Change card/ }) !== null;
+    return screen.queryByRole("button", { name: "Payment and invoices" }) !== null;
   }
 
   it("BILL-1: a bookkeeper sees the billing controls the API already allows", () => {
@@ -2226,7 +2212,7 @@ describe("#315 the billing screen is gated by capability, not by rank", () => {
       plan: "pro",
       phase: "grace",
     });
-    expect(screen.getByText(grace.heading)).toBeInstanceOf(Element);
+    expect(screen.getByText(lead(grace))).toBeInstanceOf(Element);
   });
 
   it("shows the scheduled Starter date and lets a bookkeeper keep Pro", () => {
@@ -2336,6 +2322,49 @@ describe("#315 the billing screen is gated by capability, not by rank", () => {
     expect(copy).toContain("owner");
     expect(copy).not.toContain("admins can");
     expect(copy).not.toContain("only owners");
+  });
+});
+
+describe("what stays on Billing while a plan ends or a payment failed", () => {
+  const referral = {
+    code: "CREW-4821",
+    link: "https://loonext.com/r/CREW-4821",
+    referrals: [],
+    rewarded_this_year: 0,
+    reward_cap_per_year: 3,
+  };
+
+  afterEach(() => {
+    referrals.data = undefined;
+  });
+
+  function renderAs(overrides: Partial<CompanyView>) {
+    activeRole.current = "owner";
+    pause.data = running();
+    referrals.data = referral;
+    companyQuery.data = company({ canceled_at: null, ...overrides });
+    render(<BillingSettingsPage />);
+  }
+
+  it("an ending plan leaves one choice about it", () => {
+    renderAs({ subscription_status: "active" });
+    expect(screen.getByRole("button", { name: "Switch to Starter" })).toBeInstanceOf(Element);
+    expect(document.querySelector("#referral")).not.toBeNull();
+    cleanup();
+
+    renderAs({ subscription_status: "active", cancel_at_period_end: true });
+    expect(screen.getByRole("button", { name: "Keep my plan" })).toBeInstanceOf(Element);
+    expect(screen.queryByRole("button", { name: "Switch to Starter" })).toBeNull();
+    expect(document.querySelector("#referral")).toBeNull();
+    expect(document.querySelector("#cancel-subscription")).toBeNull();
+  });
+
+  it("a failed payment doesn't take the way out away", () => {
+    for (const status of ["past_due", "unpaid"] as const) {
+      renderAs({ subscription_status: status });
+      expectTheExitLeaves(screen.getByRole("button", { name: CANCEL_ACTION }), status);
+      cleanup();
+    }
   });
 });
 
@@ -2563,9 +2592,9 @@ describe("#277 the billing screen while paused", () => {
       plan: "pro",
       paused: true,
     });
-    expect(screen.getByText(pausedAnswer.heading)).toBeInstanceOf(Element);
+    expect(screen.getByText(lead(pausedAnswer))).toBeInstanceOf(Element);
     expect(
-      screen.queryByText(offerFor({ reason: "seasonal", plan: "pro" }).heading),
+      screen.queryByText(lead(offerFor({ reason: "seasonal", plan: "pro" }))),
     ).toBeNull();
     // Read off the rendered page rather than off the shared string, because the
     // contradiction this guards was between two sentences that were each
@@ -2668,27 +2697,11 @@ describe("#277 the billing screen while paused", () => {
   });
 
   it("PAGE-PAUSE-7: nothing tells a PAUSED reader their texting is about to stop", () => {
-    // #524 — THE SCREEN MAY NOT CLAIM A STATE IT HAS NOT READ.
-    //
-    // "Texting stops at the end of your billing period" is a claim that texting
-    // is on. For a paused workspace it stopped the day they paused, and the
-    // paused card at the top of this same screen says "texting is off" in as
-    // many words. Two sentences, one screen, disagreeing — read by somebody
-    // deciding whether to give up a phone number.
-    //
-    // MEASURED ON THE PAGE, because that is where the contradiction is. Each
-    // sentence is defensible alone; what is wrong is the pair, and a card-level
-    // test cannot see a pair that lives on two cards. Both surfaces that carry
-    // the claim are swept: the cancel card's standing header, and the notice a
-    // scheduled cancellation puts at the top (a pause is a price swap, so
-    // `cancel_at_period_end` can be set on a workspace that is also paused).
-    //
-    // AND THE FIX IS NOT ALLOWED TO BE "BRANCH ON THE PAUSE READ". Both
-    // sentences sit above the exit, and EXIT-R1/R2/R3 below require everything
-    // down to the exit to be byte-for-byte identical whatever the read says —
-    // a sentence that changes length when a Stripe round trip lands is an exit
-    // that moves under somebody's thumb. So the copy is qualified instead, and
-    // is true for either reader without asking anybody anything.
+    // #524: the screen may not claim a state it has not read. For a paused
+    // workspace texting stopped the day they paused, and the paused card at the
+    // top says so. Measured on the page, because the contradiction is between two
+    // cards. It may not be fixed by branching on the pause read either: the
+    // sentence sits above the exit, and EXIT-R1/R2/R3 keep that part still.
     const surfaces: [name: string, mount: () => void][] = [
       ["paused, owner", () => renderPaused()],
       [
@@ -2710,12 +2723,9 @@ describe("#277 the billing screen while paused", () => {
       mount();
       const copy = document.body.textContent ?? "";
 
-      // NOT VACUOUS. A screen that simply dropped the sentence would satisfy
-      // the ban below while telling somebody nothing about what cancelling
-      // costs them, so the claim has to be PRESENT and qualified rather than
-      // absent. This half is what stops the guard passing for the wrong reason.
-      expect(copy.toLowerCase(), `${name}: says nothing about texting at all`)
-        .toContain("texting stops");
+      // Not vacuous: what cancelling does to the plan and the number is there.
+      expect(copy, name).toMatch(/plan (then )?(runs to|ends)/);
+      expect(copy, name).toMatch(/we hold (your|the) number/i);
       expect(copy, name).not.toMatch(TEXTING_STOPS_UNQUALIFIED);
       cleanup();
     }
@@ -3009,20 +3019,14 @@ describe("CR-#529: no other busy state can hold the exit shut", () => {
   /**
    * Every mutation this billing screen holds, other than the exit's own.
    *
-   * Scoped to what this component can actually READ — `portal`, `record`,
-   * `exportContacts` and the pause query — and deliberately not padded with the
-   * rest of the billing screen's mutations. A gate cannot be written against a
-   * binding that is not in scope: `disabled={changePlan.isPending}` here is a
-   * ReferenceError, which fails loudly on its own and needs no parameterisation.
-   * Listing it anyway would be a guard that cannot fail, and this repository has
-   * already found and deleted a shelf of those.
+   * Scoped to what this component can actually READ, `portal` and `record`, and
+   * deliberately not padded with the rest of the billing screen's mutations. A
+   * gate cannot be written against a binding that is not in scope.
    */
   const OTHER_WORK: [name: string, busy: () => void][] = [
-    // The escape the adversarial pass actually landed.
-    ["a contact export is running", () => (exportContacts.isPending = true)],
-    // And the one nothing could have caught: the real hook is a `useMutation`,
-    // so it HAS an `isPending`, and this file's mock did not — a gate on it read
-    // `undefined` forever. Adding the field to the fixture is half this fix.
+    // The one nothing could have caught: the real hook is a `useMutation`,
+    // so it HAS an `isPending`, and this file's mock did not. A gate on it read
+    // `undefined` forever.
     ["the reason is being recorded", () => (record.isPending = true)],
   ];
 
@@ -3030,14 +3034,6 @@ describe("CR-#529: no other busy state can hold the exit shut", () => {
     busy();
     const leave = renderCard();
     expectTheExitLeaves(leave, `while ${name}`);
-  });
-
-  it("the exit still leaves while BOTH other jobs run at once", () => {
-    // The states are independent, so a per-state pass does not prove the
-    // conjunction — and a real `disabled={a || b}` needs only one of them.
-    for (const [, busy] of OTHER_WORK) busy();
-    const leave = renderCard();
-    expectTheExitLeaves(leave, "while every other job runs");
   });
 
   it("but its OWN pending state does disable it, which is the point", () => {
@@ -3050,16 +3046,95 @@ describe("CR-#529: no other busy state can hold the exit shut", () => {
     expect(leave).toBeInstanceOf(Element);
     expect((leave as HTMLButtonElement).disabled).toBe(true);
   });
+});
 
-  it("the export button is disabled by ITS own work and not by the exit's", () => {
-    // The mirror of the above, so neither button can end up gated on the other.
-    // A customer who has pressed Leave should still be able to take their
-    // contacts; a customer taking their contacts should still be able to leave.
-    portal.isPending = true;
-    render(<CancelSubscriptionCard isOwner company={company()} />);
-    const exportButton = screen.getByRole("button", {
-      name: new RegExp(CANCEL_EXPORT_ACTION),
+describe("what needs somebody, at the top of the billing screen", () => {
+  function renderPage(role: string, overrides: Partial<CompanyView>) {
+    activeRole.current = role;
+    pause.data = running();
+    companyQuery.data = company(overrides);
+    render(<BillingSettingsPage />);
+  }
+  const buttons = () =>
+    screen.getAllByRole("button").map((button) => button.textContent?.trim());
+
+  it.each(["past_due", "unpaid"] as const)(
+    "NOTICE-1: a failed payment (%s) says what the line on every page says, with one way to fix it",
+    (subscription_status) => {
+      renderPage("owner", { subscription_status });
+      expect(screen.getByRole("status").textContent).toContain(
+        sayEnglish("shell.needsYouPaymentFailed"),
+      );
+      const update = screen.getByRole("button", { name: sayEnglish("shell.needsYouUpdateCard") });
+      expect(update.dataset.variant).toBe("default");
+      // What they owe is on the row, and the way to pay is the only button that stands out.
+      expect(louderThanLeaving()).toEqual([sayEnglish("shell.needsYouUpdateCard")]);
+      expect(buttons()).toContain(sayEnglish("appShell.billingPaymentTitle"));
+      fireEvent.click(update);
+      expect(portal.mutate).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("NOTICE-2: somebody who can't pay the bill is told and handed no button", () => {
+    renderPage("member", { subscription_status: "past_due" });
+    expect(screen.getByRole("status").textContent).toContain(
+      sayEnglish("shell.needsYouPaymentFailed"),
+    );
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("NOTICE-3: a scheduled cancellation gives both dates, the way back and the contacts", () => {
+    renderPage("owner", {
+      cancel_at_period_end: true,
+      current_period_end: "2027-01-10T12:00:00Z",
     });
-    expect((exportButton as HTMLButtonElement).disabled).toBe(false);
+    const notice = screen.getByRole("status").textContent ?? "";
+    expect(notice).toContain("January 10, 2027");
+    expect(notice).toContain("February 9, 2027");
+    expect(screen.queryByRole("button", { name: CANCEL_ACTION })).toBeNull();
+
+    // They can take their contacts, all of them: "" is every contact.
+    fireEvent.click(screen.getByRole("button", { name: "Export contacts" }));
+    expect(exportContacts.mutate.mock.calls[0][0]).toBe("");
+    expect(louderThanLeaving()).toEqual(["Keep my plan"]);
+    fireEvent.click(screen.getByRole("button", { name: /Keep my plan/ }));
+    expect(portal.mutate).toHaveBeenCalledOnce();
+  });
+
+  it("NOTICE-4: only the owner's Stripe page can undo it, so nobody else is sent there", () => {
+    renderPage("admin", { cancel_at_period_end: true });
+    expect(screen.getByRole("status").textContent).toContain(
+      `${CANCELLATION_GRACE_DAYS} days after the plan ends`,
+    );
+    expect(screen.queryByRole("button", { name: /Keep my plan/ })).toBeNull();
+  });
+
+  it("NOTICE-6: a plan that has ended says until when we hold the number, and brings it back", () => {
+    renderPage("owner", {
+      subscription_status: "canceled",
+      canceled_at: daysAgo(2),
+      allowed_actions: ["resubscribe"],
+    });
+    expect(screen.getByRole("status").textContent).toContain("We hold your number until");
+    expect(louderThanLeaving()).toEqual(["Resubscribe"]);
+    fireEvent.click(screen.getByRole("button", { name: "Resubscribe" }));
+    expect(checkout.mutate.mock.calls[0][0]).toBe("pro");
+    const payment = screen.getByRole("button", { name: "Payment and invoices" });
+    expect(payment.closest("section")?.id).toBe("subscription");
+  });
+
+  it("NOTICE-7: somebody who can't pay is told the plan has ended and handed no button", () => {
+    renderPage("member", { subscription_status: "canceled", allowed_actions: ["resubscribe"] });
+    expect(screen.getByRole("status").textContent).toContain("Your plan has ended.");
+    expect(screen.queryByRole("button", { name: "Resubscribe" })).toBeNull();
+    expect(document.querySelector("#subscription")).toBeNull();
+  });
+
+  it("NOTICE-5: a plan that is fine has no notice and nothing louder than leaving", () => {
+    renderPage("owner", {});
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(louderThanLeaving()).toEqual([]);
+    const payment = screen.getByRole("button", { name: "Payment and invoices" });
+    expect(payment.closest("section")?.id).toBe("plan");
   });
 });

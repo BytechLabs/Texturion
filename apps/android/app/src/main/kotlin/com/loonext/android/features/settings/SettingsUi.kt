@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.loonext.android.core.i18n.t
+import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
@@ -111,7 +112,8 @@ private fun rememberAnchorHighlight(anchor: String?): AnchorHighlight {
 
 @Composable
 fun SettingsCard(
-    title: String,
+    /** Left out by a card of rows, which name themselves. */
+    title: String? = null,
     description: String? = null,
     modifier: Modifier = Modifier,
     /** #719: this card's id in the settings index (see SettingsSearch.kt). */
@@ -149,8 +151,21 @@ fun SettingsCard(
                 shape = MaterialTheme.shapes.large,
             )
             // A number that copies brings its own space above and below: it is a touch target.
-            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = if (phoneNumber == null) 16.dp else 4.dp),
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                bottom = if (title == null) 6.dp else 16.dp,
+                top = when {
+                    title == null -> 6.dp
+                    phoneNumber == null -> 16.dp
+                    else -> 4.dp
+                },
+            ),
     ) {
+        if (title == null) {
+            content()
+            return@Column
+        }
         CopyablePhoneNumber(phoneNumber, label = title, style = MaterialTheme.typography.titleMedium)
         if (description != null) {
             Text(
@@ -345,6 +360,33 @@ fun StatusPill(label: String, tone: PillTone, modifier: Modifier = Modifier, ico
     ) {
         if (icon != null) Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(IconSize.Small))
         Text(label, style = MaterialTheme.typography.labelSmall, color = fg)
+    }
+}
+
+/** What needs somebody on this settings screen now: the triangle, one line and what to press. */
+@Composable
+internal fun AttentionNotice(text: String, buttons: (@Composable () -> Unit)? = null) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .background(
+                if (isDarkTheme()) BrandColor.DarkAmberBg else BrandColor.AmberBg,
+                RoundedCornerShape(12.dp),
+            )
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(
+                Icons.Outlined.WarningAmber,
+                contentDescription = null,
+                tint = warningInk(),
+                modifier = Modifier.padding(top = 2.dp).size(IconSize.Default),
+            )
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        }
+        if (buttons != null) ButtonFlow(content = buttons)
     }
 }
 

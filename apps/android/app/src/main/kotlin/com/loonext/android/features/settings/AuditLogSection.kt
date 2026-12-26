@@ -1,14 +1,15 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,17 +24,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.EmptyState
+import com.loonext.android.ui.common.LineAction
+import com.loonext.android.ui.common.ListFilterButton
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.PaperCard
+import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
@@ -134,55 +138,62 @@ fun AuditLogSection(scope: SettingsScope) {
         scope.showMessage(error?.userMessage(locale) ?: exportedMessage)
     }
 
+    val filterCount = listOfNotNull(actor, kind, period).size
+    fun clearFilters() {
+        actor = null
+        kind = null
+        period = null
+    }
+
     val current = state
-    Column(
-        Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SelectField(
-                options = listOf(SelectOption<String?>(null, t("contactsTasks.everyone"))) +
-                    members.map { SelectOption<String?>(it.user_id, it.display_name) },
-                selected = actor,
-                onSelect = { actor = it },
-                label = t("settingsMore.auditPerson"),
-                fillWidth = true,
-                modifier = Modifier.weight(1f),
-            )
-            SelectField(
-                options = listOf(SelectOption<String?>(null, t("settingsMore.auditAllChanges"))) +
-                    AUDIT_KINDS.map { (value, label) -> SelectOption<String?>(value, t(label)) },
-                selected = kind,
-                onSelect = { kind = it },
-                label = t("settingsMore.auditChange"),
-                fillWidth = true,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SelectField(
-                options = listOf(
-                    SelectOption<String?>(null, t("settingsMore.auditAnyTime")),
-                    SelectOption<String?>(AUDIT_LAST_WEEK, t("settingsMore.auditLastWeek")),
-                ) + auditMonths(LocalDate.now()).map {
-                    SelectOption<String?>(it.toString(), TimestampFormat.monthAndYear(it, locale))
-                },
-                selected = period,
-                onSelect = { period = it },
-                label = t("settingsMore.auditWhen"),
-                fillWidth = true,
-                modifier = Modifier.weight(1f),
-            )
-            SecondaryButton(
-                onClick = { csv.start("audit-log.csv") },
-                enabled = !csv.isSaving && current is LoadState.Ready && current.value.data.isNotEmpty(),
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-            ) {
-                Text(
-                    t(if (csv.isSaving) "contactsTasks.exporting" else "contactsTasks.exportCsv"),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+    val entries = (current as? LoadState.Ready)?.value?.data.orEmpty()
+    // Kept while another filter loads, so the buttons do not blink away and back.
+    var hasEntries by rememberSaveable { mutableStateOf(false) }
+    if (entries.isNotEmpty()) hasEntries = true
+    var isFiltering by remember { mutableStateOf(false) }
+
+    AuditHeader(
+        filterCount = filterCount,
+        onFilter = { isFiltering = true }.takeIf { hasEntries || filterCount > 0 },
+        onExport = { csv.start("audit-log.csv") }.takeIf { entries.isNotEmpty() },
+        isExporting = csv.isSaving,
+    )
+    if (isFiltering) {
+        SettingSheet(title = t("inbox.filterAction"), onDismiss = { isFiltering = false }) {
+            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SelectField(
+                    options = listOf(SelectOption<String?>(null, t("contactsTasks.everyone"))) +
+                        members.map { SelectOption<String?>(it.user_id, it.display_name) },
+                    selected = actor,
+                    onSelect = { actor = it },
+                    label = t("settingsMore.auditPerson"),
+                    fillWidth = true,
                 )
+                SelectField(
+                    options = listOf(SelectOption<String?>(null, t("settingsMore.auditAllChanges"))) +
+                        AUDIT_KINDS.map { (value, label) -> SelectOption<String?>(value, t(label)) },
+                    selected = kind,
+                    onSelect = { kind = it },
+                    label = t("settingsMore.auditChange"),
+                    fillWidth = true,
+                )
+                SelectField(
+                    options = listOf(
+                        SelectOption<String?>(null, t("settingsMore.auditAnyTime")),
+                        SelectOption<String?>(AUDIT_LAST_WEEK, t("settingsMore.auditLastWeek")),
+                    ) + auditMonths(LocalDate.now()).map {
+                        SelectOption<String?>(it.toString(), TimestampFormat.monthAndYear(it, locale))
+                    },
+                    selected = period,
+                    onSelect = { period = it },
+                    label = t("settingsMore.auditWhen"),
+                    fillWidth = true,
+                )
+                if (filterCount > 0) {
+                    SecondaryButton(onClick = ::clearFilters, modifier = Modifier.fillMaxWidth()) {
+                        Text(t("contactsTasks.clearFilters"))
+                    }
+                }
             }
         }
     }
@@ -198,11 +209,7 @@ fun AuditLogSection(scope: SettingsScope) {
         is LoadState.Ready -> {
             val page = current.value
             if (page.data.isEmpty()) {
-                NoChanges(isFiltered = actor != null || kind != null || period != null) {
-                    actor = null
-                    kind = null
-                    period = null
-                }
+                NoChanges(isFiltered = filterCount > 0, onClear = ::clearFilters)
                 return
             }
             PaperCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
@@ -220,6 +227,39 @@ fun AuditLogSection(scope: SettingsScope) {
                     ) { Text(t("settingsMore.auditShowOlder")) }
                 }
             }
+        }
+    }
+}
+
+/** What the log is, Filter, and Export in the menu. An empty log has neither of the two. */
+@Composable
+private fun AuditHeader(
+    filterCount: Int,
+    onFilter: (() -> Unit)?,
+    onExport: (() -> Unit)?,
+    isExporting: Boolean,
+) {
+    var isMenuOpen by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ReadOnlyLine(t("settingsMore.auditIntro"), Modifier.weight(1f))
+        if (onFilter != null) ListFilterButton(filterCount, onClick = onFilter)
+        if (onExport == null) return@Row
+        Box {
+            PaperIconButton(
+                Icons.Outlined.MoreVert,
+                t("thread.more"),
+                onClick = { isMenuOpen = true },
+                enabled = !isExporting,
+            )
+            ActionMenu(
+                expanded = isMenuOpen,
+                onDismiss = { isMenuOpen = false },
+                actions = listOf(LineAction(t("contactsTasks.exportCsv"), onSelect = onExport)),
+            )
         }
     }
 }

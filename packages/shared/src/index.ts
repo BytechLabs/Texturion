@@ -888,7 +888,6 @@ export {
   WHATS_NEW,
   hasUnseenWhatsNew,
   latestWhatsNewDate,
-  unseenEntries,
 } from "./whats-new";
 export type { WhatsNewEntry } from "./whats-new";
 export { WHATS_NEW_ENTRIES } from "./whats-new-entries";
@@ -1190,7 +1189,6 @@ export {
 // and the words live here rather than in whichever client built the surface first.
 export {
   EXPORT_USAGE_ACTION,
-  EXPORT_USAGE_BLURB,
   EXPORT_USAGE_NOTE,
   lastCompleteMonth,
   USAGE_EXPORT_CAPABILITY,

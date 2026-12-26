@@ -1,17 +1,13 @@
 "use client";
 
-import {
-  SUPPORT_EMAIL,
-  SUPPORT_FIX_PROMISE_KEY,
-  SUPPORT_MESSAGE_MAX,
-} from "@loonext/shared";
+import { SUPPORT_MESSAGE_MAX } from "@loonext/shared";
 import { useState } from "react";
 import type { SubmitEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { sayWith, useT } from "@/i18n/provider";
+import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useSendSupportMessage } from "@/lib/api/support";
 
@@ -24,7 +20,6 @@ export function SupportMessageForm({
   onSent?: () => void;
 }) {
   const t = useT();
-  const say = sayWith(t);
   const [message, setMessage] = useState("");
   const send = useSendSupportMessage(about);
 
@@ -62,13 +57,7 @@ export function SupportMessageForm({
         {t(send.isPending ? "settings.helpSending" : "settings.helpSend")}
       </Button>
       <p className="text-sm text-muted-foreground">
-        {t("settings.helpReplyPromise")}{" "}
-        {say(SUPPORT_FIX_PROMISE_KEY)} {t("settings.helpAttached")}{" "}
-        {t("settings.helpEmailPhoto")}{" "}
-        <a href={`mailto:${SUPPORT_EMAIL}`} className="underline underline-offset-2">
-          {SUPPORT_EMAIL}
-        </a>
-        .
+        {t("settings.helpReplyPromise")} {t("settings.helpAttached")}
       </p>
     </form>
   );

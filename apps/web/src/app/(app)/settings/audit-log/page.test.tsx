@@ -37,7 +37,26 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
+const ROW = { id: "1", summary: "Sam invited Dana Lee", occurred_at: "2026-12-01T10:00:00Z" };
+
 describe("the audit log page", () => {
+  it("offers a filter and an export only once there is something to filter", () => {
+    show("");
+    expect(screen.queryByRole("button")).toBeNull();
+    cleanup();
+
+    show("", [ROW]);
+    expect(screen.getByRole("button", { name: "More actions" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(screen.getAllByRole("combobox")).toHaveLength(3);
+  });
+
+  it("says how many filters are on, and has nothing to export when none match", () => {
+    show("?kind=team");
+    expect(screen.getByRole("button", { name: "Filter 1" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+  });
+
   it("shows the server's sentence and nothing raw", () => {
     show("", [
       { id: "1", summary: "Sam removed Dana Lee from the workspace", occurred_at: "2026-12-01T10:00:00Z" },

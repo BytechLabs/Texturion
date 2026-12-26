@@ -1,6 +1,7 @@
 package com.loonext.android.ui.common
 
 import android.graphics.Bitmap
+import androidx.activity.ComponentDialog
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -25,22 +28,38 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.DayHours
+import com.loonext.android.core.model.NotificationPrefs
 import com.loonext.android.core.model.NumberNeed
 import com.loonext.android.core.model.SettingChoice
 import com.loonext.android.core.model.SettingChoices
+import com.loonext.android.features.notifications.PhonePushState
+import com.loonext.android.features.notifications.PushSetting
+import com.loonext.android.features.notifications.PushTimingRows
+import com.loonext.android.features.settings.ApiKeysSection
+import com.loonext.android.features.settings.AuditLogSection
+import com.loonext.android.features.settings.BlockedNumbersSection
 import com.loonext.android.features.settings.CalendarFeedCard
 import com.loonext.android.features.settings.CallingSection
+import com.loonext.android.features.settings.DevicesSection
+import com.loonext.android.features.settings.HelpSection
 import com.loonext.android.features.settings.OnCallCard
 import com.loonext.android.features.settings.RegistrationDetail
 import com.loonext.android.features.settings.RegistrationDetailPair
 import com.loonext.android.features.settings.RegistrationSteps
+import com.loonext.android.features.settings.LabeledSwitchRow
+import com.loonext.android.features.settings.SettingsCard
 import com.loonext.android.features.settings.SettingsRepository
+import com.loonext.android.features.settings.BillingSection
 import com.loonext.android.features.settings.SettingsScope
+import com.loonext.android.features.settings.UsageSection
 import com.loonext.android.features.settings.TeamSection
+import com.loonext.android.features.settings.TeamNotificationsCard
+import com.loonext.android.features.settings.WhatsNewSection
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -48,7 +67,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -140,6 +162,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -1441,6 +1464,224 @@ class IssueEvidenceScreenshotTest {
         return """{"deliveries":[$rows]}"""
     }
 
+    // --- settings where a row opens its details --------------------------------------------------
+
+    private fun rowPage(
+        name: String,
+        waitFor: String,
+        heightDp: Int = 844,
+        locale: String = MessageLocale.EN,
+        press: () -> Unit = {},
+        page: @Composable (SettingsScope) -> Unit,
+    ) = shoot(name, dark = false, heightDp = heightDp, settle = true, afterShow = {
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.waitForIdle()
+            compose.onAllNodes(hasText(waitFor)).fetchSemanticsNodes().isNotEmpty()
+        }
+        press()
+    }) {
+        CompositionLocalProvider(LocalAppLocale provides locale) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+                page(remember { settingsScope() })
+            }
+        }
+    }
+
+    private fun hoursAgo(hours: Long) = java.time.Instant.now().minus(java.time.Duration.ofHours(hours)).toString()
+
+    private fun minutesAgo(minutes: Long) =
+        java.time.Instant.now().minusSeconds(minutes * 60 + 20).toString()
+
+    private fun blockedNumbers(name: String, press: () -> Unit = {}) {
+        fun row(id: String, number: String, hours: Long, more: String = "") =
+            """{"id":"$id","phone_e164":"$number","created_at":"${hoursAgo(hours)}","blocked_by":"usr_2"$more}"""
+        membersJson = TEAM_MEMBERS_JSON
+        extraJson["/v1/blocked-senders"] = """{"data":[
+            ${row("b1", "+14165550182", 30, ""","contact_name":"Night caller","reason":"Keeps calling at 2 in the morning"""")},
+            ${row("b2", "+14165550119", 60)},
+            ${row("b3", "+16475550133", 900, ""","contact_name":"Harbour Marketing"""")},
+            ${row("b4", "+14165550151", 1500)}]}"""
+        rowPage(name, waitFor = "Night caller", press = press) { BlockedNumbersSection(it) }
+    }
+
+    @Test fun `blocked light`() = blockedNumbers("blocked")
+    @Test fun `blocked-open light`() = blockedNumbers("blocked-open") { pressRow("Night caller") }
+    @Test fun `blocked-empty light`() {
+        extraJson["/v1/blocked-senders"] = """{"data":[]}"""
+        rowPage("blocked-empty", waitFor = "No blocked numbers") { BlockedNumbersSection(it) }
+    }
+
+    private fun apiKeys(name: String, locale: String = MessageLocale.EN, press: () -> Unit = {}) {
+        fun key(id: String, name: String, more: String) =
+            """{"id":"$id","name":"$name","token_prefix":"lnx_4f2a91c$id","scopes":["conversations:read","contacts:read","contacts:write","tasks:read","tasks:write"],$more}"""
+        extraJson["/v1/api-keys"] = """{"cap":20,"live":4,"keys":[
+            ${key("1", "Accounting tool", """"last_used_at":"${hoursAgo(1)}"""")},
+            ${key("2", "Scheduling tool", """"last_used_at":"${hoursAgo(30)}"""")},
+            ${key("3", "Website booking form", """"last_used_at":"${hoursAgo(200)}"""")},
+            ${key("4", "Office dashboard", """"last_used_at":null""")},
+            ${key("6", "Dispatch board", """"last_used_at":"${minutesAgo(6)}"""")},
+            ${key("5", "Old website", """"revoked_at":"${hoursAgo(500)}"""")}]}"""
+        rowPage(name, waitFor = "Accounting tool", locale = locale, press = press) { ApiKeysSection(it) }
+    }
+
+    @Test fun `api-keys light`() = apiKeys("api-keys")
+    @Test fun `api-keys-fr light`() = apiKeys("api-keys-fr", MessageLocale.FR_CA)
+    @Test fun `api-keys-off light`() = apiKeys("api-keys-off") { pressRow("Switched off") }
+    @Test fun `api-key-off-open light`() = apiKeys("api-key-off-open") {
+        pressRow("Switched off")
+        pressRow("Old website")
+    }
+    @Test fun `api-key-open light`() = apiKeys("api-key-open") { pressRow("Scheduling tool") }
+    @Test fun `api-key-ask-fr light`() = apiKeys("api-key-ask-fr", MessageLocale.FR_CA) {
+        pressRow("Scheduling tool")
+        pressRow("Désactiver")
+    }
+
+    private fun auditLog(name: String, press: () -> Unit = {}) {
+        val changes = arrayOf(
+            "Dana Chen changed Sam Rivera from Member to Admin",
+            "Sam Rivera invited priya@brightside.example as a Member",
+            "Dana Chen blocked (416) 555-0182",
+            "Sam Rivera deleted the contact Kevin Tran",
+            "Dana Chen exported the contacts",
+        )
+        extraJson["/v1/audit-log"] = changesJson(*changes, next = "more")
+        rowPage(name, waitFor = changes.first(), press = press) { AuditLogSection(it) }
+    }
+
+    private fun changesJson(vararg changes: String, next: String? = null): String {
+        val rows = changes.withIndex().joinToString(",") { (i, change) ->
+            """{"id":"a$i","summary":"$change","occurred_at":"${hoursAgo(2L + i * 17)}"}"""
+        }
+        return """{"data":[$rows],"next_cursor":${next?.let { "\"$it\"" }}}"""
+    }
+
+    @Test fun `audit-log light`() = auditLog("audit-log")
+    @Test fun `audit-log-filter light`() = auditLog("audit-log-filter") {
+        compose.onNodeWithContentDescription("Filter").performClick()
+    }
+    @Test fun `audit-log-filtered light`() = auditLog("audit-log-filtered") {
+        compose.onNodeWithContentDescription("Filter").performClick()
+        compose.waitForIdle()
+        extraJson["/v1/audit-log"] = changesJson(
+            "Dana Chen changed Sam Rivera from Member to Admin",
+            "Sam Rivera invited priya@brightside.example as a Member",
+            "Dana Chen signed Marco Diaz out of every device",
+            "Dana Chen removed Alex Kim from the workspace",
+            "Dana Chen invited sam@brightside.example as a Member",
+            "Dana Chen invited alex@brightside.example as a Member",
+        )
+        compose.onNodeWithContentDescription("Change: All changes").performClick()
+        compose.onNodeWithText("Team").performClick()
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+        }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.waitForIdle()
+            compose.onAllNodes(hasText("Everyone")).fetchSemanticsNodes().isEmpty()
+        }
+    }
+    @Test fun `audit-log-empty light`() {
+        extraJson["/v1/audit-log"] = """{"data":[],"next_cursor":null}"""
+        rowPage("audit-log-empty", waitFor = "No changes yet") { AuditLogSection(it) }
+    }
+
+    private fun devices(name: String, heightDp: Int = 844, press: () -> Unit = {}) {
+        val chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/143.0 Safari/537.36"
+        fun device(id: String, client: String, hours: Long, current: Boolean = false) =
+            """{"id":"$id","client":"$client","user_agent":"$chrome","location":"Toronto, Ontario, CA",
+                "signed_in_at":"${hoursAgo(hours + 100)}","last_active_at":"${hoursAgo(hours)}","current":$current}"""
+        val mine = listOf(device("d1", "android", 0, current = true), device("d2", "ios", 26)) +
+            (0L..25L).map { device("w$it", "web", 80 + it) }
+        extraJson["/v1/sessions"] = """{"data":[${mine.joinToString()}],"next_cursor":null}"""
+        fun signIn(id: String, member: String, client: String, place: String, minutes: Long) =
+            """{"id":"$id","member_id":"$member","client":"$client","location":"$place, Ontario, CA",
+                "signed_in_at":"${hoursAgo(900)}","last_active_at":"${minutesAgo(minutes)}"}"""
+        membersJson = TEAM_MEMBERS_JSON
+        extraJson["/v1/members/sessions"] = """{"data":[
+            ${signIn("t1", "mem_2", "ios", "Hamilton", 12)}, ${signIn("t2", "mem_2", "web", "Toronto", 1700)},
+            ${signIn("t3", "mem_2", "android", "Kingston", 31_000)}, ${signIn("t4", "mem_3", "android", "Toronto", 90)}
+            ],"next_cursor":null}"""
+        rowPage(name, waitFor = "Chrome on Windows", heightDp = heightDp, press = press) { DevicesSection(it) }
+    }
+
+    @Test fun `devices light`() = devices("devices")
+    @Test @Config(qualifiers = "w390dp-h1500dp-xhdpi")
+    fun `devices-team light`() = devices("devices-team", heightDp = 1500)
+    @Test fun `devices-team-open light`() = devices("devices-team-open") { pressRow("Priya Nair") }
+    @Test fun `device-open light`() = devices("device-open") { pressRow("Chrome on Windows") }
+
+    // A test phone has no push service, so what the phone allows is given here.
+    private fun notifications(
+        name: String,
+        phone: PhonePushState = PhonePushState.On,
+        saved: NotificationPrefs = NotificationPrefs(email_enabled = true, push_enabled = true),
+        heightDp: Int = 844,
+        ownsTeam: Boolean = false,
+        press: () -> Unit = {},
+    ) =
+        shoot(name, dark = false, heightDp = heightDp, settle = true, afterShow = press) {
+            var prefs by remember { mutableStateOf(saved) }
+            var here by remember { mutableStateOf(phone) }
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+                SettingsCard(title = "How we reach you") {
+                    PushSetting(
+                        enabled = prefs.push_enabled,
+                        phone = here,
+                        onEnable = { prefs = prefs.copy(push_enabled = true) },
+                        onTurnOnHere = { here = PhonePushState.On },
+                        onTurnOffHere = {},
+                    )
+                    RowDivider(Modifier.padding(vertical = 4.dp))
+                    PushTimingRows(prefs, onSave = { prefs = it }, onNever = {})
+                    RowDivider(Modifier.padding(vertical = 4.dp))
+                    LabeledSwitchRow(
+                        label = t("contactsTasks.notifEmailTitle"),
+                        supporting = t("contactsTasks.notifEmailSupporting"),
+                        checked = true,
+                        onCheckedChange = {},
+                    )
+                }
+                if (ownsTeam) TeamNotificationsCard(previewCompany(), enabled = true, onSave = { _, _ -> })
+            }
+        }
+
+    @Test fun `notifications-on light`() = notifications("notifications-on")
+    @Test fun `notifications-off-here light`() = notifications("notifications-off-here", PhonePushState.Off)
+    @Test fun `notifications-blocked light`() = notifications("notifications-blocked", PhonePushState.Blocked)
+    private val never = NotificationPrefs(email_enabled = true, push_enabled = false)
+
+    @Test fun `notifications-never light`() = notifications("notifications-never", saved = never)
+    @Test fun `notifications-never-back light`() =
+        notifications("notifications-never-back", PhonePushState.Off, saved = never) {
+            pressRow("Notifications on this phone")
+        }
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `notifications-owner light`() = notifications(
+        "notifications-owner",
+        saved = NotificationPrefs(
+            email_enabled = true, push_enabled = true, summary_at = "17:00", quiet_from = "22:00", quiet_to = "07:00",
+        ),
+        heightDp = 1000,
+        ownsTeam = true,
+    )
+    @Test fun `notifications-when light`() = notifications("notifications-when") { pressRow("When they arrive") }
+    @Test fun `notifications-kinds light`() = notifications("notifications-kinds") {
+        pressRow("When they arrive")
+        pressRow("Different for each kind")
+    }
+
+    @Test fun `whats-new light`() =
+        rowPage("whats-new", waitFor = "One simple Tasks list") { WhatsNewSection() }
+    @Test @Config(qualifiers = "w390dp-h1900dp-xhdpi")
+    fun `whats-new-older light`() =
+        rowPage("whats-new-older", waitFor = "One simple Tasks list", heightDp = 1900, press = { pressRow("Show older") }) {
+            WhatsNewSection()
+        }
+
+    @Test fun `help light`() = rowPage("help", waitFor = "Send message") { HelpSection(it) }
+
     // --- 16. team-roles (#746) ------------------------------------------------------------------
 
     @Test @Config(qualifiers = "w390dp-h3500dp-xhdpi")
@@ -1518,6 +1759,166 @@ class IssueEvidenceScreenshotTest {
         membersJson = TEAM_MEMBERS_JSON
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
             TeamSection(settingsScope(), previewCompany(), onRefreshCompany = {}, onOpenPlans = {})
+        }
+    }
+
+    // --- billing and usage ----------------------------------------------------------------------
+
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `billing light`() = billing("billing", dark = false, waitFor = "Payment and invoices")
+
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `billing dark`() = billing("billing", dark = true, waitFor = "Payment and invoices")
+
+    @Test fun `billing with a failed payment light`() = billing(
+        "billing-payment-failed", dark = false, waitFor = "Payment failed, texts are paused",
+        company = proCompany().copy(subscription_status = "past_due", allowed_actions = listOf("update_payment_method")),
+    )
+
+    @Test fun `billing with a failed payment dark`() = billing(
+        "billing-payment-failed", dark = true, waitFor = "Payment failed, texts are paused",
+        company = proCompany().copy(subscription_status = "past_due", allowed_actions = listOf("update_payment_method")),
+    )
+
+    @Test fun `billing with an end date light`() = billing(
+        "billing-ending", dark = false, waitFor = "Keep my plan",
+        company = proCompany().copy(cancel_at_period_end = true),
+    )
+
+    private fun canceledCompany() = proCompany().copy(
+        subscription_status = "canceled",
+        canceled_at = java.time.Instant.now().minus(java.time.Duration.ofDays(3)).toString(),
+        allowed_actions = listOf("resubscribe"),
+    )
+
+    @Test fun `billing after the plan ended light`() = billing(
+        "billing-canceled", dark = false, waitFor = "Resubscribe", company = canceledCompany(), heightDp = 844,
+    )
+
+    @Test fun `billing after the plan ended dark`() = billing(
+        "billing-canceled", dark = true, waitFor = "Resubscribe", company = canceledCompany(), heightDp = 844,
+    )
+
+    @Test @Config(qualifiers = "w390dp-h1300dp-xhdpi")
+    fun `billing with the reasons open light`() =
+        billing("billing-cancel-why", dark = false, waitFor = "Payment and invoices", heightDp = 1300) {
+            pressRow("Tell us why")
+            waitForText("Something else")
+        }
+
+    @Test @Config(qualifiers = "w390dp-h1300dp-xhdpi")
+    fun `billing with too expensive chosen light`() =
+        billing(
+            "billing-cancel-expensive", dark = false, waitFor = "Payment and invoices", heightDp = 1300,
+        ) {
+            pressRow("Tell us why")
+            compose.onNodeWithText("Too expensive").performScrollTo().performClick()
+            waitForText("Starter is $29 a month for 3 team members and 1 phone number.")
+        }
+
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `billing in French`() =
+        billing("billing-fr", dark = false, waitFor = "Paiement et factures", locale = "fr-CA")
+
+    @Test fun `usage light`() = usage("usage", dark = false)
+    @Test fun `usage dark`() = usage("usage", dark = true)
+    @Test fun `usage in French`() = usage("usage-fr", dark = false, locale = "fr-CA", waitFor = "Textos livrés")
+
+    @Test fun `usage running over light`() = usage(
+        "usage-pacing", dark = false, waitFor = "On pace to go past your plan",
+        fields = """"status":"pacing","used_segments":2390,"overage_projection":{"projected_overage_cents":4200}""",
+    )
+
+    @Test fun `usage paused light`() = usage(
+        "usage-paused", dark = false, waitFor = "Raise the cap",
+        fields = """"status":"capped","used_segments":7500,"overage_segments":5000,"projected_overage_cents":12500,
+            "overage_projection":{"projected_overage_cents":12500}""",
+        delivered = 5310,
+    )
+
+    @Test fun `usage cap light`() = usage("usage-cap", dark = false) {
+        pressRow("Spending cap")
+        waitForText("Save cap")
+    }
+
+    @Test fun `usage cap after moving it light`() = usage("usage-cap-changed", dark = false) {
+        pressRow("Spending cap")
+        waitForText("Save cap")
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(5f) }
+        waitForText("12,500 messages")
+    }
+
+    @Test fun `usage export light`() = usage("usage-export", dark = false) {
+        pressRow("Export usage")
+        waitForText("The file has no prices and is not an invoice.")
+    }
+
+    @Test @Config(qualifiers = "w390dp-h1500dp-xhdpi")
+    fun `usage numbers light`() = usage(
+        "usage-numbers", dark = false, heightDp = 1500,
+        fields = """"status":"quiet","used_segments":2620,"overage_segments":120,"projected_overage_cents":300""",
+        delivered = 2609,
+        thisMonth = 2620,
+    ) {
+        pressRow("Show the numbers")
+        waitForText("Messages sent")
+    }
+
+    private fun proCompany() = previewCompany().copy(current_period_end = "2027-01-14T12:00:00Z", overage_cap_multiplier = JsonPrimitive(3))
+
+    private fun billing(
+        name: String,
+        dark: Boolean,
+        waitFor: String,
+        company: CompanyView = proCompany(),
+        locale: String = "en",
+        heightDp: Int = 1100,
+        afterShow: () -> Unit = {},
+    ) {
+        extraJson["/v1/billing/pause"] = """{"eligible":false,"reason":"not_provisioned"}"""
+        extraJson["/v1/referrals"] = """{"code":"ABCD2345","link":"https://loonext.com/?ref=ABCD2345","rewarded_this_year":1,
+            "referrals":[{"id":"1","created_at":"2026-05-02T12:00:00Z","stage":"rewarded"}]}"""
+        shoot(name, dark, heightDp = heightDp, settle = true, afterShow = {
+            waitForText(waitFor)
+            afterShow()
+        }) {
+            CompositionLocalProvider(LocalAppLocale provides locale) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+                    BillingSection(settingsScope(), company, onRefreshCompany = {})
+                }
+            }
+        }
+    }
+
+    private fun usage(
+        name: String,
+        dark: Boolean,
+        fields: String = """"status":"quiet","used_segments":1240""",
+        locale: String = "en",
+        waitFor: String = "Texts delivered",
+        heightDp: Int = 844,
+        delivered: Int = 1229,
+        thisMonth: Int = 1240,
+        afterShow: () -> Unit = {},
+    ) {
+        extraJson["/v1/exports"] = """{"data":[],"next_cursor":null}"""
+        extraJson["/v1/usage"] = """{$fields,"currency":"usd","period_start":"2026-12-14T12:00:00Z",
+            "period_end":"2027-01-14T12:00:00Z","included_segments":2500,"cap_segments":7500,"inbound_segments":986,
+            "allowance_overage_cents":12250,
+            "voice":{"used_minutes":310,"included_minutes":6000,"cap_minutes":18000},
+            "delivery":{"delivered":$delivered,"failed":3,"by_country":[{"country":"CA","delivered":$delivered,"failed":3}]},
+            "ai":[{"key":"draft","label":"drafts","used":120,"cap":1500}],
+            "history":[{"month":"2026-10","segments":1630},{"month":"2026-11","segments":1520},{"month":"2026-12","segments":$thisMonth}]}"""
+        shoot(name, dark, heightDp = heightDp, settle = true, afterShow = {
+            waitForText(waitFor)
+            afterShow()
+        }) {
+            CompositionLocalProvider(LocalAppLocale provides locale) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+                    UsageSection(settingsScope(), proCompany(), onCompanyUpdated = {})
+                }
+            }
         }
     }
 

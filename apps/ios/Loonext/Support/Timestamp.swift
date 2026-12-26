@@ -95,6 +95,35 @@ func timedText(
     return TimedText(visible: visible, spoken: spoken)
 }
 
+/// A time inside a sentence: "8 minutes ago" and "yesterday", where a list would say "8m" and
+/// "Yesterday".
+func momentInWords(_ iso: String, locale: String?, now: Date = Date()) -> String {
+    let label = TimestampFormat.label(iso, locale: locale, now: now)
+    guard let date = parseWireTimestamp(iso) else { return label }
+    let shape = timestampShape(
+        atMs: Int64(date.timeIntervalSince1970 * 1000),
+        nowMs: Int64(now.timeIntervalSince1970 * 1000),
+        timeZone: .current
+    )
+    switch shape.bucket {
+    case .now:
+        return AppStrings.translate(locale, "thread.agoJustNow")
+    case .minutesAgo where shape.minutes == 1:
+        return AppStrings.translate(locale, "thread.agoOneMinute")
+    case .minutesAgo:
+        return AppStrings.translate(locale, "thread.agoMinutes", ["count": String(shape.minutes)])
+    case .yesterday:
+        return label.lowercased()
+    default:
+        return label
+    }
+}
+
+/// A line whose time reads as part of a sentence.
+func timeInWords(locale: String?, _ build: (_ time: (String?) -> String) -> String) -> TimedText {
+    timedText(locale: locale, drawTime: { momentInWords($0 ?? "", locale: locale) }, build)
+}
+
 extension View {
     /// VoiceOver says `text.spoken` for the Text that draws `text.visible`.
     func spokenAs(_ text: TimedText) -> some View {

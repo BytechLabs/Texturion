@@ -78,7 +78,7 @@ export function ReferralAsk() {
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {/* Sharing answers the ask, so it stays away for as long as "Not now". */}
         <ReferralShare
-          ask
+          size="sm"
           link={referrals.link}
           code={referrals.code}
           onShared={() => dismiss.mutate()}
