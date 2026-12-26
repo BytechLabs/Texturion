@@ -11524,3 +11524,12 @@ Every row of the settings list had a sentence under its name. Most were cut off 
 - **A payment that failed comes first**, for whoever can pay it. It stops every text and takes a minute to fix. After that comes what a number or the US registration waits on.
 - The page the button opens says it in full, so the line isn't there.
 - On a computer the line sits over the page in Settings, so the list of pages never moves.
+
+## D253 - blocked numbers, keys, devices and the audit log are rows (amends D190, D213, D215, D239)
+
+- **A row says who or what and when.** Pressing it shows the rest and what can be done: who blocked a number and why, what a key may do, where a device was. There is no count of sign-ins.
+- **The audit log has one Filter button**, which shows how many filters are on. Export is in the menu. An empty log shows neither.
+- **The switch on the Notifications page is about the device in your hand.** All devices are turned off under "When they arrive", with "Never". Pressing the switch after that turns them on again. A device that blocks notifications has no switch, only a warning and how to allow them.
+- Pressing somebody under "Your team's devices" shows their devices before it offers to sign them out.
+- What's new shows five entries by day, without "New" marks. On the website the whole entry is the link.
+- Help says that we reply by email and what is sent along, and nothing else.
