@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.32.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.31.0...ios-v0.32.0) (2026-12-26)
+
+
+### Features
+
+* **clients:** plan the week, days off and repeats on a phone ([#1468](https://github.com/BytechLabs/Texturion/issues/1468)) ([0fab731](https://github.com/BytechLabs/Texturion/commit/0fab73190103d9a62cc371fcadfa744dc9aabc61))
+* **clients:** tidy the Trash, greetings and calendar settings ([#1465](https://github.com/BytechLabs/Texturion/issues/1465)) ([06748f0](https://github.com/BytechLabs/Texturion/commit/06748f0e675b5628159c900b2977b36d1d226adb))
+
 ## [0.31.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.30.0...ios-v0.31.0) (2026-12-26)
 
 
