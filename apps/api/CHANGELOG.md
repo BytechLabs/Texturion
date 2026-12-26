@@ -1,5 +1,64 @@
 # Changelog
 
+## [0.34.0](https://github.com/BytechLabs/Texturion/compare/api-v0.33.0...api-v0.34.0) (2026-12-26)
+
+
+### Features
+
+* **api:** remind crews before a visit, and ask if it got done ([#1426](https://github.com/BytechLabs/Texturion/issues/1426)) ([1343661](https://github.com/BytechLabs/Texturion/commit/1343661bb116ee6bf81f6e8092163e3b027894af))
+* **clients:** book a visit before choosing who goes ([#1350](https://github.com/BytechLabs/Texturion/issues/1350)) ([a8fc148](https://github.com/BytechLabs/Texturion/commit/a8fc148f61558308db81050240ed946f5f3e769c))
+* **clients:** export a customer's texts and calls as one page ([#1373](https://github.com/BytechLabs/Texturion/issues/1373)) ([42968ae](https://github.com/BytechLabs/Texturion/commit/42968aee22aa044ae0e2f4048464aef031c78e76))
+* **clients:** export all your data as one zip, on any app ([#1372](https://github.com/BytechLabs/Texturion/issues/1372)) ([6c169fa](https://github.com/BytechLabs/Texturion/commit/6c169facc7ac4a223757d726b1db272794460b6e))
+* **clients:** export the task list as a spreadsheet, on any app ([#1374](https://github.com/BytechLabs/Texturion/issues/1374)) ([fb128b7](https://github.com/BytechLabs/Texturion/commit/fb128b75f0f9b76e7e3fb4dcb19dc974ef0ddbc3))
+* **clients:** hand over a teammate's work when they leave ([#1348](https://github.com/BytechLabs/Texturion/issues/1348)) ([3ee15ff](https://github.com/BytechLabs/Texturion/commit/3ee15ff57132b915f839dcf8b4bcac39db9f1cd1))
+* **clients:** keep every task in one list by day ([#1345](https://github.com/BytechLabs/Texturion/issues/1345)) ([fbdfc03](https://github.com/BytechLabs/Texturion/commit/fbdfc03c33f2ae48141f12a256e0063d8a866709))
+* **clients:** let a connection be edited after it is added ([#1408](https://github.com/BytechLabs/Texturion/issues/1408)) ([2ff5a37](https://github.com/BytechLabs/Texturion/commit/2ff5a3781ce2480763ce66e6fde488f16b7f5ce8))
+* **clients:** let customers hear about visits booked in Planner ([#1347](https://github.com/BytechLabs/Texturion/issues/1347)) ([ec06207](https://github.com/BytechLabs/Texturion/commit/ec06207f313554370187e34f28b98258e40c8d68))
+* **clients:** let owners reopen a workspace they closed ([#1388](https://github.com/BytechLabs/Texturion/issues/1388)) ([245d1f5](https://github.com/BytechLabs/Texturion/commit/245d1f5a613e22b52dacba1ee08cae82662345da))
+* **clients:** move a whole day at once, or give it to somebody ([#1424](https://github.com/BytechLabs/Texturion/issues/1424)) ([7cba076](https://github.com/BytechLabs/Texturion/commit/7cba076356d4f2bd09688af1942be0fdf1e6edd1))
+* **clients:** one-screen Planner that saves bookings at once ([#1343](https://github.com/BytechLabs/Texturion/issues/1343)) ([bc59040](https://github.com/BytechLabs/Texturion/commit/bc590408de4b4ab29c8bd591c20497342612dd25))
+* **clients:** pay for a year up front from any app ([#1378](https://github.com/BytechLabs/Texturion/issues/1378)) ([d971e0a](https://github.com/BytechLabs/Texturion/commit/d971e0ae1bac44010f29f00ac364e36f1e439773))
+* **clients:** press a row in settings to see what it can do ([#1456](https://github.com/BytechLabs/Texturion/issues/1456)) ([889c817](https://github.com/BytechLabs/Texturion/commit/889c8179ee7da237bf09dcdf818b7b0cca33fcb2))
+* **clients:** put booked people on the task and show them when ([#1341](https://github.com/BytechLabs/Texturion/issues/1341)) ([3699263](https://github.com/BytechLabs/Texturion/commit/369926388fabdd112a09823621dee26d5c5b3697))
+* **clients:** put deleted files in the Trash for 30 days ([#1433](https://github.com/BytechLabs/Texturion/issues/1433)) ([76cb6eb](https://github.com/BytechLabs/Texturion/commit/76cb6ebf1f158ecfdd9500581992b008b748a1cd))
+* **clients:** say on the phone when a number needs somebody ([#1427](https://github.com/BytechLabs/Texturion/issues/1427)) ([4e72830](https://github.com/BytechLabs/Texturion/commit/4e72830c20e013e347fa1f55636c54857be57b7e))
+* **clients:** see who changed what in the audit log, on any app ([#1371](https://github.com/BytechLabs/Texturion/issues/1371)) ([ddc770a](https://github.com/BytechLabs/Texturion/commit/ddc770a12b25ea2f3d37aea59ee05319c6fc699e))
+* **clients:** set up where customers come from on any app ([#1368](https://github.com/BytechLabs/Texturion/issues/1368)) ([0f63c4c](https://github.com/BytechLabs/Texturion/commit/0f63c4cf64daaa5b053671479aa6ab5f61b4f35f))
+* **clients:** show booked visits in a connected calendar ([#1428](https://github.com/BytechLabs/Texturion/issues/1428)) ([ec6c36e](https://github.com/BytechLabs/Texturion/commit/ec6c36e448c6ccd62c5ecf02e8d6ab105ca28a03))
+* **clients:** tell customers when a visit is booked ([#1404](https://github.com/BytechLabs/Texturion/issues/1404)) ([b1e7a4e](https://github.com/BytechLabs/Texturion/commit/b1e7a4e03bfe3bd6f9394e31aa08fcfde88008ec))
+* **mobile:** register for US texting in the app ([#1356](https://github.com/BytechLabs/Texturion/issues/1356)) ([bc0b258](https://github.com/BytechLabs/Texturion/commit/bc0b258c30c0a6caf0d89a151db9b503dd4c8341))
+* **mobile:** set up a business in the app ([#1353](https://github.com/BytechLabs/Texturion/issues/1353)) ([33ba67b](https://github.com/BytechLabs/Texturion/commit/33ba67ba7e7bade60b929db2c7894857a4d54393))
+* **mobile:** tag, delete and unblock from the phone inbox ([#1357](https://github.com/BytechLabs/Texturion/issues/1357)) ([7d70d91](https://github.com/BytechLabs/Texturion/commit/7d70d91f69a60992753c84dff8442d019806d5a9))
+* **web:** offer a local number first, search numbers by digits ([#1352](https://github.com/BytechLabs/Texturion/issues/1352)) ([2925162](https://github.com/BytechLabs/Texturion/commit/29251629e08a55b1c2422591a5555fed04706e95))
+* **web:** one quick form for every task, edited where it shows ([#1346](https://github.com/BytechLabs/Texturion/issues/1346)) ([58ac77e](https://github.com/BytechLabs/Texturion/commit/58ac77e890de9097dac05c91f94de2c7b4841f72))
+
+
+### Bug Fixes
+
+* **api:** confirm numbers before texting and limit daily calls ([#1434](https://github.com/BytechLabs/Texturion/issues/1434)) ([020e6ec](https://github.com/BytechLabs/Texturion/commit/020e6ec29df58668d8773ee4839ffa16cf26127c))
+* **api:** end other sign-ins when a password changes ([#1431](https://github.com/BytechLabs/Texturion/issues/1431)) ([cc50b57](https://github.com/BytechLabs/Texturion/commit/cc50b5732e012f3819252bb0ee4af457435d6ea2))
+* **api:** give workspaces equal turns and tie calendars to roles ([#1435](https://github.com/BytechLabs/Texturion/issues/1435)) ([cc2e097](https://github.com/BytechLabs/Texturion/commit/cc2e09735509e1616363de08658ae02eba002790))
+* **api:** keep connection keys sealed, and check PDFs better ([#1461](https://github.com/BytechLabs/Texturion/issues/1461)) ([3542615](https://github.com/BytechLabs/Texturion/commit/3542615c257864d892ebdde5fc4faae74d3b6c0e))
+* **api:** save turning off the emergency reply ([#1370](https://github.com/BytechLabs/Texturion/issues/1370)) ([a208399](https://github.com/BytechLabs/Texturion/commit/a208399c9ad220c7f296121f4b19a6f2b9c8a184))
+* **api:** see free months and paid years already on a plan ([#1384](https://github.com/BytechLabs/Texturion/issues/1384)) ([b81ae5c](https://github.com/BytechLabs/Texturion/commit/b81ae5c3471dee4a2575eee7d1591313947f790b))
+* **api:** stop showing an error after a registration is sent ([#1354](https://github.com/BytechLabs/Texturion/issues/1354)) ([100643a](https://github.com/BytechLabs/Texturion/commit/100643a2b3cd9d8f2dafa370828384c20696bbd5))
+* **clients:** greet new teammates with one screen ([#1399](https://github.com/BytechLabs/Texturion/issues/1399)) ([e412ba8](https://github.com/BytechLabs/Texturion/commit/e412ba881f51b5df3eb4d4b5271fcca23ecbb7d6))
+* **clients:** let a task note be only a photo ([#1380](https://github.com/BytechLabs/Texturion/issues/1380)) ([81ee6aa](https://github.com/BytechLabs/Texturion/commit/81ee6aad47c8437d2ddd27ab3e3c0f0fc47ac7af))
+* **clients:** let US customers into the app as soon as they pay ([#1337](https://github.com/BytechLabs/Texturion/issues/1337)) ([e74669b](https://github.com/BytechLabs/Texturion/commit/e74669b9ce1eb888b7ec052fc12ef974ead829e7))
+* **clients:** make settings actions look like buttons ([#1418](https://github.com/BytechLabs/Texturion/issues/1418)) ([97c283d](https://github.com/BytechLabs/Texturion/commit/97c283d1119dbf186903a456c3048e8b8a19f835))
+* **clients:** make the Numbers page simpler ([#1406](https://github.com/BytechLabs/Texturion/issues/1406)) ([be3367a](https://github.com/BytechLabs/Texturion/commit/be3367aa158f22412fb254219cfac69235076142))
+* **clients:** move a booked visit in one press, crew included ([#1422](https://github.com/BytechLabs/Texturion/issues/1422)) ([cb55dfc](https://github.com/BytechLabs/Texturion/commit/cb55dfce49f33d04f1cbd0cd008dc3ae4ee68058))
+* **clients:** pay referrals only for new businesses that stay ([#1387](https://github.com/BytechLabs/Texturion/issues/1387)) ([e482eee](https://github.com/BytechLabs/Texturion/commit/e482eee5b02625e76c3ad39231c57c03b3b66368))
+* **clients:** put your account on one page, with your own language ([#1417](https://github.com/BytechLabs/Texturion/issues/1417)) ([d085484](https://github.com/BytechLabs/Texturion/commit/d08548495f02b8fdca08f38f97f7fc0ad5edaf8f))
+* **clients:** say when and where each task is on For you ([#1400](https://github.com/BytechLabs/Texturion/issues/1400)) ([ba82b38](https://github.com/BytechLabs/Texturion/commit/ba82b38cf0c9b422ed3909ca454bff61ed6c81a0))
+* **clients:** show how you sign in and keep the name you saved ([#1369](https://github.com/BytechLabs/Texturion/issues/1369)) ([06a2169](https://github.com/BytechLabs/Texturion/commit/06a21694fec98079810f1f49c1ba2e923b7f44c6))
+* **clients:** use one French word for each thing in every app ([#1436](https://github.com/BytechLabs/Texturion/issues/1436)) ([cf6c695](https://github.com/BytechLabs/Texturion/commit/cf6c695f9fbe1aef0a237574b33138992fa02635))
+* **clients:** write app and email wording without em dashes ([#1423](https://github.com/BytechLabs/Texturion/issues/1423)) ([489bcb3](https://github.com/BytechLabs/Texturion/commit/489bcb3bbac51a888b7fd3d5c1b1d31051382268))
+* **clients:** write lists of words with commas ([#1419](https://github.com/BytechLabs/Texturion/issues/1419)) ([4f2ac8b](https://github.com/BytechLabs/Texturion/commit/4f2ac8bfb80e9dd7c597abfc326c612e219068af))
+* **clients:** write to us from inside the app ([#1414](https://github.com/BytechLabs/Texturion/issues/1414)) ([e91f629](https://github.com/BytechLabs/Texturion/commit/e91f629ae3391d01698176cba26614ca8792e7d3))
+* **web:** let people reach us from the contact form again ([#1432](https://github.com/BytechLabs/Texturion/issues/1432)) ([37ff6b2](https://github.com/BytechLabs/Texturion/commit/37ff6b24edbbef9fe3166e371a4dfad92874c6d7))
+* **web:** make sign-up shorter and leave US texting off for Canadian businesses ([#1340](https://github.com/BytechLabs/Texturion/issues/1340)) ([170fd7c](https://github.com/BytechLabs/Texturion/commit/170fd7ca1a5cf96d61351418fe2220c38f6f7a6d))
+
 ## [0.33.0](https://github.com/BytechLabs/Texturion/compare/api-v0.32.4...api-v0.33.0) (2026-12-23)
 
 
