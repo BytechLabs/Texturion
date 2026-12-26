@@ -584,6 +584,15 @@ private fun ThreadLoaded(
         if (waiting.isNotEmpty() && listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
     }
 
+    // A call or voicemail newer than the last text arrives after it, and the list holds on
+    // to the row it was at. Somebody at the newest row stays there.
+    var newestShown by remember(controller) { mutableStateOf<String?>(null) }
+    LaunchedEffect(timeline.firstOrNull()?.key) {
+        val added = timeline.indexOfFirst { it.key == newestShown }
+        newestShown = timeline.firstOrNull()?.key
+        if (added > 0 && !controller.awayFromNewest && listState.firstVisibleItemIndex <= added) listState.scrollToItem(0)
+    }
+
     // Scroll-back pagination: reverseLayout means the LAST index is the oldest.
     LaunchedEffect(listState, controller) {
         snapshotFlow {

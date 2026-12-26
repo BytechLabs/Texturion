@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -519,12 +520,15 @@ class ConversationScreenTest {
         val failed = ours("m8", at(0, "09:10"), "Sam can look at it Thursday too.").replace("\"delivered\"", "\"failed\"")
         val voicemail = event(
             "e9", at(0, "09:40"), "call_completed",
-            """{"kind":"voicemail","outcome":"voicemail","call_session_id":"s9","recording_seconds":21,
-                "voicemail_transcript":"Hi, it is Maria. The water is worse this morning. Can somebody call me back?"}""",
+            """{"kind":"voicemail","outcome":"voicemail","call_session_id":"s9","voicemail_seconds":21,
+                "transcript":"Hi, it is Maria. The water is worse this morning. Can somebody call me back?"}""",
             by = null,
         )
         show(Given(listOf(failed) + firstTexts, listOf(voicemail) + happened, tasks = listOf(task("t1", "Order the 50 gallon Rheem", ""","due_at":"${at(-1, "09:00")}","due_time_set":true"""))))
         waitFor("Not delivered")
+        // Newer than the last text, so the conversation opens on it.
+        waitFor("0:00 / 0:21")
+        compose.onNode(hasText("0:00 / 0:21")).assertIsDisplayed()
         shoot("thread-failed")
     }
 
