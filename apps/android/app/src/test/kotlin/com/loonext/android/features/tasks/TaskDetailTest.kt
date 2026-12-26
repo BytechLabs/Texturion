@@ -1,6 +1,7 @@
 package com.loonext.android.features.tasks
 
 import android.content.Intent
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Modifier
@@ -26,8 +27,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.content.IntentCompat
 import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
+import java.io.File
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import mockwebserver3.MockResponse
@@ -39,6 +42,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** What a task's own screen shows, asks and saves. */
 @RunWith(RobolectricTestRunner::class)
@@ -303,9 +307,12 @@ class TaskDetailTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `a note from the conversation can be changed by whoever wrote it`() {
         showNote(previewMe().user_id)
         openNoteMenu()
+        File("build/screenshots/evidence/task-note-pressed.png").apply { parentFile?.mkdirs() }.outputStream()
+            .use { compose.pictureOfAllWindows().compress(Bitmap.CompressFormat.PNG, 100, it) }
         press("Edit")
         compose.onNode(hasSetTextAction() and hasText("Gate code 4411")).performTextReplacement("Gate code 4412")
         press("Save")

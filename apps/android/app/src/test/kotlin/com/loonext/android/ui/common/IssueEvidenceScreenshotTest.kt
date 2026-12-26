@@ -650,7 +650,7 @@ class IssueEvidenceScreenshotTest {
           {"id":"h1","kind":"created","category":"change","occurred_at":"2026-12-20T15:00:00Z","actor":{"type":"member","user_id":"usr_1","display_name":"Jordan Lee"},"payload":{}}
         ],"next_cursor":null}"""
         extraJson["/v1/tasks/t1/links"] =
-            """{"data":[{"relation":"blocked_by","task_id":"t7","number":139,"title":"Order the pressure valve","done":true}]}"""
+            """{"data":[{"relation":"blocked_by","task_id":"t7","number":139,"title":"Order the pressure valve","done":false}]}"""
         return listOf(
             """"message_id":"m1","conversation_id":"c1","source":{"kind":"message","id":"m1"},"contact":{"id":"p1","name":"Maria Alvarez"}""",
             """"source_message":{"id":"m1","body":"Can you come by Thursday and swap the faucet? The old one drips all night.","created_at":"2026-12-20T14:58:00Z","direction":"inbound"}""",
