@@ -276,7 +276,33 @@ begin
   raise notice 'DF-7 PASSED: a photo in the Trash';
 end $$;
 
--- DF-8. Only the API may call any of this.
+-- DF-8. A customer's files: everything from their conversations and their tasks, once each.
+do $$
+declare
+  co uuid := 'f1100000-0000-4000-8000-0000000000c1';
+  conv uuid := 'f1100000-0000-4000-8000-0000000000e1';
+  first record;
+begin
+  update public.messages set deleted_at = null where id = 'f1100000-0000-4000-8000-000000000101';
+  if (select count(*) from public.api_files(co, array[conv], '{}', 50)) is distinct from 2 then
+    raise exception 'DF-8 FAILED: want the two live files';
+  end if;
+  select * into first from public.api_files(co, array[conv], '{}', 1);
+  if (select count(*) from public.api_files(co, array[conv], '{}', 50, first.created_at, first.id))
+       is distinct from 1 then
+    raise exception 'DF-8 FAILED: the second page is wrong';
+  end if;
+  if exists (select 1 from public.api_files('f1100000-0000-4000-8000-0000000000c2', array[conv], '{}', 50)) then
+    raise exception 'DF-8 FAILED: another workspace saw the files';
+  end if;
+  update public.messages set deleted_at = now() where id = 'f1100000-0000-4000-8000-000000000101';
+  if exists (select 1 from public.api_files(co, array[conv], '{}', 50)) then
+    raise exception 'DF-8 FAILED: a deleted note still showed its files';
+  end if;
+  raise notice 'DF-8 PASSED: a customer''s files';
+end $$;
+
+-- DF-9. Only the API may call any of this.
 do $$
 declare
   fn regprocedure;
@@ -285,14 +311,14 @@ begin
     select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.proname in (
        'trashed_files', 'restore_trashed_file', 'trashed_file_paths', 'purge_trashed_file',
-       'api_list_trash', 'api_trashed_photo', 'api_conversation_files', 'claim_attachment_storage')
+       'api_list_trash', 'api_trashed_photo', 'api_conversation_files', 'api_files', 'claim_attachment_storage')
   loop
     if has_function_privilege('anon', fn, 'execute')
        or has_function_privilege('authenticated', fn, 'execute') then
-      raise exception 'DF-8 FAILED: % is open to signed-in browsers', fn;
+      raise exception 'DF-9 FAILED: % is open to signed-in browsers', fn;
     end if;
   end loop;
-  raise notice 'DF-8 PASSED: service role only';
+  raise notice 'DF-9 PASSED: service role only';
 end $$;
 
 rollback;

@@ -15,6 +15,7 @@ import {
   BILLING_ONLY_COMPANY_FIELDS,
   COMPANY_COLUMNS,
   withBillingRedacted,
+  withMoneyBack,
 } from "./company-view";
 
 /** A company row carrying every redactable column plus ordinary settings. */
@@ -90,6 +91,30 @@ describe(withBillingRedacted, () => {
     const out = withBillingRedacted(row(), "auditor" as MemberRole);
     expect(out).not.toHaveProperty("current_period_end");
     expect(out).toMatchObject({ subscription_status: "active" });
+  });
+});
+
+describe(withMoneyBack, () => {
+  const paid = {
+    ...row(),
+    subscription_started_at: new Date(Date.now() - 86_400_000).toISOString(),
+    subscription_start_approximate: false,
+    money_back_asked_at: null,
+  };
+
+  it("tells the owner how long they have, and nobody else", () => {
+    expect(withMoneyBack(paid, "owner").money_back).toMatchObject({ asked_at: null });
+    for (const role of ["admin", "bookkeeper", "member"] as const) {
+      expect(withMoneyBack(paid, role), role).not.toHaveProperty("money_back");
+    }
+  });
+
+  it("never serves the columns it is worked out from", () => {
+    const out = withMoneyBack(paid, "owner");
+    expect(out).toMatchObject({ name: "Acme Plumbing" });
+    expect(out).not.toHaveProperty("subscription_started_at");
+    expect(out).not.toHaveProperty("subscription_start_approximate");
+    expect(out).not.toHaveProperty("money_back_asked_at");
   });
 });
 

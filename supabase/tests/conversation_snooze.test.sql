@@ -579,6 +579,62 @@ begin
 end $$;
 
 -- ===========================================================================
+-- SN-14b. GETTING BACK TO THEM IS WHAT IT WAS FOR.
+--
+-- The member who set it texts them, or talks to them, and a due reminder is
+-- done. A colleague's text leaves it, and so does a reminder still to come.
+-- ===========================================================================
+do $$
+declare
+  c1 constant uuid := 'da000000-0000-4000-8000-0000000000c1';
+  e1 constant uuid := 'da000000-0000-4000-8000-0000000000e1';
+  me constant uuid := 'da000000-0000-4000-8000-00000000000a';
+  sam constant uuid := 'da000000-0000-4000-8000-00000000000b';
+  due timestamptz;
+begin
+  select until into due from public.conversation_snoozes where kind = 'follow_up';
+
+  insert into public.messages (company_id, conversation_id, direction, status, body, sent_by_user_id)
+  values (c1, e1, 'outbound', 'sent', 'From a colleague', sam);
+  if not exists (select 1 from public.conversation_snoozes where kind = 'follow_up' and user_id = me) then
+    raise exception 'SN-14b FAILED: a colleague''s text finished my reminder';
+  end if;
+
+  insert into public.messages (company_id, conversation_id, direction, status, body, sent_by_user_id)
+  values (c1, e1, 'outbound', 'sent', 'Did you get the quote?', me);
+  if exists (select 1 from public.conversation_snoozes where kind = 'follow_up') then
+    raise exception 'SN-14b FAILED: I chased them and I am still told to';
+  end if;
+
+  insert into public.conversation_snoozes (company_id, conversation_id, user_id, until, note, kind)
+  values (c1, e1, me, due, 'chase the quote', 'follow_up');
+  insert into public.calls
+    (company_id, conversation_id, call_session_id, direction, caller_e164, outcome, state, answered_by_user_id)
+  values (c1, e1, 'sn-14b', 'outbound', '+14155550100', 'missed', 'ended_missed', me);
+  if not exists (select 1 from public.conversation_snoozes where kind = 'follow_up') then
+    raise exception 'SN-14b FAILED: a call nobody picked up finished the reminder';
+  end if;
+  update public.calls set outcome = 'answered' where call_session_id = 'sn-14b';
+  if exists (select 1 from public.conversation_snoozes where kind = 'follow_up') then
+    raise exception 'SN-14b FAILED: we talked and I am still told to chase them';
+  end if;
+  delete from public.calls where call_session_id = 'sn-14b';
+
+  insert into public.conversation_snoozes (company_id, conversation_id, user_id, until, note, kind)
+  values (c1, e1, me, now() + interval '2 days', 'chase the quote', 'follow_up');
+  insert into public.messages (company_id, conversation_id, direction, status, body, sent_by_user_id)
+  values (c1, e1, 'outbound', 'sent', 'And the tiles?', me);
+  if not exists (select 1 from public.conversation_snoozes where kind = 'follow_up') then
+    raise exception 'SN-14b FAILED: texting them dropped a reminder that is still to come';
+  end if;
+
+  delete from public.messages
+    where company_id = c1 and body in ('From a colleague', 'Did you get the quote?', 'And the tiles?');
+  update public.conversation_snoozes set until = due where kind = 'follow_up';
+  raise notice 'SN-14b PASSED: getting back to them finishes a reminder that is due';
+end $$;
+
+-- ===========================================================================
 -- SN-15. A CUSTOMER REPLY CANCELS A FOLLOW-UP TOO.
 --
 -- "Remind me to chase this in three days IF THEY HAVEN'T REPLIED" needs no
