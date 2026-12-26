@@ -239,6 +239,14 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
     count: 1,
     why: "D19 reclaim sweep: selects soft-deleted objects platform-wide",
   },
+  "webhooks/signing-secret.ts::webhook_endpoints": {
+    count: 2,
+    why: "Seals stored signing secrets platform-wide. Each row is sealed for its own company and written back by id.",
+  },
+  "webhooks/outbound-deliver.ts::webhook_endpoints": {
+    count: 1,
+    why: "Finds addresses saved before only the standard port was allowed, platform-wide. Each is stopped by id.",
+  },
   "notifications/pending-inbound.ts::messages": {
     count: 1,
     why: "Finds a bounded batch of pending alerts across workspaces. Every delivery uses the row's company ID for its audience and claim.",

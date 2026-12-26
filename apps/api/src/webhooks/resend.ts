@@ -193,6 +193,12 @@ export async function processResendEvent(env: Env, event: ResendEvent): Promise<
     : (event.data?.to
       ? [event.data.to]
       : []);
+  // Every message we send has one recipient. An older one with several does not say
+  // which of them bounced or complained, so nobody is suppressed for it.
+  if (recipients.length > 1 && kind !== "delivered") {
+    console.warn(`resend ${kind} event names ${recipients.length} recipients; none suppressed`);
+    return;
+  }
   const occurredAt = event.created_at ?? new Date().toISOString();
 
   for (const address of recipients) {

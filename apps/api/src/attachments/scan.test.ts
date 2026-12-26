@@ -1,3 +1,7 @@
+import { Buffer } from "node:buffer";
+import { readFileSync } from "node:fs";
+import { deflateRawSync, deflateSync } from "node:zlib";
+
 import { describe, expect, it } from "vitest";
 
 import { MAX_SCANNABLE_BYTES, scanAttachment } from "./scan";
@@ -13,56 +17,44 @@ import { MAX_SCANNABLE_BYTES, scanAttachment } from "./scan";
 
 const enc = new TextEncoder();
 
-/** Build a ZIP whose central directory lists `entries`. */
+/** Build a ZIP. An entry with `content` is really stored; the others only claim their sizes. */
 function zip(
-  entries: { name: string; compressed?: number; uncompressed?: number }[],
+  entries: { name: string; compressed?: number; uncompressed?: number; content?: string | Uint8Array }[],
   options: { corruptDirectory?: boolean } = {},
 ): Uint8Array {
-  const parts: number[] = [];
-  const push16 = (v: number) => parts.push(v & 0xFF, (v >> 8) & 0xFF);
-  const push32 = (v: number) =>
-    parts.push(v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >>> 24) & 0xFF);
-
-  // Local file headers are not read by the scanner (it walks the central
-  // directory, exactly as an unzip does), so a single filler keeps the offsets
-  // honest without building compressed payloads.
-  const filler = enc.encode("PKlocal");
-  for (const byte of filler) parts.push(byte);
-
-  const dirOffset = parts.length;
+  const parts: Buffer[] = [];
+  const directory: Buffer[] = [];
+  let offset = 0;
   for (const entry of entries) {
-    push32(options.corruptDirectory ? 0x01_02_03_04 : 0x02_01_4B_50); // central header
-    push16(20); // version made by
-    push16(20); // version needed
-    push16(0); // flags
-    push16(8); // method: deflate
-    push16(0); // time
-    push16(0); // date
-    push32(0); // crc
-    push32(entry.compressed ?? 100);
-    push32(entry.uncompressed ?? 100);
-    const name = enc.encode(entry.name);
-    push16(name.length);
-    push16(0); // extra
-    push16(0); // comment
-    push16(0); // disk
-    push16(0); // internal attrs
-    push32(0); // external attrs
-    push32(0); // local header offset
-    for (const byte of name) parts.push(byte);
+    const name = Buffer.from(entry.name);
+    const content = Buffer.from(entry.content ?? "");
+    const data = deflateRawSync(content);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04_03_4B_50, 0);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt16LE(name.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(options.corruptDirectory ? 0x01_02_03_04 : 0x02_01_4B_50, 0);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(entry.compressed ?? data.length, 20);
+    central.writeUInt32LE(entry.uncompressed ?? content.length, 24);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt32LE(offset, 42);
+    directory.push(central, name);
+    parts.push(local, name, data);
+    offset += local.length + name.length + data.length;
   }
-  const dirSize = parts.length - dirOffset;
-
-  push32(0x06_05_4B_50); // EOCD
-  push16(0); // disk
-  push16(0); // disk with dir
-  push16(entries.length);
-  push16(entries.length);
-  push32(dirSize);
-  push32(dirOffset);
-  push16(0); // comment length
-  return new Uint8Array(parts);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06_05_4B_50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(Buffer.concat(directory).length, 12);
+  end.writeUInt32LE(offset, 16);
+  return new Uint8Array(Buffer.concat([...parts, ...directory, end]));
 }
+
+const contentTypes = (...types: string[]) =>
+  `<?xml version="1.0"?><Types>${types.map((type) => `<Override PartName="/p" ContentType="${type}"/>`).join("")}</Types>`;
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -70,7 +62,8 @@ const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.doc
 /** A plausible, harmless spreadsheet. */
 const honestSheet = () =>
   zip([
-    { name: "[Content_Types].xml", compressed: 200, uncompressed: 1200 },
+    { name: "[Content_Types].xml", content: contentTypes(`${XLSX}.main+xml`) },
+    { name: "_rels/.rels", content: `<Relationships><Relationship Target="xl/workbook.xml"/></Relationships>` },
     { name: "xl/workbook.xml", compressed: 300, uncompressed: 2400 },
     { name: "xl/worksheets/sheet1.xml", compressed: 900, uncompressed: 9000 },
   ]);
@@ -105,6 +98,26 @@ describe("#317 scanAttachment — ZIP containers", () => {
       "application/vnd.oasis.opendocument.text",
     );
     expect(result.reason).toBe("zip_macro");
+  });
+
+  it("blocks a macro part whatever its file is called", () => {
+    const vba = "application/vnd.ms-office.vbaProject";
+    for (const listing of [
+      { name: "[Content_Types].xml", content: contentTypes(vba) },
+      { name: "[content_types].xml", content: contentTypes(vba.replace("v", "&#x76;").replace("b", "&#98;")) },
+      { name: "[Content_Types].xml", content: Buffer.from(contentTypes(vba), "utf16le") },
+      { name: "[Content_Types].xml", content: contentTypes("application/vnd.ms-excel.sheet.macroEnabled.main+xml") },
+      { name: "xl/_rels/workbook.xml.rels", content: `<Relationship Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="printer.bin"/>` },
+    ]) {
+      const result = scanAttachment(zip([listing, { name: "xl/printer.bin" }]), XLSX);
+      expect(result.reason, listing.name).toBe("zip_macro");
+    }
+  });
+
+  it("HOLDS a document whose list of parts cannot be read", () => {
+    const file = zip([{ name: "[Content_Types].xml", content: contentTypes(XLSX) }]);
+    file.fill(0xFF, 30 + "[Content_Types].xml".length, 60 + "[Content_Types].xml".length);
+    expect(scanAttachment(file, XLSX).reason).toBe("zip_unreadable");
   });
 
   it("blocks an executable packed inside a document", () => {
@@ -213,6 +226,115 @@ describe("#317 scanAttachment — PDF", () => {
     );
     expect(result.verdict).toBe("clean");
   });
+});
+
+/** A PDF that keeps `objects` in a compressed object stream, as most PDFs do. */
+function packedPdf(
+  objects: string[],
+  { dictionary = "/Type /ObjStm /Filter /FlateDecode", outside = "", pack = true } = {},
+): Uint8Array {
+  let offset = 0;
+  const header = objects.map((object, index) => {
+    const pair = `${index + 10} ${offset}`;
+    offset += object.length + 1;
+    return pair;
+  }).join(" ");
+  const content = Buffer.from(`${header}\n${objects.join("\n")}`, "latin1");
+  return new Uint8Array(Buffer.concat([
+    Buffer.from(`%PDF-1.7\n${outside}\n5 0 obj << ${dictionary} /N ${objects.length} /First ${header.length + 1} >>\nstream\r\n`),
+    pack ? deflateSync(content) : content,
+    Buffer.from("\nendstream\nendobj\n%%EOF\n"),
+  ]));
+}
+
+const scanPdf = (bytes: Uint8Array) => scanAttachment(bytes, "application/pdf");
+
+describe("PDF names and object streams", () => {
+  it("reads a name however it is spelled", () => {
+    expect(scanPdf(pdf("1 0 obj << /A << /S /L#61unch >> >> endobj")).reason).toBe("pdf_launch");
+    expect(
+      scanPdf(pdf("1 0 obj << /Open#41ction << /S /Java#53cript /#4a#53 (x) >> >> endobj")).reason,
+    ).toBe("pdf_auto_javascript");
+  });
+
+  it("reads the objects inside an object stream", () => {
+    expect(scanPdf(packedPdf(["<< /Type /Catalog /Pages 11 0 R >>", "<< /Type /Pages /Kids [] >>"])).verdict).toBe("clean");
+    expect(scanPdf(packedPdf(["<< /S /Launch /F (cmd) >>"])).reason).toBe("pdf_launch");
+    expect(scanPdf(packedPdf(["<< /S /Launch >>"], { dictionary: "/Type /Obj#53tm", pack: false })).reason).toBe("pdf_launch");
+    // The action is in one object and what starts it is in another.
+    expect(
+      scanPdf(packedPdf(["<< /Type /Catalog /OpenAction 11 0 R >>", "<< /S /JavaScript /JS (x) >>"])).reason,
+    ).toBe("pdf_auto_javascript");
+  });
+
+  it("passes a fillable form whose fields format what is typed", () => {
+    expect(
+      scanPdf(packedPdf([
+        "<< /Type /Catalog /OpenAction [12 0 R /Fit] /AcroForm << /Fields [11 0 R] >> >>",
+        "<< /FT /Tx /T (Date) /AA << /K 13 0 R /F << /S /JavaScript /JS (AFDate_Format(1);) >> >> >>",
+        "<< /Type /Page >>",
+        "<< /S /JavaScript /JS (AFDate_Keystroke(1);) >>",
+      ])).verdict,
+    ).toBe("clean");
+  });
+
+  it("blocks a script that starts with a page, or follows another action", () => {
+    expect(
+      scanPdf(pdf("1 0 obj << /Type /Page /AA << /O 2 0 R >> >> endobj 2 0 obj << /S /JavaScript /JS (x) >> endobj")).reason,
+    ).toBe("pdf_auto_javascript");
+    expect(
+      scanPdf(pdf("1 0 obj << /OpenAction << /S /GoTo /Next [2 0 R] >> >> endobj 2 0 obj << /S /JavaScript /JS (x) >> endobj")).reason,
+    ).toBe("pdf_auto_javascript");
+    // An object that cannot be read is judged by its names.
+    expect(
+      scanPdf(pdf("1 0 obj << /OpenAction [ /Fit > endobj 2 0 obj << /S /JavaScript /JS (x) >> endobj")).reason,
+    ).toBe("pdf_auto_javascript");
+  });
+
+  it("reads an embedded file's name in every form", () => {
+    for (const name of [String.raw`(setup\056exe)`, "<73657475702e657865>", "<FEFF00610062002E006500780065>", "(a(1).exe)"]) {
+      expect(
+        scanPdf(pdf(`1 0 obj << /Type /EmbeddedFile >> endobj 2 0 obj << /UF ${name} >> endobj`)).reason,
+        name,
+      ).toBe("pdf_embedded_executable");
+    }
+  });
+
+  it("HOLDS an object stream it cannot unpack", () => {
+    const objects = ["<< /Type /Catalog >>"];
+    for (const options of [
+      { pack: false },
+      { dictionary: "/Type /ObjStm /Filter [/ASCIIHexDecode /FlateDecode]" },
+      { dictionary: "/Type /ObjStm /Filter 9 0 R" },
+    ]) {
+      expect(scanPdf(packedPdf(objects, options)).reason, JSON.stringify(options)).toBe("pdf_unreadable");
+    }
+  });
+
+  it("reads a locked PDF that opens without a password, and HOLDS one that asks for it", () => {
+    const locked = (name: string) =>
+      scanPdf(new Uint8Array(readFileSync(new URL(`fixtures/locked-${name}.pdf`, import.meta.url))));
+    expect(locked("plain").verdict).toBe("clean");
+    for (const cipher of ["rc4", "aes128", "aes256"]) {
+      expect(locked(`${cipher}-script`).reason, cipher).toBe("pdf_auto_javascript");
+    }
+    expect(locked("with-password").verdict).toBe("unscannable");
+    expect(locked("with-password").reason).toBe("pdf_locked");
+  });
+
+  it("HOLDS a locked PDF with a file inside, whose name it cannot read", () => {
+    const lock = "9 0 obj << /Encrypt 8 0 R >> endobj";
+    expect(scanPdf(pdf(lock)).verdict).toBe("clean");
+    expect(scanPdf(pdf(`${lock} 1 0 obj << /Type /EmbeddedFile >> endobj`)).reason).toBe("pdf_locked");
+  });
+
+  it("stays quick on a large file full of half-written parts", () => {
+    for (const piece of ["/F(", "1 0 obj <<", "9", ">>stream\n", "/AA ", "% ", "/ID [(", "/Encrypt 1 0 R 1 0 obj <<"]) {
+      const started = Date.now();
+      scanPdf(enc.encode(`%PDF-1.7\n/JS /AA /Encrypt ${piece.repeat(6_000_000 / piece.length)}`));
+      expect(Date.now() - started, piece).toBeLessThan(10_000);
+    }
+  }, 90_000);
 });
 
 describe("#317 scanAttachment — the boundaries", () => {

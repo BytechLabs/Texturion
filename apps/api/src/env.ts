@@ -541,6 +541,9 @@ const envSchema = z.object({
   /** Bounds invite bursts independently for the workspace and the inviter. */
   INVITE_RATE_LIMITER: rateLimiterSchema.optional(),
 
+  /** Bounds the test button on a webhook, keyed on the workspace. */
+  WEBHOOK_TEST_RATE_LIMITER: rateLimiterSchema.optional(),
+
   /**
    * #335: the public-link surface (D75). Unauthenticated by design, so keyed
    * on IP — there is no account to key on. Optional in src/env.ts → dev/tests

@@ -187,12 +187,6 @@ export const WEBHOOK_ENDPOINT_CAP = 10;
 /** How long we wait on a receiver before calling the attempt failed. */
 export const WEBHOOK_TIMEOUT_MS = 10_000;
 
-/**
- * How much of a failing response we keep. Enough to debug a 400 with a body,
- * far short of storing somebody's error page.
- */
-export const WEBHOOK_ERROR_EXCERPT_LIMIT = 500;
-
 // ---------------------------------------------------------------------------
 // Where a webhook may point
 // ---------------------------------------------------------------------------
@@ -205,6 +199,7 @@ export const WEBHOOK_ERROR_EXCERPT_LIMIT = 500;
 export type WebhookUrlRejection =
   | "not-a-url"
   | "not-https"
+  | "other-port"
   | "private-host"
   | "loopback-host"
   | "our-own-host"
@@ -219,7 +214,13 @@ export type WebhookUrlRejection =
  * request, which may emit another event. The loop is cheap to write by
  * accident and expensive to run.
  */
-const OUR_OWN_HOSTS = new Set(["loonext.com", "api.loonext.com", "www.loonext.com"]);
+function isOurOwnHost(host: string): boolean {
+  return (
+    /(^|\.)loonext\.(com|app)$/.test(host) ||
+    // Our Workers also answer on Cloudflare's own domain.
+    /(^|\.)loonext-[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(host)
+  );
+}
 
 /**
  * IPv4 literals that are not routable on the public internet, plus the two
@@ -262,6 +263,8 @@ export function webhookUrlRejection(raw: string): WebhookUrlRejection | null {
     return "not-a-url";
   }
   if (url.protocol !== "https:") return "not-https";
+  // `URL` drops a port that is the scheme's own, so any port left is another one.
+  if (url.port !== "") return "other-port";
   if (url.username.length > 0 || url.password.length > 0) return "has-credentials";
 
   // `URL` KEEPS the brackets on an IPv6 literal — `new URL("https://[::1]/")`
@@ -297,7 +300,7 @@ export function webhookUrlRejection(raw: string): WebhookUrlRejection | null {
   const ipv4 = privateIpv4Reason(host);
   if (ipv4) return ipv4;
 
-  if (OUR_OWN_HOSTS.has(host)) return "our-own-host";
+  if (isOurOwnHost(host)) return "our-own-host";
 
   return null;
 }
