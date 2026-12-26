@@ -47,17 +47,28 @@ function PersonName({ person }: { person: PlannerPerson }) {
   );
 }
 
+/** Over the visits that still need somebody. */
+function NobodyYet() {
+  const t = useT();
+  return (
+    <p className="flex items-center gap-2 text-sm font-medium">
+      <TriangleAlert className="size-4 shrink-0 text-warning" strokeWidth={2} aria-hidden />{t("tasks.planNobody")}
+    </p>
+  );
+}
+
 /** Somebody's day off. Striped, so nobody takes it for a day with nothing booked. Pressing it changes it. */
-function AwayBand({ person, off, date, onTimeOff, className }: {
+function AwayBand({ person, off, shownUntil, onTimeOff, className }: {
   person: PlannerPerson;
   off: TimeOff;
-  date: string;
+  /** The last day on screen. The band says when they are back only if that comes later. */
+  shownUntil: string;
   /** Absent for somebody who can't change it. */
   onTimeOff?: (person: PlannerPerson) => void;
   className?: string;
 }) {
   const t = useT();
-  const label = off.to > date ? t("tasks.planOffUntil", { day: formatScheduleDay(off.to, t.locale) }) : t("tasks.planOff");
+  const label = off.to > shownUntil ? t("tasks.planOffUntil", { day: formatScheduleDay(off.to, t.locale) }) : t("tasks.planOff");
   const shape = cn("flex w-full text-left text-app-ink", className);
   const content = (
     // The words sit on a plain patch, so the stripes never run through them.
@@ -144,7 +155,7 @@ export function WeekGrid({ week, canBook, onBook, onOpen, canSetOff, onTimeOff, 
           {[...(hasNobodyRow ? [null] : []), ...week.people].map((person) => (
             <tr key={person?.id ?? "nobody"} className="border-b border-app-line last:border-b-0">
               <th scope="row" className="p-3 align-top font-normal">
-                {person ? <PersonName person={person} /> : <p className="text-sm font-medium">{t("tasks.planNobody")}</p>}
+                {person ? <PersonName person={person} /> : <NobodyYet />}
               </th>
               {days.map((date, index) => {
                 const personId = person?.id ?? null;
@@ -179,7 +190,7 @@ export function WeekGrid({ week, canBook, onBook, onOpen, canSetOff, onTimeOff, 
                       <Plus className="size-4 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" strokeWidth={1.75} aria-hidden />
                     </button>}
                     <div className="pointer-events-none relative space-y-1 pb-5 *:pointer-events-auto">
-                      {isOffStart && <AwayBand person={person} off={off} date={date} onTimeOff={canSetOff(person) ? onTimeOff : undefined}
+                      {isOffStart && <AwayBand person={person} off={off} shownUntil={days.at(-1) ?? date} onTimeOff={canSetOff(person) ? onTimeOff : undefined}
                         className="text-xs" />}
                       {bookingsOn(week, personId, date).map((booking) => {
                         const task = tasks.get(booking.task_id);
@@ -251,9 +262,7 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff
       <ul className="divide-y divide-app-line-soft overflow-hidden rounded-app-card border border-app-line bg-app-paper">
         {nobodyYet.length > 0 && (
           <li className="space-y-2 px-4 pt-3 pb-4">
-            <p className="flex items-center gap-2 text-sm font-medium">
-              <TriangleAlert className="size-4 shrink-0 text-warning" strokeWidth={2} aria-hidden />{t("tasks.planNobody")}
-            </p>
+            <NobodyYet />
             {nobodyYet.map(card)}
           </li>
         )}
@@ -268,7 +277,7 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff
               )}
               {(off !== undefined || bookings.length > 0) && (
                 <div className={cn("space-y-2 px-4 pb-4", isAlone && "pt-4")}>
-                  {off && <AwayBand person={person} off={off} date={date} onTimeOff={canSetOff(person) ? onTimeOff : undefined}
+                  {off && <AwayBand person={person} off={off} shownUntil={date} onTimeOff={canSetOff(person) ? onTimeOff : undefined}
                     className="app-hatch min-h-11 items-center rounded-md px-1.5 text-sm" />}
                   {bookings.map(card)}
                 </div>
@@ -284,7 +293,7 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff
         {week.people.some(canSetOff) && (
           <li>
             <button type="button" onClick={() => onTimeOff()} className={cn("flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm font-medium hover:bg-app-hover", RING)}>
-              <CalendarOff className="size-[18px] shrink-0 text-app-muted" strokeWidth={1.75} aria-hidden />
+              <CalendarOff className="size-5 shrink-0 text-app-muted" strokeWidth={1.75} aria-hidden />
               <span className="flex-1">{t("tasks.planTimeOff")}</span>
               <ChevronRight className="size-4 shrink-0 text-app-muted" strokeWidth={1.75} aria-hidden />
             </button>
@@ -374,7 +383,7 @@ export function ToBookLine({ week, canBook, onBookAll, onPick }: ToBookProps) {
       <div className="flex items-center gap-2 pr-3">
         <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}
           className={cn("flex min-h-13 min-w-0 flex-1 items-center gap-3 pl-4 text-left text-[15px] font-semibold", RING)}>
-          <ListTodo className="size-[18px] shrink-0 text-app-muted" strokeWidth={1.75} aria-hidden />
+          <ListTodo className="size-5 shrink-0 text-app-muted" strokeWidth={1.75} aria-hidden />
           <span className="min-w-0">{t(isOne ? "tasks.planWaitingOne" : "tasks.planWaitingMany", { count: waiting.length })}</span>
           <ChevronDown className={cn("size-4 shrink-0 text-app-muted transition-transform", isOpen && "rotate-180")} strokeWidth={1.75} aria-hidden />
         </button>
