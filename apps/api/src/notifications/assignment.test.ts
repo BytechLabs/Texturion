@@ -237,6 +237,18 @@ describe("what the alert actually says", () => {
     expect(many?.url).toBe(`${ORIGIN}/inbox`);
   });
 
+  it("counts a selection of tasks, and opens the tasks", () => {
+    const tasks = (count: number) =>
+      assignmentAlert(ORIGIN, { kind: "task_bulk", count, ...BASE }, "Sam Ortiz", null);
+
+    expect(tasks(6)?.title("en")).toBe("Sam Ortiz assigned you 6 tasks");
+    expect(tasks(1)?.title("fr-CA")).toBe("Sam Ortiz vous a assigné 1 tâche");
+    expect(tasks(6)?.body("en")).toBe("Open your tasks to see them");
+    expect(tasks(6)?.url).toBe(`${ORIGIN}/tasks`);
+    expect(tasks(6)?.nativeKind).toBe("task_assigned");
+    expect(tasks(0)).toBeNull();
+  });
+
   it("sums up everything taken over from somebody who left", () => {
     const takeOver = (conversations: number, tasks: number) => assignmentAlert(
       ORIGIN, { kind: "take_over", leaverName: "Dana Reyes", conversations, tasks, ...BASE }, null, null);

@@ -1207,3 +1207,66 @@ describe("POST /v1/conversations — MMS (§7, §8, #12)", () => {
     expect(stubs.telnyx.calls).toHaveLength(0);
   });
 });
+
+describe("a first text sent later", () => {
+  const SEND_AT = "2026-07-03T16:00:00.000Z";
+
+  function scheduleStub(outcome = "scheduled") {
+    return stubRoute(rpcMatch(env, "api_schedule_message"), () => ({
+      outcome,
+      limit: 20,
+      scheduled_message: { id: MESSAGE_ID, send_at: SEND_AT, media: [] },
+    }));
+  }
+
+  it("opens the conversation with the text waiting in it and sends nothing", async () => {
+    const stubs = composeStubs({ identificationEnabled: true });
+    const schedule = scheduleStub();
+    stubFetch(schedule.route, ...stubs.all);
+
+    const response = await postCompose({ ...VALID_BODY, send_at: SEND_AT }, { idempotencyKey: "later-1" });
+
+    expect(response.status, await response.clone().text()).toBe(201);
+    await expect(response.json()).resolves.toMatchObject({
+      conversation: { id: CONVERSATION_ID },
+      scheduled_message: { id: MESSAGE_ID, send_at: SEND_AT },
+    });
+    const call = schedule.calls[0].body as { p_body: string };
+    expect(call).toMatchObject({
+      p_conversation_id: CONVERSATION_ID,
+      p_send_at: SEND_AT,
+      p_idempotency_key: "later-1",
+    });
+    expect(call.p_body).toContain("Acme Plumbing");
+    expect(stubs.telnyx.calls).toHaveLength(0);
+    expect(stubs.gateRpc.calls).toHaveLength(0);
+    expect(stubs.contactPatch.calls.map((patch) => patch.body)).toEqual([
+      expect.objectContaining({ consent_source: "attested" }),
+    ]);
+  });
+
+  it("asks about the hour it will arrive, not the hour it is written", async () => {
+    const night = { ...VALID_BODY, send_at: "2026-07-03T03:00:00.000Z" };
+    const stubs = composeStubs();
+    const schedule = scheduleStub();
+    stubFetch(schedule.route, ...stubs.all);
+
+    const asked = await postCompose(night);
+    expect(asked.status).toBe(409);
+    await expect(errorCode(asked)).resolves.toBe("quiet_hours_confirmation_required");
+    expect(stubs.conversationInsert.calls).toHaveLength(0);
+
+    vi.setSystemTime(NIGHTTIME);
+    expect((await postCompose({ ...VALID_BODY, send_at: SEND_AT })).status).toBe(201);
+    expect((await postCompose({ ...night, quiet_hours_confirmed: true })).status).toBe(201);
+  });
+
+  it("leaves no empty conversation behind when it cannot be scheduled", async () => {
+    const stubs = composeStubs();
+    stubFetch(scheduleStub("company_cap").route, ...stubs.all);
+
+    expect((await postCompose({ ...VALID_BODY, send_at: SEND_AT })).status).toBe(422);
+    expect(stubs.conversationDelete.calls).toHaveLength(1);
+    expect(stubs.events.calls).toHaveLength(0);
+  });
+});
