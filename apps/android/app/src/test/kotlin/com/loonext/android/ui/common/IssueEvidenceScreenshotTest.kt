@@ -799,6 +799,9 @@ class IssueEvidenceScreenshotTest {
     @Test fun `trash-open light`() =
         shoot("trash-open", dark = false, settle = true, afterShow = { pressRow("555-0188") }) { trash() }
 
+    @Test fun `trash-note light`() =
+        shoot("trash-note", dark = false, settle = true, afterShow = { pressRow("Grace Lin") }) { trash() }
+
     @Test fun `trash-photo light`() = trashedPhoto(dark = false)
     @Test fun `trash-photo dark`() = trashedPhoto(dark = true)
 
@@ -832,6 +835,9 @@ class IssueEvidenceScreenshotTest {
                 },
                 row("message", "m1", 3) {
                     it.copy(message = TrashMessageDetail(null, "+14165550188", "cv2", "outbound", "See you Tuesday at 9, bring the long ladder.", listOf(TrashLinkedTask("t1", 7, trashed = true, title = "Replace the tap"))))
+                },
+                row("message", "m2", 4) {
+                    it.copy(message = TrashMessageDetail("Grace Lin", null, "cv3", "note", "Gate code changed, ask at the desk."))
                 },
                 row("file", "f1", 5) {
                     it.copy(file = TrashFileDetail("Marta Reyes", "+14165550123", "IMG_4021.jpg", "image/png"))
@@ -1161,7 +1167,13 @@ class IssueEvidenceScreenshotTest {
 
     @Test fun `connection-deliveries light`() = connections("connection-deliveries", dark = false) {
         pressRow("Scheduling tool")
+        pressRow("For your developer")
         pressRow("Recent deliveries")
+    }
+
+    @Test fun `connection-developer light`() = connections("connection-developer", dark = false) {
+        pressRow("Scheduling tool")
+        pressRow("For your developer")
     }
 
     @Test fun `connection-form-new light`() = connections("connection-form-new", dark = false) { pressRow("Add a connection") }

@@ -227,17 +227,19 @@ class DeveloperPagesTest {
         )
         showConnections(connection("w1"))
         press("Scheduling tool")
+        press("For your developer")
         press("Recent deliveries")
         waitForText("A task is added")
-        compose.onNode(hasText("A task is added") and hasText("Waiting to retry") and hasText("Your app answered 500."))
+        compose.onNode(hasText("A task is added") and hasText("Retrying") and hasText("Your app refused it (error 500)."))
             .assertIsDisplayed()
         compose.onNode(hasText("A call ends") and hasText("Sending")).assertIsDisplayed()
-        compose.onNode(hasText("You text a customer") and hasText("Gave up") and hasText("Your app answered 404."))
+        compose.onNode(hasText("You text a customer") and hasText("Gave up") and hasText("Your app refused it (error 404)."))
             .assertIsDisplayed()
         compose.onNode(hasText("something.new") and hasContentDescription("2026", substring = true)).assertIsDisplayed()
-        assertEquals(0, count("Your app answered 200."))
+        assertEquals(0, count("error 200"))
         press("Back")
-        waitForText("Send a test")
+        // Folded open, as it was left.
+        waitForText("Create a new signing key")
     }
 
     @Test
@@ -259,6 +261,7 @@ class DeveloperPagesTest {
         server.answers["GET /v1/webhooks/w1/deliveries"] = MockResponse(code = 400, body = "{}")
         showConnections(connection("w1"))
         press("Scheduling tool")
+        press("For your developer")
         press("Recent deliveries")
         waitForText("Try again")
         server.answer("GET /v1/webhooks/w1/deliveries", """{"deliveries":[]}""")
@@ -295,8 +298,8 @@ class DeveloperPagesTest {
         showConnections(connection("w1"))
         press("Scheduling tool")
         press("Send a test")
-        waitForText("Your app answered 404. It's reachable, but it refused this.")
-        compose.onNode(hasText("Send a test") and hasText("Your app answered 404.", substring = true)).assertIsDisplayed()
+        waitForText("Your app is reachable, but it refused this (error 404).")
+        compose.onNode(hasText("Send a test") and hasText("error 404", substring = true)).assertIsDisplayed()
         assertEquals(emptyList<String>(), said.toList())
     }
 
@@ -320,6 +323,7 @@ class DeveloperPagesTest {
         server.answer("POST /v1/webhooks/w1/secret", """{"endpoint":${connection("w1")},"secret_once":"whsec_2"}""")
         showConnections(connection("w1"))
         press("Scheduling tool")
+        press("For your developer")
         press("Create a new signing key")
         waitForText("Create a new signing key?")
         assertEquals(emptyList<String>(), server.sent.toList())

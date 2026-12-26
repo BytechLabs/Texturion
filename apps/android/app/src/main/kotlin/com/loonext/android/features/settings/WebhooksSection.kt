@@ -147,6 +147,7 @@ private class Connections(
     var openId by mutableStateOf<String?>(null)
         private set
     var newSecret by mutableStateOf<String?>(null)
+    var showsDeveloper by mutableStateOf(false)
     var isBusy by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
@@ -174,7 +175,10 @@ private class Connections(
     }
 
     fun open(next: ConnectionPanel, id: String? = openId) {
-        if (panel == null) testAnswer = null
+        if (panel == null) {
+            testAnswer = null
+            showsDeveloper = false
+        }
         error = null
         openId = id
         panel = next
@@ -435,12 +439,12 @@ private fun ConnectionDetails(connections: Connections, endpoint: WebhookEndpoin
     }
     Spacer(Modifier.height(12.dp))
 
-    val action = @Composable { key: String, onOpen: () -> Unit ->
-        RowDivider()
-        ItemRow(t(key), enabled = !connections.isBusy, onOpen = onOpen)
+    val action = @Composable { key: String, modifier: Modifier, onOpen: () -> Unit ->
+        RowDivider(modifier)
+        ItemRow(t(key), modifier, enabled = !connections.isBusy, onOpen = onOpen)
     }
     if (refusedAddress == null) {
-        action("webhooks.editAction") { connections.open(ConnectionPanel.Edit) }
+        action("webhooks.editAction", Modifier) { connections.open(ConnectionPanel.Edit) }
         RowDivider()
         ItemRow(
             title = t(if (isTesting) "webhooks.testSending" else "webhooks.testAction"),
@@ -463,10 +467,17 @@ private fun ConnectionDetails(connections: Connections, endpoint: WebhookEndpoin
             onOpen = { connections.sendTest(endpoint) },
         )
     }
-    action("webhooks.deliveriesAction") { connections.open(ConnectionPanel.Deliveries) }
-    if (endpoint.active) action("webhooks.pauseAction") { connections.setActive(endpoint, false) }
-    action("webhooks.rotateAction") { connections.open(ConnectionPanel.NewSecret) }
-    action("webhooks.deleteAction") { connections.open(ConnectionPanel.Remove) }
+    if (endpoint.active) action("webhooks.pauseAction", Modifier) { connections.setActive(endpoint, false) }
+    RowDivider()
+    ItemRow(t("webhooks.forDeveloper"), isExpanded = connections.showsDeveloper) {
+        connections.showsDeveloper = !connections.showsDeveloper
+    }
+    if (connections.showsDeveloper) {
+        val inset = Modifier.padding(start = 16.dp)
+        action("webhooks.deliveriesAction", inset) { connections.open(ConnectionPanel.Deliveries) }
+        action("webhooks.rotateAction", inset) { connections.open(ConnectionPanel.NewSecret) }
+    }
+    action("webhooks.deleteAction", Modifier) { connections.open(ConnectionPanel.Remove) }
 }
 
 /** Its sign, and one line on how it is doing. A paused one needs only the sign. */
@@ -663,6 +674,6 @@ private fun DeliveryState(delivery: WebhookDelivery) = when {
         StatusPill(t("webhooks.deliveryFailed"), PillTone.Warn, icon = Icons.Outlined.WarningAmber)
     // One that was never tried has nothing to retry yet.
     delivery.status == "pending" && delivery.attempts > 0 ->
-        StatusPill(t("webhooks.deliveryPending"), PillTone.Neutral)
+        StateSign(Health.FAILING)
     else -> StatusPill(t("webhooks.deliveryDelivering"), PillTone.Neutral)
 }

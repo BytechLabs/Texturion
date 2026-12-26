@@ -71,12 +71,12 @@ final class ApiKeysAndConnectionsTests: XCTestCase {
         for json in [stopped, paused] {
             let off = try endpoint(json)
             XCTAssertEqual(off.neededAction, .turnOn)
-            XCTAssertEqual(off.otherActions, [.edit, .test, .deliveries, .newKey, .delete])
+            XCTAssertEqual(off.otherActions, [.edit, .test, .forDeveloper, .delete])
         }
         for json in [accounting, failing, unused] {
             let on = try endpoint(json)
             XCTAssertNil(on.neededAction)
-            XCTAssertEqual(on.otherActions, [.edit, .test, .deliveries, .pause, .newKey, .delete])
+            XCTAssertEqual(on.otherActions, [.edit, .test, .pause, .forDeveloper, .delete])
         }
     }
 
@@ -84,7 +84,7 @@ final class ApiKeysAndConnectionsTests: XCTestCase {
         let row = try endpoint(refused)
         XCTAssertEqual(row.refusedAddressKey, "webhooks.urlError.otherPort")
         XCTAssertEqual(row.neededAction, .changeAddress)
-        XCTAssertEqual(row.otherActions, [.deliveries, .newKey, .delete])
+        XCTAssertEqual(row.otherActions, [.forDeveloper, .delete])
         XCTAssertNil(try endpoint(stopped).refusedAddressKey)
     }
 
@@ -97,7 +97,7 @@ final class ApiKeysAndConnectionsTests: XCTestCase {
 
     func testEveryWordOfAConnectionIsInBothLanguages() throws {
         let actions: [ConnectionAction] = [
-            .turnOn, .changeAddress, .edit, .test, .deliveries, .pause, .newKey, .delete,
+            .turnOn, .changeAddress, .edit, .test, .pause, .forDeveloper, .deliveries, .newKey, .delete,
         ]
         let reason = try XCTUnwrap(endpoint(refused).refusedAddressKey)
         for key in actions.map(\.labelKey) + [reason] {

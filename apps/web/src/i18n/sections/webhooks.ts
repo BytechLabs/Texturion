@@ -85,7 +85,7 @@ export const webhooksEn = {
   testAction: "Send a test",
   testSending: "Sending…",
   testOk: "Your app answered. This connection works.",
-  testRefused: "Your app answered {status}. It's reachable, but it refused this.",
+  testRefused: "Your app is reachable, but it refused this (error {status}).",
   testUnreachable: "We couldn't reach that address at all.",
   testTimeout: "That address took too long to answer.",
 
@@ -105,14 +105,14 @@ export const webhooksEn = {
   keepIt: "Keep it",
 
   /* Deliveries */
+  forDeveloper: "For your developer",
   deliveriesAction: "Recent deliveries",
   deliveriesTitle: "Recent deliveries",
   deliveriesMore: "Show more",
   deliveriesEmpty: "Nothing has been sent to this address yet.",
-  deliveryPending: "Waiting to retry",
   deliveryFailed: "Gave up",
   deliveryDelivering: "Sending",
-  deliveryAnswered: "Your app answered {status}.",
+  deliveryAnswered: "Your app refused it (error {status}).",
 
   /* Event names */
   "event.messageReceived": "A customer texts you",
@@ -211,8 +211,7 @@ export const webhooksFr: Translated<typeof webhooksEn> = {
   testSending: "Envoi…",
   testOk: "Votre application a répondu. Cette connexion fonctionne.",
   testRefused:
-    "Votre application a répondu {status}. Elle est joignable, mais elle a " +
-    "refusé ceci.",
+    "Votre application est joignable, mais elle a refusé (erreur {status}).",
   testUnreachable: "Nous n'avons pas pu joindre cette adresse du tout.",
   testTimeout: "Cette adresse a mis trop de temps à répondre.",
 
@@ -229,14 +228,14 @@ export const webhooksFr: Translated<typeof webhooksEn> = {
   deleteConfirm: "La retirer",
   keepIt: "La garder",
 
+  forDeveloper: "Pour votre développeur",
   deliveriesAction: "Livraisons récentes",
   deliveriesTitle: "Livraisons récentes",
   deliveriesMore: "Afficher plus",
   deliveriesEmpty: "Rien n'a encore été envoyé à cette adresse.",
-  deliveryPending: "En attente de reprise",
   deliveryFailed: "Abandonné",
   deliveryDelivering: "Envoi en cours",
-  deliveryAnswered: "Votre application a répondu {status}.",
+  deliveryAnswered: "Votre application l'a refusé (erreur {status}).",
 
   "event.messageReceived": "Un client vous écrit",
   "event.messageSent": "Vous écrivez à un client",

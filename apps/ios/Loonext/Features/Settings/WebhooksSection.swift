@@ -31,7 +31,7 @@ enum ConnectionHealth {
 
 /// What can be done with a connection, beside its name.
 enum ConnectionAction: Hashable {
-    case turnOn, changeAddress, edit, test, deliveries, pause, newKey, delete
+    case turnOn, changeAddress, edit, test, pause, forDeveloper, deliveries, newKey, delete
 
     var labelKey: String {
         switch self {
@@ -39,8 +39,9 @@ enum ConnectionAction: Hashable {
         case .changeAddress: "webhooks.changeAddress"
         case .edit: "webhooks.editAction"
         case .test: "webhooks.testAction"
-        case .deliveries: "webhooks.deliveriesAction"
         case .pause: "webhooks.pauseAction"
+        case .forDeveloper: "webhooks.forDeveloper"
+        case .deliveries: "webhooks.deliveriesAction"
         case .newKey: "webhooks.rotateAction"
         case .delete: "webhooks.deleteAction"
         }
@@ -53,7 +54,7 @@ enum ConnectionAction: Hashable {
         case .deliveries: .deliveries
         case .newKey: .askNewKey
         case .delete: .askDelete
-        case .turnOn, .test, .pause: nil
+        case .turnOn, .test, .pause, .forDeveloper: nil
         }
     }
 }
@@ -85,7 +86,7 @@ extension WebhookEndpoint {
 
     var otherActions: [ConnectionAction] {
         let isRefused = refusedAddressKey != nil
-        return (isRefused ? [] : [.edit, .test]) + [.deliveries] + (active ? [.pause] : []) + [.newKey, .delete]
+        return (isRefused ? [] : [.edit, .test]) + (active ? [.pause] : []) + [.forDeveloper, .delete]
     }
 }
 
@@ -310,6 +311,7 @@ struct ConnectionSheet: View {
     @State private var panel = ConnectionPanel.details
     @State private var isWorking = false
     @State private var isTesting = false
+    @State private var showsDeveloper = false
     @State private var testAnswer: TestAnswer?
     @State private var error: String?
 
@@ -418,6 +420,18 @@ struct ConnectionSheet: View {
                     onOpen: { press(action) },
                     sign: { if testAnswer?.isOk == false { testFailedSign } }
                 )
+            }
+        } else if action == .forDeveloper {
+            ItemRow(
+                title: words(action.labelKey),
+                isExpanded: showsDeveloper,
+                onOpen: { showsDeveloper.toggle() }
+            )
+            if showsDeveloper {
+                ForEach([ConnectionAction.deliveries, .newKey], id: \.self) { inner in
+                    RowDivider().padding(.leading, 16)
+                    ItemRow(title: words(inner.labelKey), onOpen: { press(inner) }).padding(.leading, 16)
+                }
             }
         } else {
             ItemRow(title: words(action.labelKey), onOpen: { press(action) })
@@ -743,7 +757,7 @@ struct DeliveriesView: View {
             case "failed":
                 TroublePill(label: words("webhooks.deliveryFailed"))
             case "pending" where delivery.attempts > 0:
-                StatusPill(label: words("webhooks.deliveryPending"), tone: .neutral)
+                StateSign(health: .failing)
             default:
                 StatusPill(label: words("webhooks.deliveryDelivering"), tone: .neutral)
             }

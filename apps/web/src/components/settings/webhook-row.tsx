@@ -105,6 +105,8 @@ export function WebhookRow({
   const remove = useDeleteWebhookEndpoint();
   const rotate = useRotateWebhookSecret();
   const [panel, setPanel] = useState<Panel | null>(null);
+  // Here too, so coming back finds it as it was left.
+  const [showsDeveloper, setShowsDeveloper] = useState(false);
 
   const title = endpoint.description ?? endpoint.url;
   const health = healthOf(endpoint);
@@ -142,6 +144,8 @@ export function WebhookRow({
             onSetActive={(active) => update.mutate({ id: endpoint.id, active }, { onError })}
             onTest={() => test.mutate(endpoint.id, { onError })}
             onOpen={setPanel}
+            showsDeveloper={showsDeveloper}
+            onShowDeveloper={setShowsDeveloper}
           />
         </DialogContent>
       </Dialog>
@@ -204,6 +208,8 @@ function WebhookDetails({
   onSetActive,
   onTest,
   onOpen,
+  showsDeveloper,
+  onShowDeveloper,
 }: {
   endpoint: WebhookEndpoint;
   isChanging: boolean;
@@ -211,6 +217,8 @@ function WebhookDetails({
   onSetActive: (active: boolean) => void;
   onTest: () => void;
   onOpen: (panel: Panel) => void;
+  showsDeveloper: boolean;
+  onShowDeveloper: (shows: boolean) => void;
 }) {
   const t = useT();
   const health = healthOf(endpoint);
@@ -262,7 +270,6 @@ function WebhookDetails({
             </div>
           </>
         )}
-        <ItemRow title={t("webhooks.deliveriesAction")} onOpen={() => onOpen("deliveries")} />
         {endpoint.active && (
           <ItemRow
             title={t("webhooks.pauseAction")}
@@ -270,7 +277,17 @@ function WebhookDetails({
             onOpen={() => onSetActive(false)}
           />
         )}
-        <ItemRow title={t("webhooks.rotateAction")} onOpen={() => onOpen("rotate")} />
+        <ItemRow
+          title={t("webhooks.forDeveloper")}
+          isExpanded={showsDeveloper}
+          onOpen={() => onShowDeveloper(!showsDeveloper)}
+        />
+        {showsDeveloper && (
+          <div className="divide-y divide-border-subtle pl-4">
+            <ItemRow title={t("webhooks.deliveriesAction")} onOpen={() => onOpen("deliveries")} />
+            <ItemRow title={t("webhooks.rotateAction")} onOpen={() => onOpen("rotate")} />
+          </div>
+        )}
         <ItemRow title={t("webhooks.deleteAction")} onOpen={() => onOpen("delete")} />
       </div>
     </>
@@ -283,12 +300,8 @@ function DeliverySign({ status, attempts }: WebhookDelivery) {
   if (status === "succeeded") return null;
   if (status === "failed") return <WarnBadge>{t("webhooks.deliveryFailed")}</WarnBadge>;
   // One that was never tried has nothing to retry yet.
-  const isRetrying = status === "pending" && attempts > 0;
-  return (
-    <Badge variant="secondary">
-      {t(isRetrying ? "webhooks.deliveryPending" : "webhooks.deliveryDelivering")}
-    </Badge>
-  );
+  if (status === "pending" && attempts > 0) return <StateSign health="failing" />;
+  return <Badge variant="secondary">{t("webhooks.deliveryDelivering")}</Badge>;
 }
 
 function Deliveries({ endpointId }: { endpointId: string }) {

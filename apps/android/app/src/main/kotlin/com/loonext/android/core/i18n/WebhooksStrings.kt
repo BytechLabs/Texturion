@@ -88,7 +88,7 @@ object WebhooksStrings : AppStrings.Section {
         "webhooks.testSending" to "Sending…",
         "webhooks.testOk" to "Your app answered. This connection works.",
         "webhooks.testRefused" to
-            "Your app answered {status}. It's reachable, but it refused this.",
+            "Your app is reachable, but it refused this (error {status}).",
         "webhooks.testUnreachable" to "We couldn't reach that address at all.",
         "webhooks.testTimeout" to "That address took too long to answer.",
 
@@ -105,14 +105,14 @@ object WebhooksStrings : AppStrings.Section {
         "webhooks.deleteConfirm" to "Remove it",
         "webhooks.keepIt" to "Keep it",
 
+        "webhooks.forDeveloper" to "For your developer",
         "webhooks.deliveriesAction" to "Recent deliveries",
         "webhooks.deliveriesTitle" to "Recent deliveries",
         "webhooks.deliveriesMore" to "Show more",
         "webhooks.deliveriesEmpty" to "Nothing has been sent to this address yet.",
-        "webhooks.deliveryPending" to "Waiting to retry",
         "webhooks.deliveryFailed" to "Gave up",
         "webhooks.deliveryDelivering" to "Sending",
-        "webhooks.deliveryAnswered" to "Your app answered {status}.",
+        "webhooks.deliveryAnswered" to "Your app refused it (error {status}).",
 
         "webhooks.event.messageReceived" to "A customer texts you",
         "webhooks.event.messageSent" to "You text a customer",
@@ -215,8 +215,7 @@ object WebhooksStrings : AppStrings.Section {
         "webhooks.testSending" to "Envoi…",
         "webhooks.testOk" to "Votre application a répondu. Cette connexion fonctionne.",
         "webhooks.testRefused" to
-            "Votre application a répondu {status}. Elle est joignable, mais elle a " +
-            "refusé ceci.",
+            "Votre application est joignable, mais elle a refusé (erreur {status}).",
         "webhooks.testUnreachable" to
             "Nous n'avons pas pu joindre cette adresse du tout.",
         "webhooks.testTimeout" to "Cette adresse a mis trop de temps à répondre.",
@@ -234,14 +233,14 @@ object WebhooksStrings : AppStrings.Section {
         "webhooks.deleteConfirm" to "La retirer",
         "webhooks.keepIt" to "La garder",
 
+        "webhooks.forDeveloper" to "Pour votre développeur",
         "webhooks.deliveriesAction" to "Livraisons récentes",
         "webhooks.deliveriesTitle" to "Livraisons récentes",
         "webhooks.deliveriesMore" to "Afficher plus",
         "webhooks.deliveriesEmpty" to "Rien n'a encore été envoyé à cette adresse.",
-        "webhooks.deliveryPending" to "En attente de reprise",
         "webhooks.deliveryFailed" to "Abandonné",
         "webhooks.deliveryDelivering" to "Envoi en cours",
-        "webhooks.deliveryAnswered" to "Votre application a répondu {status}.",
+        "webhooks.deliveryAnswered" to "Votre application l'a refusé (erreur {status}).",
 
         "webhooks.event.messageReceived" to "Un client vous écrit",
         "webhooks.event.messageSent" to "Vous écrivez à un client",

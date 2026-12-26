@@ -148,8 +148,7 @@ describe("a connection that was opened", () => {
       "Turn back on",
       "Edit",
       "Send a test",
-      "Recent deliveries",
-      "Create a new signing key",
+      "For your developer",
       "Remove",
     ]);
     expect(screen.getByText(/Your app refused too many deliveries/)).toBeDefined();
@@ -167,9 +166,8 @@ describe("a connection that was opened", () => {
     await expect(choices()).resolves.toEqual([
       "Edit",
       "Send a test",
-      "Recent deliveries",
       "Pause",
-      "Create a new signing key",
+      "For your developer",
       "Remove",
     ]);
 
@@ -186,8 +184,7 @@ describe("a connection that was opened", () => {
     await press(/Scheduling tool/);
     await expect(choices()).resolves.toEqual([
       "Change the address",
-      "Recent deliveries",
-      "Create a new signing key",
+      "For your developer",
       "Remove",
     ]);
     expect(screen.getByText(/Take the number out/)).toBeDefined();
@@ -222,7 +219,7 @@ describe("a connection that was opened", () => {
     show(WORKING);
     await press(/Accounting tool/);
     await press("Send a test");
-    const row = await screen.findByRole("button", { name: /^Send a test.*answered 404/ });
+    const row = await screen.findByRole("button", { name: /^Send a test.*refused this \(error 404\)/ });
     expect(warningsIn(row)).toBe(1);
     expect(toast.error).not.toHaveBeenCalled();
   });
@@ -244,6 +241,7 @@ describe("a connection that was opened", () => {
     answers["POST /v1/webhooks/w2/secret"] = { endpoint: WORKING, secret_once: "whsec_2" };
     show(WORKING);
     await press(/Accounting tool/);
+    await press("For your developer");
     await press("Create a new signing key");
     expect(sent()).toEqual([]);
     await press("Create a new key");
@@ -265,25 +263,28 @@ describe("what was sent", () => {
     };
     show(STOPPED);
     await press(/Scheduling tool/);
+    await press("For your developer");
     await press("Recent deliveries");
 
     await screen.findByText("A task is added");
     const rows = screen.getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/^A task is addedWaiting to retry.*Your app answered 500\./),
-      expect.stringMatching(/^something\.new(?!.*answered)/),
+      expect.stringMatching(/^A task is addedRetrying.*Your app refused it \(error 500\)/),
+      expect.stringMatching(/^something\.new(?!.*error)/),
       expect.stringContaining("Gave up"),
       expect.stringContaining("Sending"),
     ]);
     expect(rows.map(warningsIn)).toEqual([0, 0, 1, 0]);
 
     await press("Back");
-    await expect(choices()).resolves.toContain("Send a test");
+    // Folded open, as it was left.
+    await expect(choices()).resolves.toContain("Recent deliveries");
   });
 
   it("offers another try when the deliveries can't load, instead of saying nothing was sent", async () => {
     show(STOPPED);
     await press(/Scheduling tool/);
+    await press("For your developer");
     await press("Recent deliveries");
     await screen.findByRole("button", { name: "Try again" });
     expect(screen.queryByText("Nothing has been sent to this address yet.")).toBeNull();
