@@ -180,9 +180,12 @@ it("shows a teammate's note that has gone out of sight, and takes you to it", as
 
 it("lists the money, the tasks and the notes, each thing once", async () => {
   const { panel } = await show({
-    payments: [owed()], tasks: [task({ due_on: "2099-01-05" }), task({ id: "t2", title: "Old job", done: true })], messages: [note("n1", -40)],
+    payments: [owed()],
+    tasks: [task({ due_on: "2099-01-05", message_id: "n2" }), task({ id: "t2", title: "Old job", done: true })],
+    messages: [note("n1", -40), note("n2", -41, { body: "Swap the heater when it comes in" })],
   });
-  await expect(panel.findByText("$450 owed")).resolves.toBeInstanceOf(Element);
+  // How late it is, here as in the line under the name.
+  await expect(panel.findByText("$450 owed for 6 days")).resolves.toBeInstanceOf(Element);
   // The one that presses carries its button here too, and nothing else does.
   expect(panel.getAllByRole("button", { name: "Mark paid" })).toHaveLength(1);
   fireEvent.click(await panel.findByRole("button", { name: "Open the task: Swap the water heater" }));
@@ -190,6 +193,8 @@ it("lists the money, the tasks and the notes, each thing once", async () => {
   expect(panel.queryByText("Old job")).toBeNull();
   fireEvent.click(panel.getByRole("button", { name: "Show 1 done" }));
   expect(panel.getByText("Old job")).toBeInstanceOf(Element);
+  // A note that became a task is that task.
+  expect(panel.queryByText(/Swap the heater when/)).toBeNull();
   fireEvent.click(panel.getByRole("button", { name: /Gate code is 7730/ }));
   expect(onJump).toHaveBeenCalledWith("n1");
 });

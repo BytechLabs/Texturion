@@ -96,7 +96,6 @@ enum ConversationActionId {
     static let reopen = "reopen"
     static let close = "close"
     static let pin = "pin"
-    static let newTask = "new-task"
     static let unsnooze = "unsnooze"
     static let snooze = "snooze"
     static let followUp = "follow-up"
@@ -121,8 +120,6 @@ struct OptOutState: Equatable, Sendable {
 struct ConversationSurface: Equatable, Sendable {
     let canOpen: Bool
     let hasCatchUp: Bool
-    /// Phones only: a task can start from the conversation sheet.
-    let hasNewTask: Bool
 }
 
 struct ConversationActionsInput: Sendable {
@@ -200,10 +197,6 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
     list.append(RecordAction(
         id: ConversationActionId.pin, labelKey: "thread.pinnedInInbox",
         group: .state, allowed: viewer.canWrite, checked: input.pinned
-    ))
-    list.append(RecordAction(
-        id: ConversationActionId.newTask, labelKey: "recordMenu.newTask",
-        group: .state, allowed: surface.hasNewTask
     ))
     list.append(
         input.deferred

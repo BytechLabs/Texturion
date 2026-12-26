@@ -3,7 +3,7 @@ import SwiftUI
 /// Notes shown before "Show more".
 private let notesShown = 3
 
-/// What somebody can press in the list behind the line under the name.
+/// What somebody can press in the list behind the customer's name.
 struct WorkPanelActions {
     let onRetryTasks: @MainActor () -> Void
     let onTaskDone: @MainActor (TaskItem) -> Void
@@ -14,11 +14,12 @@ struct WorkPanelActions {
     let onOpenNote: @MainActor (_ noteId: String) -> Void
     let onOpenGallery: @MainActor () -> Void
     let onOpenHistory: @MainActor () -> Void
+    let onOpenDetails: @MainActor () -> Void
 }
 
 /// Everything about a customer that isn't a text (D245): the money, the tasks and the
-/// notes, then the ways to the rest. The line under the name opens it. What that line
-/// leads with carries the same colour here.
+/// notes, then the ways to the rest. The name and the line under it both open it. What
+/// that line leads with carries the same colour here.
 ///
 /// Mirrors `apps/web/src/components/thread/work-panel.tsx`.
 struct WorkPanel<MoneyForm: View>: View {
@@ -59,6 +60,7 @@ struct WorkPanel<MoneyForm: View>: View {
             }
             if hasFiles { MoreRow(label: t("thread.photosAndFiles"), onOpen: actions.onOpenGallery) }
             MoreRow(label: t("thread.whatHappened"), onOpen: actions.onOpenHistory)
+            MoreRow(label: t("thread.customerDetails"), onOpen: actions.onOpenDetails)
         }
     }
 

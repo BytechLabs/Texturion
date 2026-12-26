@@ -918,7 +918,7 @@ fun ThreadComposer(
     }
 
     Column(modifier.fillMaxWidth()) {
-        if (banner != null) {
+        if (banner != null && !banner.isInHeader) {
             ComposerBannerCard(
                 banner,
                 fix = bannerFix,

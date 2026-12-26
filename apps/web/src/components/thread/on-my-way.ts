@@ -49,9 +49,8 @@ export function useOnMyWay(conversationId: string, contactLocale: string | null)
   const action: NextAction = {
     label: t(ON_MY_WAY_COPY.action),
     busy: send.isPending,
-    // Said where the choice is made, so the press that sends is no surprise.
+    // It says that pressing one sends a text, so that is no surprise.
     heading: t(ON_MY_WAY_COPY.prompt),
-    note: t(ON_MY_WAY_COPY.gated_note),
     actions: ON_MY_WAY_PRESETS.map((minutes) => ({
       id: String(minutes),
       label: onMyWayPresetLabel(minutes),

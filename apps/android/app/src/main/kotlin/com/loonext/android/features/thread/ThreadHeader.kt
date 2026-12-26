@@ -53,7 +53,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ConversationStatus
@@ -64,13 +63,9 @@ import com.loonext.android.core.snooze.SnoozeLead
 import com.loonext.android.core.snooze.isSnoozed
 import com.loonext.android.core.snooze.snoozeReturnLabel
 import com.loonext.android.core.time.TimestampFormat
-import com.loonext.android.features.tasks.NewTaskCustomer
-import com.loonext.android.features.tasks.NewTaskSheet
-import com.loonext.android.features.tasks.NewTaskStart
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.relativeTime
 import com.loonext.android.ui.common.rememberHaptics
 import kotlinx.serialization.json.put
@@ -88,8 +83,6 @@ private class HeaderSign(val icon: ImageVector, val label: String, val alert: Bo
  */
 @Composable
 internal fun ThreadHeader(
-    graph: AppGraph,
-    companyId: String,
     controller: ThreadController,
     contactName: String,
     members: List<Member>,
@@ -102,16 +95,18 @@ internal fun ThreadHeader(
     onBack: () -> Unit,
     /** Leaves the conversation, whatever is open over it. */
     onLeave: () -> Unit,
-    /** Absent for somebody who can't call this customer (#106). */
+    /** Absent for somebody who can't call this customer (#106), and for a customer who opted out. */
     onCall: (() -> Unit)?,
     calling: Boolean,
-    onOpenDetails: () -> Unit,
+    /** The name was pressed: their money, tasks, notes and who they are. */
+    onOpenCustomer: () -> Unit,
+    /** To their details, where the name is typed. */
+    onAddName: () -> Unit,
     onFind: () -> Unit,
 ) {
     val detail = controller.conversation ?: return
     val haptics = rememberHaptics()
     var menuOpen by remember { mutableStateOf(false) }
-    var newTaskOpen by remember { mutableStateOf(false) }
     var assigneeSheetOpen by remember { mutableStateOf(false) }
     var confirmOptOut by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
@@ -137,7 +132,7 @@ internal fun ThreadHeader(
             Row(
                 Modifier
                     .clip(MaterialTheme.shapes.small)
-                    .clickable(role = Role.Button, onClickLabel = t("thread.customerDetails"), onClick = onOpenDetails)
+                    .clickable(role = Role.Button, onClickLabel = t("thread.openCustomer"), onClick = onOpenCustomer)
                     // With nothing under it, the whole height of the bar is the name's.
                     .heightIn(min = 32.dp)
                     .padding(horizontal = 4.dp),
@@ -162,10 +157,10 @@ internal fun ThreadHeader(
                 controller = controller,
                 members = members,
                 meUserId = meUserId,
-                onAddName = onOpenDetails.takeIf { detail.contact.name == null },
+                onAddName = onAddName.takeIf { detail.contact.name == null },
             )
         }
-        onCall?.let { CallCircle(contactName, calling, enabled = controller.threadOptedOut != true, it) }
+        onCall?.let { CallCircle(contactName, calling, it) }
         IconButton(onClick = { menuOpen = true }) {
             Icon(
                 Icons.Filled.MoreHoriz,
@@ -176,35 +171,17 @@ internal fun ThreadHeader(
         }
     }
 
-    if (newTaskOpen) {
-        NewTaskSheet(
-            graph = graph,
-            companyId = companyId,
-            start = NewTaskStart(
-                customer = NewTaskCustomer(
-                    name = controller.contact?.name?.trim().takeUnless { it.isNullOrEmpty() }
-                        ?: controller.contact?.phone_e164?.let(::formatPhone),
-                    conversationId = detail.id,
-                ),
-            ),
-            onDismiss = { newTaskOpen = false },
-        )
-    }
-
     if (menuOpen) {
         ConversationSheet(
             controller = controller,
             detail = detail,
             members = members,
+            meUserId = meUserId,
             onCatchUp = onCatchUp?.let { ask ->
                 {
                     menuOpen = false
                     ask()
                 }
-            },
-            onNewTask = {
-                menuOpen = false
-                newTaskOpen = true
             },
             // Leaving a thread unread means leaving it: opening it again reads it.
             onMarkUnread = {
@@ -380,8 +357,8 @@ private fun UnderTheName(
 }
 
 @Composable
-private fun CallCircle(contactName: String, calling: Boolean, enabled: Boolean, onCall: () -> Unit) {
-    FilledTonalIconButton(onClick = onCall, enabled = enabled && !calling) {
+private fun CallCircle(contactName: String, calling: Boolean, onCall: () -> Unit) {
+    FilledTonalIconButton(onClick = onCall, enabled = !calling) {
         // Icon to in-flight loader, morphed instead of a hard swap.
         AnimatedContent(
             targetState = calling,

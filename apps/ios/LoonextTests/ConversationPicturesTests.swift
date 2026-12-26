@@ -101,7 +101,7 @@ final class ConversationPicturesTests: XCTestCase {
 
     private var openTasks: [String] {
         [
-            task("t1", "Order the 50 gallon Rheem", #","due_at":"\#(from(hours: 20))","due_time_set":true"#),
+            task("t1", "Order the 50 gallon Rheem", #","message_id":"n1","due_at":"\#(at(-1, 9, 0))","due_time_set":true"#),
             task("t2", "Confirm the tank is in stock", done: true),
         ]
     }
@@ -129,6 +129,7 @@ final class ConversationPicturesTests: XCTestCase {
         tasks: [String]? = nil,
         owesMoney: Bool = true,
         pinned: [String] = [],
+        status: String = "open",
         detail: String = ""
     ) -> [String: String] {
         func page(_ rows: [String]) -> String { #"{"data":[\#(rows.joined(separator: ","))],"next_cursor":null}"# }
@@ -147,7 +148,7 @@ final class ConversationPicturesTests: XCTestCase {
         return [
             route: """
             {"id":"c1","company_id":"co1","contact_id":"k1","contact_phone_e164":"+14155560111","phone_number_id":"num1",
-             "status":"open","is_spam":false,"assigned_user_id":"u1","last_message_at":"\(at(0, 8, 27))",
+             "status":"\(status)","is_spam":false,"assigned_user_id":"u1","last_message_at":"\(at(0, 8, 27))",
              "last_read_at":"\(from(hours: -1))","created_at":"\(at(3, 10, 27))","updated_at":"\(at(0, 8, 27))",
              "viewer_level":"text","allowed_actions":["mark_new","mark_waiting","close","mark_spam","trash"],
              "destination_clock":{"timezone":"America/Los_Angeles","source":"area_code"},
@@ -210,6 +211,13 @@ final class ConversationPicturesTests: XCTestCase {
         )
     }
 
+    func testOneThatIsClosedWithNothingOpen() async throws {
+        try await keepConversation(
+            "conversation closed",
+            customer(tasks: [], owesMoney: false, status: "closed", detail: #","closed_at":"\#(at(0, 8, 40))""#)
+        )
+    }
+
     func testATextThatDidNotGoAndAVoicemail() async throws {
         let failed = ours("m8", at(0, 9, 10), "Sam can look at it Thursday too.")
             .replacingOccurrences(of: "\"delivered\"", with: "\"failed\"")
@@ -247,7 +255,7 @@ final class ConversationPicturesTests: XCTestCase {
                     onRetryMoney: {},
                     actions: WorkPanelActions(
                         onRetryTasks: {}, onTaskDone: { _ in }, onNewTask: {}, onOpenTask: { _ in },
-                        onAddNote: {}, onOpenNote: { _ in }, onOpenGallery: {}, onOpenHistory: {}
+                        onAddNote: {}, onOpenNote: { _ in }, onOpenGallery: {}, onOpenHistory: {}, onOpenDetails: {}
                     )
                 ) { EmptyView() }
             }
@@ -277,7 +285,7 @@ final class ConversationPicturesTests: XCTestCase {
     func testTheMenu() async throws {
         try await keepBehind("conversation menu") { open in
             ConversationSheet(
-                controller: open.controller, detail: open.detail, onFind: {}, onAssign: {}, onNewTask: {},
+                controller: open.controller, detail: open.detail, meUserId: "u1", onFind: {}, onAssign: {},
                 onMarkUnread: {}, onCatchUp: {}, onOptOut: {}, onRevokeOptOut: {}, onBlock: {}, onDismiss: {},
                 onDeleteConversation: {}, canWrite: true
             )

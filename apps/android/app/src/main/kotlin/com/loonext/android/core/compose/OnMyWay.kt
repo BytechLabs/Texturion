@@ -86,17 +86,9 @@ object OnMyWay {
         const val ACTION = "domain.onMyWayAction"
 
         /**
-         * Shown while choosing, so the tap that sends is not a surprise.
-         * Somebody expecting a picker and getting a sent message has texted a
-         * customer by accident.
+         * Over the choices. It says that pressing one texts the customer,
+         * because somebody expecting a picker would have sent it by accident.
          */
         const val PROMPT = "domain.onMyWayPrompt"
-
-        /**
-         * Said once, where the choice is made. The gates can still refuse this
-         * — an opt-out is binding however fast the send is meant to be — and a
-         * refusal with no warning reads as the button being broken.
-         */
-        const val GATED_NOTE = "domain.onMyWayGatedNote"
     }
 }

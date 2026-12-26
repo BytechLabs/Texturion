@@ -122,12 +122,13 @@ class ConversationScreenTest {
         val detail: String = "",
         val contact: String = "",
         val blocked: Boolean = false,
+        val status: String = "open",
     )
 
     private fun full(detail: String = "", texts: List<String> = firstTexts) = Given(
         texts = texts, events = happened, payments = listOf(owed()), quotes = listOf(quote()),
         tasks = listOf(
-            task("t1", "Order the 50 gallon Rheem", ""","due_at":"${at(-1, "09:00")}","due_time_set":true"""),
+            task("t1", "Order the 50 gallon Rheem", ""","message_id":"n1","due_at":"${at(-1, "09:00")}","due_time_set":true"""),
             task("t2", "Confirm the tank is in stock").replace("\"done\":false", "\"done\":true"),
         ),
         detail = detail,
@@ -141,7 +142,7 @@ class ConversationScreenTest {
             "notes":"Prefers mornings. Two labs in the yard, friendly.","consent_source":"attested","consent_at":"${at(3, "10:27")}""""
         server.answer(
             route,
-            """{"id":"c1","company_id":"co_1","contact_id":"k1","contact_phone_e164":"+14155560111","phone_number_id":"num1","status":"open","is_spam":false,
+            """{"id":"c1","company_id":"co_1","contact_id":"k1","contact_phone_e164":"+14155560111","phone_number_id":"num1","status":"${given.status}","is_spam":false,
                 "assigned_user_id":"$ME","last_message_at":"${at(0, "08:27")}","last_read_at":"${from(-1.0)}","created_at":"${at(3, "10:27")}",
                 "updated_at":"${at(0, "08:27")}","viewer_level":"text","allowed_actions":["mark_new","mark_waiting","close","mark_spam","trash"],
                 "destination_clock":{"timezone":"America/Los_Angeles","source":"area_code"},"tags":[{"id":"g1","name":"Scheduled","color":"#15803D"}],
@@ -226,14 +227,25 @@ class ConversationScreenTest {
 
     // --- what somebody reads and presses -------------------------------------------
 
-    @Test fun `with nothing open there is no line, and what is behind it is with the customer`() {
+    @Test fun `with nothing open there is no line, and the name opens the same list`() {
         show(Given(firstTexts, happened))
         waitFor("Sounds good")
         assertFalse(shows("owed"))
         pressName()
-        waitFor("What happened")
         press("What happened")
         waitFor("added the tag")
+        press("Back")
+        press("Customer details")
+        waitFor("Prefers mornings")
+    }
+
+    @Test fun `somebody the crew wrote down as opted out can't be called or texted, and the menu takes it back`() {
+        show(Given(firstTexts, detail = ""","opted_out":true,"opt_out_source":"manual""""))
+        waitFor("Note, only your crew sees it")
+        assertEquals("said once", 1, compose.onAllNodes(hasText("Opted out", substring = true, ignoreCase = true)).fetchSemanticsNodes().size)
+        assertTrue(compose.onAllNodes(hasContentDescription("Call Maria Alvarez")).fetchSemanticsNodes().isEmpty())
+        press("More")
+        press("Mark opted in again")
     }
 
     @Test fun `it says quietly what comes next, and opens on a press`() {
@@ -288,6 +300,7 @@ class ConversationScreenTest {
         assertFalse(shows("Confirm the tank is in stock"))
         press("Show 1 done")
         waitFor("Confirm the tank is in stock")
+        assertFalse("a note that became a task is that task", shows("Rheem and an expansion tank"))
     }
 
     @Test fun `a note in the list goes back to its place among the texts`() {
@@ -330,6 +343,28 @@ class ConversationScreenTest {
         shoot("thread-work-light")
         press("What happened")
         shoot("thread-history-light")
+    }
+
+    @Test fun `picture of a customer who owes twice`() {
+        val given = full()
+        show(Given(given.texts, given.events, listOf(owed(), owed("p2", days = 1, cents = 18_500, about = "Drain clearing")), given.quotes, given.tasks))
+        waitFor("$635 owed")
+        shoot("thread-owes-twice")
+        press("$635 owed")
+        waitFor("Drain clearing")
+        shoot("thread-work-owes-twice")
+    }
+
+    @Test fun `picture of a closed conversation with nothing open`() {
+        show(Given(firstTexts, happened, detail = ""","closed_at":"${at(0, "08:40")}"""", status = "closed"))
+        waitFor("Closed")
+        shoot("thread-closed")
+    }
+
+    @Test fun `picture of one put off until later, waiting on them`() {
+        show(Given(firstTexts, happened, detail = ""","snoozed_until":"${from(50.0)}","snooze_kind":"snooze"""", status = "waiting"))
+        waitFor("Waiting")
+        shoot("thread-waiting")
     }
 
     @Test fun `picture of the conversation in the dark`() {
@@ -377,6 +412,7 @@ class ConversationScreenTest {
         show(full())
         waitFor("owed for")
         pressName()
+        press("Customer details")
         waitFor("Prefers mornings")
         shoot("thread-details")
     }
@@ -418,7 +454,7 @@ class ConversationScreenTest {
         val pinned = firstTexts[1].replace(""","sent_by_user_id"""", ""","pinned_at":"${at(0, "08:00")}","sent_by_user_id"""")
         server.answer("GET /v1/conversations/c1/pinned", """{"data":[$pinned]}""")
         show(Given(firstTexts, tasks = listOf(task("t1", "Swap the water heater", ""","scheduled_at":"${from(50.0)}"""")), detail = ""","opted_out":true,"opt_out_source":"manual""""))
-        waitFor("opted out")
+        waitFor("Opted out")
         waitFor("Swap the water heater")
         shoot("thread-opted-out")
     }

@@ -39,8 +39,8 @@ const ROW = "flex w-full items-center gap-3 px-4 text-left transition-colors hov
 /**
  * Everything about a customer that isn't a text (D245): the money, the tasks
  * and the notes, then the ways to the rest. On a computer it sits beside the
- * conversation; on a phone the line under the name opens it. What that line
- * leads with carries the same colour here.
+ * conversation; on a phone the name and the line under it both open it. What
+ * that line leads with carries the same colour here.
  */
 export function WorkPanel({
   conversationId,
@@ -64,8 +64,7 @@ export function WorkPanel({
   onJump: (noteId: string) => void;
   onOpenGallery: () => void;
   onOpenHistory: () => void;
-  /** Absent on a phone, where the name above opens them. */
-  onOpenDetails?: () => void;
+  onOpenDetails: () => void;
 }) {
   const t = useT();
   const { tasks } = work;
@@ -139,7 +138,7 @@ export function WorkPanel({
       <div className="pt-1">
         {hasFiles && <More label={t("thread.photosAndFiles")} onOpen={onOpenGallery} />}
         <More label={t("thread.whatHappened")} onOpen={onOpenHistory} />
-        {onOpenDetails && <More label={t("thread.customerDetails")} onOpen={onOpenDetails} />}
+        <More label={t("thread.customerDetails")} onOpen={onOpenDetails} />
       </div>
     </div>
   );
@@ -268,7 +267,7 @@ function NoteRow({ note, tone, onOpen }: { note: Message; tone?: LeadTone; onOpe
 }
 
 /** The way to a list of its own. */
-export function More({ label, onOpen }: { label: string; onOpen: () => void }) {
+function More({ label, onOpen }: { label: string; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} className={cn(ROW, "min-h-11 text-[14px] text-app-ink")}>
       <span className="min-w-0 flex-1">{label}</span>

@@ -1378,7 +1378,6 @@ private class InboxController(
                 surface = ConversationSurface(
                     canOpen = true,
                     hasCatchUp = false,
-                    hasNewTask = false,
                 ),
                 assignChoices = assignChoices(),
                 snoozeChoices = snoozePresets(zone = zone, locale = locale).map {

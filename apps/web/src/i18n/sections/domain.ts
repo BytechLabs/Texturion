@@ -62,8 +62,7 @@ export const domainEn = {
      the first is what a Quebec tech says, the second is a translation of
      the English idiom. */
   onMyWayAction: "On my way",
-  onMyWayPrompt: "How long?",
-  onMyWayGatedNote: "Sends straight away, and follows the same rules as any text.",
+  onMyWayPrompt: "Text them you'll arrive in",
   /* #228 — before/after on a job's photos. Both phones have had these. */
   workPhaseBefore: "Before",
   workPhaseAfter: "After",
@@ -405,8 +404,7 @@ export const domainFr: Translated<typeof domainEn> = {
   markupSave: "Terminé",
   markupUndo: "Annuler",
   onMyWayAction: "En route",
-  onMyWayPrompt: "Dans combien de temps ?",
-  onMyWayGatedNote: "S'envoie immédiatement, et suit les mêmes règles que n'importe quel texto.",
+  onMyWayPrompt: "Leur texter que vous arrivez dans",
   workPhaseBefore: "Avant",
   workPhaseAfter: "Après",
   workPhaseUnset: "Ni un avant ni un après",

@@ -384,14 +384,11 @@ final class MessagingComposerBannerTests: XCTestCase {
         XCTAssertTrue(body.lowercased().contains("ring"), "the note-only banner must mention calls: \(body)")
     }
 
-    func testOnlyAnOptOutTheTeamRecordedCanBeRemovedHere() {
-        XCTAssertEqual(
-            bannerFix(.optedOut(carrierBlocked: false), role: MemberRole.member, capMultiplier: nil),
-            .removeOptOut
-        )
-        // One line and the button that undoes it.
-        XCTAssertNil(bannerCopy(.optedOut(carrierBlocked: false)).body)
-        XCTAssertNil(bannerFix(.optedOut(carrierBlocked: true), role: MemberRole.owner, capMultiplier: nil))
+    func testAnOptOutTheTeamRecordedIsInTheHeader() {
+        XCTAssertTrue(ComposerBanner.optedOut(carrierBlocked: false).isInHeader)
+        // The customer ends this one, so the banner says how.
+        XCTAssertFalse(ComposerBanner.optedOut(carrierBlocked: true).isInHeader)
+        XCTAssertFalse(ComposerBanner.usageCap.isInHeader)
     }
 
     func testASubscriptionProblemIsFixedByWhoeverPays() {

@@ -838,8 +838,6 @@ private fun ThreadLoaded(
 
     Column(Modifier.fillMaxSize()) {
         ThreadHeader(
-            graph = graph,
-            companyId = companyId,
             controller = controller,
             contactName = contactName,
             members = controller.members,
@@ -857,8 +855,11 @@ private fun ThreadLoaded(
             onBack = { if (panel == null) onBack() else onPanels(panels.dropLast(1)) },
             onLeave = onBack,
             calling = placingCall,
-            onCall = callOrAskForMic.takeIf { detail.viewer_level == "text" },
-            onOpenDetails = { contactPanelOpen = true },
+            onCall = callOrAskForMic.takeIf { detail.viewer_level == "text" && controller.threadOptedOut != true },
+            onOpenCustomer = {
+                if (panel == ThreadPanel.WORK) onPanels(panels.dropLast(1)) else open(ThreadPanel.WORK)
+            },
+            onAddName = { contactPanelOpen = true },
             onFind = {
                 onPanels(emptyList())
                 findOpen = true
@@ -1269,12 +1270,10 @@ private fun ThreadLoaded(
                 val capMultiplier = controller.company?.overageCapMultiplier
                 val fix = banner?.let { bannerFix(it, role, capMultiplier) }
                 var openingPayment by remember { mutableStateOf(false) }
-                var confirmingOptIn by remember { mutableStateOf(false) }
                 var raisingCap by remember { mutableStateOf(false) }
                 var reporting by remember { mutableStateOf<String?>(null) }
                 val runFix: (BannerFix) -> Unit = { chosen ->
                     when (chosen) {
-                        BannerFix.RemoveOptOut -> confirmingOptIn = true
                         BannerFix.OpenBilling -> onOpenSettings(SettingsSection.Billing)
                         BannerFix.AddUsTexting -> onOpenSettings(SettingsSection.Numbers)
                         BannerFix.RaiseCap -> raisingCap = true
@@ -1306,9 +1305,6 @@ private fun ThreadLoaded(
                     if (banner != null && offersCallInstead(banner) && detail.viewer_level == "text") {
                         add(BannerAction("thread.callThemInstead") { placeCall() })
                     }
-                }
-                if (confirmingOptIn) {
-                    RemoveOptOutDialog(controller, onDismiss = { confirmingOptIn = false })
                 }
                 nextCap(capMultiplier)?.takeIf { raisingCap }?.let { next ->
                     RaiseCapDialog(
@@ -1467,6 +1463,7 @@ private fun ThreadLoaded(
                                 onOpenNote = ::jumpTo,
                                 onOpenGallery = onOpenGallery,
                                 onOpenHistory = { open(ThreadPanel.HISTORY) },
+                                onOpenDetails = { contactPanelOpen = true },
                             )
 
                             ThreadPanel.HISTORY -> ThreadHistory(
@@ -1624,22 +1621,6 @@ private fun ThreadLoaded(
             },
             onDismiss = { contactPanelOpen = false },
             canAddLeadSource = canAddLeadSource(role),
-            more = if (work.lead == null) {
-                {
-                    if (hasFiles) {
-                        MoreRow(t("thread.photosAndFiles")) {
-                            contactPanelOpen = false
-                            onOpenGallery()
-                        }
-                    }
-                    MoreRow(t("thread.whatHappened")) {
-                        contactPanelOpen = false
-                        open(ThreadPanel.HISTORY)
-                    }
-                }
-            } else {
-                null
-            },
         )
     }
 

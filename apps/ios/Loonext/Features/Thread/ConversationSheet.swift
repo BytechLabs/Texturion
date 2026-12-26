@@ -8,9 +8,9 @@ import SwiftUI
 struct ConversationSheet: View {
     @Bindable var controller: ThreadController
     let detail: ConversationDetail
+    let meUserId: String
     let onFind: @MainActor () -> Void
     let onAssign: @MainActor () -> Void
-    let onNewTask: @MainActor () -> Void
     /// #712: leave the thread unread, then leave it.
     let onMarkUnread: @MainActor () -> Void
     /// #716: nil when the thread does not offer a catch-up, which hides the row.
@@ -47,6 +47,9 @@ struct ConversationSheet: View {
             .display_name
         guard let name, !name.isBlank else {
             return AppStrings.translate(appLocale, "thread.assignToEllipsis")
+        }
+        if detail.assigned_user_id == meUserId {
+            return AppStrings.translate(appLocale, "thread.assignedToYou")
         }
         return AppStrings.translate(
             appLocale, "thread.assignedTo", ["name": name]
@@ -125,8 +128,7 @@ struct ConversationSheet: View {
                 hasMembers: !controller.members.isEmpty,
                 surface: ConversationSurface(
                     canOpen: false,
-                    hasCatchUp: onCatchUp != nil,
-                    hasNewTask: true
+                    hasCatchUp: onCatchUp != nil
                 ),
                 allowedActions: detail.allowed_actions
             )
@@ -180,8 +182,6 @@ struct ConversationSheet: View {
             }
         case ConversationActionId.catchUp:
             sheetRow(label, icon: symbol) { onCatchUp?() }
-        case ConversationActionId.newTask:
-            sheetRow(label, icon: symbol, action: onNewTask)
         // #694: mute and follow are this member's own. Mute opens the durations in place
         // rather than a second sheet. #710: Mute reads like Snooze, so its row says what
         // it keeps and what it drops.

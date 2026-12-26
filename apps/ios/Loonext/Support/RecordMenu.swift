@@ -114,7 +114,7 @@ func recordActionSymbol(_ id: String) -> String {
     case "close": return "checkmark"
     case "reopen": return "arrow.uturn.backward"
     case "pin": return "pin"
-    case "new-task", "make-task": return "checklist"
+    case "make-task": return "checklist"
     case "open-task": return "arrow.up.right.square"
     case "find": return "magnifyingglass"
     case "snooze": return "moon.zzz"

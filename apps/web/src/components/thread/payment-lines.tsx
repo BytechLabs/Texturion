@@ -12,6 +12,9 @@ import type { Translate } from "@/i18n/provider";
 import { usePaymentRequests } from "@/lib/api/payments";
 import type { PaymentRequest } from "@/lib/api/payments";
 import { useActiveCompany } from "@/lib/company/provider";
+import { useNow } from "@/lib/use-now";
+
+const DAY_MS = 86_400_000;
 
 /** "Paid in cash" and the other ways somebody hands over money. */
 export function paidWays(t: Translate, onPick: (way: PaidByHand) => void): LineAction[] {
@@ -33,7 +36,7 @@ export function isWorthShowing(
 ): boolean {
   if (row.state === "requested" || row.allowed_actions?.includes("mark_paid")) return true;
   const age = now - new Date(row.paid_at ?? row.created_at).getTime();
-  return age < 7 * 24 * 60 * 60 * 1000;
+  return age < 7 * DAY_MS;
 }
 
 const ICONS: Record<PaymentRequestState, LucideIcon> = {
@@ -45,6 +48,21 @@ const ICONS: Record<PaymentRequestState, LucideIcon> = {
   disputed: TriangleAlert,
 };
 
+/** Owed for long enough that they can be reminded, or already were. */
+export function isLate(row: PaymentRequest): boolean {
+  if (!row.allowed_actions?.includes("mark_paid")) return false;
+  return row.allowed_actions.includes("remind") || Boolean(row.reminded_at);
+}
+
+/** "$450 owed", with for how long once it is late. */
+export function owedTitle(row: PaymentRequest, now: number, t: Translate): string {
+  // An amount stays in one piece where the line has to wrap.
+  const amount = formatMoney(row.amount_cents, row.currency, row.currency, t.locale).replaceAll(" ", "\u00A0");
+  if (!isLate(row)) return t("payments.owes", { amount });
+  const days = Math.max(1, Math.floor((now - Date.parse(row.created_at)) / DAY_MS));
+  return t(days === 1 ? "thread.leadOwedDay" : "thread.leadOwedDays", { amount, days: String(days) });
+}
+
 /** What this customer owes, and what they have just paid. */
 export function usePaymentLines(conversationId: string): MoneyLine[] {
   const t = useT();
@@ -53,6 +71,7 @@ export function usePaymentLines(conversationId: string): MoneyLine[] {
   const canAct = roleHasCapability(role, "conversations.send");
   const requests = usePaymentRequests(conversationId);
   const actions = usePaymentActions();
+  const now = useNow();
 
   return (requests.data?.payment_requests ?? []).filter((row) => isWorthShowing(row)).map((row): MoneyLine => {
     const can = (action: string) => row.allowed_actions?.includes(action) ?? false;
@@ -70,7 +89,7 @@ export function usePaymentLines(conversationId: string): MoneyLine[] {
       icon: wasReminded(row, can("remind")) ? Bell : ICONS[row.state],
       tone: toneOf(row.state),
       title: owed || row.state === "requested"
-        ? t("payments.owes", { amount })
+        ? owedTitle(row, now, t)
         : t("payments.lineIs", { state: t(paymentRequestLabel(row.state)), amount }),
       detail: `${stateNote(row, can("remind"), t)}${row.description}`,
       main: owed

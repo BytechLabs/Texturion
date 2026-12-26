@@ -92,7 +92,10 @@ extension ThreadWork {
         }
         let today = groups.first { $0.group == .today }?.rows ?? []
 
-        var news = controller.notes.first { $0.sent_by_user_id != viewer.userId }
+        // A note that became a task is that task here, so it isn't said twice.
+        let taskNotes = Set(all.compactMap(\.message_id))
+        let kept = controller.notes.filter { !taskNotes.contains($0.id) }
+        var news = kept.first { $0.sent_by_user_id != viewer.userId }
         if news?.id == state.seenNote { news = nil }
 
         let facts = LeadFacts(
@@ -132,7 +135,7 @@ extension ThreadWork {
         let finished = all.filter(\.done).map { words.task($0, when: taskWhen($0, now: now), isLate: false) }
         tasks = open + finished
         if case .failed? = controller.conversationTasks { tasksFailed = true } else { tasksFailed = false }
-        notes = controller.notes.enumerated()
+        notes = kept.enumerated()
             .sorted { (noteRank($0.element), $0.offset) < (noteRank($1.element), $1.offset) }
             .map(\.element)
     }
@@ -142,8 +145,7 @@ extension ThreadWork {
             id: row.id,
             state: row.resolvedState.rawValue,
             paid_at: row.paid_at,
-            // Owed for long enough that they can be reminded, or already were.
-            late: row.can("mark_paid") && (row.can("remind") || row.reminded_at != nil)
+            late: isLate(row)
         )
     }
 
@@ -262,14 +264,10 @@ private struct LeadWords {
                     : row.description
             )
         }
-        let since = parseWireTimestamp(row.created_at).map { Int(state.now.timeIntervalSince($0) / 86_400) } ?? 0
-        let days = max(since, 1)
         return LeadLine(
             id: row.id,
             tone: .late,
-            title: days == 1
-                ? t("thread.leadOwedDay", said)
-                : t("thread.leadOwedDays", said.merging(["days": String(days)]) { first, _ in first }),
+            title: owedTitle(row, now: state.now, locale: locale),
             detail: row.description,
             step: step(of: row.id)
         )
@@ -363,9 +361,8 @@ private struct LeadWords {
                     )
                 }
             },
-            // Said where the choice is made, so the press that sends is no surprise.
-            heading: t(OnMyWay.Copy.prompt),
-            note: t(OnMyWay.Copy.gatedNote)
+            // It says that pressing one sends a text, so that is no surprise.
+            heading: t(OnMyWay.Copy.prompt)
         )
     }
 }

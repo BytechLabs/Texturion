@@ -120,7 +120,7 @@ describe("the conversation's header", () => {
   it("opens what is behind the name, and closes it with the same arrow that leaves", () => {
     const onOpenPanel = vi.fn();
     dom.render(header({}, { onOpenPanel }));
-    dom.fireEvent.click(dom.screen.getByRole("button", { name: /^View contact details for Dana Rivera/ }));
+    dom.fireEvent.click(dom.screen.getByRole("button", { name: /^Open Dana Rivera/ }));
     expect(onOpenPanel).toHaveBeenCalledOnce();
     expect(dom.screen.getByRole("link", { name: "Back to inbox" })).toBeInstanceOf(Element);
     dom.cleanup();

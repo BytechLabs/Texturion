@@ -9,6 +9,7 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.runtime.Composable
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.PaymentState
@@ -16,6 +17,8 @@ import com.loonext.android.features.payments.Payments
 import com.loonext.android.features.payments.paidByKey
 import com.loonext.android.features.payments.paidWays
 import com.loonext.android.features.settings.formatMoney
+import java.time.Duration
+import java.time.Instant
 
 /**
  * The rows worth putting above a composer, newest first.
@@ -39,6 +42,20 @@ fun toneFor(state: PaymentState): LineTone = when (state) {
 }
 
 /** What this customer owes, or has just paid. Mirrors apps/web's `payment-lines.tsx`. */
+/** Owed for long enough that they can be reminded, or already were. */
+internal fun isLate(row: PaymentRequest): Boolean =
+    row.can("mark_paid") && (row.can("remind") || row.reminded_at != null)
+
+/** "$450 owed", with for how long once it is late. */
+@Composable
+internal fun owedTitle(row: PaymentRequest, now: Instant): String {
+    val said = "amount" to formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current)
+    if (!isLate(row)) return t("payments.owes", said)
+    val since = parseServerTime(row.created_at)?.let { Duration.between(it, now).toDays() } ?: 0
+    val days = since.coerceAtLeast(1)
+    return if (days == 1L) t("thread.leadOwedDay", said) else t("thread.leadOwedDays", said, "days" to "$days")
+}
+
 @Composable
 internal fun paymentLine(
     row: PaymentRequest,
@@ -88,7 +105,7 @@ internal fun paymentLine(
         },
         tone = toneFor(state),
         title = if (owed || state == PaymentState.REQUESTED) {
-            t("payments.owes", "amount" to amount)
+            owedTitle(row, Instant.now())
         } else {
             t("payments.lineIs", "state" to t(Payments.label(state)), "amount" to amount)
         },

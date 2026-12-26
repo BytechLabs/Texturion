@@ -197,13 +197,10 @@ export function ThreadHeader({
 
       {/* Call — D38: the outbound bridge (business number presented; your cell
           rings first). Visible at every width (#133). #106: a note-level viewer
-          gets no dead control (the API would 403). */}
-      {conversation.viewer_level === "text" && (
-        <CallButton
-          conversationId={conversation.id}
-          contactName={name}
-          disabled={conversation.opted_out ?? contact?.opted_out}
-        />
+          gets no dead control (the API would 403), and neither does anybody
+          for a customer who opted out, who can't be called. */}
+      {conversation.viewer_level === "text" && !(conversation.opted_out ?? contact?.opted_out) && (
+        <CallButton conversationId={conversation.id} contactName={name} />
       )}
       {/* #712: the same list the inbox row's right-click menu opens. Find is a
           view control, so it rides in front of it. */}

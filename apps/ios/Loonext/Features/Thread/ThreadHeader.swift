@@ -22,8 +22,12 @@ struct ThreadHeader: View {
     let meUserId: String
     let isCalling: Bool
     let onBack: @MainActor () -> Void
-    let onOpenDetails: @MainActor () -> Void
-    /// Absent for somebody who can't call this customer (#106).
+    /// The name was pressed: their money, tasks, notes and who they are.
+    let onOpenCustomer: @MainActor () -> Void
+    /// To their details, where the name is typed.
+    let onAddName: @MainActor () -> Void
+    /// Absent for somebody who can't call this customer (#106), and for a customer who
+    /// opted out.
     let onCall: (@MainActor () -> Void)?
     let onOpenMenu: @MainActor () -> Void
 
@@ -67,7 +71,7 @@ struct ThreadHeader: View {
     }
 
     private var name: some View {
-        Button(action: onOpenDetails) {
+        Button(action: onOpenCustomer) {
             HStack(spacing: 4) {
                 Text(contactName)
                     .font(.golos(17, weight: .bold))
@@ -85,7 +89,7 @@ struct ThreadHeader: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(.isHeader)
-        .accessibilityHint(t("thread.customerDetails"))
+        .accessibilityHint(t("thread.openCustomer"))
     }
 
     // MARK: - Under the name
@@ -144,7 +148,7 @@ struct ThreadHeader: View {
         if !isPlain {
             WrappingRows(spacing: 10, lineSpacing: 2) {
                 if needsName {
-                    Button(t("thread.addName"), action: onOpenDetails)
+                    Button(t("thread.addName"), action: onAddName)
                         .buttonStyle(.secondary)
                         .controlSize(.small)
                 }
@@ -184,8 +188,7 @@ struct ThreadHeader: View {
             .background(BrandColor.insetDeep, in: Circle())
         }
         .buttonStyle(.plain)
-        .disabled(isCalling || controller.threadOptedOut == true)
-        .opacity(controller.threadOptedOut == true ? 0.4 : 1)
+        .disabled(isCalling)
         .accessibilityLabel(t("thread.callContact", ["name": contactName]))
     }
 }

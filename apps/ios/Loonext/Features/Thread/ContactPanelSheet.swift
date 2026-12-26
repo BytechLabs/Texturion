@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// The customer, opened by pressing their name: a header (inline name, number),
-/// the auto-saving address and notes (G6 800ms), tags, the consent line and
-/// prior conversations, with the rarely-changed settings folded into
-/// Preferences (#717). Android's twin is ContactPanelSheet.kt. The open tasks
-/// and the history are behind the line under the name.
+/// The customer's details, opened from the list behind their name: a header
+/// (inline name, number), the auto-saving address and notes (G6 800ms), tags,
+/// the consent line and prior conversations, with the rarely-changed settings
+/// folded into Preferences (#717). Android's twin is ContactPanelSheet.kt.
 @MainActor
 struct ContactPanelSheet: View {
     let controller: ThreadController
@@ -16,10 +15,6 @@ struct ContactPanelSheet: View {
     /// conversation. The caller dismisses this sheet first.
     let onOpenContact: @MainActor (String) -> Void
     let onManageTags: @MainActor () -> Void
-    /// With nothing open there is no line to press, and what is behind it is
-    /// here. Nil hides the row.
-    var onOpenGallery: (@MainActor () -> Void)?
-    var onOpenHistory: (@MainActor () -> Void)?
     /// #726: whether this member may add a lead source while picking one.
     var canAddLeadSource = false
 
@@ -152,20 +147,6 @@ struct ContactPanelSheet: View {
                     onLeadSourceAdded: addLeadSource
                 )
                 VStack(spacing: 0) {
-                    if let onOpenGallery {
-                        MoreRow(
-                            label: AppStrings.translate(appLocale, "thread.photosAndFiles"),
-                            inset: 0,
-                            onOpen: onOpenGallery
-                        )
-                    }
-                    if let onOpenHistory {
-                        MoreRow(
-                            label: AppStrings.translate(appLocale, "thread.whatHappened"),
-                            inset: 0,
-                            onOpen: onOpenHistory
-                        )
-                    }
                     MoreRow(
                         label: AppStrings.translate(appLocale, "thread.openContact"),
                         inset: 0

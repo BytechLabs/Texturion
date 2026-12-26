@@ -3,7 +3,6 @@
 import { ChevronDown, ChevronRight, Plus, Tag, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { roleHasCapability, suggestExistingTag } from "@loonext/shared";
@@ -96,13 +95,10 @@ export function ContactPanel({
   conversation,
   contact,
   contactPending,
-  more,
 }: {
   conversation: ConversationDetail;
   contact: ContactDetail | undefined;
   contactPending: boolean;
-  /** Rows that go before the way to their page. */
-  more?: ReactNode;
 }) {
   const t = useT();
   const memberNames = useMemberNames();
@@ -222,7 +218,6 @@ export function ContactPanel({
         />
       </div>
 
-      {more}
       <Link
         href={`/contacts/${contact.id}`}
         className="flex min-h-11 items-center justify-between gap-3 px-4 text-[14px] transition-colors hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"

@@ -11622,11 +11622,14 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **The conversation holds what people said**: their texts on the left, ours on the right, calls and voicemails, and the crew's notes in yellow across the whole width where they were written. A time shows once for a stretch of talk. Only our newest text says whether it arrived. A text that did not go has a dashed outline and "Send again".
 - **One line under the name says what the customer needs first**, with its one button: book the work they said yes to, "On my way" on the day of a visit, mark paid what they owe, answer a quote that was opened. Its colour is its kind. When nothing presses it quietly says what comes next, and when nothing is open it isn't there.
 - **Pressing that line opens everything that isn't a text**: money, tasks and notes, each with a plus, then photos and files, and what happened. On a computer it sits beside the texts. On a phone it covers them, and the arrow goes back.
-- **Pressing the name opens the customer.** What the panel used to repeat, their tasks and the activity list, is gone from it, and so are "Customer since" and the filter that hid notes or events (D21).
+- **On a phone the name opens the same list as the line**, so there is one door, with the customer's details as its last row. On a computer the list is already beside the texts, and the name opens the details. What the customer's panel used to repeat, their tasks and the activity list, is gone from it, and so are "Customer since" and the filter that hid notes or events (D21).
+- **A note that became a task is listed once**, as the task.
 - The header shows only what is out of the ordinary: urgent, blocked, opted out, spam, closed, waiting, muted, back later. The call button sits next to the menu.
+- **An opt-out is said once, in the header.** There is no call button then, and one the crew wrote down is taken back from the menu.
 - **A text's own menu is where it is marked done or made a task** (D173): tap it on Android, hold it on iPhone, point at it on a computer. No text carries a control. One that has a task says so in a few grey words until the task is done.
 - **What happened keeps one line for each thing**, with its latest state. Something done and taken back leaves no line.
 - A note is written in the same box, which turns yellow so it is never sent to the customer by mistake.
+- **A new task is started from the plus beside Tasks**, not from a second place in the menu.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
 
 ## D246 - the Planner says who is off, who is free and what waits before anything is pressed (amends D180, D227, D241)

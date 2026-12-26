@@ -95,7 +95,6 @@ internal fun ContactPanelSheet(
     /** #726: whether this member may add a lead source while picking one. */
     canAddLeadSource: Boolean = false,
     /** With nothing open there is no line to press, and what is behind it is here. */
-    more: (@Composable () -> Unit)? = null,
 ) {
     val detail = controller.conversation ?: return
     val contact = controller.contact
@@ -234,7 +233,6 @@ internal fun ContactPanelSheet(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            more?.invoke()
             onOpenContact?.let { open -> MoreRow(t("thread.openContact")) { open(detail.contact_id) } }
             Spacer(Modifier.height(24.dp))
         }

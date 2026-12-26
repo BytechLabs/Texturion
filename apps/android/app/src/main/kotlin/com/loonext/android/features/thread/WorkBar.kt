@@ -20,8 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,8 +44,8 @@ import com.loonext.android.ui.common.IconSize
  * The line under a customer's name (D245). It says the one thing that needs
  * somebody now, with the one button for it, in a colour that says which kind it
  * is, and slides in when that changes. With nothing pressing it says quietly
- * what comes next, and with nothing open it isn't there. Pressing it anywhere
- * else opens everything behind it.
+ * what comes next, and with nothing open it isn't there. Its words open the
+ * customer's page, as the name over it does.
  *
  * Mirrors apps/web/src/components/thread/work-bar.tsx.
  */
@@ -68,7 +68,7 @@ internal fun WorkBar(lead: LeadLine?, onOpen: () -> Unit, modifier: Modifier = M
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
                 .clickable(role = Role.Button, onClickLabel = opens, onClick = onOpen)
-                .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -80,24 +80,28 @@ internal fun WorkBar(lead: LeadLine?, onOpen: () -> Unit, modifier: Modifier = M
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f).widthIn(min = 150.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-                    Text(
-                        line.title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (line.quiet) FontWeight.Normal else FontWeight.SemiBold,
-                        color = colors.ink,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            line.title,
+                            Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (line.quiet) FontWeight.Normal else FontWeight.SemiBold,
+                            color = colors.ink,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        // Beside the words, as it is beside the name, so it isn't taken for more of the button.
+                        Icon(
+                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = colors.ink,
+                            modifier = Modifier.size(IconSize.Default),
+                        )
+                    }
                     if (line.detail.isNotEmpty()) LineUnder(line.detail, line.visit, colors.ink.copy(alpha = UNDER_ALPHA))
                 }
                 line.step?.let { NextStepButton(it, line.tone) }
             }
-            Icon(
-                Icons.Outlined.KeyboardArrowDown,
-                contentDescription = null,
-                tint = colors.ink,
-                modifier = Modifier.size(IconSize.Default),
-            )
         }
     }
 }

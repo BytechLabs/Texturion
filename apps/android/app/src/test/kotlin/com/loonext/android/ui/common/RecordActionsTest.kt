@@ -34,7 +34,7 @@ class RecordActionsTest {
         blocked: Boolean? = false,
         optOut: OptOutState? = OptOutState(optedOut = false, carrierEnforced = false),
         surface: ConversationSurface = ConversationSurface(
-            canOpen = false, hasCatchUp = true, hasNewTask = true,
+            canOpen = false, hasCatchUp = true,
         ),
     ) = conversationActions(
         ConversationActionsInput(
@@ -48,7 +48,7 @@ class RecordActionsTest {
     fun `an owner's conversation list is the web order, destructive last`() {
         assertEquals(
             listOf(
-                "mark-unread", "catch-up", "assign", "close", "pin", "new-task", "snooze", "follow-up",
+                "mark-unread", "catch-up", "assign", "close", "pin", "snooze", "follow-up",
                 "mute", "follow",
                 "spam", "block", "delete", "opt-out",
             ),
@@ -63,7 +63,7 @@ class RecordActionsTest {
             blocked = null,
             optOut = null,
             surface = ConversationSurface(
-                canOpen = true, hasCatchUp = false, hasNewTask = false,
+                canOpen = true, hasCatchUp = false,
             ),
         ).visibleIds()
         assertEquals(

@@ -41,7 +41,6 @@ export interface NextAction {
   busy?: boolean;
   /** Over the ways to do it, when choosing one of them does it at once. */
   heading?: string;
-  note?: string;
   actions: LineAction[];
 }
 
@@ -244,7 +243,7 @@ function Line({ line, first, tone }: { line: MoneyLine; first: boolean; tone?: L
   );
 }
 
-export function NextStep({ label, busy = false, heading, note, actions, tone }: NextAction & { tone?: LeadTone }) {
+export function NextStep({ label, busy = false, heading, actions, tone }: NextAction & { tone?: LeadTone }) {
   // Filled where it answers what the conversation leads with, and plain anywhere else.
   const look = {
     variant: tone && tone !== "plain" ? "default" as const : "outline" as const,
@@ -266,7 +265,6 @@ export function NextStep({ label, busy = false, heading, note, actions, tone }: 
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-w-64">
         {heading && <DropdownMenuLabel>{heading}</DropdownMenuLabel>}
-        {note && <p className="px-2 pb-1.5 text-[13px] text-muted-foreground">{note}</p>}
         {actions.map((action) => (
           <DropdownMenuItem key={action.id} onSelect={() => action.onSelect()}>
             {action.short ?? action.label}

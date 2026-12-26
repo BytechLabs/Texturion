@@ -58,8 +58,8 @@ private const val NOTES_SHOWN = 3
 
 /**
  * Everything about a customer that isn't a text (D245): the money, the tasks
- * and the notes, then the ways to the rest. The line under the name opens it.
- * What that line leads with carries the same colour here.
+ * and the notes, then the ways to the rest. The name and the line under it both
+ * open it. What that line leads with carries the same colour here.
  *
  * Mirrors apps/web/src/components/thread/work-panel.tsx.
  */
@@ -79,6 +79,7 @@ internal fun WorkPanel(
     onOpenNote: (noteId: String) -> Unit,
     onOpenGallery: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenDetails: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // What can wait is an ordinary row here.
@@ -144,6 +145,7 @@ internal fun WorkPanel(
 
         if (hasFiles) MoreRow(t("thread.photosAndFiles"), onOpenGallery)
         MoreRow(t("thread.whatHappened"), onOpenHistory)
+        MoreRow(t("thread.customerDetails"), onOpenDetails)
     }
 }
 

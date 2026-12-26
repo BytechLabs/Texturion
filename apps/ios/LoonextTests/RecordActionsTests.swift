@@ -19,7 +19,7 @@ final class RecordActionsTests: XCTestCase {
         blocked: Bool? = false,
         optOut: OptOutState? = OptOutState(optedOut: false, carrierEnforced: false),
         surface: ConversationSurface = ConversationSurface(
-            canOpen: false, hasCatchUp: true, hasNewTask: true
+            canOpen: false, hasCatchUp: true
         )
     ) -> [RecordAction] {
         conversationActions(
@@ -44,7 +44,7 @@ final class RecordActionsTests: XCTestCase {
         XCTAssertEqual(
             conversation(MemberRole.owner).visibleIds,
             [
-                "mark-unread", "catch-up", "assign", "close", "pin", "new-task", "snooze",
+                "mark-unread", "catch-up", "assign", "close", "pin", "snooze",
                 "follow-up", "mute", "follow",
                 "spam", "block", "delete", "opt-out",
             ]
@@ -57,7 +57,7 @@ final class RecordActionsTests: XCTestCase {
             blocked: nil,
             optOut: nil,
             surface: ConversationSurface(
-                canOpen: true, hasCatchUp: false, hasNewTask: false
+                canOpen: true, hasCatchUp: false
             )
         ).visibleIds
         XCTAssertEqual(
@@ -141,7 +141,7 @@ final class RecordActionsTests: XCTestCase {
                 }
             },
             [
-                "mark-unread,catch-up,assign", "status", "pin,new-task", "deferral",
+                "mark-unread,catch-up,assign", "status", "pin", "deferral",
                 "mute,follow", "spam,block,delete,opt-out",
             ]
         )

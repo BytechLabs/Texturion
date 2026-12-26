@@ -582,7 +582,8 @@ private struct ThreadBody: View {
             },
             onOpenNote: { jump(to: $0) },
             onOpenGallery: { galleryOpen = true },
-            onOpenHistory: { open(.history) }
+            onOpenHistory: { open(.history) },
+            onOpenDetails: { detailSheet = .contactPanel }
         )
     }
 
@@ -598,10 +599,7 @@ private struct ThreadBody: View {
             let shown = withPresence(
                 screen(detail, money: money, work: work, names: names, contactName: contactName)
             )
-            // With no line under the name, the rest is reached from the customer.
-            let sheeted = withSheets(
-                shown, detail: detail, contactName: contactName, showsMore: work.lead == nil
-            )
+            let sheeted = withSheets(shown, detail: detail, contactName: contactName)
             withMoney(withDialogs(sheeted, contactName: contactName), detail: detail)
                 .onChange(of: detail.viewer_level, initial: true) { _, level in
                     moneyState.canSee = level == "text"
@@ -625,7 +623,7 @@ private struct ThreadBody: View {
         names: [String: String], contactName: String
     ) -> some View {
         var call: (@MainActor () -> Void)?
-        if detail.viewer_level == "text" {
+        if detail.viewer_level == "text" && controller.threadOptedOut != true {
             call = { startCall(detail: detail, contactName: contactName) }
         }
         return VStack(spacing: 0) {
@@ -636,7 +634,8 @@ private struct ThreadBody: View {
                 meUserId: me.user_id,
                 isCalling: placingCall,
                 onBack: { if panels.isEmpty { onBack() } else { panels.removeLast() } },
-                onOpenDetails: { detailSheet = .contactPanel },
+                onOpenCustomer: { if panels.last == .work { panels.removeLast() } else { open(.work) } },
+                onAddName: { detailSheet = .contactPanel },
                 onCall: call,
                 onOpenMenu: { detailSheet = .conversation }
             )
@@ -847,7 +846,7 @@ private struct ThreadBody: View {
     }
 
     private func withSheets(
-        _ screen: some View, detail: ConversationDetail, contactName: String, showsMore: Bool
+        _ screen: some View, detail: ConversationDetail, contactName: String
     ) -> some View {
         screen
             .sheet(item: $detailSheet) { which in
@@ -856,18 +855,13 @@ private struct ThreadBody: View {
                     ConversationSheet(
                         controller: controller,
                         detail: detail,
+                        meUserId: me.user_id,
                         onFind: {
                             detailSheet = nil
                             panels = []
                             findOpen = true
                         },
                         onAssign: { detailSheet = .assignee },
-                        onNewTask: {
-                            detailSheet = nil
-                            newTask = NewTaskContext(
-                                conversationId: controller.conversationId, contactName: contactName
-                            )
-                        },
                         onMarkUnread: {
                             // Leaving a thread unread means leaving it: opening it again reads it.
                             detailSheet = nil
@@ -883,7 +877,7 @@ private struct ThreadBody: View {
                         canWrite: canWriteConversations
                     )
                 case .contactPanel:
-                    contactPanel(detail, showsMore: showsMore)
+                    contactPanel(detail)
                 case .assignee:
                     AssigneePickerSheet(
                         members: controller.members,
@@ -931,22 +925,8 @@ private struct ThreadBody: View {
             }
     }
 
-    private func contactPanel(_ detail: ConversationDetail, showsMore: Bool) -> some View {
-        var gallery: (@MainActor () -> Void)?
-        var history: (@MainActor () -> Void)?
-        if showsMore {
-            history = {
-                detailSheet = nil
-                open(.history)
-            }
-            if hasFiles {
-                gallery = {
-                    detailSheet = nil
-                    galleryOpen = true
-                }
-            }
-        }
-        return ContactPanelSheet(
+    private func contactPanel(_ detail: ConversationDetail) -> some View {
+        ContactPanelSheet(
             controller: controller,
             members: controller.members,
             onOpenConversation: { conversationId in
@@ -962,8 +942,6 @@ private struct ThreadBody: View {
                 AppRouter.shared.openContactId = contactId
             },
             onManageTags: { detailSheet = .tags },
-            onOpenGallery: gallery,
-            onOpenHistory: history,
             canAddLeadSource: canAddLeadSource(role: viewerRole(detail))
         )
     }
@@ -1532,7 +1510,6 @@ private struct ThreadBody: View {
 
     private func run(_ fix: BannerFix, companyId: String) {
         switch fix {
-        case .removeOptOut: confirmRevoke = true
         case .openBilling: AppRouter.shared.openSettingsSection = .billing
         case .addUsTexting: AppRouter.shared.openSettingsSection = .numbers
         case .raiseCap: raisingCap = true

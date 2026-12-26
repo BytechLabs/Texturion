@@ -17,7 +17,6 @@ struct NextStep {
     var isBusy = false
     /// Over the ways to do it, when choosing one of them does it at once.
     var heading: String?
-    var note: String?
 }
 
 /// One payment or one quote, in one line with its latest state.
@@ -221,9 +220,7 @@ struct NextStepButton: View {
         }
     }
 
-    @ViewBuilder
     private var choices: some View {
-        if let note = step.note { Text(note) }
         LineActionButtons(actions: step.actions, isShort: true)
     }
 }

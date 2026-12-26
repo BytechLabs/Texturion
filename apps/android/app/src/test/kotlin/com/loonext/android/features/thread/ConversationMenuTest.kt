@@ -23,7 +23,7 @@ class ConversationMenuTest {
             followed = false, spam = false, blocked = false,
             optOut = OptOutState(optedOut = false, carrierEnforced = false),
             viewer = RecordViewer.of(role), hasMembers = true,
-            surface = ConversationSurface(canOpen = false, hasCatchUp = catchUp, hasNewTask = true),
+            surface = ConversationSurface(canOpen = false, hasCatchUp = catchUp),
         ),
     )
 
@@ -42,7 +42,7 @@ class ConversationMenuTest {
             listOf(
                 listOf("mark-unread", "assign"),
                 listOf("status"),
-                listOf("pin", "new-task"),
+                listOf("pin"),
                 listOf("deferral"),
                 listOf("mute", "follow"),
                 listOf("spam", "block", "delete", "opt-out"),

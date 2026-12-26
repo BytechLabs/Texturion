@@ -16,7 +16,6 @@ import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.doneToggleAllowed
-import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.PaymentState
@@ -31,7 +30,6 @@ import com.loonext.android.features.tasks.formatWhen
 import com.loonext.android.features.tasks.groupTasks
 import com.loonext.android.features.tasks.taskWhen
 import com.loonext.android.ui.common.LoadState
-import java.time.Duration
 import java.time.ZonedDateTime
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -211,7 +209,10 @@ internal fun rememberThreadWork(
     val grouped = groupTasks(all.filterNot { it.done }, now)
     val open = grouped.flatMap { (group, rows) -> rows.map { row(it.task, it.time, group) } }
     val today = grouped.firstOrNull { it.group == TaskGroup.Today }?.rows.orEmpty().associate { it.task.id to it.time?.at }
-    val newestNote = controller.notes.firstOrNull { it.sent_by_user_id != meUserId }?.takeIf { it.id != seenNote }
+    // A note that became a task is that task here, so it isn't said twice.
+    val taskNotes = all.mapNotNull { it.message_id }.toSet()
+    val notes = controller.notes.filterNot { it.id in taskNotes }
+    val newestNote = notes.firstOrNull { it.sent_by_user_id != meUserId }?.takeIf { it.id != seenNote }
 
     val facts = LeadFacts(
         now = now.toInstant().toString(),
@@ -264,7 +265,7 @@ internal fun rememberThreadWork(
         lead = line,
         tasks = open + all.filter { it.done }.map { row(it, taskWhen(it, now), null) },
         tasksFailed = controller.conversationTasks is LoadState.Failed,
-        notes = controller.notes.sortedBy(::noteRank),
+        notes = notes.sortedBy(::noteRank),
     )
 }
 
@@ -320,12 +321,10 @@ private class LeadWords(
                 },
             )
         }
-        val since = parseServerTime(row.created_at)?.let { Duration.between(it, now).toDays() } ?: 0
-        val days = since.coerceAtLeast(1)
         return LeadLine(
             id = row.id,
             tone = LeadTone.LATE,
-            title = if (days == 1L) t("thread.leadOwedDay", said) else t("thread.leadOwedDays", said, "days" to "$days"),
+            title = owedTitle(row, now.toInstant()),
             detail = row.description,
             step = stepOf(row.id),
         )
@@ -405,16 +404,11 @@ private fun onMyWayStep(controller: ThreadController, onText: suspend (String) -
     return NextStep(
         label = t(OnMyWay.Copy.ACTION),
         busy = sending != null,
-        // Said where the choice is made, so the press that sends is no surprise.
+        // It says that pressing one sends a text, so that is no surprise.
         heading = t(OnMyWay.Copy.PROMPT),
-        note = t(OnMyWay.Copy.GATED_NOTE),
         actions = OnMyWay.PRESETS.map { minutes -> LineAction(OnMyWay.presetLabel(minutes)) { sending = minutes } },
     )
 }
-
-/** Owed for long enough that they can be reminded, or already were. */
-private fun isLate(row: PaymentRequest): Boolean =
-    row.can("mark_paid") && (row.can("remind") || row.reminded_at != null)
 
 /** "Booked Thu 9 AM, Sam", "Due tomorrow", or only who has it. */
 @Composable

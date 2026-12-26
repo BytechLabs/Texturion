@@ -58,7 +58,6 @@ class NextStep(
     val busy: Boolean = false,
     /** Over the ways to do it, when choosing one of them does it at once. */
     val heading: String? = null,
-    val note: String? = null,
 )
 
 enum class LineTone { PLAIN, GOOD, ALERT }
@@ -225,14 +224,6 @@ internal fun NextStepButton(step: NextStep, tone: LeadTone? = null) {
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             step.heading?.let {
                 Text(it, Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.titleSmall)
-            }
-            step.note?.let {
-                Text(
-                    it,
-                    Modifier.widthIn(max = 240.dp).padding(horizontal = 12.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             ActionItems(step.actions, { open = false }) { it.short }
         }

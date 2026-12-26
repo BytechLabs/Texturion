@@ -33,7 +33,6 @@ enum RecordMenuStrings {
             "recordMenu.carrierStop":
                 "This customer texted STOP. Only they can undo it, by texting START to your number.",
             "recordMenu.optOut": "Opt out of texts",
-            "recordMenu.newTask": "New task",
             "recordMenu.copyText": "Copy text",
             "recordMenu.retry": "Retry send",
             "recordMenu.makeTask": "Make a task",
@@ -87,7 +86,6 @@ enum RecordMenuStrings {
             "recordMenu.carrierStop":
                 "Ce client a texté STOP. Lui seul peut annuler cela, en textant START à votre numéro.",
             "recordMenu.optOut": "Désabonner des textos",
-            "recordMenu.newTask": "Nouvelle tâche",
             "recordMenu.copyText": "Copier le texte",
             "recordMenu.retry": "Renvoyer",
             "recordMenu.makeTask": "Créer une tâche",

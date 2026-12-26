@@ -76,7 +76,7 @@ import { useCatchUp } from "./use-catch-up";
 import { useMoney } from "./use-money";
 import { useWork } from "./use-work";
 import { WorkBar } from "./work-bar";
-import { More, WorkPanel } from "./work-panel";
+import { WorkPanel } from "./work-panel";
 
 /** What is open beside the conversation, or over it on a phone (D245). */
 type PanelView = "work" | "history" | "details";
@@ -303,6 +303,8 @@ function ThreadLoaded({
   const view = panelView(searchParams.get(THREAD_PANEL_PARAM));
   // On a computer the work is always there, so only what replaces it is open.
   const beside = view ?? "work";
+  // Where the work isn't always in sight, the name is the way to it.
+  const nameOpens = wide ? "details" : "work";
   const covers = !wide && view !== null;
   const cover = useRef<HTMLDivElement>(null);
   /** The arrow goes back one step: to the work, when that is where this was opened. */
@@ -444,9 +446,9 @@ function ThreadLoaded({
 
   const canWrite = roleHasCapability(role, "conversations.note");
   const hasFiles = flattenPages(files.data).length > 0;
-  const openHistory = () => {
+  const openFromWork = (next: "history" | "details") => {
     fromWork.current = view === "work";
-    showPanel("history");
+    showPanel(next);
   };
   const panelTitle = t(view === "history" ? "thread.whatHappened" : "thread.customerDetails");
   const panel = (
@@ -462,8 +464,8 @@ function ThreadLoaded({
       } : undefined}
       onJump={jumpTo}
       onOpenGallery={() => setGalleryOpen(true)}
-      onOpenHistory={openHistory}
-      onOpenDetails={wide ? () => showPanel("details") : undefined}
+      onOpenHistory={() => openFromWork("history")}
+      onOpenDetails={() => openFromWork("details")}
     />
   );
   const history = <History conversationId={conversationId} onJump={jumpTo} />;
@@ -472,13 +474,6 @@ function ThreadLoaded({
       conversation={conversation}
       contact={contact.data}
       contactPending={contact.isPending}
-      // With nothing open there is no line to press, and these are behind it.
-      more={!wide && !work.lead && (
-        <>
-          {hasFiles && <More label={t("thread.photosAndFiles")} onOpen={() => setGalleryOpen(true)} />}
-          <More label={t("thread.whatHappened")} onOpen={openHistory} />
-        </>
-      )}
     />
   );
 
@@ -493,7 +488,7 @@ function ThreadLoaded({
             showPanel(fromWork.current && view !== "work" ? "work" : null, "replace");
             fromWork.current = false;
           } : undefined}
-          onOpenPanel={() => showPanel(view === "details" ? null : "details", wide || covers ? "replace" : "push")}
+          onOpenPanel={() => showPanel(view === nameOpens ? null : nameOpens, wide || covers ? "replace" : "push")}
           onAddName={() => showPanel("details")}
           onCatchUp={catchUp.offered ? catchUp.ask : undefined}
           onFind={() => setFindOpen(true)}
@@ -569,16 +564,19 @@ function ThreadLoaded({
         )}
         {banner ? (
           <>
-            <ComposerBannerCard
-              optOutHintAt={conversation.opt_out_hint_at}
-              banner={banner}
-              thread={{
-                conversationId,
-                contactId: conversation.contact_id,
-                contactName: contactDisplayName(conversation.contact),
-                canCall: conversation.viewer_level === "text",
-              }}
-            />
+            {/* The header already says an opt-out the crew wrote down, and its menu takes it back. */}
+            {(banner.kind !== "opted_out" || banner.carrierBlocked) && (
+              <ComposerBannerCard
+                optOutHintAt={conversation.opt_out_hint_at}
+                banner={banner}
+                thread={{
+                  conversationId,
+                  contactId: conversation.contact_id,
+                  contactName: contactDisplayName(conversation.contact),
+                  canCall: conversation.viewer_level === "text",
+                }}
+              />
+            )}
             {threadNotices}
             {/* Keyed so the draft state cannot survive into a different
                 conversation: without it the half-typed reply to one customer

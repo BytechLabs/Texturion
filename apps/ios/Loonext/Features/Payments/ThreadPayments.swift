@@ -257,6 +257,22 @@ final class ThreadPaymentsModel {
 
 // MARK: - One line
 
+/// Owed for long enough that they can be reminded, or already were.
+func isLate(_ row: PaymentRequest) -> Bool {
+    row.can("mark_paid") && (row.can("remind") || row.reminded_at != nil)
+}
+
+/// "$450 owed", with for how long once it is late.
+func owedTitle(_ row: PaymentRequest, now: Date, locale: String?) -> String {
+    // An amount stays in one piece where the line has to wrap.
+    var said = ["amount": row.amountLabel(locale: locale).replacingOccurrences(of: " ", with: "\u{00A0}")]
+    guard isLate(row) else { return AppStrings.translate(locale, "payments.owes", said) }
+    let since = parseWireTimestamp(row.created_at).map { Int(now.timeIntervalSince($0) / 86_400) } ?? 0
+    let days = max(since, 1)
+    said["days"] = String(days)
+    return AppStrings.translate(locale, days == 1 ? "thread.leadOwedDay" : "thread.leadOwedDays", said)
+}
+
 /// What this customer owes, or has just paid. Without a `changer`, somebody who
 /// only watches sees the money and can't move it (#315).
 @MainActor
@@ -273,7 +289,7 @@ func paymentLine(_ request: PaymentRequest, changer: PaymentChanger?, locale: St
         symbol: wasReminded(request) ? "bell" : paymentSymbol(state),
         tone: paymentTone(state),
         title: owed || state == .requested
-            ? t("payments.owes", ["amount": amount])
+            ? owedTitle(request, now: .now, locale: locale)
             : t("payments.lineIs", ["state": t(paymentRequestLabel(state)), "amount": amount]),
         detail: paymentNote(request, locale: locale) + request.description
     )

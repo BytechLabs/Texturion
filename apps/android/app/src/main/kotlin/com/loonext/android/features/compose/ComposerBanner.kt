@@ -107,9 +107,12 @@ sealed interface ComposerBanner {
     data object ReadOnly : ComposerBanner
 }
 
+/** An opt-out the crew wrote down. The conversation's header says it, and its menu takes it back. */
+val ComposerBanner.isInHeader: Boolean
+    get() = this is ComposerBanner.OptedOut && !carrierBlocked
+
 /** What this reader can do about a blocked text, right from the banner. */
 enum class BannerFix(val labelKey: String) {
-    RemoveOptOut("recordMenu.optIn"),
     UpdatePayment("thread.updatePayment"),
     OpenBilling("thread.openBilling"),
     AddUsTexting("thread.addUsTexting"),
@@ -120,8 +123,6 @@ class BannerAction(val labelKey: String, val enabled: Boolean = true, val onClic
 
 fun bannerFix(banner: ComposerBanner, role: String?, capMultiplier: Double?): BannerFix? =
     when (banner) {
-        is ComposerBanner.OptedOut -> BannerFix.RemoveOptOut.takeIf { !banner.carrierBlocked }
-
         is ComposerBanner.Subscription -> when {
             !SettingsRoleGate.canManageBilling(role) -> null
             banner.status in PAYMENT_FAILED -> BannerFix.UpdatePayment
@@ -289,8 +290,7 @@ fun bannerCopyKeys(banner: ComposerBanner): Pair<String, String?> = when (banner
 }
 
 /** What the banner says to somebody who can end the block themselves. */
-private fun bannerFixCopyKeys(fix: BannerFix): Pair<String, String?>? = when (fix) {
-    BannerFix.RemoveOptOut -> null
+private fun bannerFixCopyKeys(fix: BannerFix): Pair<String, String?> = when (fix) {
     BannerFix.UpdatePayment -> "thread.bannerSubscriptionTitle" to "thread.bannerPastDueFixBody"
     BannerFix.OpenBilling -> "thread.bannerSubscriptionTitle" to "thread.bannerSubscriptionFixBody"
     BannerFix.AddUsTexting -> "thread.bannerUsTextingOffTitle" to "thread.bannerUsTextingOffFixBody"

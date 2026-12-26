@@ -80,12 +80,9 @@ describe("#520 the on-my-way text reads the same everywhere", () => {
     expect(ios).toContain(`[${list}]`);
   });
 
-  it("says the same three things on every client", () => {
-    // The prompt and the note are distinctive enough to check as substrings.
-    for (const sentence of [ON_MY_WAY_COPY.prompt, ON_MY_WAY_COPY.gated_note]) {
-      for (const [platform, path] of Object.entries(PORTS)) {
-        expect(parityCode(path), `${platform}: ${sentence}`).toContain(sentence);
-      }
+  it("asks the same thing on every client", () => {
+    for (const [platform, path] of Object.entries(PORTS)) {
+      expect(parityCode(path), platform).toContain(ON_MY_WAY_COPY.prompt);
     }
   });
 
@@ -112,9 +109,9 @@ describe("#520 the on-my-way text reads the same everywhere", () => {
     // sent message has texted a customer by accident, which is the one
     // irreversible thing this feature can do.
     const identifier: Record<string, string> = {
-      web: "ON_MY_WAY_COPY.gated_note",
-      android: "OnMyWay.Copy.GATED_NOTE",
-      ios: "OnMyWay.Copy.gatedNote",
+      web: "ON_MY_WAY_COPY.prompt",
+      android: "OnMyWay.Copy.PROMPT",
+      ios: "OnMyWay.Copy.prompt",
     };
     for (const [platform, path] of Object.entries(SURFACES)) {
       expect(parityCode(path)).toContain(identifier[platform]);

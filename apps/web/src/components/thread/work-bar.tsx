@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, ChevronDown } from "lucide-react";
+import { CalendarClock, ChevronRight } from "lucide-react";
 
 import { LEAD_TONES } from "@/components/thread/lead-tone";
 import { NextStep } from "@/components/thread/use-money";
@@ -12,8 +12,8 @@ import { cn } from "@/lib/utils";
  * The line under a customer's name (D245). It says the one thing that needs
  * somebody now, with the one button for it, in a colour that says which kind it
  * is, and slides in when that changes. With nothing pressing it says quietly
- * what comes next, and with nothing open it isn't there. Pressing it anywhere
- * else opens everything behind it.
+ * what comes next, and with nothing open it isn't there. Its words open the
+ * customer's page, as the name over it does.
  */
 export function WorkBar({ lead, onOpen }: { lead: LeadLine | null; onOpen: () => void }) {
   const t = useT();
@@ -34,6 +34,8 @@ export function WorkBar({ lead, onOpen }: { lead: LeadLine | null; onOpen: () =>
       <span key={lead.id} className="app-motion-message-in pointer-events-none min-w-0 flex-1" role="status">
         <span className={cn("line-clamp-2 break-words tabular-nums leading-snug", lead.quiet ? "text-[14px]" : "text-[15px] font-semibold")}>
           {lead.title}
+          {/* Beside the words, as it is beside the name, so it isn't taken for more of the button. */}
+          <ChevronRight className="ml-0.5 inline size-4 align-[-3px] opacity-70" strokeWidth={1.75} aria-hidden />
         </span>
         {lead.detail && (
           <span className="block truncate text-[13px] opacity-80">
@@ -47,7 +49,6 @@ export function WorkBar({ lead, onOpen }: { lead: LeadLine | null; onOpen: () =>
           <NextStep {...lead.action} tone={lead.tone} />
         </span>
       )}
-      <ChevronDown className="pointer-events-none size-4 shrink-0 opacity-70" strokeWidth={1.75} aria-hidden />
     </div>
   );
 }

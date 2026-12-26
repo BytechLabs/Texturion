@@ -101,7 +101,6 @@ object ConversationActionId {
     const val REOPEN = "reopen"
     const val CLOSE = "close"
     const val PIN = "pin"
-    const val NEW_TASK = "new-task"
     const val UNSNOOZE = "unsnooze"
     const val SNOOZE = "snooze"
     const val FOLLOW_UP = "follow-up"
@@ -123,8 +122,6 @@ data class OptOutState(val optedOut: Boolean, val carrierEnforced: Boolean)
 data class ConversationSurface(
     val canOpen: Boolean,
     val hasCatchUp: Boolean,
-    /** Phones only: a task can start from the conversation sheet. */
-    val hasNewTask: Boolean,
 )
 
 data class ConversationActionsInput(
@@ -192,10 +189,6 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
         RecordAction(
             ConversationActionId.PIN, "thread.pinnedInInbox", ActionGroup.STATE,
             allowed = viewer.canWrite, checked = input.pinned,
-        ),
-        RecordAction(
-            ConversationActionId.NEW_TASK, "recordMenu.newTask", ActionGroup.STATE,
-            allowed = surface.hasNewTask,
         ),
         if (input.deferred) {
             RecordAction(ConversationActionId.UNSNOOZE, "recordMenu.unsnooze", ActionGroup.STATE)

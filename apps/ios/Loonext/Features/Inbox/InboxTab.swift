@@ -949,8 +949,7 @@ final class InboxController {
                 hasMembers: !people.isEmpty,
                 surface: ConversationSurface(
                     canOpen: true,
-                    hasCatchUp: false,
-                    hasNewTask: false
+                    hasCatchUp: false
                 ),
                 assignChoices: assignChoices,
                 snoozeChoices: snoozePresets(locale: locale).map {

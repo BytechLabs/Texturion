@@ -9,6 +9,7 @@ import { formatWhen, groupTasks, taskGroup, taskWhen } from "@/components/tasks/
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import type { LeadTone } from "@/components/thread/lead-tone";
 import { useOnMyWay } from "@/components/thread/on-my-way";
+import { isLate, owedTitle } from "@/components/thread/payment-lines";
 import { pinnedSnippet } from "@/components/thread/pinned-banner";
 import type { Money, NextAction } from "@/components/thread/use-money";
 import { undoableToast } from "@/components/ui/optimistic-undo";
@@ -18,7 +19,6 @@ import { readCoveredThrough } from "@/lib/api/conversations";
 import { ApiError } from "@/lib/api/error";
 import { useConversationNotes, useMessages } from "@/lib/api/messages";
 import { usePaymentRequests } from "@/lib/api/payments";
-import type { PaymentRequest } from "@/lib/api/payments";
 import { useQuotes } from "@/lib/api/quotes";
 import { useConversationTasks, useToggleTaskDone } from "@/lib/api/tasks";
 import type { ChecklistTask, ConversationDetail, Message } from "@/lib/api/types";
@@ -49,7 +49,6 @@ export interface Work {
   setDone: (task: ChecklistTask, done: boolean) => void;
 }
 
-const DAY_MS = 86_400_000;
 const later = (a: string | null | undefined, b: string | null | undefined): string | null =>
   [a, b].filter((at) => typeof at === "string").toSorted((x, y) => Date.parse(x) - Date.parse(y)).at(-1) ?? null;
 
@@ -110,7 +109,7 @@ export function useWork({
   const payments = usePaymentRequests(id).data?.payment_requests ?? [];
   const quotes = useQuotes(id).data?.data ?? [];
   const checklist = useConversationTasks(id);
-  const { notes } = useConversationNotes(id);
+  const everyNote = useConversationNotes(id).notes;
   const newest = useMessages(id).data?.pages[0]?.data ?? [];
   const onMyWay = useOnMyWay(id, contactLocale);
   const setDone = useTaskDone(id);
@@ -123,6 +122,9 @@ export function useWork({
   const tasks = checklist.data?.data ?? [];
   const open = groupTasks(tasks.filter((task) => !task.done), now)
     .flatMap(({ rows }) => rows.map(({ task }) => task as ChecklistTask));
+  // A note that became a task is that task here, so it isn't said twice.
+  const taskNotes = new Set(tasks.map((task) => task.message_id));
+  const notes = everyNote.filter((note) => !taskNotes.has(note.id));
   const newestNote = notes.find((note) => note.sent_by_user_id !== userId);
 
   const lead = conversationLead({
@@ -183,11 +185,10 @@ export function useWork({
             : payment.description,
         };
       }
-      const days = Math.max(1, Math.floor((now.getTime() - Date.parse(payment.created_at)) / DAY_MS));
       return {
         id: about,
         tone: "late",
-        title: t(days === 1 ? "thread.leadOwedDay" : "thread.leadOwedDays", { amount, days: String(days) }),
+        title: owedTitle(payment, now.getTime(), t),
         detail: payment.description,
         action: moneyStep(about),
       };
@@ -269,9 +270,3 @@ export function taskLine(task: ChecklistTask, crew: string, now: Date, t: Transl
 }
 
 const noteRank = (note: Message) => (note.done_at ? 2 : (note.pinned_at ? 0 : 1));
-
-/** Owed for long enough that they can be reminded, or already were. */
-function isLate(row: PaymentRequest): boolean {
-  if (!row.allowed_actions?.includes("mark_paid")) return false;
-  return row.allowed_actions.includes("remind") || Boolean(row.reminded_at);
-}

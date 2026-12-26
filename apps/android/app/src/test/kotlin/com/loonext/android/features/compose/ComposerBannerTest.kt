@@ -434,9 +434,10 @@ class ComposerBannerTest {
     }
 
     @Test
-    fun `only an opt-out the team recorded can be removed here`() {
-        assertEquals(BannerFix.RemoveOptOut, bannerFix(ComposerBanner.OptedOut(carrierBlocked = false), "member", null))
-        assertNull(bannerFix(ComposerBanner.OptedOut(carrierBlocked = true), "owner", null))
+    fun `an opt-out the team recorded is in the header, and one from the carrier says how it ends`() {
+        assertTrue(ComposerBanner.OptedOut(carrierBlocked = false).isInHeader)
+        assertFalse(ComposerBanner.OptedOut(carrierBlocked = true).isInHeader)
+        assertFalse(ComposerBanner.UsageCap.isInHeader)
     }
 
     @Test

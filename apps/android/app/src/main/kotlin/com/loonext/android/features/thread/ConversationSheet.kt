@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.AddTask
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
@@ -85,11 +84,11 @@ internal fun ConversationSheet(
     controller: ThreadController,
     detail: ConversationDetail,
     members: List<Member>,
+    meUserId: String,
     /** #716: null when the thread does not offer a catch-up. */
     onCatchUp: (() -> Unit)?,
     onFind: () -> Unit,
     onAssign: () -> Unit,
-    onNewTask: () -> Unit,
     onMarkUnread: () -> Unit,
     onOptOut: () -> Unit,
     onRevokeOptOut: () -> Unit,
@@ -123,7 +122,6 @@ internal fun ConversationSheet(
             surface = ConversationSurface(
                 canOpen = false,
                 hasCatchUp = onCatchUp != null,
-                hasNewTask = true,
             ),
         ),
     )
@@ -169,11 +167,11 @@ internal fun ConversationSheet(
                                 ConversationSheetRow(
                                     action = action,
                                     assignee = assignee,
+                                    isMine = detail.assigned_user_id == meUserId,
                                     controller = controller,
                                     detail = detail,
                                     haptics = haptics,
                                     onCatchUp = onCatchUp,
-                                    onNewTask = onNewTask,
                                     onAssign = onAssign,
                                     onMarkUnread = onMarkUnread,
                                     onOptOut = onOptOut,
@@ -254,11 +252,11 @@ private fun StatusPills(
 private fun ConversationSheetRow(
     action: RecordAction,
     assignee: String?,
+    isMine: Boolean,
     controller: ThreadController,
     detail: ConversationDetail,
     haptics: Haptics,
     onCatchUp: (() -> Unit)?,
-    onNewTask: () -> Unit,
     onAssign: () -> Unit,
     onMarkUnread: () -> Unit,
     onOptOut: () -> Unit,
@@ -280,7 +278,11 @@ private fun ConversationSheetRow(
         )
         ConversationActionId.ASSIGN -> SheetActionRow(
             icon = Icons.Outlined.PersonAdd,
-            label = assignee?.let { t("thread.assignedTo", "name" to it) } ?: label,
+            label = when {
+                assignee == null -> label
+                isMine -> t("thread.assignedToYou")
+                else -> t("thread.assignedTo", "name" to assignee)
+            },
             onClick = onAssign,
         )
         // #465: pinned and spam are STATES, drawn and named as such.
@@ -298,11 +300,6 @@ private fun ConversationSheetRow(
             icon = LouIcon,
             label = label,
             onClick = { onCatchUp?.invoke() },
-        )
-        ConversationActionId.NEW_TASK -> SheetActionRow(
-            icon = Icons.Outlined.AddTask,
-            label = label,
-            onClick = onNewTask,
         )
         // #694: mute and follow are this member's own.
         ConversationActionId.MUTE, ConversationActionId.UNMUTE ->

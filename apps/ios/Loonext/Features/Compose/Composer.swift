@@ -330,7 +330,7 @@ struct ThreadComposerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let banner {
+            if let banner, !banner.isInHeader {
                 ComposerBannerCard(
                     banner: banner,
                     fix: bannerFix,

@@ -31,7 +31,6 @@ object RecordMenuStrings : AppStrings.Section {
         "recordMenu.carrierStop" to
             "This customer texted STOP. Only they can undo it, by texting START to your number.",
         "recordMenu.optOut" to "Opt out of texts",
-        "recordMenu.newTask" to "New task",
         "recordMenu.copyText" to "Copy text",
         "recordMenu.retry" to "Retry send",
         "recordMenu.makeTask" to "Make a task",
@@ -83,7 +82,6 @@ object RecordMenuStrings : AppStrings.Section {
         "recordMenu.carrierStop" to
             "Ce client a texté STOP. Lui seul peut annuler cela, en textant START à votre numéro.",
         "recordMenu.optOut" to "Désabonner des textos",
-        "recordMenu.newTask" to "Nouvelle tâche",
         "recordMenu.copyText" to "Copier le texte",
         "recordMenu.retry" to "Renvoyer",
         "recordMenu.makeTask" to "Créer une tâche",

@@ -483,7 +483,7 @@ export const threadEn = {
 
   // --- The thread header and its menus (thread-header.tsx) ------------------
   backToInbox: "Back to inbox",
-  viewContactAria: "View contact details for {name}, {phone}",
+  viewContactAria: "Open {name}, {phone}",
   addAName: "Add a name",
   numberCopied: "Number copied.",
   assignTo: "Assign to",
@@ -1304,7 +1304,7 @@ export const threadFr: Translated<typeof threadEn> = {
 
   // --- The thread header and its menus --------------------------------------
   backToInbox: "Retour à la boîte de réception",
-  viewContactAria: "Voir la fiche de contact de {name}, {phone}",
+  viewContactAria: "Ouvrir {name}, {phone}",
   addAName: "Ajouter un nom",
   numberCopied: "Numéro copié.",
   assignTo: "Assigner à",

@@ -58,13 +58,18 @@ enum ComposerBanner: Equatable, Sendable {
     case readOnly
 }
 
+extension ComposerBanner {
+    /// An opt-out the crew wrote down. The conversation's header says it, and its menu
+    /// takes it back.
+    var isInHeader: Bool { self == .optedOut(carrierBlocked: false) }
+}
+
 /// What this reader can do about a blocked text, right from the banner.
 enum BannerFix: Sendable {
-    case removeOptOut, updatePayment, openBilling, addUsTexting, raiseCap
+    case updatePayment, openBilling, addUsTexting, raiseCap
 
     var labelKey: String {
         switch self {
-        case .removeOptOut: "recordMenu.optIn"
         case .updatePayment: "thread.updatePayment"
         case .openBilling: "thread.openBilling"
         case .addUsTexting: "thread.addUsTexting"
@@ -81,8 +86,6 @@ struct BannerAction {
 
 func bannerFix(_ banner: ComposerBanner, role: String?, capMultiplier: Double?) -> BannerFix? {
     switch banner {
-    case .optedOut(let carrierBlocked):
-        return carrierBlocked ? nil : .removeOptOut
     case .subscription(let status):
         guard SettingsRoleGate.canManageBilling(role) else { return nil }
         let isPaymentFailed = [SubscriptionStatus.pastDue, SubscriptionStatus.unpaid].contains(status)
@@ -91,7 +94,7 @@ func bannerFix(_ banner: ComposerBanner, role: String?, capMultiplier: Double?) 
         return SettingsRoleGate.canEnableUsTexting(role) ? .addUsTexting : nil
     case .usageCap:
         return SettingsRoleGate.canChangeOverageCap(role) && nextCap(capMultiplier) != nil ? .raiseCap : nil
-    case .registrationPending, .registrationSuspended, .optOutHint, .numberAccess, .readOnly:
+    case .optedOut, .registrationPending, .registrationSuspended, .optOutHint, .numberAccess, .readOnly:
         return nil
     }
 }
@@ -233,9 +236,8 @@ func bannerCopyKeys(_ banner: ComposerBanner) -> (title: String, body: String?) 
 }
 
 /// What the banner says to somebody who can end the block themselves.
-private func bannerFixCopyKeys(_ fix: BannerFix) -> (title: String, body: String?)? {
+private func bannerFixCopyKeys(_ fix: BannerFix) -> (title: String, body: String?) {
     switch fix {
-    case .removeOptOut: return nil
     case .updatePayment: return ("thread.bannerSubscriptionTitle", "thread.bannerPastDueFixBody")
     case .openBilling: return ("thread.bannerSubscriptionTitle", "thread.bannerSubscriptionFixBody")
     case .addUsTexting: return ("thread.bannerUsTextingOffTitle", "thread.bannerUsTextingOffFixBody")
@@ -249,7 +251,7 @@ func bannerCopy(
     locale: String? = nil,
     fix: BannerFix? = nil
 ) -> (title: String, body: String?) {
-    let keys = fix.flatMap(bannerFixCopyKeys) ?? bannerCopyKeys(banner)
+    let keys = fix.map(bannerFixCopyKeys) ?? bannerCopyKeys(banner)
     return (
         title: AppStrings.translate(locale, keys.title),
         body: keys.body.map { AppStrings.translate(locale, $0) }

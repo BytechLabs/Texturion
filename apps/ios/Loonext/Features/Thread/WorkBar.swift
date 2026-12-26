@@ -6,7 +6,8 @@ let underOpacity = 0.85
 /// The line under a customer's name (D245). It says the one thing that needs somebody
 /// now, with the one button for it, in a colour that says which kind it is, and slides
 /// in when that changes. With nothing pressing it says quietly what comes next, and
-/// with nothing open it isn't there. Pressing it anywhere else opens everything behind it.
+/// with nothing open it isn't there. Its words open the customer's page, as the name
+/// over it does.
 ///
 /// Mirrors `apps/web/src/components/thread/work-bar.tsx`.
 struct WorkBar: View {
@@ -26,18 +27,13 @@ struct WorkBar: View {
             HStack(spacing: 8) {
                 words(minWidth: 150)
                 step
-                chevron
             }
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 6) {
-                    words(minWidth: nil)
-                    step
-                }
-                chevron
+            VStack(alignment: .leading, spacing: 6) {
+                words(minWidth: nil)
+                step
             }
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 14)
+        .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .frame(minHeight: 52)
         .background(lead.tone.fill)
@@ -50,10 +46,17 @@ struct WorkBar: View {
     private func words(minWidth: CGFloat?) -> some View {
         Button(action: onOpen) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(lead.title)
-                    .font(.golos(15, weight: lead.isQuiet ? .regular : .semibold))
-                    .foregroundStyle(lead.tone.ink)
-                    .lineLimit(2)
+                HStack(spacing: 4) {
+                    Text(lead.title)
+                        .font(.golos(15, weight: lead.isQuiet ? .regular : .semibold))
+                        .lineLimit(2)
+                    // Beside the words, as it is beside the name, so it isn't taken for
+                    // more of the button.
+                    Image(systemName: "chevron.right")
+                        .font(.scaled(IconSize.small, weight: .medium))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(lead.tone.ink)
                 if !lead.detail.isEmpty {
                     LineUnder(text: lead.detail, isVisit: lead.isVisit, color: lead.tone.ink.opacity(underOpacity))
                 }
@@ -69,13 +72,6 @@ struct WorkBar: View {
     @ViewBuilder
     private var step: some View {
         if let step = lead.step { NextStepButton(step: step, tone: lead.tone) }
-    }
-
-    private var chevron: some View {
-        Image(systemName: "chevron.down")
-            .font(.scaled(IconSize.small, weight: .medium))
-            .foregroundStyle(lead.tone.ink)
-            .accessibilityHidden(true)
     }
 }
 
