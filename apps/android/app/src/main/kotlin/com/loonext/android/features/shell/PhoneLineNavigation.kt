@@ -3,19 +3,13 @@ package com.loonext.android.features.shell
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.PhoneNumberSummary
-import com.loonext.android.features.settings.LouSection
-import com.loonext.android.ui.common.ScreenTitle
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.Segment
@@ -73,14 +67,5 @@ internal fun ConversationsHeader(
             size = SegmentedSize.Sm,
             fill = true,
         )
-    }
-}
-
-@Composable
-internal fun LouTab(graph: AppGraph, companyId: String, me: Me, modifier: Modifier) {
-    val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
-    Column(modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 24.dp)) {
-        ScreenTitle(t("shell.navLou"), Modifier.padding(horizontal = 18.dp))
-        LouSection(graph, companyId, role)
     }
 }

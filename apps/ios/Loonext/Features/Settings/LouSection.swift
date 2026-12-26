@@ -8,6 +8,7 @@ private let descriptionNearMax = 240
 
 /// The rows, in order: where the settings search scrolls to, and the skill.
 private let louRows: [(anchor: String, key: String)] = [
+    ("ai-ask", "ask"),
     ("ai-replies", "suggest_reply"),
     ("ai-catchup", "thread_summary"),
     ("ai-task", "enrich"),
@@ -21,7 +22,7 @@ func louRowsShown(_ settings: CompanyAiSettings, canEdit: Bool) -> [(anchor: Str
     louRows.filter { canEdit || louSkills[$0.key]?.isOn(settings) == true }
 }
 
-/// Everything Lou does and its switches: the whole of the Lou tab, and Settings, Lou.
+/// Settings, Lou: everything Lou does and its switches.
 @MainActor
 struct LouSectionView: View {
     let graph: AppGraph
@@ -129,7 +130,9 @@ struct LouSectionView: View {
         let locale = appLocale
         async let usage = try? await repo.usage(companyId, locale: locale)
         do {
-            state = .ready(try await repo.aiSettings(companyId))
+            let settings = try await repo.aiSettings(companyId)
+            state = .ready(settings)
+            LouTalk.of(companyId).isOn = settings.ask_lou
         } catch {
             if !Task.isCancelled { state = .failed(error.userMessage) }
         }
@@ -140,6 +143,7 @@ struct LouSectionView: View {
         guard case .ready(var settings) = state else { return }
         edit(&settings)
         state = .ready(settings)
+        LouTalk.of(companyId).isOn = settings.ask_lou
     }
 
     /// One at a time, each sending what is on screen, so a quick second tap keeps the first.

@@ -25,6 +25,9 @@ enum AiOutcome {
     static let featureEnrich = "enrich"
     static let featureVoicemailTranscript = "voicemail_transcript"
     static let featureThreadSummary = "thread_summary"
+    /// Opening a record behind one of Lou's answers. It is the only thing a person does that says
+    /// the answer was worth having.
+    static let featureAsk = "ask"
 
     /// What happened to a reply Lou drafted.
     ///

@@ -98,7 +98,7 @@ function SourceRow({ source }: { source: LouSource }) {
           <span className="sr-only">{t(name)}</span>
         </>
       }
-      title={source.title || t("misc.unknownContact")}
+      title={source.title || t("trash.unknownContact")}
       detail={source.text && <span className="line-clamp-2">{source.text}</span>}
       value={<SourceValue source={source} />}
       href={href}
@@ -117,7 +117,7 @@ function SourceValue({ source }: { source: LouSource }) {
   if (!source.at) return null;
   const when = "font-normal text-app-muted";
   if (source.all_day) {
-    const day = getFormatter(t.locale, "UTC", { weekday: "short", month: "short", day: "numeric" });
+    const day = getFormatter(t.locale, "UTC", { month: "short", day: "numeric" });
     return <time dateTime={source.at.slice(0, 10)} className={when}>{day.format(new Date(source.at))}</time>;
   }
   return <Timestamp at={source.at} style={source.kind === "task" ? "long" : "short"} className={when} />;

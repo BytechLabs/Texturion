@@ -53,6 +53,7 @@ private const val DESCRIPTION_NEAR_MAX = 240
 private class LouRow(val anchor: String, val key: String)
 
 private val LOU_ROWS = listOf(
+    LouRow(anchor = "ai-ask", key = "ask"),
     LouRow(anchor = "ai-replies", key = "suggest_reply"),
     LouRow(anchor = "ai-catchup", key = "thread_summary"),
     LouRow(anchor = "ai-task", key = "enrich"),
@@ -61,7 +62,7 @@ private val LOU_ROWS = listOf(
     LouRow(anchor = "ai-wrapup", key = "call_wrapup"),
 )
 
-/** Everything Lou does and its switches: the whole of the Lou tab, and Settings, Lou. */
+/** Everything Lou does and its switches. */
 @Composable
 internal fun LouSection(graph: AppGraph, companyId: String, role: String?) {
     val canEdit = MemberRole.atLeast(role, MemberRole.ADMIN)

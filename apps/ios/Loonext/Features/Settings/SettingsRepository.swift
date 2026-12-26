@@ -313,6 +313,7 @@ struct SettingsRepository: Sendable {
             "voicemail_intake": .bool(settings.voicemail_intake),
             "call_wrapup": .bool(settings.call_wrapup),
             "summarize_threads": .bool(settings.summarize_threads),
+            "ask_lou": .bool(settings.ask_lou),
         ]
         if let businessDescription {
             body["business_description"] = .string(businessDescription)

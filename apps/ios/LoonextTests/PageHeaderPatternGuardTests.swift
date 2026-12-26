@@ -12,7 +12,7 @@ import XCTest
 ///      unless named below.
 /// P-2  the exceptions are closed: an entry that no longer matches fails.
 /// P-3  every exception gives a reason.
-/// P-4  each of the five tabs titles itself with `ScreenTitle`.
+/// P-4  each of the tabs titles itself with `ScreenTitle`.
 final class PageHeaderPatternGuardTests: XCTestCase {
     private static let ownTitle = "hand-built page title"
     private static let ownCircle = "hand-built 44pt paper circle"
@@ -40,6 +40,7 @@ final class PageHeaderPatternGuardTests: XCTestCase {
         "Features/Contacts/ContactsTab.swift",
         "Features/ForYou/ForYouTab.swift",
         "Features/Inbox/InboxTab.swift",
+        "Features/Lou/LouTab.swift",
         "Features/Tasks/TasksTab.swift",
     ]
 

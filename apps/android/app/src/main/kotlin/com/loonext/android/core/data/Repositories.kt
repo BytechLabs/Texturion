@@ -5,6 +5,9 @@ import com.loonext.android.core.dashboard.DashboardLayoutReply
 import com.loonext.android.core.model.ReplySuggestions
 import com.loonext.android.core.model.SatisfactionReport
 import com.loonext.android.core.model.CompanyAiSettings
+import com.loonext.android.core.model.LouAnswer
+import com.loonext.android.core.model.LouExchange
+import com.loonext.android.core.model.LouQuestion
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.ContactFieldsResponse
 import com.loonext.android.core.model.ConversationListItem
@@ -497,6 +500,10 @@ class AiRepository(private val api: ApiClient) {
     } catch (_: Exception) {
         ReplySuggestions(reason = "model_error")
     }
+
+    /** POST /v1/lou/ask. Nothing asked or answered is stored on the server. */
+    suspend fun askLou(companyId: String, question: String, earlier: List<LouExchange>): LouAnswer =
+        api.post("/v1/lou/ask", LouQuestion(question, earlier), companyId = companyId)
 
     /**
      * #431 — record what a human did with one piece of AI output.

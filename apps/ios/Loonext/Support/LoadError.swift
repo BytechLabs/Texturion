@@ -11,24 +11,28 @@ struct LoadError: View {
 
     let message: String
     var variant: Variant
-    let onRetry: @MainActor () -> Void
+    /// Nil where asking again would end the same way.
+    let onRetry: (@MainActor () -> Void)?
 
     @Environment(\.appLocale) private var appLocale
 
     init(
         message: String,
         variant: Variant = .fill,
-        onRetry: @escaping @MainActor () -> Void
+        onRetry: (@MainActor () -> Void)?
     ) {
         self.message = message
         self.variant = variant
         self.onRetry = onRetry
     }
 
+    @ViewBuilder
     private var retry: some View {
-        Button(AppStrings.translate(appLocale, "common.retry")) { onRetry() }
-            .buttonStyle(.secondary)
-            .controlSize(variant == .inline ? .small : .regular)
+        if let onRetry {
+            Button(AppStrings.translate(appLocale, "common.retry")) { onRetry() }
+                .buttonStyle(.secondary)
+                .controlSize(variant == .inline ? .small : .regular)
+        }
     }
 
     var body: some View {

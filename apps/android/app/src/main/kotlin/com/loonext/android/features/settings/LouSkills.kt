@@ -14,6 +14,12 @@ internal class LouSkill(
 
 /** Everything Lou does, by its key in the usage report. */
 internal val LOU_SKILLS: Map<String, LouSkill> = mapOf(
+    "ask" to LouSkill(
+        name = "shell.louAskName",
+        how = "shell.louAskHow",
+        isOn = { it.ask_lou },
+        turn = { settings, on -> settings.copy(ask_lou = on) },
+    ),
     "suggest_reply" to LouSkill(
         name = "shell.louReplyName",
         how = "shell.louReplyHow",

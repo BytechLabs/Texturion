@@ -548,7 +548,7 @@ export const shellFr: Translated<typeof shellEn> = {
   louBusinessPlaceholder: "Par exemple : Nous peignons des maisons à Calgary.",
   louOwnersOnly: "Seuls les propriétaires et les administrateurs peuvent modifier ces réglages.",
   louSettings: "Réglages de Lou",
-  louAskField: "Question sur un client, une tâche…",
+  louAskField: "Question sur un client…",
   louAskSend: "Demander à Lou",
   louAskOwed: "Qui nous doit encore de l’argent ?",
   louAskTomorrow: "Qu’est-ce qui est prévu demain ?",

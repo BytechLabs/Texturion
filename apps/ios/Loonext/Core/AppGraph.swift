@@ -293,6 +293,7 @@ final class AppGraph {
                 outbox?.clear()
                 ComposerDrafts.forgetAll()
                 DraftSuggestionsCache.clear()
+                LouTalk.forgetAll()
                 SharedAttachments.discardAll()
                 discardStagedNoteFiles()
                 PushCoordinator.endSession()

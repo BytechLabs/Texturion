@@ -42,6 +42,7 @@ class PageHeaderGuardTest {
         "features/contacts/ContactsTab.kt" to "contactsTitle",
         "features/foryou/ForYouTab.kt" to "forYouTitle",
         "features/inbox/InboxTab.kt" to "inbox.title",
+        "features/lou/LouTab.kt" to "navLou",
         "features/tasks/TasksTab.kt" to "tasksTitle",
     )
 
@@ -51,7 +52,7 @@ class PageHeaderGuardTest {
     @Test fun `G-3 every exception gives a reason`() = guard.everyExceptionGivesAReason()
 
     @Test
-    fun `G-4 each of the five tabs titles itself with ScreenTitle, once`() {
+    fun `G-4 each of the tabs titles itself with ScreenTitle, once`() {
         // Read raw: a "text/*" mime string in a file opens a block comment for the
         // shared scan's comment strip.
         val root = listOf(

@@ -52,6 +52,17 @@ class ShellFoot {
 
 val LocalShellFoot = compositionLocalOf { ShellFoot() }
 
+/** Says that this tab has a bar at its foot, while the tab is the one on screen. */
+@Composable
+fun TakeShellFoot() {
+    val foot = LocalShellFoot.current
+    val isOnScreen = LocalShellPageActive.current
+    DisposableEffect(foot, isOnScreen) {
+        if (isOnScreen) foot.isTaken = true
+        onDispose { if (isOnScreen) foot.isTaken = false }
+    }
+}
+
 /** The one thing people do most to the picked rows of a list. */
 class SelectionMainAction(
     val label: String,
@@ -86,12 +97,7 @@ fun BoxScope.SelectionBar(
     val density = LocalDensity.current
     val canvas = MaterialTheme.colorScheme.background
     val report by rememberUpdatedState(onHeight)
-    val foot = LocalShellFoot.current
-    val isOnScreen = LocalShellPageActive.current
-    DisposableEffect(foot, isOnScreen) {
-        if (isOnScreen) foot.isTaken = true
-        onDispose { if (isOnScreen) foot.isTaken = false }
-    }
+    TakeShellFoot()
     DisposableEffect(Unit) { onDispose { report(0.dp) } }
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,

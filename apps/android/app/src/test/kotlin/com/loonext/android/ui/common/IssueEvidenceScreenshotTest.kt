@@ -51,6 +51,7 @@ import com.loonext.android.features.settings.CallingSection
 import com.loonext.android.features.settings.DevicesSection
 import com.loonext.android.features.settings.HelpSection
 import com.loonext.android.features.settings.HoursSection
+import com.loonext.android.features.settings.LouSection
 import com.loonext.android.features.settings.OnCallCard
 import com.loonext.android.features.settings.RegistrationDetail
 import com.loonext.android.features.settings.RegistrationDetailPair
@@ -188,7 +189,6 @@ import com.loonext.android.features.contacts.ImportPropertiesSheet
 import com.loonext.android.features.contacts.ImportReport
 import com.loonext.android.features.contacts.ImportReportSheet
 import com.loonext.android.features.notifications.NotificationsScreen
-import com.loonext.android.features.shell.LouTab
 import com.loonext.android.core.model.MessageLocale
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
@@ -1610,7 +1610,7 @@ class IssueEvidenceScreenshotTest {
         )
     }
 
-    // --- 14b. Lou -------------------------------------------------------------------------
+    // --- 14b. Settings, Lou -------------------------------------------------------------------------
 
     @Test fun `lou light`() = shoot("lou", dark = false, settle = true) { lou("owner") }
     @Test fun `lou dark`() = shoot("lou", dark = true, settle = true) { lou("owner") }
@@ -1625,8 +1625,9 @@ class IssueEvidenceScreenshotTest {
         extraJson["/v1/company/ai-settings"] = """{"enrich_task_address":true,"enrich_task_due":true,
             "suggest_replies":true,"summarize_threads":true,"transcribe_voicemail":true,"voicemail_intake":true,
             "call_wrapup":false,"business_description":"We paint houses in Oakland."}"""
-        val me = previewMe()
-        LouTab(graph, "co_1", me.copy(memberships = me.memberships.map { it.copy(company_id = "co_1", role = role) }), Modifier)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+            LouSection(graph, "co_1", role)
+        }
     }
 
     // --- 15. calendar-settings (#744) ---------------------------------------------------------

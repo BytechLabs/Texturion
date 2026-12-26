@@ -148,8 +148,8 @@ describe("the records behind an answer", () => {
     show();
     type("Which ones?");
     expect((await screen.findByRole("link", { name: /Maria Alvarez/ })).textContent).toContain("$450");
-    expect(screen.getByRole("link", { name: /Fix the gutter/ }).textContent).toContain("Thu, Jan 8");
-    expect(screen.getByText(t("misc.unknownContact")).closest("a")).toBeNull();
+    expect(screen.getByRole("link", { name: /Fix the gutter/ }).textContent).toContain("Jan 8");
+    expect(screen.getByText(t("trash.unknownContact")).closest("a")).toBeNull();
   });
 });
 

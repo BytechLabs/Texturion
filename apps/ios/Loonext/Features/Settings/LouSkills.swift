@@ -12,6 +12,12 @@ struct LouSkill: Sendable {
 
 /// Everything Lou does, by its key in the usage report.
 let louSkills: [String: LouSkill] = [
+    "ask": LouSkill(
+        name: "shell.louAskName",
+        how: "shell.louAskHow",
+        isOn: { $0.ask_lou },
+        turn: { $0.ask_lou = $1 }
+    ),
     "suggest_reply": LouSkill(
         name: "shell.louReplyName",
         how: "shell.louReplyHow",

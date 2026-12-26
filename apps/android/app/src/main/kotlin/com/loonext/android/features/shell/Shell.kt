@@ -72,6 +72,8 @@ import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.PhoneNumberSummary
+import com.loonext.android.features.lou.LouLinks
+import com.loonext.android.features.lou.LouTab
 import com.loonext.android.features.calls.CallsScreen
 import com.loonext.android.features.contacts.ContactsTab
 import com.loonext.android.features.foryou.ForYouTab
@@ -579,7 +581,18 @@ fun ShellContent(
             onOpenLeadSources = onOpenLeadSources,
         )
 
-        ShellTab.Lou -> LouTab(graph, companyId, me, modifier)
+        ShellTab.Lou -> LouTab(
+            graph, companyId,
+            role = me.memberships.firstOrNull { it.company_id == companyId }?.role,
+            links = LouLinks(
+                conversation = { conversationId, messageId -> onOpenThread(conversationId, messageId, null) },
+                task = onOpenTask,
+                contact = onOpenContact,
+                call = onOpenCall,
+            ),
+            onOpenSettings = { onOpenSettings(SettingsSection.Ai) },
+            modifier = modifier,
+        )
 
         ShellTab.Tasks -> TasksTab(
             graph, companyId, me, modifier,

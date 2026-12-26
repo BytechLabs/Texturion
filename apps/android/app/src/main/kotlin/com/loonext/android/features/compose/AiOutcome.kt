@@ -24,6 +24,8 @@ object AiOutcome {
     const val FEATURE_ENRICH = "enrich"
     const val FEATURE_VOICEMAIL_TRANSCRIPT = "voicemail_transcript"
     const val FEATURE_CALL_WRAPUP = "call_wrapup"
+    /** Only ever [USED], when somebody opens a record behind an answer. */
+    const val FEATURE_ASK = "ask"
 
     /**
      * What happened to a dictated wrap-up.

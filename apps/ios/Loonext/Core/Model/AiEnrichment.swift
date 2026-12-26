@@ -110,6 +110,8 @@ struct CompanyAiSettings: Codable, Sendable {
     /// they can already read, and every line taps through to the message it came
     /// from.
     @Default<DefaultTrue> var summarize_threads: Bool
+    /// Answer the crew's questions on the Lou page. Read by the crew alone.
+    @Default<DefaultTrue> var ask_lou: Bool
 
     init(
         enrich_task_address: Bool,
@@ -119,7 +121,8 @@ struct CompanyAiSettings: Codable, Sendable {
         transcribe_voicemail: Bool = true,
         voicemail_intake: Bool = false,
         call_wrapup: Bool = true,
-        summarize_threads: Bool = true
+        summarize_threads: Bool = true,
+        ask_lou: Bool = true
     ) {
         self.enrich_task_address = enrich_task_address
         self.enrich_task_due = enrich_task_due
@@ -129,6 +132,7 @@ struct CompanyAiSettings: Codable, Sendable {
         self.voicemail_intake = voicemail_intake
         self.call_wrapup = call_wrapup
         self.summarize_threads = summarize_threads
+        self.ask_lou = ask_lou
     }
 
     /// Any enrichment on: the New task form should call /tasks/enrich.

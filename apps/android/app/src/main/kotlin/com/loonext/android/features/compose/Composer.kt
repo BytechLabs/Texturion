@@ -44,6 +44,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
@@ -1672,6 +1673,7 @@ fun ComposerField(
     modifier: Modifier = Modifier,
     /** Where the caret is, for a picker that opens at it. Nothing is read from the words here. */
     onCaretChange: ((Int) -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
     // The field keeps its own selection so the caret can be reported; a change
     // that arrives from outside (a saved reply, a picked mention) moves it to the end.
@@ -1689,6 +1691,7 @@ fun ComposerField(
         ),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         maxLines = 6,
+        keyboardOptions = keyboardOptions,
         modifier = modifier,
         // The padding is inside the field, so a tap above or below the line still lands in it.
         decorationBox = { inner ->

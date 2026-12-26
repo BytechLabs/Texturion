@@ -618,8 +618,8 @@ struct ShellView: View {
                     .toolbar(.hidden, for: .tabBar)
             }
             Tab("Lou", systemImage: "circle.dotted", value: ShellTab.lou) {
+                // It leaves room for the pill itself, and gives it back to the keyboard.
                 LouTab(graph: graph, companyId: companyId, me: hydratedMe)
-                    .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
                     .toolbar(.hidden, for: .tabBar)
             }
             Tab("Contacts", systemImage: "person.2", value: ShellTab.contacts) {

@@ -3,7 +3,7 @@ import XCTest
 
 @testable import Loonext
 
-/// The Lou page: what each switch changes, what is sent, and how it looks.
+/// Settings, Lou: what each switch changes, what is sent, and how it looks.
 @MainActor
 final class LouSectionTests: XCTestCase {
     private func turned(
@@ -42,7 +42,7 @@ final class LouSectionTests: XCTestCase {
         XCTAssertEqual(louRowsShown(some, canEdit: true).map(\.key).count, louSkills.count)
         XCTAssertEqual(
             louRowsShown(some, canEdit: false).map(\.key),
-            ["thread_summary", "enrich", "voicemail_transcript", "call_wrapup"]
+            ["ask", "thread_summary", "enrich", "voicemail_transcript", "call_wrapup"]
         )
     }
 
@@ -58,7 +58,7 @@ final class LouSectionTests: XCTestCase {
 
         let switches = [
             "enrich_task_address", "enrich_task_due", "suggest_replies", "transcribe_voicemail",
-            "voicemail_intake", "summarize_threads",
+            "voicemail_intake", "summarize_threads", "ask_lou",
         ]
         var expected = Dictionary(uniqueKeysWithValues: switches.map { ($0, JSONValue.bool(true)) })
         expected["call_wrapup"] = .bool(false)
@@ -69,7 +69,7 @@ final class LouSectionTests: XCTestCase {
         XCTAssertEqual(sent.last?.body, .object(expected))
     }
 
-    func testTheLouPageInBothThemes() async throws {
+    func testSettingsLouInBothThemes() async throws {
         for (name, role, locale) in [
             ("lou", MemberRole.owner, MessageLocale.en),
             ("lou french", MemberRole.owner, MessageLocale.frCA),
@@ -86,19 +86,15 @@ final class LouSectionTests: XCTestCase {
                 {"key":"enrich","label":"tasks filled in","used":14,"cap":300,"enabled":true}]}
                 """,
             ]
-            let me = Me(
-                user_id: "u1", display_name: "Dana Brightside",
-                memberships: [
-                    Membership(company_id: "c1", name: "Brightside", role: role, subscription_status: "active")
-                ],
-                email_state: nil, company: nil
-            )
             try await keepPictures(
                 name, height: 1000, answers: answers, until: "GET /v1/company/ai-settings"
             ) { server in
-                LouTab(
-                    graph: AppGraph(sessionStore: signedInStore(), transport: server), companyId: "c1", me: me
-                )
+                ScrollView {
+                    LouSectionView(
+                        graph: AppGraph(sessionStore: signedInStore(), transport: server), companyId: "c1", role: role
+                    )
+                }
+                .background(BrandColor.canvas)
                 .environment(\.appLocale, locale)
             }
         }

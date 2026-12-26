@@ -96,6 +96,8 @@ object CacheKeys {
     fun billing(companyId: String) = "billing/$companyId"
     fun workspace(companyId: String) = "workspace/$companyId"
     fun calling(companyId: String) = "calling/$companyId"
+    /** The questions asked of Lou since the app opened. Kept here and nowhere else. */
+    fun askLou(companyId: String) = "askLou/$companyId"
     fun aiSettings(companyId: String) = "aiSettings/$companyId"
 
     /**

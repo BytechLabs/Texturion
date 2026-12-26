@@ -477,6 +477,8 @@ data class CompanyAiSettings(
      * not thereby agreed to send forty.
      */
     val summarize_threads: Boolean = true,
+    /** Whether the crew can ask Lou questions about the workspace's own records. */
+    val ask_lou: Boolean = true,
 )
 
 /** Matches the column's CHECK constraint (migration 20260724120000). */

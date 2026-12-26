@@ -1,0 +1,42 @@
+package com.loonext.android.core.model
+
+import kotlinx.serialization.Serializable
+
+/** The server takes this many characters in a question to Lou, and this many earlier ones. */
+const val ASK_LOU_QUESTION_MAX = 500
+const val ASK_LOU_EARLIER_MAX = 3
+
+@Serializable
+data class LouExchange(val question: String, val answer: String)
+
+@Serializable
+data class LouQuestion(val question: String, val earlier: List<LouExchange>)
+
+/** A record behind an answer. Mirrors `LouSource` in apps/api/src/lou/records.ts. */
+@Serializable
+data class LouSource(
+    /** conversation, task, contact, call, payment, quote or file. */
+    val kind: String,
+    val id: String,
+    val conversation_id: String? = null,
+    val message_id: String? = null,
+    /** Empty for somebody without a name or a number. */
+    val title: String = "",
+    val text: String = "",
+    val at: String? = null,
+    /** Whether [at] is a day without a time. */
+    val all_day: Boolean = false,
+    val amount_cents: Int? = null,
+    val currency: String? = null,
+)
+
+@Serializable
+data class LouAnswer(
+    val answer: String? = null,
+    val sources: List<LouSource> = emptyList(),
+    /** Why there is no answer. */
+    val reason: String? = null,
+)
+
+/** One question of this sitting. [result] is null while Lou is still looking. */
+data class LouTurn(val id: String, val question: String, val result: LouAnswer? = null)

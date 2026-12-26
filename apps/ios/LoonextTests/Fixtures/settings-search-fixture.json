@@ -915,6 +915,27 @@
    ]
   },
   {
+   "id": "ai:ai-ask",
+   "section": "ai",
+   "anchor": "ai-ask",
+   "page": null,
+   "en": [
+    "Answer questions",
+    "ask lou",
+    "questions",
+    "assistant",
+    "search records",
+    "ai"
+   ],
+   "fr": [
+    "Répondre aux questions",
+    "demander à lou",
+    "questions",
+    "assistant",
+    "ia"
+   ]
+  },
+  {
    "id": "ai:ai-replies",
    "section": "ai",
    "anchor": "ai-replies",
@@ -2157,6 +2178,7 @@
    "ids": [
     "usage:usage-lou",
     "ai:ai-business",
+    "ai:ai-ask",
     "ai:ai-replies",
     "ai:ai-task"
    ]
@@ -2189,6 +2211,7 @@
     "billing:pause-plan",
     "account:change-password",
     "ai:ai-business",
+    "ai:ai-ask",
     "ai:ai-task",
     "usage:usage-history",
     "account:two-factor",
