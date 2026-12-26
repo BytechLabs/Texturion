@@ -1,5 +1,6 @@
 package com.loonext.android.features.thread
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +64,8 @@ class MoneyLine(
     val main: NextStep? = null,
     /** Everything else, in the menu. */
     val more: List<LineAction> = emptyList(),
+    /** They said yes, and nobody has booked the work yet: green, with its button. */
+    val saidYes: Boolean = false,
 )
 
 /** The payments or the quotes of a conversation. */
@@ -121,13 +124,20 @@ internal fun FoldButton(label: String, open: Boolean, onClick: () -> Unit) {
 /** Beside a row of amounts one button gets pressed for the wrong amount, so what can be done is in the menu. */
 @Composable
 private fun Line(line: MoneyLine) {
-    val more = line.main?.actions.orEmpty() + line.more
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val step = line.main?.takeIf { line.saidYes }
+    val more = if (step == null) line.main?.actions.orEmpty() + line.more else line.more
+    val green = LeadTone.GOOD.colors()
+    val quiet = if (line.saidYes) green.ink.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
     var menuOpen by remember(line.id) { mutableStateOf(false) }
     val moreFor = t("payments.moreFor", "what" to "${line.title}, ${line.detail}")
     val pressable = if (more.isEmpty()) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = moreFor) { menuOpen = true }
     Row(
-        Modifier.fillMaxWidth().then(pressable).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier
+            .fillMaxWidth()
+            .then(if (line.saidYes) Modifier.background(green.fill) else Modifier)
+            .then(pressable)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -135,7 +145,7 @@ private fun Line(line: MoneyLine) {
             line.icon,
             contentDescription = null,
             tint = when (line.tone) {
-                LineTone.GOOD -> MaterialTheme.colorScheme.primary
+                LineTone.GOOD -> if (line.saidYes) green.ink else MaterialTheme.colorScheme.primary
                 LineTone.ALERT -> NoteAmber.ink()
                 LineTone.LATE -> warningInk()
                 LineTone.PLAIN -> quiet
@@ -148,7 +158,11 @@ private fun Line(line: MoneyLine) {
                     line.title,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
-                    color = if (line.tone == LineTone.LATE) warningInk() else MaterialTheme.colorScheme.onSurface,
+                    color = when {
+                        line.saidYes -> green.ink
+                        line.tone == LineTone.LATE -> warningInk()
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -170,6 +184,7 @@ private fun Line(line: MoneyLine) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        step?.let { NextStepButton(it, LeadTone.GOOD) }
         ActionMenu(menuOpen, { menuOpen = false }, more)
     }
 }

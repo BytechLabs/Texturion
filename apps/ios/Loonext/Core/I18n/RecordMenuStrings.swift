@@ -35,7 +35,7 @@ enum RecordMenuStrings {
             "recordMenu.optIn": "Mark opted in again",
             "recordMenu.carrierStop":
                 "This customer texted STOP. Only they can undo it, by texting START to your number.",
-            "recordMenu.optOut": "Opt out of texts",
+            "recordMenu.optOut": "Stop texting them",
             "recordMenu.copyText": "Copy text",
             "recordMenu.retry": "Retry send",
             "recordMenu.makeTask": "Make a task",
@@ -91,7 +91,7 @@ enum RecordMenuStrings {
             "recordMenu.optIn": "Marquer comme réabonné",
             "recordMenu.carrierStop":
                 "Ce client a texté STOP. Lui seul peut annuler cela, en textant START à votre numéro.",
-            "recordMenu.optOut": "Désabonner des textos",
+            "recordMenu.optOut": "Ne plus leur envoyer de textos",
             "recordMenu.copyText": "Copier le texte",
             "recordMenu.retry": "Renvoyer",
             "recordMenu.makeTask": "Créer une tâche",

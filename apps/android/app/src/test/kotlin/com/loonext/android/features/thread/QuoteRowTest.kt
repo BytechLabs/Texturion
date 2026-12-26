@@ -72,7 +72,7 @@ class QuoteRowTest {
         }
     }
 
-    private fun more() = compose.onNodeWithText("Quote for $480").performClick()
+    private fun more() = compose.onNodeWithText("$480", substring = true).performClick()
 
     @Test
     fun `three lines show, and each opens what can be done with it`() {
@@ -110,12 +110,13 @@ class QuoteRowTest {
     }
 
     @Test
-    fun `a yes leads to the payment here, and its task carries the booking`() {
+    fun `a yes offers the booking beside it, and the payment in its menu`() {
         show(quote(QuoteStatus.ACCEPTED, task = QuoteTask("t1")), canCharge = true)
-        compose.onNodeWithText("Book the work").assertDoesNotExist()
+        compose.onNodeWithText("Said yes to", substring = true).assertExists()
         more()
         compose.onNodeWithText("Ask for payment").performClick()
-        assertEquals(listOf("pay"), pressed)
+        compose.onNodeWithText("Book the work").performClick()
+        assertEquals(listOf("pay", "book t1"), pressed)
     }
 
     @Test

@@ -139,7 +139,7 @@ class ContactSelectionTest {
         pick("Dana Whitcomb")
 
         compose.onNodeWithContentDescription("More actions for Dana Whitcomb").performClick()
-        waitFor("Opt out")
+        waitFor("Stop texting them")
         compose.onNodeWithText("Merge").assertDoesNotExist()
         compose.onNodeWithText("Select all 3").performClick()
         waitFor("3 selected")

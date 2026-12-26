@@ -270,11 +270,19 @@ class ConversationScreenTest {
             ),
         )
         waitFor("Said yes to $1,850")
+        shoot("thread-said-yes")
         press("Said yes to")
         waitFor("Send the invoice")
-        assertFalse("said when it is pressed", shows("Book the work"))
-        press("Quote for $1,850")
-        waitFor("Book the work")
+        shoot("thread-work-said-yes")
+        press("Book the work")
+        waitFor("Replace the water heater")
+        shoot("thread-book-the-work")
+    }
+
+    @Test fun `picture of a task that is late`() {
+        show(Given(firstTexts, happened, tasks = listOf(task("t1", "Send the tile options", ""","due_at":"${at(2, "16:00")}","due_time_set":true""", who = ME))))
+        waitFor("Send the tile options")
+        shoot("thread-late-task")
     }
 
     @Test fun `on the day of a visit the button is On my way, and says what it sends`() {

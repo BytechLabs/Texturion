@@ -486,13 +486,13 @@ func quoteLine(
         rank: toBook ? 1 : quoteRank(status, isOpen: isOpen),
         symbol: isReminded ? "bell" : (isBooked ? "calendar.badge.checkmark" : quoteSymbol(status)),
         tone: isAccepted ? .good : .plain,
-        title: t("quotes.lineFor", ["amount": money]),
-        // The task it made is in the list under it, with the work and the way to book it.
-        detail: toBook ? t(state) : "\(t(state)), \(quote.description)",
+        title: t(toBook ? "thread.leadSaidYes" : "quotes.lineFor", ["amount": money]),
+        detail: toBook ? quote.description : "\(t(state)), \(quote.description)",
         main: next.first.map { first in
             NextStep(label: isSending ? t("quotes.sending") : first.label, actions: [first], isBusy: isSending)
         },
-        more: Array(next.dropFirst()) + rest
+        more: Array(next.dropFirst()) + rest,
+        saidYes: toBook
     )
 }
 

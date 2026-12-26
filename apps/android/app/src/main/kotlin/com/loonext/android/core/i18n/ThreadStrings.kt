@@ -178,8 +178,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.optOutTitle" to "Stop texts to this number?",
         "thread.optOutBody" to
             "This blocks future texts to this number and records the opt-out in the conversation.",
-        "thread.optOut" to "Opt out",
-        "thread.optOutOfTexts" to "Opt out of texts",
+        "thread.optOut" to "Stop texting",
 
         // --- Block a number (#696) -------------------------------------------
         "thread.blockTitle" to "Block this number?",
@@ -1019,8 +1018,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.optOutTitle" to "Arrêter les textos à ce numéro ?",
         "thread.optOutBody" to
             "Les prochains textos à ce numéro seront bloqués. Le désabonnement sera inscrit dans la conversation.",
-        "thread.optOut" to "Désabonner",
-        "thread.optOutOfTexts" to "Désabonner des textos",
+        "thread.optOut" to "Arrêter les textos",
 
         // --- Bloquer un numéro (#696) ----------------------------------------
         "thread.blockTitle" to "Bloquer ce numéro ?",

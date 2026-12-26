@@ -539,12 +539,12 @@ export const threadEn = {
   markOptedInAgain: "Mark opted in again",
   markedOptedInAgain: "Marked opted in again.",
   optOutUpdateFailed: "Couldn't update opt-out.",
-  optOutContact: "Opt out of texts",
+  optOutContact: "Stop texting them",
   optOutTitle: "Stop texts to {name} at this number?",
   optOutDescription:
     "This blocks future texts to this number and records the opt-out in the conversation.",
   optingOut: "Opting out…",
-  optOut: "Opt out",
+  optOut: "Stop texting",
   contactOptedOut: "Number opted out.",
   optOutFailed: "Couldn't opt out this number.",
 
@@ -1365,12 +1365,12 @@ export const threadFr: Translated<typeof threadEn> = {
   markOptedInAgain: "Marquer comme réabonné",
   markedOptedInAgain: "Marqué comme réabonné.",
   optOutUpdateFailed: "Impossible de mettre à jour le désabonnement.",
-  optOutContact: "Désabonner des textos",
+  optOutContact: "Ne plus leur envoyer de textos",
   optOutTitle: "Arrêter les textos à ce numéro pour {name} ?",
   optOutDescription:
     "Les prochains textos à ce numéro seront bloqués. Le désabonnement sera inscrit dans la conversation.",
   optingOut: "Désabonnement…",
-  optOut: "Désabonner",
+  optOut: "Arrêter les textos",
   contactOptedOut: "Numéro désabonné.",
   optOutFailed: "Impossible de désabonner ce numéro.",
 

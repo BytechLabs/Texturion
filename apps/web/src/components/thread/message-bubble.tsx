@@ -262,6 +262,7 @@ function MessageBubbleView({
   const outbound = direction === "outbound";
   const note = direction === "note";
   const author = direction === "inbound" ? contactName : (senderName ?? t("inbox.teammateFallback"));
+  const nameShown = !note && namesSender && senderName;
   const authorId = useId();
   const bodyId = useId();
   const hasBody = message.body.trim() !== "";
@@ -306,7 +307,7 @@ function MessageBubbleView({
           outbound ? "items-end" : "items-start",
         )}
       >
-        {!note && namesSender && senderName && (
+        {nameShown && attachments.length > 0 && (
           <span aria-hidden className="px-1 text-[13px] text-app-muted">{senderName}</span>
         )}
         <span id={authorId} className="sr-only">
@@ -326,9 +327,9 @@ function MessageBubbleView({
               done && "opacity-65",
             )}
           >
-            {note && (
+            {(note || nameShown && attachments.length === 0) && (
               <span aria-hidden className="block text-[13px] font-semibold">
-                {t("thread.noteFrom", { name: author })}
+                {note ? t("thread.noteFrom", { name: author }) : senderName}
               </span>
             )}
             {hasBody && (

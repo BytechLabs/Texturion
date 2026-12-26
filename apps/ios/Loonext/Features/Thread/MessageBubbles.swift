@@ -83,7 +83,7 @@ struct MessageBubble: View {
 
     var body: some View {
         VStack(alignment: outbound ? .trailing : .leading, spacing: 3) {
-            if namesSender {
+            if namesSender, !namedInside {
                 // Read out with the words below, so it isn't a stop of its own.
                 Text(authorName)
                     .font(.golos(13))
@@ -172,6 +172,9 @@ struct MessageBubble: View {
         )
     }
 
+    /// A photo has no room for a name, so there it stands above.
+    private var namedInside: Bool { namesSender && !note && message.attachments.isEmpty }
+
     private var hasPhoneLinks: Bool {
         !note && onSelectPhone != nil && !MessagePhones.find(in: message.body).isEmpty
     }
@@ -196,6 +199,24 @@ struct MessageBubble: View {
     }
 
     private var words: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            if namedInside {
+                Text(authorName)
+                    .font(.golos(13, weight: .semibold))
+                    .foregroundStyle(ink)
+                    .accessibilityHidden(true)
+            }
+            bodyWords
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(fill, in: speechShape(message.direction))
+        .overlay { if failed { notDelivered } }
+        .contentShape(.contextMenuPreview, speechShape(message.direction))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var bodyWords: some View {
         Text(phoneBody)
             .font(.golos(16))
             .lineSpacing(3)
@@ -211,12 +232,6 @@ struct MessageBubble: View {
                 return .handled
             })
             .accessibilityLabel("\(from) \(message.body)", isEnabled: !hasPhoneLinks)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(fill, in: speechShape(message.direction))
-            .overlay { if failed { notDelivered } }
-            .contentShape(.contextMenuPreview, speechShape(message.direction))
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var notDelivered: some View {

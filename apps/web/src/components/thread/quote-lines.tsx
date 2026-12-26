@@ -269,10 +269,11 @@ export function useQuoteLines({
       rank: rankOf(status, toBook !== null),
       icon: iconOf(status, booked, Boolean(waiting)),
       tone: status === "accepted" ? "good" : undefined,
-      title: t("quotes.lineFor", { amount: price }),
+      title: t(toBook ? "thread.leadSaidYes" : "quotes.lineFor", { amount: price }),
       detail: toBook
-        ? t(QUOTE_STATUS_KEYS[status])
+        ? quote.description
         : `${t(waiting ? "quotes.reminded" : (booked ? "quotes.booked" : QUOTE_STATUS_KEYS[status]))}, ${quote.description}`,
+      saidYes: toBook !== null,
       main: hasNext ? { label: busy ? t("quotes.sending") : first.label, busy, actions: [first] } : undefined,
       more: hasNext ? rest : steps,
     };

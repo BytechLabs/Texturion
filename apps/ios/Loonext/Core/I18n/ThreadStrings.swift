@@ -198,8 +198,7 @@ enum ThreadStrings {
             "thread.optOutTitle": "Stop texts to this number?",
             "thread.optOutBody":
                 "This blocks future texts to this number and records the opt-out in the conversation.",
-            "thread.optOut": "Opt out",
-            "thread.optOutOfTexts": "Opt out of texts",
+            "thread.optOut": "Stop texting",
             "thread.blockTitle": "Block this number?",
             "thread.blockBody":
                 "Future texts and calls from this number go straight to spam. "
@@ -1034,8 +1033,7 @@ enum ThreadStrings {
             "thread.optOutTitle": "Arrêter les textos à ce numéro ?",
             "thread.optOutBody":
                 "Les prochains textos à ce numéro seront bloqués. Le désabonnement sera inscrit dans la conversation.",
-            "thread.optOut": "Désabonner",
-            "thread.optOutOfTexts": "Désabonner des textos",
+            "thread.optOut": "Arrêter les textos",
             "thread.blockTitle": "Bloquer ce numéro ?",
             "thread.blockBody":
                 "Les prochains textos et appels de ce numéro iront directement aux "

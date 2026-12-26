@@ -33,7 +33,7 @@ object RecordMenuStrings : AppStrings.Section {
         "recordMenu.optIn" to "Mark opted in again",
         "recordMenu.carrierStop" to
             "This customer texted STOP. Only they can undo it, by texting START to your number.",
-        "recordMenu.optOut" to "Opt out of texts",
+        "recordMenu.optOut" to "Stop texting them",
         "recordMenu.copyText" to "Copy text",
         "recordMenu.retry" to "Retry send",
         "recordMenu.makeTask" to "Make a task",
@@ -87,7 +87,7 @@ object RecordMenuStrings : AppStrings.Section {
         "recordMenu.optIn" to "Marquer comme réabonné",
         "recordMenu.carrierStop" to
             "Ce client a texté STOP. Lui seul peut annuler cela, en textant START à votre numéro.",
-        "recordMenu.optOut" to "Désabonner des textos",
+        "recordMenu.optOut" to "Ne plus leur envoyer de textos",
         "recordMenu.copyText" to "Copier le texte",
         "recordMenu.retry" to "Renvoyer",
         "recordMenu.makeTask" to "Créer une tâche",

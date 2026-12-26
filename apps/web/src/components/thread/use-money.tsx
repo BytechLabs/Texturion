@@ -51,6 +51,8 @@ export interface MoneyLine {
   rank: number;
   icon: LucideIcon;
   tone?: "good" | "alert" | "late";
+  /** They said yes, and nobody has booked the work yet. */
+  saidYes?: boolean;
   title: string;
   detail: string;
   main?: NextAction;
@@ -179,11 +181,12 @@ export function MoneyLines({ lines, pressing }: { lines: MoneyLine[]; pressing: 
 
 function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
   const t = useT();
-  const tone = lead?.tone;
+  // Work they said yes to is green until it is booked, also where the conversation leads with something else.
+  const tone = lead?.tone ?? (line.saidYes ? "good" : undefined);
   const { title, detail } = lead && !lead.quiet ? lead : line;
   const Icon = line.icon;
-  // Only what the conversation leads with has its button. Beside a row of amounts one
-  // button gets pressed for the wrong amount, so the others keep it in the menu.
+  // Beside a row of amounts a button gets pressed for the wrong amount, so an amount keeps
+  // it in the menu unless the conversation leads with it.
   const showsStep = tone !== undefined;
   const more = showsStep ? line.more : [...(line.main?.actions ?? []), ...line.more];
   const late = !tone && line.tone === "late" && "text-warning";

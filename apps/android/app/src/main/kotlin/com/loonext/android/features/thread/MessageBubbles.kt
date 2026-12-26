@@ -187,12 +187,14 @@ internal fun MessageBubble(
         )
     }
 
+    // A photo has no room for a name, so there it stands above.
+    val namedInside = namesSender && !note && message.attachments.isEmpty()
     Column(
         modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
         horizontalAlignment = side,
     ) {
-        if (namesSender) {
+        if (namesSender && !namedInside) {
             // Read out with the words below, so it isn't a stop of its own.
             Text(
                 authorName,
@@ -217,6 +219,7 @@ internal fun MessageBubble(
                     MessageWords(
                         message = message,
                         authorName = authorName,
+                        named = namedInside,
                         onPress = onPress,
                         references = references,
                         onSelectPhone = onSelectPhone,
@@ -265,6 +268,8 @@ private fun DoneCheck() {
 private fun MessageWords(
     message: Message,
     authorName: String,
+    /** The first of a colleague's in a row says whose they are. */
+    named: Boolean,
     onPress: () -> Unit,
     references: ReferenceSource?,
     onSelectPhone: ((String) -> Unit)?,
@@ -311,7 +316,15 @@ private fun MessageWords(
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        if (note) Text(from, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = ink)
+        if (note || named) {
+            Text(
+                if (note) from else authorName,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = ink,
+                modifier = if (note) Modifier else Modifier.clearAndSetSemantics {},
+            )
+        }
         if (message.body.isNotBlank() && note && references != null) {
             // An internal note only: the words to a customer are never read for references.
             ReferenceText(text = message.body, source = references, style = words.copy(color = ink))

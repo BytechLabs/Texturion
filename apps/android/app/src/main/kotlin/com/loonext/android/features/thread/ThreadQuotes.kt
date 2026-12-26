@@ -457,9 +457,9 @@ internal fun quoteLine(
             else -> Icons.Outlined.Cancel
         },
         tone = if (status == QuoteStatus.ACCEPTED) LineTone.GOOD else LineTone.PLAIN,
-        title = t("quotes.lineFor", "amount" to money),
-        // The task it made is in the list under it, with the work and the way to book it.
-        detail = if (toBook == null) "${t(state)}, ${quote.description}" else t(state),
+        title = t(if (toBook == null) "quotes.lineFor" else "thread.leadSaidYes", "amount" to money),
+        saidYes = toBook != null,
+        detail = if (toBook == null) "${t(state)}, ${quote.description}" else quote.description,
         main = next.firstOrNull()?.let {
             NextStep(if (sending) t("quotes.sending") else it.label, listOf(it), busy = sending)
         },
