@@ -130,7 +130,12 @@ export function purgeLabel(row: TrashRow, t: Translate): string {
   }
 }
 
-/** The second line: what is inside, in a few words. */
+/** The deleted text or note itself, or null when there are no words to show. */
+export function wordsOf(row: TrashRow): string | null {
+  return (row.kind === "message" && row.message.snippet?.trim()) || null;
+}
+
+/** The second line: what is inside, in a few words. A text is quoted, or a short one reads as a label. */
 export function detailLabel(row: TrashRow, t: Translate): string {
   switch (row.kind) {
     case "contact": {
@@ -145,8 +150,8 @@ export function detailLabel(row: TrashRow, t: Translate): string {
         : t("trash.messageCountMany", { count });
     }
     case "message": {
-      const snippet = row.message.snippet?.trim();
-      return snippet || t("trash.noSnippet");
+      const text = wordsOf(row);
+      return text ? t("trash.quoted", { text }) : t("trash.noSnippet");
     }
     case "call": {
       const { outcome, has_voicemail } = row.call;

@@ -53,6 +53,7 @@ import com.loonext.android.core.model.TrashItem
 import com.loonext.android.core.model.TrashKind
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.thread.memberNames
+import com.loonext.android.features.thread.noteWellColor
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.CopyablePhoneNumber
@@ -338,6 +339,23 @@ private fun TrashedPhoto(label: String, load: suspend () -> String) {
     )
 }
 
+/** The deleted words, looking like what they were: a text, or the crew's own note. */
+@Composable
+private fun TrashedWords(words: String, isNote: Boolean) {
+    Text(
+        words,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier
+            .padding(top = 8.dp, bottom = 4.dp)
+            .background(
+                if (isNote) noteWellColor() else MaterialTheme.colorScheme.surfaceContainerHigh,
+                MaterialTheme.shapes.medium,
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    )
+}
+
 /** What one deleted thing was, and the way back. */
 @Composable
 private fun TrashSheet(
@@ -355,6 +373,7 @@ private fun TrashSheet(
     val say: Say = { key, vars -> AppStrings.translate(locale, key, vars) }
     val kind = trashKindLabel(item, say)
     val who = trashWhoLabel(item, say)
+    val words = trashWords(item)
     val detail = trashDetailLabel(item, say)
     val linked = item.message?.linked_tasks ?: item.call?.linked_tasks.orEmpty()
     val deleted = timedText(label = { TimestampFormat.label(it, TimestampFormat.Style.LONG, locale) }) { time ->
@@ -371,7 +390,9 @@ private fun TrashSheet(
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
-        if (detail.isNotEmpty() && detail != kind) {
+        if (words != null) {
+            TrashedWords(words, isNote = item.message?.direction == "note")
+        } else if (detail.isNotEmpty() && detail != kind) {
             CopyablePhoneNumber(
                 trashNumberIn(detail, item),
                 label = detail,

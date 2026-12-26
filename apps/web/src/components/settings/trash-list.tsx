@@ -22,6 +22,7 @@ import { useMembers } from "@/lib/api/team";
 import { usePurgeTrashItem, useRestoreFromTrash, useTrash, useTrashedPhoto } from '@/lib/api/trash';
 import type { TrashRow } from '@/lib/api/trash';
 import { useActiveCompany } from "@/lib/company/provider";
+import { cn } from "@/lib/utils";
 import { formatPhone } from "@/lib/format/phone";
 import { formatTimestamp } from "@/lib/format/time";
 import { restoreNotice } from "@/lib/hooks/use-records-delete";
@@ -35,6 +36,7 @@ import {
   kindLabel,
   purgeLabel,
   whoLabel,
+  wordsOf,
 } from "@/lib/settings/trash-row";
 
 const KIND_ICON: Record<TrashRow["kind"] | "note" | "photo", LucideIcon> = {
@@ -188,6 +190,22 @@ function TrashedPhoto({ id }: { id: string }) {
   );
 }
 
+/** The deleted words, looking like what they were: a text, or the crew's own note. */
+function TrashedWords({ row, words }: { row: TrashRow; words: string }) {
+  return (
+    <p
+      className={cn(
+        "w-fit max-w-full rounded-app-bub px-3.5 py-2.5 text-base break-words whitespace-pre-wrap",
+        iconKind(row) === "note"
+          ? "border border-app-amber-line bg-app-amber-bg text-app-amber-ink"
+          : "bg-muted",
+      )}
+    >
+      {words}
+    </p>
+  );
+}
+
 /** What one deleted thing was, and the way back. */
 function TrashDetails({
   row,
@@ -216,6 +234,7 @@ function TrashDetails({
   const when = formatTimestamp(row.deleted_at, { style: "long", t });
   const kind = kindLabel(row, t);
   const who = whoLabel(row, t);
+  const words = wordsOf(row);
   const detail = detailLabel(row, t);
   const linked = row.kind === "message" ? row.message.linked_tasks :
     (row.kind === "call" ? row.call.linked_tasks : undefined);
@@ -239,7 +258,8 @@ function TrashDetails({
               <NumberOrWords row={row} label={who} />
             </p>
           )}
-          {detail && detail !== kind && (
+          {words && <TrashedWords row={row} words={words} />}
+          {!words && detail && detail !== kind && (
             <p className="break-words whitespace-pre-line">
               <NumberOrWords row={row} label={detail} />
             </p>

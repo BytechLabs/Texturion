@@ -11447,5 +11447,6 @@ Settings filled up one button at a time. Each feature put its action on the row 
 
 - **A deleted photo goes by its customer, and opening it shows it.** Nobody knows a photo by its file name. Only people who may delete records can open it, a photo on a number they can't see stays out of reach, and a reported photo is never shown.
 - **A task linked to something in the Trash goes by its title**, not its number (D150). It is shown only to people who could already see the number.
+- **A deleted text or note looks like one** when opened, in a bubble, and is in quotes in the list. A short text such as "Thursday" read as a label.
 - **The question before "Delete forever" is one sentence** about the thing itself.
 - **A greeting callers hear now is marked "In use"** and listed last when one has to go. The warning about numbers going back to the written words is only for those.

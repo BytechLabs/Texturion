@@ -129,7 +129,7 @@ class TrashLogicTest {
     fun `detail line says what is inside`() {
         assertEquals("1 message", trashDetailLabel(item("conversation") { it.copy(conversation = TrashConversationDetail(message_count = 1)) }, en))
         assertEquals("12 messages", trashDetailLabel(item("conversation") { it.copy(conversation = TrashConversationDetail(message_count = 12)) }, en))
-        assertEquals("See you", trashDetailLabel(item("message") { it.copy(message = TrashMessageDetail(snippet = " See you ")) }, en))
+        assertEquals("“See you”", trashDetailLabel(item("message") { it.copy(message = TrashMessageDetail(snippet = " See you ")) }, en))
         assertEquals("No text", trashDetailLabel(item("message") { it.copy(message = TrashMessageDetail(snippet = null)) }, en))
         assertEquals("Missed", trashDetailLabel(item("call") { it.copy(call = TrashCallDetail(outcome = "missed")) }, en))
         assertEquals(
