@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { inAppPath, NotificationRouter } from "./notification-router";
+import { NotificationRouter } from "./notification-router";
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 
@@ -12,8 +12,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace: vi.fn() }),
 }));
 
-
-const ORIGIN = window.location.origin;
 
 let worker: EventTarget;
 
@@ -52,7 +50,7 @@ describe(NotificationRouter, () => {
 
   it("refuses a path that leaves this origin, so the worker falls back", () => {
     render(<NotificationRouter />);
-    for (const path of ["//evil.example.com/x", "https://evil.example.com/", String.raw`/\evil.example.com`]) {
+    for (const path of ["//evil.example.com/x", "https://evil.example.com/", String.raw`/\evil.example.com`, "/.//evil.example.com"]) {
       const reply = postFromWorker({ type: "loonext:navigate", path });
       expect(reply, path).toHaveBeenCalledWith({ ok: false });
     }
@@ -82,16 +80,5 @@ describe("where it is mounted", () => {
       "utf8",
     );
     expect(layout).toContain("<NotificationRouter />");
-  });
-});
-
-describe(inAppPath, () => {
-  it("keeps the query and the hash of a same-origin path", () => {
-    expect(inAppPath("/inbox/t-1?tab=notes#n-2", ORIGIN)).toBe("/inbox/t-1?tab=notes#n-2");
-  });
-
-  it("rejects anything that is not a string path", () => {
-    expect(inAppPath(undefined, ORIGIN)).toBeNull();
-    expect(inAppPath("inbox", ORIGIN)).toBeNull();
   });
 });

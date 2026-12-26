@@ -215,6 +215,7 @@ export {
   TYPING_TTL_MS,
   presenceFor,
   presenceLabel,
+  readPresenceState,
   type PresenceEntry,
   type Viewer,
 } from "./presence";
