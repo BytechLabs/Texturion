@@ -19,13 +19,14 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.SettingChoice
 import com.loonext.android.core.model.SettingChoices
@@ -49,7 +50,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -209,6 +209,8 @@ class IssueEvidenceScreenshotTest {
                     path == "/v1/on-call" -> MockResponse(body = """{"data":[]}""")
                     path == "/v1/calendar/feed" -> MockResponse(body = """{"active":false}""")
                     path == "/v1/planner" -> MockResponse(body = plannerWeekJson())
+                    path == "/v1/planner/move" -> MockResponse(body = plannerMoveJson(request.url.queryParameter("person")))
+                    path == "/v1/planner/fill" -> MockResponse(body = plannerFillJson())
                     else -> MockResponse(code = 404, body = """{"error":"not in this test"}""")
                 }
             }
@@ -931,22 +933,59 @@ class IssueEvidenceScreenshotTest {
 
     @Test fun `planner light`() = planner("planner", dark = false)
     @Test fun `planner dark`() = planner("planner", dark = true)
+    @Test fun `planner day off light`() = planner("planner-day-off", dark = false, sheet = false) { showDayOff() }
+    @Test fun `planner day off dark`() = planner("planner-day-off", dark = true, sheet = false) { showDayOff() }
+    @Test fun `planner free name light`() = planner("planner-free-name", dark = false, sheet = false) {
+        compose.onNode(hasText("Priya Nair") and hasClickAction()).performScrollTo().performClick()
+        waitForText("Time off")
+    }
+    @Test fun `planner another day light`() = planner("planner-another-day", dark = false, sheet = false) {
+        val next = java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(1)
+        compose.onNodeWithContentDescription(TimestampFormat.fullDay(next, "en"), substring = true).performClick()
+        waitForText("Call back about the permit")
+    }
+    @Test fun `planner not working light`() = planner("planner-not-working", dark = false, sheet = false) {
+        compose.onNodeWithText("Not working: Ada Moss").performScrollTo().performClick()
+        compose.onNodeWithText("Ada Moss").performScrollTo().performClick()
+        waitForText("Time off")
+    }
+    @Test fun `planner to book light`() = planner("planner-to-book", dark = false, sheet = false) { openToBook() }
     @Test fun `planner booking light`() = planner("planner-booking", dark = false) { openBooking() }
     @Test fun `planner booking dark`() = planner("planner-booking", dark = true) { openBooking() }
+    @Test fun `planner repeating visit light`() = planner("planner-repeating", dark = false) { openRepeating() }
+    @Test fun `planner repeating menu light`() = planner("planner-repeating-menu", dark = false, sheet = false) {
+        openRepeating()
+        compose.onNodeWithContentDescription("More actions").performClick()
+    }
+    @Test fun `planner book a task light`() = planner("planner-book-a-task", dark = false, sheet = false) {
+        compose.onNodeWithContentDescription("Book a task").performClick()
+        waitForText("Replace kitchen shutoff valve")
+    }
+    @Test fun `planner move visits light`() = planner("planner-move-visits", dark = false) {
+        compose.onNode(hasText("Dana Brightside") and hasClickAction()).performScrollTo().performClick()
+        compose.onNodeWithText("Move visits").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Was ", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
     @Test fun `planner new booking light`() = planner("planner-new-booking", dark = false) { openNewBooking() }
+    @Test fun `planner time off light`() = planner("planner-time-off", dark = false) { openTimeOff() }
+    @Test fun `planner time off dark`() = planner("planner-time-off", dark = true) { openTimeOff() }
     @Test fun `planner hours light`() = planner("planner-hours", dark = false) { openHours() }
     @Test fun `planner hours dark`() = planner("planner-hours", dark = true) { openHours() }
 
-    private fun planner(name: String, dark: Boolean, open: (() -> Unit)? = null) = shoot(
+    @Test fun `planner move day light`() = planner("planner-move-day", dark = false) { openMoveDay() }
+    @Test fun `planner move day dark`() = planner("planner-move-day", dark = true) { openMoveDay() }
+    @Test fun `planner book all light`() = planner("planner-book-all", dark = false) { openBookAll() }
+
+    private fun planner(name: String, dark: Boolean, sheet: Boolean = true, open: (() -> Unit)? = null) = shoot(
         name,
         dark,
         afterShow = {
-            waitForText("Replace kitchen shutoff valve")
+            waitForText("3 tasks to book")
             open?.invoke()
         },
-        captureTag = "planner-sheet".takeIf { open != null },
+        captureTag = "planner-sheet".takeIf { sheet && open != null },
     ) {
-        Planner(graph = graph, companyId = "co_1", role = "owner", timezone = "UTC", onClose = {}, onOpenTask = {})
+        Planner(graph = graph, companyId = "co_1", role = "owner", meUserId = "usr_1", timezone = "UTC", onClose = {}, onOpenTask = {})
     }
 
     private fun openBooking() {
@@ -954,13 +993,44 @@ class IssueEvidenceScreenshotTest {
         waitForText("Save")
     }
 
+    private fun openRepeating() {
+        compose.onNodeWithText("Clean the café kitchen").performScrollTo().performClick()
+        waitForText("Save")
+    }
+
+    private fun showDayOff() {
+        compose.onNodeWithTag("planner-days").performTouchInput { swipeUp() }
+    }
+
+    private fun openToBook() {
+        compose.onNodeWithText("3 tasks to book").performClick()
+        waitForText("Replace kitchen shutoff valve")
+    }
+
+    private fun openMoveDay() {
+        compose.onNodeWithText("Move day").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Was ", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun openBookAll() {
+        compose.onNodeWithText("Book all").performClick()
+        waitForText("No room in these two weeks")
+    }
+
     private fun openNewBooking() {
+        openToBook()
         compose.onNodeWithText("Replace kitchen shutoff valve").performScrollTo().performClick()
         waitForText("Book")
     }
 
+    private fun openTimeOff() {
+        compose.onNodeWithContentDescription("Time off for Lee Brennan", substring = true).performScrollTo().performClick()
+        waitForText("Weekly hours")
+    }
+
     private fun openHours() {
-        compose.onNodeWithContentDescription("Hours for Dana Brightside").performClick()
+        openTimeOff()
+        compose.onNodeWithText("Weekly hours").performClick()
         waitForText("Use company hours")
     }
 
@@ -971,28 +1041,76 @@ class IssueEvidenceScreenshotTest {
         val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
         val monday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
         val days = (0L until 14).map { monday.plusDays(it) }
-        fun hours(vararg closed: String) = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun").joinToString(",", "{", "}") {
-            if (it in closed) "\"$it\":null" else "\"$it\":{\"open\":\"08:00\",\"close\":\"17:00\"}"
+        // Everybody has the same weekday off, well away from today.
+        val shut = today.plusDays(4).dayOfWeek
+        fun hours(vararg closed: java.time.DayOfWeek) = java.time.DayOfWeek.entries.joinToString(",", "{", "}") {
+            val day = it.name.take(3).lowercase()
+            if (it == shut || it in closed) "\"$day\":null" else "\"$day\":{\"open\":\"08:00\",\"close\":\"17:00\"}"
         }
-        val open = days.joinToString(",", "{", "}") { "\"$it\":{\"off\":${it.dayOfWeek.value > 5},\"start\":\"08:00\",\"end\":\"17:00\",\"free\":\"08:00\"}" }
+        fun week(free: String = "08:00", off: (java.time.LocalDate) -> Boolean) = days.joinToString(",", "{", "}") {
+            "\"$it\":{\"off\":${off(it)},\"start\":\"08:00\",\"end\":\"17:00\",\"free\":\"${if (it == today) free else "08:00"}\"}"
+        }
+        val open = week { it.dayOfWeek == shut }
+        val lee = week { it.dayOfWeek == shut || it in today..today.plusDays(2) }
         return """
             {"today":"$today","days":[${days.joinToString(",") { "\"$it\"" }}],"more_tasks":false,
               "people":[
-                {"id":"usr_1","name":"Dana Brightside","hours":${hours("fri", "sat", "sun")},"own_hours":true,"days":$open},
-                {"id":"usr_2","name":"Sam Rivera","hours":${hours("sat", "sun")},"own_hours":false,"days":$open},
-                {"id":"usr_3","name":"Priya Nair","hours":${hours("sat", "sun")},"own_hours":false,"days":$open}
+                {"id":"usr_1","name":"Dana Brightside","hours":${hours()},"own_hours":false,"days":$open},
+                {"id":"usr_2","name":"Sam Rivera","hours":${hours()},"own_hours":false,"days":${week("10:00") { it.dayOfWeek == shut }}},
+                {"id":"usr_3","name":"Priya Nair","hours":${hours()},"own_hours":false,"days":$open},
+                {"id":"usr_4","name":"Lee Brennan","hours":${hours()},"own_hours":true,"days":$lee,
+                  "time_off":[{"id":"o1","from":"$today","to":"${today.plusDays(2)}"},{"id":"o2","from":"${today.plusDays(20)}","to":"${today.plusDays(20)}"}]},
+                {"id":"usr_5","name":"Ada Moss","hours":${hours(today.dayOfWeek)},"own_hours":true,"days":${week { it.dayOfWeek == shut || it.dayOfWeek == today.dayOfWeek }}}
               ],
               "tasks":[
                 {"id":"t1","title":"Replace kitchen shutoff valve","due":"${today.minusDays(3)}","done":false,"booked":false,"minutes":40,"assignee_ids":["usr_2"]},
                 {"id":"t2","title":"Inspect sink leak","due":null,"done":false,"booked":true,"minutes":null,"assignee_ids":["usr_1"]},
                 {"id":"t3","title":"Call back about the permit","due":"$today","done":false,"booked":true,"minutes":null,"assignee_ids":["usr_1"]},
-                {"id":"t4","title":"Paint the Harris house, exterior","due":"${today.plusDays(5)}","done":false,"booked":false,"minutes":null,"assignee_ids":[]}
+                {"id":"t4","title":"Paint the Harris house, exterior","due":"${today.plusDays(5)}","done":false,"booked":false,"minutes":null,"assignee_ids":[]},
+                {"id":"t5","title":"Clean the café kitchen","done":false,"booked":true,"repeats":true,"repeat":{"kind":"schedule","unit":"week","every":1},"assignee_ids":["usr_2"]},
+                {"id":"t6","title":"Hang the gutters at Cypress Ave","done":false,"booked":true,"assignee_ids":[]},
+                {"id":"t7","title":"Quote the Alvarez deck","done":false,"booked":false,"assignee_ids":[]},
+                {"id":"t8","title":"Fix the laundry drain","done":false,"booked":true,"assignee_ids":["usr_4"]},
+                {"id":"t9","title":"Swap the kitchen faucet","done":true,"booked":true,"assignee_ids":["usr_2"]}
               ],
               "bookings":[
+                {"id":"b7","task_id":"t9","assignee_id":"usr_2","date":"$today","start":"08:00","end":"10:00"},
                 {"id":"b1","task_id":"t2","assignee_id":"usr_1","date":"$today","start":"09:00","end":"11:00","warning":{"reason":"overlap","title":"Call back about the permit"}},
                 {"id":"b2","task_id":"t3","assignee_id":"usr_1","date":"$today","start":"10:30","end":"11:00","warning":{"reason":"overlap","title":"Inspect sink leak"}},
-                {"id":"b3","task_id":"t2","assignee_id":"usr_1","date":"${days[7]}","start":"09:00","end":"11:00","warning":null}
+                {"id":"b4","task_id":"t5","assignee_id":"usr_2","date":"$today","start":"13:00","end":"16:00"},
+                {"id":"b5","task_id":"t6","date":"$today","start":"08:00","end":"12:00"},
+                {"id":"b6","task_id":"t8","assignee_id":"usr_4","date":"$today","start":"13:00","end":"15:00","warning":{"reason":"off"}},
+                {"id":"b8","task_id":"t2","assignee_id":"usr_1","date":"${today.minusDays(1)}","start":"09:00","end":"11:00"},
+                {"id":"b9","task_id":"t3","assignee_id":"usr_2","date":"${today.plusDays(1)}","start":"09:00","end":"11:00"},
+                {"id":"b3","task_id":"t2","assignee_id":"usr_1","date":"${days[7]}","start":"09:00","end":"11:00"}
               ]}
+        """.trimIndent()
+    }
+
+    private fun plannerMoveJson(person: String?): String {
+        val to = java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(2)
+        val visits = listOf(
+            "" to """{"task_id":"t6","title":"Hang the gutters at Cypress Ave","date":"$to","start":"08:00","end":"12:00","assignee_ids":[]}""",
+            "usr_1" to """{"task_id":"t2","title":"Inspect sink leak","date":"$to","start":"09:00","end":"11:00","assignee_ids":["usr_1"]}""",
+            "usr_1" to """{"task_id":"t3","title":"Call back about the permit","date":"$to","start":"11:00","end":"11:30","assignee_ids":["usr_1"]}""",
+            "usr_2" to """{"task_id":"t5","title":"Clean the café kitchen","date":"$to","start":"13:00","end":"16:00","assignee_ids":["usr_2"]}""",
+            "usr_4" to """{"task_id":"t8","title":"Fix the laundry drain","date":"$to","start":"13:00","end":"15:00","assignee_ids":["usr_4"],"warning":{"reason":"off"}}""",
+        ).filter { (whose, _) -> person == null || whose == person }.joinToString(",") { it.second }
+        return """
+            {"to":"$to","visits":[$visits],
+             "save":[{"id":"b1","task_id":"t2","assignee_id":"usr_1","date":"$to","start":"09:00","end":"11:00"}],"remove":[],"texts":["t2"]}
+        """.trimIndent()
+    }
+
+    private fun plannerFillJson(): String {
+        val next = java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(2)
+        return """
+            {"people":["usr_1","usr_2"],"visits":[
+              {"task_id":"t1","title":"Replace kitchen shutoff valve","date":"$next","start":"08:00","end":"08:40","assignee_ids":["usr_2"]},
+              {"task_id":"t7","title":"Quote the Alvarez deck","date":"${next.plusDays(1)}","start":"08:00","end":"10:00","assignee_ids":["usr_1"]}
+            ],"save":[{"id":"n1","task_id":"t1","assignee_id":"usr_2","date":"$next","start":"08:00","end":"08:40"},
+              {"id":"n2","task_id":"t7","assignee_id":"usr_1","date":"${next.plusDays(1)}","start":"08:00","end":"10:00"}],
+              "texts":["t1"],"left":1}
         """.trimIndent()
     }
 
@@ -1466,41 +1584,11 @@ class IssueEvidenceScreenshotTest {
         } else {
             compose.waitForIdle()
         }
-        val bitmap = captureTag?.let { compose.onNodeWithTag(it).captureToImage().asAndroidBitmap() } ?: captureAll()
+        val bitmap = captureTag?.let { compose.onNodeWithTag(it).captureToImage().asAndroidBitmap() } ?: compose.pictureOfAllWindows()
         val mode = if (dark) "dark" else "light"
         val dir = File("build/screenshots/evidence").apply { mkdirs() }
         File(dir, "$name-$mode.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue("$name-$mode drew nothing", drewSomething(bitmap))
-    }
-
-    /**
-     * The activity, with any sheet or menu window drawn over it. `captureToImage` reads the
-     * activity's window for those too, so they are drawn from their own views.
-     */
-    private fun captureAll(): Bitmap {
-        val windows = compose.onAllNodes(isRoot()).fetchSemanticsNodes()
-            .mapNotNull { (it.root as? android.view.View)?.rootView }
-            .distinct()
-        val screen = compose.activity.window.decorView
-        val roots = compose.onAllNodes(isRoot()).fetchSemanticsNodes().map { it.root as? android.view.View }
-        val index = roots.indexOfFirst { it?.rootView == screen }
-        val image = compose.onAllNodes(isRoot())[index].captureToImage().asAndroidBitmap()
-        val over = windows.filter { it != screen }
-        if (over.isEmpty()) return image
-        val base = image.copy(Bitmap.Config.ARGB_8888, true)
-        val canvas = android.graphics.Canvas(base)
-        compose.runOnUiThread {
-            // The picture starts at the top of the content, which is under the test's own title bar.
-            val origin = IntArray(2).also { roots[index]?.getLocationOnScreen(it) }
-            over.forEach { window ->
-                val at = IntArray(2).also(window::getLocationOnScreen)
-                canvas.save()
-                canvas.translate((at[0] - origin[0]).toFloat(), (at[1] - origin[1]).toFloat())
-                window.draw(canvas)
-                canvas.restore()
-            }
-        }
-        return base
     }
 
     /** A made-up photo: a tap under a window. */

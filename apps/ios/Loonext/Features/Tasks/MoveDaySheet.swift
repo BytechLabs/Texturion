@@ -14,6 +14,8 @@ struct MoveDaySheet: View {
     /// The people with a visit that day.
     private let onIt: [PlannerPerson]
     private let isOnePerson: Bool
+    /// Whose visits, when it was opened from their name.
+    private let startedWith: String?
     @State private var ask: DayMoveAsk
     @State private var answered: DayMoveAsk?
     @State private var move: DayMove?
@@ -28,6 +30,7 @@ struct MoveDaySheet: View {
     init(
         week: PlannerWeek,
         date: String,
+        startWith personId: String? = nil,
         loadWeek: @escaping @MainActor (String) async throws -> PlannerWeek,
         loadMove: @escaping @MainActor (DayMoveAsk) async throws -> DayMove,
         onMove: @escaping @MainActor (BookingChange, String) -> Void
@@ -43,7 +46,8 @@ struct MoveDaySheet: View {
         self.bookings = bookings
         self.onIt = onIt
         self.isOnePerson = isOnePerson
-        _ask = State(initialValue: DayMoveAsk(from: date, person: isOnePerson ? onIt[0].id : nil))
+        startedWith = personId
+        _ask = State(initialValue: DayMoveAsk(from: date, person: isOnePerson ? onIt[0].id : personId))
     }
 
     private var going: String? { ask.giveTo ?? ask.person }
@@ -56,8 +60,12 @@ struct MoveDaySheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    if !isOnePerson, !onIt.isEmpty { whoseSection }
-                    if let person = ask.person, opened.people.count > 1 { whoGoesSection(person) }
+                    if startedWith != nil {
+                        Text(shortDay(date).capitalizedFirst)
+                            .font(.golos(16, weight: .semibold))
+                            .foregroundStyle(BrandColor.ink)
+                    }
+                    whoSection
                     BookingDays(
                         opened: opened,
                         more: $more,
@@ -66,20 +74,20 @@ struct MoveDaySheet: View {
                         dates: (ask.to ?? move?.to).map { [$0] } ?? [],
                         isOpen: { $0 >= opened.today && ($0 != date || ask.giveTo != nil) }
                     ) { ask.to = $0 }
-                    visits
                     if let move, !move.texts.isEmpty {
                         Toggle(text("contactsTasks.planTextCustomers"), isOn: $textsCustomers)
                             .font(.golos(15))
                             .foregroundStyle(BrandColor.ink)
                             .frame(minHeight: 44)
                     }
+                    visits
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(18)
             }
             .background(BrandColor.canvas.ignoresSafeArea())
             .tint(BrandColor.olive)
-            .navigationTitle(text("contactsTasks.planMoveDayTitle", ["day": dayName]))
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 SheetDismissAction {
@@ -98,8 +106,9 @@ struct MoveDaySheet: View {
         ask.giveTo.map { text("contactsTasks.planGiveTo", ["name": name($0)]) } ?? text("contactsTasks.planMove")
     }
 
-    private var dayName: String {
-        TimestampFormat.weekdayAndDay(PlannerClock.day(date), locale: appLocale, timeZone: .gmt)
+    private var title: String {
+        if let startedWith { return text("contactsTasks.planMoveVisitsTitle", ["name": name(startedWith)]) }
+        return text("contactsTasks.planMoveDayTitle", ["day": shortDay(date)])
     }
 
     private func shortDay(_ day: String) -> String {
@@ -116,16 +125,35 @@ struct MoveDaySheet: View {
 
     // MARK: - Whose visits, and who goes
 
-    private var whoseSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            FieldLabel(text("contactsTasks.planWhose"))
-            WrappingRows(spacing: 8) {
-                TaskChoiceChip(title: text("contactsTasks.planEverybody"), selected: ask.person == nil) { choose(nil) }
-                ForEach(onIt) { person in
-                    TaskChoiceChip(title: name(person.id), selected: ask.person == person.id) { choose(person.id) }
-                }
+    @ViewBuilder
+    private var whoSection: some View {
+        let showsWhose = startedWith == nil && !isOnePerson && !onIt.isEmpty
+        let mover = opened.people.count > 1 ? ask.person : nil
+        if showsWhose || mover != nil {
+            HStack(alignment: .top, spacing: 12) {
+                if showsWhose { whoseField }
+                if let mover { whoGoesField(mover) }
             }
         }
+    }
+
+    private var whoseField: some View {
+        let everybody = SelectOption<String?>(nil, title: text("contactsTasks.planEverybody"))
+        let options = onIt.map { SelectOption<String?>($0.id, title: name($0.id)) }
+        return field("contactsTasks.planWhose") {
+            SelectField(
+                options: [everybody] + options, selected: ask.person,
+                label: text("contactsTasks.planWhose"), fillsWidth: true, onSelect: choose
+            )
+        }
+    }
+
+    private func field<Content: View>(_ key: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            FieldLabel(text(key))
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func choose(_ person: String?) {
@@ -133,15 +161,15 @@ struct MoveDaySheet: View {
         ask.giveTo = nil
     }
 
-    private func whoGoesSection(_ person: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            FieldLabel(text("contactsTasks.planWhoGoes"))
-            WrappingRows(spacing: 8) {
-                TaskChoiceChip(title: name(person), selected: going == person) { ask.giveTo = nil }
-                ForEach(opened.people.filter { $0.id != person }) { other in
-                    TaskChoiceChip(title: name(other.id), selected: going == other.id) { ask.giveTo = other.id }
-                }
-            }
+    private func whoGoesField(_ person: String) -> some View {
+        let others = opened.people.map(\.id).filter { $0 != person }
+        return field("contactsTasks.planWhoGoes") {
+            SelectField(
+                options: ([person] + others).map { SelectOption($0, title: name($0)) },
+                selected: going ?? person,
+                label: text("contactsTasks.planWhoGoes"),
+                fillsWidth: true
+            ) { id in ask.giveTo = id == person ? nil : id }
         }
     }
 
@@ -157,8 +185,8 @@ struct MoveDaySheet: View {
                     .font(.golos(14))
                     .foregroundStyle(BrandColor.muted600)
             } else {
-                VStack(spacing: 8) {
-                    ForEach(Array(move.visits.enumerated()), id: \.offset) { _, visit in card(visit) }
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(days(of: move), id: \.self) { day in dayVisits(day, in: move) }
                 }
             }
         } else {
@@ -166,19 +194,66 @@ struct MoveDaySheet: View {
         }
     }
 
+    /// The time a visit has now, when it has to change.
+    private func timeBefore(_ visit: MovedVisit) -> String? {
+        let before = bookings.filter { $0.task_id == visit.task_id }
+        guard let first = before.first,
+              !before.contains(where: { $0.start == visit.start && $0.end == visit.end }) else { return nil }
+        return TimestampFormat.clockRange(
+            wallClockDate(first.start), wallClockDate(first.end), locale: appLocale, timeZone: .gmt
+        )
+    }
+
+    private func days(of move: DayMove) -> [String] { Set(move.visits.map(\.date)).sorted() }
+
+    private func dayVisits(_ day: String, in move: DayMove) -> some View {
+        let visits = lookFirst(move.visits.filter { $0.date == day })
+        return VStack(alignment: .leading, spacing: 8) {
+            // One day is the one chosen above.
+            if days(of: move).count > 1 { PlannerSheetHeading(title: shortDay(day).capitalizedFirst) }
+            ForEach(Array(visits.enumerated()), id: \.offset) { _, visit in card(visit) }
+        }
+    }
+
+    /// The ones to look at come first: another time, then something wrong or nobody going.
+    private func lookFirst(_ visits: [MovedVisit]) -> [MovedVisit] {
+        let changed = visits.filter { timeBefore($0) != nil }
+        let others = visits.filter { timeBefore($0) == nil }
+        return changed + others.filter(needsLook) + others.filter { !needsLook($0) }
+    }
+
+    private func needsLook(_ visit: MovedVisit) -> Bool { visit.warning != nil || visit.assignee_ids.isEmpty }
+
     private func card(_ visit: MovedVisit) -> some View {
         let time = TimestampFormat.clockRange(
             wallClockDate(visit.start), wallClockDate(visit.end), locale: appLocale, timeZone: .gmt
         )
+        // Nobody is named on a visit when the one person chosen above goes to it.
+        let isPlain = opened.people.count == 1 || visit.assignee_ids.allSatisfy { $0 == going }
+        let who = isPlain ? [] : visit.assignee_ids.map(name)
         return VStack(alignment: .leading, spacing: 2) {
-            Text("\(shortDay(visit.date)), \(time)")
-                .font(.golos(13))
-                .monospacedDigit()
             Text(visit.title)
                 .font(.golos(15, weight: .medium))
-            if opened.people.count > 1, !visit.assignee_ids.isEmpty {
-                Text(visit.assignee_ids.map(name).joined(separator: ", "))
+            HStack(spacing: 5) {
+                Text(([time] + who).joined(separator: ", "))
                     .font(.golos(13))
+                    .monospacedDigit()
+                if opened.task(visit.task_id)?.repeats == true {
+                    Image(systemName: "repeat")
+                        .font(.scaled(IconSize.small, weight: .medium))
+                        .accessibilityLabel(text("contactsTasks.repeatingTask"))
+                }
+            }
+            if visit.assignee_ids.isEmpty { PlannerWarningRow(text: text("contactsTasks.planNobody")) }
+            if let before = timeBefore(visit) {
+                HStack(spacing: 5) {
+                    Image(systemName: "clock")
+                        .font(.scaled(IconSize.small, weight: .medium))
+                        .accessibilityHidden(true)
+                    Text(text("contactsTasks.planWas", ["time": before]))
+                        .font(.golos(13, weight: .medium))
+                        .monospacedDigit()
+                }
             }
             if let warning = visit.warning?.text(locale: appLocale) { PlannerWarningRow(text: warning) }
         }
@@ -225,6 +300,18 @@ struct MoveDaySheet: View {
 private struct MoveAttempt: Equatable {
     let ask: DayMoveAsk
     let number: Int
+}
+
+/// Over the visits of one day.
+struct PlannerSheetHeading: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.golos(15, weight: .semibold))
+            .foregroundStyle(BrandColor.ink)
+            .accessibilityAddTraits(.isHeader)
+    }
 }
 
 /// What is wrong with a booking, said and never refused.

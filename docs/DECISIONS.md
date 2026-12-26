@@ -11450,3 +11450,67 @@ Settings filled up one button at a time. Each feature put its action on the row 
 - **A deleted text or note looks like one** when opened, in a bubble, and is in quotes in the list. A short text such as "Thursday" read as a label.
 - **The question before "Delete forever" is one sentence** about the thing itself.
 - **A greeting callers hear now is marked "In use"** and listed last when one has to go. The warning about numbers going back to the written words is only for those.
+
+## D227 - days off go in the Planner, and the visits stay until somebody moves them
+
+A person had weekly hours and nothing else. Being away next Thursday meant changing every Thursday and remembering to change it back, and only the owner or an admin could do it. The crew had no way to say they were away.
+
+- **Anyone can put in their own days off, and the owner or an admin can do it for anybody.** It is not a request, so nothing waits to be approved. Whoever plans the work hears about it, or the person does when somebody else put it in.
+- Press one day, or the first and the last. Only whole days, and no reason is asked: planning needs to know that somebody is away, not why.
+- Days off win over weekly hours. The Planner shows "Day off", a new booking skips those days, and booking on one says so without refusing.
+- **Visits already booked stay where they are.** The app says how many there are and goes to the first of them. "Move day" starts with the person who is off, so giving their day to somebody else is two presses. Moving visits by ourselves would text customers about a change nobody has looked at.
+- Weekly hours are still there, one press further in, for the owner and admins.
+- Undo takes it back before anybody is told.
+
+## D231 - a repeating task books itself (extends D153, amends D217)
+
+A task that repeats made its next occurrence with a due date and no visit. Somebody who cleans the same kitchen every Tuesday booked it again every week, and a week nobody did showed an empty day.
+
+- **Booking one books the ones after it**, with the same people, at the same time, as far from the day it falls on as this one is. The message that says "Booked" adds "Same every time it repeats." and one Undo takes all of them back. There is no setting and nothing to press.
+- Every occurrence made later comes booked the same way. A task that was already booked when it was made to repeat carries its visit along too. When the next one waits for this one to be done, its visit is on the day it falls due.
+- **Moving, changing or removing a visit is about that visit.** One week is different more often than all of them. "Change the later visits too" is in the form of a repeating task, off, and covers whatever is done there. Removing with it on stops the booking for good.
+- **Somebody who can't go is left out, and the visit stays.** That is a person who is off, already booked, outside their hours or gone, or anybody on a day the workspace is closed. When nobody is left, the visit keeps its time under "Nobody yet". A visit somebody booked outside those hours on purpose repeats there.
+- Whoever is going hears about it when it is booked, once. An occurrence made later tells nobody that day, because the alert before a visit (D219) and the daily summary do.
+- Customers hear about later visits only from the reminders the task already sends.
+- Giving this one and the later ones to somebody else (D153) gives them the later visits as well.
+
+## D241 - everything that waits is booked in one go
+
+A task that waits for a day took a sheet of its own: open it, look at the day and the people, book. Ten tasks on a Sunday evening was ten rounds of that, and most of the choices were the ones the Planner already offered.
+
+- **"Book all" beside "4 tasks to book"** shows a day, a time and somebody for every task that waits. One press books them, and one Undo takes them all back. The button is there from two tasks up.
+- **Nothing is booked before it is seen.** Each visit can be unticked, so an old task nobody means to do stays where it is.
+- Whoever is on a task goes. Tasks nobody is on are shared between the people who went on visits in the last or next two weeks, whoever has the least first. Who those are can be changed in the sheet.
+- A task goes on the day it is due, at its time when the crew is free. Failing that, on the closest day before, then after. Late tasks and those without a day go as early as there is room.
+- It keeps to hours, days off, closed days and the drive between visits. A workspace that never set hours gets 8 to 5, and a visit without a length two hours.
+- What has no room in the two weeks shown is named, not squeezed in.
+- Customers whose texts are on are told, as when one visit is booked, and that can be switched off for all of them.
+
+## D242 - a task is made to repeat where it is booked
+
+Repeat was only on the task itself. Somebody booking a weekly clean looks for it in the booking, found nothing, and booked every week by hand.
+
+- **The booking has "Repeat"**, with Never and the five usual ones. Every visit after it is booked too, as D231 says. Anything rarer is still set on the task.
+- It isn't shown for a task that already repeats. There the choice is whether the later visits change too.
+- The repeat counts from the visit when the task has no due day, or one that has passed by then.
+- Undo takes back the visits, the repeat and the due day together.
+
+## D246 - the Planner says who is off, who is free and what waits before anything is pressed (amends D180, D227, D241)
+
+A day off and an empty day looked the same: two grey words. Every name had its own "Time off" button, every free person a row that said so, and the tasks that wait sat under the whole crew, where a phone doesn't reach.
+
+- **A day off is striped, with a crossed-out calendar and the days it covers**, "Off Dec 26 – 28". "Until Monday" could mean back on Monday or gone that day too. The same stripes mark a day in every grid of days when everybody asked about is off or not working, and only then. "Nothing booked" is a few quiet words under the name. The two never differ by shade alone.
+- **What waits is one line at the top**: "4 tasks to book", with "Book all" beside it. Pressing it opens the list. It isn't there when nothing waits. When one of them is late the line has the warning triangle, and so does the task under it. It is the same on a computer, where a task can also be dragged from the list to a day: a list at the side left the seven days too narrow for a time to fit on one line.
+- **The week shows where to look.** A dot is a day with something booked. A triangle is a day with a visit nobody is going to, or one with a problem. A visit before or after somebody's hours isn't one: whoever booked it saw that and meant it.
+- **Everybody's day is one card**: visits nobody is going to first, then each person. People who never work that weekday are one line, "Not working: Ada, Tom". Pressing it opens to them, so their week can still be planned from there.
+- **What can be done for somebody is behind their name**: book a task, move their visits, time off. There is no plus on every row and no "Time off" button on the page. Pressing somebody's day off opens theirs.
+- **Booking a task starts with what still needs a day.** A task that has one comes up when it is searched for, with the day it is booked for.
+- **A visit says how often it repeats** in the place where a one-off is made to repeat. Pressing it opens the task, where that is changed or stopped.
+- **Today has a ring and the day being looked at is filled**, in every grid of days. A day nobody works is striped like a day off, and the words are kept for time off.
+- Under a day off, a visit still booked has the triangle and nothing more, because the day off is said right above it.
+- A visit that repeats carries the repeat sign.
+- **What else can be done with a visit is behind one menu** beside its title: add a day or a person, open the task, remove this visit, or this and the later ones.
+- **Moving a day starts with everybody**, or with the person whose name it was opened from. The visits whose time changes come first, each with the time it had, then those with a problem or nobody going.
+- **A booking says what is wrong with it while it is made**: the person is busy then, off that day, or it is outside their hours. It is one line under the times, on a visit that is there already too. It never stops anybody. The drive there and the customer's own hours are only known once it is booked.
+- **Hours are one line a day**, "Mon, 8 AM – 5 PM". Pressing them opens the two times for that day alone. Fourteen time buttons stood in a column before.
+- Once something is booked, the Planner goes to that day.

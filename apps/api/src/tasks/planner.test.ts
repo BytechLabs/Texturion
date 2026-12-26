@@ -40,6 +40,18 @@ describe("the Planner week", () => {
     });
   });
 
+  it("says how a task repeats", () => {
+    const series = {
+      id: "s", kind: "schedule" as const, unit: "week" as const, every: 2, weekdays: [2], month_day: null, nth: null, nth_weekday: null,
+      ends_kind: "never" as const, ends_on: null, ends_after: null, paused: false, stopped_at: null,
+    };
+    const { tasks } = plannerWeek(plan([task("a", { repeats: true, series }), task("b")]), MORNING);
+    expect(tasks).toMatchObject([
+      { repeats: true, repeat: { unit: "week", every: 2, weekdays: [2], ends: { kind: "never" }, stopped: false } },
+      { repeats: false, repeat: null },
+    ]);
+  });
+
   it("puts a task back on the list the day after its last visit", () => {
     const booked = (last_visit_ends: string | null) => plannerWeek(plan([task("a", { last_visit_ends })]), MORNING).tasks[0].booked;
     // The workspace's day starts at 08:00 UTC.
@@ -101,6 +113,9 @@ describe("the Planner week", () => {
       block("two", "a", "2026-12-21T17:00:00Z", "2026-12-21T19:00:00Z"),
     ];
     expect(plannerWeek(plan([task("a", { done: true })], blocks), MORNING).bookings.every(({ warning }) => warning === null)).toBe(true);
+    // Nor is it in the way of what is still to come.
+    const next = [blocks[0], { ...blocks[1], task_id: "b" }];
+    expect(plannerWeek(plan([task("a", { done: true }), task("b")], next), MORNING).bookings.every(({ warning }) => warning === null)).toBe(true);
     expect(plannerWeek(plan([task("a")], blocks), Date.parse("2026-12-22T09:00:00Z")).bookings
       .every(({ warning }) => warning === null)).toBe(true);
   });

@@ -63,6 +63,36 @@ class PlannerDataTest {
     }
 
     @Test
+    fun `a booking says who is busy, off or outside their hours while it is made`() {
+        val open = mapOf("mon" to com.loonext.android.core.model.DayHours("08:00", "17:00"))
+        val crew = week.copy(people = listOf(dana, sam.copy(hours = open)))
+        fun clash(start: String, end: String, people: List<String> = listOf("sam"), dates: List<String> = listOf(THU)) =
+            crew.clashOf(BookingChoice("paint", people, dates, start, end))
+        assertEquals(PlannerWarning("overlap", title = "Fit new faucet"), clash("13:30", "15:00", listOf("dana", "sam")))
+        assertEquals(PlannerWarning("off"), clash("14:00", "15:00", dates = listOf(THU, SAT)))
+        assertEquals(PlannerWarning("hours"), clash("07:30", "08:30"))
+        assertEquals(PlannerWarning("hours"), clash("22:00", "02:00"))
+        assertEquals(null, clash("14:00", "15:00"))
+        assertEquals(null, clash("13:00", "14:00", emptyList()))
+        // Nobody set hours, and a day that has passed is nobody's problem.
+        assertEquals(null, clash("06:00", "07:00", listOf("dana")))
+        assertEquals(null, crew.copy(today = FRI).clashOf(BookingChoice("paint", listOf("sam"), listOf(THU), "13:00", "14:00")))
+        assertEquals(null, crew.clashOf(BookingChoice("faucet", listOf("sam"), listOf(THU), "13:30", "14:30")))
+        // What is done is in nobody's way.
+        val finished = crew.copy(tasks = listOf(paint, faucet.copy(done = true)))
+        assertEquals(null, finished.clashOf(BookingChoice("paint", listOf("sam"), listOf(THU), "13:30", "14:30")))
+    }
+
+    @Test
+    fun `a visit shows what the server found until it is changed`() {
+        val visit = booked.copy(warning = PlannerWarning("travel", minutes = 20))
+        val choice = BookingChoice("faucet", listOf("sam"), listOf(THU), "13:00", "14:00")
+        assertEquals(visit.warning, week.clashOf(choice, listOf(visit)))
+        assertEquals(null, week.clashOf(choice.copy(start = "13:30", end = "14:30"), listOf(visit)))
+        assertEquals(null, week.clashOf(choice.copy(assigneeIds = emptyList()), listOf(visit)))
+    }
+
+    @Test
     fun `lengths carry past midnight`() {
         assertEquals("00:30", addMinutes("22:30", 120))
         assertEquals(120L, minutesBetween("22:30", "00:30"))
@@ -160,6 +190,15 @@ class PlannerDataTest {
         val late = PlannerTask("late", "Quote", due = "2026-12-01")
         val done = PlannerTask("done", "Old", done = true)
         assertEquals(listOf("late", "paint"), week.copy(tasks = listOf(paint, faucet, done, late)).toBook().map { it.id })
+    }
+
+    @Test
+    fun `days off run from the first pressed to the last`() {
+        assertEquals(listOf(THU), daysPicked(emptyList(), THU))
+        assertEquals(listOf(WED, THU, FRI), daysPicked(listOf(WED), FRI))
+        assertEquals(listOf(THU), daysPicked(listOf(WED, THU, FRI), THU))
+        assertEquals(listOf(WED), daysPicked(listOf(THU), WED))
+        assertEquals(emptyList<String>(), daysPicked(listOf(THU), THU))
     }
 
     private companion object {

@@ -2,6 +2,7 @@
 
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 
 import {
   Command,
@@ -26,7 +27,9 @@ export type PickerOption = {
   /** Section heading in the open list (the time zone's area). */
   group?: string;
   /** One line under the label in the open list. */
-  description?: string;
+  description?: ReactNode;
+  /** Left out until somebody types. */
+  isOnlyFound?: boolean;
 };
 
 /**
@@ -76,19 +79,23 @@ export function SearchablePicker({
     if (openAtStart) setOpen(true);
   }, [openAtStart]);
   const listId = useId();
+  const typed = query.trim();
+  const offered = useMemo(() => {
+    const first = options.filter((option) => !option.isOnlyFound);
+    return typed === "" && first.length > 0 ? first : options;
+  }, [options, typed]);
 
   const chosen = options.find((option) => option.value === value);
   const groups = useMemo(() => {
     const out: { heading: string | undefined; items: PickerOption[] }[] = [];
-    for (const option of options) {
+    for (const option of offered) {
       const last = out[out.length - 1];
       if (last && last.heading === option.group) last.items.push(option);
       else out.push({ heading: option.group, items: [option] });
     }
     return out;
-  }, [options]);
+  }, [offered]);
 
-  const typed = query.trim();
   const offerTyped =
     allowCustom === true &&
     typed !== "" &&
@@ -161,6 +168,7 @@ export function SearchablePicker({
                 {group.items.map((option) => (
                   <CommandItem
                     key={option.value}
+                    className="data-[selected=true]:bg-app-hover data-[selected=true]:text-app-ink"
                     value={option.value}
                     keywords={[option.label]}
                     data-value={option.value}

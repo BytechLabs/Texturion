@@ -467,6 +467,17 @@
     }
   }
 
+  /* A day somebody is off, everywhere the planner shows one. Stripes, so it is
+     never told from a free day by its shade alone. */
+  .app-hatch {
+    background-color: var(--app-inset);
+    background-image: repeating-linear-gradient(
+      135deg,
+      var(--app-hatch-line) 0 1.5px,
+      transparent 1.5px 8px
+    );
+  }
+
   .app-motion-message-in {
     animation: app-message-in var(--motion-panel, 200ms) var(--ease-out) both;
   }
@@ -629,6 +640,7 @@
 
   --app-ground: #f3f3f3; /* == --paper (kept name; components read it) */
   --app-inset: #efefef; /* == --line-soft (hover fill) */
+  --app-hatch-line: #d2d2d2;
   --app-paper: #fdfdfd;
   --app-line: #e8e8e8;
   --app-line-soft: #efefef;
@@ -772,6 +784,7 @@
 
   --app-ground: #151515;
   --app-inset: #252525;
+  --app-hatch-line: #3f3f3f;
   --app-paper: #212121; /* the "white" card equivalent on dark */
   --app-line: #2e2e2e;
   --app-line-soft: #252525;
