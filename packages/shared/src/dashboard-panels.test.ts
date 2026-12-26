@@ -8,7 +8,6 @@ import {
   isPanelVisible,
   normaliseHiddenPanels,
 } from "./dashboard-panels";
-import { QUEUE_PANEL_IDS } from "./dashboard-layout";
 import { EN as WEB_EN, FR_CA as WEB_FR } from "../../../apps/web/src/i18n/catalog";
 
 /*
@@ -36,7 +35,7 @@ describe("dashboard panels (#540)", () => {
     // THE LINE. Hiding unclaimed work is not a preference — it is a way to stop
     // seeing leads nobody has answered. If a queue id ever appears in the panel
     // list this test is the thing that says so.
-    for (const queue of QUEUE_PANEL_IDS) {
+    for (const queue of ["unassigned", "tasks"]) {
       expect(DASHBOARD_PANEL_IDS as readonly string[]).not.toContain(queue);
     }
   });

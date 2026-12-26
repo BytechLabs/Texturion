@@ -11645,3 +11645,15 @@ A day off and an empty day looked the same: two grey words. Every name had its o
 - **What else can be done with a visit is behind one menu** beside its title: add a day or a person, open the task, remove this visit, or this and the later ones.
 - **Moving a day shows the visits whose time changes first**, each with the time it had.
 - Once something is booked, the Planner goes to that day.
+
+## D247 - For you is one short list, and everything else is a line (amends D23, D183, D209, D230, D243)
+
+For you had nine headings, each with its own count and its own list, and a sentence at the top counting them all again. The one customer who had been waiting since morning was wherever the page had put them.
+
+- **What needs somebody is one list with no heading**: texts that didn't go, their tasks that are late or for today, reminders that are due, then customers waiting for an answer, newest first. Five show, and each kind keeps a place among them, so ten waiting customers can't push a late task out of sight. "Show all" opens the rest.
+- **Everything else is one line each**: a name and one figure, such as "Money you're owed, $1,835". It opens where it stands. A line says something in colour only when part of it is late.
+- **The number on the tab is the length of that list.** Tasks with no day, or for later, no longer count.
+- **Showing one phone number and arranging the page are behind one button.** A page showing one number says so, with a cross to show them all.
+- **Arranging stays** (#736): move a line, take it off, put it back, or keep it open at one of three widths. Nobody has to, and the list of needs can't be taken off or moved. "Waiting on you" and "Chase these" are no longer panels. A saved page that names them still opens, and phones that aren't updated yet keep theirs.
+- A line with nothing behind it isn't there. With nothing at all, the page says so once.
+- The rules for what is in the list and in what order are in `packages/shared/src/needs-you.ts`, with one set of examples all three apps run.

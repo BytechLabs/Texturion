@@ -110,7 +110,7 @@ export const domainEn = {
    */
   panelLeadSources: "Where your customers come from",
   panelLeadSourcesNote: "Which channels are actually bringing work in.",
-  panelPipeline: "Quotes",
+  panelPipeline: "Quotes won",
   panelPipelineNote: "What you quoted this month, and how much of it landed.",
   panelRecentCalls: "Recent calls",
   panelRecentCallsNote: "The last few calls, in and out.",
@@ -437,7 +437,7 @@ export const domainFr: Translated<typeof domainEn> = {
   contactConversationMany: "{count} conversations",
   panelLeadSources: "D'où viennent vos clients",
   panelLeadSourcesNote: "Quels canaux amènent réellement du travail.",
-  panelPipeline: "Devis",
+  panelPipeline: "Devis acceptés",
   panelPipelineNote: "Ce que vous avez proposé en devis ce mois-ci, et quelle part vous avez décrochée.",
   panelRecentCalls: "Appels récents",
   panelRecentCallsNote: "Les derniers appels, entrants et sortants.",

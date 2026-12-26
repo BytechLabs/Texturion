@@ -4,14 +4,17 @@ import { useState } from "react";
 
 import { formatMoney } from "@loonext/shared";
 
-import { MONEY_ROWS_SHOWN, MoneyRow, MoneyRowSign, WaitingSince } from "@/components/for-you/money-row";
+import { MENU_ROWS_SHOWN, MenuRow, MenuRowSign } from "@/components/for-you/menu-row";
+import { ShowAll } from "@/components/for-you/row";
 import { Section } from "@/components/for-you/section";
-import { paidWays } from "@/components/thread/payment-lines";
+import { isLate, paidWays } from "@/components/thread/payment-lines";
 import { usePaymentActions } from "@/components/thread/use-payment-actions";
-import { Button } from "@/components/ui/button";
 import { useLocale } from "@/i18n/provider";
 import { useMoneyOwed } from "@/lib/api/payments";
 import { contactDisplayName } from "@/lib/format/phone";
+import { useNow } from "@/lib/use-now";
+
+const DAY_MS = 86_400_000;
 
 /**
  * Who still owes money, oldest first, with what to do about it: they paid, or
@@ -22,30 +25,40 @@ export function MoneyOwedSection() {
   const owed = useMoneyOwed();
   const actions = usePaymentActions();
   const [showAll, setShowAll] = useState(false);
+  const now = useNow();
 
   const all = owed.data?.data ?? [];
-  const rows = showAll ? all : all.slice(0, MONEY_ROWS_SHOWN);
+  const rows = showAll ? all : all.slice(0, MENU_ROWS_SHOWN);
   if (rows.length === 0) return null;
 
   const total = (owed.data?.totals ?? [])
     .map(({ amount_cents, currency }) => formatMoney(amount_cents, currency, currency, locale))
     .join(" + ");
+  const late = all.filter((row) => isLate(row)).length;
 
   return (
-    <Section label={t("payments.owedTitle")} note={total}>
+    <Section
+      label={t("payments.owedTitle")}
+      figure={total}
+      alert={late > 0 ? t("inbox.forYouLate", { count: late }) : null}
+    >
       {rows.map((row) => {
         const can = (action: string) => row.allowed_actions?.includes(action) ?? false;
-        const sending = actions.remindingId === row.id;
+        const days = Math.max(1, Math.floor((now - Date.parse(row.created_at)) / DAY_MS));
+        const since = isLate(row) && (
+          <span className="font-medium text-app-clay">
+            {t(days === 1 ? "payments.forDay" : "payments.forDays", { days: String(days) })}
+          </span>
+        );
+        const said = row.reminded_at && !can("remind") ? <MenuRowSign says="reminded" /> : since;
         return (
-          <MoneyRow
+          <MenuRow
             key={row.id}
             conversationId={row.conversation_id}
-            name={contactDisplayName(row.contact, t)}
+            title={contactDisplayName(row.contact, t)}
             detail={row.description}
             amount={formatMoney(row.amount_cents, row.currency, row.currency, locale)}
-            note={sending
-              ? t("quotes.sending")
-              : (row.reminded_at && !can("remind") ? <MoneyRowSign says="reminded" /> : <WaitingSince at={row.created_at} />)}
+            note={actions.remindingId === row.id ? t("quotes.sending") : said}
             busy={actions.busyId === row.id}
             actions={[
               ...(can("mark_paid") ? paidWays(t, (way) => actions.markPaid(row, way)) : []),
@@ -54,13 +67,7 @@ export function MoneyOwedSection() {
           />
         );
       })}
-      {all.length > rows.length && (
-        <div className="px-1 py-1">
-          <Button type="button" variant="ghost" size="sm" onClick={() => setShowAll(true)}>
-            {t("quotes.showAll", { count: String(all.length) })}
-          </Button>
-        </div>
-      )}
+      {all.length > rows.length && <ShowAll count={all.length} onShow={() => setShowAll(true)} />}
     </Section>
   );
 }

@@ -38,7 +38,7 @@ import { formatPhone } from "@/lib/format/phone";
 import Link from "next/link";
 import { useState } from "react";
 
-import { MeasureCard } from "@/components/for-you/measure-card";
+import { Section } from "@/components/for-you/section";
 import { LoadError } from "@/components/ui/load-error";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -344,8 +344,9 @@ export function ResponseTimeCard() {
   }
 
   return (
-    <MeasureCard
-      title={t("inbox.responseTimeTitle")}
+    <Section
+      label={t("inbox.responseTimeTitle")}
+      glance={report.data?.median_seconds == null ? undefined : formatResponseTime(report.data.median_seconds)}
       action={
         /* Segmented, not a dropdown: three choices are faster to hit than a
            menu, and the current window stays readable at a glance.
@@ -364,6 +365,6 @@ export function ResponseTimeCard() {
       }
     >
       {reportBody}
-    </MeasureCard>
+    </Section>
   );
 }

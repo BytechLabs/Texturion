@@ -1,7 +1,7 @@
 "use client";
 
-import { PANEL_SPAN, placePanels } from '@loonext/shared';
-import type { LayoutPanelId, PanelSize } from '@loonext/shared';
+import { PANEL_SPAN, placePanels } from "@loonext/shared";
+import type { LayoutPanelId, PanelSize } from "@loonext/shared";
 import { ArrowLeft, ArrowRight, Columns3, GripVertical, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -20,10 +20,22 @@ export function columnsForWidth(width: number): number {
   return 1;
 }
 
-export interface BentoCell {
+interface ArrangedCell {
   id: LayoutPanelId;
   size: PanelSize;
   node: React.ReactNode;
+}
+
+/** A panel the member arranges, or one that keeps its place at the top of the page. */
+export type BentoCell = ArrangedCell | { id: "needs" | "lines"; node: React.ReactNode };
+
+/**
+ * Columns a cell takes. What needs somebody has the room and the lines stand
+ * beside it, down to one column.
+ */
+function cellSpan(cell: BentoCell, columns: number): number {
+  if ("size" in cell) return Math.min(PANEL_SPAN[cell.size], columns);
+  return cell.id === "needs" ? Math.max(1, columns - 1) : 1;
 }
 
 export interface BentoEditing {
@@ -83,7 +95,7 @@ export function BentoLayout({
   editing?: BentoEditing;
 }) {
   const [width, setWidth] = useState(0);
-  const [heights, setHeights] = useState<Partial<Record<LayoutPanelId, number>>>({});
+  const [heights, setHeights] = useState<Partial<Record<BentoCell["id"], number>>>({});
   const [settled, setSettled] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -109,7 +121,7 @@ export function BentoLayout({
       placePanels(
         shown.map((cell) => ({
           id: cell.id,
-          span: PANEL_SPAN[cell.size],
+          span: cellSpan(cell, columns),
           height: heights[cell.id] ?? 0,
         })),
         columns,
@@ -117,7 +129,8 @@ export function BentoLayout({
       ),
     [shown, heights, columns],
   );
-  const placed = new Map(layout.placements.map((p) => [p.id as LayoutPanelId, p]));
+  const arranged = cells.filter((cell) => "size" in cell);
+  const placed = new Map(layout.placements.map((p) => [p.id as BentoCell["id"], p]));
   // After the first placement a panel added later is measured where it lands.
   const positioned = width > 0 && (measured || settled);
 
@@ -131,12 +144,12 @@ export function BentoLayout({
       className={cn("relative", !positioned && "flex flex-col gap-6")}
       style={positioned ? { height: layout.height } : undefined}
     >
-      {cells.map((cell, index) => {
+      {cells.map((cell) => {
         const place = placed.get(cell.id);
         // The columns this frame is drawn and measured across.
         const span = positioned
           ? (place?.span ?? 1)
-          : Math.min(PANEL_SPAN[cell.size], columns);
+          : cellSpan(cell, columns);
         let style: React.CSSProperties | undefined;
         if (width === 0) {
           style = undefined;
@@ -155,8 +168,8 @@ export function BentoLayout({
           <PanelFrame
             key={cell.id}
             cell={cell}
-            position={index}
-            count={cells.length}
+            position={arranged.findIndex(({ id }) => id === cell.id)}
+            count={arranged.length}
             style={style}
             measureKey={width === 0 ? undefined : `${width}:${columns}:${span}`}
             placed={positioned && place !== undefined}
@@ -180,10 +193,11 @@ function PanelFrame({
   style,
   measureKey,
   placed,
-  editing,
+  editing: arranging,
   onHeight,
 }: {
   cell: BentoCell;
+  /** Its place among the panels that can be moved. */
   position: number;
   count: number;
   style: React.CSSProperties | undefined;
@@ -200,8 +214,7 @@ function PanelFrame({
   const contentRef = useHeight(setContentHeight);
   const [dropTarget, setDropTarget] = useState(false);
   const [glides, setGlides] = useState(false);
-  const panel = t(PANEL_LABEL_KEYS[cell.id]);
-  const size = t(PANEL_SIZE_KEYS[cell.size]);
+  const movable = arranging && "size" in cell ? cell : null;
 
   useEffect(() => {
     if (!placed) return;
@@ -219,83 +232,99 @@ function PanelFrame({
       style={style}
       className={cn(
         glides && "motion-safe:transition-[top,left] motion-safe:duration-200 motion-safe:ease-out",
-        editing && "rounded-app-card outline-dashed outline-1 outline-offset-4 outline-app-line",
+        movable && "rounded-app-card outline-dashed outline-1 outline-offset-4 outline-app-line",
         dropTarget && "outline-2 outline-app-olive",
       )}
       onDragOver={
-        editing
+        movable
           ? (event) => {
               event.preventDefault();
               setDropTarget(true);
             }
           : undefined
       }
-      onDragLeave={editing ? () => setDropTarget(false) : undefined}
+      onDragLeave={movable ? () => setDropTarget(false) : undefined}
       onDrop={
-        editing
+        movable
           ? (event) => {
               event.preventDefault();
               setDropTarget(false);
               const dragged = event.dataTransfer.getData("text/plain") as LayoutPanelId;
-              if (dragged && dragged !== cell.id) editing.onMoveTo(dragged, cell.id);
+              if (dragged && dragged !== movable.id) arranging?.onMoveTo(dragged, movable.id);
             }
           : undefined
       }
     >
-      {editing && (
-        <div className="mb-2 flex items-center gap-1">
-          {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The panel also has move controls. */}
-          <span
-            draggable
-            onDragStart={(event) => {
-              event.dataTransfer.setData("text/plain", cell.id);
-              event.dataTransfer.effectAllowed = "move";
-            }}
-            aria-label={t("inbox.forYouDragPanel", { panel })}
-            role="img"
-            className="grid size-8 cursor-grab place-items-center rounded-[9px] text-app-muted active:cursor-grabbing"
-          >
-            <GripVertical className="size-4" strokeWidth={1.75} aria-hidden />
-          </span>
-          {/* A panel with content shows its own heading; only an empty one
-              needs naming here. */}
-          <span className="mr-auto min-w-0 truncate text-[12.5px] font-medium text-app-ink">
-            {contentHeight === 0 ? panel : null}
-          </span>
-          <EditButton
-            label={t("inbox.forYouMoveEarlier", { panel })}
-            disabled={position === 0}
-            onClick={() => editing.onMove(cell.id, -1)}
-          >
-            <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden />
-          </EditButton>
-          <EditButton
-            label={t("inbox.forYouMoveLater", { panel })}
-            disabled={position === count - 1}
-            onClick={() => editing.onMove(cell.id, 1)}
-          >
-            <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
-          </EditButton>
-          <EditButton
-            label={t("inbox.forYouResizePanel", { panel, size })}
-            onClick={() => editing.onResize(cell.id)}
-          >
-            <Columns3 className="size-4" strokeWidth={1.75} aria-hidden />
-          </EditButton>
-          <EditButton label={t("inbox.forYouRemovePanel", { panel })} onClick={() => editing.onRemove(cell.id)}>
-            <X className="size-4" strokeWidth={1.75} aria-hidden />
-          </EditButton>
-        </div>
+      {movable && arranging && (
+        <EditBar
+          cell={movable}
+          // An open panel shows its own heading; a line or an empty one needs naming here.
+          named={movable.size === "line" || contentHeight === 0}
+          first={position === 0}
+          last={position === count - 1}
+          editing={arranging}
+        />
       )}
       {/* While arranging, a panel is something to move, not to use. */}
-      <div ref={contentRef} inert={editing ? true : undefined}>
-        {cell.node}
+      <div ref={contentRef} inert={arranging ? true : undefined} className={cn(arranging && !movable && "opacity-50")}>
+        {movable?.size !== "line" && cell.node}
       </div>
-      {editing && contentHeight === 0 && (
+      {movable && movable.size !== "line" && contentHeight === 0 && (
         <p className="rounded-app-card border border-dashed border-app-line px-4 py-6 text-center text-[13px] text-app-muted">
           {t("inbox.forYouPanelEmpty")}
         </p>
       )}
+    </div>
+  );
+}
+
+/** What can be done with one panel while the page is being arranged. */
+function EditBar({
+  cell,
+  named,
+  first,
+  last,
+  editing,
+}: {
+  cell: ArrangedCell;
+  named: boolean;
+  first: boolean;
+  last: boolean;
+  editing: BentoEditing;
+}) {
+  const t = useT();
+  const panel = t(PANEL_LABEL_KEYS[cell.id]);
+  return (
+    <div className={cn("flex items-center gap-1", cell.size !== "line" && "mb-2")}>
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The panel also has move controls. */}
+      <span
+        draggable
+        onDragStart={(event) => {
+          event.dataTransfer.setData("text/plain", cell.id);
+          event.dataTransfer.effectAllowed = "move";
+        }}
+        aria-label={t("inbox.forYouDragPanel", { panel })}
+        role="img"
+        className="grid size-8 cursor-grab place-items-center rounded-[9px] text-app-muted active:cursor-grabbing"
+      >
+        <GripVertical className="size-4" strokeWidth={1.75} aria-hidden />
+      </span>
+      <span className="mr-auto min-w-0 text-[13px] font-medium leading-snug text-app-ink">{named ? panel : null}</span>
+      <EditButton label={t("inbox.forYouMoveEarlier", { panel })} disabled={first} onClick={() => editing.onMove(cell.id, -1)}>
+        <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden />
+      </EditButton>
+      <EditButton label={t("inbox.forYouMoveLater", { panel })} disabled={last} onClick={() => editing.onMove(cell.id, 1)}>
+        <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
+      </EditButton>
+      <EditButton
+        label={t("inbox.forYouResizePanel", { panel, size: t(PANEL_SIZE_KEYS[cell.size]) })}
+        onClick={() => editing.onResize(cell.id)}
+      >
+        <Columns3 className="size-4" strokeWidth={1.75} aria-hidden />
+      </EditButton>
+      <EditButton label={t("inbox.forYouRemovePanel", { panel })} onClick={() => editing.onRemove(cell.id)}>
+        <X className="size-4" strokeWidth={1.75} aria-hidden />
+      </EditButton>
     </div>
   );
 }

@@ -1,0 +1,79 @@
+[
+  {
+    "name": "nothing needs anybody",
+    "needs": [],
+    "order": [],
+    "first": []
+  },
+  {
+    "name": "texts that didn't go, then tasks, reminders and customers waiting",
+    "needs": [
+      { "kind": "waiting", "id": "c1", "at": "2026-11-12T09:00:00Z" },
+      { "kind": "reminder", "id": "c2" },
+      { "kind": "task", "id": "t1" },
+      { "kind": "text_alert", "id": "c3" }
+    ],
+    "order": ["c3", "t1", "c2", "c1"],
+    "first": ["c3", "t1", "c2", "c1"]
+  },
+  {
+    "name": "a conversation there for two reasons is listed once, for the first of them",
+    "needs": [
+      { "kind": "waiting", "id": "c1", "at": "2026-11-12T09:00:00Z" },
+      { "kind": "waiting", "id": "c2", "at": "2026-11-12T08:00:00Z" },
+      { "kind": "reminder", "id": "c2" },
+      { "kind": "text_alert", "id": "c1" },
+      { "kind": "text_alert", "id": "c1" }
+    ],
+    "order": ["c1", "c2"],
+    "first": ["c1", "c2"]
+  },
+  {
+    "name": "a task and a conversation never hide each other",
+    "needs": [
+      { "kind": "task", "id": "same" },
+      { "kind": "waiting", "id": "same", "at": "2026-11-12T09:00:00Z" }
+    ],
+    "order": ["same", "same"],
+    "first": ["same", "same"]
+  },
+  {
+    "name": "customers waiting run newest first, after one whose task is late",
+    "needs": [
+      { "kind": "waiting", "id": "old", "at": "2026-10-20T09:00:00Z" },
+      { "kind": "waiting", "id": "new", "at": "2026-11-12T09:00:00Z" },
+      { "kind": "waiting", "id": "late", "at": "2026-11-01T09:00:00Z", "late": true },
+      { "kind": "waiting", "id": "newest", "at": "2026-11-12T04:30:00-05:00" }
+    ],
+    "order": ["late", "newest", "new", "old"],
+    "first": ["late", "newest", "new", "old"]
+  },
+  {
+    "name": "five show, and every kind keeps a place among them",
+    "needs": [
+      { "kind": "text_alert", "id": "c1" },
+      { "kind": "task", "id": "t1" },
+      { "kind": "task", "id": "t2" },
+      { "kind": "task", "id": "t3" },
+      { "kind": "task", "id": "t4" },
+      { "kind": "reminder", "id": "c2" },
+      { "kind": "waiting", "id": "c3", "at": "2026-11-12T09:00:00Z" },
+      { "kind": "waiting", "id": "c4", "at": "2026-11-12T08:00:00Z" }
+    ],
+    "order": ["c1", "t1", "t2", "t3", "t4", "c2", "c3", "c4"],
+    "first": ["c1", "t1", "t2", "c2", "c3"]
+  },
+  {
+    "name": "with one kind, the first five of it",
+    "needs": [
+      { "kind": "task", "id": "t1" },
+      { "kind": "task", "id": "t2" },
+      { "kind": "task", "id": "t3" },
+      { "kind": "task", "id": "t4" },
+      { "kind": "task", "id": "t5" },
+      { "kind": "task", "id": "t6" }
+    ],
+    "order": ["t1", "t2", "t3", "t4", "t5", "t6"],
+    "first": ["t1", "t2", "t3", "t4", "t5"]
+  }
+]

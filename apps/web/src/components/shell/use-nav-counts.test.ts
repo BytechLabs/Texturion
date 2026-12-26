@@ -59,7 +59,8 @@ function task(id: string): ForYouTask {
 function forYou(overrides: Partial<ForYou> = {}): ForYou {
   return {
     waiting_on_you: [],
-    my_tasks: [task("t1"), task("t2")],
+    // One for today, and one that can wait.
+    my_tasks: [{ ...task("t1"), due_on: "2026-01-05" }, task("t2")],
     triage: null,
     totals: {
       waiting_on_you: 15,
@@ -113,12 +114,12 @@ afterEach(() => {
 });
 
 describe("nav numerals", () => {
-  it("count Tasks from the For you totals and never mount a tasks query", async () => {
+  it("count what needs me and my tasks from the For you totals, and never mount a tasks query", async () => {
     fetchSpy.mockResolvedValue(json(forYou()));
     const { result } = renderCounts(client);
 
     await waitFor(() => expect(result.current.tasks).toBe(37));
-    expect(result.current.forYou).toBe(52);
+    expect(result.current.forYou).toBe(16);
     expect(result.current.inbox).toBe(3);
     // One shared request for both numerals, and nothing under /v1/tasks.
     expect(requestedPaths()).toEqual(["/v1/for-you"]);
@@ -134,7 +135,7 @@ describe("nav numerals", () => {
     const { result } = renderCounts(client);
 
     await waitFor(() => expect(result.current.tasks).toBe(2));
-    expect(result.current.forYou).toBe(2);
+    expect(result.current.forYou).toBe(1);
   });
 
   it("move at the click when a task is completed, before the server answers", async () => {
@@ -150,6 +151,6 @@ describe("nav numerals", () => {
     });
 
     await waitFor(() => expect(result.current.tasks).toBe(36));
-    expect(result.current.forYou).toBe(51);
+    expect(result.current.forYou).toBe(15);
   });
 });

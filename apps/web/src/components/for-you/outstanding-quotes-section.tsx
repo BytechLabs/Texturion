@@ -4,10 +4,10 @@ import { useState } from "react";
 
 import { billingCurrencyOf, formatMoney } from "@loonext/shared";
 
-import { MONEY_ROWS_SHOWN, MoneyRow, MoneyRowSign, WaitingSince } from "@/components/for-you/money-row";
+import { MENU_ROWS_SHOWN, MenuRow, MenuRowSign } from "@/components/for-you/menu-row";
+import { ShowAll } from "@/components/for-you/row";
 import { Section } from "@/components/for-you/section";
-import { Button } from "@/components/ui/button";
-import { useLocale } from "@/i18n/provider";
+import { useLocale, useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useOutstandingQuotes, useRemindAboutQuote } from "@/lib/api/quotes";
 import type { Quote } from "@/lib/api/quotes";
@@ -26,21 +26,21 @@ export function OutstandingQuotesSection() {
 
   const waiting = (quotes.data?.data ?? [])
     .toSorted((a, b) => (a.sent_at ?? "\uFFFF").localeCompare(b.sent_at ?? "\uFFFF"));
-  const rows = showAll ? waiting : waiting.slice(0, MONEY_ROWS_SHOWN);
+  const rows = showAll ? waiting : waiting.slice(0, MENU_ROWS_SHOWN);
   if (rows.length === 0) return null;
 
   return (
-    <Section label={t("quotes.outstandingTitle")}>
+    <Section label={t("quotes.outstandingTitle")} figure={waiting.length}>
       {rows.map((quote) => {
         const currency = billingCurrencyOf(quote.currency);
         const canRemind = quote.allowed_actions?.includes("remind") ?? false;
         const sending = remind.isPending && remind.variables === quote.id;
         return (
-          <MoneyRow
+          <MenuRow
             key={quote.id}
             conversationId={quote.conversation_id}
-            name={quote.contact ? contactDisplayName(quote.contact) : null}
-            detail={quote.description}
+            title={quote.contact ? contactDisplayName(quote.contact, t) : quote.description}
+            detail={quote.contact ? quote.description : null}
             amount={formatMoney(quote.amount_cents, currency, currency, locale)}
             note={sending ? t("quotes.sending") : <QuoteNote quote={quote} canRemind={canRemind} />}
             busy={sending}
@@ -53,20 +53,15 @@ export function OutstandingQuotesSection() {
           />
         );
       })}
-      {waiting.length > rows.length && (
-        <div className="px-1 py-1">
-          <Button type="button" variant="ghost" size="sm" onClick={() => setShowAll(true)}>
-            {t("quotes.showAll", { count: String(waiting.length) })}
-          </Button>
-        </div>
-      )}
+      {waiting.length > rows.length && <ShowAll count={waiting.length} onShow={() => setShowAll(true)} />}
     </Section>
   );
 }
 
-/** What decides whether to chase: that they were reminded, that they opened it, or how long ago it went out. */
+/** What decides whether to chase: that they were reminded, that they opened it, or that they haven't yet. */
 function QuoteNote({ quote, canRemind }: { quote: Quote; canRemind: boolean }) {
-  if (quote.reminded_at && !canRemind) return <MoneyRowSign says="reminded" />;
-  if (quote.effective_status === "viewed") return <MoneyRowSign says="opened" />;
-  return <WaitingSince at={quote.sent_at} />;
+  const t = useT();
+  if (quote.reminded_at && !canRemind) return <MenuRowSign says="reminded" />;
+  if (quote.effective_status === "viewed") return <MenuRowSign says="opened" />;
+  return t("quotes.statusSent");
 }

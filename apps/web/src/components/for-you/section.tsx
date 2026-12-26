@@ -1,40 +1,102 @@
+"use client";
+
+import { ChevronDown } from "lucide-react";
+import { createContext, use, useId, useState } from "react";
+
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
 import { cn } from "@/lib/utils";
 
+const AsLine = createContext(false);
+
+/** D247: the panels nobody has opened for good, a line each in one card. */
+export function PanelLines({ children }: { children: React.ReactNode }) {
+  return (
+    <AsLine value>
+      <div className="divide-y divide-app-line-soft overflow-hidden rounded-app-card border border-app-line bg-app-paper empty:hidden">
+        {children}
+      </div>
+    </AsLine>
+  );
+}
+
 /**
- * A labeled section on the landing screen: small label + count, then
- * the calm card list.
- *
- * `count` is omitted for ambient sections (Recent calls) — a history count is
- * not a workload number.
- *
- * #287: extracted from `for-you-view.tsx` when the outstanding-quotes queue
- * became its own module. One definition rather than two, because two sections
- * on one screen with separately-maintained chrome is the exact drift the
- * dashboard's measure headings had (#540).
+ * One panel of For you. As a line it is its name and the one figure that says
+ * whether to look, and pressing it opens the rest where it stands.
  */
 export function Section({
+  id,
   label,
-  count,
-  note,
+  figure,
+  glance,
+  alert,
+  action,
+  padded = false,
+  startsOpen = false,
   children,
 }: {
+  id?: string;
   label: string;
-  count?: number;
-  /** What the rows add up to, where that says more than how many there are. */
-  note?: string;
+  /** What it adds up to. */
+  figure?: React.ReactNode;
+  /** The same for the line alone, where the open panel leads with it. */
+  glance?: React.ReactNode;
+  /** Only for something wrong. */
+  alert?: string | null;
+  /** A control that changes what the panel shows. */
+  action?: React.ReactNode;
+  /** Pads the content; panels made of rows pad each row instead. */
+  padded?: boolean;
+  startsOpen?: boolean;
   children: React.ReactNode;
 }) {
+  const asLine = use(AsLine);
+  const bodyId = useId();
+  const [open, setOpen] = useState(startsOpen);
+  const body = padded ? "p-4" : "divide-y divide-app-line";
+
+  if (asLine) {
+    return (
+      <section id={id}>
+        <h2>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={() => setOpen((was) => !was)}
+            className="flex min-h-12 w-full items-center gap-2 px-4 py-2 text-left transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13.5px] font-medium text-app-ink">{label}</span>
+              {alert && <span className="mt-0.5 block text-[12px] font-medium text-app-clay">{alert}</span>}
+            </span>
+            <span className="min-w-0 max-w-[50%] truncate text-[13.5px] tabular-nums text-app-muted">{figure ?? glance}</span>
+            <ChevronDown
+              className={cn("size-4 shrink-0 text-app-muted-2 transition-transform duration-150", open && "rotate-180")}
+              strokeWidth={1.75}
+              aria-hidden
+            />
+          </button>
+        </h2>
+        <div id={bodyId} hidden={!open} className="border-t border-app-line-soft bg-app-inset">
+          {open && (
+            <>
+              {action && <div className="flex justify-end px-4 pt-3">{action}</div>}
+              <div className={body}>{children}</div>
+            </>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <section>
+    <section id={id}>
       <h2 className={cn(SECTION_LABEL_CLASS, "flex items-baseline gap-2 px-1 pb-2")}>
         {label}
-        {note && <span className="ml-auto tabular-nums">{note}</span>}
-        {count !== undefined && count > 0 && (
-          <span className="tabular-nums">{count}</span>
-        )}
+        {alert && <span className="text-app-clay">{alert}</span>}
+        {(action ?? figure) !== undefined && <span className="ml-auto tabular-nums">{action ?? figure}</span>}
       </h2>
-      <div className="overflow-hidden rounded-app-card border border-app-line bg-app-paper">
+      <div className={cn("overflow-hidden rounded-app-card border border-app-line bg-app-paper", body)}>
         {children}
       </div>
     </section>

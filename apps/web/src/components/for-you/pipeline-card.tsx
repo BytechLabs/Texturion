@@ -35,9 +35,8 @@ import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { billingCurrencyOf, formatMoney } from "@loonext/shared";
 
-import { MeasureCard } from "@/components/for-you/measure-card";
+import { Section } from "@/components/for-you/section";
 import { ShareBar } from "@/components/ui/share-bar";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLocale } from "@/i18n/provider";
 import { usePipelineReport } from "@/lib/api/reports";
 import { cn } from "@/lib/utils";
@@ -78,9 +77,6 @@ export function PipelineCard() {
   const { locale, t } = useLocale();
   const report = usePipelineReport(30);
 
-  if (report.isLoading) {
-    return <Skeleton className="h-32 w-full rounded-xl" />;
-  }
   if (!report.data) return null;
 
   const {
@@ -110,8 +106,9 @@ export function PipelineCard() {
     // inside the cards fixes a row that does not line up.
     // *Applying: the Safety Principle, and Relationship Strength — one group of
     // four, presented as one.*
-    <MeasureCard
-      title={t("inbox.pipelineTitle")}
+    <Section
+      label={t("inbox.pipelineTitle")}
+      glance={showsRate(rate, insight) ? `${rate}%` : `${current.won}/${current.quoted}`}
       action={
         <span className="text-[11px] font-normal normal-case tracking-normal">
           {t("inbox.pipelineWindow")}
@@ -248,6 +245,6 @@ export function PipelineCard() {
           </ul>
         </div>
       )}
-    </MeasureCard>
+    </Section>
   );
 }

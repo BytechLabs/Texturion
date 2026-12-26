@@ -69,15 +69,17 @@ describe("#287 outstanding quotes", () => {
     // A row that names a price and cannot be acted on is a notification.
     rows = [quote({ conversation_id: "conv-42", amount_cents: 12_500 })];
     const html = render();
-    expect(html).toContain('href="/inbox/conv-42"');
+    expect(html).toContain('aria-haspopup="menu"');
     expect(html).toContain("125");
   });
 
-  it("shows when it went out, not when it expires", () => {
-    // "Sent 9 days ago" is the fact that decides whether to chase. The
-    // deadline is the reason the row will vanish on its own, which is not a
-    // thing anybody acts on.
-    rows = [quote({ sent_at: "2026-08-07T09:00:00Z", expires_at: "2099-01-01T00:00:00Z" })];
-    expect(render()).not.toContain("2099");
+  it("says whether they have opened it, not when it expires", () => {
+    // That decides whether to chase. The deadline is the reason the row will
+    // vanish on its own, which is not a thing anybody acts on.
+    rows = [quote({ expires_at: "2099-01-01T00:00:00Z" }), quote({ id: "q2", effective_status: "viewed" })];
+    const html = render();
+    expect(html).toContain("Not opened yet");
+    expect(html).toContain("Opened");
+    expect(html).not.toContain("2099");
   });
 });

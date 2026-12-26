@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addPanel, defaultDashboardLayout, LAYOUT_PANEL_IDS, movePanel, movePanelTo, nextPanelSize, normaliseDashboardLayout, panelsNotInLayout, placePanels, QUEUE_PANEL_IDS, removePanel, resizePanel } from './dashboard-layout';
+import { addPanel, DEFAULT_DASHBOARD_LAYOUT, LAYOUT_PANEL_IDS, movePanel, movePanelTo, nextPanelSize, normaliseDashboardLayout, panelsNotInLayout, placePanels, removePanel, resizePanel, STORED_PANEL_IDS } from './dashboard-layout';
 import type { PanelBox, PanelPlacement } from './dashboard-layout';
 
 const GAP = 24;
@@ -121,19 +121,16 @@ describe("#736 the stored layout", () => {
     expect(normaliseDashboardLayout({ panels: "no" })).toBeNull();
   });
 
-  it("starts with every panel on the page, the most urgent queue wide", () => {
-    const layout = defaultDashboardLayout(["waiting", "unassigned", "tasks"]);
-    expect(panelsNotInLayout(layout)).toEqual([]);
-    expect(layout.panels.map((p) => p.id).toSorted()).toEqual([...LAYOUT_PANEL_IDS].toSorted());
-    expect(layout.panels.find((p) => p.id === "waiting")?.size).toBe("two_thirds");
-    expect(layout.panels.find((p) => p.id === "unassigned")?.size).toBe("third");
+  it("starts with one line for every panel", () => {
+    expect(panelsNotInLayout(DEFAULT_DASHBOARD_LAYOUT)).toEqual([]);
+    expect(DEFAULT_DASHBOARD_LAYOUT.panels.map((p) => p.id)).toEqual([...LAYOUT_PANEL_IDS]);
+    expect(new Set(DEFAULT_DASHBOARD_LAYOUT.panels.map((p) => p.size))).toEqual(new Set(["line"]));
   });
 
-  it("puts every queue ahead of every measure", () => {
-    const ids = defaultDashboardLayout(["tasks", "waiting", "unassigned"]).panels.map((p) => p.id);
-    const lastQueue = Math.max(...QUEUE_PANEL_IDS.map((id) => ids.indexOf(id)));
-    const measures = ["response_time", "pipeline", "satisfaction", "lead_sources"] as const;
-    expect(Math.min(...measures.map((id) => ids.indexOf(id)))).toBeGreaterThan(lastQueue);
+  it("stores a panel phones that aren't updated still arrange, and never draws it", () => {
+    const raw = { panels: [{ id: "waiting", size: "third" }, { id: "tasks", size: "line" }] };
+    expect(normaliseDashboardLayout(raw, STORED_PANEL_IDS)).toEqual(raw);
+    expect(normaliseDashboardLayout(raw)).toEqual({ panels: [raw.panels[1]] });
   });
 });
 
@@ -141,33 +138,33 @@ describe("#736 arranging the page", () => {
   const base = {
     panels: [
       { id: "unassigned" as const, size: "two_thirds" as const },
-      { id: "waiting" as const, size: "third" as const },
+      { id: "tasks" as const, size: "third" as const },
       { id: "recent_calls" as const, size: "third" as const },
     ],
   };
   const ids = (layout: { panels: { id: string }[] }) => layout.panels.map((p) => p.id);
 
   it("moves a panel through the order and stops at the ends", () => {
-    expect(ids(movePanel(base, "recent_calls", -1))).toEqual(["unassigned", "recent_calls", "waiting"]);
+    expect(ids(movePanel(base, "recent_calls", -1))).toEqual(["unassigned", "recent_calls", "tasks"]);
     expect(ids(movePanel(base, "unassigned", -1))).toEqual(ids(base));
-    expect(ids(movePanel(base, "unassigned", 9))).toEqual(["waiting", "recent_calls", "unassigned"]);
+    expect(ids(movePanel(base, "unassigned", 9))).toEqual(["tasks", "recent_calls", "unassigned"]);
   });
 
   it("drops a dragged panel where the target stood", () => {
     expect(ids(movePanelTo(base, "recent_calls", "unassigned"))).toEqual([
       "recent_calls",
       "unassigned",
-      "waiting",
+      "tasks",
     ]);
   });
 
   it("cycles width, removes, and adds at the end without doubling", () => {
-    expect(nextPanelSize("third")).toBe("two_thirds");
-    expect(nextPanelSize("full")).toBe("third");
-    expect(resizePanel(base, "waiting", "full").panels[1]).toEqual({ id: "waiting", size: "full" });
-    const without = removePanel(base, "waiting");
+    expect(nextPanelSize("line")).toBe("third");
+    expect(nextPanelSize("full")).toBe("line");
+    expect(resizePanel(base, "tasks", "full").panels[1]).toEqual({ id: "tasks", size: "full" });
+    const without = removePanel(base, "tasks");
     expect(ids(without)).toEqual(["unassigned", "recent_calls"]);
-    expect(ids(addPanel(without, "waiting"))).toEqual(["unassigned", "recent_calls", "waiting"]);
-    expect(addPanel(base, "waiting")).toBe(base);
+    expect(addPanel(without, "tasks").panels.at(-1)).toEqual({ id: "tasks", size: "line" });
+    expect(addPanel(base, "tasks")).toBe(base);
   });
 });

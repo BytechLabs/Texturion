@@ -37,8 +37,8 @@ const WEB = "apps/web/src/components/for-you";
  * heading was "one CSS class" — which was true and was the problem. Web had
  * four hand-copied copies of the same twelve-class `<h2>` and the same bordered
  * frame, so the drift the phones are guarded against was simply unguarded on
- * the client the founder actually looks at. Web now has `MeasureCard`, the same
- * consolidation `MeasureHeader` is on the phones, and it is checked here.
+ * the client the founder actually looks at. Web's is `Section`, which every
+ * panel on the page uses, and it is checked here.
  */
 const CARDS: Record<string, string> = {
   "web/ResponseTimeCard": `${WEB}/response-time-card.tsx`,
@@ -70,14 +70,11 @@ describe("#540 every measure card uses the shared heading", () => {
   });
 
   it("reaches for the shared shell rather than restating its styling", () => {
-    // `MeasureHeader` on the phones, `MeasureCard` on web — the same decision
-    // in each platform's idiom. Web's shell owns the frame as well as the
-    // heading, because the frame is where its own drift showed up: the card
-    // body was height-auto inside a stretched grid item, so two cards in one
-    // row ended at different heights.
+    // `MeasureHeader` on the phones, `Section` on web: the same decision in
+    // each platform's idiom. Web's owns the frame as well as the heading.
     const missing = Object.entries(CARDS)
       .filter(([name, path]) => {
-        const shell = name.startsWith("web/") ? "MeasureCard" : "MeasureHeader";
+        const shell = name.startsWith("web/") ? "<Section" : "MeasureHeader";
         return !source(path).includes(shell);
       })
       .map(([name]) => name);
@@ -94,9 +91,8 @@ describe("#540 every measure card uses the shared heading", () => {
     // second definition even if it also happens to call the component.
     //
     // Web's is the frame's border/paper pair. The
-    // frame is included deliberately: a card that calls `MeasureCard` and then
-    // draws its own bordered box inside it is back to a height-auto frame in a
-    // stretched cell, which is the exact defect the shell exists to remove.
+    // frame is included deliberately: a card that calls `Section` and then
+    // draws its own bordered box inside it has two frames.
     const restated = Object.entries(CARDS)
       .filter(([, path]) =>
         /SectionHeadingStyle\.|rounded-app-card border border-app-line/.test(

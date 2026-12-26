@@ -41,8 +41,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-import { MeasureCard } from "@/components/for-you/measure-card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Section } from "@/components/for-you/section";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import { useLeadSourceReport } from '@/lib/api/reports';
@@ -147,9 +146,6 @@ export function LeadSourcesCard() {
   const t = useT();
   const report = useLeadSourceReport(30);
 
-  if (report.isLoading) {
-    return <Skeleton className="h-32 w-full rounded-xl" />;
-  }
   const { data } = report;
   if (!data || data.total + (data.returning ?? 0) + (data.outreach ?? 0) === 0) return null;
 
@@ -164,7 +160,7 @@ export function LeadSourcesCard() {
   );
 
   if (data.total === 0) {
-    return <MeasureCard title={t("inbox.leadSourcesTitle")} padded>{breakdown}</MeasureCard>;
+    return <Section label={t("inbox.leadSourcesTitle")} padded>{breakdown}</Section>;
   }
 
   // Sources exist as a feature but this workspace has set none up, so every
@@ -180,7 +176,7 @@ export function LeadSourcesCard() {
       // three measures. BOTH branches need it — patching only the one with data
       // is how a row lines up in a screenshot taken on a busy workspace and
       // stays ragged on the empty one every new crew actually sees first.
-      <MeasureCard title={t("inbox.leadSourcesTitle")} padded>
+      <Section label={t("inbox.leadSourcesTitle")} padded>
         {breakdown}
         <p className="text-sm text-muted-foreground">
           {t("inbox.leadSourcesNoneSetUp")}
@@ -192,7 +188,7 @@ export function LeadSourcesCard() {
           {t("inbox.leadSourcesSetOneUp")}
           <ArrowRight className="size-3.5" />
         </Link>
-      </MeasureCard>
+      </Section>
     );
   }
 
@@ -204,7 +200,7 @@ export function LeadSourcesCard() {
     // #540: the same micro-header as the other three measures, so the four card
     // tops line up. See pipeline-card.tsx for why the row's alignment is the
     // point rather than a detail.
-    <MeasureCard title={t("inbox.leadSourcesTitle")} padded>
+    <Section label={t("inbox.leadSourcesTitle")} glance={rankedChannels(data, t)[0]?.name} padded>
       {breakdown}
       {headline && <p className="text-sm">{headline}</p>}
       {data.note && (
@@ -243,7 +239,7 @@ export function LeadSourcesCard() {
           )}
         </p>
       )}
-    </MeasureCard>
+    </Section>
   );
 }
 
