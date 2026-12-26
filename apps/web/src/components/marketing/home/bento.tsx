@@ -8,15 +8,14 @@ import { StaticThread } from "@/components/marketing/thread-demo/static-thread";
 
 import {
   AssignTrackEmbed,
-  NotesEmbed,
   SavedRepliesEmbed,
 } from "./bento-embeds";
 
 /**
- * S6 · EVERYTHING A CREW NEEDS. Four cells show the product (app tokens inside
- * PanelFrames, Law 2); calls, tasks and search are the three it can't show
- * small. What the demo above already shows (tags, photos, marking done) is not
- * repeated here. Seven cells close both the two- and three-column grids.
+ * S6 · EVERYTHING A CREW NEEDS. Three cells show the product (app tokens
+ * inside PanelFrames, Law 2); calls, tasks and search are the three it can't
+ * show small. What the demo above already shows (notes, tags, photos, marking
+ * done) is not repeated here. The last cell widens to close the two-column grid.
  *
  * id="day" keeps lib/marketing/site.ts HOME_ANCHORS.features honest.
  */
@@ -104,40 +103,30 @@ export function Bento({ locale = "en" }: { locale?: MarketingLocale } = {}) {
           </PanelFrame>
         </FrCard>
 
-        {/* Internal notes (anchor: the amber locked note). */}
-        <FrCard className="p-6">
-          <CellHeader title={copy.bentoNotesTitle}>
-            {copy.bentoNotesBody}
-          </CellHeader>
-          <PanelFrame
-            className="mt-5"
-            ariaLabel={copy.bentoNotesAria}
-            embedClassName="rounded-2xl"
-          >
-            <AppSurface>
-              <NotesEmbed locale={locale} />
-            </AppSurface>
-          </PanelFrame>
-        </FrCard>
-
         {/* Saved replies (anchor: the "/" picker). */}
-        <FrCard className="p-6">
-          <CellHeader title={copy.bentoTemplatesTitle}>
-            {copy.bentoTemplatesBody}
-          </CellHeader>
-          <PanelFrame
-            className="mt-5"
-            ariaLabel={copy.bentoTemplatesAria}
-            embedClassName="rounded-2xl"
-          >
-            <AppSurface>
-              <SavedRepliesEmbed locale={locale} />
-            </AppSurface>
-          </PanelFrame>
+        <FrCard className="p-6 lg:col-span-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+            <div>
+              <CellHeader title={copy.bentoTemplatesTitle}>
+                {copy.bentoTemplatesBody}
+              </CellHeader>
+            </div>
+            <PanelFrame
+              ariaLabel={copy.bentoTemplatesAria}
+              embedClassName="rounded-2xl"
+            >
+              <AppSurface>
+                <SavedRepliesEmbed locale={locale} />
+              </AppSurface>
+            </PanelFrame>
+          </div>
         </FrCard>
 
         {TYPOGRAPHIC_CELLS.map((cell) => (
-          <FrCard key={cell.title} className="p-6">
+          <FrCard
+            key={cell.title}
+            className="p-6 last:md:col-span-2 last:lg:col-span-1"
+          >
             <CellHeader title={cell.title}>{cell.body}</CellHeader>
           </FrCard>
         ))}

@@ -209,7 +209,7 @@ export function TheDeal({ locale = "en" }: { locale?: MarketingLocale } = {}) {
       {/* The deck's guarantee microcopy, once, under both pricing CTAs
           (green tick: the news is good). The registration-fee clause is a US
           detail, so the Canada variant drops it. */}
-      <p className="font-body-mkt mx-auto mt-6 flex max-w-4xl items-start justify-center gap-2 text-center text-sm text-[color:var(--fr-ink-70)]">
+      <p className="font-body-mkt mx-auto mt-6 flex max-w-4xl items-start justify-center gap-2 text-sm text-[color:var(--fr-ink-70)]">
         <Check
           className="mt-0.5 size-4 shrink-0 text-[color:var(--fr-green)]"
           strokeWidth={2.5}
@@ -219,7 +219,7 @@ export function TheDeal({ locale = "en" }: { locale?: MarketingLocale } = {}) {
       </p>
 
       <CountryOnly country="us">
-        <p className="font-body-mkt mx-auto mt-3 max-w-4xl text-center text-sm text-[color:var(--fr-ink-70)]">
+        <p className="font-body-mkt mx-auto mt-3 max-w-4xl text-balance text-center text-sm text-[color:var(--fr-ink-70)]">
           {dealFeeUs(copy, locale)}
         </p>
       </CountryOnly>

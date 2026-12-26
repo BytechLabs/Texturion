@@ -24,7 +24,7 @@ export const landscapersEn = {
   h1: "One inbox for the whole landscaping crew.",
   heroSubBefore:
     "The crew is at the gate, the gate is locked, and the code is in a conversation on somebody's day off. Loonext puts every gate code, reschedule, and add-on ask on one business number the whole company works from, calls included.",
-  heroSubAfter: "a month.",
+  heroSubAfter: "a month, flat, for up to 3 people.",
   heroTruth: "One inbox for every property · {chip} · No busy-season lock-in",
 
   painH2: "You can't answer the phone from the top of a mower.",
@@ -152,7 +152,7 @@ export const landscapersFr: Translated<typeof landscapersEn> = {
   h1: "Une seule ligne pour toute l'équipe de paysagement.",
   heroSubBefore:
     "L'équipe est à la barrière, la barrière est verrouillée, et le code est dans un fil sur le téléphone de quelqu'un en congé. Loonext met chaque code de barrière, chaque report et chaque demande d'extra sur un seul numéro d'entreprise avec lequel toute la compagnie travaille, appels compris.",
-  heroSubAfter: "par mois.",
+  heroSubAfter: "par mois, prix fixe, pour un maximum de 3 personnes.",
   heroTruth:
     "Une seule boîte pour chaque propriété · {chip} · Aucun engagement de haute saison",
 

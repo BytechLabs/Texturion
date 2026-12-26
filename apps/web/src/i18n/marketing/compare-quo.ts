@@ -12,7 +12,7 @@ export const compareQuoEn = {
   dateline: "$19/USER/MO + $5/EXTRA NUMBER",
   title: "Loonext vs Quo: flat beats per-user.",
   lead:
-    "Quo (formerly OpenPhone) is a full business phone system: calling included, priced per user at $19 a month on monthly billing, with texting unlimited under their fair-usage policy and extra numbers at $5 each. Loonext is one inbox for texts and calls, $29 a month flat for the whole crew, both included. Here is the arithmetic, dated and sourced, {month}.",
+    "Quo (formerly OpenPhone) is a full business phone system: calling included, priced per user at $19 a month on monthly billing, with texting unlimited under their fair-usage policy and extra numbers at $5 each. Loonext is one inbox for texts and calls, $29 a month flat for up to 3 people, both included. Here is the arithmetic, dated and sourced, {month}.",
   ledgerTitle: "A 3-person crew, side by side.",
   ledgerLead:
     "Same crew, same workload of 500 texts a month, at published prices. Quo's texting cell states what its pricing page states, unlimited under fair use with only automated texts metered, and the row where Quo flatly beats us is in the table too. On Loonext, texting is included under an automated fair-use policy that covers this workload comfortably; the concrete numbers live in our",
@@ -27,7 +27,7 @@ export const compareQuoEn = {
   loonextBody:
     "Texting is the job: customers text photos of the problem, the crew answers from the truck, and you want all of it in one shared inbox at one flat price with the texts included.",
   loonextUs:
-    "You'd rather one flat bill than per-user math: $29 covers the whole crew and the texts, with no per-seat fee and no carrier maintenance line on top.",
+    "You'd rather one flat bill than per-user math: $29 covers up to 3 people and the texts, with no per-seat fee and no carrier maintenance line on top.",
   loonextCa:
     "You're texting Canadian customers, or splitting work across US and Canadian customers: Canadian texting works the day you sign up, with no registration wait.",
   rivalTitle: "Reach for Quo if",
@@ -42,7 +42,7 @@ export const compareQuoEn = {
   pointAppsBody:
     "Quo ships iOS, Android, macOS, Windows, and web apps plus integrations and an API. Your team can use Loonext’s shared inbox from any phone and add it to the home screen.",
   recommendation:
-    "Plainly: if the phone ringing is your front door, buy Quo. If the text conversation is your front door and you're tired of it living on one person's cell, Loonext gives the whole crew one inbox for $29 flat, and the texts are already in the price.",
+    "Plainly: if the phone ringing is your front door, buy Quo. If the text conversation is your front door and you're tired of it living on one person's cell, Loonext gives up to 3 people one inbox for $29 flat, and the texts are already in the price.",
   switchTitle: "Switching from a per-user bill is quick math.",
   switchLead:
     "Count your seats, add the carrier fees and any extra numbers, and put the total next to $29 or $79 flat. If the flat line wins, moving is painless.",
@@ -61,7 +61,7 @@ export const compareQuoEn = {
   colRival: "Quo Starter",
   seatsLabel: "Seats (3 people)",
   seatsOursValue: "$29 flat, covers 3",
-  seatsOursNote: "One price for the whole crew, not per seat.",
+  seatsOursNote: "One price, not per seat.",
   seatsRivalValue: "$19/user × 3 = $57",
   seatsRivalNote:
     "Their Starter is $19/user on monthly billing, $15/user if you commit to annual.",
@@ -100,16 +100,16 @@ export const compareQuoEn = {
   canadaRivalNote:
     "Their pricing publishes one registration path, the US Campaign Registry review, and states no separate route for a Canadian business texting Canadian customers.",
   voicemailLabel: "Voicemail you can read",
-  voicemailOursValue: "Every one, written down",
+  voicemailOursValue: "Included, up to 500 a month",
   voicemailOursNote:
-    "A missed call takes a voicemail and we write it out into the conversation, so you read it in the inbox instead of dialling in to listen. Included under fair use, not an add-on.",
+    "We write the voicemail out into the conversation, so you read it in the inbox instead of dialling in to listen. Past the cap, the recording still arrives.",
   voicemailRivalValue: "Included on every plan",
   voicemailRivalNote:
     "Their pricing page lists voicemail transcripts as included on all plans, with no separate charge.",
   aiLabel: "AI in the plan, not on the meter",
   aiOursValue: "Included, never per use",
   aiOursNote:
-    "Lou drafts a reply for you to send or change, and writes your voicemails down, inside the plan price. We cap what our own AI costs us rather than billing you for each message it touches.",
+    "Lou drafts a reply for you to send or change, inside the plan price. We cap what our own AI costs us rather than billing you for each message it touches.",
   aiRivalValue: "1,000 credits, then per call",
   aiRivalNote:
     "Sona ships on every plan with 1,000 automation credits included. A call costs 100 credits, so past about ten calls it bills from $1.00 down to $0.45 each depending on the credit tier you buy.",
@@ -140,7 +140,7 @@ export const compareQuoFr: Translated<typeof compareQuoEn> = {
   dateline: "19 $ US/PERSONNE/MOIS + 5 $ US/NUMÉRO SUPPLÉMENTAIRE",
   title: "Loonext vs Quo : le prix fixe bat le prix par personne.",
   lead:
-    "Quo (anciennement OpenPhone) est un système téléphonique d'entreprise complet : appels inclus, 19 $ US par personne par mois avec facturation mensuelle, textos illimités selon leur politique d'utilisation équitable et numéros supplémentaires à 5 $ US chacun. Loonext réunit textos et appels sur une ligne, 29 $ US par mois au prix fixe pour toute l'équipe, les deux inclus. Voici le calcul daté et sourcé, {month}.",
+    "Quo (anciennement OpenPhone) est un système téléphonique d'entreprise complet : appels inclus, 19 $ US par personne par mois avec facturation mensuelle, textos illimités selon leur politique d'utilisation équitable et numéros supplémentaires à 5 $ US chacun. Loonext réunit textos et appels sur une ligne, 29 $ US par mois au prix fixe pour un maximum de 3 personnes, les deux inclus. Voici le calcul daté et sourcé, {month}.",
   ledgerTitle: "Une équipe de 3 personnes, côte à côte.",
   ledgerLead:
     "Même équipe, même charge de 500 textos par mois, aux prix publiés. La cellule Quo reprend ce que sa page de tarifs publie, des textos illimités selon l'utilisation équitable et seuls les textos automatisés au compteur, et le tableau contient aussi la ligne où Quo nous bat franchement. Chez Loonext, les textos sont inclus selon une politique automatisée d'utilisation équitable qui couvre aisément cette charge; les chiffres précis se trouvent dans notre",
@@ -155,7 +155,7 @@ export const compareQuoFr: Translated<typeof compareQuoEn> = {
   loonextBody:
     "Le texto est le travail : les clients envoient des photos du problème, l'équipe répond du camion, et vous voulez tout réunir dans une boîte partagée à prix fixe, textos compris.",
   loonextUs:
-    "Vous préférez une facture fixe au calcul par personne : 29 $ US couvrent toute l'équipe et les textos, sans frais par place ni frais mensuels de fournisseur.",
+    "Vous préférez une facture fixe au calcul par personne : 29 $ US couvrent jusqu'à 3 personnes et les textos, sans frais par place ni frais mensuels de fournisseur.",
   loonextCa:
     "Vous textez des clients canadiens ou partagez le travail entre clients américains et canadiens : les textos canadiens fonctionnent le jour de l'inscription, sans attente d'enregistrement.",
   rivalTitle: "Choisissez Quo si",
@@ -170,7 +170,7 @@ export const compareQuoFr: Translated<typeof compareQuoEn> = {
   pointAppsBody:
     "Quo offre des applications iOS, Android, macOS, Windows et Web, ainsi que des intégrations et une API. Votre équipe peut utiliser la boîte de réception partagée de Loonext sur n’importe quel téléphone et l’ajouter à l’écran d’accueil.",
   recommendation:
-    "En clair : si le téléphone qui sonne est votre porte d'entrée, achetez Quo. Si le fil de textos est votre porte d'entrée et que vous ne voulez plus qu'il vive sur le cellulaire d'une seule personne, Loonext donne une boîte à toute l'équipe pour 29 $ US au prix fixe, textos compris.",
+    "En clair : si le téléphone qui sonne est votre porte d'entrée, achetez Quo. Si le fil de textos est votre porte d'entrée et que vous ne voulez plus qu'il vive sur le cellulaire d'une seule personne, Loonext donne une boîte à un maximum de 3 personnes pour 29 $ US au prix fixe, textos compris.",
   switchTitle: "Quitter une facture par personne est un calcul rapide.",
   switchLead:
     "Comptez les places, ajoutez les frais de fournisseur et les numéros supplémentaires, et comparez le total aux prix fixes de 29 $ US ou 79 $ US. Si la ligne fixe gagne, le déplacement est simple.",
@@ -189,7 +189,7 @@ export const compareQuoFr: Translated<typeof compareQuoEn> = {
   colRival: "Quo Starter",
   seatsLabel: "Places (3 personnes)",
   seatsOursValue: "29 $ US fixe, couvre 3",
-  seatsOursNote: "Un prix pour toute l'équipe, pas par place.",
+  seatsOursNote: "Un seul prix, pas par place.",
   seatsRivalValue: "19 $ US/personne × 3 = 57 $ US",
   seatsRivalNote:
     "Starter coûte 19 $ US/personne avec facturation mensuelle, ou 15 $ US/personne avec engagement annuel.",
@@ -228,16 +228,16 @@ export const compareQuoFr: Translated<typeof compareQuoEn> = {
   canadaRivalNote:
     "Leurs tarifs publient un seul chemin d'inscription, la révision américaine Campaign Registry, sans chemin distinct pour une entreprise canadienne qui texte des clients canadiens.",
   voicemailLabel: "Messages vocaux à lire",
-  voicemailOursValue: "Tous, transcrits",
+  voicemailOursValue: "Inclus, jusqu'à 500 par mois",
   voicemailOursNote:
-    "Un appel manqué prend un message vocal que nous transcrivons dans le fil, pour le lire plutôt que composer pour l'écouter. Inclus selon l'utilisation équitable, pas en supplément.",
+    "Nous transcrivons le message vocal dans le fil, pour le lire plutôt que composer pour l'écouter. Passé le plafond, l'enregistrement arrive quand même.",
   voicemailRivalValue: "Inclus dans chaque forfait",
   voicemailRivalNote:
     "Leur page de tarifs indique que les transcriptions de messages vocaux sont incluses dans tous les forfaits, sans frais distincts.",
   aiLabel: "L'IA dans le forfait, pas au compteur",
   aiOursValue: "Incluse, jamais par utilisation",
   aiOursNote:
-    "Lou prépare une réponse que vous pouvez envoyer ou modifier et transcrit les messages vocaux dans le prix du forfait. Nous plafonnons nos propres coûts d'IA plutôt que de vous facturer chaque message touché.",
+    "Lou prépare une réponse que vous pouvez envoyer ou modifier, dans le prix du forfait. Nous plafonnons nos propres coûts d'IA plutôt que de vous facturer chaque message touché.",
   aiRivalValue: "1 000 crédits, puis par appel",
   aiRivalNote:
     "Sona est offert dans chaque forfait avec 1 000 crédits d'automatisation. Un appel coûte 100 crédits; après environ dix appels, le prix va de 1,00 $ US à 0,45 $ US chacun selon le bloc acheté.",

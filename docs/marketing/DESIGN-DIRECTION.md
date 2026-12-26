@@ -86,7 +86,7 @@ Define under `.marketing` scope in globals.css. These never leak into the app.
 1. p5 particle fill while unanswered, and the matching mark in the static SVG.
 2. The small status dot in the three pain-card mono artifact headers on the home page.
 3. The missed-text calculator output figure (48px or larger, bold, mono).
-4. The `YOU ARE HERE` tab on the first-week timeline (Flare tab, ink text on a white tag, Flare border; Flare itself carries no text below 24px).
+4. Nothing. This was the `YOU ARE HERE` tab on the first-week timeline, which is read by people who haven't signed up.
 5. The rival per-user climbing line stroke in the crew-size slider chart and compare-page charts.
 Nothing else. Not the H1, not underlines, not link hovers, not badges.
 
@@ -134,14 +134,14 @@ All 25 routes assemble from these named parts. Nothing bespoke.
 2. **PANEL FRAME.** The marketing chrome around every real product component: white card, 16px radius, the standard shadow, optional browser-chrome hint (`loonext.app/inbox`), optional phone frame for dark mode shots. The product inside renders with app tokens (Law 2). No demo-labeling chip is attached; the frame carries only an optional content-descriptive caption (owner amendment 2026-07-08).
 3. **HONESTY LEDGER.** The mono table treatment: Spline Sans Mono figures, Frost row striping, no rules, sourced footnotes in ink-55. Used for /pricing "every cost" ledger, compare tables, /canada province table, add-on fine print.
 4. **TRUTH STRIP.** One repeated component for every honesty claim, site-wide, so candor has a learnable shape: Frost ground, 3px cobalt left edge, mono text, green tick where the news is good. Carries: $58 first month, 3 to 7 day carrier wait, USD billing, "that's the whole list", the Canada day-one line.
-5. **NUMBERED STEPS / WORK CARDS.** Steps with mono numerals in cobalt circles; the first-week timeline is its flagship instance: Day 0 (green node) → Days 1 to 7 (cobalt progress track) → Approved (green node), with a `YOU ARE HERE` Flare tab (§3.4.4).
+5. **NUMBERED STEPS / WORK CARDS.** Steps with mono numerals in cobalt circles; the first-week timeline is its flagship instance: Day 0 (green node) → Days 1 to 7 (cobalt progress track) → Approved (green node).
 
 **Fixtures:** the pain-card mono artifact header (mono ink-55 line topped with a small Flare dot, e.g. `DELIVERED 9:04 PM · NO REPLY`); the settled-streamline SVG (the static converged Arrival Field derivative) used as the final-CTA backdrop and, at small scale, as the sole decorative page-header mark on subpages; the stat chip (Frost, mono figure + Hanken label).
 
 ## 6. Page-type templates (see COVERAGE-MAP for the route-to-template mapping)
 
 - **HOME:** the arc defined in COPY-DECK v2. Only page with live p5.
-- **FEATURE (x4):** Dateline Header → one large Panel Frame with that capability's real component staged mid-task → three use-case blocks (Numbered Steps) → Truth Strip for any honest limitation → pricing snippet → feature FAQ → CTA band (Frost, not cobalt; cobalt band is home-only).
+- **FEATURE (x4):** Dateline Header → one large Panel Frame with that capability's real component staged mid-task → three use-case blocks (Numbered Steps) → Truth Strip for any honest limitation → pricing snippet → feature FAQ, only for what the page hasn't answered (Calls has none) → CTA band (Frost, not cobalt; cobalt band is home-only).
 - **TRADE (x6):** Dateline Header (the trade's after-hours moment, matching its scripted thread) → pain section → "A Tuesday, in texts" static thread in a Panel Frame (no demo-labeling chip; a content-descriptive caption only) → use cases → saved-replies pack rendered in the REAL template-picker component → features strip → pricing snippet → trade FAQ → CTA.
 - **COMPARE (x3 + index):** Dateline Header (the arithmetic) → Honesty Ledger as the centerpiece with sourced figures → slider chart (cobalt flat line vs Flare climbing line) → "when they fit better" honest section → switching/porting Truth Strip → CTA. No competitor logos, no dark patterns.
 - **PRICING:** the most mono-dense page: plan cards (mono price-as-art figures), Honesty Ledger, first-week timeline, the segment-counter widget running the real billing code in a Panel Frame, crew slider, guarantee, pricing FAQ.

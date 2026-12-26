@@ -42,7 +42,7 @@ import {
 } from "@/components/marketing/features/feature-page";
 import { NumberCardsVisual } from "@/components/marketing/features/number-cards-visual";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
-import { activationSentence } from "@/lib/marketing/activation";
+import { ActivationText } from "@/components/marketing/activation-text";
 
 const PATH = "/features/business-number";
 
@@ -293,7 +293,7 @@ export function BusinessNumberPageBody({
 
       <FeatureCta locale={locale}
         heading={copy.ctaTitle}
-        sub={`${copy.ctaSubBefore} ${activationSentence(locale)}${copy.ctaSubAfter}`}
+        sub={<ActivationText text={`${copy.ctaSubBefore} {claim}.`} locale={locale} />}
       />
     </>
   );

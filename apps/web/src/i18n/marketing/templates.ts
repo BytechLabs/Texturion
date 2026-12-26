@@ -151,7 +151,6 @@ export const templatesEn = {
   ctaTitle: "Give your crew the shortcuts they'll actually use.",
   ctaSubBefore:
     "Saved replies, sell-pipeline tags, done-marks, and search, the workflow layer on your shared inbox,",
-  ctaSubAfter: ".",
 
   visualSearch: "Search saved replies…",
   visualHeading: "Saved replies",
@@ -313,7 +312,6 @@ export const templatesFr: Translated<typeof templatesEn> = {
   ctaTitle: "Donnez à votre équipe les raccourcis qu'elle utilisera vraiment.",
   ctaSubBefore:
     "Les réponses enregistrées, les étiquettes de suivi, les marques « terminé » et la recherche : la couche de méthode sur votre boîte partagée,",
-  ctaSubAfter: ".",
 
   visualSearch: "Chercher dans les réponses enregistrées…",
   visualHeading: "Réponses enregistrées",

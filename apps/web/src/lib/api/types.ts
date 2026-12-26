@@ -2347,11 +2347,9 @@ export interface PlanModuleCard {
  * (or does not yet) call GET /v1/billing/modules:
  *   - the onboarding plan builder (app/onboarding/plan/page.tsx) — could
  *     migrate to `useModules` + `planModuleCardFromApi`;
- *   - the marketing /pricing "Build your plan" strip
- *     (components/marketing/plan-addons.tsx) and the night pricing section
- *     (components/marketing/night/pricing.tsx), plus their tests — these are
- *     static, UNAUTHENTICATED pages that can never call the authed API, so
- *     this mirror survives even after onboarding migrates.
+ *   - the marketing plan builder (components/marketing/pricing/plan-math.ts),
+ *     a static page nobody is signed in to, so it can never call the API and
+ *     this mirror stays even after onboarding migrates.
  * Only the settings billing card renders from GET /v1/billing/modules today.
  * WHEN RETUNING A PRICE OR QUANTITY you must edit modules.ts/plans.ts AND
  * this list — there is no runtime link. The real fix (#59's recommendation)

@@ -7,7 +7,8 @@ import { JsonLd } from "@/components/marketing/ui/json-ld";
 import { cleanersCopy } from "@/i18n/marketing/for-cleaners";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { fill } from "@/i18n/marketing/home";
-import { activationChip, activationSentence } from "@/lib/marketing/activation";
+import { ActivationText } from "@/components/marketing/activation-text";
+import { activationChip } from "@/lib/marketing/activation";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
 
 const PATH = "/for/cleaners";
@@ -94,7 +95,7 @@ export function CleanersPageBody({
     ],
 
     finalH2: copy.finalH2,
-    finalSub: fill(copy.finalSub, { claim: activationSentence(locale) }),
+    finalSub: <ActivationText text={copy.finalSub} locale={locale} />,
   };
 
   return (

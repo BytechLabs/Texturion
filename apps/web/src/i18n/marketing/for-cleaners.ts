@@ -26,7 +26,7 @@ export const cleanersEn = {
   h1: "One inbox for the whole cleaning crew.",
   heroSubBefore:
     "Key under the mat, dog in the crate, oven this time, and Friday moved to Monday. Half of cleaning is what the client told you last week, and it can't live on one phone. Loonext keeps every access note, reschedule and add-on on one timeline the whole team can see, whether the client texted it or said it on the phone.",
-  heroSubAfter: "a month.",
+  heroSubAfter: "a month, flat, for up to 3 people.",
   heroTruth: "Access notes saved to the client · {chip} · Month to month",
 
   painH2: "Every key, code, and reschedule lives in somebody's texts.",
@@ -152,7 +152,7 @@ export const cleanersFr: Translated<typeof cleanersEn> = {
   h1: "Une seule ligne pour toute l'équipe de ménage.",
   heroSubBefore:
     "La clé sous le paillasson, le chien dans la cage, le four cette fois-ci, et le vendredi déplacé au lundi. La moitié du ménage, c'est ce que la cliente vous a dit la semaine dernière, et ça ne peut pas vivre sur un seul téléphone. Loonext garde chaque note d'accès, chaque changement d'horaire et chaque extra sur une seule ligne du temps que toute l'équipe voit, que la cliente l'ait écrit ou dit au téléphone.",
-  heroSubAfter: "par mois.",
+  heroSubAfter: "par mois, prix fixe, pour un maximum de 3 personnes.",
   heroTruth:
     "Notes d'accès enregistrées sur le client · {chip} · Au mois",
 

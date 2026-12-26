@@ -57,9 +57,9 @@ export const compareIndexEn = {
     "Month to month, with a 30-day full money-back guarantee.",
   switchCaActivation:
     "Texting Canadian customers works the day you sign up, with no registration to wait on. Receiving texts work day one too.",
-  ctaTitle: "Skip the demo. See the price and start today.",
+  ctaTitle: "Skip the demo. Start today.",
   ctaBody:
-    "One business number for texts and calls, worked by the whole crew, $29 a month flat, month to month, with a full refund in your first 30 days if it's not for you.",
+    "One business number for texts and calls, worked by the whole crew. $29 a month flat for up to 3 people, month to month, with a full refund in your first 30 days if it's not for you.",
 } as const;
 
 export const compareIndexFr: Translated<typeof compareIndexEn> = {
@@ -117,9 +117,9 @@ export const compareIndexFr: Translated<typeof compareIndexEn> = {
     "De mois en mois, avec remboursement complet sous 30 jours.",
   switchCaActivation:
     "Les textos aux clients canadiens fonctionnent le jour de l'inscription, sans attente d'enregistrement. La réception fonctionne aussi dès le premier jour.",
-  ctaTitle: "Sautez la démo. Voyez le prix et commencez aujourd'hui.",
+  ctaTitle: "Sautez la démo. Commencez aujourd'hui.",
   ctaBody:
-    "Un numéro d'entreprise pour les textos et les appels, géré par toute l'équipe, à 29 $ US par mois au prix fixe, de mois en mois, avec remboursement complet pendant les 30 premiers jours si le produit ne vous convient pas.",
+    "Un numéro d'entreprise pour les textos et les appels, géré par toute l'équipe. 29 $ US par mois au prix fixe pour un maximum de 3 personnes, de mois en mois, avec remboursement complet pendant les 30 premiers jours si le produit ne vous convient pas.",
 };
 
 const COPY = { en: compareIndexEn, "fr-CA": compareIndexFr } as const;

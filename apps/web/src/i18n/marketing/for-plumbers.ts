@@ -28,7 +28,7 @@ import type { MarketingLocale } from "./footer";
 export const plumbersEn = {
   metaTitle: "Texting software for plumbers",
   metaDescription:
-    "A business number for your plumbing crew: customers text photos or call, anyone on the team answers, nothing gets missed. Texts, calls and voicemail, one flat monthly price for the whole crew, {claim}.",
+    "A business number for your plumbing crew: customers text photos or call, anyone on the team answers, nothing gets missed. Texts, calls and voicemail, one flat monthly price, {claim}.",
 
   breadcrumbHome: "Home",
   breadcrumbSelf: "Plumbers",
@@ -38,7 +38,7 @@ export const plumbersEn = {
   h1: "One inbox for the whole plumbing crew.",
   heroSubBefore:
     "Customers text a photo of the leak, or they call. Either way it reaches every tech at once and whoever is free answers, and the calls nobody can take leave a voicemail you can read between jobs. The owner's personal cell goes back to being a personal cell. A local business number, one shared inbox,",
-  heroSubAfter: "a month for the whole crew.",
+  heroSubAfter: "a month, flat, for up to 3 people.",
   heroTruth:
     "Works on the phones your techs already carry · {chip} · Month to month",
 
@@ -156,7 +156,7 @@ export const plumbersEn = {
 export const plumbersFr: Translated<typeof plumbersEn> = {
   metaTitle: "Logiciel de textos pour plombiers",
   metaDescription:
-    "Une seule ligne d'affaires pour votre équipe de plomberie : les clients envoient des photos ou appellent, n'importe qui dans l'équipe répond, rien ne se perd. Textos, appels et messagerie vocale, un seul prix mensuel fixe pour toute l'équipe, {claim}.",
+    "Une seule ligne d'affaires pour votre équipe de plomberie : les clients envoient des photos ou appellent, n'importe qui dans l'équipe répond, rien ne se perd. Textos, appels et messagerie vocale, un seul prix mensuel fixe, {claim}.",
 
   breadcrumbHome: "Accueil",
   breadcrumbSelf: "Plombiers",
@@ -166,7 +166,7 @@ export const plumbersFr: Translated<typeof plumbersEn> = {
   h1: "Une seule ligne pour toute l'équipe de plomberie.",
   heroSubBefore:
     "Les clients envoient une photo de la fuite, ou ils appellent. Dans les deux cas, ça rejoint tous les techniciens en même temps et celui qui est libre répond, et les appels que personne ne peut prendre laissent un message vocal que vous lisez entre deux jobs. Le cellulaire personnel du patron redevient un cellulaire personnel. Un numéro d'entreprise local, une seule boîte partagée,",
-  heroSubAfter: "par mois pour toute l'équipe.",
+  heroSubAfter: "par mois, prix fixe, pour un maximum de 3 personnes.",
   heroTruth:
     "Fonctionne sur les téléphones que vos techniciens ont déjà · {chip} · Au mois",
 

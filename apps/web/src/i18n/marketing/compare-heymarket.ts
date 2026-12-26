@@ -12,7 +12,7 @@ export const compareHeymarketEn = {
   dateline: "$49/USER/MO · THEIR PUBLISHED STARTER SEAT",
   title: "Loonext vs Heymarket: flat $29 vs $49 a person.",
   lead:
-    "Heymarket is a polished, enterprise-grade shared inbox, and its price model is per user: $49 a seat with a two-seat minimum, texts billed on top at 3¢ a segment, plus a $10 monthly carrier fee. Loonext is $29 a month for the whole crew, texts included. Here is the arithmetic, dated and sourced, {month}.",
+    "Heymarket is a polished, enterprise-grade shared inbox, and its price model is per user: $49 a seat with a two-seat minimum, texts billed on top at 3¢ a segment, plus a $10 monthly carrier fee. Loonext is $29 a month for up to 3 people, texts included. Here is the arithmetic, dated and sourced, {month}.",
   ledgerTitle: "A 3-person crew, side by side.",
   ledgerLead:
     "Same crew, same workload of 500 texts a month, at published prices. Every Heymarket figure cites the exact line item from their public pricing page, including the rows that count in their favor. On Loonext, texting is included under an automated fair-use policy that covers this workload comfortably; the concrete numbers live in our",
@@ -63,12 +63,12 @@ export const compareHeymarketEn = {
     "Texting Canadian customers works the day you sign up, with no registration to wait on. Receiving texts work day one too.",
   ctaTitle: "One flat price, texts included, no demo.",
   ctaBody:
-    "$29 a month covers the whole crew and the texts. No per-seat bill, no per-segment meter on top, no monthly carrier line item, and a full refund in your first 30 days if it's not for you.",
+    "$29 a month covers up to 3 people and the texts. No per-seat bill, no per-segment meter on top, no monthly carrier line item, and a full refund in your first 30 days if it's not for you.",
   colLoonext: "Loonext Starter",
   colRival: "Heymarket Standard",
   seatsLabel: "Seats (3 people)",
   seatsOursValue: "$29 flat, covers 3",
-  seatsOursNote: "One price for the whole crew, not per seat.",
+  seatsOursNote: "One price, not per seat.",
   seatsRivalValue: "$49/user × 3 = $147",
   seatsRivalNote:
     "Standard is $49/user/mo on annual billing with a 2-user minimum, so the floor is $98/mo before a single text.",
@@ -105,16 +105,16 @@ export const compareHeymarketEn = {
   canadaRivalNote:
     "Their pricing publishes one compliance path, a monthly per-campaign 10DLC charge, and does not mention Canada at all.",
   voicemailLabel: "Voicemail you can read",
-  voicemailOursValue: "Every one, written down",
+  voicemailOursValue: "Included, up to 500 a month",
   voicemailOursNote:
-    "A missed call takes a voicemail and we write it out into the conversation, so you read it in the inbox instead of dialling in to listen. Included under fair use, not an add-on.",
+    "We write the voicemail out into the conversation, so you read it in the inbox instead of dialling in to listen. Past the cap, the recording still arrives.",
   voicemailRivalValue: "Not a priced line",
   voicemailRivalNote:
     "Their published pricing covers seats, message segments and AI Agent messages. Voicemail transcription is not one of the things it prices.",
   aiLabel: "AI in the plan, not on the meter",
   aiOursValue: "Included, never per use",
   aiOursNote:
-    "Lou drafts a reply for you to send or change, and writes your voicemails down, inside the plan price. We cap what our own AI costs us rather than billing you for each message it touches.",
+    "Lou drafts a reply for you to send or change, inside the plan price. We cap what our own AI costs us rather than billing you for each message it touches.",
   aiRivalValue: "3x the base rate",
   aiRivalNote:
     "Their pricing page prices each AI Agent message at three times the $0.03 base rate, charged on top of seats.",
@@ -145,7 +145,7 @@ export const compareHeymarketFr: Translated<typeof compareHeymarketEn> = {
   dateline: "49 $ US/PERSONNE/MOIS · PLACE STARTER PUBLIÉE",
   title: "Loonext vs Heymarket : 29 $ US fixe contre 49 $ US par personne.",
   lead:
-    "Heymarket est une boîte de réception partagée soignée, de calibre entreprise, facturée par personne : 49 $ US la place avec un minimum de deux places, les textos à 3 ¢ US le segment et 10 $ US de frais mensuels de fournisseur. Loonext coûte 29 $ US par mois pour toute l'équipe, textos inclus. Voici le calcul daté et sourcé, {month}.",
+    "Heymarket est une boîte de réception partagée soignée, de calibre entreprise, facturée par personne : 49 $ US la place avec un minimum de deux places, les textos à 3 ¢ US le segment et 10 $ US de frais mensuels de fournisseur. Loonext coûte 29 $ US par mois pour un maximum de 3 personnes, textos inclus. Voici le calcul daté et sourcé, {month}.",
   ledgerTitle: "Une équipe de 3 personnes, côte à côte.",
   ledgerLead:
     "Même équipe, même charge de 500 textos par mois, aux prix publiés. Chaque chiffre Heymarket cite le poste exact de sa page publique, y compris ceux qui jouent en sa faveur. Chez Loonext, les textos sont inclus selon une politique automatisée d'utilisation équitable qui couvre aisément cette charge; les chiffres précis se trouvent dans notre",
@@ -196,12 +196,12 @@ export const compareHeymarketFr: Translated<typeof compareHeymarketEn> = {
     "Les textos aux clients canadiens fonctionnent dès l'inscription, sans enregistrement à attendre. La réception fonctionne aussi dès le premier jour.",
   ctaTitle: "Un prix fixe, textos inclus, sans démo.",
   ctaBody:
-    "29 $ US par mois couvrent toute l'équipe et les textos. Aucun prix par place, aucun compteur par segment, aucuns frais mensuels de fournisseur, et remboursement complet pendant les 30 premiers jours si le produit ne vous convient pas.",
+    "29 $ US par mois couvrent jusqu'à 3 personnes et les textos. Aucun prix par place, aucun compteur par segment, aucuns frais mensuels de fournisseur, et remboursement complet pendant les 30 premiers jours si le produit ne vous convient pas.",
   colLoonext: "Loonext Starter",
   colRival: "Heymarket Standard",
   seatsLabel: "Places (3 personnes)",
   seatsOursValue: "29 $ US fixe, couvre 3",
-  seatsOursNote: "Un prix pour toute l'équipe, pas par place.",
+  seatsOursNote: "Un seul prix, pas par place.",
   seatsRivalValue: "49 $ US/personne × 3 = 147 $ US",
   seatsRivalNote:
     "Standard coûte 49 $ US/personne/mois avec facturation annuelle et un minimum de 2 places; le plancher est donc 98 $ US/mois avant le premier texto.",
@@ -239,16 +239,16 @@ export const compareHeymarketFr: Translated<typeof compareHeymarketEn> = {
   canadaRivalNote:
     "Leurs tarifs publient un seul chemin de conformité, des frais 10DLC mensuels par campagne, et ne mentionnent pas le Canada.",
   voicemailLabel: "Messages vocaux à lire",
-  voicemailOursValue: "Tous, transcrits",
+  voicemailOursValue: "Inclus, jusqu'à 500 par mois",
   voicemailOursNote:
-    "Un appel manqué prend un message vocal que nous transcrivons dans le fil, pour le lire dans la boîte au lieu de composer pour l'écouter. Inclus selon l'utilisation équitable, pas en supplément.",
+    "Nous transcrivons le message vocal dans le fil, pour le lire plutôt que composer pour l'écouter. Passé le plafond, l'enregistrement arrive quand même.",
   voicemailRivalValue: "Aucun poste tarifé",
   voicemailRivalNote:
     "Leurs tarifs publiés couvrent les places, segments de messages et messages AI Agent. La transcription vocale n'est pas un poste tarifé.",
   aiLabel: "L'IA dans le forfait, pas au compteur",
   aiOursValue: "Incluse, jamais par utilisation",
   aiOursNote:
-    "Lou prépare une réponse que vous pouvez envoyer ou modifier et transcrit les messages vocaux dans le prix du forfait. Nous plafonnons nos propres coûts d'IA plutôt que de vous facturer chaque message touché.",
+    "Lou prépare une réponse que vous pouvez envoyer ou modifier, dans le prix du forfait. Nous plafonnons nos propres coûts d'IA plutôt que de vous facturer chaque message touché.",
   aiRivalValue: "3 fois le tarif de base",
   aiRivalNote:
     "Leur page facture chaque message AI Agent à trois fois le tarif de base de 0,03 $ US, en plus des places.",

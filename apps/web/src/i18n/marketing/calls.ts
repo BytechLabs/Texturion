@@ -34,7 +34,7 @@ export const callsEn = {
   dateline: "WHOEVER IS FREE PICKS UP",
   h1: "Your number rings the whole crew.",
   heroSub:
-    "A customer calls the number on your van. Every teammate's Loonext rings at once and whoever is free takes it. Nobody picks up because you're all under a sink? They leave a voicemail, we write it down so you can read it between jobs, and they get a text back before they call the next business. Calling is included on every plan, with nothing to switch on.",
+    "A customer calls the number on your van. Every teammate's Loonext rings at once and whoever is free takes it. If you're all under a sink, the caller leaves a voicemail and gets a text back before they call the next business. Calling is included on every plan.",
   visualCaption:
     "Karen calls the shop number at 4:40, and the 8:52 voicemail nobody could take.",
   visualAria:
@@ -43,7 +43,7 @@ export const callsEn = {
   coreEyebrow: "The core idea",
   coreTitle: "The app is the phone.",
   coreBodyOne:
-    "The call arrives inside Loonext on every phone and computer the crew is signed in on, and the first person to hit Answer gets it. The rest stop ringing. That is the whole mechanism, and it is why a call no longer depends on one person being free.",
+    "The call arrives inside Loonext on every phone and computer the crew is signed in on. The first person to press Answer gets it, and the rest stop ringing.",
   coreBodyTwo:
     "When you call a customer back, it goes out from your business number, never from the phone in your hand. They see the same number they called, they can call it again, and no tech ever hands out a personal mobile to get a job done.",
   coreBodyThree:
@@ -53,7 +53,7 @@ export const callsEn = {
   useTitle: "Three calls a week that used to go somewhere else.",
   useMissedTitle: "The one nobody could take",
   useMissedBody:
-    "Four of you are on jobs at 8:52 pm. The caller leaves a voicemail, Loonext writes it down, and it arrives as something you can read at a red light instead of a badge you have to find somewhere quiet to listen to. They get a text back in your own words, so the job is still yours in the morning.",
+    "Four of you are on jobs at 8:52 pm. Loonext writes the voicemail down, so you read it at a red light instead of finding somewhere quiet to listen. The text back is in your own words, and the job is still yours in the morning.",
   useOfficeTitle: "The one the office should take",
   useOfficeBody:
     "Screening tells you who is calling before you commit to the conversation, and caller ID name goes out with your calls as well as arriving with theirs. If it turns out to be a job for someone else, transfer it to them mid-call rather than asking the customer to hang up and dial again.",
@@ -68,19 +68,17 @@ export const callsEn = {
   notBodyTwo:
     "There is no desk phone and no SIP handset to configure, and calls do not forward to a cell. Loonext needs microphone permission on the device you answer from, and a phone with the app closed is reached by a push notification rather than a ring, so the calls that matter most are the ones you have notifications turned on for.",
   notBodyThree:
-    "Calls are not recorded. Voicemails are, because the caller chose to leave one, and the recording plus its transcript live in the conversation like any other message.",
+    "Calls are not recorded, because consent rules vary by state and province. Voicemails are, because the caller chose to leave one, and the recording plus its transcript live in the conversation like any other message.",
 
   factsEyebrow: "The plain facts",
   factsMinutes:
-    "Incoming and outgoing calls share the same included minutes. A minute counts only when somebody actually talked; ringing never does.",
+    "Incoming and outgoing calls share the same included minutes, listed in our fair use policy. A minute counts only when somebody actually talked; ringing never does.",
   factsTranscripts:
     "Voicemail transcripts are written by Lou, our assistant, and are capped at 500 a month per workspace. Past the cap the recording still arrives, just without the write-up.",
 
-  pricingBefore: "Calling costs nothing extra:",
-  pricingStarterAfter: "/mo on Starter covers up to 3 people and",
+  pricingBefore: "Calling costs nothing extra. Pro covers up to 15 people for",
   pricingProAfter:
-    "/mo on Pro covers up to 15, and calls are included at both prices. Minutes work the way texting does, on a fair-use basis rather than a hard cap, with a spending limit you set and an email at 80% and again at 100% before a single paid minute is billed. The concrete numbers live in our",
-  fairUseLink: "fair use policy",
+    "/mo. If you ever go past the included minutes, you set the spending limit, and we email you at 80% and again at 100% before a single paid minute is billed.",
 
   relatedEyebrow: "The rest of your number",
   relatedTitle:
@@ -94,28 +92,6 @@ export const callsEn = {
   relatedCompareTitle: "Loonext vs Quo",
   relatedCompareBody: "Where a full phone system genuinely beats a shared inbox.",
 
-  faqTitle: "Call questions, straight answers.",
-  faqCellQ: "Does the call ring my actual cell phone?",
-  faqCellA:
-    "No, and that is deliberate. It rings inside Loonext on whatever device you are signed in on, which is usually your cell. There is no call forwarding: forwarding meant the call left the product, so the crew could not see it, the transcript did not exist, and it landed on one person again. If the app is closed, a push notification brings you to it.",
-  faqNoAnswerQ: "What happens when nobody answers?",
-  faqNoAnswerA:
-    "The caller reaches your voicemail, the recording lands in their conversation, and Lou writes it down so you can read it instead of listening. They also get an automatic text back in words you wrote yourself, which is usually what turns a missed call into a booked job rather than a lost one.",
-  faqTwoQ: "Can two people answer the same call?",
-  faqTwoA:
-    "No. Everyone's phone rings, the first person to answer gets the call, and everyone else stops ringing. The call then shows in the shared conversation, so the rest of the crew can see it happened and who took it without anyone having to say so.",
-  faqOutboundQ: "What number do customers see when we call them?",
-  faqOutboundA:
-    "Your business number, every time, from every teammate and every device. Caller ID name goes out with it where the carriers support it. Nobody's personal mobile is ever presented, so a customer cannot start calling a tech directly by accident.",
-  faqTransferQ: "Can I transfer a call to someone else on the crew?",
-  faqTransferA:
-    "Yes. Put the caller on hold and transfer to a teammate mid-call, so the customer is handed over rather than asked to hang up and dial again. Screening tells you who is calling before you take it, which is usually what decides whether you answer or let it go to voicemail.",
-  faqRecordQ: "Are calls recorded?",
-  faqRecordA:
-    "No. Only voicemails, because the caller chose to leave one. Call recording brings consent rules that vary by state and province, and we would rather not ship it than ship it in a way that quietly puts you on the wrong side of them.",
-  faqHardwareQ: "Do I need a desk phone or a special headset?",
-  faqHardwareA:
-    "Neither. Any phone or computer with a microphone and the app open is the phone. That is the whole hardware list, and there is nothing to configure, register, or plug in.",
 
   ctaTitle: "Stop losing the calls nobody could take.",
 
@@ -134,7 +110,6 @@ export const callsEn = {
     "Written down automatically · texted back: “Sorry we missed you, we’ll call first thing.”",
   ctaSubBefore:
     "Calls and texts on one business number, answered by whoever is free,",
-  ctaSubAfter: ". See the price.",
 } as const;
 
 export const callsFr: Translated<typeof callsEn> = {
@@ -148,7 +123,7 @@ export const callsFr: Translated<typeof callsEn> = {
   dateline: "LA PERSONNE LIBRE RÉPOND",
   h1: "Votre numéro sonne chez toute l'équipe.",
   heroSub:
-    "Un client appelle le numéro sur votre camionnette. Le Loonext de chaque membre de l'équipe sonne en même temps et la personne libre le prend. Personne ne répond parce que vous êtes tous sous un évier ? Le client laisse un message vocal, nous l'écrivons pour que vous puissiez le lire entre deux travaux, et il reçoit un texto de retour avant d'appeler l'entreprise suivante. Les appels sont inclus dans tous les forfaits, sans rien à activer.",
+    "Un client appelle le numéro sur votre camionnette. Le Loonext de chaque membre de l'équipe sonne en même temps et la personne libre le prend. Si vous êtes tous sous un évier, le client laisse un message vocal et reçoit un texto de retour avant d'appeler l'entreprise suivante. Les appels sont inclus dans tous les forfaits.",
   visualCaption:
     "Karen appelle la ligne de l'atelier à 16 h 40, et le message vocal de 20 h 52 que personne n'a pu prendre.",
   visualAria:
@@ -157,7 +132,7 @@ export const callsFr: Translated<typeof callsEn> = {
   coreEyebrow: "L'idée de départ",
   coreTitle: "L'application est le téléphone.",
   coreBodyOne:
-    "L'appel arrive dans Loonext sur chaque téléphone et chaque ordinateur où l'équipe est connectée, et la première personne à appuyer sur Répondre l'obtient. Les autres cessent de sonner. C'est tout le mécanisme, et c'est pourquoi un appel ne dépend plus d'une seule personne libre.",
+    "L'appel arrive dans Loonext sur chaque téléphone et chaque ordinateur où l'équipe est connectée. La première personne à appuyer sur Répondre l'obtient, et les autres cessent de sonner.",
   coreBodyTwo:
     "Quand vous rappelez un client, l'appel part de votre numéro d'entreprise, jamais du téléphone que vous avez en main. Le client voit le même numéro qu'il a appelé, il peut le rappeler, et aucun technicien ne donne jamais son cellulaire personnel pour faire une job.",
   coreBodyThree:
@@ -167,7 +142,7 @@ export const callsFr: Translated<typeof callsEn> = {
   useTitle: "Trois appels par semaine qui allaient ailleurs avant.",
   useMissedTitle: "Celui que personne ne pouvait prendre",
   useMissedBody:
-    "Vous êtes quatre sur des chantiers à 20 h 52. La personne laisse un message vocal, Loonext l'écrit, et il arrive sous une forme que vous pouvez lire à un feu rouge au lieu d'une pastille qu'il faut aller écouter au calme. Elle reçoit un texto de retour dans vos propres mots, alors la job est encore à vous le lendemain matin.",
+    "Vous êtes quatre sur des chantiers à 20 h 52. Loonext met le message vocal par écrit, alors vous le lisez à un feu rouge au lieu de chercher un endroit calme pour l'écouter. Le texto de retour est dans vos propres mots, et la job est encore à vous le lendemain matin.",
   useOfficeTitle: "Celui que le bureau devrait prendre",
   useOfficeBody:
     "Le filtrage vous dit qui appelle avant que vous vous engagiez dans la conversation, et votre nom d'afficheur part avec vos appels autant qu'il arrive avec les leurs. Si c'est finalement une job pour quelqu'un d'autre, transférez-la-lui en cours d'appel plutôt que de demander au client de raccrocher et de recomposer.",
@@ -182,19 +157,18 @@ export const callsFr: Translated<typeof callsEn> = {
   notBodyTwo:
     "Il n'y a aucun téléphone de bureau ni combiné SIP à configurer, et les appels ne sont pas renvoyés vers un cellulaire. Loonext a besoin de la permission du micro sur l'appareil d'où vous répondez, et un téléphone dont l'application est fermée est joint par une notification poussée plutôt que par une sonnerie : les appels qui comptent le plus sont donc ceux pour lesquels vous avez activé les notifications.",
   notBodyThree:
-    "Les appels ne sont pas enregistrés. Les messages vocaux le sont, parce que la personne a choisi d'en laisser un, et l'enregistrement ainsi que sa transcription vivent dans la conversation comme n'importe quel autre message.",
+    "Les appels ne sont pas enregistrés, parce que les règles de consentement varient d'un État et d'une province à l'autre. Les messages vocaux le sont, parce que la personne a choisi d'en laisser un, et l'enregistrement ainsi que sa transcription vivent dans la conversation comme n'importe quel autre message.",
 
   factsEyebrow: "Les faits, simplement",
   factsMinutes:
-    "Les appels entrants et sortants partagent les mêmes minutes incluses. Une minute ne compte que si quelqu'un a vraiment parlé ; la sonnerie ne compte jamais.",
+    "Les appels entrants et sortants partagent les mêmes minutes incluses, indiquées dans notre politique d'utilisation équitable. Une minute ne compte que si quelqu'un a vraiment parlé ; la sonnerie ne compte jamais.",
   factsTranscripts:
     "Les transcriptions de messages vocaux sont écrites par Lou, notre adjoint, et sont plafonnées à 500 par mois par espace de travail. Passé le plafond, l'enregistrement arrive quand même, simplement sans la mise par écrit.",
 
-  pricingBefore: "Les appels ne coûtent rien de plus :",
-  pricingStarterAfter: "/mois sur Starter pour un maximum de 3 personnes et",
+  pricingBefore:
+    "Les appels ne coûtent rien de plus. Pro couvre un maximum de 15 personnes pour",
   pricingProAfter:
-    "/mois sur Pro pour un maximum de 15 personnes. Les appels sont inclus dans les deux forfaits. Comme les textos, les minutes sont incluses selon une politique d’utilisation équitable plutôt qu’un plafond fixe. Vous fixez la limite de dépenses et recevez un courriel à 80 % puis à 100 % avant la facturation de la première minute payante. Les seuils sont détaillés dans notre",
-  fairUseLink: "politique d'utilisation équitable",
+    "/mois. Si vous dépassez les minutes incluses, vous fixez la limite de dépenses et recevez un courriel à 80 % puis à 100 % avant la facturation de la première minute payante.",
 
   relatedEyebrow: "Le reste de la ligne",
   relatedTitle:
@@ -212,28 +186,6 @@ export const callsFr: Translated<typeof callsEn> = {
   relatedCompareBody:
     "Là où un vrai système téléphonique bat réellement une ligne partagée.",
 
-  faqTitle: "Questions sur les appels, réponses directes.",
-  faqCellQ: "Est-ce que l'appel fait sonner mon vrai cellulaire ?",
-  faqCellA:
-    "Non, et c'est délibéré. Il sonne dans Loonext sur l'appareil où vous êtes connecté, qui est en général votre cellulaire. Il n'y a aucun renvoi d'appel : le renvoi faisait sortir l'appel du produit, alors l'équipe ne le voyait pas, la transcription n'existait pas, et il retombait sur une seule personne. Si l'application est fermée, une notification poussée vous y amène.",
-  faqNoAnswerQ: "Qu'arrive-t-il quand personne ne répond ?",
-  faqNoAnswerA:
-    "La personne tombe sur votre messagerie vocale, l'enregistrement arrive dans sa conversation, et Lou l'écrit pour que vous puissiez le lire au lieu de l'écouter. Elle reçoit aussi un texto de retour automatique dans des mots que vous avez écrits vous-même, ce qui transforme habituellement un appel manqué en job réservée plutôt qu'en job perdue.",
-  faqTwoQ: "Deux personnes peuvent-elles répondre au même appel ?",
-  faqTwoA:
-    "Non. Le téléphone de tout le monde sonne, la première personne à répondre obtient l'appel, et tous les autres cessent de sonner. L'appel apparaît ensuite dans la conversation partagée, alors le reste de l'équipe voit qu'il a eu lieu et qui l'a pris sans que personne ait à le dire.",
-  faqOutboundQ: "Quel numéro les clients voient-ils quand on les appelle ?",
-  faqOutboundA:
-    "Votre numéro d'entreprise, chaque fois, de chaque membre de l'équipe et de chaque appareil. Votre nom d'afficheur part avec, là où les transporteurs le prennent en charge. Le cellulaire personnel de personne n'est jamais présenté, alors un client ne peut pas se mettre à appeler un technicien directement par accident.",
-  faqTransferQ: "Puis-je transférer un appel à quelqu'un d'autre de l'équipe ?",
-  faqTransferA:
-    "Oui. Mettez la personne en attente et transférez à un collègue en cours d'appel, pour que le client soit passé à quelqu'un plutôt qu'invité à raccrocher et à recomposer. Le filtrage vous dit qui appelle avant que vous preniez l'appel, ce qui décide habituellement si vous répondez ou si vous laissez aller à la messagerie.",
-  faqRecordQ: "Les appels sont-ils enregistrés ?",
-  faqRecordA:
-    "Non. Seulement les messages vocaux, parce que la personne a choisi d'en laisser un. L'enregistrement des appels amène des règles de consentement qui varient d'un État et d'une province à l'autre, et nous préférons ne pas le livrer plutôt que de le livrer d'une façon qui vous mettrait discrètement du mauvais côté de ces règles.",
-  faqHardwareQ: "Ai-je besoin d'un téléphone de bureau ou d'un casque spécial ?",
-  faqHardwareA:
-    "Ni l'un ni l'autre. N'importe quel téléphone ou ordinateur avec un micro et l'application ouverte est le téléphone. C'est toute la liste du matériel, et il n'y a rien à configurer, à inscrire ou à brancher.",
 
   ctaTitle: "Cessez de perdre les appels que personne ne pouvait prendre.",
 
@@ -252,7 +204,6 @@ export const callsFr: Translated<typeof callsEn> = {
     "Écrit automatiquement · texto de retour : « Désolé de vous avoir manqué, on vous rappelle à la première heure. »",
   ctaSubBefore:
     "Les appels et les textos sur un seul numéro d'entreprise, pris par qui est libre,",
-  ctaSubAfter: ". Voyez le prix.",
 };
 
 const CALLS_COPY = {

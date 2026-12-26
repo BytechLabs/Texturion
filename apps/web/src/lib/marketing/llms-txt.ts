@@ -70,7 +70,7 @@ const AI_FEATURES: Record<AiDisclosure["key"], { label: string; cap: number; des
 const PAGE_NOTES: Record<keyof typeof LIVE_ROUTES, string | null> = {
   home: null, // the file opens with the site URL; a second link adds nothing
   pricing:
-    "the interactive plan builder with the live total, both plans, and every cost on one page",
+    "the interactive plan builder with the live total, both plans, and the other costs",
   developers: null,
   // #321: what SHIPPED, dated, newest first. Listed because "is this product
   // still being worked on" is a question a buyer asks and an answer we have.

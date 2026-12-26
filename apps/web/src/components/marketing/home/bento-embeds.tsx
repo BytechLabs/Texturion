@@ -6,8 +6,7 @@
  *
  * Cell 1: assign and track — two conversation rows with the app's status
  *         pills and the assignee avatar (inbox/status-pill.tsx grammar).
- * Cell 2: internal notes — the app's amber locked note card.
- * Cell 3: saved replies — the "/" picker resting on the composer, the app's
+ * Cell 2: saved replies — the "/" picker resting on the composer, the app's
  *         template-menu grammar.
  *
  * All static, no tab stops, no false affordances, nothing that pretends to be
@@ -16,7 +15,7 @@
 
 import { homeCopy } from '@/i18n/marketing/home';
 import type { MarketingLocale } from "@/i18n/marketing/footer";
-import { Lock, Slash } from "lucide-react";
+import { Slash } from "lucide-react";
 
 import {
   DemoAvatar,
@@ -84,33 +83,7 @@ export function AssignTrackEmbed({
   );
 }
 
-/** Cell 2: the amber locked note, marked and never sent to the customer. */
-export function NotesEmbed({
-  locale = "en",
-}: {
-  locale?: MarketingLocale;
-} = {}) {
-  const copy = homeCopy(locale);
-  return (
-    <div className="p-3">
-      <div className="rounded-app-bub border border-app-amber-line bg-app-amber-bg px-3.5 py-2.5 text-[13px] leading-[1.5] text-app-amber-ink [border-bottom-right-radius:5px]">
-        {/* #320: this label read `text-app-amber`, which is the MARK colour —
-            11px semibold at 2.66:1 on the note fill. The ink is the text
-            colour, and it was sitting right there on the parent. */}
-        <span className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-app-amber-ink">
-          <Lock className="size-3 text-app-amber" strokeWidth={1.75} aria-hidden />
-          {copy.embedNoteLabel}
-        </span>
-        {copy.embedNoteBody}
-      </div>
-      <p className="mt-1.5 text-right text-[11px] text-app-muted-2">
-        {copy.embedNoteOnlyTeam}
-      </p>
-    </div>
-  );
-}
-
-/** Cell 3: the "/" saved-reply picker resting on the composer. */
+/** Cell 2: the "/" saved-reply picker resting on the composer. */
 export function SavedRepliesEmbed({
   locale = "en",
 }: {

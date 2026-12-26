@@ -30,7 +30,7 @@
  */
 
 import { HomePageBody } from "@/components/marketing/home-page";
-import { formatMoney, PLAN_PRICE_CENTS } from "@loonext/shared";
+import { formatMoney, PLAN_PRICE_CENTS, PLAN_SEATS } from "@loonext/shared";
 import type { Metadata } from "next";
 
 import { buildMetadata } from "@/lib/marketing/seo";
@@ -62,7 +62,7 @@ const STARTER_USD = formatMoney(PLAN_PRICE_CENTS.usd.starter, "usd", "usd", "en"
 const OG_TITLE = "Somebody texted your business at 9:04 last night.";
 const OG_DESCRIPTION =
   "Loonext gives your business a local number and one shared inbox for the texts and calls that reach it, answered by whoever on the crew is free. " +
-  `${STARTER_USD} a month flat for the team, not per user.`;
+  `${STARTER_USD} a month flat for up to ${PLAN_SEATS.starter} people, not per user.`;
 
 export const metadata: Metadata = {
   ...buildMetadata({
@@ -76,7 +76,7 @@ export const metadata: Metadata = {
     title: "Loonext: the shared inbox for service crews",
     description:
       "One business number for texts and calls, in an inbox the whole crew works from any phone. Reply, answer, assign, turn it into a job, close it. " +
-      `${STARTER_USD} a month flat for the team, not per user.`,
+      `${STARTER_USD} a month flat for up to ${PLAN_SEATS.starter} people, not per user.`,
     path: "/",
     absoluteTitle: true,
   }),

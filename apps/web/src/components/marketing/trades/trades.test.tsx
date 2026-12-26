@@ -290,8 +290,12 @@ describe("factual claims (Law 7): the billing truths render on every page", () =
     expect(page.html).not.toContain("three texts");
     expect(page.html).toContain('href="/legal/fair-use"');
     expect(page.html).toContain(
-      "See full pricing. Every cost is on that page.",
+      "See full pricing",
     );
+  });
+
+  it.each(PAGES)("$name says how many people the price covers", (page) => {
+    expect(page.html).toContain(`${USD.starter} a month, flat, for up to 3 people.`);
   });
 
   it.each(PAGES)("$name starts every sentence with a capital", (page) => {

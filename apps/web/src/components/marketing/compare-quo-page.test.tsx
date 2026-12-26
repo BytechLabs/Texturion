@@ -14,3 +14,12 @@ it.each([
     expect(html).not.toContain(`href="${self}"`);
   },
 );
+
+it("names both products beside their values, for the stacked rows on a phone", () => {
+  const html = renderToStaticMarkup(<CompareQuoPageBody />);
+  const rows = html.match(/role="rowheader"/g)?.length ?? 0;
+  expect(rows).toBeGreaterThan(0);
+  for (const name of ["Loonext Starter", "Quo Starter"]) {
+    expect(html.match(new RegExp(`md:hidden">${name}<`, "g"))).toHaveLength(rows);
+  }
+});

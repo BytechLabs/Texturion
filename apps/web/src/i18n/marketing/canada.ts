@@ -36,7 +36,7 @@ import type { MarketingLocale } from "./footer";
  */
 export const canadaEn = {
   timelineDayZero: "Day 0",
-  heroPriceAfter: "a month for the whole team, flat.",
+  heroPriceAfter: "a month, flat, for up to 3 people.",
   truthPlansBefore: "The same flat plans as everyone:",
   truthPlansStarterAfter: "/mo on Starter for up to 3 people and one local number,",
   truthPlansProAfter:
@@ -55,9 +55,9 @@ export const canadaEn = {
   dateline: "DAY ONE · NO WAIT",
   h1: "In Canada? You can text customers today.",
 
-  timelineLiveTitle: "You're live. That's the whole timeline.",
+  timelineLiveTitle: "Live the day you sign up.",
   timelineLiveBody:
-    "Your number is up. Receiving texts works. Texting Canadian customers works. Invite the crew and start today.",
+    "Your number works right away, and you can text Canadian customers from it the same day.",
   timelineReviewTitle: "Days 1 to 7 · US carrier review",
   timelineReviewBody:
     "Doesn't apply here. A Canadian business texting Canadian customers has no registration to wait on, so this segment does not exist.",
@@ -166,7 +166,7 @@ export const canadaEn = {
 
 export const canadaFr: Translated<typeof canadaEn> = {
   timelineDayZero: "Jour 0",
-  heroPriceAfter: "par mois pour toute l'équipe, prix fixe.",
+  heroPriceAfter: "par mois, prix fixe, pour un maximum de 3 personnes.",
   truthPlansBefore: "Les mêmes forfaits fixes que tout le monde :",
   truthPlansStarterAfter: "/mois sur Starter pour un maximum de 3 personnes et un numéro local,",
   truthPlansProAfter:
@@ -185,9 +185,9 @@ export const canadaFr: Translated<typeof canadaEn> = {
   dateline: "JOUR UN · AUCUNE ATTENTE",
   h1: "Au Canada ? Vous pouvez écrire à vos clients aujourd'hui.",
 
-  timelineLiveTitle: "Vous êtes en ligne. C'est tout l'échéancier.",
+  timelineLiveTitle: "En service le jour de votre inscription.",
   timelineLiveBody:
-    "Votre numéro est actif. La réception des textos fonctionne. Écrire à des clients canadiens fonctionne. Invitez l'équipe et commencez aujourd'hui.",
+    "Votre numéro fonctionne tout de suite, et vous pouvez écrire à vos clients canadiens le jour même.",
   timelineReviewTitle: "Jours 1 à 7 · examen des transporteurs américains",
   timelineReviewBody:
     "Ne s'applique pas ici. Une entreprise canadienne qui écrit à des clients canadiens n'a aucune inscription à attendre, alors cette étape n'existe pas.",

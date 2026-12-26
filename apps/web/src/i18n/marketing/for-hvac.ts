@@ -24,7 +24,7 @@ export const hvacEn = {
   h1: "One inbox for the whole HVAC crew.",
   heroSubBefore:
     "It's 6:48 in the morning, the house is cold, and the customer used the only number they had. Whether they texted it or rang it, whoever is up answers, the right part rides the van, and the no-heat call is booked before the shop opens. A local business number for texts and calls,",
-  heroSubAfter: "a month for the whole crew.",
+  heroSubAfter: "a month, flat, for up to 3 people.",
   heroTruth:
     "Works on the phones your techs already carry · {chip} · No busy-season contract",
 
@@ -155,7 +155,7 @@ export const hvacFr: Translated<typeof hvacEn> = {
   h1: "Une seule ligne pour toute l'équipe de CVCA.",
   heroSubBefore:
     "Il est 6 h 48 du matin, la maison est froide, et le client a utilisé le seul numéro qu'il avait. Qu'il ait écrit ou appelé, celui qui est debout répond, la bonne pièce monte dans la camionnette, et l'appel « plus de chauffage » est réservé avant l'ouverture de l'atelier. Un numéro d'entreprise local pour les textos et les appels,",
-  heroSubAfter: "par mois pour toute l'équipe.",
+  heroSubAfter: "par mois, prix fixe, pour un maximum de 3 personnes.",
   heroTruth:
     "Fonctionne sur les téléphones que vos techniciens ont déjà · {chip} · Aucun contrat de haute saison",
 

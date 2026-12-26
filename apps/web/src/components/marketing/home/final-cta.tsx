@@ -6,7 +6,6 @@ import Link from "next/link";
 
 import { ConvergedField, CtaButton, FrSection } from "@/components/marketing/fr";
 import { SIGNUP_HREF } from "@/components/marketing/nav-links";
-import { PlanPrice } from "@/components/marketing/pricing/plan-price";
 import { appLink, LIVE_ROUTES } from "@/lib/marketing/site";
 
 /**
@@ -47,13 +46,6 @@ export function FinalCta({ locale = "en" }: { locale?: MarketingLocale } = {}) {
             {navCopy(locale).ctaPrimary}
           </CtaButton>
         </div>
-        {/* #328: the closing reassurance line is the last figure on the page,
-            and a price stated at the moment of the decision is the worst one to
-            state in the wrong currency. */}
-        <p className="fr-eyebrow mt-5 text-[color:var(--fr-on-olive-70)]">
-          <PlanPrice plan="starter" />
-          {copy.ctaPriceLine}
-        </p>
 
         <p className="font-body-mkt mx-auto mt-12 max-w-[62ch] text-[15px] leading-[1.7] text-[color:var(--fr-on-olive-70)]">
           {copy.ctaFounderBefore}{" "}

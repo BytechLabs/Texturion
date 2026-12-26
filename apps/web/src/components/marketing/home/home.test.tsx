@@ -41,7 +41,6 @@ import { APP_LINKS, LIVE_ROUTES } from "@/lib/marketing/site";
 import { PLAN_MODULE_CARDS } from "@/lib/api/types";
 import {
   AssignTrackEmbed,
-  NotesEmbed,
   SavedRepliesEmbed,
 } from "./bento-embeds";
 import { Bento } from "./bento";
@@ -98,7 +97,6 @@ const us = (node: ReactNode) =>
 
 const EMBEDS: Record<string, string> = {
   assignTrack: renderToStaticMarkup(<AssignTrackEmbed />),
-  notes: renderToStaticMarkup(<NotesEmbed />),
   savedReplies: renderToStaticMarkup(<SavedRepliesEmbed />),
   darkPhoneThread: renderToStaticMarkup(
     <AppSurface>
@@ -220,11 +218,8 @@ describe("add-on truth (#28 guard, ported): copy can never disagree with the cat
     expect(PAGE).not.toContain("Picture messages");
     // #121: the three-texts metering detail lives only on /legal/fair-use.
     expect(PAGE).not.toContain("counts as three texts");
-    const photosFaq = HOME_FAQS.find((f) => f.q === "Can customers text us photos?");
-    expect(photosFaq?.a).toContain("included");
-    expect(photosFaq?.a).toContain("fair-use policy");
-    expect(photosFaq?.a).not.toContain("three texts");
-    expect(photosFaq?.a).not.toContain("$5");
+    const planLines = HOME_PLANS.map((plan) => plan.items.map(planItemText).join(" "));
+    expect(planLines.every((line) => line.includes("pictures"))).toBe(true);
   });
 
   it("#121: no hard-limit numbers on the home page; the fair-use policy is linked instead", () => {
@@ -317,7 +312,7 @@ describe("the Arrival Field contract (P5-SPEC v1)", () => {
     expect(hero).not.toContain("<figcaption");
     // The H1 (the LCP) and the truth line.
     expect(hero).toContain("Somebody texted your business at 9:04 last night.");
-    expect(hero).toContain("We file everything the minute you pay.");
+    expect(hero).toContain("Texting US customers turns on in about a week");
   });
 });
 
@@ -347,11 +342,8 @@ describe("the Flare whitelist, counted per component (§3.4)", () => {
     expect(flareCount(renderToStaticMarkup(<Pattern />))).toBe(3);
   });
 
-  it("first-week timeline: exactly the YOU ARE HERE tab border (§3.4.4)", () => {
-    expect(flareCount(renderToStaticMarkup(<FirstWeekTimeline />))).toBe(1);
-  });
-
-  it("bento, the deal, FAQ, and the final CTA carry no Flare at all", () => {
+  it("the timeline, bento, the deal, FAQ, and the final CTA carry no Flare at all", () => {
+    expect(flareCount(renderToStaticMarkup(<FirstWeekTimeline />))).toBe(0);
     expect(flareCount(renderToStaticMarkup(<TheDeal />))).toBe(0);
     expect(flareCount(renderToStaticMarkup(<Bento />))).toBe(0);
     expect(flareCount(renderToStaticMarkup(<Faq />))).toBe(0);
@@ -365,13 +357,6 @@ describe("the one cobalt band (Laws 3 and 5)", () => {
     expect(finalCta).toContain('id="start"');
     expect(finalCta).toContain("<svg"); // the static converged derivative
     expect(finalCta).not.toContain("<canvas");
-    expect(finalCta).toContain(
-      `${USD.starter}/MO FLAT · MONTH TO MONTH · 30-DAY MONEY-BACK`,
-    );
-    // The same eyebrow, in the money a Canadian reader is actually charged.
-    expect(ca(<FinalCta />)).toContain(
-      `${CANADA.starter}/MO FLAT · MONTH TO MONTH · 30-DAY MONEY-BACK`,
-    );
     // No live canvas anywhere in the server markup (the p5 layer is a lazy
     // client chunk that only ever mounts on the hero).
     expect(PAGE).not.toContain("<canvas");
@@ -382,26 +367,21 @@ describe("country branching: the home never pairs the two stories (owner ruling 
   it("hero truth line: US reads the carrier wait, CA reads same-day, never both", () => {
     const usHero = renderToStaticMarkup(<Hero />); // SSR default is us
     expect(usHero).toContain("Texting US customers turns on in about a week");
-    expect(usHero).toContain("We file everything the minute you pay.");
     expect(usHero).not.toContain("text Canadian customers the same day");
 
     const caHero = ca(<Hero />);
     expect(caHero).toContain("text Canadian customers the same day");
-    expect(caHero).toContain("No registration, no fee, no waiting.");
     expect(caHero).not.toContain("Texting US customers turns on");
     expect(caHero).not.toContain("to register with the phone companies");
   });
 
-  it("first-week timeline: US has the 3-to-7-day review, CA has no wait", () => {
+  it("first-week timeline: US has the 3-to-7-day review, and a Canadian gets no card", () => {
     const usT = renderToStaticMarkup(<FirstWeekTimeline />);
     expect(usT).toContain("3 to 7 business days");
-    expect(usT).toContain("The phone companies review you.");
-    expect(usT).toContain("You are here");
-
-    const caT = ca(<FirstWeekTimeline />);
-    expect(caT).not.toContain("3 to 7 business days");
-    expect(caT).not.toContain("The phone companies review you.");
-    expect(caT).toContain("live and texting the same day");
+    expect(usT).toContain("The phone companies review your business.");
+    // Read by people who haven't signed up, so nothing says where they are.
+    expect(usT).not.toMatch(/you are here|your number is up/i);
+    expect(ca(<FirstWeekTimeline />)).toBe("");
   });
 
   it("the deal: US carries the first-month/registration story, CA is flat", () => {
@@ -435,45 +415,30 @@ describe("country branching: the home never pairs the two stories (owner ruling 
     expect(caD.replaceAll(CANADA.starter, "")).not.toContain(`${USD.starter} a month`);
   });
 
-  it("FAQ: US answers the carrier wait and the fee; CA answers neither as a default", () => {
-    const usF = renderToStaticMarkup(<Faq />);
-    expect(usF).toContain("Why does texting US customers take about a week?");
-    // Presence is matched without the figure and the figure is matched
-    // separately: whether the question keeps its number is a copy call, but
-    // whichever way it goes, the one a US reader sees must be the US one.
-    expect(usF).toMatch(/What&#x27;s the one-time [^<]*fee\?/);
-    expect(usF).toContain(`one-time ${USD.fee}`);
-    expect(usF).toContain(`your first month is ${USD.firstMonth}`);
-    expect(usF).not.toContain("When can I start texting customers?");
-
+  it("FAQ: asks only what the page hasn't answered, plus US texting for Canada", () => {
+    expect(HOME_FAQS.filter((f) => !f.only).map((f) => f.q)).toEqual([
+      "Can I keep the number that's on my trucks and my Google listing?",
+      "Is it a full phone system?",
+      "What counts as a text I send?",
+      "What happens if we go over our included texting?",
+      "What happens if I cancel?",
+    ]);
+    expect(renderToStaticMarkup(<Faq />)).not.toContain("Can we also text US customers?");
     const caF = ca(<Faq />);
-    expect(caF).toContain("When can I start texting customers?");
     expect(caF).toContain("Can we also text US customers?");
-    expect(caF).not.toContain("Why does texting US customers take about a week?");
-    expect(caF).not.toMatch(/What&#x27;s the one-time [^<]*fee\?/);
-    expect(caF).not.toContain(`your first month is ${USD.firstMonth}`);
-    expect(caF).not.toContain(`your first month is ${CANADA.firstMonth}`);
+    expect(caF).toContain(`one-time ${CANADA.fee}`);
   });
 
-  it("FAQ: labels prices and the registration fee in USD for Canada", () => {
-    // The plan answer ("is it really X for the whole team?") quotes both plans
-    // and is the most-read money sentence on the page. The later-US-texting
-    // answer legitimately names the registration fee, so it is quoted in the
-    // currency a Canadian workspace would be charged it in, not skipped.
-    const caF = ca(<Faq />);
-    expect(caF).toContain(CANADA.starter);
-    expect(caF).toContain(CANADA.pro);
-    expect(caF.replaceAll(CANADA.starter, "")).not.toContain(USD.starter);
-    expect(caF.replaceAll(CANADA.pro, "")).not.toContain(USD.pro);
-    expect(caF).toContain(`one-time ${CANADA.fee}`);
+  it("the deal says the registration fee is paid once", () => {
+    expect(us(<TheDeal />)).toContain("You never pay it again, even if you cancel and come back.");
   });
 
   it("rules band: US shows the carrier proof points, CA shows CASL, never the other's", () => {
     const usR = us(<RulesCanada />);
-    expect(usR).toContain("The carrier stuff, handled");
-    expect(usR).toContain("Registration, filed for you.");
+    // The timeline tells the registration too.
+    expect(usR).not.toMatch(/regist/i);
     expect(usR).toContain('href="/features/compliance"');
-    // The timeline and the FAQ tell the wait; this band doesn't repeat it.
+    // The timeline tells the wait; this band doesn't repeat it.
     expect(usR).not.toContain("3 to 7 business days");
     // No Canadian content reaches a US visitor.
     expect(usR).not.toContain("In Canada");
@@ -481,7 +446,6 @@ describe("country branching: the home never pairs the two stories (owner ruling 
     expect(usR).not.toContain("same day you sign up");
 
     const caR = ca(<RulesCanada />);
-    expect(caR).toContain("The rules, handled");
     expect(caR).toContain("No registration to file.");
     expect(caR).toContain("CASL");
     expect(caR).toContain('href="/canada"');
@@ -510,15 +474,16 @@ describe("country branching: the home never pairs the two stories (owner ruling 
 });
 
 describe("each fact once", () => {
-  it("tells the US wait in the timeline and the FAQ, nowhere else", () => {
-    for (const html of [us(<RulesCanada />), us(<TheDeal />), us(<Bento />)]) {
+  it("tells the US wait in the timeline, nowhere else", () => {
+    for (const html of [us(<RulesCanada />), us(<TheDeal />), us(<Bento />), us(<Faq />)]) {
       expect(html).not.toContain("business days");
     }
   });
 
-  it("offers seven feature cards, which fill both grids", () => {
-    const cards = renderToStaticMarkup(<Bento />).match(/<h3 class="fr-h3/g);
-    expect(cards).toHaveLength(7);
+  it("offers six feature cards, and leaves the note to the demo above", () => {
+    const bento = renderToStaticMarkup(<Bento />);
+    expect(bento.match(/<h3 class="fr-h3/g)).toHaveLength(6);
+    expect(bento).not.toContain("Internal note");
   });
 });
 

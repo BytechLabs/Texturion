@@ -180,7 +180,7 @@ describe("/pricing figures trace to the shared constants (QA gate 8)", () => {
     // and an asterisk that points to the fair-use footnote (PLAN_FAIR_USE_NOTE).
     for (const plan of PLANS) {
       const joined = plan.features.join(" ");
-      expect(joined).toContain("Send and receive texts and pictures*");
+      expect(joined).toContain("Texts, pictures and calls*");
       expect(joined.toLowerCase()).not.toContain("unlimited");
       // No allowance count, per-text ¢ figure, or billing jargon on the cards.
       expect(joined).not.toMatch(/\d(\.\d+)?¢/);
@@ -195,9 +195,8 @@ describe("/pricing figures trace to the shared constants (QA gate 8)", () => {
     expect(PLAN_FAIR_USE_NOTE).not.toMatch(/\d(\.\d+)?¢/);
   });
 
-  it("lists plans, registration, overage, storage, extra numbers, and tax", () => {
+  it("lists registration, overage, storage, extra numbers, and tax", () => {
     const terms = LEDGER.map((e) => e.term);
-    expect(terms).toContain("Your plan");
     expect(terms).toContain("Register with the phone companies");
     expect(terms).toContain("Extra texts");
     expect(terms).toContain("Storage");
@@ -211,9 +210,6 @@ describe("/pricing figures trace to the shared constants (QA gate 8)", () => {
     expect(registration?.figure).toBe(
       `${registrationFee("usd")}, one time, ever`,
     );
-    expect(registration?.detail).toContain(
-      `${firstMonth("starter", "usd")} your first month`,
-    );
     expect(registration?.detail).toContain("you won't pay it again");
 
     // #121: the overage row is the fair-use + cap story with no ¢ figure;
@@ -221,6 +217,7 @@ describe("/pricing figures trace to the shared constants (QA gate 8)", () => {
     const overage = LEDGER.find((e) => e.term === "Extra texts");
     expect(overage?.figure).toBe("Capped by you");
     expect(overage?.detail).toContain("80% and 100%");
+    expect(overage?.detail).toContain("sending pauses until you raise it");
     expect(overage?.detail).toContain("fair use policy");
     expect(overage?.detail).not.toMatch(/\d(\.\d+)?¢/);
     expect(overage?.detail).not.toContain("three texts");
@@ -233,26 +230,14 @@ describe("/pricing figures trace to the shared constants (QA gate 8)", () => {
     expect(storage?.detail).not.toMatch(/\bGB\b/);
 
     const whole = LEDGER.find((e) => e.term === "That's the whole list.");
-    expect(whole?.detail).toContain("optional extra numbers");
-    expect(whole?.detail).toContain("no storage fees");
+    expect(whole?.detail).toContain("no per-user fees");
 
-    // #328: the tax row names the currency the US reader is charged in. The
-    // assertion it replaced required the phrase "CAD billing isn't here yet",
-    // which was true when it was written and became false the day CAD billing
-    // shipped. A guard pinning a retired fact does not catch drift, it BLOCKS
-    // the correction, so it is replaced rather than deleted: what is worth
-    // enforcing is that the row still names a currency at all.
     const tax = LEDGER.find((e) => e.term === "Tax");
-    expect(tax?.detail).toContain("US dollars");
-    expect(tax?.detail).not.toContain("CAD billing isn't here yet");
+    expect(tax?.detail).toContain("at checkout");
   });
 
   it("prices the whole US ledger in USD (#328)", () => {
-    const plan = LEDGER.find((e) => e.term === "Your plan");
-    expect(plan?.figure).toBe(
-      `${planPrice("starter", "usd")} or ${planPrice("pro", "usd")}/mo`,
-    );
-    // And never leaks a Canadian figure into the US branch.
+    // Never leaks a Canadian figure into the US branch.
     for (const entry of LEDGER) {
       const row = `${entry.term} ${entry.figure ?? ""} ${entry.detail}`;
       expect(row, entry.term).not.toContain(planPrice("starter", "cad"));
@@ -308,7 +293,6 @@ describe("/pricing country split (owner ruling v1: no mixing, no US fee shown to
     expect(terms).not.toContain("Register with the phone companies");
     expect(terms).toContain("No registration, no setup fee");
     // Still names every cost that actually applies to a Canadian business.
-    expect(terms).toContain("Your plan");
     expect(terms).toContain("Extra texts");
     expect(terms).toContain("Storage");
     expect(terms).toContain("Extra business numbers");
@@ -319,7 +303,6 @@ describe("/pricing country split (owner ruling v1: no mixing, no US fee shown to
       (e) => e.term === "No registration, no setup fee",
     );
     expect(registration?.detail).toContain("registers nothing");
-    expect(registration?.detail).toContain("same day");
 
     // No US fee ($29) or US first-month figure ($58) anywhere in the CA ledger.
     for (const entry of LEDGER_CA) {
@@ -330,9 +313,6 @@ describe("/pricing country split (owner ruling v1: no mixing, no US fee shown to
         `$${PLAN_PRICING.starter.monthlyDollars + US_REGISTRATION_FEE_DOLLARS} your first month`,
       );
     }
-    // The closing line drops "one registration fee" and states there is none.
-    const whole = LEDGER_CA.find((e) => e.term === "That's the whole list.");
-    expect(whole?.detail).toContain("No registration fee");
   });
 
   it("the Canada ledger keeps the money-free rows byte-for-byte identical to the US ledger", () => {
@@ -343,20 +323,20 @@ describe("/pricing country split (owner ruling v1: no mixing, no US fee shown to
     }
   });
 
-  it("labels the Canada ledger in US dollars", () => {
-    const plan = LEDGER_CA.find((entry) => entry.id === "plan");
-    expect(plan?.figure).toBe(
-      `${planPrice("starter", "cad")} or ${planPrice("pro", "cad")}/mo`,
-    );
+  it("tells a Canadian that the card issuer may convert the charge", () => {
     const tax = LEDGER_CA.find((entry) => entry.id === "tax");
-    expect(tax?.detail).toContain("billed in US dollars");
     expect(tax?.detail).toContain("may convert the charge to Canadian dollars");
   });
 });
 
-describe("/pricing FAQ (all nine, facts intact)", () => {
-  it("keeps all nine questions", () => {
-    expect(FAQS).toHaveLength(9);
+describe("/pricing FAQ (only what the page above hasn't answered)", () => {
+  it("asks four questions, and none the price list answers", () => {
+    expect(FAQS.map((f) => f.q)).toEqual([
+      "Is there a free trial?",
+      "Do texts customers send me count against my plan?",
+      "Can I keep my current business number?",
+      "What am I not getting at these prices?",
+    ]);
   });
 
   it("keeps the no-trial answer with the 30-day guarantee", () => {
@@ -374,58 +354,6 @@ describe("/pricing FAQ (all nine, facts intact)", () => {
     expect(port?.a).toContain("free");
   });
 
-  it("keeps the included-pictures truth (#97/#103/#121: included, storage free, mechanics on /legal/fair-use)", () => {
-    const photos = FAQS.find((f) => f.q === "How do photo messages work?");
-    expect(photos?.a).toContain("both ways on every plan");
-    expect(photos?.a).toContain("storage is free");
-    expect(photos?.a).toContain("fair use policy");
-    // #121: the three-texts metering detail lives only on /legal/fair-use.
-    expect(photos?.a).not.toContain("three texts");
-    expect(photos?.a).not.toContain("included storage");
-    // Retired terms must be gone: no $5 add-on, no 150 cap, no cap-and-drop.
-    expect(photos?.a).not.toContain("$5");
-    expect(photos?.a).not.toContain("150");
-    expect(photos?.a).not.toContain("dropped");
-  });
-
-  it("the over-usage answer keeps the alerts + cap story with no rates or multiplier (#121)", () => {
-    const over = FAQS.find(
-      (f) => f.q === "What happens if we send more than usual?",
-    );
-    expect(over?.a).toContain("80% and again at 100%");
-    expect(over?.a).toContain("spending cap you control");
-    expect(over?.a).toContain("fair use policy");
-    expect(over?.a).not.toMatch(/\d(\.\d+)?¢/);
-    expect(over?.a).not.toContain("3×");
-  });
-
-  it("carries the included-calling facts in the what-am-I-not-getting answer (#134/D42)", () => {
-    const not = FAQS.find(
-      (f) => f.q === "What am I not getting at these prices?",
-    );
-    // #134/D42: the $8 Calling module retired — calling is included on every
-    // plan, both directions, and the answer must say so instead of selling
-    // an add-on that no longer exists.
-    expect(not?.a).toContain("Calling is included on every plan");
-    // #491/D43: cell forwarding is DELETED. This assertion used to require the
-    // phrase "forward to your cell", which pinned a claim the product had
-    // stopped honouring — a guard asserting a false fact is worse than no
-    // guard, because it makes the CORRECTION look like the regression. The app
-    // settings have carried `expect(html).not.toContain("forward")` since D43;
-    // the marketing half of that deletion was never done.
-    expect(not?.a).not.toContain("forward");
-    expect(not?.a).toContain("ring the whole crew");
-    expect(not?.a).toContain("call customers back");
-    expect(not?.a).toContain("text back");
-    expect(not?.a).toContain("fair use");
-    expect(not?.a).not.toContain("add-on");
-    expect(not?.a).not.toContain("$8");
-    expect(not?.a).not.toContain("no calling inside the app");
-    // D36-D43: the browser softphone IS the product. The old answer disclaimed
-    // "no softphone" in the same breath as describing one.
-    expect(not?.a).not.toContain("no softphone");
-  });
-
   it("#134/D42: no string anywhere on /pricing sells calling for $8 or as an add-on", () => {
     for (const s of allStrings()) {
       expect(s, s).not.toMatch(/\$8\b/);
@@ -434,16 +362,9 @@ describe("/pricing FAQ (all nine, facts intact)", () => {
     }
   });
 
-  it("keeps the once-ever registration-fee promise, without a figure in the question", () => {
-    const fee = FAQS.find(
-      (f) => f.q === "Will I ever pay the registration fee twice?",
-    );
-    expect(fee?.a).toContain("once per company, ever");
-  });
-
   /**
    * #328 — the FAQ is the one block on this page that is NOT country-branched:
-   * both readers get the same nine answers. So no figure may appear in it,
+   * both readers get the same answers. So no figure may appear in it,
    * because any figure here is wrong for half the audience. The amounts live in
    * the honesty ledger a few sections up, which IS branched.
    */
@@ -457,17 +378,6 @@ describe("/pricing FAQ (all nine, facts intact)", () => {
       }
     }
   });
-
-  it("answers the currency question with what we now actually do (#328)", () => {
-    const currency = FAQS.find((f) => f.q === "What currency am I billed in?");
-    expect(currency?.a).toContain("Canadian dollars");
-    expect(currency?.a).toContain("US dollars");
-    // The retired promise. "CAD billing is coming" shipped, so a page still
-    // saying it is coming is the page contradicting the invoice.
-    for (const faq of FAQS) {
-      expect(faq.a, faq.q).not.toContain("CAD billing is coming");
-    }
-  });
 });
 
 describe("/pricing rendered page (#121)", () => {
@@ -475,6 +385,13 @@ describe("/pricing rendered page (#121)", () => {
 
   it("links the fair-use policy, where the concrete numbers live", () => {
     expect(html).toContain('href="/legal/fair-use"');
+    // The rate for extra texts is there and not here (D34), so the page can't say it has every cost.
+    expect(html).not.toMatch(/every cost/i);
+    expect(html).toMatch(/billed at the rate in our <a [^>]*href="\/legal\/fair-use"/);
+  });
+
+  it("says nothing as if the reader had signed up", () => {
+    expect(html).not.toMatch(/you are here|your number is up/i);
   });
 
   it("never sells extra storage or states GB caps / allowance counts / picture metering", () => {

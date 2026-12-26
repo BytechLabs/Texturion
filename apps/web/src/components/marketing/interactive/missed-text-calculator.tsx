@@ -52,8 +52,7 @@ function Field({
   min,
   max,
   step,
-  suffix,
-  prefix,
+  display,
   onChange,
 }: {
   label: string;
@@ -61,8 +60,8 @@ function Field({
   min: number;
   max: number;
   step: number;
-  suffix?: string;
-  prefix?: string;
+  /** The value as the reader's language writes it. */
+  display?: string;
   onChange: (n: number) => void;
 }) {
   const id = useId();
@@ -74,9 +73,7 @@ function Field({
       >
         <span>{label}</span>
         <span className="fr-mono-data text-[color:var(--fr-ink)]">
-          {prefix}
-          {value.toLocaleString("en-US")}
-          {suffix}
+          {display ?? value}
         </span>
       </label>
       <input
@@ -118,6 +115,7 @@ export function MissedTextCalculator({
   const currency = usePriceAudience();
 
   const rate = ratePct / 100;
+  const percent = rate.toLocaleString(locale, { style: "percent" });
   const weekly = missed * rate * value;
   const monthly = Math.round(weekly * WEEKS_PER_MONTH);
 
@@ -138,7 +136,7 @@ export function MissedTextCalculator({
           min={0}
           max={100}
           step={5}
-          suffix="%"
+          display={percent}
           onChange={setRatePct}
         />
         <Field
@@ -147,7 +145,7 @@ export function MissedTextCalculator({
           min={0}
           max={5000}
           step={50}
-          prefix="$"
+          display={money(value, currency, locale)}
           onChange={setValue}
         />
       </div>
@@ -164,13 +162,13 @@ export function MissedTextCalculator({
             tone="flare"
             className="mt-1"
           />
-          <span className="mt-1 block text-[0.9375rem] text-[color:var(--fr-ink)]">
+          <span className="mt-4 block text-[0.9375rem] text-[color:var(--fr-ink)]">
             {copy.mathLost}
           </span>
         </p>
         {/* The formula, always visible: we show our work (§S8). */}
         <p className="fr-mono-data mt-3 text-[0.8125rem] text-[color:var(--fr-ink-55)]">
-          {missed} × {ratePct}% × {money(value, currency, locale)} × {copy.mathWeeks}
+          {missed} × {percent} × {money(value, currency, locale)} × {copy.mathWeeks}
         </p>
       </div>
 

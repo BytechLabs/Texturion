@@ -126,7 +126,6 @@ export const tasksEn = {
   listRowDrain: "Drain clear, Marcus T",
   ctaSubBefore:
     "Texts and calls that turn into jobs with owners and dates,",
-  ctaSubAfter: ". See the price.",
 } as const;
 
 export const tasksFr: Translated<typeof tasksEn> = {
@@ -234,7 +233,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   listRowDrain: "Débouchage de drain, Marcus T",
   ctaSubBefore:
     "Des textos et des appels qui deviennent des jobs avec un responsable et une date,",
-  ctaSubAfter: ". Voyez le prix.",
 };
 
 const TASKS_COPY = {

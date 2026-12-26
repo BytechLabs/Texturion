@@ -27,7 +27,7 @@ export const salonsEn = {
   h1: "A front desk, even if you don't have one.",
   heroSubBefore:
     "A running-late text only helps if somebody sees it before the chair sits empty, and a booking call only helps if somebody picks it up. Loonext gives the whole floor one inbox, so confirmations, reschedules and waitlist fills get handled by whoever is free, not whoever's phone it landed on.",
-  heroSubAfter: "a month for the whole salon.",
+  heroSubAfter: "a month, flat, for up to 3 people.",
   heroTruth: "One inbox for the whole floor · {chip} · Month to month",
 
   painH2:
@@ -152,7 +152,7 @@ export const salonsFr: Translated<typeof salonsEn> = {
   h1: "Une réception, même si vous n'en avez pas.",
   heroSubBefore:
     "Un texto « je suis en retard » n'aide que si quelqu'un le voit avant que la chaise reste vide, et un appel pour un rendez-vous n'aide que si quelqu'un le prend. Loonext donne à tout le plancher une seule ligne, alors les confirmations, les changements d'horaire et les places de liste d'attente sont pris en charge par qui est libre, pas par celui sur le téléphone de qui c'est tombé.",
-  heroSubAfter: "par mois pour tout le salon.",
+  heroSubAfter: "par mois, prix fixe, pour un maximum de 3 personnes.",
   heroTruth:
     "Une seule boîte pour tout le plancher · {chip} · Au mois",
 

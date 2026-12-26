@@ -33,7 +33,7 @@ describe("/status — the instrument page, unwired posture (amendment 11)", () =
   it("H1 is Status. and the page plainly states where status is published", () => {
     expect(html).toContain("Status.");
     expect(html).toContain("published on this page");
-    expect(html).toContain("texting, the inbox, and notifications");
+    expect(html).toContain("texting, calls, the inbox, and notifications");
   });
 
   it("QA gate 6: no operational indicators while unwired, in any form", () => {
@@ -154,10 +154,10 @@ describe("/status — #242: the live feed, and which way it fails", () => {
     expect(out).toMatch(/<time[^>]*datetime="2026-07-29"/i);
   });
 
-  it("says nobody has checked, rather than showing a stale date as comfort", () => {
+  it("says there is no recent check, rather than showing a stale date as comfort", () => {
     // The default and every failure path land here. This is the sentence that
     // replaces "Last updated 18 days ago" — the complaint that opened #242.
-    expect(html).toContain("Nobody has checked recently enough");
+    expect(html).toContain("There&#x27;s no recent check to show here.");
     expect(html).not.toContain("A person last checked");
   });
 
@@ -171,7 +171,7 @@ describe("/status — #242: the live feed, and which way it fails", () => {
       confirmedIsStale: true,
     });
     expect(out).not.toContain("JULY 1, 2026");
-    expect(out).toContain("Nobody has checked recently enough");
+    expect(out).toContain("There&#x27;s no recent check to show here.");
   });
 
   it("keeps Law 6 (no em/en dash) in every feed state", () => {

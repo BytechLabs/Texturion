@@ -29,7 +29,6 @@ import { navCopy } from "@/i18n/marketing/nav";
 import { appLink } from "@/lib/marketing/site";
 import { localizedPath } from "@/lib/marketing/translated-pages";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
-import { pricingCopy } from "@/i18n/marketing/pricing";
 import { tradesCopy, tradesEn } from "@/i18n/marketing/trades";
 import { HeadlinePriceFigure } from "@/components/marketing/pricing/headline-price-figure";
 import Link from "next/link";
@@ -55,7 +54,6 @@ import type { TradeScript } from "./scripts";
 import { TradeThread } from "./trade-thread";
 import {
   FirstMonthTotal,
-  PlanPrice,
   RegistrationFee,
 } from "@/components/marketing/pricing/plan-price";
 
@@ -154,7 +152,7 @@ export interface TradeContent {
   faqs: TradeFaq[];
 
   finalH2: string;
-  finalSub: string;
+  finalSub: ReactNode;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -432,7 +430,7 @@ export function TradePage({
       </FrSection>
 
       {/* FINAL CTA: Frost band (the cobalt band is home-only). One promise,
-          one button, mono microcopy, nothing new. */}
+          one button, nothing new. */}
       <FrSection ground="frost">
         <div className="mx-auto max-w-3xl text-center">
           <h2 className="fr-h2 text-[color:var(--fr-ink)]">{content.finalH2}</h2>
@@ -444,10 +442,6 @@ export function TradePage({
               {navCopy(locale).ctaPrimary}
             </CtaButton>
           </div>
-          <p className="fr-eyebrow mt-7 text-[color:var(--fr-ink-55)]">
-            <PlanPrice plan="starter" />
-            {pricingCopy(locale).featureCtaTerms}
-          </p>
         </div>
       </FrSection>
     </>

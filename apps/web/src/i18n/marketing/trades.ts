@@ -53,7 +53,7 @@ export const tradesEn = {
   fairUseBefore:
     "Texting and pictures are included under an automated fair-use policy, and almost every crew stays well inside it. The concrete numbers live in our",
   fairUseLink: "fair use policy",
-  seePricing: "See full pricing. Every cost is on that page.",
+  seePricing: "See full pricing",
 } as const;
 
 export const tradesFr: Translated<typeof tradesEn> = {
@@ -83,7 +83,7 @@ export const tradesFr: Translated<typeof tradesEn> = {
   fairUseBefore:
     "Les textos et les photos sont inclus sous une politique d'utilisation équitable automatisée, et presque toutes les équipes restent bien à l'intérieur. Les chiffres concrets vivent dans notre",
   fairUseLink: "politique d'utilisation équitable",
-  seePricing: "Voir tous les prix. Chaque coût est sur cette page.",
+  seePricing: "Voir tous les prix",
 };
 
 const TRADES_COPY = {

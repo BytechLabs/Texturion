@@ -51,16 +51,16 @@ The hero and S9 already say the price, and S9 says what is under fair use.
 - **Step 1 · Pick your number.** Type your city or area code and we'll find you a local number. It's usually live in a minute or two, and it belongs to your business, not to anyone's phone.
 - **Step 2 · Invite the crew.** Send your team a link. They open it on whatever phone they already have. Nothing to install, nothing to configure. Starter covers 3 people, Pro covers 10.
 - **Step 3 · Answer customers.** Put "call or text" on your trucks, your site, and your invoices. Every text and every call lands in the shared inbox, where anyone can pick it up.
-- **First-week timeline (Numbered Steps flagship, with the Flare YOU ARE HERE tab):**
-  - `DAY 0` · **You're live, not waiting.** Your number is up. Receiving texts works. Texting Canadian customers works. You can invite the crew and start today.
-  - `DAYS 1 TO 7` · **The phone companies review you.** US carriers require every business that texts to register. We filed yours the minute you paid. Approval typically takes 3 to 7 business days, about a week.
-  - `APPROVED` · **US texting turns on.** We email you the moment it's live. Nothing else for you to do.
+- **First-week timeline (Numbered Steps flagship, US readers only, the same card as on /pricing). The reader hasn't signed up, so nothing says "you are here":**
+  - `DAY 0` · **Your number goes live.** Customers can text and call it right away.
+  - `DAYS 1 TO 7` · **The phone companies review your business.** US carriers require every business that texts to register. We file it the minute you pay, file it again free if it bounces, and approval usually takes 3 to 7 business days.
+  - `APPROVED` · **US texting turns on.** We email you the moment it does.
 
 ### S6 · EVERYTHING A CREW NEEDS (bento, Frost band)
 **Conversion job:** answer "will it do X" for the checklist shopper without sending them off the page.
 - **H2:** Everything a crew needs. Nothing a sales team invented.
-- Seven cells. Four show the product: **Assign and track**, **Built for the truck, not the desk**, **Internal notes**, **Saved replies**. Three are words only: **Calls ring the whole crew**, **Turn it into a job**, **Search everything**.
-- What S4 already shows (tags, photos, marking done) isn't repeated here.
+- Six cells. Three show the product: **Assign and track**, **Built for the truck, not the desk**, **Saved replies**. Three are words only: **Calls ring the whole crew**, **Turn it into a job**, **Search everything**.
+- What S4 already shows (notes, tags, photos, marking done) isn't repeated here.
 
 ### S7 · REMOVED (owner ruling 2026-07-07)
 Merged into the truck cell of S6. Nothing else renumbers.
@@ -70,7 +70,7 @@ Merged into the truck cell of S6. Nothing else renumbers.
 - Eyebrow: `DO THE MATH` · **H2:** What's a missed conversation worth?
 - **Inputs:** Calls or texts you miss in a week · How many of those would've booked · Average job value
 - **Output:** That's about **{result} a month** in work that went somewhere else. **Formula (always visible, mono):** {missed} × {rate} × {value} × 4.33 weeks
-- **Closer:** A missed call and an unanswered text cost the same job. Loonext puts both where whoever's free can answer. That's $29 a month against the number above.
+- **Closer:** A missed call and an unanswered text cost the same job. Loonext puts both where whoever's free can answer, for $29 a month.
 - **Note under the inputs:** Change any of the numbers.
 - **CTA:** Get your number
 
@@ -80,35 +80,32 @@ Merged into the truck cell of S6. Nothing else renumbers.
 - **Starter, $29/mo.** For crews of one to three. 3 teammates included · 1 local business number · Texts, pictures and calls, under fair use. [Start with Starter]
 - **Pro, $79/mo** (badge: For bigger crews). For crews up to fifteen, and a second number. 15 teammates included · 2 local business numbers (two locations, or office and field) · Texts, pictures and calls, under fair use. [Start with Pro]
 - **Guarantee line (green tick):** 30-day money-back guarantee. Full refund, including the registration fee. No fine print.
-- **US readers only:** A one-time $29 registers you with the US phone companies, so your first month is $58.
+- **US readers only:** A one-time $29 registers you with the US phone companies, so your first month is $58. You never pay it again, even if you cancel and come back.
 - **Link:** See full pricing
 
 ### S10 · RULES, HANDLED
-**Conversion job:** clear compliance fear. Each country sees its own four points and one link.
+**Conversion job:** clear compliance fear. Each country sees its own points and one link.
 - **H2:** Texting rules are real. We deal with them so you don't have to.
-- **US:** Registration, filed for you. · STOP means stop, instantly. · Consent, on the record. · Opt-outs honored, however they're said. Link: How Loonext handles the rules
+- **US:** STOP means stop, instantly. · Consent, on the record. · Opt-outs honored, however they're said. Link: How Loonext handles the rules
 - **Canada:** No registration to file. · STOP means stop, instantly. · Consent, on the record. · Opt-outs honored, however they're said. Link: How Loonext works in Canada
-- How long US approval takes is told by the hero line, the S5 timeline and the FAQ, not here.
+- US registration and how long approval takes are told by the S5 timeline, not here.
 
 ### S11 · FAIR QUESTIONS
 **Conversion job:** handle the remaining objections on this page so nobody leaves to "think about it."
 - **H2:** Fair questions, straight answers.
-- **Q: What's my number, and can I keep the one that's on my trucks and my Google listing?** A: Either. Pick a new local number in the area code you choose, usually live in a minute or two, or bring the number your customers already know. Porting is free and self-serve: choose "Bring my number" at signup or start it later from settings, answer a few questions, and we handle the carrier paperwork and show you where the transfer is the whole way. Your number keeps working on your old carrier while it moves, usually a few days to two weeks for US numbers and often faster in Canada, then switches to Loonext on a scheduled date. Nothing on your trucks or your listing has to change.
-- **Q: Do we need to download an app?** A: No. Loonext runs in the browser on any phone or computer. Add it to your home screen and it works like an app, push notifications included. Your crew is set up in the time it takes to open a link.
-- **Q: Is it really $29 for the whole team?** A: Yes. $29 a month for up to 3 people on Starter, $79 for up to 10 on Pro. We don't charge per user. One thing to know up front for US shops: there's also a one-time $29 fee to register with the phone companies, so your first month is $58 and every month after is $29. A 6-person crew on a typical per-user tool runs $90 to $114 a month; on Loonext it's $79, flat.
-- **Q: What counts as a text I send? (#121)** A: Each text you send counts. A plain text up to 160 characters is one; longer texts, or texts with emoji, count as more than one, and the composer shows you the count before you send, so there's no mystery. Receiving texts is always free and unlimited. Receiving photos is free too, and they're saved for you; storage is free, with no caps. Texting is included under our automated fair-use policy, and almost every crew stays well inside it without thinking about it.
-- **Q: Why does texting US customers take about a week?** A: The phone companies require every business that texts to register first. It's an industry rule, not a Loonext rule, and every provider has to do it. Approval usually lands in 3 to 7 business days, about a week. We file yours the minute you pay and email you the moment it's approved. The whole time, receiving texts already works, and if you're in Canada you can text Canadian customers right away.
-- **Q: We're in Canada. What's different?** A: You can text Canadian customers immediately, no US registration needed. If you later want to text US numbers, you can turn that on anytime; the one-time $29 fee and the roughly one-week approval apply then.
-- **Q: Can customers text us photos? (#97/#103/#121)** A: Yes, both directions, on every plan, nothing to turn on. Photos customers send come through in the conversation, full size, and receiving them is free. Sending photos back is included too, under the same fair-use policy as your texts, and every photo is stored free with no caps.
-- **Q: What happens if we go over our included texting? (#121)** A: Nothing surprising. We email you at 80% and again at 100% of your included texting, and past it extra texts bill at a small per-text rate, up to a spending cap you control that stops things before they run away. The exact rates live in our fair use policy.
-- **Q: What happens if I cancel?** A: Your subscription is month to month. Cancel anytime from your billing settings, no phone call required. We hold your number for 30 days after cancellation, so if you come back within a month, you keep it.
-- **Q: What's the one-time $29 fee?** A: It covers registering your business with the phone companies so you're allowed to text customers. They charge a real fee to review and approve every business, and we pay it on your behalf, including a resubmission if the first try bounces. You pay it once, ever: cancel and come back later and you won't pay it again. Canadian businesses that don't text US numbers never pay it at all.
+- Only what the page above hasn't answered. Five questions, plus US texting for Canadian readers. The words are in `apps/web/src/i18n/marketing/home.ts`:
+  1. Can I keep the number that's on my trucks and my Google listing?
+  2. Is it a full phone system?
+  3. What counts as a text I send?
+  4. Can we also text US customers? (Canada only)
+  5. What happens if we go over our included texting?
+  6. What happens if I cancel?
 
 ### S12 · FINAL CTA (the one cobalt band)
 **Conversion job:** close. One promise, one button, reassurance only, nothing new.
 - **H2 (white):** One number for the whole crew. No strings attached.
-- **Sub:** See the price, pay, and start answering customers today, with a full refund in your first 30 days if it's not for you. Month to month, the whole time.
-- **CTA:** Get your number (white pill, ink text) · **Microcopy (mono):** $29/MO FLAT · MONTH TO MONTH · 30-DAY MONEY-BACK
+- **Sub:** Pick a number and start answering customers today.
+- **CTA:** Get your number (white pill, ink text). The price and the guarantee are in S9.
 - Backdrop: the static converged Arrival Field SVG (no live canvas).
 - **Founder line (ship nameless until ops supplies real names; never invent):** We built Loonext because we watched small shops run the whole business off one person's cell. No sales team, no investors leaning on us to upsell you. Email us anytime; we answer.
 - **Security strip:** Your data is encrypted in transit and at rest, we keep message content out of our analytics and error logs, and it's stored in the United States. The details are on our security page.
@@ -165,4 +162,4 @@ Merged into the truck cell of S6. Nothing else renumbers.
 
 **/security** · Dateline: `ENCRYPTED IN TRANSIT AND AT REST`. H1: "Security, in plain terms." Checked claims list (green ticks), only verifiable items: encryption in transit and at rest, message content kept out of analytics and error logs, data stored in the United States, sub-processors listed publicly (link), 30-day data handling on cancellation as documented. No certifications we don't hold, no padlock imagery.
 
-**/status** · Dateline: none (the page is the instrument). H1: "Status." Mono gauge readouts, green operational dots, Flare only as a literal incident state. Timestamps mono. No marketing copy beyond "Live status for texting, the inbox, and notifications."
+**/status** · Dateline: none (the page is the instrument). H1: "Status." Mono gauge readouts, green operational dots, Flare only as a literal incident state. Timestamps mono. No marketing copy beyond "Live status for texting, calls, the inbox, and notifications."

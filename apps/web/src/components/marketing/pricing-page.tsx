@@ -1,7 +1,7 @@
 /**
  * /pricing, v4 "FIRST RESPONSE" (DESIGN-DIRECTION v4 §6 PRICING template +
  * COPY-DECK v2 /pricing, copy verbatim; owner amendment 13). The trust
- * weapon: the most mono-dense page on the site, every cost on the page, and
+ * weapon: the most mono-dense page on the site, and
  * a buy button instead of a sales call.
  *
  * Band order: Dateline Header ($58 FIRST MONTH (US) · $29 AFTER) → THE PLAN
@@ -9,9 +9,9 @@
  * toggle the sellable add-ons, live totals from the shared constants,
  * the $29 US registration fee always a separate first-month line, CTA carries
  * the configuration into signup) → crew-size slider with the link to /compare
- * → Honesty Ledger and the first-week timeline (Flare YOU ARE HERE tab) → the
+ * → Honesty Ledger (the costs besides the plan) and the first-week timeline → the
  * segment counter running the real billing code in a Panel Frame → guarantee
- * → pricing FAQ (9) → final CTA (Frost; the cobalt band is home-only).
+ * → pricing FAQ (4) → final CTA (Frost; the cobalt band is home-only).
  *
  * SoftwareApplication + BreadcrumbList JSON-LD only, NO FAQPage (dead rich
  * result). No em-dashes anywhere in rendered text (Law 6).
@@ -40,10 +40,9 @@ import { CountryOnly, CountryText } from "@/components/marketing/country";
 import { CrewSizeSliderStatic } from "@/components/marketing/interactive/crew-size-slider-static";
 import { LazyCrewSizeSlider } from "@/components/marketing/lazy/lazy-crew-size-slider";
 import { CountryToggle } from "@/components/marketing/pricing/country-toggle";
-import { FirstWeekTimeline } from "@/components/marketing/pricing/first-week-timeline";
+import { FirstWeekTimeline } from "@/components/marketing/home/first-week-timeline";
 import { HonestyLedger } from "@/components/marketing/pricing/honesty-ledger";
 import { PlanBuilder } from "@/components/marketing/pricing/plan-builder";
-import { PlanPrice } from "@/components/marketing/pricing/plan-price";
 import { JsonLd } from "@/components/marketing/ui/json-ld";
 import { Reveal } from "@/components/marketing/ui/reveal";
 import { breadcrumbJsonLd, softwareApplicationJsonLd } from "@/lib/marketing/seo";
@@ -59,7 +58,6 @@ import {
   pricingDatelineCa,
 } from "@/app/(marketing)/pricing/pricing-data";
 import { SegmentCounterStatic } from "@/app/(marketing)/pricing/segment-counter-static";
-import { activationChip } from "@/lib/marketing/activation";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { pricingCopy } from "@/i18n/marketing/pricing";
 import { localizedPath } from "@/lib/marketing/translated-pages";
@@ -147,9 +145,6 @@ export function PricingPageBody({
             <h2 className="fr-h2 text-[color:var(--fr-ink)]">
               {copy.buildTitle}
             </h2>
-            <p className="fr-body mt-4 max-w-2xl text-[color:var(--fr-ink-70)]">
-              {copy.buildSub}
-            </p>
             {/* The country toggle: US shops see the $29 registration fee and
                 the carrier wait; Canadian businesses texting Canadian
                 customers see neither. */}
@@ -220,7 +215,7 @@ export function PricingPageBody({
           </p>
         </FrSection>
 
-        {/* The Honesty Ledger band: every cost, then the first-week timeline
+        {/* The Honesty Ledger band: every cost besides the plan, then the first-week timeline
             (country-aware). */}
         <FrSection>
           <div className="mx-auto max-w-3xl">
@@ -234,17 +229,16 @@ export function PricingPageBody({
                 US fee that doesn't apply to them (owner ruling v1). */}
             <Reveal className="mt-10">
               <CountryOnly country="us">
-                <HonestyLedger entries={ledger(locale)} />
+                <HonestyLedger entries={ledger(locale)} locale={locale} />
               </CountryOnly>
               <CountryOnly country="ca">
-                <HonestyLedger entries={ledgerCa(locale)} />
+                <HonestyLedger entries={ledgerCa(locale)} locale={locale} />
               </CountryOnly>
             </Reveal>
 
-            <Reveal className="mt-6">
-              <FirstWeekTimeline locale={locale} />
+            <Reveal>
+              <FirstWeekTimeline className="mt-6" locale={locale} />
             </Reveal>
-
           </div>
         </FrSection>
       </>
@@ -287,8 +281,7 @@ export function PricingPageBody({
                   us={copy.guaranteeUs}
                   ca={copy.guaranteeCa}
                 />
-                {copy.guaranteeAfter}{" "}
-                <PlanPrice plan="starter" />.
+                {copy.guaranteeAfter}
               </p>
               <p className="mt-4">
                 <Link
@@ -350,7 +343,7 @@ export function PricingPageBody({
         </FrCard>
       </FrSection>
 
-      {/* Pricing FAQ (9). Native <details>; separation is space and Frost,
+      {/* Pricing FAQ (4). Native <details>; separation is space and Frost,
           not rules (Law 10). Numbers in FAQ prose stay in the body face (the
           prose exception, §3). */}
       <FrSection>
@@ -397,15 +390,6 @@ export function PricingPageBody({
               {navCopy(locale).ctaPrimary}
             </CtaButton>
           </div>
-          {/* #328 sweep, found while removing price literals: this line read
-              "$Set up today". The `$` is a leftover from the "$29/mo" chip that
-              ACTIVATION_CHIP replaced in #437, and it survived because a stray
-              dollar sign in front of an interpolation looks like part of the
-              interpolation. On a pricing page it is worse than a typo: it is a
-              price mark attached to no price. */}
-          <p className="fr-mono-data mt-5 text-[0.8125rem] text-[color:var(--fr-ink-55)]">
-            {activationChip(locale)} {copy.ctaChipAfter}
-          </p>
         </div>
       </FrSection>
     </>

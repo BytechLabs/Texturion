@@ -5,12 +5,12 @@ import type { MarketingLocale } from "./footer";
 export const statusEn = {
   metadataTitle: "Status",
   metadataDescription:
-    "Where Loonext publishes service status for texting, the inbox, and notifications: incident reports as they happen, plus the two things that can look like an outage but aren't.",
+    "Where Loonext publishes service status for texting, calls, the inbox, and notifications: incident reports as they happen, plus the two things that can look like an outage but aren't.",
   home: "Home",
   breadcrumb: "Status",
   title: "Status.",
   intro:
-    "Service status for texting, the inbox, and notifications is published on this page.",
+    "Service status for texting, calls, the inbox, and notifications is published on this page.",
   manual:
     "This page is written by a person, not by an automatic monitor, so it shows what we have posted rather than a live reading.",
   happeningNow: "Happening now",
@@ -19,11 +19,10 @@ export const statusEn = {
   reports: "Incident reports",
   nonePosted: "No incidents posted.",
   reportsNote:
-    "When texting, the inbox, or notifications have a problem, the report goes here: what's affected, what we know, and when it's resolved.",
+    "When texting, calls, the inbox, or notifications have a problem, the report goes here: what's affected, what we know, and when it's resolved.",
   confirmedBefore:
-    "A person last checked texting, the inbox and notifications on",
-  stale:
-    "Nobody has checked recently enough for us to tell you the service is fine right now.",
+    "A person last checked texting, calls, the inbox and notifications on",
+  stale: "There's no recent check to show here.",
   outageHeading: "Looks like an outage, usually isn't",
   usApprovalBefore: "US texting activates after carrier approval, typically",
   usApprovalDays: "3 to 7",
@@ -42,12 +41,12 @@ export const statusEn = {
 export const statusFr: Translated<typeof statusEn> = {
   metadataTitle: "État du service",
   metadataDescription:
-    "La page où Loonext publie l'état des textos, de la boîte de réception et des notifications, avec les rapports d'incident et les situations qui peuvent ressembler à une panne.",
+    "La page où Loonext publie l'état des textos, des appels, de la boîte de réception et des notifications, avec les rapports d'incident et les situations qui peuvent ressembler à une panne.",
   home: "Accueil",
   breadcrumb: "État du service",
   title: "État du service.",
   intro:
-    "L'état des textos, de la boîte de réception et des notifications est publié sur cette page.",
+    "L'état des textos, des appels, de la boîte de réception et des notifications est publié sur cette page.",
   manual:
     "Cette page est rédigée par une personne, pas par un système de surveillance automatique. Elle montre donc ce que nous avons publié, et non une lecture en direct.",
   happeningNow: "En cours maintenant",
@@ -56,11 +55,10 @@ export const statusFr: Translated<typeof statusEn> = {
   reports: "Rapports d'incident",
   nonePosted: "Aucun incident publié.",
   reportsNote:
-    "Lorsqu'un problème touche les textos, la boîte de réception ou les notifications, le rapport paraît ici : ce qui est touché, ce que nous savons et le moment où le problème est réglé.",
+    "Lorsqu'un problème touche les textos, les appels, la boîte de réception ou les notifications, le rapport paraît ici : ce qui est touché, ce que nous savons et le moment où le problème est réglé.",
   confirmedBefore:
-    "Une personne a vérifié les textos, la boîte de réception et les notifications pour la dernière fois le",
-  stale:
-    "Personne n'a fait de vérification assez récemment pour que nous affirmions que le service fonctionne bien maintenant.",
+    "Une personne a vérifié les textos, les appels, la boîte de réception et les notifications pour la dernière fois le",
+  stale: "Il n'y a pas de vérification récente à afficher ici.",
   outageHeading: "Ça ressemble à une panne, mais ce n'en est généralement pas une",
   usApprovalBefore:
     "Les textos vers les États-Unis s'activent après l'approbation des fournisseurs, habituellement",
