@@ -1,0 +1,451 @@
+import AuthenticationServices
+import SwiftUI
+
+/// The two kinds of second step. The same rules as `packages/shared/src/mfa-factors.ts`,
+/// which `PasskeyEnrolmentTests` holds these to.
+let factorPasskey = "webauthn"
+let factorAuthenticator = "totp"
+
+/// Says which kinds are on. A kind this app doesn't know still reads as "two-factor is on",
+/// so nobody who is protected is told they aren't.
+func mfaSummaryKey(_ factorTypes: [String?]) -> String {
+    let passkey = factorTypes.contains(factorPasskey)
+    let authenticator = factorTypes.contains(factorAuthenticator)
+    switch (passkey, authenticator) {
+    case (true, true): return "settingsMore.tfaBothOn"
+    case (true, false): return "settingsMore.tfaPasskeyOn"
+    case (false, true): return "settingsMore.tfaAuthenticatorOn"
+    case (false, false): return "settingsMore.tfaOn"
+    }
+}
+
+/// The kinds still missing. Empty for somebody with none, who is offered both to start with.
+func missingFactorTypes(_ factorTypes: [String?]) -> [String] {
+    guard !factorTypes.isEmpty else { return [] }
+    return [factorPasskey, factorAuthenticator].filter { !factorTypes.contains($0) }
+}
+
+private enum EnrolStep: Identifiable {
+    case verify(factorId: String, secret: String, uri: String)
+    case codes([String])
+
+    var id: String {
+        switch self {
+        case .verify: "verify"
+        case .codes: "codes"
+        }
+    }
+}
+
+/// Setting up two-factor, seeing what is on, and turning it off.
+@MainActor
+struct TwoFactorRow: View {
+    let scope: SettingsScope
+
+    @State private var state: LoadState<MfaState> = .loading
+    @State private var refreshKey = 0
+    @State private var step: EnrolStep?
+    @State private var code = ""
+    @State private var busy = false
+    @State private var actionError: String?
+    @State private var confirmingOff = false
+    /// False until the web address says this app may use passkeys for it.
+    @State private var passkeysAvailable = false
+
+    private let authClient = SettingsAuthClient()
+
+    @Environment(\.appLocale) private var appLocale
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            switch state {
+            case .loading:
+                SettingRow(label: t("settingsMore.twoFactorTitle")) {
+                    ProgressView().controlSize(.small)
+                }
+            case .failed(let message):
+                SettingRow(label: t("settingsMore.twoFactorTitle"))
+                LoadError(message: message, variant: .inline) { refreshKey += 1 }
+                    .padding(.top, 8)
+            case .ready(let mfa):
+                if mfa.isEnrolled {
+                    turnedOn(mfa)
+                } else {
+                    turnedOff
+                }
+            }
+            // A sheet that is open says what went wrong itself.
+            if step == nil, !confirmingOff { ErrorLine(error: actionError) }
+        }
+        .task(id: "\(scope.me.user_id)|\(refreshKey)") {
+            if case .ready = state {} else { state = .loading }
+            do {
+                state = .ready(try await scope.repo.mfa())
+            } catch is CancellationError {
+                return
+            } catch {
+                if case .ready = state {
+                    scope.showMessage(error.userMessage(appLocale))
+                } else {
+                    state = .failed(error.userMessage(appLocale))
+                }
+            }
+        }
+        .task { passkeysAvailable = await Passkeys.isDomainAssociated() }
+        .sheet(item: $step) { current in
+            switch current {
+            case .verify(let factorId, let secret, let uri):
+                verifySheet(factorId: factorId, secret: secret, uri: uri)
+            case .codes(let codes):
+                RecoveryCodesSheet(codes: codes) {
+                    step = nil
+                    refreshKey += 1
+                    scope.showMessage(t("settingsMore.twoFactorOn"))
+                }
+            }
+        }
+        .sheet(isPresented: $confirmingOff) {
+            ConfirmSheet(
+                title: t("settingsMore.turnOffTwoFactorTitle"),
+                message: t("settingsMore.turnOffTwoFactorBody"),
+                confirmLabel: t("settingsMore.turnItOff"),
+                destructive: true,
+                pending: busy,
+                error: actionError,
+                onConfirm: { turnOff() },
+                onDismiss: { confirmingOff = false }
+            )
+        }
+    }
+
+    // MARK: - Off and on
+
+    private var turnedOff: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SettingRow(
+                label: t("settingsMore.twoFactorTitle"),
+                hint: passkeysAvailable
+                    ? "\(t("account.twoFactorHint")) \(t("account.passkeyHint"))"
+                    : t("account.twoFactorHint")
+            )
+            WrappingRows(spacing: 8, lineSpacing: 8) {
+                if passkeysAvailable {
+                    Button(t("settingsMore.tfaUsePasskey")) { beginPasskey() }
+                        .buttonStyle(.secondary)
+                }
+                Button(t("settingsMore.tfaAddAuthenticator")) { beginEnrolment() }
+                    .buttonStyle(.secondary)
+            }
+            .controlSize(.small)
+            .disabled(busy)
+        }
+    }
+
+    private func turnedOn(_ mfa: MfaState) -> some View {
+        let types = mfa.allFactors.map(\.type)
+        let missing = missingFactorTypes(types)
+        return VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                SettingRow(label: t("settingsMore.twoFactorTitle"), hint: t(mfaSummaryKey(types)))
+                Text(codesLeft(mfa.codesRemaining))
+                    .font(.golos(12))
+                    .foregroundStyle(mfa.codesRemaining > 0 ? BrandColor.muted600 : BrandColor.overdueAmber)
+            }
+            WrappingRows(spacing: 8, lineSpacing: 8) {
+                if missing.contains(factorPasskey), passkeysAvailable {
+                    Button(t("settingsMore.tfaAddPasskey")) { beginPasskey() }
+                        .buttonStyle(.secondary)
+                }
+                if missing.contains(factorAuthenticator) {
+                    Button(t("settingsMore.tfaAddAuthenticator")) { beginEnrolment() }
+                        .buttonStyle(.secondary)
+                }
+                Button(t("settingsMore.newRecoveryCodes")) { issueCodes() }
+                    .buttonStyle(.secondary)
+                Button(t("settingsMore.turnOff")) {
+                    actionError = nil
+                    confirmingOff = true
+                }
+                .buttonStyle(.secondary(BrandColor.destructive))
+            }
+            .controlSize(.small)
+            .disabled(busy)
+        }
+    }
+
+    private func codesLeft(_ count: Int) -> String {
+        switch count {
+        case 0: t("settingsMore.noRecoveryCodesLeft")
+        case 1: t("settingsMore.oneRecoveryCodeLeft")
+        default: t("settingsMore.recoveryCodesLeft", ["count": String(count)])
+        }
+    }
+
+    // MARK: - Sheets
+
+    private func verifySheet(factorId: String, secret: String, uri: String) -> some View {
+        ConfirmSheet(
+            title: t("settingsMore.addToAuthenticator"),
+            message: t("settingsMore.addToAuthenticatorBody"),
+            confirmLabel: t("settingsMore.turnItOn"),
+            pending: busy,
+            error: actionError,
+            confirmEnabled: code.filter(\.isNumber).count >= 6,
+            onConfirm: { verify(factorId: factorId) },
+            onDismiss: {
+                step = nil
+                code = ""
+                actionError = nil
+            },
+            extra: {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let url = URL(string: uri) {
+                        // A phone can't scan a QR code on its own screen.
+                        Link(t("settingsMore.openAuthenticator"), destination: url)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
+                    }
+                    ReadOnlyLine(t("settingsMore.orEnterKey"))
+                    Text(secret)
+                        .font(.system(.footnote, design: .monospaced))
+                        .foregroundStyle(BrandColor.ink)
+                        .textSelection(.enabled)
+                    Button(t("settingsMore.copyKey")) { UIPasteboard.general.string = secret }
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
+                    TextField(t("settingsMore.sixDigitCode"), text: $code)
+                        .keyboardType(.numberPad)
+                        .textContentType(.oneTimeCode)
+                        .textFieldStyle(.roundedBorder)
+                }
+                .padding(.top, 12)
+            }
+        )
+    }
+
+    // MARK: - Actions
+
+    private func beginEnrolment() {
+        busy = true
+        actionError = nil
+        // Shown inside the person's own authenticator app.
+        let factorName = t("settingsMore.tfaFactorName")
+        let reader = appLocale
+        Task {
+            do {
+                let token = try await scope.repo.freshAccessToken()
+                let enrolment = try await authClient.enrollTotp(
+                    accessToken: token,
+                    friendlyName: factorName,
+                    locale: reader
+                )
+                step = .verify(
+                    factorId: enrolment.factorId,
+                    secret: enrolment.secret,
+                    uri: enrolment.uri
+                )
+            } catch {
+                actionError = error.userMessage
+            }
+            busy = false
+        }
+    }
+
+    /// The recovery codes come last, once the passkey works. Without them a lost phone
+    /// would lock its owner out.
+    private func beginPasskey() {
+        busy = true
+        actionError = nil
+        let factorName = t("settingsMore.tfaPasskeyFactorName")
+        let failedMessage = t("settingsMore.tfaPasskeyFailed")
+        let reader = appLocale
+        Task {
+            var enrolledFactorId: String?
+            do {
+                let token = try await scope.repo.freshAccessToken()
+                let factorId = try await authClient.enrollWebauthn(
+                    accessToken: token,
+                    friendlyName: factorName,
+                    locale: reader
+                )
+                enrolledFactorId = factorId
+                let challenge = try await authClient.challengeWebauthn(
+                    accessToken: token,
+                    factorId: factorId,
+                    rpId: Passkeys.relyingPartyId,
+                    locale: reader
+                )
+                guard let options = Passkeys.creationOptions(
+                    fromJson: challenge.creationOptionsJson
+                ) else {
+                    throw ApiError(
+                        code: ApiErrorCode.network,
+                        message: failedMessage,
+                        httpStatus: 0
+                    )
+                }
+
+                let authorization = try await PasskeyEnrolment().createCredential(
+                    rpId: Passkeys.relyingPartyId,
+                    options: options
+                )
+                guard let authorization else {
+                    // They changed their mind, so the half-made passkey is removed.
+                    try? await authClient.unenrollFactor(
+                        accessToken: token, factorId: factorId
+                    )
+                    busy = false
+                    return
+                }
+                guard
+                    let registration = authorization.credential
+                        as? ASAuthorizationPlatformPublicKeyCredentialRegistration,
+                    let attestation = registration.rawAttestationObject,
+                    let responseJson = Passkeys.registrationResponseJson(
+                        credentialId: registration.credentialID,
+                        clientDataJson: registration.rawClientDataJSON,
+                        attestationObject: attestation
+                    )
+                else {
+                    throw ApiError(
+                        code: ApiErrorCode.network,
+                        message: failedMessage,
+                        httpStatus: 0
+                    )
+                }
+
+                let session = try await authClient.verifyWebauthn(
+                    accessToken: token,
+                    factorId: factorId,
+                    challengeId: challenge.challengeId,
+                    rpId: Passkeys.relyingPartyId,
+                    registrationResponseJson: responseJson
+                )
+                // A workspace that requires two-factor lets this phone in with the new session.
+                scope.graph.sessionStore.save(session.session)
+                let issued = try await scope.repo.issueRecoveryCodes()
+                step = .codes(issued.all)
+            } catch {
+                actionError = error.userMessage
+                if let enrolledFactorId,
+                   let token = try? await scope.repo.freshAccessToken() {
+                    try? await authClient.unenrollFactor(
+                        accessToken: token, factorId: enrolledFactorId
+                    )
+                }
+            }
+            busy = false
+        }
+    }
+
+    private func verify(factorId: String) {
+        busy = true
+        actionError = nil
+        Task {
+            do {
+                let token = try await scope.repo.freshAccessToken()
+                let challenge = try await authClient.challengeFactor(
+                    accessToken: token, factorId: factorId
+                )
+                // A workspace that requires two-factor lets this phone in with the new session.
+                let next = try await authClient.verifyFactor(
+                    accessToken: token,
+                    factorId: factorId,
+                    challengeId: challenge,
+                    code: code.filter(\.isNumber)
+                )
+                scope.graph.sessionStore.save(next.session)
+                let issued = try await scope.repo.issueRecoveryCodes()
+                code = ""
+                step = .codes(issued.all)
+            } catch {
+                actionError = t("settingsMore.codeDidNotMatch")
+            }
+            busy = false
+        }
+    }
+
+    private func issueCodes() {
+        busy = true
+        actionError = nil
+        Task {
+            do {
+                let issued = try await scope.repo.issueRecoveryCodes()
+                step = .codes(issued.all)
+            } catch {
+                actionError = error.userMessage
+            }
+            busy = false
+        }
+    }
+
+    private func turnOff() {
+        busy = true
+        actionError = nil
+        Task {
+            do {
+                let token = try await scope.repo.freshAccessToken()
+                if case .ready(let mfa) = state {
+                    for factor in mfa.allFactors {
+                        try await authClient.unenrollFactor(
+                            accessToken: token, factorId: factor.id
+                        )
+                    }
+                }
+                confirmingOff = false
+                refreshKey += 1
+                scope.showMessage(t("settingsMore.twoFactorOff"))
+            } catch {
+                actionError = error.userMessage
+            }
+            busy = false
+        }
+    }
+}
+
+/// These codes are shown once, so this closes only after they are copied.
+@MainActor
+struct RecoveryCodesSheet: View {
+    let codes: [String]
+    let onSaved: @MainActor () -> Void
+
+    @State private var copied = false
+    @Environment(\.appLocale) private var appLocale
+
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
+
+    var body: some View {
+        ConfirmSheet(
+            title: t("settingsMore.saveRecoveryCodes"),
+            message: t("settingsMore.saveRecoveryCodesBody"),
+            confirmLabel: t("settingsMore.savedThem"),
+            // People skip this step and need the codes months later.
+            confirmEnabled: copied,
+            dismissLabel: "",
+            onConfirm: onSaved,
+            onDismiss: {},
+            extra: {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(codes, id: \.self) { entry in
+                        Text(entry)
+                            .font(.system(.footnote, design: .monospaced))
+                            .foregroundStyle(BrandColor.ink)
+                    }
+                    Button(copied ? t("settingsMore.copied") : t("settingsMore.copyAllCodes")) {
+                        UIPasteboard.general.string = codes.joined(separator: "\n")
+                        copied = true
+                    }
+                    .buttonStyle(.secondary)
+                    .padding(.top, 6)
+                }
+                .padding(.top, 12)
+            }
+        )
+    }
+}

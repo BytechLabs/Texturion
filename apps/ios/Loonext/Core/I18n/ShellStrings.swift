@@ -69,16 +69,17 @@ enum ShellStrings {
             "shell.authLegalUsePolicy": "Acceptable Use Policy",
             "shell.authLegalUsePolicyPage": "https://loonext.com/legal/aup",
             "shell.authCheckEmailTitle": "Check your email",
-            "shell.authCodeSentTo": "We sent a six-digit code to {email}.",
+            "shell.authCodeSentTo": "We sent a code to {email}.",
             "shell.authResetCodeSentTo":
-                "If an account exists for {email}, we sent it a six-digit code.",
+                "If an account exists for {email}, we sent it a code.",
             "shell.authCodeCheckSpam": "No email yet? Check your spam folder.",
+            "shell.authEmailedCodeLabel": "Code from the email",
             "shell.authCodeResend": "Send a new code",
             "shell.authCodeResendIn": "Send a new code in {seconds} s",
             "shell.authCodeResent": "We sent a new code. Only the newest one works.",
             "shell.authUseAnotherEmail": "Use a different email",
             "shell.authResetTitle": "Reset your password",
-            "shell.authResetSub": "We'll email you a six-digit code.",
+            "shell.authResetSub": "We'll email you a code.",
             "shell.authSendCode": "Send code",
             "shell.authSending": "Sending…",
             "shell.authNewPasswordTitle": "Choose a new password",
@@ -96,7 +97,8 @@ enum ShellStrings {
             "shell.authNewPasswordFailed": "Couldn't save your password. Try again shortly.",
             "shell.authErrInvalidCredentials": "That email or password isn't right. Try again.",
             "shell.authErrEmailTaken": "You already have an account with this email. Sign in instead.",
-            "shell.authErrWeakPassword": "That password is too easy to guess. Use at least 8 characters.",
+            "shell.authErrWeakPassword": "That password is easy to guess or has leaked online. Choose a different one with at least 8 characters.",
+            "shell.authErrSamePassword": "That's already your password. Pick a new one.",
             "shell.authErrCodeRefused":
                 "That code isn't right or has expired. Check it, or send a new one.",
             "shell.authErrTooManyAttempts": "Too many attempts. Wait a minute and try again.",
@@ -166,6 +168,17 @@ enum ShellStrings {
             "shell.regBusinessDetailsNeeded": "Enter your business details for US texting",
             "shell.regTextingDetailsNeeded": "Finish your US texting setup",
             "shell.regFinishRegistration": "Continue setup",
+            "shell.needsYouRegistrationRejected": "The carriers need a change before your US texts can go out",
+            "shell.needsYouRegistrationSuspended": "The carriers stopped your US texts. We're sorting it out",
+            "shell.needsYouRegistrationCode": "Enter the code we texted you to start texting the US",
+            "shell.needsYouTransferRejected": "{number} can't move yet. Your old provider needs a change",
+            "shell.needsYouTransferDocuments": "{number} can't move until you add two documents",
+            "shell.needsYouTransferCampaign": "{number} can't text yet. Your old provider still has its texting",
+            "shell.needsYouTextingFailed": "We couldn't turn on texting for {number}",
+            "shell.needsYouFix": "Fix it",
+            "shell.needsYouEnterCode": "Enter code",
+            "shell.needsYouAddDocuments": "Add them",
+            "shell.needsYouSeeMore": "See more",
             "shell.invitedTitle": "You're invited",
             "shell.joinCompany": "Join {company}",
             "shell.joining": "Joining…",
@@ -332,18 +345,6 @@ enum ShellStrings {
                 "We can notify you about new texts, missed calls and tasks assigned "
                 + "to you. You can change this in Settings.",
 
-            // ── Settings › Profile: the language THIS person reads (#228) ─────
-            "shell.languageTitle": "Your language",
-            "shell.languageDescription":
-                "The language this app is drawn in for you. Everyone on the crew "
-                + "picks their own, so changing it here changes nothing for anybody else.",
-            "shell.languageSameAsPhone": "Same as my phone",
-            "shell.languageFollowingDevice": "Right now that is {language}.",
-            "shell.languageNotCustomers":
-                "This is not the language your customers are texted in. That one "
-                + "belongs to the workspace, under Workspace.",
-            "shell.languageSaved": "Language updated.",
-
             /*
              * ── When calling itself refuses (#136…) ──────────────────────────
              *
@@ -373,15 +374,16 @@ enum ShellStrings {
             "shell.callRoutingNobodyReachable": "Nobody could be rung",
             "shell.navTrash": "Trash",
             "trash.title": "Trash",
-            "trash.description": "Deleted conversations, messages, calls and voicemails wait here for 30 days, then they're erased for good.",
+            "trash.description": "Deleted contacts, conversations, messages, calls, voicemails and files wait here for 30 days, then they're erased for good.",
             "trash.emptyTitle": "The Trash is empty",
-            "trash.emptyBody": "When someone deletes a conversation, message, call or voicemail, it waits here for 30 days.",
+            "trash.emptyBody": "When someone deletes a contact, conversation, message, call, voicemail or file, it waits here for 30 days.",
             "trash.kindConversation": "Conversation",
             "trash.kindMessage": "Message",
             "trash.kindNote": "Note",
             "trash.kindCall": "Call",
             "trash.kindVoicemail": "Voicemail",
             "trash.kindContact": "Contact",
+            "trash.kindFile": "File",
             "trash.contactDeleted": "Contact moved to Trash",
             "trash.unknownContact": "Unknown contact",
             "trash.messageCountOne": "{count} message",
@@ -541,17 +543,18 @@ enum ShellStrings {
             "shell.authLegalUsePolicy": "Politique d'utilisation acceptable",
             "shell.authLegalUsePolicyPage": "https://loonext.com/fr/utilisation-acceptable",
             "shell.authCheckEmailTitle": "Vérifiez vos courriels",
-            "shell.authCodeSentTo": "Nous avons envoyé un code à six chiffres à {email}.",
+            "shell.authCodeSentTo": "Nous avons envoyé un code à {email}.",
             "shell.authResetCodeSentTo":
-                "Si un compte existe pour {email}, nous lui avons envoyé un code à six chiffres.",
+                "Si un compte existe pour {email}, nous lui avons envoyé un code.",
             "shell.authCodeCheckSpam": "Rien reçu ? Vérifiez vos courriels indésirables.",
+            "shell.authEmailedCodeLabel": "Code reçu par courriel",
             "shell.authCodeResend": "Envoyer un nouveau code",
             "shell.authCodeResendIn": "Envoyer un nouveau code dans {seconds} s",
             "shell.authCodeResent":
                 "Nous avons envoyé un nouveau code. Seul le plus récent fonctionne.",
             "shell.authUseAnotherEmail": "Utiliser un autre courriel",
             "shell.authResetTitle": "Réinitialisez votre mot de passe",
-            "shell.authResetSub": "Nous vous enverrons un code à six chiffres par courriel.",
+            "shell.authResetSub": "Nous vous enverrons un code par courriel.",
             "shell.authSendCode": "Envoyer le code",
             "shell.authSending": "Envoi…",
             "shell.authNewPasswordTitle": "Choisissez un nouveau mot de passe",
@@ -568,7 +571,8 @@ enum ShellStrings {
             "shell.authErrEmailTaken":
                 "Vous avez déjà un compte avec ce courriel. Connectez-vous plutôt.",
             "shell.authErrWeakPassword":
-                "Ce mot de passe est trop facile à deviner. Utilisez au moins 8 caractères.",
+                "Ce mot de passe est facile à deviner ou a fuité en ligne. Choisissez-en un autre d'au moins 8 caractères.",
+            "shell.authErrSamePassword": "C'est déjà votre mot de passe. Choisissez-en un nouveau.",
             "shell.authErrCodeRefused":
                 "Ce code n'est pas le bon ou a expiré. Vérifiez-le ou envoyez-en un nouveau.",
             "shell.authErrTooManyAttempts": "Trop de tentatives. Attendez une minute et réessayez.",
@@ -634,6 +638,17 @@ enum ShellStrings {
             "shell.regBusinessDetailsNeeded": "Fournissez les renseignements sur votre entreprise pour les textos vers les États-Unis",
             "shell.regTextingDetailsNeeded": "Terminez la configuration des textos vers les États-Unis",
             "shell.regFinishRegistration": "Continuer la configuration",
+            "shell.needsYouRegistrationRejected": "Les fournisseurs demandent une correction avant vos textos vers les États-Unis",
+            "shell.needsYouRegistrationSuspended": "Les fournisseurs ont arrêté vos textos vers les États-Unis. Nous nous en occupons",
+            "shell.needsYouRegistrationCode": "Entrez le code reçu par texto pour texter aux États-Unis",
+            "shell.needsYouTransferRejected": "{number} est bloqué en route. Votre ancien fournisseur demande une correction",
+            "shell.needsYouTransferDocuments": "Il manque deux documents pour transférer {number}",
+            "shell.needsYouTransferCampaign": "{number} ne peut pas encore texter. Votre ancien fournisseur retient ses textos",
+            "shell.needsYouTextingFailed": "Les textos n'ont pas pu être activés pour {number}",
+            "shell.needsYouFix": "Corriger",
+            "shell.needsYouEnterCode": "Entrer le code",
+            "shell.needsYouAddDocuments": "Les ajouter",
+            "shell.needsYouSeeMore": "En savoir plus",
             "shell.invitedTitle": "Vous êtes invité",
             "shell.joinCompany": "Rejoindre {company}",
             "shell.joining": "Adhésion…",
@@ -778,18 +793,6 @@ enum ShellStrings {
                 + "des tâches qui vous sont assignées. Vous pouvez changer cela dans "
                 + "les paramètres.",
 
-            "shell.languageTitle": "Votre langue",
-            "shell.languageDescription":
-                "La langue dans laquelle cette application vous est présentée. Chaque "
-                + "membre de l'équipe choisit la sienne, alors la changer ici ne change "
-                + "rien pour les autres.",
-            "shell.languageSameAsPhone": "Comme mon téléphone",
-            "shell.languageFollowingDevice": "En ce moment, c'est {language}.",
-            "shell.languageNotCustomers":
-                "Ce n'est pas la langue des textos envoyés à vos clients. Celle-là "
-                + "appartient à l'espace de travail, sous Espace de travail.",
-            "shell.languageSaved": "Langue mise à jour.",
-
             // ── When calling itself refuses ───────────────────────────────────
             "shell.ringing": "Sonnerie…",
             "shell.callRoutingBlocked": "Numéro bloqué",
@@ -801,15 +804,16 @@ enum ShellStrings {
             "shell.callRoutingNobodyReachable": "Aucun téléphone n'a pu sonner",
             "shell.navTrash": "Corbeille",
             "trash.title": "Corbeille",
-            "trash.description": "Les conversations, messages, appels et messages vocaux supprimés attendent ici pendant 30 jours, puis ils sont effacés définitivement.",
+            "trash.description": "Les contacts, conversations, messages, appels, messages vocaux et fichiers supprimés attendent ici pendant 30 jours, puis ils sont effacés définitivement.",
             "trash.emptyTitle": "La corbeille est vide",
-            "trash.emptyBody": "Quand quelqu'un supprime une conversation, un message, un appel ou un message vocal, il attend ici pendant 30 jours.",
+            "trash.emptyBody": "Quand quelqu'un supprime un contact, une conversation, un message, un appel, un message vocal ou un fichier, il attend ici pendant 30 jours.",
             "trash.kindConversation": "Conversation",
             "trash.kindMessage": "Message",
             "trash.kindNote": "Note",
             "trash.kindCall": "Appel",
             "trash.kindVoicemail": "Message vocal",
             "trash.kindContact": "Contact",
+            "trash.kindFile": "Fichier",
             "trash.contactDeleted": "Contact déplacé dans la corbeille",
             "trash.unknownContact": "Contact inconnu",
             "trash.messageCountOne": "{count} message",

@@ -207,7 +207,7 @@ describe("POST /webhooks/telnyx — ledger + dispatch", () => {
     // Receiving-number resolution hit PostgREST with the webhook's "to".
     const lookupUrl = numberLookup.calls[0].url;
     expect(lookupUrl.searchParams.get("number_e164")).toBe("eq.+16135550100");
-    expect(lookupUrl.searchParams.get("status")).toBe("neq.released");
+    expect(lookupUrl.searchParams.get("status")).toBe("in.(active,suspended)");
 
     // The number lookup carries the company row along (#343), so the
     // notification budget costs no extra round trip on the inbound path.

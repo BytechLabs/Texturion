@@ -28,6 +28,7 @@ export {
   normalizeSettingsQuery,
   searchSettings,
   SETTINGS_INDEX,
+  type SettingsClient,
   type SettingsIndexEntry,
   type SettingsSearchLocale,
   type SettingsSearchResult,

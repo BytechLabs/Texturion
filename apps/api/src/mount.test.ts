@@ -22,6 +22,8 @@ import { runRetentionEnforceJob } from "./workspace/retention-enforce";
 import { runRetentionNoticeJob } from "./workspace/retention-notice";
 import { startNextVisits } from "./crons/next-visits";
 import { expirePaymentRequests } from "./crons/payment-requests";
+import { sendSecondFactorNotices } from "./auth/account-notices";
+import { closeEndedSessions } from "./auth/revoke-sessions";
 import { sendWorkspaceMfaNotices } from "./auth/workspace-mfa-notices";
 import { buildDataExports,pruneExpiredExports } from "./workspace/export";
 import { runGraceJob } from "./billing/grace";
@@ -48,6 +50,7 @@ import { geocodeContactsJob, geocodeTasksJob } from "./geocode/jobs";
 import { retryInterruptedSends } from "./messaging/retry-interrupted";
 import { notifyDueTasksJob } from "./tasks/due-notice";
 import { notifyOverdueTasksJob } from "./tasks/overdue-notice";
+import { notifyVisitsJob } from "./tasks/visit-notice";
 import { runTaskRepeatsJob } from "./tasks/repeat-job";
 import { runCalendarSyncJob } from "./calendar/worker";
 import { app, CRON_JOBS } from "./index";
@@ -313,6 +316,7 @@ describe("route inventory (SPEC §7: every built sub-app mounted under /v1)", ()
     // calendar: member-owned management + public OAuth/provider callbacks
     ["GET", "/v1/calendar/connections"],
     ["POST", "/v1/calendar/connections/:provider/authorize"],
+    ["POST", "/v1/calendar/connections/:provider/finish"],
     ["DELETE", "/v1/calendar/connections/:id"],
     ["GET", "/v1/calendar/attention"],
     ["GET", "/v1/calendar/attention/:id"],
@@ -533,6 +537,8 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       runCalendarSyncJob,
       processCustomerErasures,
       runWebhookDisableEmails,
+      sendSecondFactorNotices,
+      closeEndedSessions,
       deliverStateTransitions,
       deliverOutboundWebhooks,
     ]);
@@ -541,6 +547,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       runDailySummary,
       notifyDueTasksJob,
       notifyOverdueTasksJob,
+      notifyVisitsJob,
       runTaskRepeatsJob,
       reconcileNumbers,
       retryCampaignAssignments,

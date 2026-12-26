@@ -138,6 +138,9 @@ describe(deliverPush, () => {
     const reads = sb.find("POST", "/rest/v1/rpc/api_unread_push_badges");
     expect(reads).toHaveLength(1);
     expect(reads[0].body).toMatchObject({ p_company_id: companyId, p_user_ids: [USER, otherUser] });
+    expect(
+      sb.find("GET", "/rest/v1/device_push_tokens")[0].url.searchParams.get("push_workspaces"),
+    ).toBe(`cs.{${companyId}}`);
     expect(service.sends).toHaveLength(4);
     const badges = new Map(service.sends.map(({ message }) => [
       message.token,
@@ -467,6 +470,10 @@ describe(deliverPush, () => {
         "limit",
       ),
     ).toBe("20");
+    // ...only a device whose sign-in opens this workspace is read...
+    expect(
+      sb.find("GET", "/rest/v1/push_subscriptions")[0].url.searchParams.get("push_workspaces"),
+    ).toBe("cs.{c0000000-0000-4000-8000-00000000000c}");
     // ...the noisy member is still capped at their own 10...
     expect(sends).toHaveLength(11);
     // ...and the quiet, longest-tenured member is reached.

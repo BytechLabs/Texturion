@@ -20,6 +20,8 @@ const env = completeEnv();
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
 const MEMBER_ID = "0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a";
 const CONV_ID = "aaaaaaaa-1111-4222-8333-444444444444";
+/** The files on notes and tasks, without the ones whose note is in the Trash. */
+const FILES_RPC = "/rest/v1/rpc/api_conversation_files";
 const PERIOD_START = "2026-07-01T00:00:00+00:00";
 // #121: the FIXED 200 GB per-period pool — see EGRESS_ALLOWANCE_BYTES (#16).
 const EGRESS_ALLOWANCE = 200 * 1024 * 1024 * 1024;
@@ -126,7 +128,7 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
       },
     ]);
     // Generic arm (note + task).
-    sb.on("GET", "/rest/v1/attachments", () => [
+    sb.on("POST", FILES_RPC, () => [
       {
         id: "20000000-0000-4000-8000-000000000002",
         owner_type: "task",
@@ -194,12 +196,13 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
       `eq.${CONV_ID}`,
     );
     expect(mmsCall.url.searchParams.get("select")).toContain("messages!inner");
-    // Generic arm uses the denormalized conversation_id (no join), live only.
-    const [genericCall] = sb.find("GET", "/rest/v1/attachments");
-    expect(genericCall.url.searchParams.get("conversation_id")).toBe(
-      `eq.${CONV_ID}`,
-    );
-    expect(genericCall.url.searchParams.get("deleted_at")).toBe("is.null");
+    // A photo on a text in the Trash is left out until the text is restored.
+    expect(mmsCall.url.searchParams.get("messages.deleted_at")).toBe("is.null");
+    const [genericCall] = sb.find("POST", FILES_RPC);
+    expect(genericCall.body).toMatchObject({
+      p_company_id: COMPANY_ID,
+      p_conversation_id: CONV_ID,
+    });
 
     // MMS bucket signs mms-media (prefix stripped); generic signs attachments.
     expect(signedObjects(sb)).toEqual(
@@ -290,7 +293,7 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
         created_at: "2026-07-02T09:00:00+00:00",
       },
     ]);
-    sb.on("GET", "/rest/v1/attachments", () => []);
+    sb.on("POST", FILES_RPC, () => []);
     sb.on("GET", "/rest/v1/companies", () => [
       { plan: "starter", current_period_start: PERIOD_START },
     ]);
@@ -332,7 +335,7 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
         created_at: "2026-07-02T09:00:00+00:00",
       },
     ]);
-    sb.on("GET", "/rest/v1/attachments", () => []);
+    sb.on("POST", FILES_RPC, () => []);
     sb.on("GET", "/rest/v1/companies", () => [
       { plan: "starter", current_period_start: PERIOD_START },
     ]);
@@ -358,7 +361,7 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
     const sb = memberStub();
     // Three generic items, limit=2 → one extra → next_cursor from item #2.
     sb.on("GET", "/rest/v1/message_attachments", () => []);
-    sb.on("GET", "/rest/v1/attachments", () => [
+    sb.on("POST", FILES_RPC, () => [
       {
         id: "20000000-0000-4000-8000-000000000002",
         owner_type: "task",
@@ -408,9 +411,20 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
     expect(cursor.ts).toBe("2026-07-02T12:00:00+00:00");
     expect(cursor.id).toBe("30000000-0000-4000-8000-000000000003");
     // Both arms over-fetched limit+1 = 3.
-    expect(sb.find("GET", "/rest/v1/attachments")[0].url.searchParams.get("limit")).toBe(
-      "3",
+    expect(sb.find("POST", FILES_RPC)[0].body).toMatchObject({ p_limit: 3 });
+
+    // The next page starts after the last item, in both arms.
+    await apiRequest(
+      app,
+      env,
+      await auth.token(),
+      `/v1/conversations/${CONV_ID}/attachments?limit=2&cursor=${encodeURIComponent(body.next_cursor!)}`,
+      { companyId: COMPANY_ID },
     );
+    expect(sb.find("POST", FILES_RPC)[1].body).toMatchObject({
+      p_before_ts: cursor.ts,
+      p_before_id: cursor.id,
+    });
   });
 
   it("404s a conversation outside the caller's company before any arm fetch", async () => {
@@ -432,13 +446,13 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
     );
     expect(res.status).toBe(404);
     expect(sb.find("GET", "/rest/v1/message_attachments")).toHaveLength(0);
-    expect(sb.find("GET", "/rest/v1/attachments")).toHaveLength(0);
+    expect(sb.find("POST", FILES_RPC)).toHaveLength(0);
   });
 
   it("returns an empty page with no signing when the conversation has no attachments", async () => {
     const sb = memberStub();
     sb.on("GET", "/rest/v1/message_attachments", () => []);
-    sb.on("GET", "/rest/v1/attachments", () => []);
+    sb.on("POST", FILES_RPC, () => []);
     stubFetch(jwksRoute(auth), sb.route);
 
     const res = await apiRequest(
@@ -456,7 +470,7 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
   it("reads both arms and the period anchor in one wave", async () => {
     const sb = memberStub();
     sb.on("GET", "/rest/v1/message_attachments", () => []);
-    sb.on("GET", "/rest/v1/attachments", () => [
+    sb.on("POST", FILES_RPC, () => [
       {
         id: "20000000-0000-4000-8000-000000000002",
         owner_type: "note",
@@ -480,9 +494,9 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
     );
     expect(res.status).toBe(200);
     expect(
-      probe.together("/rest/v1/message_attachments", "/rest/v1/attachments"),
+      probe.together("/rest/v1/message_attachments", FILES_RPC),
     ).toBe(true);
-    expect(probe.together("/rest/v1/attachments", "/rest/v1/companies")).toBe(true);
+    expect(probe.together(FILES_RPC, "/rest/v1/companies")).toBe(true);
     expect(sb.find("GET", "/rest/v1/companies")).toHaveLength(1);
   });
 
@@ -490,7 +504,7 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
     // A re-sent file is stored once and pointed at by both rows.
     const sb = memberStub();
     sb.on("GET", "/rest/v1/message_attachments", () => []);
-    sb.on("GET", "/rest/v1/attachments", () =>
+    sb.on("POST", FILES_RPC, () =>
       ["20000000-0000-4000-8000-000000000002", "30000000-0000-4000-8000-000000000003"].map(
         (id, index) => ({
           id,
@@ -523,7 +537,7 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
   it("fails the page when Storage cannot sign one of its objects", async () => {
     const sb = memberStub();
     sb.on("GET", "/rest/v1/message_attachments", () => []);
-    sb.on("GET", "/rest/v1/attachments", () => [
+    sb.on("POST", FILES_RPC, () => [
       {
         id: "20000000-0000-4000-8000-000000000002",
         owner_type: "note",
@@ -562,7 +576,7 @@ describe("the gallery serves derivatives", () => {
   it("signs the preview, charges for the preview, and keeps size_bytes honest", async () => {
     const sb = memberStub();
     sb.on("GET", "/rest/v1/message_attachments", () => []);
-    sb.on("GET", "/rest/v1/attachments", () => [
+    sb.on("POST", FILES_RPC, () => [
       {
         id: "40000000-0000-4000-8000-000000000004",
         owner_type: "note",
@@ -616,7 +630,7 @@ describe("the gallery serves derivatives", () => {
     // which never get one, because a file row is not a picture.
     const sb = memberStub();
     sb.on("GET", "/rest/v1/message_attachments", () => []);
-    sb.on("GET", "/rest/v1/attachments", () => [
+    sb.on("POST", FILES_RPC, () => [
       {
         id: "50000000-0000-4000-8000-000000000005",
         owner_type: "task",
@@ -657,7 +671,7 @@ describe("the gallery serves derivatives", () => {
         created_at: "2026-07-02T09:00:00+00:00",
       },
     ]);
-    sb.on("GET", "/rest/v1/attachments", () => []);
+    sb.on("POST", FILES_RPC, () => []);
     stubSigning(sb);
     stubFetch(jwksRoute(auth), sb.route);
 

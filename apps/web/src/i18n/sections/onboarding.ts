@@ -448,8 +448,9 @@ export const onboardingEn = {
   createAccountAction: "Create account",
   alreadyHaveAccount: "Already have an account?",
   checkYourEmail: "Check your email",
-  codeSentPrefix: "We sent a six-digit code to",
+  codeSentPrefix: "We sent a code to",
   codeSentSuffix: ".",
+  emailedCodeLabel: "Code from the email",
   sixDigitCode: "Six-digit code",
   codeCheckSpam: "No email yet? Check your spam folder.",
   codeResend: "Send a new code",
@@ -459,9 +460,9 @@ export const onboardingEn = {
 
   // ── Password reset ────────────────────────────────────────────────────────
   resetTitle: "Reset your password",
-  resetSubtitle: "We'll email you a six-digit code.",
+  resetSubtitle: "We'll email you a code.",
   resetSentPrefix: "If an account exists for",
-  resetSentSuffix: ", we sent it a six-digit code.",
+  resetSentSuffix: ", we sent it a code.",
   sending: "Sending…",
   sendCode: "Send code",
   rememberedIt: "Remembered it?",
@@ -531,6 +532,9 @@ export const onboardingEn = {
     "Log in to join your team's shared inbox. Use the email address this " +
     "invite was sent to.",
   loginToAccept: "Log in to accept",
+  inviteLinkExpiredBody:
+    "This link has expired. We can email you a code to join instead. Use the email address this invite was sent to.",
+  inviteEmailCode: "Email me a code",
   noPasswordYet: "No password yet?",
   setOneHere: "Set one here",
   whatsYourName: "What's your name?",
@@ -587,7 +591,7 @@ export const onboardingEn = {
   authInvalidCredentials: "That email or password isn't right. Try again.",
   authEmailExists: "You already have an account with this email. Log in instead.",
   authWeakPassword:
-    "That password is too easy to guess. Use at least 8 characters.",
+    "That password is easy to guess or has leaked online. Choose a different one with at least 8 characters.",
   authSamePassword: "That's already your password. Pick a new one.",
   authCodeRefused:
     "That code isn't right or has expired. Check it, or send a new one.",
@@ -1015,8 +1019,9 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   createAccountAction: "Créer le compte",
   alreadyHaveAccount: "Vous avez déjà un compte ?",
   checkYourEmail: "Vérifiez vos courriels",
-  codeSentPrefix: "Nous avons envoyé un code à six chiffres à",
+  codeSentPrefix: "Nous avons envoyé un code à",
   codeSentSuffix: ".",
+  emailedCodeLabel: "Code reçu par courriel",
   sixDigitCode: "Code à six chiffres",
   codeCheckSpam: "Rien reçu ? Vérifiez vos courriels indésirables.",
   codeResend: "Envoyer un nouveau code",
@@ -1026,9 +1031,9 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
 
   // ── Password reset ────────────────────────────────────────────────────────
   resetTitle: "Réinitialisez votre mot de passe",
-  resetSubtitle: "Nous vous enverrons un code à six chiffres par courriel.",
+  resetSubtitle: "Nous vous enverrons un code par courriel.",
   resetSentPrefix: "Si un compte existe pour",
-  resetSentSuffix: ", nous lui avons envoyé un code à six chiffres.",
+  resetSentSuffix: ", nous lui avons envoyé un code.",
   sending: "Envoi…",
   sendCode: "Envoyer le code",
   rememberedIt: "Vous vous en souvenez ?",
@@ -1042,14 +1047,14 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
 
   // ── Two-factor at the door ────────────────────────────────────────────────
   mfaCodeTitle: "Entrez votre code",
-  mfaRecoveryTitle: "Utiliser un code de secours",
+  mfaRecoveryTitle: "Utiliser un code de récupération",
   mfaCodeBody:
     "Ouvrez votre application d'authentification et tapez les six chiffres affichés.",
   mfaRecoveryBody:
     "Un des dix codes que vous avez enregistrés à l'activation de la double " +
     "authentification. En utiliser un DÉSACTIVE la double authentification, " +
     "pour que vous puissiez entrer et la réactiver.",
-  mfaRecoveryAria: "Code de secours",
+  mfaRecoveryAria: "Code de récupération",
   mfaUseThisCode: "Utiliser ce code",
   mfaNoAuthenticator: "Je n'ai pas mon application d'authentification",
   mfaHaveAuthenticator: "J'ai finalement mon application d'authentification",
@@ -1104,6 +1109,9 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Connectez-vous pour joindre la boîte de réception partagée de votre " +
     "équipe. Utilisez l'adresse courriel à laquelle cette invitation a été envoyée.",
   loginToAccept: "Se connecter pour accepter",
+  inviteLinkExpiredBody:
+    "Ce lien a expiré. Nous pouvons vous envoyer un code pour vous joindre à l'équipe. Utilisez l'adresse courriel à laquelle cette invitation a été envoyée.",
+  inviteEmailCode: "M'envoyer un code",
   noPasswordYet: "Pas encore de mot de passe ?",
   setOneHere: "Définissez-en un ici",
   whatsYourName: "Quel est votre nom ?",
@@ -1152,7 +1160,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   authEmailExists:
     "Vous avez déjà un compte avec ce courriel. Connectez-vous plutôt.",
   authWeakPassword:
-    "Ce mot de passe est trop facile à deviner. Utilisez au moins 8 caractères.",
+    "Ce mot de passe est facile à deviner ou a fuité en ligne. Choisissez-en un autre d'au moins 8 caractères.",
   authSamePassword: "C'est déjà votre mot de passe. Choisissez-en un nouveau.",
   authCodeRefused:
     "Ce code n'est pas le bon ou a expiré. Vérifiez-le ou envoyez-en un nouveau.",

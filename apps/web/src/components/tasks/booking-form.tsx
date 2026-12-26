@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -11,8 +12,8 @@ import { Label } from "@/components/ui/label";
 import { SearchablePicker } from "@/components/ui/searchable-picker";
 import { useT } from "@/i18n/provider";
 
-import { DayGrid } from "./day-grid";
-import { addMinutes, customerToText, minutesBetween, nextWorkingDay, usualTimes } from "./planner-data";
+import { BookingDaysGrid } from "./booking-days-grid";
+import { addMinutes, customerToText, minutesBetween, nextWorkingDay, useBookingDays, usualTimes, visitOf } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
 
 export interface BookingStart {
@@ -31,36 +32,43 @@ const toggled = (list: string[], value: string) =>
 /** Who a booking starts with: the only person there is, else the row it was made in, else the people on the task. */
 function likelyPeople(week: PlannerWeek, { booking, assigneeId, taskId }: BookingStart): string[] {
   if (week.people.length === 1) return [week.people[0].id];
-  const row = booking ? booking.assignee_id : assigneeId;
-  if (row !== undefined) return row ? [row] : [];
+  if (booking) return visitOf(week, booking).flatMap((visit) => visit.assignee_id ?? []);
+  if (assigneeId !== undefined) return assigneeId ? [assigneeId] : [];
   const known = new Set(week.people.map((person) => person.id));
   return week.tasks.find((task) => task.id === taskId)?.assignee_ids.filter((id) => known.has(id)) ?? [];
 }
 
-export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask }: {
+export function BookingForm({ week: opened, start, saving, onBook, onRemove, onOpenTask }: {
   week: PlannerWeek;
   start: BookingStart;
   saving: boolean;
-  /** `taskId` is what was typed when it's a new task. */
-  onBook: (choice: BookingChoice) => void;
+  /** `taskId` is what was typed when it's a new task. `week` has every day that was looked at. */
+  onBook: (choice: BookingChoice, week: PlannerWeek) => void;
   onRemove: (bookings: PlannerBooking[]) => void;
   onOpenTask: (taskId: string) => void;
 }) {
   const t = useT();
   const editing = start.booking;
+  const shown = useBookingDays(opened);
+  const week = shown.all;
+  /** A visit already booked is moved: another day or person takes the place of the one chosen. */
+  const [adding, setAdding] = useState(!editing);
   const [taskId, setTaskId] = useState(editing?.task_id ?? start.taskId ?? "");
   const [people, setPeople] = useState(() => likelyPeople(week, start));
   const [dates, setDates] = useState(() =>
     [editing?.date ?? start.date ?? nextWorkingDay(week, people[0], start.from ?? week.today)]);
   const [typedTimes, setTypedTimes] = useState(editing ? { start: editing.start, end: editing.end } : null);
   const [text, setText] = useState<boolean>();
+  const several = adding || likelyPeople(week, start).length > 1;
 
   const task = week.tasks.find((candidate) => candidate.id === taskId);
   const times = typedTimes ?? usualTimes(week, task, people[0], dates);
   const everyBooking = week.bookings.filter((booking) => booking.task_id === taskId);
   const chosen = week.people.filter((person) => people.includes(person.id));
   const customer = customerToText(task, dates, times.start, editing);
-  const ready = taskId !== "" && dates.length > 0 && times.start !== "" && times.end !== "" &&
+  const visit = editing ? visitOf(week, editing) : [];
+  const loaded = dates.every((date) => week.days.includes(date));
+  const ready = loaded && taskId !== "" && dates.length > 0 && times.start !== "" && times.end !== "" &&
     times.start !== times.end;
 
   return (
@@ -71,7 +79,7 @@ export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask 
       </DialogHeader>
       <form className="space-y-5" onSubmit={(event) => {
         event.preventDefault();
-        if (ready) onBook({ taskId, assigneeIds: people, dates: dates.toSorted(), ...times, text: customer ? text ?? customer.on : undefined });
+        if (ready) onBook({ taskId, assigneeIds: people, dates: dates.toSorted(), ...times, text: customer ? text ?? customer.on : undefined }, week);
       }}>
         {!start.taskId && !editing && (
           <div className="space-y-1.5">
@@ -86,12 +94,12 @@ export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask 
           </div>
         )}
         {week.people.length > 1 && (
-          <fieldset className="space-y-1.5">
+          <fieldset className="min-w-0 space-y-1.5">
             <legend className="text-sm font-medium">{t("tasks.planWho")}</legend>
             <div className="flex flex-wrap gap-1.5">
               {week.people.map((person) => (
                 <ChoiceChip key={person.id} chosen={people.includes(person.id)} aria-pressed={people.includes(person.id)}
-                  className="min-h-9 px-3 text-[13px]" onClick={() => setPeople(toggled(people, person.id))}>
+                  className="min-h-9 px-3 text-[13px]" onClick={() => setPeople(several ? toggled(people, person.id) : [person.id])}>
                   {person.name ?? t("tasks.teammate")}
                 </ChoiceChip>
               ))}
@@ -102,18 +110,24 @@ export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask 
             </div>
           </fieldset>
         )}
-        <fieldset className="space-y-1.5">
-          <legend className="text-sm font-medium">{t("tasks.planDays")}</legend>
-          <DayGrid
-            days={week.days}
+        <fieldset className="min-w-0 space-y-1.5">
+          <legend className="sr-only">{t("tasks.planDays")}</legend>
+          <BookingDaysGrid
+            shown={shown}
             chosen={dates}
             today={week.today}
-            onPick={(date) => setDates(toggled(dates, date))}
-            isFaded={(date) => (chosen.length > 0 ? chosen : week.people).every((person) => person.days[date]?.off)}
+            onPick={(date) => setDates(adding ? toggled(dates, date) : [date])}
+            isFaded={(date) => (chosen.length > 0 ? chosen : week.people).every((person) => person.days[date]?.off ?? false)}
             isDisabled={(date) => date < week.today && !dates.includes(date) && date !== start.date}
           />
+          {!adding && (
+            <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}>
+              <Plus strokeWidth={1.75} aria-hidden />
+              {t(week.people.length > 1 ? "tasks.planAddDayOrPerson" : "tasks.planAddDay")}
+            </Button>
+          )}
         </fieldset>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 min-[360px]:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="booking-start">{t("tasks.planFrom")}</Label>
             <Input id="booking-start" type="time" required value={times.start} onChange={(event) => {
@@ -139,10 +153,10 @@ export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask 
         <DialogFooter className="gap-2 sm:justify-between">
           <div className="flex flex-wrap gap-1">
             {task && <Button type="button" variant="ghost" size="sm" onClick={() => onOpenTask(task.id)}>{t("tasks.planOpenTask")}</Button>}
-            {editing && <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => onRemove([editing])}>
+            {editing && <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => onRemove(visit)}>
               {t("tasks.planRemove")}
             </Button>}
-            {editing && everyBooking.length > 1 && <Button type="button" variant="ghost" size="sm" disabled={saving}
+            {editing && everyBooking.length > visit.length && <Button type="button" variant="ghost" size="sm" disabled={saving}
               onClick={() => onRemove(everyBooking)}>{t("tasks.planRemoveAll", { count: everyBooking.length })}</Button>}
           </div>
           <Button type="submit" size="sm" disabled={!ready || saving}>{editing ? t("common.save") : t("tasks.planBook")}</Button>

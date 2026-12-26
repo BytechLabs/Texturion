@@ -227,7 +227,7 @@ describe("eventSentence — #607 payment lines", () => {
         payment("payment_paid", { ...CHARGE, description: "Deposit" }),
         noMember,
       ),
-    ).toBe("They paid $250 — Deposit");
+    ).toBe("They paid $250: Deposit");
     // Blank is not a description. Trailing " — " with nothing after it is the
     // sentence-with-a-hole this rule exists to avoid.
     expect(

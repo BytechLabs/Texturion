@@ -843,7 +843,21 @@ tasksRoutes.post("/tasks", requireCapability("conversations.note"), async (c) =>
   }
   const companyId = c.get("companyId");
   const userId = c.get("userId");
-  const db = getDb(getEnv(c.env));
+  const env = getEnv(c.env);
+  if (env.TASK_CREATE_RATE_LIMITER) {
+    const { success } = await env.TASK_CREATE_RATE_LIMITER.limit({
+      key: `task-create:${companyId}:${userId}`,
+    });
+    if (!success) {
+      return errorResponse(
+        c,
+        "rate_limited",
+        "Too many tries. Wait a minute and try again.",
+        { key: "apiRefusals.tooManyTries" },
+      );
+    }
+  }
+  const db = getDb(env);
 
   // #693: a schedule repeats from a date. Said before anything is written.
   if (body.repeat?.kind === "schedule" && !body.due_at && !body.due_on) {
@@ -1526,11 +1540,13 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
   const assigneeEmbed = assignee === undefined ? "" : PERSON_FILTER_EMBED;
   const extra = await resolveExtraTaskFilters(c, db, extraInput);
   const referenceEmbed = extra.referencedHidden === undefined ? "" : REFERENCE_EMBED;
-  const hiddenNumbers = hasLocation || schedule ? (await resolveNumberAccess(db, {
+  // A task whose conversation is on a number the caller cannot see is left out
+  // of every view of the list.
+  const hiddenNumbers = (await resolveNumberAccess(db, {
     companyId, userId, role: c.get("role"),
-  })).hiddenNumberIds ?? [] : [];
-  const scheduleAccessEmbed = schedule && !hasLocation && hiddenNumbers.length > 0
-    ? ",hidden_schedule_line:conversations!conversation_id()" : "";
+  })).hiddenNumberIds ?? [];
+  const lineAccessEmbed = !hasLocation && hiddenNumbers.length > 0
+    ? ",hidden_line:conversations!conversation_id()" : "";
 
   // The common (non-map) path reads `tasks` and selects the computed column
   // `task_done_at` (the source message's done_at, or the task's own when it has
@@ -1563,7 +1579,7 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     : db
         .from("tasks")
         .select(
-          `${TASK_COLUMNS},scheduled_at:task_scheduled_start,${TASK_DONE_SELECT},${SOURCE_CALL_EMBED},${LINKED_CONTACT_EMBED},${THREAD_CONTACT_EMBED},${CALENDAR_HOLD_EMBED}${tagEmbed}${assigneeEmbed}${referenceEmbed}${scheduleAccessEmbed}`,
+          `${TASK_COLUMNS},scheduled_at:task_scheduled_start,${TASK_DONE_SELECT},${SOURCE_CALL_EMBED},${LINKED_CONTACT_EMBED},${THREAD_CONTACT_EMBED},${CALENDAR_HOLD_EMBED}${tagEmbed}${assigneeEmbed}${referenceEmbed}${lineAccessEmbed}`,
           count,
         )
         .eq("company_id", companyId)
@@ -1597,8 +1613,8 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
   if (hasLocation && hiddenNumbers.length > 0) {
     query = query.or(`phone_number_id.is.null,phone_number_id.not.in.(${hiddenNumbers.join(",")})`);
   }
-  if (scheduleAccessEmbed) {
-    query = query.in("hidden_schedule_line.phone_number_id", hiddenNumbers).is("hidden_schedule_line", null);
+  if (lineAccessEmbed) {
+    query = query.in("hidden_line.phone_number_id", hiddenNumbers).is("hidden_line", null);
   }
   if (dueSorted) {
     query = query
@@ -1708,6 +1724,7 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     delete rest.source_call;
     delete rest.linked_contact;
     delete rest.thread;
+    delete rest.hidden_line;
     const done = (row.done_state ?? null) !== null;
     return withSource({
       ...rest,
@@ -2183,6 +2200,8 @@ interface TaskAttachmentItem {
   note_id: string | null;
   work_phase: "before" | "after" | null;
   added_by_user_id: string | null;
+  /** Who uploaded the file, and so may delete it. Null for a customer's own media. */
+  uploaded_by_user_id: string | null;
 }
 
 /** `kind` mirrors the gallery's Images | Files split (T7.3). */
@@ -2224,7 +2243,8 @@ async function loadTaskAttachments(
   }
   // Arms (b) + (c) share the generic table; each is a separate live-rows read
   // because their owner scoping differs (note ids vs task ids).
-  const genericSelect = "id,owner_id,file_name,content_type,size_bytes,created_at";
+  const genericSelect =
+    "id,owner_id,file_name,content_type,size_bytes,created_at,uploaded_by_user_id";
   interface GenericRow {
     id: string;
     owner_id: string;
@@ -2232,6 +2252,7 @@ async function loadTaskAttachments(
     content_type: string | null;
     size_bytes: number | null;
     created_at: string;
+    uploaded_by_user_id: string | null;
   }
   interface NoteRow {
     id: string;
@@ -2303,6 +2324,7 @@ async function loadTaskAttachments(
       note_id: null,
       work_phase: null,
       added_by_user_id: null,
+      uploaded_by_user_id: null,
     };
     for (const taskId of tasksByMessage.get(row.message_id) ?? []) byTask.get(taskId)?.push(attachment);
   }
@@ -2333,6 +2355,7 @@ async function loadTaskAttachments(
       note_id: note?.id ?? null,
       work_phase: note?.work_phase ?? null,
       added_by_user_id: note?.sent_by_user_id ?? null,
+      uploaded_by_user_id: row.uploaded_by_user_id,
     });
   };
 

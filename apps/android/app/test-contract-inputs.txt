@@ -69,6 +69,8 @@ apps/web/src/i18n/sections/shell.ts
 # DeepLinkTest lists these directories to prove every settings slug it maps has
 # a route on the server's side of the link.
 apps/web/src/app/(app)/settings
+# The same test reads the old settings addresses the web still redirects.
+apps/web/next.config.ts
 
 # #607 A3: the third client's timeline, same agreement guard.
 apps/ios/Loonext/Features/Thread

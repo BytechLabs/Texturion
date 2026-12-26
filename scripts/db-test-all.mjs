@@ -40,6 +40,7 @@ const DIR = "supabase/tests";
  */
 const SUITES = [
   "schema",
+  "sign_in_checks",
   "api_functions",
   "messaging",
   "provisioning",
@@ -47,17 +48,21 @@ const SUITES = [
   "service_role_grants",
   "done_and_timezone",
   "porting",
+  "text_enablement_claims",
   "appv2",
   "for_you_notifications",
   "send_features",
+  "calendar_shares_and_follows_people",
   "voice_wave",
   "global_search",
   "storage_accounting",
+  "deleted_files",
   "message_pinning",
   "conversation_pinning",
   "pricing_phase0",
   "pricing_metering",
   "pricing_modules",
+  "contact_and_author_access",
   "registration_caps",
   "route_limits",
   "calls_feature",
@@ -248,6 +253,8 @@ const SUITES = [
   "booked_visits",
   "visits_with_nobody",
   "visit_texts",
+  "visit_notices",
+  "calendar_visits",
 ];
 
 const args = process.argv.slice(2);

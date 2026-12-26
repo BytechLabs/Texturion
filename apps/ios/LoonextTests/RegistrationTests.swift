@@ -130,6 +130,31 @@ final class RegistrationTests: XCTestCase {
             """#,
             waitsFor: "GET /v1/registration"
         )
+        try await picture(
+            "register stopped",
+            #"""
+            {"brand":{"id":"b","kind":"brand","status":"approved"},
+            "campaign":{"id":"c","kind":"campaign","status":"suspended","rejection_reason":"Too many opt-outs"}}
+            """#,
+            waitsFor: "GET /v1/registration"
+        )
+    }
+
+    // MARK: - What a number waits on
+
+    func testTheTopOfTheAppNamesTheNumberAndWhatToDo() throws {
+        let company = try decode(CompanyView.self, companyJson.replacingOccurrences(
+            of: #""country":"US","#,
+            with: #""country":"US","needs_you":{"kind":"transfer_rejected","number":"+14155550123"},"#
+        ))
+        let need = try XCTUnwrap(company.needs_you)
+        XCTAssertEqual(
+            numberNeedWords(need, locale: "en")?.message,
+            "(415) 555-0123 can't move yet. Your old provider needs a change"
+        )
+        XCTAssertEqual(numberNeedWords(need, locale: "fr-CA")?.action, "Corriger")
+        XCTAssertNil(numberNeedWords(NumberNeed(kind: "something_new"), locale: "en"))
+        XCTAssertNil(try decode(CompanyView.self, companyJson).needs_you)
     }
 
     private func picture(_ name: String, _ registration: String, waitsFor route: String) async throws {

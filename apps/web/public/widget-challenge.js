@@ -20,6 +20,7 @@
 
   window.turnstile.render(container, {
     sitekey: key,
+    action: "widget",
     language: document.documentElement.lang,
     callback: finish,
     "error-callback": fail,

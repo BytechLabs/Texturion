@@ -32,6 +32,7 @@ import { billingRecipients } from "../billing/recipients";
 import { getDb } from "../db";
 import { renderEmailHtml } from "../email/html";
 import { sendEmail } from "../email/resend";
+import { pushNumberNotice } from "../notifications/number-notice";
 import { opsNotice } from '../observability/capture';
 import type { OpsNotice } from '../observability/capture';
 import type { Env } from "../env";
@@ -104,7 +105,7 @@ function customerCopy(
         `no longer sends or receives here. Your conversation history stays in ` +
         `your account and nothing has been deleted.\n\n` +
         `If you did not ask for this, contact us straight away and also ` +
-        `contact the provider the number moved to — a number moved without ` +
+        `contact the provider the number moved to. A number moved without ` +
         `permission needs to be dealt with by both.\n\n` +
         `${appOrigin}/settings/numbers\n\nLoonext`,
     };
@@ -114,8 +115,8 @@ function customerCopy(
     text:
       `Hi,\n\nWe have been told that ${phone} is being moved to another ` +
       `provider. Nothing has changed yet and the number still works here.\n\n` +
-      `If this is you, no action is needed and we are sorry to see you go — ` +
-      `reply and tell us what went wrong if you have a minute.\n\n` +
+      `If this is you, no action is needed and we are sorry to see you go. ` +
+      `Reply and tell us what went wrong if you have a minute.\n\n` +
       `IF THIS IS NOT YOU, act today. A phone number moved without permission ` +
       `is how a business gets impersonated, and once the move completes every ` +
       `text and call from your customers goes to whoever asked for it. Reply ` +
@@ -179,6 +180,8 @@ async function handleOneNumber(
     .from("phone_numbers")
     .select("id,company_id,status,companies(name)")
     .eq("number_e164", phone)
+    // A row that was released or has already moved away is a former holder's.
+    .in("status", ["active", "suspended"])
     .limit(1);
   if (error) throw new Error(`port-out number lookup failed: ${error.message}`);
 
@@ -248,6 +251,13 @@ async function handleOneNumber(
   // the number, or it is gone. A rejected port is our problem, not theirs.
   const tellCustomer = ACTIONABLE.has(notice.status) || notice.status === "ported";
   if (!companyId || !tellCustomer) return;
+
+  // First, because the hours before a number leaves are the only ones anybody can use to stop it.
+  await pushNumberNotice(env, db, {
+    companyId,
+    kind: notice.status === "ported" ? "numberLeft" : "numberLeaving",
+    number: phone,
+  });
 
   const to = await billingRecipients(env, companyId, db, "numbers.manage");
   if (to.length === 0) return;

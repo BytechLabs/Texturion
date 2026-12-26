@@ -140,6 +140,7 @@ import com.loonext.android.core.compose.OnMyWay
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.core.model.canDeleteFile
 import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.model.customerStillHasCopy
 import com.loonext.android.core.model.shouldOfferThreadSummaryFor
@@ -213,6 +214,7 @@ import com.loonext.android.ui.common.Haptics
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.accentMark
 import com.loonext.android.ui.theme.isDarkTheme
 import java.time.LocalDate
 import java.time.ZoneId
@@ -748,9 +750,7 @@ private fun ThreadLoaded(
     var actionsFor by remember { mutableStateOf<Message?>(null) }
     // #691: a sent text is the one message whose delete needs a sentence first.
     var deletingMessage by remember { mutableStateOf<Message?>(null) }
-    val canDelete = canDeleteRecords(
-        me.memberships.firstOrNull { it.company_id == companyId }?.role,
-    )
+    val canDelete = canDeleteRecords(role)
     val canWrite = MemberRole.has(
         me.memberships.firstOrNull { it.company_id == companyId }?.role,
         Capability.CONVERSATIONS_NOTE,
@@ -1014,7 +1014,8 @@ private fun ThreadLoaded(
                                         repo.attachmentUrl(companyId, id, "original").url
                                     },
                                     onOpenAttachment = onOpenAttachment,
-                                    onDeleteFile = if (canWrite) ({ deletingFile = it }) else null,
+                                    onDeleteFile = { deletingFile = it },
+                                    canDeleteFile = { canDeleteFile(role, me.user_id, it.uploaded_by_user_id) },
                                     gettingFiles = message.id in controller.notesGettingFiles,
                                     onOpenTask = onOpenTask,
                                 )
@@ -1249,7 +1250,7 @@ private fun ThreadLoaded(
                         .size(6.dp)
                         .clip(CircleShape)
                         .background(
-                            if (viewers.any { it.typing }) MaterialTheme.colorScheme.secondary
+                            if (viewers.any { it.typing }) accentMark()
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
                 )
@@ -2484,6 +2485,7 @@ private fun ConversationSheet(
                 OptOutState(
                     optedOut = it,
                     carrierEnforced = isCarrierEnforcedOptOut(controller.threadOptOutSource),
+                    canOptIn = detail.viewer_level == "text",
                 )
             },
             viewer = RecordViewer(canWrite = canWrite, canDelete = onDeleteConversation != null),

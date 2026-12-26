@@ -266,13 +266,13 @@ object SettingsMoreStrings : AppStrings.Section {
             "and read payouts.",
         "settingsMore.opening" to "Opening…",
         "settingsMore.payouts" to "Payouts",
-        "settingsMore.payoutsOn" to "On — money reaches your bank",
+        "settingsMore.payoutsOn" to "On. Money reaches your bank",
         "settingsMore.payoutsOff" to "Stripe has not switched payouts on yet",
         "settingsMore.chargedIn" to "Charged in",
         "settingsMore.stripeDashboardNote" to
             "Refunds, receipts and payout history all live in your Stripe " +
             "dashboard. We never hold your money and we take nothing on " +
-            "top of what you charge — Stripe's own card fee is the only " +
+            "top of what you charge. Stripe's own card fee is the only " +
             "deduction.",
 
         // -- Bringing a number in from another carrier -----------------------
@@ -410,37 +410,21 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.getHelp" to "Get help from us",
 
         // -- You, your account, and this device ------------------------------
-        "settingsMore.yourName" to "Your name",
-        "settingsMore.yourNameDesc" to
-            "Shown to teammates on messages, notes, tasks, and the members list.",
         "settingsMore.nameLength" to "1 to 80 characters.",
-        "settingsMore.nameSaved" to "Name saved.",
-        "settingsMore.theme" to "Theme",
-        "settingsMore.themeSystem" to "System",
-        "settingsMore.themeLight" to "Light",
-        "settingsMore.themeDark" to "Dark",
-        "settingsMore.account" to "Account",
-        "settingsMore.signedInAs" to "Signed in as {email}.",
         "settingsMore.signedOut" to "You're signed out.",
-        "settingsMore.changeEmail" to "Change email",
         "settingsMore.newEmail" to "New email",
         "settingsMore.enterNewEmail" to "Enter your new email address.",
         "settingsMore.emailConfirmSent" to
             "Check both inboxes. Confirmation links went to your old " +
             "and new address. Nothing changes until you confirm.",
         "settingsMore.sending" to "Sending…",
-        "settingsMore.sendConfirmLinks" to "Send confirmation links",
         "settingsMore.passwordTooShort" to "Use at least 8 characters.",
         "settingsMore.passwordUpdated" to "Password updated.",
         "settingsMore.newPassword" to "New password",
-        "settingsMore.atLeast8" to "At least 8 characters.",
         "settingsMore.reauthCodeNote" to
             "To confirm it's you, we emailed you a one-time code. Enter it here " +
             "and save again.",
         "settingsMore.codeFromEmail" to "Code from the email",
-        "settingsMore.savePassword" to "Save password",
-        "settingsMore.signOut" to "Sign out",
-        "settingsMore.signOutThisDevice" to "Sign out on this device",
 
         // -- US carrier registration (10DLC) ---------------------------------
         "settingsMore.textingRegistration" to "Texting registration",
@@ -462,6 +446,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approved",
         "settingsMore.regRejected" to "Rejected",
         "settingsMore.regInReview" to "In review",
+        "settingsMore.regSuspended" to "Stopped by the carriers",
+        "settingsMore.regSuspendedDetail" to "We're sorting it out with them, and we'll tell you when your US texts are back. Canadian texts and calls still work.",
+        "settingsMore.regSuspendedReason" to "What they told us: {reason}",
         "settingsMore.regApprovedOn" to "Approved {date}. You can text US customers.",
         "settingsMore.regLive" to "US texting is live.",
         "settingsMore.regDeactivated" to
@@ -664,9 +651,7 @@ object SettingsMoreStrings : AppStrings.Section {
         // translated, on any client.
         "settingsMore.sectionAi" to "Lou",
         "settingsMore.sectionAiBlurb" to "What Lou drafts and fills in for you",
-        "settingsMore.sectionProfile" to "Profile & account",
-        "settingsMore.sectionProfileBlurb" to "Your name, theme, email, and password",
-        "settingsMore.sectionDevices" to "Signed-in devices",
+        "settingsMore.sectionDevices" to "Devices",
         "settingsMore.sectionDevicesBlurb" to "Every browser and phone with access right now",
         "settingsMore.sectionHelp" to "Help",
         "settingsMore.sectionHelpBlurb" to "Get in touch when something isn't right",
@@ -839,6 +824,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "It disappears from the composer's Templates picker for the whole crew. " +
             "This can't be undone.",
         "settingsMore.keepIt" to "Keep it",
+        "settingsMore.greetingPickToDelete" to "Choose one to delete",
         "settingsMore.templateDeleted" to "Template deleted.",
 
         // -- Text-enabling a landline ----------------------------------------
@@ -899,9 +885,6 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- Two-factor ------------------------------------------------------
         "settingsMore.twoFactorTitle" to "Two-factor authentication",
-        "settingsMore.twoFactorDesc" to
-            "A code from an app, on top of your password. It is what stops a " +
-            "stolen password becoming somebody texting your customers as you.",
         // #473 — the summary names WHICH kinds are on, because two can be.
         // These four are the shared rule's return values (mfa-factors.ts); a
         // catalogue whose names differ from those renders the key itself.
@@ -914,10 +897,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tfaAddPasskey" to "Add a passkey",
         "settingsMore.tfaAddAuthenticator" to "Add an authenticator app",
         "settingsMore.tfaUsePasskey" to "Use a passkey",
-        "settingsMore.tfaPasskeyPitch" to
-            "Use your fingerprint, face or screen lock as the second step. " +
-            "Nothing to type and nothing to lose — it stays on this phone. We " +
-            "will give you backup codes for the day the phone doesn't.",
         "settingsMore.tfaPasskeyFactorName" to "Passkey on Android",
         "settingsMore.tfaPasskeyFailed" to
             "Couldn't add a passkey. Try again, or use an authenticator app.",
@@ -926,11 +905,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.noRecoveryCodesLeft" to "No recovery codes left",
         "settingsMore.newRecoveryCodes" to "New recovery codes",
         "settingsMore.turnOff" to "Turn off",
-        "settingsMore.twoFactorHow" to
-            "You will add Loonext to an authenticator app — Google Authenticator, " +
-            "1Password, whatever you already use — and enter the six-digit code " +
-            "it shows. We will give you backup codes for the day you lose the phone.",
-        "settingsMore.setUpTwoFactor" to "Set up two-factor",
         "settingsMore.addToAuthenticator" to "Add Loonext to your authenticator",
         "settingsMore.addToAuthenticatorBody" to
             "Tap below to hand it to your authenticator app, or copy the key in " +
@@ -948,7 +922,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.saveRecoveryCodes" to "Save your recovery codes",
         "settingsMore.saveRecoveryCodesBody" to
             "This is the only time you will see these. If you lose your phone, one " +
-            "of these codes is how you get back in — without them, getting back into " +
+            "of these codes gets you back in. Without them, getting back into " +
             "your business number takes us weeks.",
         "settingsMore.savedThem" to "I've saved them",
         "settingsMore.twoFactorOn" to "Two-factor authentication is on.",
@@ -1072,7 +1046,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.storageNotes" to "Files on notes",
         "settingsMore.storageVoicemail" to "Voicemail recordings",
         "settingsMore.storageOther" to "Other files",
-        "settingsMore.storedFree" to "{size} stored. Free on every plan, no caps.",
+        "settingsMore.storedFree" to "{size} stored. Free on every plan.",
         "settingsMore.details" to "Details",
         "settingsMore.detailsBlurb" to "The raw numbers, month by month, if you want them.",
         "settingsMore.hideNumbers" to "Hide the numbers",
@@ -1261,7 +1235,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.numberHealthNoRate" to
             "Fewer of your texts are getting through than usual.",
         "settingsMore.numberHealthCause" to
-            "Carriers sometimes start filtering a number — often one that was " +
+            "Carriers sometimes start filtering a number, often one that was " +
             "reused from a previous business. We've been alerted and we're on it; " +
             "you don't need to do anything yet.",
 
@@ -1276,7 +1250,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "afterward. Type the number to confirm.",
         "settingsMore.releaseBodyHeld" to
             "This is a number your plan doesn't cover, and releasing it is the other way " +
-            "out of that hold — it ends the hold by giving the number up rather than " +
+            "out of that hold. It ends the hold by giving the number up rather than " +
             "by bringing it back. Customers who text it won't reach you afterward, and " +
             "you can't get the same number back. Your plan stops being over its " +
             "allowance, and what you pay doesn't change. Type the number to confirm.",
@@ -1317,7 +1291,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.emailRetrying" to "Envoi en cours…",
         "settingsMore.emailRetryAction" to "Réessayer cette adresse",
         "settingsMore.emailComplainedBody" to
-            "Cette adresse a signalé nos courriels comme indésirables, alors nous " +
+            "Cette adresse a signalé nos courriels comme pourriel, alors nous " +
             "avons cessé définitivement d'y écrire. Les notifications poussées " +
             "fonctionnent toujours. Pour recevoir des courriels de nouveau, " +
             "changez l'adresse de votre compte.",
@@ -1506,12 +1480,12 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.aTeammate" to "un coéquipier",
         "settingsMore.aTeammateCapital" to "Un coéquipier",
         "settingsMore.nobody" to "Personne",
-        "settingsMore.backupOwner" to "Propriétaire suppléant",
+        "settingsMore.backupOwner" to "Propriétaire de relève",
         "settingsMore.backupOwnerExplain" to
             "Si vous perdez l'accès, seule cette personne peut demander à reprendre " +
             "l'espace de travail. Vous avez une semaine pour l'arrêter.",
-        "settingsMore.backupCleared" to "Propriétaire suppléant retiré.",
-        "settingsMore.backupSet" to "{name} est votre propriétaire suppléant.",
+        "settingsMore.backupCleared" to "Propriétaire de relève retiré.",
+        "settingsMore.backupSet" to "{name} est votre propriétaire de relève.",
         "settingsMore.handOverTitle" to "Céder cet espace de travail",
         "settingsMore.newOwner" to "Nouveau propriétaire",
         "settingsMore.chooseTeammate" to "Choisir un coéquipier",
@@ -1545,14 +1519,14 @@ object SettingsMoreStrings : AppStrings.Section {
             "remboursements et consulter les versements.",
         "settingsMore.opening" to "Ouverture…",
         "settingsMore.payouts" to "Versements",
-        "settingsMore.payoutsOn" to "Activés — l'argent se rend à votre banque",
+        "settingsMore.payoutsOn" to "Activés. L'argent se rend à votre banque",
         "settingsMore.payoutsOff" to "Stripe n'a pas encore activé les versements",
         "settingsMore.chargedIn" to "Facturé en",
         "settingsMore.stripeDashboardNote" to
             "Les remboursements, les reçus et l'historique des versements se " +
             "trouvent tous dans votre tableau de bord Stripe. Nous ne gardons " +
             "jamais votre argent et nous ne prenons rien de plus que ce que vous " +
-            "facturez — les frais de carte de Stripe sont la seule retenue.",
+            "facturez. Les frais de carte de Stripe sont la seule retenue.",
 
         // -- Bringing a number in from another carrier -----------------------
         "settingsMore.stateLabel" to "État",
@@ -1694,20 +1668,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.getHelp" to "Obtenir de l'aide",
 
         // -- You, your account, and this device ------------------------------
-        "settingsMore.yourName" to "Votre nom",
-        "settingsMore.yourNameDesc" to
-            "Affiché à vos coéquipiers sur les messages, les notes, les tâches et " +
-            "la liste des membres.",
         "settingsMore.nameLength" to "De 1 à 80 caractères.",
-        "settingsMore.nameSaved" to "Nom enregistré.",
-        "settingsMore.theme" to "Thème",
-        "settingsMore.themeSystem" to "Système",
-        "settingsMore.themeLight" to "Clair",
-        "settingsMore.themeDark" to "Sombre",
-        "settingsMore.account" to "Compte",
-        "settingsMore.signedInAs" to "Connecté en tant que {email}.",
         "settingsMore.signedOut" to "Vous êtes déconnecté.",
-        "settingsMore.changeEmail" to "Changer le courriel",
         "settingsMore.newEmail" to "Nouveau courriel",
         "settingsMore.enterNewEmail" to "Entrez votre nouvelle adresse courriel.",
         "settingsMore.emailConfirmSent" to
@@ -1715,18 +1677,13 @@ object SettingsMoreStrings : AppStrings.Section {
             "été envoyés à votre ancienne et à votre nouvelle adresse. Rien ne " +
             "change tant que vous n'avez pas confirmé.",
         "settingsMore.sending" to "Envoi…",
-        "settingsMore.sendConfirmLinks" to "Envoyer les liens de confirmation",
         "settingsMore.passwordTooShort" to "Utilisez au moins 8 caractères.",
         "settingsMore.passwordUpdated" to "Mot de passe mis à jour.",
         "settingsMore.newPassword" to "Nouveau mot de passe",
-        "settingsMore.atLeast8" to "Au moins 8 caractères.",
         "settingsMore.reauthCodeNote" to
             "Pour confirmer que c'est bien vous, nous vous avons envoyé un code à " +
             "usage unique par courriel. Entrez-le ici et enregistrez de nouveau.",
         "settingsMore.codeFromEmail" to "Code reçu par courriel",
-        "settingsMore.savePassword" to "Enregistrer le mot de passe",
-        "settingsMore.signOut" to "Déconnexion",
-        "settingsMore.signOutThisDevice" to "Se déconnecter sur cet appareil",
 
         // -- US carrier registration (10DLC) ---------------------------------
         "settingsMore.textingRegistration" to "Inscription pour les textos",
@@ -1749,6 +1706,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approuvé",
         "settingsMore.regRejected" to "Refusé",
         "settingsMore.regInReview" to "En révision",
+        "settingsMore.regSuspended" to "Arrêtée par les fournisseurs",
+        "settingsMore.regSuspendedDetail" to "Nous nous en occupons avec eux et vous avertirons du retour de vos textos vers les États-Unis. Les textos canadiens et les appels fonctionnent toujours.",
+        "settingsMore.regSuspendedReason" to "Leur explication : {reason}",
         "settingsMore.regApprovedOn" to
             "Approuvée le {date}. Vous pouvez texter vos clients américains.",
         "settingsMore.regLive" to "Les textos américains sont en service.",
@@ -1961,10 +1921,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "Courriel et notifications poussées pour les nouvelles conversations",
         "settingsMore.sectionAi" to "Lou",
         "settingsMore.sectionAiBlurb" to "Ce que Lou rédige et remplit pour vous",
-        "settingsMore.sectionProfile" to "Profil et compte",
-        "settingsMore.sectionProfileBlurb" to
-            "Votre nom, le thème, le courriel et le mot de passe",
-        "settingsMore.sectionDevices" to "Appareils connectés",
+        "settingsMore.sectionDevices" to "Appareils",
         "settingsMore.sectionDevicesBlurb" to
             "Chaque navigateur et téléphone qui a accès en ce moment",
         "settingsMore.sectionHelp" to "Aide",
@@ -2149,6 +2106,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "Il disparaît du sélecteur Modèles du composeur pour toute l'équipe. " +
             "Cette action est irréversible.",
         "settingsMore.keepIt" to "Le garder",
+        "settingsMore.greetingPickToDelete" to "Choisissez celui à supprimer",
         "settingsMore.templateDeleted" to "Modèle supprimé.",
 
         // -- Text-enabling a landline ----------------------------------------
@@ -2214,10 +2172,6 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- Two-factor ------------------------------------------------------
         "settingsMore.twoFactorTitle" to "Authentification à deux facteurs",
-        "settingsMore.twoFactorDesc" to
-            "Un code venant d'une application, en plus de votre mot de passe. " +
-            "C'est ce qui empêche un mot de passe volé de devenir quelqu'un qui " +
-            "texte vos clients en votre nom.",
         "settingsMore.tfaAuthenticatorOn" to
             "L'application d'authentification est active",
         "settingsMore.tfaPasskeyOn" to "La clé d'accès est activée",
@@ -2228,11 +2182,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tfaAddAuthenticator" to
             "Ajouter une application d'authentification",
         "settingsMore.tfaUsePasskey" to "Utiliser une clé d'accès",
-        "settingsMore.tfaPasskeyPitch" to
-            "Utilisez votre empreinte, votre visage ou le verrouillage de votre " +
-            "écran comme deuxième étape. Rien à taper et rien à perdre — cela " +
-            "reste sur ce téléphone. Nous vous donnerons des codes de secours " +
-            "pour le jour où le téléphone vous fera défaut.",
         "settingsMore.tfaPasskeyFactorName" to "Clé d'accès sur Android",
         "settingsMore.tfaPasskeyFailed" to
             "Impossible d'ajouter une clé d'accès. Réessayez, ou utilisez une " +
@@ -2242,12 +2191,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.noRecoveryCodesLeft" to "Aucun code de récupération restant",
         "settingsMore.newRecoveryCodes" to "Nouveaux codes de récupération",
         "settingsMore.turnOff" to "Désactiver",
-        "settingsMore.twoFactorHow" to
-            "Vous ajouterez Loonext à une application d'authentification — Google " +
-            "Authenticator, 1Password, celle que vous utilisez déjà — et vous " +
-            "entrerez le code à six chiffres qu'elle affiche. Nous vous donnerons " +
-            "des codes de secours pour le jour où vous perdrez le téléphone.",
-        "settingsMore.setUpTwoFactor" to "Configurer la double authentification",
         "settingsMore.addToAuthenticator" to
             "Ajouter Loonext à votre application d'authentification",
         "settingsMore.addToAuthenticatorBody" to
@@ -2268,7 +2211,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.saveRecoveryCodes" to "Enregistrez vos codes de récupération",
         "settingsMore.saveRecoveryCodesBody" to
             "C'est la seule fois où vous les verrez. Si vous perdez votre " +
-            "téléphone, l'un de ces codes est votre moyen de revenir — sans eux, " +
+            "téléphone, un de ces codes vous permet de revenir. Sans eux, " +
             "récupérer l'accès à votre ligne d'affaires nous prend des semaines.",
         "settingsMore.savedThem" to "Je les ai enregistrés",
         "settingsMore.twoFactorOn" to "L'authentification à deux facteurs est active.",
@@ -2400,7 +2343,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.storageVoicemail" to "Enregistrements de boîte vocale",
         "settingsMore.storageOther" to "Autres fichiers",
         "settingsMore.storedFree" to
-            "{size} stockés. Gratuit sur tous les forfaits, sans plafond.",
+            "{size} stockés. Gratuit sur tous les forfaits.",
         "settingsMore.details" to "Détails",
         "settingsMore.detailsBlurb" to
             "Les chiffres bruts, mois par mois, si vous les voulez.",
@@ -2582,7 +2525,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.numberHealthNoRate" to
             "Moins de vos textos se rendent à destination qu'à l'habitude.",
         "settingsMore.numberHealthCause" to
-            "Les fournisseurs se mettent parfois à filtrer un numéro — souvent un " +
+            "Les fournisseurs se mettent parfois à filtrer un numéro, souvent un " +
             "numéro réutilisé d'une entreprise précédente. Nous avons été avertis et " +
             "nous nous en occupons ; vous n'avez rien à faire pour le moment.",
 
@@ -2591,12 +2534,12 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.releaseBody" to
             "Cela abandonne le numéro pour de bon. Les clients qui le textent ne vous " +
             "joindront plus, et vous ne pouvez pas récupérer le même numéro. Cela ne " +
-            "change ni votre forfait ni ce que vous payez — un numéro est inclus, " +
+            "change ni votre forfait ni ce que vous payez. Un numéro est inclus, " +
             "alors vous pouvez en configurer un nouveau ici par la suite. Tapez le " +
             "numéro pour confirmer.",
         "settingsMore.releaseBodyHeld" to
             "Ce numéro n'est pas couvert par votre forfait, et le libérer est l'autre " +
-            "façon de sortir de cette attente — cela met fin à l'attente en " +
+            "façon de sortir de cette attente. Cela met fin à l'attente en " +
             "abandonnant le numéro plutôt qu'en le rétablissant. Les clients qui le " +
             "textent ne vous joindront plus par la suite, et vous ne pouvez pas " +
             "récupérer le même numéro. Votre forfait cesse de dépasser son allocation, " +

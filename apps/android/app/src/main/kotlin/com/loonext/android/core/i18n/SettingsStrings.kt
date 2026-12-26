@@ -181,12 +181,6 @@ private val CONTACT_FIELDS_FR = mapOf(
 // ---------------------------------------------------------------------------
 
 private val LEAVE_EN = mapOf(
-    "settings.leaveTitle" to "Leave this workspace",
-    "settings.leaveIntro" to
-        "End your own access to {workspace}. Your open work goes back to the " +
-        "team.",
-    "settings.leaveAction" to "Leave workspace",
-    "settings.leavePending" to "Leaving…",
     "settings.leaveConfirmTitle" to "Leave {workspace}?",
     "settings.leaveConfirmBody" to
         "Your access ends now, on every device. Messages you sent stay, and " +
@@ -215,12 +209,6 @@ private val LEAVE_EN = mapOf(
 )
 
 private val LEAVE_FR = mapOf(
-    "settings.leaveTitle" to "Quitter cet espace de travail",
-    "settings.leaveIntro" to
-        "Mettez fin à votre accès à {workspace}. Votre travail en cours " +
-        "retourne à l'équipe.",
-    "settings.leaveAction" to "Quitter l'espace de travail",
-    "settings.leavePending" to "Départ en cours…",
     "settings.leaveConfirmTitle" to "Quitter {workspace} ?",
     "settings.leaveConfirmBody" to
         "Votre accès prend fin maintenant, sur tous vos appareils. Les textos " +
@@ -254,95 +242,12 @@ private val LEAVE_FR = mapOf(
 // Settings → deleting your own account (#346, #371)
 // ---------------------------------------------------------------------------
 
-/**
- * `{word}` is the word that has to be typed, and it is NOT translated: the
- * comparison in `DeleteAccountCard` is against the literal `delete`, so a French
- * label naming a French word would ask for a word the check refuses.
- */
 private val DELETE_ACCOUNT_EN = mapOf(
-    "settings.deleteTitle" to "Delete your account",
-    "settings.deleteIntro" to
-        "Removes you from Loonext entirely. This cannot be undone.",
-    "settings.deleteAction" to "Delete my account",
-    "settings.deletePending" to "Deleting…",
-    "settings.deleteChecking" to "Checking your account…",
-    "settings.deletePreviewFailed" to
-        "Couldn't check your account. Try again in a moment.",
-    "settings.deleteFailed" to "Couldn't delete your account. Try again in a moment.",
-    "settings.deleteBlockedByOwnership" to
-        "You own {workspaces}. A workspace cannot be left without an owner, so hand " +
-        "it to someone else or close it first — then you can delete your account.",
-    "settings.deleteClosingIsElsewhere" to
-        "Closing a workspace is on the workspace settings screen.",
-    "settings.deleteSignedOut" to
-        "You are signed out everywhere and cannot sign back in. Your name comes off " +
-        "the app, and notifications stop.",
-    "settings.deleteLeaveOne" to "You leave your workspace.",
-    "settings.deleteLeaveOneOpenWork" to
-        "You leave your workspace, and anything you are still working on goes back " +
-        "to the crew so nothing is lost.",
-    "settings.deleteLeaveMany" to "You leave all {count} of your workspaces.",
-    "settings.deleteLeaveManyOpenWork" to
-        "You leave all {count} of your workspaces, and anything you are still " +
-        "working on goes back to the crew so nothing is lost.",
-    "settings.deleteRecordStays" to
-        "Texts you sent to customers, tasks you logged and notes you wrote stay with " +
-        "the business. They have to — that record is theirs, and some of it we are " +
-        "required by law to keep. They will no longer carry your name.",
-    "settings.deleteConfirmationEmail" to
-        "We email you a confirmation before your address is removed. It is the last " +
-        "thing you will get from us, and it is worth keeping.",
-    "settings.deleteConfirmTitle" to "Delete your account?",
-    "settings.deleteConfirmBody" to
-        "You will be signed out everywhere and will not be able to sign back in. " +
-        "Your work stays with the business, without your name on it. Nobody can " +
-        "undo this.",
     "settings.deleteTypeToConfirm" to "Type {word} to confirm",
     "settings.deleteKeep" to "Keep my account",
 )
 
 private val DELETE_ACCOUNT_FR = mapOf(
-    "settings.deleteTitle" to "Supprimer votre compte",
-    "settings.deleteIntro" to
-        "Vous retire entièrement de Loonext. Cette action est irréversible.",
-    "settings.deleteAction" to "Supprimer mon compte",
-    "settings.deletePending" to "Suppression…",
-    "settings.deleteChecking" to "Vérification de votre compte…",
-    "settings.deletePreviewFailed" to
-        "Impossible de vérifier votre compte. Réessayez dans un moment.",
-    "settings.deleteFailed" to
-        "Impossible de supprimer votre compte. Réessayez dans un moment.",
-    "settings.deleteBlockedByOwnership" to
-        "Vous êtes propriétaire de {workspaces}. Un espace de travail ne peut pas " +
-        "rester sans propriétaire : confiez-le à quelqu'un d'autre ou fermez-le " +
-        "d'abord — vous pourrez ensuite supprimer votre compte.",
-    "settings.deleteClosingIsElsewhere" to
-        "La fermeture d'un espace de travail se fait dans les paramètres de " +
-        "l'espace de travail.",
-    "settings.deleteSignedOut" to
-        "Vous êtes déconnecté partout et ne pourrez plus vous reconnecter. Votre nom " +
-        "est retiré de l'application et les notifications cessent.",
-    "settings.deleteLeaveOne" to "Vous quittez votre espace de travail.",
-    "settings.deleteLeaveOneOpenWork" to
-        "Vous quittez votre espace de travail, et tout ce sur quoi vous travaillez " +
-        "encore retourne à l'équipe pour que rien ne se perde.",
-    "settings.deleteLeaveMany" to "Vous quittez vos {count} espaces de travail.",
-    "settings.deleteLeaveManyOpenWork" to
-        "Vous quittez vos {count} espaces de travail, et tout ce sur quoi vous " +
-        "travaillez encore retourne à l'équipe pour que rien ne se perde.",
-    "settings.deleteRecordStays" to
-        "Les textos envoyés aux clients, les tâches consignées et les notes que vous " +
-        "avez écrites restent à l'entreprise. C'est obligatoire : ce dossier lui " +
-        "appartient, et la loi nous oblige à en conserver une partie. Votre nom n'y " +
-        "figurera plus.",
-    "settings.deleteConfirmationEmail" to
-        "Nous vous envoyons une confirmation par courriel avant de retirer votre " +
-        "adresse. C'est la dernière chose que vous recevrez de nous, et elle vaut la " +
-        "peine d'être conservée.",
-    "settings.deleteConfirmTitle" to "Supprimer votre compte ?",
-    "settings.deleteConfirmBody" to
-        "Vous serez déconnecté partout et ne pourrez plus vous reconnecter. Votre " +
-        "travail reste à l'entreprise, sans votre nom. Personne ne peut annuler ceci.",
     "settings.deleteTypeToConfirm" to "Tapez {word} pour confirmer",
     "settings.deleteKeep" to "Garder mon compte",
 )
@@ -941,7 +846,7 @@ private val BILLING_EN = mapOf(
         "and your whole message history stay exactly as they are.",
 
     "settings.pausedHeading" to "Paused",
-    "settings.pausedHeadingPrice" to "Paused — {price} a month instead of the plan price",
+    "settings.pausedHeadingPrice" to "Paused, {price} a month instead of the plan price",
     "settings.pauseResumeBodyNamed" to
         "Resuming puts you straight back on {plan}, with the rest of this billing " +
         "period charged at the {plan} price.",
@@ -957,11 +862,11 @@ private val BILLING_EN = mapOf(
         "held goes out.",
     "settings.pauseResumeNow" to "Resume now",
 
-    "settings.pauseOfferHeading" to "Pause instead — keep the number for {amount} a month",
+    "settings.pauseOfferHeading" to "Pause instead. Keep the number for {amount} a month",
     "settings.pauseOfferBody" to
         "{price} a month instead of your plan, for as long as the quiet season lasts.",
     "settings.pauseOfferNoClock" to
-        "Cancelling starts a {days}-day clock on your number after the plan ends; pausing starts no clock at all — come back in spring and pick up where you left off.",
+        "Cancelling starts a {days}-day clock on your number after the plan ends; pausing starts no clock at all. Come back in spring and pick up where you left off.",
     "settings.pauseOfferAction" to "Pause for {amount} a month",
     "settings.pauseOfferConfirmTitle" to "Pause your plan?",
     "settings.pauseOfferConfirmBody" to
@@ -984,7 +889,7 @@ private val BILLING_EN = mapOf(
     "settings.cancelReasonOther" to "Something else",
     "settings.cancelOwnerOnly" to
         "Only the owner can cancel this plan. " +
-        "When they do, the plan runs to the end of the billing period and does not renew — texting stops then, if it has not stopped already. " +
+        "When they do, the plan runs to the end of the billing period and does not renew. Texting stops then, if it has not stopped already. " +
         "We hold the number for {days} days after the plan ends. " +
         "After that the number is released for good.",
     "settings.cancelNotInPortal" to
@@ -995,11 +900,11 @@ private val BILLING_EN = mapOf(
     // it, so all three clients say one warning.
     "settings.keywordEmpty" to "Type a word first.",
     "settings.keywordOneWord" to
-        "One word only — customers text a single word, so a phrase would never match.",
+        "One word only: customers text a single word, so a phrase would never match.",
     "settings.keywordAlphanumeric" to
         "Letters and numbers only. Punctuation is stripped from what customers send.",
-    "settings.keywordTooShort" to "Too short — use at least 2 characters.",
-    "settings.keywordTooLong" to "Too long — 15 characters at most.",
+    "settings.keywordTooShort" to "Too short. Use at least 2 characters.",
+    "settings.keywordTooLong" to "Too long. 15 characters at most.",
     "settings.keywordCarrierOwned" to
         "{word} is answered by the phone carrier before it reaches us, so it can't be an emergency word.",
     "settings.awayEmergencyOff" to
@@ -1022,12 +927,12 @@ private val BILLING_EN = mapOf(
     "settings.handoverWithdraw" to "Withdraw my request",
     "settingsMore.ownershipDecline" to "Decline",
     "misc.ownershipDetailAcceptOffer" to "Accepting makes you responsible for billing, the spending cap and your numbers; the current owner stays on the team as an admin. Everyone is told either way. The offer expires {when}.",
-    "misc.ownershipDetailCompleteClaim" to "The waiting period is over and nobody stopped it. Completing this makes you the owner — billing, the spending cap and your numbers — and puts the previous owner on the team as an admin.",
+    "misc.ownershipDetailCompleteClaim" to "The waiting period is over and nobody stopped it. Completing this makes you the owner, with billing, the spending cap and your numbers, and puts the previous owner on the team as an admin.",
     "misc.ownershipDetailClaimWaiting" to "The owner has been emailed and can stop this until {when}. If nobody stops it, you can complete the takeover after that.",
-    "misc.ownershipDetailBackupStanding" to "If the owner ever can't get in — they leave, they lose access to their email, or worse — you're the one person who can ask to take over. They get a week to say no, and everyone on the team is told. Nothing changes until you ask.",
+    "misc.ownershipDetailBackupStanding" to "If the owner ever can't get in (they leave, they lose access to their email, or worse), you're the one person who can ask to take over. They get a week to say no, and everyone on the team is told. Nothing changes until you ask.",
     "settings.cancelConsequence" to
         "Cancel anytime. " +
-        "Your plan runs to the end of the billing period and does not renew — texting stops then, if it has not stopped already. " +
+        "Your plan runs to the end of the billing period and does not renew. Texting stops then, if it has not stopped already. " +
         "We hold your number for {days} days after the plan ends. " +
         "After that the number is released for good.",
     "settings.cancelWhyAsk" to "Tell us why (optional)",
@@ -1059,7 +964,7 @@ private val BILLING_EN = mapOf(
         "{date}, when the number goes back to the phone company. After that we can't " +
         "answer it, and texts to it reach whoever gets it next.",
     "settings.offRampPlaceholder" to
-        "We've moved to (416) 555-0123 — call or text us there and we'll pick right up.",
+        "We've moved to (416) 555-0123. Call or text us there and we'll pick right up.",
     "settings.offRampEmpty" to "Nothing is sent until you write something here.",
     "settings.offRampCount" to
         "{count} of {max} characters. Your words, sent as they are.",
@@ -1097,11 +1002,11 @@ private val BILLING_EN = mapOf(
     "settings.winbackDismissFailed" to "Couldn't save that. Try again.",
     "settings.holdEndedOn" to
         "The {days}-day hold on your number ended on {date}. We are not keeping it for you " +
-        "any more, so plan on a new number if you resubscribe — your message history is " +
+        "any more, so plan on a new number if you resubscribe. Your message history is " +
         "still here either way.",
     "settings.holdEnded" to
         "The {days}-day hold on your number has ended. Resubscribing now sets you up " +
-        "with a new number — your message history is still here.",
+        "with a new number. Your message history is still here.",
     "settings.holdUntil" to
         "We hold your number until {date}. Resubscribe before then and everything picks up " +
         "where it left off.",
@@ -1154,8 +1059,8 @@ private val BILLING_EN = mapOf(
         "We're still setting up your number. This is taking a little " +
         "longer than usual.",
     "settings.numberSetupStalled" to
-        "Setup is taking longer than expected. Choose a number to finish — " +
-        "you won't be charged again.",
+        "Setup is taking longer than expected. Choose a number to finish. " +
+        "You won't be charged again.",
     "settings.numberAreaCodeEmpty" to
         "Area code {code} is out of new numbers right now. Choose another " +
         "number to finish setup.",
@@ -1182,10 +1087,10 @@ private val BILLING_EN = mapOf(
     "settings.offerGetHelp" to "Get help",
     "settings.offerMissingBody" to "If the thing you needed is not here, the fastest way to change that is to tell us what it was. {promise}",
     "settings.offerMissingHeading" to "Tell us what was missing",
-    "settings.offerPausedSeasonalBody" to "Your number and your whole message history are held for as long as you stay paused — nothing expires while your plan is paused, and there is no date you have to be back by. Cancelling instead ends the pause and starts a clock: {days} days after the plan ends, and at the end of it the number goes back to the phone company.",
+    "settings.offerPausedSeasonalBody" to "Your number and your whole message history are held for as long as you stay paused. Nothing expires while your plan is paused, and there is no date you have to be back by. Cancelling instead ends the pause and starts a clock: {days} days after the plan ends, and at the end of it the number goes back to the phone company.",
     "settings.offerPausedSeasonalHeading" to "Your plan is already paused, and that hold has no deadline",
-    "settings.offerRegistrationFeePaid" to " You have already paid the one-time registration fee, and it is charged at most once per workspace, ever — coming back does not charge it again.",
-    "settings.offerSeasonalBody" to "It keeps receiving texts the whole time, so nothing a customer sends is lost — you cannot reply until you are back, and your message history stays put. The {days} days run after the plan ends, so a quiet season longer than that outruns the hold and the number goes back to the phone company.",
+    "settings.offerRegistrationFeePaid" to " You have already paid the one-time registration fee, and it is charged at most once per workspace, ever. Coming back does not charge it again.",
+    "settings.offerSeasonalBody" to "It keeps receiving texts the whole time, so nothing a customer sends is lost. You cannot reply until you are back, and your message history stays put. The {days} days run after the plan ends, so a quiet season longer than that outruns the hold and the number goes back to the phone company.",
     "settings.offerSeasonalGraceBody" to "It is still receiving texts, so nothing a customer sends is lost, though you cannot reply until you are back. That date is {days} days after the plan ended. Resubscribe before then and the number and your whole message history come back with you.",
     "settings.offerSeasonalGraceHeading" to "Your number is still yours until the date below",
     "settings.offerSeasonalHeading" to "Your number is held for {days} days after the plan ends",
@@ -1194,14 +1099,14 @@ private val BILLING_EN = mapOf(
     "settings.offerStarterHeading" to "Starter is the same product, priced for a smaller crew",
     "settings.offerStarterHeadingGrace" to "There is a smaller plan to come back on",
     "settings.offerStarterPrice" to "Starter is {starter} a month instead of {pro}, with smaller texting and calling allowances under the same fair-use policy.",
-    "settings.offerStarterTail" to "The switch takes effect at the end of your current billing period. Your message history comes with you, and so does the number you text from — a second number does not: the downgrade is refused until you release it, and until the crew is back inside {seats} seats.",
+    "settings.offerStarterTail" to "The switch takes effect at the end of your current billing period. Your message history comes with you, and so does the number you text from. A second number does not: the downgrade is refused until you release it, and until the crew is back inside {seats} seats.",
     "settings.offerStarterTailGrace" to "Come back on Starter and your number and your whole message history come with you.",
-    "settings.offerStarterTailPaused" to "Your plan is paused, so this takes two steps in this order: resume first, then switch plans. The switch takes effect at the end of your current billing period. Your message history comes with you, and so does the number you text from — a second number does not: the downgrade is refused until you release it, and until the crew is back inside {seats} seats.",
+    "settings.offerStarterTailPaused" to "Your plan is paused, so this takes two steps in this order: resume first, then switch plans. The switch takes effect at the end of your current billing period. Your message history comes with you, and so does the number you text from. A second number does not: the downgrade is refused until you release it, and until the crew is back inside {seats} seats.",
 
     "settings.planStateUnknownNote" to
         "We couldn't check your plan just now. Nothing about it has changed.",
     "settings.pausedCancelNote" to
-        "Your plan is paused, so texting is already off — what cancelling ends is the plan itself. It also starts the clock on your number: {days} days after the plan ends. That is the clock a pause keeps off it.",
+        "Your plan is paused, so texting is already off. What cancelling ends is the plan itself. It also starts the clock on your number: {days} days after the plan ends. That is the clock a pause keeps off it.",
 
     "settings.planSwitchToStarter" to "Switch to Starter",
     "settings.planUpgradeToPro" to "Upgrade to Pro",
@@ -1293,7 +1198,7 @@ private val BILLING_FR = mapOf(
 
     "settings.pausedHeading" to "En pause",
     "settings.pausedHeadingPrice" to
-        "En pause — {price} par mois au lieu du prix du forfait",
+        "En pause, {price} par mois au lieu du prix du forfait",
     "settings.pauseResumeBodyNamed" to
         "Reprendre vous ramène directement au forfait {plan}, et le reste de cette " +
         "période de facturation est facturé au prix {plan}.",
@@ -1309,12 +1214,12 @@ private val BILLING_FR = mapOf(
         "était retenu part.",
     "settings.pauseResumeNow" to "Reprendre maintenant",
 
-    "settings.pauseOfferHeading" to "Faites plutôt une pause — gardez le numéro pour {amount} par mois",
+    "settings.pauseOfferHeading" to "Faites plutôt une pause. Gardez le numéro pour {amount} par mois",
     "settings.pauseOfferBody" to
         "{price} par mois au lieu de votre forfait, aussi longtemps que dure la " +
         "saison tranquille.",
     "settings.pauseOfferNoClock" to
-        "Annuler déclenche un compte à rebours de {days} jours sur votre numéro après la fin du forfait ; la pause ne déclenche aucun compte à rebours — revenez au printemps et reprenez où vous en étiez.",
+        "Annuler déclenche un compte à rebours de {days} jours sur votre numéro après la fin du forfait ; la pause ne déclenche aucun compte à rebours. Revenez au printemps et reprenez où vous en étiez.",
     "settings.pauseOfferAction" to "Mettre en pause pour {amount} par mois",
     "settings.pauseOfferConfirmTitle" to "Mettre votre forfait en pause ?",
     "settings.pauseOfferConfirmBody" to
@@ -1340,7 +1245,7 @@ private val BILLING_FR = mapOf(
     "settings.cancelReasonOther" to "Autre chose",
     "settings.cancelOwnerOnly" to
         "Seul le propriétaire peut annuler ce forfait. " +
-        "Lorsqu'il le fait, le forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas — les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. " +
+        "Lorsqu'il le fait, le forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas. Les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. " +
         "Nous conservons le numéro pendant {days} jours après la fin du forfait. " +
         "Ensuite, le numéro est libéré définitivement.",
     "settings.cancelNotInPortal" to
@@ -1348,11 +1253,11 @@ private val BILLING_FR = mapOf(
         "contient aucune annulation : ce n'est donc pas là qu'il faut la chercher.",
     "settings.keywordEmpty" to "Tapez d'abord un mot.",
     "settings.keywordOneWord" to
-        "Un seul mot — les clients envoient un mot unique, alors une expression ne correspondrait jamais.",
+        "Un seul mot. Les clients envoient un mot unique, alors une expression ne correspondrait jamais.",
     "settings.keywordAlphanumeric" to
         "Lettres et chiffres seulement. La ponctuation est retirée de ce que les clients envoient.",
-    "settings.keywordTooShort" to "Trop court — utilisez au moins 2 caractères.",
-    "settings.keywordTooLong" to "Trop long — 15 caractères au maximum.",
+    "settings.keywordTooShort" to "Trop court. Utilisez au moins 2 caractères.",
+    "settings.keywordTooLong" to "Trop long. 15 caractères au maximum.",
     "settings.keywordCarrierOwned" to
         "{word} reçoit une réponse du fournisseur avant de nous parvenir : ce mot ne peut donc pas servir d'urgence.",
     "settings.awayEmergencyOff" to
@@ -1370,12 +1275,12 @@ private val BILLING_FR = mapOf(
     "settings.handoverWithdraw" to "Retirer ma demande",
     "settingsMore.ownershipDecline" to "Refuser",
     "misc.ownershipDetailAcceptOffer" to "En acceptant, vous devenez responsable de la facturation, du plafond de dépenses et de vos numéros ; le propriétaire actuel reste dans l'équipe comme administrateur. Tout le monde est informé dans les deux cas. L'offre expire {when}.",
-    "misc.ownershipDetailCompleteClaim" to "Le délai d'attente est écoulé et personne ne l'a arrêté. Terminer cette reprise fait de vous le propriétaire — la facturation, le plafond de dépenses et vos numéros — et place l'ancien propriétaire dans l'équipe comme administrateur.",
+    "misc.ownershipDetailCompleteClaim" to "Le délai d'attente est écoulé et personne ne l'a arrêté. Terminer cette reprise fait de vous le propriétaire, avec la facturation, le plafond de dépenses et vos numéros, et place l'ancien propriétaire dans l'équipe comme administrateur.",
     "misc.ownershipDetailClaimWaiting" to "Le propriétaire a reçu un courriel et peut arrêter cette demande jusqu'au {when}. Si personne ne l'arrête, vous pourrez terminer la reprise après ce moment.",
-    "misc.ownershipDetailBackupStanding" to "Si le propriétaire ne peut plus accéder au compte un jour — il quitte, il perd l'accès à son courriel, ou pire — vous êtes la seule personne qui peut demander à reprendre. Il a une semaine pour refuser, et toute l'équipe en est informée. Rien ne change tant que vous ne demandez pas.",
+    "misc.ownershipDetailBackupStanding" to "Si le propriétaire ne peut plus accéder au compte un jour (il quitte, il perd l'accès à son courriel, ou pire), vous êtes la seule personne qui peut demander à reprendre. Il a une semaine pour refuser, et toute l'équipe en est informée. Rien ne change tant que vous ne demandez pas.",
     "settings.cancelConsequence" to
         "Annulez à tout moment. " +
-        "Votre forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas — les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. " +
+        "Votre forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas. Les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. " +
         "Nous conservons votre numéro pendant {days} jours après la fin du forfait. " +
         "Ensuite, le numéro est libéré définitivement.",
     "settings.cancelWhyAsk" to "Dites-nous pourquoi (facultatif)",
@@ -1411,7 +1316,7 @@ private val BILLING_FR = mapOf(
         "téléphone. Après quoi nous ne pouvons plus y répondre, et les textos qui y " +
         "sont envoyés aboutissent chez la personne qui l'obtiendra ensuite.",
     "settings.offRampPlaceholder" to
-        "Nous avons déménagé au (416) 555-0123 — appelez-nous ou écrivez-nous là et " +
+        "Nous avons déménagé au (416) 555-0123. Appelez-nous ou écrivez-nous là et " +
         "nous répondrons tout de suite.",
     "settings.offRampEmpty" to "Rien n'est envoyé tant que vous n'écrivez rien ici.",
     "settings.offRampCount" to
@@ -1455,11 +1360,11 @@ private val BILLING_FR = mapOf(
     "settings.winbackDismissFailed" to "Impossible d'enregistrer. Réessayez.",
     "settings.holdEndedOn" to
         "La conservation de votre numéro pendant {days} jours a pris fin le {date}. Nous ne " +
-        "le gardons plus pour vous : prévoyez un nouveau numéro si vous vous réabonnez — " +
-        "votre historique de messages reste ici dans tous les cas.",
+        "le gardons plus pour vous : prévoyez un nouveau numéro si vous vous réabonnez. " +
+        "Votre historique de messages reste ici dans tous les cas.",
     "settings.holdEnded" to
         "La conservation de {days} jours de votre numéro a pris fin. Vous réabonner " +
-        "maintenant vous donne un nouveau numéro — votre historique de textos est " +
+        "maintenant vous donne un nouveau numéro. Votre historique de textos est " +
         "toujours là.",
     "settings.holdUntil" to
         "Nous conservons votre numéro jusqu'au {date}. Réabonnez-vous avant cette date et " +
@@ -1497,7 +1402,7 @@ private val BILLING_FR = mapOf(
         "temps que d'habitude.",
     "settings.numberSetupStalled" to
         "La configuration prend plus de temps que prévu. Choisissez un " +
-        "numéro pour terminer — vous ne serez pas facturé de nouveau.",
+        "numéro pour terminer. Vous ne serez pas facturé de nouveau.",
     "settings.numberAreaCodeEmpty" to
         "L'indicatif régional {code} n'a plus de nouveaux numéros pour " +
         "l'instant. Choisissez un autre numéro pour terminer la " +
@@ -1521,10 +1426,10 @@ private val BILLING_FR = mapOf(
     "settings.offerGetHelp" to "Obtenir de l'aide",
     "settings.offerMissingBody" to "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour que cela change est de nous dire ce que c'était. {promise}",
     "settings.offerMissingHeading" to "Dites-nous ce qui manquait",
-    "settings.offerPausedSeasonalBody" to "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause — rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
+    "settings.offerPausedSeasonalBody" to "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause. Rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
     "settings.offerPausedSeasonalHeading" to "Votre forfait est déjà en pause, et cette conservation n'a aucune échéance",
-    "settings.offerRegistrationFeePaid" to " Vous avez déjà payé les frais d'inscription uniques, et ils sont facturés au plus une fois par espace de travail, à jamais — revenir ne les facture pas de nouveau.",
-    "settings.offerSeasonalBody" to "Il continue de recevoir les textos tout du long, alors rien de ce qu'un client envoie n'est perdu — vous ne pouvez pas répondre avant votre retour, et votre historique de messages reste en place. Les {days} jours courent après la fin du forfait : une saison tranquille plus longue dépasse donc la conservation, et le numéro retourne à la compagnie de téléphone.",
+    "settings.offerRegistrationFeePaid" to " Vous avez déjà payé les frais d'inscription uniques, et ils sont facturés au plus une fois par espace de travail, à jamais. Revenir ne les facture pas de nouveau.",
+    "settings.offerSeasonalBody" to "Il continue de recevoir les textos tout du long, alors rien de ce qu'un client envoie n'est perdu. Vous ne pouvez pas répondre avant votre retour, et votre historique de messages reste en place. Les {days} jours courent après la fin du forfait : une saison tranquille plus longue dépasse donc la conservation, et le numéro retourne à la compagnie de téléphone.",
     "settings.offerSeasonalGraceBody" to "Il reçoit encore les textos, alors rien de ce qu'un client envoie n'est perdu, même si vous ne pouvez pas répondre avant votre retour. Cette date tombe {days} jours après la fin du forfait. Réabonnez-vous avant, et le numéro ainsi que tout votre historique de messages reviennent avec vous.",
     "settings.offerSeasonalGraceHeading" to "Votre numéro vous appartient encore jusqu'à la date ci-dessous",
     "settings.offerSeasonalHeading" to "Votre numéro est conservé {days} jours après la fin du forfait",
@@ -1533,14 +1438,14 @@ private val BILLING_FR = mapOf(
     "settings.offerStarterHeading" to "Starter est le même produit, au prix d'une plus petite équipe",
     "settings.offerStarterHeadingGrace" to "Il existe un forfait plus petit pour revenir",
     "settings.offerStarterPrice" to "Starter coûte {starter} par mois au lieu de {pro}, avec des quantités de textos et d'appels plus petites, sous la même politique d'usage raisonnable.",
-    "settings.offerStarterTail" to "Le changement prend effet à la fin de votre période de facturation en cours. Votre historique de messages vous suit, et le numéro d'où vous textez aussi — un deuxième numéro, non : le passage au forfait inférieur est refusé tant que vous ne l'avez pas libéré, et tant que l'équipe n'est pas revenue sous les {seats} places.",
+    "settings.offerStarterTail" to "Le changement prend effet à la fin de votre période de facturation en cours. Votre historique de messages vous suit, et le numéro d'où vous textez aussi. Un deuxième numéro, non : le passage au forfait inférieur est refusé tant que vous ne l'avez pas libéré, et tant que l'équipe n'est pas revenue sous les {seats} places.",
     "settings.offerStarterTailGrace" to "Revenez sur Starter et votre numéro ainsi que tout votre historique de messages vous suivent.",
-    "settings.offerStarterTailPaused" to "Votre forfait est en pause : cela se fait donc en deux étapes, dans cet ordre — reprenez d'abord, puis changez de forfait. Le changement prend effet à la fin de votre période de facturation en cours. Votre historique de messages vous suit, et le numéro d'où vous textez aussi — un deuxième numéro, non : le passage au forfait inférieur est refusé tant que vous ne l'avez pas libéré, et tant que l'équipe n'est pas revenue sous les {seats} places.",
+    "settings.offerStarterTailPaused" to "Votre forfait est en pause : cela se fait donc en deux étapes, dans cet ordre. Reprenez d'abord, puis changez de forfait. Le changement prend effet à la fin de votre période de facturation en cours. Votre historique de messages vous suit, et le numéro d'où vous textez aussi. Un deuxième numéro, non : le passage au forfait inférieur est refusé tant que vous ne l'avez pas libéré, et tant que l'équipe n'est pas revenue sous les {seats} places.",
 
     "settings.planStateUnknownNote" to
         "Nous n'avons pas pu vérifier votre forfait pour l'instant. Rien n'a changé.",
     "settings.pausedCancelNote" to
-        "Votre forfait est en pause, donc les textos sont déjà désactivés — l'annulation met fin au forfait lui-même. Elle démarre aussi le compte à rebours pour votre numéro : {days} jours après la fin du forfait. C'est le compte à rebours qu'une pause empêche de démarrer.",
+        "Votre forfait est en pause, donc les textos sont déjà désactivés. L'annulation met fin au forfait lui-même. Elle démarre aussi le compte à rebours pour votre numéro : {days} jours après la fin du forfait. C'est le compte à rebours qu'une pause empêche de démarrer.",
 
     "settings.planSwitchToStarter" to "Passer à Starter",
     "settings.planUpgradeToPro" to "Passer à Pro",
@@ -1757,19 +1662,19 @@ private val HOLD_COPY_EN = mapOf(
     "settings.heldYourHeldNumber" to "your held number",
 
     "settings.heldPlanNoteOne" to
-        "{subject} is on hold — your plan covers fewer numbers than you're " +
+        "{subject} is on hold. Your plan covers fewer numbers than you're " +
         "holding. {kept} The ways to bring it back are on the Numbers screen, on " +
         "the number's own card.",
     "settings.heldPlanNoteMany" to
-        "{subject} are on hold — your plan covers fewer numbers than you're " +
+        "{subject} are on hold. Your plan covers fewer numbers than you're " +
         "holding. {kept} The ways to bring them back are on the Numbers screen, on " +
         "each number's own card.",
 
     "settings.heldNoteAllowance" to
-        "This number is on hold — your plan covers fewer numbers than you're " +
+        "This number is on hold. Your plan covers fewer numbers than you're " +
         "holding. {kept}",
     "settings.heldAskOwnerAllowance" to
-        "Ask an owner or admin — the ways to bring it back are under Billing.",
+        "Ask an owner or admin. The ways to bring it back are under Billing.",
     "settings.heldNotePastDue" to
         "This number is on hold because the last payment didn't go through. {kept} " +
         "It comes back as soon as the payment method is updated.",
@@ -1786,12 +1691,12 @@ private val HOLD_COPY_EN = mapOf(
 
     "settings.heldRoutePaidOrPro" to
         "Bring it back as a paid extra number for {price}, or move to Pro under " +
-        "Settings › Billing — either brings it straight back.",
+        "Settings › Billing. Either brings it straight back.",
     "settings.heldRoutePaid" to
         "Bring it back as a paid extra number for {price} and it works again " +
         "straight away.",
     "settings.heldRouteHardCap" to
-        "Starter tops out at {cap} numbers, so this one needs Pro — the plan " +
+        "Starter tops out at {cap} numbers, so this one needs Pro. The plan " +
         "switch is under Settings › Billing.",
     "settings.heldRouteHelpOne" to "Get in touch and we'll bring it back.",
     "settings.heldRouteBilling" to
@@ -1819,19 +1724,19 @@ private val HOLD_COPY_FR = mapOf(
     "settings.heldYourHeldNumber" to "votre numéro en attente",
 
     "settings.heldPlanNoteOne" to
-        "{subject} est en attente — votre forfait couvre moins de numéros que " +
+        "{subject} est en attente. Votre forfait couvre moins de numéros que " +
         "vous en avez. {kept} Les façons de le récupérer se trouvent à " +
         "l'écran Numéros, sur la fiche du numéro.",
     "settings.heldPlanNoteMany" to
-        "{subject} sont en attente — votre forfait couvre moins de numéros que " +
+        "{subject} sont en attente. Votre forfait couvre moins de numéros que " +
         "vous en avez. {kept} Les façons de les récupérer se trouvent à " +
         "l'écran Numéros, sur la fiche de chaque numéro.",
 
     "settings.heldNoteAllowance" to
-        "Ce numéro est en attente — votre forfait couvre moins de numéros que " +
+        "Ce numéro est en attente. Votre forfait couvre moins de numéros que " +
         "vous en avez. {kept}",
     "settings.heldAskOwnerAllowance" to
-        "Demandez à un propriétaire ou à un administrateur — les " +
+        "Demandez à un propriétaire ou à un administrateur. Les " +
         "façons de le récupérer sont sous Facturation.",
     "settings.heldNotePastDue" to
         "Ce numéro est en attente parce que le dernier paiement n'a pas été " +
@@ -1856,13 +1761,13 @@ private val HOLD_COPY_FR = mapOf(
 
     "settings.heldRoutePaidOrPro" to
         "Récupérez-le comme numéro supplémentaire payant à {price}, " +
-        "ou passez à Pro sous Paramètres › Facturation — les deux le " +
+        "ou passez à Pro sous Paramètres › Facturation. Les deux le " +
         "ramènent immédiatement.",
     "settings.heldRoutePaid" to
         "Récupérez-le comme numéro supplémentaire payant à {price} " +
         "et il refonctionne immédiatement.",
     "settings.heldRouteHardCap" to
-        "Starter plafonne à {cap} numéros : celui-ci exige donc Pro — le " +
+        "Starter plafonne à {cap} numéros : celui-ci exige donc Pro. Le " +
         "changement de forfait est sous Paramètres › Facturation.",
     "settings.heldRouteHelpOne" to "Écrivez-nous et nous le ramènerons.",
     "settings.heldRouteBilling" to
@@ -1914,7 +1819,7 @@ private val REGISTRATION_EN = mapOf(
         "Ask your account owner to enable US texting; it's a one-time " +
         "{fee} carrier registration.",
     "settings.enableUsPausedNote" to
-        "Your plan is paused, and the carriers review this either way — the " +
+        "Your plan is paused, and the carriers review this either way. The " +
         "{window} pass while you're quiet instead of costing you a " +
         "week in the spring. Texting US numbers starts the day you resume.",
     "settings.enableUsConfirmTitle" to "Enable US texting?",
@@ -1924,7 +1829,7 @@ private val REGISTRATION_EN = mapOf(
     "settings.enableUsConfirmBodyPaused" to
         "{charge} Approval usually takes {window}, and that review runs " +
         "while your plan is paused. You still can't text anyone until you " +
-        "resume — US numbers work from the day you do, with no waiting left. " +
+        "resume. US numbers work from the day you do, with no waiting left. " +
         "The fee is charged once per workspace, ever, so waiting until spring " +
         "wouldn't save it.",
     "settings.enableUsConfirmLabel" to "Enable US texting",
@@ -1956,7 +1861,7 @@ private val REGISTRATION_FR = mapOf(
         "c'est une inscription unique de {fee} auprès des fournisseurs.",
     "settings.enableUsPausedNote" to
         "Votre forfait est en pause, et les fournisseurs examinent votre demande de toute " +
-        "façon — les {window} passent pendant votre saison tranquille au lieu de " +
+        "façon. Les {window} passent pendant votre saison tranquille au lieu de " +
         "vous coûter une semaine au printemps. Les textos vers les numéros " +
         "américains commencent le jour de votre reprise.",
     "settings.enableUsConfirmTitle" to "Activer les textos vers les États-Unis ?",
@@ -1966,7 +1871,7 @@ private val REGISTRATION_FR = mapOf(
     "settings.enableUsConfirmBodyPaused" to
         "{charge} L'approbation prend habituellement de {window}, et cet examen se " +
         "déroule pendant que votre forfait est en pause. Vous ne pouvez toujours " +
-        "écrire à personne avant votre reprise — les numéros " +
+        "écrire à personne avant votre reprise. Les numéros " +
         "américains fonctionnent dès ce jour-là, sans attente restante. Les " +
         "frais sont facturés une seule fois par espace de travail, à jamais : " +
         "attendre au printemps ne les éviterait pas.",
@@ -2024,23 +1929,13 @@ private val LEAD_SOURCES_FR = mapOf(
 
 private val SIGN_IN_EN = mapOf(
     "settings.emailRelayNote" to "Apple made this address and forwards it to your own email.",
-    "settings.passwordSetAction" to "Set a password",
-    "settings.passwordChangeAction" to "Change password",
     "settings.passwordSet" to "Password set.",
-    "settings.passwordOnlyAccounts" to
-        "You sign in with {accounts}. A password gives you another way in.",
-    "settings.passwordAlsoAccounts" to "You can also sign in with {accounts}.",
     "settings.signInGoogleOrApple" to "Google or Apple",
 )
 
 private val SIGN_IN_FR = mapOf(
     "settings.emailRelayNote" to
         "Apple a créé cette adresse et la transfère à votre propre courriel.",
-    "settings.passwordSetAction" to "Définir un mot de passe",
-    "settings.passwordChangeAction" to "Changer le mot de passe",
     "settings.passwordSet" to "Mot de passe défini.",
-    "settings.passwordOnlyAccounts" to
-        "Vous vous connectez avec {accounts}. Un mot de passe vous donne une autre façon d'entrer.",
-    "settings.passwordAlsoAccounts" to "Vous pouvez aussi vous connecter avec {accounts}.",
     "settings.signInGoogleOrApple" to "Google ou Apple",
 )

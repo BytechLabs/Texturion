@@ -34,6 +34,7 @@ import { z } from "zod";
 
 import { recordAuditFromRequest } from "../audit/log";
 import { requireCapability } from "../auth/company";
+import { resolveNumberAccess } from "../auth/number-access";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -61,7 +62,8 @@ interface LeadSourceRow {
  * quarter has to be able to name a source that has since been retired.
  *
  * `number_ids` are the phone numbers each source is on, so the settings card can show and
- * change them without asking for every number's own settings.
+ * change them without asking for every number's own settings. A line the caller cannot
+ * see is left out.
  */
 leadSourcesRoutes.get(
   "/lead-sources",
@@ -69,7 +71,7 @@ leadSourcesRoutes.get(
   async (c) => {
     const db = getDb(getEnv(c.env));
     const companyId = c.get("companyId");
-    const [sources, numbers] = await Promise.all([
+    const [sources, numbers, { hiddenNumberIds }] = await Promise.all([
       db
         .from("lead_sources")
         .select("id,name,archived_at,created_at")
@@ -80,11 +82,13 @@ leadSourcesRoutes.get(
         .select("id,lead_source_id")
         .eq("company_id", companyId)
         .not("lead_source_id", "is", null),
+      resolveNumberAccess(db, { companyId, userId: c.get("userId"), role: c.get("role") }),
     ]);
     if (sources.error) throw new Error(`lead_sources lookup failed: ${sources.error.message}`);
     if (numbers.error) throw new Error(`phone_numbers lookup failed: ${numbers.error.message}`);
     const rows: LeadSourceRow[] = sources.data ?? [];
-    const lines: { id: string; lead_source_id: string | null }[] = numbers.data ?? [];
+    const lines = ((numbers.data ?? []) as { id: string; lead_source_id: string | null }[])
+      .filter((line) => !hiddenNumberIds?.includes(line.id));
     return c.json({
       data: rows.map((row) => ({
         ...row,

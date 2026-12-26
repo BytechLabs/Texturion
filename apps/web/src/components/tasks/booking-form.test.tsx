@@ -1,7 +1,8 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Dialog } from "@/components/ui/dialog";
@@ -9,6 +10,10 @@ import { Dialog } from "@/components/ui/dialog";
 import { BookingForm } from "./booking-form";
 import type { BookingStart } from "./booking-form";
 import type { PlannerBooking, PlannerTask, PlannerWeek } from "./planner-data";
+
+const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));
+vi.mock("@/lib/api/client", () => ({ apiFetch }));
+vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ companyId: "co_1" }) }));
 
 const DAYS = Array.from({ length: 14 }, (_, index) => `2026-12-${21 + index}`).map((date) =>
   date > "2026-12-31" ? `2027-01-0${Number(date.slice(-2)) - 31}` : date);
@@ -28,7 +33,7 @@ const week: PlannerWeek = {
 function open(start: BookingStart, customer_text: PlannerTask["customer_text"] = null) {
   const onBook = vi.fn();
   const onRemove = vi.fn();
-  render(<Dialog open><BookingForm week={{ ...week, tasks: [{ ...week.tasks[0], customer_text }] }} start={start} saving={false} onBook={onBook} onRemove={onRemove} onOpenTask={vi.fn()} /></Dialog>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Dialog open><BookingForm week={{ ...week, tasks: [{ ...week.tasks[0], customer_text }] }} start={start} saving={false} onBook={onBook} onRemove={onRemove} onOpenTask={vi.fn()} /></Dialog></QueryClientProvider>);
   return { onBook, onRemove };
 }
 
@@ -40,7 +45,7 @@ describe("booking a task", () => {
   it("is ready to book as soon as it opens", () => {
     const { onBook } = open({ taskId: "paint" });
     press("Book");
-    expect(onBook).toHaveBeenCalledWith({ taskId: "paint", assigneeIds: ["mia"], dates: ["2026-12-22"], start: "08:00", end: "10:00" });
+    expect(onBook).toHaveBeenCalledWith({ taskId: "paint", assigneeIds: ["mia"], dates: ["2026-12-22"], start: "08:00", end: "10:00" }, expect.anything());
   });
 
   it("offers what was typed when no task matches it", async () => {
@@ -48,7 +53,7 @@ describe("booking a task", () => {
     fireEvent.change(await screen.findByPlaceholderText("Search or type a new task"), { target: { value: "Hang the doors" } });
     fireEvent.click(screen.getByRole("option", { name: "Use “Hang the doors”" }));
     press("Book");
-    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ taskId: "Hang the doors", assigneeIds: ["sam"], dates: ["2026-12-23"] }));
+    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ taskId: "Hang the doors", assigneeIds: ["sam"], dates: ["2026-12-23"] }), expect.anything());
   });
 
   it("books a crew for several whole days", () => {
@@ -59,14 +64,53 @@ describe("booking a task", () => {
     press("Book");
     expect(onBook).toHaveBeenCalledWith({
       taskId: "paint", assigneeIds: ["mia", "sam"], dates: ["2026-12-22", "2026-12-23", "2026-12-24"], start: "08:00", end: "17:00",
-    });
+    }, expect.anything());
   });
 
   it("keeps the length when the start moves", () => {
     const { onBook } = open({ booking: week.bookings[0] });
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "13:30" } });
     press("Save");
-    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ start: "13:30", end: "15:30" }));
+    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ start: "13:30", end: "15:30" }), expect.anything());
+  });
+
+  it("moves a visit with one press on the new day or person", () => {
+    const { onBook } = open({ booking: week.bookings[0] });
+    press(/December 29/);
+    press("Mia");
+    press("Save");
+    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ assigneeIds: ["mia"], dates: ["2026-12-29"], start: "09:00", end: "11:00" }), expect.anything());
+  });
+
+  it("adds a day or person to a visit when asked to", () => {
+    const { onBook } = open({ booking: week.bookings[0] });
+    press("Add a day or person");
+    press(/December 29/);
+    press("Mia");
+    press("Save");
+    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ assigneeIds: ["sam", "mia"], dates: ["2026-12-23", "2026-12-29"] }), expect.anything());
+  });
+
+  it("books weeks ahead, once those days are known", async () => {
+    const later = Array.from({ length: 14 }, (_, index) => `2027-01-${String(4 + index).padStart(2, "0")}`);
+    apiFetch.mockResolvedValue({ ...week, days: later, bookings: [], people: week.people.map((person) => ({
+      ...person, days: Object.fromEntries(later.map((date) => [date, { off: false, start: "08:00", end: "17:00", free: "11:00" }])),
+    })) });
+    const { onBook } = open({ booking: week.bookings[0] });
+    press("Later days");
+    press(/January 14/);
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save.hasAttribute("disabled")).toBe(true);
+    await waitFor(() => expect(save.hasAttribute("disabled")).toBe(false));
+    press("Save");
+    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ dates: ["2027-01-14"] }), expect.objectContaining({ days: expect.arrayContaining(["2027-01-14"]) }));
+  });
+
+  it("says so when later days don't load, and tries again", async () => {
+    apiFetch.mockRejectedValue(new Error("offline"));
+    open({ taskId: "paint" });
+    press("Later days");
+    await expect(screen.findByRole("button", { name: "Try again" })).resolves.toBeDefined();
   });
 
   it("can't book a day that has passed", () => {
@@ -79,7 +123,7 @@ describe("booking a task", () => {
     press("Nobody yet");
     expect(screen.getByRole("button", { name: "Mia" }).getAttribute("aria-pressed")).toBe("false");
     press("Book");
-    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ assigneeIds: [], dates: ["2026-12-22"] }));
+    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ assigneeIds: [], dates: ["2026-12-22"] }), expect.anything());
   });
 
   it("starts with nobody when it was made in that row, whoever is on the task", async () => {
@@ -93,10 +137,10 @@ describe("booking a task", () => {
     const choice = screen.getByRole("checkbox", { name: "Text Ana about this visit" });
     expect(choice.getAttribute("aria-checked")).toBe("true");
     press("Book");
-    expect(onBook).toHaveBeenLastCalledWith(expect.objectContaining({ text: true }));
+    expect(onBook).toHaveBeenLastCalledWith(expect.objectContaining({ text: true }), expect.anything());
     fireEvent.click(choice);
     press("Book");
-    expect(onBook).toHaveBeenLastCalledWith(expect.objectContaining({ text: false }));
+    expect(onBook).toHaveBeenLastCalledWith(expect.objectContaining({ text: false }), expect.anything());
   });
 
   it("says nothing about texting when nobody can be texted", () => {

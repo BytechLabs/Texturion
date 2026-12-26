@@ -58,15 +58,10 @@ describe("email link confirmation", () => {
     });
   });
 
-  it("retains the acceptance destination after an expired invite", async () => {
+  it("opens the invitation itself after its link expired", async () => {
     verifyOtp.mockResolvedValue({ data: { session: null }, error: {} });
     const result = await confirm("invite", INVITE_PATH);
-    const redirect = new URL(result.headers.get("location")!);
-    expect(redirect.pathname).toBe("/login");
-    expect(Object.fromEntries(redirect.searchParams)).toEqual({
-      error: "verification",
-      next: INVITE_PATH,
-    });
+    expect(result.headers.get("location")).toBe(`${ORIGIN}${INVITE_PATH}?link=expired`);
   });
 
   it("ignores an external signup destination", async () => {

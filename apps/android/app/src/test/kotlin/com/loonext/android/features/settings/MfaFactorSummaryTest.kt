@@ -108,7 +108,6 @@ class MfaFactorSummaryTest {
             "settingsMore.tfaAddPasskey",
             "settingsMore.tfaAddAuthenticator",
             "settingsMore.tfaUsePasskey",
-            "settingsMore.tfaPasskeyPitch",
             "settingsMore.tfaPasskeyFactorName",
             "settingsMore.tfaPasskeyFailed",
         )

@@ -106,6 +106,7 @@ function publicTask(row: Record<string, unknown>): Record<string, unknown> {
   // #689 C: `assigned_user_id` is the FIRST assignee, kept for v1 callers, and
   // `assignee_ids` is everyone. The display names stay internal.
   delete rest.assignees;
+  delete rest.hidden_line;
   return { ...rest, source };
 }
 
@@ -497,28 +498,34 @@ publicApiRoutes.get(
     if (contactId !== undefined && !z.uuid().safeParse(contactId).success) {
       return errorResponse(c, "validation_failed", "contact_id: not a valid id.");
     }
+    const hiddenNumbers = (await resolveNumberAccess(db, {
+      companyId,
+      userId: c.get("userId"),
+      role: c.get("role"),
+    })).hiddenNumberIds ?? [];
+    // Matches only a conversation on a number the key's maker cannot see.
+    const lineAccess = hiddenNumbers.length > 0
+      ? ",hidden_line:conversations!conversation_id()" : "";
     const taskColumns = contactId === undefined
-      ? PUBLIC_TASK_COLUMNS
-      : `${PUBLIC_TASK_COLUMNS},conversations!conversation_id()`;
+      ? `${PUBLIC_TASK_COLUMNS}${lineAccess}`
+      : `${PUBLIC_TASK_COLUMNS},conversations!conversation_id()${lineAccess}`;
     let query = db
       .from("tasks")
       .select(taskColumns)
       .eq("company_id", companyId)
       .is("deleted_at", null);
+    if (lineAccess) {
+      query = query.in("hidden_line.phone_number_id", hiddenNumbers).is("hidden_line", null);
+    }
     if (contactId !== undefined) {
-      const access = await resolveNumberAccess(db, {
-        companyId,
-        userId: c.get("userId"),
-        role: c.get("role"),
-      });
       query = query
         .eq("conversations.company_id", companyId)
         .eq("conversations.contact_id", contactId)
         .is("conversations.deleted_at", null)
         .or(`contact_id.eq.${contactId},conversations.not.is.null`);
-      if (access.hiddenNumberIds?.length) {
+      if (hiddenNumbers.length > 0) {
         query = query.or(
-          `phone_number_id.is.null,phone_number_id.not.in.(${access.hiddenNumberIds.join(",")})`,
+          `phone_number_id.is.null,phone_number_id.not.in.(${hiddenNumbers.join(",")})`,
           { referencedTable: "conversations" },
         );
       }

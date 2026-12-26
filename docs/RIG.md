@@ -182,7 +182,7 @@ You keep using claude.ai/code or the Claude app as now. A scheduled task in the 
 
 They live in your password manager and in two GitHub environments:
 - **`production`** holds the deploy secrets;
-- **`production-ops`** holds the keys for `ops.yml`. That workflow runs one named `scripts/ops/*` command from `main`: `set-flag`, a global flag or kill switch, as a dry run unless `apply` is ticked. Under the amendment it needs no tap. The `agent_diag` password is not set there (FA13).
+- **`production-ops`** holds the keys for `ops.yml`. That workflow runs one named `scripts/ops/*` command from `main`: `set-flag`, a global flag or kill switch, as a dry run unless `apply` is ticked. It also checks production's newest backup every day. Under the amendment it needs no tap. The `agent_diag` password is not set there (FA13).
 
 **Read access stays prompt-free** for the agent user, because none of these can change anything:
 - the PostHog personal key that reads the `rig` exceptions;
@@ -551,7 +551,7 @@ Already shipped in release 0.18.0: `0fd3583c` (2026-10-30). It stops `scripts/de
    - the scenario registry and its per-run dial costs;
    - the test-id contract.
 8. **Workstation tools:** `check-local-secrets.mjs`, `audit-agent-reach.mjs` and `ops.yml`.
-9. **Deploy secrets.** `ship.yml` moves to the `production` environment, which uses the scoped `production-deploy` token. It reads repo-level secrets today.
+9. **Deploy secrets.** `ship.yml` runs in the `production` environment, whose secrets override the repository's of the same name. The scoped `production-deploy` token is still to be made (FA4).
 10. **Docs** (section 14).
 
 **Deliberately not changed: production's webhook handler.** A connection-id filter there would drop production's text, 10DLC and porting events, which carry a profile id or no id. Rig resources never point at production; the guard refuses at start-up if one does.
@@ -820,7 +820,7 @@ Run a scenario directly with `rig run <scenario>`. Add its variant number where 
 | Credential or device state | Lifetime | Automatic renewal or check |
 |---|---|---|
 | Telnyx key `nonprod-guard` | No expiry | Guard health in R00, when it is run; Telnyx's API key notifications, once enabled (section 3.5) |
-| The existing Cloudflare Workers token in `guard` and `rig-cloud` (FA4); `guard-attest-read`, and the optional scoped tokens, once made | No expiry | Deploy health; attestation (in R00, when it is run); the reach audit |
+| The existing Cloudflare Workers token in `guard` and `rig-cloud`, or each one's own (FA4); `guard-attest-read`, and the optional scoped tokens, once made | No expiry | Deploy health; attestation (in R00, when it is run); the reach audit |
 | GitHub App key | No expiry | Installation tokens last 1 hour and are minted per use |
 | Fine-grained token for the agent Windows user (FA2, optional) | No expiry, unless the org forces one | If forced, renewing it is a 5-minute act once a year; the reach audit warns 14 days ahead. This affects development, not rig operation. |
 | The Stripe test-mode key (FA5); the existing Resend send-only key (FA8); the PostHog keys (FA7); `agent_diag` password | No expiry | Used whenever the rig is; failures surface in R00 or the reach audit |
@@ -1165,13 +1165,13 @@ Agents can still merge as before, because merging is Contents and Pull requests.
 
 **FA3. Done.** The guard's Telnyx key, `nonprod-guard`, with no expiry, is the guard's secret `TELNYX_API_KEY`, and is pasted nowhere else.
 
-**FA4. Cloudflare (substituted; the scoped tokens are optional hardening).** The existing Workers token is `CF_API_TOKEN` in the `main`-only environments `guard` and `rig-cloud`, and deploys the guard and the edge. Still wanted from step 2, and open: `guard-attest-read`, for the attestation. The other four tokens in step 2 are optional hardening. Step 1 is unchanged; step 3, Email Routing, is open and agents cannot do it, having no access to the zone.
+**FA4. Cloudflare (substituted; the scoped tokens are optional hardening).** The existing Workers token is `CF_API_TOKEN` in the `main`-only environments `guard` and `rig-cloud`, and deploys the guard and the edge. It is not limited to those two Workers: it can deploy any Worker in the account. Each workflow reads its own token first and falls back to this one, so a scoped token takes over as soon as its secret exists: `CF_GUARD_DEPLOY_TOKEN` in `guard`, `CF_RIG_EDGE_DEPLOY_TOKEN` in `rig-cloud`. Delete `CF_API_TOKEN` from both environments once each has deployed with its own. Until then a run says it used the shared token. Still wanted from step 2, and open: `guard-attest-read`, for the attestation. The other four tokens in step 2 are optional hardening. Step 1 is unchanged; step 3, Email Routing, is open and agents cannot do it, having no access to the zone.
 1. Workers & Pages > Create > Start with Hello World, twice:
    - `loonext-rig-edge`: Settings > Domains & Routes > workers.dev > Enable.
    - `loonext-telnyx-guard`: Settings > Domains & Routes > workers.dev > Disable.
 2. Manage Account > Account API Tokens > Create Token > Custom token, five times:
-   - **`rig-deploy`:** Workers Scripts, Specified Workers `loonext-rig-edge`, role Editor. Paste into GitHub environment `rig-cloud` as `CF_API_TOKEN`.
-   - **`guard-deploy`:** the same for `loonext-telnyx-guard`. Paste into environment `guard` as `CF_API_TOKEN`.
+   - **`rig-deploy`:** Workers Scripts, Specified Workers `loonext-rig-edge`, role Editor. Paste into GitHub environment `rig-cloud` as `CF_RIG_EDGE_DEPLOY_TOKEN`.
+   - **`guard-deploy`:** the same for `loonext-telnyx-guard`. Paste into environment `guard` as `CF_GUARD_DEPLOY_TOKEN`.
    - **`guard-attest-read`:** `loonext-telnyx-guard`, role Metadata Read-only. Paste into environment `rig` as `CF_GUARD_ATTEST_TOKEN`.
    - **`production-deploy`:** Specified Workers `loonext-api` and `loonext-web`, role Editor. Plus, on zone loonext.com: Workers Routes Edit, DNS Edit, Cache Purge. Paste into environment `production` as `CLOUDFLARE_API_TOKEN`.
    - **`agent-logs-read`:** Workers Tail Read and the Workers logs or observability read permission, on `loonext-api` and `loonext-web` if the page lets you pick Workers. Paste it when the agent's setup prompts in the `loonext-agents` user.
@@ -1226,10 +1226,10 @@ Agents can still merge as before, because merging is Contents and Pull requests.
 
 | Environment | Secrets | Variables | Read by |
 |---|---|---|---|
-| `guard` | `CF_API_TOKEN` (the existing Workers token, FA4 substitution), `CLOUDFLARE_ACCOUNT_ID`, `EDGE_ORIGIN`, `NEXT_PUBLIC_POSTHOG_KEY` (FA7), `ROBOT_MAILBOX`, `NOTIFICATION_PATH_SECRET`, `GUARD_ADMIN_TOKEN`, and `AGENT_DIAG_DATABASE_URL` once FA13 has run | None. The account id and the edge's origin are secrets too, because Actions prints a step's environment in its public log and masks only secrets. | `guard.yml` |
-| `rig-cloud` | `CF_API_TOKEN` (the existing Workers token, FA4 substitution), `TOKEN_SHA256_RIG_API`, `TOKEN_SHA256_ROBOT`, `TOKEN_SHA256_DIAG`, `TOKEN_SHA256_ADMIN`, `TOKEN_SHA256_RIG`, `TOKEN_SHA256_TRIAGE`, `ROBOT_WEBHOOK_SECRET_SHA256`, `NOTIFICATIONS_SECRET_SHA256` and `NEXT_PUBLIC_POSTHOG_KEY` (FA7) | `CLOUDFLARE_ACCOUNT_ID`, `TELNYX_PUBLIC_KEY` (the account's webhook key), `ROBOT_MAIL_ADDRESS` | `rig-cloud.yml`, and the store job of `rig-secrets.yml` |
+| `guard` | `CF_GUARD_DEPLOY_TOKEN` (FA4), or `CF_API_TOKEN` (the existing Workers token) until it is made, `CLOUDFLARE_ACCOUNT_ID`, `EDGE_ORIGIN`, `NEXT_PUBLIC_POSTHOG_KEY` (FA7), `ROBOT_MAILBOX`, `NOTIFICATION_PATH_SECRET`, `GUARD_ADMIN_TOKEN`, and `AGENT_DIAG_DATABASE_URL` once FA13 has run | None. The account id and the edge's origin are secrets too, because Actions prints a step's environment in its public log and masks only secrets. | `guard.yml` |
+| `rig-cloud` | `CF_RIG_EDGE_DEPLOY_TOKEN` (FA4), or `CF_API_TOKEN` (the existing Workers token) until it is made, `TOKEN_SHA256_RIG_API`, `TOKEN_SHA256_ROBOT`, `TOKEN_SHA256_DIAG`, `TOKEN_SHA256_ADMIN`, `TOKEN_SHA256_RIG`, `TOKEN_SHA256_TRIAGE`, `ROBOT_WEBHOOK_SECRET_SHA256`, `NOTIFICATIONS_SECRET_SHA256` and `NEXT_PUBLIC_POSTHOG_KEY` (FA7) | `CLOUDFLARE_ACCOUNT_ID`, `TELNYX_PUBLIC_KEY` (the account's webhook key), `ROBOT_MAIL_ADDRESS` | `rig-cloud.yml`, and the store job of `rig-secrets.yml` |
 | `rig` | `STRIPE_SECRET_KEY` (FA5), `ANDROID_NONPROD_GOOGLE_SERVICES_JSON` (FA6), `NEXT_PUBLIC_POSTHOG_KEY`, `POSTHOG_RIG_READ_KEY` and `POSTHOG_PROJECT_ID` (FA7), `RIG_APP_KEY` (FA9), `CF_GUARD_ATTEST_TOKEN` (FA4), `CLOUDFLARE_ACCOUNT_ID` (the same value as in `guard`, for rigd's attestation), `RIG_TOKEN_UPLINK`, `RIG_TOKEN_RIG_API`, `RIG_TOKEN_ROBOT`, `ROBOT_WEBHOOK_SECRET` | `RIG_BUNDLE_PUBLIC_KEY`, `RIG_APP_ID` (FA9), `TELNYX_PUBLIC_KEY` (the same value as in `rig-cloud`), `RESEND_FROM` | The seal job of `rig-secrets.yml`, which delivers them to the rig's secret store |
-| `production-ops` | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | None | `ops.yml` |
+| `production-ops` | `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, and `SUPABASE_ACCESS_TOKEN` for the daily backup check | None | `ops.yml` |
 | `production` | What `ship.yml` reads as repository secrets today, once step 4 moves them | Likewise, once moved | `ship.yml` |
 
 Each `TOKEN_SHA256_*` and `*_SECRET_SHA256` is the lowercase hex SHA-256 of a value held somewhere else, so the edge never holds a usable token:

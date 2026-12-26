@@ -112,7 +112,10 @@ import androidx.compose.ui.semantics.liveRegion
 /** GoTrue refuses a second email to the same address sooner than this. */
 private const val RESEND_WAIT_MS = 60_000L
 
-private const val CODE_LENGTH = 6
+private const val EMAIL_CODE_LENGTH = 8
+
+/** Codes emailed before they had eight digits. */
+private const val MIN_EMAIL_CODE_LENGTH = 6
 
 internal const val MIN_PASSWORD_LENGTH = 8
 
@@ -986,7 +989,7 @@ private fun CodeForm(
     onBack: () -> Unit,
 ) {
     var code by rememberSaveable { mutableStateOf("") }
-    val canCheck = !busy && code.length == CODE_LENGTH
+    val canCheck = !busy && code.length >= MIN_EMAIL_CODE_LENGTH
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     // A refused code leaves an empty box for the next one.
@@ -1005,14 +1008,14 @@ private fun CodeForm(
     )
     Spacer(Modifier.height(24.dp))
     AuthField(
-        label = t("auth.mfaCodeLabel"),
+        label = t("auth.emailedCodeLabel"),
         modifier = Modifier.focusRequester(focus),
         value = code,
         onValueChange = { typed ->
-            val digits = typed.filter(Char::isDigit).take(CODE_LENGTH)
+            val digits = typed.filter(Char::isDigit).take(EMAIL_CODE_LENGTH)
             if (digits != code) {
                 code = digits
-                if (digits.length == CODE_LENGTH) onSubmit(digits)
+                if (digits.length == EMAIL_CODE_LENGTH) onSubmit(digits)
             }
         },
         autofill = ContentType.SmsOtpCode,

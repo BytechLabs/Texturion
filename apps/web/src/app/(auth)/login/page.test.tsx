@@ -83,7 +83,7 @@ it("asks somebody who never confirmed their email for a new code", async () => {
       emailRedirectTo: `${window.location.origin}/onboarding`,
     },
   });
-  expect(screen.getByLabelText("Six-digit code")).toBeInstanceOf(HTMLInputElement);
+  expect(screen.getByLabelText("Code from the email")).toBeInstanceOf(HTMLInputElement);
 });
 
 it("says why when this device was signed out elsewhere", async () => {

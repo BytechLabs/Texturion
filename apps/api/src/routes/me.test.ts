@@ -334,6 +334,25 @@ describe("GET /v1/me withholds the workspace at aal1 (#581)", () => {
     expect(body.user_id).toBe(auth.subject);
   });
 
+  it("omits `company` for a workspace an admin signed this member out of", async () => {
+    const sb = mfaStub({ enforcing: false, enrolled: false });
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", () => ({
+      session_revoked: false,
+      session_new: false,
+      member: null,
+      signed_out_of: [COMPANY_ID],
+    }));
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token({ aal: "aal2" }), "/v1/me", {
+      companyId: COMPANY_ID,
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json<Record<string, unknown>>();
+    expect(body.company).toBeUndefined();
+    expect(body.memberships).toHaveLength(1);
+  });
+
   it("omits `company` when the workspace enforces and the session is aal1", async () => {
     // #314's half of the same gate, for somebody with no factor of their own.
     const sb = mfaStub({ enforcing: true, enrolled: false });

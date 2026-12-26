@@ -28,7 +28,7 @@ final class QuickAddTests: XCTestCase {
         let members: [Member]
         let labels: [Label]
         let title: String
-        let assignee_user_id: String?
+        let assignee_user_ids: [String]
         let due_at: String?
         let due_has_time: Bool
         let priority: String?
@@ -74,7 +74,7 @@ final class QuickAddTests: XCTestCase {
             let result = parseQuickAdd(vector.line, ctx)
             let label = "line: \(vector.line)"
             XCTAssertEqual(result.title, vector.title, label)
-            XCTAssertEqual(result.assignee?.userId, vector.assignee_user_id, label)
+            XCTAssertEqual(result.assignees.map(\.userId), vector.assignee_user_ids, label)
             XCTAssertEqual(result.dueAt, vector.due_at, label)
             XCTAssertEqual(result.dueHasTime, vector.due_has_time, label)
             XCTAssertEqual(result.priority?.rawValue, vector.priority, label)
@@ -103,7 +103,7 @@ final class QuickAddTests: XCTestCase {
         )
         let result = parseQuickAdd("Fix furnace @rehman tomorrow 9am #urgent", context)
         XCTAssertEqual(result.title, "Fix furnace")
-        XCTAssertEqual(result.assignee?.userId, "u-me")
+        XCTAssertEqual(result.assignees.map(\.userId), ["u-me"])
         XCTAssertEqual(result.priority, .urgent)
         XCTAssertEqual(result.dueAt, "2026-11-12T14:00:00.000Z")
         XCTAssertTrue(result.dueHasTime)
@@ -123,7 +123,7 @@ final class QuickAddTests: XCTestCase {
         )
         let result = parseQuickAdd("Call @nobody about #mystery", context)
         XCTAssertEqual(result.title, "Call @nobody about #mystery")
-        XCTAssertNil(result.assignee)
+        XCTAssertTrue(result.assignees.isEmpty)
         XCTAssertNil(result.dueAt)
         XCTAssertEqual(result.ignored, ["@nobody", "#mystery"])
         XCTAssertTrue(result.understood.isEmpty)

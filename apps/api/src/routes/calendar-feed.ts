@@ -41,7 +41,7 @@ import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import { hashToken } from "../public-links/tokens";
-import { PUBLIC_PAGE_HEADERS } from "../public-links/guard";
+import { callerNetwork, PUBLIC_PAGE_HEADERS } from "../public-links/guard";
 import { addressLine } from "../tasks/address-line";
 import type { TaskAddress } from "../tasks/address-line";
 
@@ -103,7 +103,6 @@ calendarFeedRoutes.get("/calendar/:token/schedule.ics", async (c) => {
   }
 
   const env = getEnv(c.env);
-  const db = getDb(env);
   const token = c.req.param("token");
 
   /*
@@ -113,8 +112,18 @@ calendarFeedRoutes.get("/calendar/:token/schedule.ics", async (c) => {
    */
   const notFound = () => c.text("Not found", 404);
 
-  if (!/^[A-Za-z0-9_-]{20,}$/.test(token)) return notFound();
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return notFound();
 
+  // A 429 rather than the 404: a calendar service drops a feed that is gone
+  // and retries one that is busy.
+  const permit = await env.CALENDAR_FEED_RATE_LIMITER?.limit({
+    key: `calendar-feed:${callerNetwork(c)}`,
+  });
+  if (permit?.success === false) {
+    return c.text("Too many requests", 429, { "Retry-After": "60" });
+  }
+
+  const db = getDb(env);
   const { data: resolved, error: resolveError } = await db.rpc(
     "api_resolve_calendar_feed_token",
     { p_token_hash: await hashToken(token) },
@@ -168,7 +177,7 @@ calendarFeedRoutes.get("/calendar/:token/schedule.ics", async (c) => {
   );
 
   const body = buildIcs({
-    name: `${reader.company_name} — my schedule`,
+    name: `${reader.company_name}, my schedule`,
     events,
   });
 

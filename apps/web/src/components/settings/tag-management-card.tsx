@@ -155,7 +155,7 @@ function TagUsageRow({
         </span>
         {canManage && (
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
             className="h-7 shrink-0 px-2 text-xs"
             // A pencil is the same glyph either way, so the label carries the
@@ -176,7 +176,7 @@ function TagUsageRow({
         )}
         {canMerge && (
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
             className="h-7 shrink-0 px-2 text-xs"
             onClick={onMerge}
@@ -290,7 +290,7 @@ function MergeDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             {t("common.cancel")}
           </Button>
           <Button

@@ -46,7 +46,21 @@ enum ContactsTasksStrings {
             "contactsTasks.planBookOn": "Book {name} on {day}",
             "contactsTasks.planTaskSearch": "Search or type a new task",
             "contactsTasks.planWho": "Who",
-            "contactsTasks.planDays": "Days",
+            "contactsTasks.planEarlier": "Earlier days",
+            "contactsTasks.planLater": "Later days",
+            "contactsTasks.planAddDay": "Add a day",
+            "contactsTasks.planAddDayOrPerson": "Add a day or person",
+            "contactsTasks.planMove": "Move",
+            "contactsTasks.planMoveDay": "Move day",
+            "contactsTasks.planMoveDayTitle": "Move {day}",
+            "contactsTasks.planWhose": "Whose visits",
+            "contactsTasks.planEverybody": "Everybody",
+            "contactsTasks.planWhoGoes": "Who goes",
+            "contactsTasks.planGiveTo": "Give to {name}",
+            "contactsTasks.planMoveNone": "Nothing left to move on this day.",
+            "contactsTasks.planTextCustomers": "Text the customers about the change",
+            "contactsTasks.planMoved": "Moved to {when}.",
+            "contactsTasks.planGiven": "{name} has these visits now.",
             "contactsTasks.planFrom": "From",
             "contactsTasks.planTo": "To",
             "contactsTasks.planOpenTask": "Open task",
@@ -176,6 +190,7 @@ enum ContactsTasksStrings {
             "contactsTasks.alreadyATask": "This is already a task.",
             "contactsTasks.bookTime": "Book a time",
             "contactsTasks.bookedWhen": "Booked {when}",
+            "contactsTasks.bookAgain": "Book again",
             "contactsTasks.dueDate": "Due date",
             "contactsTasks.addDueDate": "Add a due date",
             "contactsTasks.dueTime": "Time",
@@ -454,7 +469,7 @@ enum ContactsTasksStrings {
             "contactsTasks.importActionCustomFields": "Custom fields",
             "contactsTasks.importActionOptedOut": "Do not text",
             "contactsTasks.importIgnore": "Ignore",
-            "contactsTasks.importColumnNoHeading": "Column {number} — no heading",
+            "contactsTasks.importColumnNoHeading": "Column {number}, no heading",
             "contactsTasks.importEmptyColumn": "every row leaves this blank",
             "contactsTasks.importFlagBlockRows": "{value} on the rows to block",
             "contactsTasks.importFlagOr": "or",
@@ -476,7 +491,7 @@ enum ContactsTasksStrings {
             "contactsTasks.importColumnsExplanation":
                 "Nothing here is dropped without somebody looking at it. A column read "
                 + "as nothing is how a \"Do Not Call\" list gets texted, so every "
-                + "column needs an answer — including the ones we guessed.",
+                + "column needs an answer, including the ones we guessed.",
             "contactsTasks.importIgnoreColumnOne": "Ignore the 1 column left",
             "contactsTasks.importIgnoreColumnsMany":
                 "Ignore the {count} columns left",
@@ -508,9 +523,9 @@ enum ContactsTasksStrings {
             "contactsTasks.importNotConfirmed": "Not confirmed",
             "contactsTasks.importChoose": "Choose",
             "contactsTasks.importColumnAccessibility":
-                "{title} — what this column holds",
+                "{title}: what this column holds",
             "contactsTasks.importPropertyAccessibility":
-                "{title} — what this property means",
+                "{title}: what this property means",
             "contactsTasks.contactsNeedSettings":
                 "Turn Contacts on for Loonext in Settings.",
             "contactsTasks.addToContacts": "Add {name} to contacts",
@@ -590,7 +605,7 @@ enum ContactsTasksStrings {
                 "{count} more were refused and this answer did not name them.",
             "contactsTasks.importConsentRefusedNote":
                 "Some of these customers have already asked this business to stop texting "
-                + "them. They were imported and their opt-out still stands — your consent "
+                + "them. They were imported and their opt-out still stands. Your consent "
                 + "statement was not recorded against them.",
 
             // Duplicates and merging (#246)
@@ -608,7 +623,7 @@ enum ContactsTasksStrings {
                 "Merged. This customer is opted out, so nothing sends to either number.",
             "contactsTasks.mergeDialogTitle": "Merge these two customers",
             "contactsTasks.mergeDialogBody":
-                "Everything from both — messages, tasks, photos, notes — ends up under "
+                "Everything from both (messages, tasks, photos, notes) ends up under "
                 + "the record you keep. Both phone numbers keep working.",
             "contactsTasks.mergeWhichToKeep": "Which one to keep",
             "contactsTasks.mergeDirection":
@@ -745,24 +760,24 @@ enum ContactsTasksStrings {
             "payments.opening": "Opening…",
             "payments.opensStripeInBrowser": "Opens Stripe in your browser.",
             "payments.onlyOwnerConnectsStripe":
-                "Only the account owner can connect Stripe — it needs their "
+                "Only the account owner can connect Stripe. It needs their "
                 + "business details and their bank account.",
             "payments.whereMoneyGoes": "Where the money goes",
             "payments.payouts": "Payouts",
-            "payments.payoutsOn": "On — money reaches your bank",
+            "payments.payoutsOn": "On. Money reaches your bank",
             "payments.payoutsOff": "Stripe has not switched payouts on yet",
             "payments.chargedIn": "Charged in",
             "payments.stripeDashboardNote":
                 "Refunds, receipts and payout history all live in your Stripe "
                 + "dashboard. We never hold your money and we take nothing on top "
-                + "of what you charge — Stripe's own card fee is the only deduction.",
+                + "of what you charge. Stripe's own card fee is the only deduction.",
             "payments.deposit": "Deposit",
             "payments.previewLabel": "What the customer receives",
             "payments.sending": "Sending…",
             "payments.yourBusiness": "Your business",
             "payments.goesOutAsText":
                 "Goes out as a text with a secure payment link. The money lands "
-                + "in your bank account — we take nothing on top.",
+                + "in your bank account. We take nothing on top.",
 
             // Priority and labels (#693)
             "contactsTasks.priority": "Priority",
@@ -864,7 +879,21 @@ enum ContactsTasksStrings {
             "contactsTasks.planBookOn": "Planifier {name} le {day}",
             "contactsTasks.planTaskSearch": "Rechercher ou saisir une nouvelle tâche",
             "contactsTasks.planWho": "Qui",
-            "contactsTasks.planDays": "Jours",
+            "contactsTasks.planEarlier": "Jours précédents",
+            "contactsTasks.planLater": "Jours suivants",
+            "contactsTasks.planAddDay": "Ajouter un jour",
+            "contactsTasks.planAddDayOrPerson": "Autre jour ou personne",
+            "contactsTasks.planMove": "Déplacer",
+            "contactsTasks.planMoveDay": "Déplacer",
+            "contactsTasks.planMoveDayTitle": "Déplacer le {day}",
+            "contactsTasks.planWhose": "Visites de qui",
+            "contactsTasks.planEverybody": "Tout le monde",
+            "contactsTasks.planWhoGoes": "Qui y va",
+            "contactsTasks.planGiveTo": "Donner à {name}",
+            "contactsTasks.planMoveNone": "Il ne reste rien à déplacer ce jour-là.",
+            "contactsTasks.planTextCustomers": "Aviser les clients du changement par texto",
+            "contactsTasks.planMoved": "Déplacé : {when}.",
+            "contactsTasks.planGiven": "{name} a maintenant ces visites.",
             "contactsTasks.planFrom": "De",
             "contactsTasks.planTo": "À",
             "contactsTasks.planOpenTask": "Ouvrir la tâche",
@@ -925,7 +954,7 @@ enum ContactsTasksStrings {
             "contactsTasks.clearSearch": "Effacer la recherche",
             "contactsTasks.tabOpen": "Ouvertes",
             "contactsTasks.tabDone": "Terminées",
-            "contactsTasks.assignee": "Assignée à",
+            "contactsTasks.assignee": "Responsable",
             "contactsTasks.unassigned": "Non assignée",
             "contactsTasks.unassign": "Désassigner",
             "contactsTasks.you": "Vous",
@@ -983,7 +1012,7 @@ enum ContactsTasksStrings {
 
             // Le formulaire de nouvelle tâche et les lignes d'une tâche
             "contactsTasks.newTaskTitleLabel": "Que faut-il faire ?",
-            "contactsTasks.newTaskTitlePlaceholder": "Réparer l'évier de Maria",
+            "contactsTasks.newTaskTitlePlaceholder": "Réparer l'évier de Maria demain à 9h",
             "contactsTasks.newTaskTitleRequired": "Donnez un titre à la tâche.",
             "contactsTasks.newTaskCreate": "Créer la tâche",
             "contactsTasks.newTaskCreating": "Création…",
@@ -994,6 +1023,7 @@ enum ContactsTasksStrings {
             "contactsTasks.alreadyATask": "C'est déjà une tâche.",
             "contactsTasks.bookTime": "Planifier une visite",
             "contactsTasks.bookedWhen": "Planifiée : {when}",
+            "contactsTasks.bookAgain": "Planifier de nouveau",
             "contactsTasks.dueDate": "Échéance",
             "contactsTasks.addDueDate": "Ajouter une échéance",
             "contactsTasks.dueTime": "Heure",
@@ -1056,7 +1086,7 @@ enum ContactsTasksStrings {
             "contactsTasks.histReassigned": "{by} a réassigné cette tâche",
             "contactsTasks.histAssigneeAdded": "{by} a ajouté {name} à cette tâche",
             "contactsTasks.histAssigneeRemoved": "{by} a retiré {name} de cette tâche",
-            "contactsTasks.assignees": "Assignée à",
+            "contactsTasks.assignees": "Responsables",
             "contactsTasks.assigneesTitle": "Qui est sur cette tâche",
             "contactsTasks.assigneesBulkTitle": "Ajouter des personnes",
             "contactsTasks.assigneesBulkNote": "Ajoute ces personnes à chaque tâche sélectionnée. Personne n'est retiré.",
@@ -1262,7 +1292,7 @@ enum ContactsTasksStrings {
             "contactsTasks.importActionOptedOut": "Ne pas texter",
             "contactsTasks.importIgnore": "Ignorer",
             "contactsTasks.importColumnNoHeading":
-                "Colonne {number} — sans en-tête",
+                "Colonne {number}, sans en-tête",
             "contactsTasks.importEmptyColumn":
                 "chaque ligne laisse cette colonne vide",
             "contactsTasks.importFlagBlockRows":
@@ -1290,7 +1320,7 @@ enum ContactsTasksStrings {
             "contactsTasks.importColumnsExplanation":
                 "Rien n'est écarté ici sans que quelqu'un l'examine. Lire une "
                 + "colonne comme si elle ne contenait rien, c'est texter une liste "
-                + "« DO NOT CALL » : chaque colonne doit donc avoir une réponse — "
+                + "« DO NOT CALL » : chaque colonne doit donc avoir une réponse, "
                 + "y compris celles que nous avons devinées.",
             "contactsTasks.importIgnoreColumnOne":
                 "Ignorer la colonne restante",
@@ -1327,9 +1357,9 @@ enum ContactsTasksStrings {
             "contactsTasks.importNotConfirmed": "Non confirmé",
             "contactsTasks.importChoose": "Choisir",
             "contactsTasks.importColumnAccessibility":
-                "{title} — ce que contient cette colonne",
+                "{title} : ce que contient cette colonne",
             "contactsTasks.importPropertyAccessibility":
-                "{title} — ce que signifie cet élément",
+                "{title} : ce que signifie cet élément",
             "contactsTasks.contactsNeedSettings":
                 "Activez les contacts pour Loonext dans les Réglages.",
             "contactsTasks.addToContacts": "Ajouter {name} aux clients",
@@ -1406,7 +1436,7 @@ enum ContactsTasksStrings {
             "contactsTasks.importConsentRefusedNote":
                 "Certains de ces clients ont déjà demandé à cette entreprise de cesser "
                 + "de leur envoyer des textos. Ils ont été importés et leur désabonnement "
-                + "demeure en vigueur — votre déclaration de consentement n'a pas été "
+                + "demeure en vigueur. Votre déclaration de consentement n'a pas été "
                 + "enregistrée pour eux.",
 
             // Doublons et fusion (#246)
@@ -1427,7 +1457,7 @@ enum ContactsTasksStrings {
                 + "ou l'autre numéro.",
             "contactsTasks.mergeDialogTitle": "Fusionner ces deux clients",
             "contactsTasks.mergeDialogBody":
-                "Tout des deux — textos, tâches, photos, notes — se retrouve sous la "
+                "Tout des deux (textos, tâches, photos, notes) se retrouve sous la "
                 + "fiche que vous gardez. Les deux numéros continuent de fonctionner.",
             "contactsTasks.mergeWhichToKeep": "Laquelle garder",
             "contactsTasks.mergeDirection":
@@ -1563,25 +1593,25 @@ enum ContactsTasksStrings {
             "payments.opening": "Ouverture…",
             "payments.opensStripeInBrowser": "Ouvre Stripe dans votre navigateur.",
             "payments.onlyOwnerConnectsStripe":
-                "Seul le propriétaire du compte peut relier Stripe — cela exige ses "
+                "Seul le propriétaire du compte peut relier Stripe. Cela exige ses "
                 + "renseignements d'entreprise et son compte bancaire.",
             "payments.whereMoneyGoes": "Où va l'argent",
             "payments.payouts": "Versements",
-            "payments.payoutsOn": "Activés — l'argent se rend à votre banque",
+            "payments.payoutsOn": "Activés. L'argent se rend à votre banque",
             "payments.payoutsOff": "Stripe n'a pas encore activé les versements",
             "payments.chargedIn": "Facturé en",
             "payments.stripeDashboardNote":
                 "Les remboursements, les reçus et l'historique des versements se "
                 + "trouvent tous dans votre tableau de bord Stripe. Nous ne gardons "
                 + "jamais votre argent et nous ne prenons rien de plus que ce que vous "
-                + "facturez — les frais de carte de Stripe sont la seule retenue.",
+                + "facturez. Les frais de carte de Stripe sont la seule retenue.",
             "payments.deposit": "Acompte",
             "payments.previewLabel": "Ce que le client reçoit",
             "payments.sending": "Envoi…",
             "payments.yourBusiness": "Votre entreprise",
             "payments.goesOutAsText":
                 "Envoyé par texto avec un lien de paiement sécurisé. L'argent se rend "
-                + "dans votre compte bancaire — nous ne prenons rien de plus.",
+                + "dans votre compte bancaire. Nous ne prenons rien de plus.",
 
             // Priority and labels (#693)
             "contactsTasks.priority": "Priorité",

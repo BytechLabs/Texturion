@@ -16,7 +16,7 @@ final class SettingsVisibilityTests: XCTestCase {
     private let personal: Set<SettingsSection> = [
         // #321: everybody paying for the product is entitled to know it
         // got better, so What's new is personal like the rest.
-        .profile, .notifications, .devices, .help, .whatsNew,
+        .account, .notifications, .devices, .help, .whatsNew,
     ]
 
     /// #286: the business's, but open to every role, because reading who is in

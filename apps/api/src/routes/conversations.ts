@@ -115,6 +115,7 @@ import { insertConversationEvents } from './core/events';
 import type { ConversationEventRow } from './core/events';
 import {
   assertBodyWithinLimit,
+  assertJsonBodyWithinLimit,
   escapeLike,
   executionCtxOf,
   expectOk,
@@ -506,6 +507,7 @@ conversationsRoutes.post(
   "/conversations/bulk",
   requireCapability("conversations.note"),
   async (c) => {
+    assertJsonBodyWithinLimit(c);
     const body = parseWith(bulkSchema, await c.req.json().catch(() => ({})));
     const db = getDb(getEnv(c.env));
     const access = await resolveNumberAccess(db, {
@@ -682,8 +684,8 @@ async function recordBulkConversationActivity(
 /**
  * GET /v1/conversations/:id/pinned (#13 part 2) — the conversation's COMPLETE
  * set of pinned messages (pinned_at desc), independent of which thread pages
- * are loaded, so the in-thread "Pinned" banner shows every pin. Company-scoped
- * (§10): a conversation outside the caller's company simply reads as empty.
+ * are loaded, so the in-thread "Pinned" banner shows every pin. A conversation in
+ * the Trash is not found here, the same as on every other thread route.
  */
 conversationsRoutes.get(
   "/conversations/:id/pinned",
@@ -692,11 +694,17 @@ conversationsRoutes.get(
     const id = pathUuid(c, "id");
     const companyId = c.get("companyId");
     const db = getDb(getEnv(c.env));
-    await requireConversationAccess(db, {
+    const conversation = await findConversation(db, companyId, id);
+    if (!conversation) {
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
+    }
+    await assertNumberLevel(db, {
       companyId,
       userId: c.get("userId"),
       role: c.get("role"),
-      conversationId: id,
+      phoneNumberId: conversation.phone_number_id as string | null,
       need: "read",
     });
 
@@ -2908,18 +2916,24 @@ async function withAnswerers(
   });
 }
 
+/**
+ * Stopping texts needs only the note level, so anybody who hears a customer ask can
+ * record it. Allowing texts again is a decision to text them, so it needs a line the
+ * caller may text from.
+ */
 async function changeConversationOptOut(c: Context<AppEnv>) {
   const conversationId = pathUuid(c, "id");
+  const stopping = c.req.method === "POST";
   const db = getDb(getEnv(c.env));
   await requireConversationAccess(db, {
     companyId: c.get("companyId"),
     userId: c.get("userId"),
     role: c.get("role"),
     conversationId,
-    need: "note",
+    need: stopping ? "note" : "text",
   });
   return changeManualOptOut(
-    c, db, { type: "conversation", id: conversationId }, c.req.method === "POST",
+    c, db, { type: "conversation", id: conversationId }, stopping,
   );
 }
 
@@ -3256,10 +3270,11 @@ conversationsRoutes.get(
       .from("message_attachments")
       .select(
         "id,storage_path,content_type,size_bytes,created_at," +
-          "messages!inner(conversation_id,company_id)",
+          "messages!inner(conversation_id,company_id,deleted_at)",
       )
       .eq("company_id", companyId)
       .eq("messages.conversation_id", id)
+      .is("messages.deleted_at", null)
       // #317: a reported file leaves the gallery for the whole workspace. This
       // route mints its own signed URLs, so without the filter it would be a
       // side door around the quarantine the /url route honours.
@@ -3271,6 +3286,8 @@ conversationsRoutes.get(
 
     // Arm 2 — generic: the D19 table denormalizes conversation_id (no join).
     // Supplies both note and task attachments (task attachments for free, T7.2).
+    // The function leaves out files whose note is in the Trash, reported files, and
+    // files on a task comment, which belong to the task's activity.
     interface GenericArmRow {
       id: string;
       owner_type: "note" | "task";
@@ -3282,21 +3299,12 @@ conversationsRoutes.get(
       size_bytes: number | null;
       created_at: string;
     }
-    let genericQuery = db
-      .from("attachments")
-      .select(
-        "id,owner_type,storage_path,preview_path,preview_bytes,file_name,content_type,size_bytes,created_at",
-      )
-      .eq("company_id", companyId)
-      .eq("conversation_id", id)
-      // #689 E: a file on a task comment belongs to the task's activity.
-      .in("owner_type", ["note", "task"])
-      .is("deleted_at", null)
-      .is("quarantined_at", null) // #317, same reason as the MMS arm above
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(fetchCount);
-    if (cursor) genericQuery = genericQuery.or(keysetFilter("created_at", cursor));
+    const genericQuery = db.rpc("api_conversation_files", {
+      p_company_id: companyId,
+      p_conversation_id: id,
+      p_limit: fetchCount,
+      ...(cursor ? { p_before_ts: cursor.ts, p_before_id: cursor.id } : {}),
+    });
 
     // The period anchor rides along so the egress claim below is one RPC.
     const [mmsResult, genericResult, { currentPeriodStart }] = await Promise.all([

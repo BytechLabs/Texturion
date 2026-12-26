@@ -19,7 +19,7 @@ class TrashRepository(private val api: ApiClient) {
     suspend fun list(companyId: String, cursor: String? = null, limit: Int = 50): Page<TrashItem> =
         api.get(
             "/v1/trash",
-            query = mapOf("cursor" to cursor, "limit" to limit.toString()),
+            query = mapOf("cursor" to cursor, "limit" to limit.toString(), "include" to "files"),
             companyId = companyId,
         )
 

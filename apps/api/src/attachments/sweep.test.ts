@@ -312,6 +312,8 @@ describe("sweepDeletedAttachments (D19 §2; #15/#16)", () => {
       "not.is.null",
       expect.stringMatching(/^lt\./),
     ]);
+    // A file somebody deleted waits in the Trash for its own 30 days.
+    expect(scan.searchParams.get("trashed_at")).toBe("is.null");
 
     // Both objects removed in one batched call…
     expect(captured.removes).toHaveLength(1);

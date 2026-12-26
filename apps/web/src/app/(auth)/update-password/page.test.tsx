@@ -51,6 +51,13 @@ it("saves the new password and carries on into the app", async () => {
   expect(router.replace).toHaveBeenCalledWith("/for-you");
 });
 
+it("goes back to the invitation that asked for a password", async () => {
+  window.history.replaceState(null, "", "/update-password?next=%2Finvite%2Finvite-id");
+  await open();
+  await savePassword();
+  expect(router.replace).toHaveBeenCalledWith("/invite/invite-id");
+});
+
 it("takes the password they already had", async () => {
   auth.updateUser.mockResolvedValue({ error: { code: "same_password" } });
   await open();

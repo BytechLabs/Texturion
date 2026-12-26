@@ -4,9 +4,10 @@
  * each selected by STATE (never "last run" bookkeeping), so re-runs and
  * overlaps are safe and a crash mid-batch just leaves work for the next run:
  *
- *   1. SOFT-DELETED ROWS (D19): DELETE /v1/attachments/:id soft-deletes a row
- *      (`deleted_at` stamped); this pass reclaims the Storage object AND
- *      hard-deletes the row once the grace window has passed.
+ *   1. SOFT-DELETED ROWS (D19): files deleted along with their task or comment;
+ *      this pass reclaims the Storage object AND hard-deletes the row once the
+ *      grace window has passed. A file somebody deleted on its own (`trashed_at`)
+ *      waits in the Trash instead, and trash/purge.ts removes it after 30 days.
  *   2. ORPHAN OBJECTS (#15): Storage objects in the attachments bucket with NO
  *      `attachments` row at all — the pre-claim-first ordering's leftovers and
  *      any residual crash debris. Invisible to pass 1 (which selects rows) and
@@ -131,6 +132,7 @@ async function sweepSoftDeletedRows(
     .from("attachments")
     .select("id,storage_path,preview_path")
     .not("deleted_at", "is", null)
+    .is("trashed_at", null)
     .lt("deleted_at", cutoff)
     .order("deleted_at", { ascending: true })
     .limit(SWEEP_BATCH);

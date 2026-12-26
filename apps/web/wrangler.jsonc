@@ -42,6 +42,8 @@
   "observability": {
     "enabled": false,
     "head_sampling_rate": 1,
+    // Request URLs are stored without their query strings.
+    "redact_query_string": true,
     "logs": {
       "enabled": true,
       "head_sampling_rate": 1,

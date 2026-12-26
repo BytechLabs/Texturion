@@ -85,7 +85,7 @@ export function TrashList() {
         {trash.hasNextPage && (
           <div className="border-t p-3 text-center">
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
               onClick={() => void trash.fetchNextPage()}
               disabled={trash.isFetchingNextPage}
@@ -124,7 +124,7 @@ function TrashItem({ row, onPurge }: { row: TrashRow; onPurge: () => void }) {
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
       <div className="min-w-0 flex-1 space-y-0.5">
         <p className="text-[15px] leading-snug">
-          {contact_phone && !contact_name?.trim() ? (
+          {row.kind !== "file" && contact_phone && !contact_name?.trim() ? (
             <CopyablePhoneNumber number={contact_phone} className="font-medium" />
           ) : (
             <span className="font-medium">{whoLabel(row, t)}</span>
@@ -172,7 +172,7 @@ function TrashItem({ row, onPurge }: { row: TrashRow; onPurge: () => void }) {
           {restore.isPending ? t("trash.restoring") : t("trash.restore")}
         </Button>
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
           className="text-muted-foreground hover:text-destructive"
           onClick={onPurge}

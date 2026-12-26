@@ -448,7 +448,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
               <p className="mt-2 text-xs text-muted-foreground">
                 {t("appShell.contactCarrierOptOut")}
               </p>
-            ) : (
+            ) : (contact.can_opt_in !== false && (
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
@@ -475,7 +475,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
                   {t("appShell.contactManualOptOutNote")}
                 </p>
               </div>
-            )}
+            ))}
           </div>
         )}
 

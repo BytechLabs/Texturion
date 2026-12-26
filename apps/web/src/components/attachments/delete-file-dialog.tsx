@@ -9,7 +9,7 @@ import { useDeleteAttachment } from "@/lib/api/attachments";
 
 import type { AttachmentLike } from "./derived-attachments";
 
-/** Asks before deleting a file, since a deleted file cannot be put back. Open while there is a `file`. */
+/** Asks before deleting a file, since the person deleting it may not be able to open the Trash. Open while there is a `file`. */
 export function DeleteFileDialog({
   file,
   onClose,

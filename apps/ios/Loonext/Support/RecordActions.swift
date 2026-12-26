@@ -116,6 +116,8 @@ enum ConversationActionId {
 struct OptOutState: Equatable, Sendable {
     let optedOut: Bool
     let carrierEnforced: Bool
+    /// False for a member who may not text from this number.
+    var canOptIn: Bool = true
 }
 
 /// What this surface can offer at all: an inbox row has no gallery, the thread has no "open".
@@ -271,7 +273,8 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
     let carrier = input.optOut?.carrierEnforced ?? false
     list.append(RecordAction(
         id: ConversationActionId.optIn, labelKey: "recordMenu.optIn",
-        group: .danger, allowed: input.optOut != nil && optedOut && !carrier
+        group: .danger,
+        allowed: input.optOut?.canOptIn == true && optedOut && !carrier
     ))
     list.append(RecordAction(
         id: ConversationActionId.carrierStop, labelKey: "recordMenu.carrierStop",
@@ -534,6 +537,8 @@ struct ContactActionsInput: Sendable {
     let canDelete: Bool
     /// Take a copy of the texts and calls. Only on the contact's own screen.
     let canExport: Bool
+    /// False when the server says this member may not allow texts again.
+    var canOptIn: Bool = true
 }
 
 func contactActions(_ input: ContactActionsInput) -> [RecordAction] {
@@ -565,7 +570,7 @@ func contactActions(_ input: ContactActionsInput) -> [RecordAction] {
             ),
         RecordAction(
             id: ContactActionId.optIn, labelKey: "recordMenu.optIn",
-            group: .danger, allowed: input.optedOut && !input.carrierEnforced
+            group: .danger, allowed: input.optedOut && !input.carrierEnforced && input.canOptIn
         ),
         RecordAction(
             id: ContactActionId.carrierStop, labelKey: "recordMenu.carrierStop",

@@ -108,6 +108,11 @@ final class RecordActionsTests: XCTestCase {
             MemberRole.owner, optOut: OptOutState(optedOut: true, carrierEnforced: false)
         ).visibleIds
         XCTAssertTrue(ours.contains("opt-in") && !ours.contains("carrier-stop"))
+        let noteOnly = conversation(
+            MemberRole.member,
+            optOut: OptOutState(optedOut: true, carrierEnforced: false, canOptIn: false)
+        ).visibleIds
+        XCTAssertFalse(noteOnly.contains("opt-in") || noteOnly.contains("opt-out"))
     }
 
     func testTheThreadSheetDrawsEveryActionOfTheListExactlyOnceInTheListsOrder() {
@@ -344,7 +349,8 @@ final class RecordActionsTests: XCTestCase {
         optedOut: Bool = false,
         carrier: Bool = false,
         blocked: Bool? = false,
-        canOpen: Bool = true
+        canOpen: Bool = true,
+        canOptIn: Bool = true
     ) -> [String] {
         contactActions(
             ContactActionsInput(
@@ -354,7 +360,8 @@ final class RecordActionsTests: XCTestCase {
                 blocked: blocked,
                 canBlock: viewer(role).canWrite,
                 canDelete: viewer(role).canDelete,
-                canExport: MemberRole.has(role, Capability.contactsBulk)
+                canExport: MemberRole.has(role, Capability.contactsBulk),
+                canOptIn: canOptIn
             )
         ).visibleIds
     }
@@ -389,6 +396,9 @@ final class RecordActionsTests: XCTestCase {
         XCTAssertEqual(
             contact(MemberRole.owner, optedOut: true, carrier: false),
             ["open", "text", "call", "block", "opt-in", "delete"]
+        )
+        XCTAssertFalse(
+            contact(MemberRole.member, optedOut: true, canOptIn: false).contains("opt-in")
         )
         let unknown = contact(MemberRole.owner, blocked: nil)
         XCTAssertFalse(unknown.contains("block") || unknown.contains("unblock"))

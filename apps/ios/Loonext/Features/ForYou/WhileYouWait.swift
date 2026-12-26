@@ -39,7 +39,7 @@ struct WhileYouWait: View {
         // Only while the wait is genuinely on the carriers. A workspace we are
         // waiting ON gets nothing here — pointing it at setup work would point
         // away from the thing actually blocking it.
-        if company != nil, isWaitingOnRegistration(brand: brand, campaign: campaign) {
+        if let company, company.needs_you == nil, isWaitingOnRegistration(brand: brand, campaign: campaign) {
             let progress = registrationProgress(
                 brand: brand, campaign: campaign, locale: appLocale
             )
@@ -55,6 +55,7 @@ struct WhileYouWait: View {
                 // countdown we cannot honour is worse than none. Never 0: a bar
                 // at zero for four days is the spinner this replaces.
                 ProgressView(value: Double(progress.percent) / 100.0)
+                    .tint(BrandColor.accentMark)
                     .padding(.top, 8)
                 if let expected = progress.expected {
                     Text(expected)

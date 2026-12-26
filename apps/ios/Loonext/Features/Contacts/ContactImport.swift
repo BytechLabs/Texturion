@@ -366,7 +366,7 @@ enum ContactImportKind {
     /// reports both in the same shape; reading them two different ways on one
     /// sheet would make the second look like a different kind of fact.
     func rowLine(_ reported: ImportResult.ImportRowError) -> String {
-        "\(rowWord) \(reported.row) — \(reported.reason)"
+        "\(rowWord) \(reported.row), \(reported.reason)"
     }
 }
 
@@ -692,6 +692,7 @@ struct ContactImportConsentSheet: View {
                     Toggle(isOn: $replaceDetails) {
                         Text(AppStrings.translate(appLocale, "contactsTasks.replaceExistingDetails"))
                     }
+                    .tint(BrandColor.accentMark)
                     consequences
                     if let reason = gateReason { gateLine(reason) }
                 }

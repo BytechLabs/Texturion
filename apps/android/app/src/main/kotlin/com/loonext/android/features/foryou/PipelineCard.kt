@@ -26,6 +26,7 @@ import com.loonext.android.ui.common.MeasureHeader
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.ShareBar
 import com.loonext.android.ui.common.ShareSegment
+import com.loonext.android.ui.theme.accentMark
 
 /**
  * #354 — the pipeline panel on the home surface.
@@ -146,12 +147,12 @@ fun PipelineCard(report: PipelineReportResponse?, onOpenConversation: (String) -
                     ShareSegment(
                         t("inbox.pipelineWon"),
                         report.current.won.toFloat(),
-                        MaterialTheme.colorScheme.secondary,
+                        accentMark(),
                     ),
                     ShareSegment(
                         t("inbox.pipelineStillOut"),
                         report.current.open.toFloat(),
-                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f),
+                        accentMark().copy(alpha = 0.45f),
                     ),
                 ),
                 total = report.current.quoted.toFloat(),

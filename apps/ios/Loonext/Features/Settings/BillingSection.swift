@@ -999,6 +999,7 @@ private struct ChangePlanSheet: View {
                     .font(.golos(13))
                     .foregroundStyle(.secondary)
                 Toggle(copy.acknowledgement, isOn: $endPrepaid)
+                    .tint(BrandColor.accentMark)
                     .font(.golos(13))
             }
         }
@@ -2362,7 +2363,7 @@ private struct WinbackNote: View {
             // preview cannot render a state the screen refuses to render.
             if let price = pauseOfferPrice(offered) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Pause instead — the number stays, the texting stops")
+                    Text("Pause instead. The number stays, the texting stops")
                         .font(.golos(13.5, weight: .semibold))
                         .foregroundStyle(BrandColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
