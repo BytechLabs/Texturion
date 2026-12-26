@@ -455,9 +455,9 @@ func quoteLine(
     let money = quote.amountLabel(locale: locale)
 
     var next: [LineAction] = []
-    var toBook = false
+    var toBook: String?
     if canAct, let task = quote.task, !task.booked {
-        toBook = true
+        toBook = task.id
         next.append(action("book", t("quotes.bookWork"), .book(task.id)))
     }
     if allowed("send") { next.append(action("send", t("quotes.sendFor", ["amount": money]), .send)) }
@@ -483,16 +483,16 @@ func quoteLine(
 
     return MoneyLine(
         id: quote.id,
-        rank: toBook ? 1 : quoteRank(status, isOpen: isOpen),
+        rank: toBook != nil ? 1 : quoteRank(status, isOpen: isOpen),
         symbol: isReminded ? "bell" : (isBooked ? "calendar.badge.checkmark" : quoteSymbol(status)),
         tone: isAccepted ? .good : .plain,
-        title: t(toBook ? "thread.leadSaidYes" : "quotes.lineFor", ["amount": money]),
-        detail: toBook ? quote.description : "\(t(state)), \(quote.description)",
+        title: t(toBook != nil ? "thread.leadSaidYes" : "quotes.lineFor", ["amount": money]),
+        detail: toBook != nil ? quote.description : "\(t(state)), \(quote.description)",
         main: next.first.map { first in
             NextStep(label: isSending ? t("quotes.sending") : first.label, actions: [first], isBusy: isSending)
         },
         more: Array(next.dropFirst()) + rest,
-        saidYes: toBook
+        toBook: toBook
     )
 }
 

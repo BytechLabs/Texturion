@@ -43,6 +43,8 @@ export interface Work {
   lead: LeadLine | null;
   /** Open ones first, soonest first, then the done ones. */
   tasks: ChecklistTask[];
+  /** Said yes to with no day yet. The money already lists it, with the way to book it. */
+  sold: ReadonlySet<string>;
   tasksFailed: boolean;
   retryTasks: () => void;
   notes: Message[];
@@ -228,7 +230,10 @@ export function useWork({
       const crew = who(task);
       const day = when.booked ? upperFirst(said) : t("tasks.dueWhen", { when: said });
       const mine = taskAssigneeIds(task).length === 0 || isAssignedTo(task, userId);
-      const goes = canText && mine && !underWay && !coming && !goingThere.sent;
+      const left = coming !== null || goingThere.sent;
+      const goes = canText && mine && !underWay && !left;
+      // Nobody has been there yet, so there is nothing to mark done.
+      const ahead = when.booked && !underWay && !left;
       return {
         id: about,
         visit: when.booked,
@@ -240,7 +245,7 @@ export function useWork({
             })
           : (crew ? `${day}, ${crew}` : day),
         detail: task.title,
-        action: goes ? goingThere.action : doneStep(task),
+        action: goes ? goingThere.action : (ahead ? undefined : doneStep(task)),
       };
     }
     const note = notes.find((row) => row.id === about);
@@ -262,6 +267,7 @@ export function useWork({
   return {
     lead: lead && say(lead),
     tasks: [...open, ...tasks.filter((task) => task.done)],
+    sold: new Set(open.filter((task) => !taskWhen(task, now) && held.lines.some((line) => line.toBook === task.id)).map((task) => task.id)),
     tasksFailed: checklist.isLoadingError,
     retryTasks: () => void checklist.refetch(),
     // Pinned ones first, as they are above the texts on a phone; finished ones last.

@@ -8,6 +8,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -262,10 +263,11 @@ class ConversationScreenTest {
         assertEquals(listOf("task t1"), opened)
     }
 
-    @Test fun `a yes with no day leads, and is booked from the line or its own task`() {
+    @Test fun `a yes with no day leads, and is booked from the line`() {
         val today = LocalDate.now()
         val days = (0L until 14).map { today.minusDays(today.dayOfWeek.value - 1L).plusDays(it) }
-        val open = days.joinToString(",") { """"$it":{"off":false,"start":"08:00","end":"17:00","free":"08:00"}""" }
+        // Nobody has time left today, so it opens on the next day.
+        val open = days.joinToString(",") { """"$it":{"off":false,"start":"08:00","end":"17:00","free":"${if (it == today) "17:00" else "08:00"}"}""" }
         val people = listOf(ME to "Jordan Lee", SAM to "Sam Rivera").joinToString(",") { (id, name) -> """{"id":"$id","name":"$name","days":{$open}}""" }
         val week = """{"today":"$today","days":[${days.joinToString(",") { "\"$it\"" }}],"people":[$people],"tasks":[{"id":"t1","title":"Replace the water heater",
             "assignee_ids":["$SAM"],"customer_text":{"customer":"Maria","on":true,"from":"2000-01-01T00:00"}}],"bookings":[]}"""
@@ -282,6 +284,8 @@ class ConversationScreenTest {
         press("Said yes to")
         waitFor("Send the invoice")
         shoot("thread-work-said-yes")
+        // With the money, and not again under Tasks.
+        compose.onAllNodes(hasText("Replace the water heater") and hasClickAction()).assertCountEquals(1)
         press("Book the work")
         waitFor("Who")
         shoot("thread-book-the-work")

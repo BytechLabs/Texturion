@@ -51,8 +51,8 @@ export interface MoneyLine {
   rank: number;
   icon: LucideIcon;
   tone?: "good" | "alert" | "late";
-  /** They said yes, and nobody has booked the work yet. */
-  saidYes?: boolean;
+  /** The task they said yes to, while nobody has booked it. */
+  toBook?: string;
   title: string;
   detail: string;
   main?: NextAction;
@@ -185,7 +185,7 @@ export function MoneyLines({ lines, pressing }: { lines: MoneyLine[]; pressing: 
 function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
   const t = useT();
   // Work they said yes to is green until it is booked, also where the conversation leads with something else.
-  const tone = lead?.tone ?? (line.saidYes ? "good" : undefined);
+  const tone = lead?.tone ?? (line.toBook ? "good" : undefined);
   const { title, detail } = lead && !lead.quiet ? lead : line;
   const Icon = line.icon;
   // Beside a row of amounts a button gets pressed for the wrong amount, so an amount keeps

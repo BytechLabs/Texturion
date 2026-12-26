@@ -64,8 +64,8 @@ class MoneyLine(
     val main: NextStep? = null,
     /** Everything else, in the menu. */
     val more: List<LineAction> = emptyList(),
-    /** They said yes, and nobody has booked the work yet: green, with its button. */
-    val saidYes: Boolean = false,
+    /** The task they said yes to, while nobody has booked it: green, with its button. */
+    val toBook: String? = null,
 )
 
 /** The payments or the quotes of a conversation. */
@@ -124,17 +124,17 @@ internal fun FoldButton(label: String, open: Boolean, onClick: () -> Unit) {
 /** Beside a row of amounts one button gets pressed for the wrong amount, so what can be done is in the menu. */
 @Composable
 private fun Line(line: MoneyLine) {
-    val step = line.main?.takeIf { line.saidYes }
+    val step = line.main?.takeIf { line.toBook != null }
     val more = if (step == null) line.main?.actions.orEmpty() + line.more else line.more
     val green = LeadTone.GOOD.colors()
-    val quiet = if (line.saidYes) green.ink.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val quiet = if (line.toBook != null) green.ink.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
     var menuOpen by remember(line.id) { mutableStateOf(false) }
     val moreFor = t("payments.moreFor", "what" to "${line.title}, ${line.detail}")
     val pressable = if (more.isEmpty()) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = moreFor) { menuOpen = true }
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (line.saidYes) Modifier.background(green.fill) else Modifier)
+            .then(if (line.toBook != null) Modifier.background(green.fill) else Modifier)
             .then(pressable)
             .heightIn(min = 48.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -145,7 +145,7 @@ private fun Line(line: MoneyLine) {
             line.icon,
             contentDescription = null,
             tint = when (line.tone) {
-                LineTone.GOOD -> if (line.saidYes) green.ink else MaterialTheme.colorScheme.primary
+                LineTone.GOOD -> if (line.toBook != null) green.ink else MaterialTheme.colorScheme.primary
                 LineTone.ALERT -> NoteAmber.ink()
                 LineTone.LATE -> warningInk()
                 LineTone.PLAIN -> quiet
@@ -159,7 +159,7 @@ private fun Line(line: MoneyLine) {
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     color = when {
-                        line.saidYes -> green.ink
+                        line.toBook != null -> green.ink
                         line.tone == LineTone.LATE -> warningInk()
                         else -> MaterialTheme.colorScheme.onSurface
                     },

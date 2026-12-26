@@ -80,7 +80,7 @@ export function WorkPanel({
   const lead = leads && !work.lead?.quiet ? work.lead : null;
   const [showsDone, setShowsDone] = useState(false);
   const [showsNotes, setShowsNotes] = useState(false);
-  const open = tasks.filter((task) => !task.done);
+  const open = tasks.filter((task) => !task.done && !work.sold.has(task.id));
   const done = tasks.filter((task) => task.done);
   const noteCount = work.notes.length + (memo ? 1 : 0);
   const hasMoney = money.lines.length > 0 || money.actions.length > 0 || money.failed;

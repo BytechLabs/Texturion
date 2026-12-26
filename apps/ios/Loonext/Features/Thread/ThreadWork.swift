@@ -54,6 +54,8 @@ struct ThreadWork {
     let lead: LeadLine?
     /// Open ones first, soonest first, then the done ones.
     let tasks: [WorkTask]
+    /// Said yes to with no day yet. The money already lists it, with the way to book it.
+    let sold: Set<String>
     let tasksFailed: Bool
     /// Pinned ones first, finished ones last.
     let notes: [Message]
@@ -132,6 +134,8 @@ extension ThreadWork {
         }
         let finished = all.filter(\.done).map { words.task($0, when: taskWhen($0, now: now), isLate: false) }
         tasks = open + finished
+        let toBook = Set(money.lines.compactMap(\.toBook))
+        sold = toBook.intersection(open.filter { $0.when == nil }.map(\.id))
         if case .failed? = controller.conversationTasks { tasksFailed = true } else { tasksFailed = false }
         notes = kept.enumerated()
             .sorted { (noteRank($0.element), $0.offset) < (noteRank($1.element), $1.offset) }
@@ -323,13 +327,15 @@ private struct LeadWords {
         // Whoever told them so in a text, which everybody here can see.
         let coming = OnMyWay.onTheWay(controller.messages, now: state.now)
         let goes = isMine && coming == nil && lead.under_way != true ? onMyWay() : nil
+        // Nobody has been there yet, so there is nothing to mark done.
+        let isAhead = isVisit && lead.under_way != true && coming == nil
         return LeadLine(
             id: row.id,
             isVisit: isVisit,
             tone: .today,
             title: onTheWay(coming) ?? [day, crew(row.task)].compactMap { $0 }.joined(separator: ", "),
             detail: row.task.title,
-            step: goes ?? done(row.task)
+            step: goes ?? (isAhead ? nil : done(row.task))
         )
     }
 

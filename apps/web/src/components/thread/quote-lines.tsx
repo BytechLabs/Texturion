@@ -273,7 +273,7 @@ export function useQuoteLines({
       detail: toBook
         ? quote.description
         : `${t(waiting ? "quotes.reminded" : (booked ? "quotes.booked" : QUOTE_STATUS_KEYS[status]))}, ${quote.description}`,
-      saidYes: toBook !== null,
+      toBook: toBook ?? undefined,
       main: hasNext ? { label: busy ? t("quotes.sending") : first.label, busy, actions: [first] } : undefined,
       more: hasNext ? rest : steps,
     };

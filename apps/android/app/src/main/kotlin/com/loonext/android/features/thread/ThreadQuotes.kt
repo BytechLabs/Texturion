@@ -458,7 +458,7 @@ internal fun quoteLine(
         },
         tone = if (status == QuoteStatus.ACCEPTED) LineTone.GOOD else LineTone.PLAIN,
         title = t(if (toBook == null) "quotes.lineFor" else "thread.leadSaidYes", "amount" to money),
-        saidYes = toBook != null,
+        toBook = toBook?.id,
         detail = if (toBook == null) "${t(state)}, ${quote.description}" else quote.description,
         main = next.firstOrNull()?.let {
             NextStep(if (sending) t("quotes.sending") else it.label, listOf(it), busy = sending)

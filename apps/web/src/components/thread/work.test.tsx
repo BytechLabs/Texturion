@@ -155,13 +155,14 @@ it("shows the crew who is on the way, and doesn't offer to say it again", async 
   await expect(own.bar.findByText(/^You're on the way, about /)).resolves.toBeInstanceOf(Element);
 });
 
-it("asks whether it is done once the visit is under way, or it is somebody else's", async () => {
+it("asks whether it is done once the visit is under way, and not before", async () => {
   const { bar } = await show({ tasks: [task({ scheduled_at: from(-1) })] });
   await expect(bar.findByRole("button", { name: "Mark done" })).resolves.toBeInstanceOf(Element);
   cleanup();
   const theirs = await show({ tasks: [task({ scheduled_at: from(1), assignee_ids: ["sam"], assigned_user_id: "sam" })] });
   await expect(theirs.bar.findByText(/^Today 1.*, Sam$/)).resolves.toBeInstanceOf(Element);
   expect(theirs.bar.queryByRole("button", { name: "On my way" })).toBeNull();
+  expect(theirs.bar.queryByRole("button", { name: "Mark done" })).toBeNull();
 });
 
 it("says how long money has been owed", async () => {
@@ -224,10 +225,10 @@ it("keeps the notes folded, with their details first and the finished ones last"
 it("offers the booking with the quote they said yes to, in the words of the line", async () => {
   const wanted = task({ id: "t9", title: "Repipe the bath" });
   const { panel } = await show({ quotes: [quote()], tasks: [wanted, task({})] });
-  await panel.findByText("Repipe the bath");
-  const row = panel.getByRole("button", { name: "Book the work" }).closest("li")?.textContent;
-  expect(row).toContain("Said yes to $1,800");
-  expect(row).not.toContain("Repipe the bath");
+  await panel.findByText("Swap the water heater");
+  expect(panel.getByRole("button", { name: "Book the work" }).closest("li")?.textContent).toContain("Said yes to $1,800");
+  // It becomes a task to do once it has a day.
+  expect(panel.queryByText("Repipe the bath")).toBeNull();
   expect(panel.getAllByRole("button", { name: "Book the work" })).toHaveLength(1);
   cleanup();
   const booked = await show({ quotes: [quote({ task: { id: "t9", booked: true } })], tasks: [{ ...wanted, scheduled_at: from(30) }] });

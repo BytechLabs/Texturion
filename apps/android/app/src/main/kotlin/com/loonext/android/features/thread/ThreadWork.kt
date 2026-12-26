@@ -61,6 +61,8 @@ internal class ThreadWork(
     val lead: LeadLine?,
     /** Open ones first, soonest first, then the done ones. */
     val tasks: List<TaskRow>,
+    /** Said yes to with no day yet. The money already lists it, with the way to book it. */
+    val sold: Set<String>,
     val tasksFailed: Boolean,
     /** Pinned ones first, finished ones last. */
     val notes: List<Message>,
@@ -239,9 +241,10 @@ internal fun rememberThreadWork(
         tasks = open,
         now = now,
         coming = coming?.takeIf { it.driving }?.let {
-            val time = "time" to TimestampFormat.shortClock(it.thereAt.atZone(now.zone), locale)
+            val time = "time" to TimestampFormat.shortClock(it.thereAt.atZone(now.zone), locale).replace(' ', '\u00A0')
             if (it.by == meUserId) t("thread.leadYouOnTheWay", time) else t("thread.leadOnTheWay", "name" to (names[it.by] ?: teammate), time)
         },
+        left = coming != null,
         canWrite = canWrite,
         onDone = controller::toggleTaskDone,
         onMyWay = onMyWayStep(controller, onText).takeIf { canText && coming == null },
@@ -268,6 +271,7 @@ internal fun rememberThreadWork(
     return ThreadWork(
         lead = line,
         tasks = open + all.filter { it.done }.map { row(it, taskWhen(it, now), null) },
+        sold = open.filter { row -> row.time == null && money.lines.any { it.toBook == row.task.id } }.map { it.task.id }.toSet(),
         tasksFailed = controller.conversationTasks is LoadState.Failed,
         notes = notes.sortedBy(::noteRank),
     )
@@ -282,6 +286,8 @@ private class LeadWords(
     private val now: ZonedDateTime,
     /** Who is on the way there, and about when they said they'd arrive. Null when nobody is. */
     private val coming: String?,
+    /** Somebody said they were going, whether or not they are still on the way. */
+    private val left: Boolean,
     private val canWrite: Boolean,
     private val onDone: (Task) -> Unit,
     /** Null once it went out, or when they can't be texted. */
@@ -378,13 +384,15 @@ private class LeadWords(
         }
         val day = if (visit) said.replaceFirstChar { it.titlecase() } else t("contactsTasks.dueWhen", "when" to said)
         val goes = onMyWay?.takeIf { isMine(task) && lead.underWay != true }
+        // Nobody has been there yet, so there is nothing to mark done.
+        val ahead = visit && lead.underWay != true && !left
         return LeadLine(
             id = task.id,
             visit = visit,
             tone = LeadTone.TODAY,
             title = coming ?: (listOf(day) + listOfNotNull(joinNames(crewOf(task), LocalAppLocale.current))).joinToString(", "),
             detail = task.title,
-            step = goes ?: done,
+            step = goes ?: done.takeUnless { ahead },
         )
     }
 }

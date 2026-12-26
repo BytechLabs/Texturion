@@ -117,7 +117,7 @@ internal fun WorkPanel(
         val newTask = t("thread.newTask")
         WorkSection(t("thread.workTasks"), newTask, listOf(LineAction(newTask, onSelect = onNewTask)).takeIf { canWrite }.orEmpty()) {
             if (work.tasksFailed) LoadError(onRetry = onRetryTasks, modifier = Modifier.padding(horizontal = 16.dp), variant = LoadErrorVariant.Inline)
-            val (done, open) = work.tasks.partition { it.task.done }
+            val (done, open) = work.tasks.filterNot { it.task.id in work.sold }.partition { it.task.done }
             var showsDone by rememberSaveable { mutableStateOf(false) }
             (if (showsDone) open + done else open).forEach { row ->
                 TaskLine(

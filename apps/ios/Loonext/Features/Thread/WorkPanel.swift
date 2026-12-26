@@ -91,7 +91,7 @@ struct WorkPanel<MoneyForm: View>: View {
 
     private var taskSection: some View {
         let done = work.tasks.filter(\.task.done)
-        let open = work.tasks.filter { !$0.task.done }
+        let open = work.tasks.filter { !$0.task.done && !work.sold.contains($0.id) }
         let newTask = LineAction(id: "task", label: t("thread.newTask"), onSelect: actions.onNewTask)
         return WorkSection(title: t("thread.workTasks"), addLabel: newTask.label, add: canWrite ? [newTask] : []) {
             if work.tasksFailed { couldNotRead(actions.onRetryTasks) }

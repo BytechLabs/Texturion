@@ -59,7 +59,7 @@ function show() {
 it("books the task where it was found, and closes once it is saved", async () => {
   const onClose = show();
   fireEvent.click(await screen.findByRole("button", { name: "Book" }));
-  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   const [, sent] = apiFetch.mock.calls.find(([, options]) => options?.method === "PUT") ?? [];
   expect(sent.body.save).toMatchObject([{ task_id: "t1", assignee_id: "sam" }]);
 });
@@ -74,7 +74,6 @@ it("keeps what was chosen when it can't be saved", async () => {
 });
 
 it("says so when the week can't be read, and tries again", async () => {
-  apiFetch.mockImplementationOnce(() => Promise.resolve({ timezone: "UTC" }));
   let reads = 0;
   apiFetch.mockImplementation((path: string) => {
     if (path !== "/v1/planner") return Promise.resolve({ timezone: "UTC" });
@@ -83,5 +82,5 @@ it("says so when the week can't be read, and tries again", async () => {
   });
   show();
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-  expect(await screen.findByRole("button", { name: "Book" })).toBeInstanceOf(Element);
+  await expect(screen.findByRole("button", { name: "Book" })).resolves.toBeInstanceOf(Element);
 });

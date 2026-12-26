@@ -24,8 +24,8 @@ struct MoneyLine: Identifiable {
     var main: NextStep?
     /// Everything else, in the menu.
     var more: [LineAction] = []
-    /// They said yes, and nobody has booked the work yet: green, with its button.
-    var saidYes = false
+    /// The task they said yes to, while nobody has booked it: green, with its button.
+    var toBook: String?
 }
 
 extension [MoneyLine] {
@@ -77,11 +77,11 @@ private struct MoneyLineRow: View {
     @Environment(\.appLocale) private var appLocale
 
     private var more: [LineAction] {
-        line.saidYes ? line.more : (line.main?.actions ?? []) + line.more
+        line.toBook != nil ? line.more : (line.main?.actions ?? []) + line.more
     }
 
     private var tint: Color {
-        if line.saidYes { return LeadTone.good.ink }
+        if line.toBook != nil { return LeadTone.good.ink }
         switch line.tone {
         case .plain: return BrandColor.muted500
         case .good: return BrandColor.olive
@@ -91,7 +91,7 @@ private struct MoneyLineRow: View {
     }
 
     var body: some View {
-        if line.saidYes, let step = line.main {
+        if line.toBook != nil, let step = line.main {
             HStack(spacing: 0) {
                 pressable
                 NextStepButton(step: step, tone: .good).padding(.trailing, 16)
@@ -129,7 +129,7 @@ private struct MoneyLineRow: View {
                 HStack(spacing: 4) {
                     Text(line.title)
                         .font(.golos(15, weight: .medium))
-                        .foregroundStyle(line.tone == .late || line.saidYes ? tint : BrandColor.ink)
+                        .foregroundStyle(line.tone == .late || line.toBook != nil ? tint : BrandColor.ink)
                         .lineLimit(1)
                     if !more.isEmpty {
                         Image(systemName: "chevron.down")
@@ -140,7 +140,7 @@ private struct MoneyLineRow: View {
                 }
                 Text(line.detail)
                     .font(.golos(13))
-                    .foregroundStyle(line.saidYes ? LeadTone.good.ink.opacity(0.8) : BrandColor.muted500)
+                    .foregroundStyle(line.toBook != nil ? LeadTone.good.ink.opacity(0.8) : BrandColor.muted500)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
