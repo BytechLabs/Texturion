@@ -811,6 +811,7 @@ const aiSettingsSchema = z
     call_wrapup: z.boolean().optional(),
     /** #247: summarise a long or long-forgotten thread on demand. */
     summarize_threads: z.boolean().optional(),
+    ask_lou: z.boolean().optional(),
   })
   .strict();
 
@@ -890,7 +891,7 @@ companiesRoutes.patch(
       .from("company_ai_settings")
       .select(
         "enrich_task_address,enrich_task_due,suggest_replies," +
-          "transcribe_voicemail,voicemail_intake,call_wrapup,summarize_threads",
+          "transcribe_voicemail,voicemail_intake,call_wrapup,summarize_threads,ask_lou",
       )
       .eq("company_id", c.get("companyId"))
       .maybeSingle();
@@ -912,6 +913,7 @@ companiesRoutes.patch(
       // which is why the RPC defaults every one of them to null rather than to
       // the column default.
       p_summarize_threads: body.summarize_threads ?? null,
+      p_ask_lou: body.ask_lou ?? null,
     });
     if (error) {
       throw new Error(`upsert_company_ai_settings failed: ${error.message}`);
@@ -933,6 +935,7 @@ companiesRoutes.patch(
       // #247: the switch that decides whether whole threads leave for
       // inference. "Who turned this on" is a question a privacy review asks.
       summarize_threads: row.summarize_threads,
+      ask_lou: row.ask_lou,
     });
     // The business description is deliberately absent from the diff: it is the
     // owner's own words about their business, and the log records shape, not
@@ -955,6 +958,7 @@ companiesRoutes.patch(
       voicemail_intake: row.voicemail_intake,
       call_wrapup: row.call_wrapup,
       summarize_threads: row.summarize_threads,
+      ask_lou: row.ask_lou,
     });
   },
 );

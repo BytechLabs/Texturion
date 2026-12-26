@@ -248,23 +248,25 @@ fails if either file exists and the policy does not name it.
 ## AI, which is a data-sharing disclosure on both forms
 
 Customer message content and voicemail audio are sent to **Cloudflare Workers
-AI**, in the same account and network boundary as the rest of the Worker. Three
-features, each opt-in per company and off by default:
+AI**, in the same account and network boundary as the rest of the Worker. Each
+feature is a switch per company:
 
 | Feature | Model | What is sent |
 |---|---|---|
 | Task address and due date (#214, #794) | `@cf/google/gemma-4-26b-a4b-it`, then `@cf/meta/llama-3.1-8b-instruct-fast` | The message being promoted to a job. For a voicemail, the saved transcript and intake address are used to suggest the job address. |
 | Reply drafts | `@cf/meta/llama-3.1-8b-instruct-fast`, then `@cf/google/gemma-4-26b-a4b-it` | Up to 12 recent texts and live voicemail transcripts in that thread, plus the business description. Internal notes are excluded. |
 | Voicemail transcripts | `@cf/openai/whisper-large-v3-turbo` | The voicemail audio |
+| Questions to Lou | `@cf/google/gemma-4-26b-a4b-it`, then `@cf/meta/llama-3.1-8b-instruct-fast` | The question and up to 24,000 characters of records found for it: customer details, texts, crew notes, voicemail transcripts, calls, tasks, visits, quotes and payments. They are read through the app's own routes as the person asking. Questions and answers are not stored. |
 
 Files: `apps/api/src/tasks/enrichment.ts`,
 `apps/api/src/messaging/reply-suggestions.ts`,
-`apps/api/src/calls/voicemail-transcript.ts`.
+`apps/api/src/calls/voicemail-transcript.ts`,
+`apps/api/src/lou/ask.ts`.
 
 **Both declarations must say message content is shared with a third party for
 app functionality.** The counterweight, which the privacy policy also states:
-it is not used to train models, and each feature is a switch a company turns on
-knowingly (`company_ai_settings`).
+it is not used to train models, and each feature is a switch a company can turn
+off (`company_ai_settings`).
 
 ---
 

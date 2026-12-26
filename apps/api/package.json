@@ -15,7 +15,8 @@
     "capacity:rig": "node --experimental-strip-types scripts/rig-capacity.ts",
     "test:rig": "vitest run --config vitest.rig.config.ts",
     "stripe:setup": "node --experimental-strip-types scripts/stripe-setup.ts",
-    "test:workerd": "vitest run --config vitest.workerd.config.ts"
+    "test:workerd": "vitest run --config vitest.workerd.config.ts",
+    "lou:check": "vitest run --config scripts/vitest.lou.config.ts"
   },
   "dependencies": {
     "@loonext/shared": "workspace:*",

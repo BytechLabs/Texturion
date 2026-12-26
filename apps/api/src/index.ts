@@ -90,6 +90,7 @@ import { ringBeaconsRoutes } from "./routes/ring-beacons";
 import { companiesRoutes } from "./routes/companies";
 import { composeRoutes } from "./routes/compose";
 import { contactRoutes } from "./routes/contact";
+import { louRoutes } from "./routes/lou";
 import { marketingRoutes } from "./routes/marketing";
 import { widgetRoutes } from "./routes/widget";
 import { contactsRoutes } from "./routes/contacts";
@@ -452,6 +453,8 @@ app.route("/v1", blockedSendersRoutes);
 app.route("/v1", callsRoutes); // #129 GET /v1/calls — the call log
 app.route("/v1", liveCallsRoutes); // #135 D43 phase 3 — live-call transfers
 app.route("/v1", webrtcRoutes); // #135 D43 — browser softphone tokens
+// Lou reads through the whole app, so it can only find what the asker could.
+app.route("/v1", louRoutes((request, env, ctx) => app.fetch(request, env, ctx)));
 app.route("/v1", ringBeaconsRoutes); // D142 ring beacons: device-side ring stages
 
 /**

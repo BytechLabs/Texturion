@@ -1553,6 +1553,7 @@ const aiOutcomeSchema = z.object({
     "voicemail_intake",
     "call_wrapup",
     "thread_summary",
+    "ask",
   ]),
   // Three outcomes, never a rate. #431's own devil's advocate is right that
   // acceptance is noisy: a discard can mean "the draft was wrong" or "I wanted to

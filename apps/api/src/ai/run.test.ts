@@ -39,6 +39,7 @@ const SETTINGS = {
   voicemail_intake: true,
   call_wrapup: true,
   summarize_threads: true,
+  ask_lou: true,
 };
 
 /**

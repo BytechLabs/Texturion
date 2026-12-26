@@ -31,7 +31,8 @@ export interface AiDisclosure {
     | "voicemail_transcript"
     | "voicemail_intake"
     | "call_wrapup"
-    | "thread_summary";
+    | "thread_summary"
+    | "ask";
   /**
    * What a customer would call it — a catalogue KEY since #228.
    *
@@ -82,7 +83,9 @@ export type AiDisclosureKey =
   | "misc.aiCallWrapupLabel"
   | "misc.aiCallWrapupSends"
   | "misc.aiThreadSummaryLabel"
-  | "misc.aiThreadSummarySends";
+  | "misc.aiThreadSummarySends"
+  | "misc.aiAskLabel"
+  | "misc.aiAskSends";
 
 export const AI_DISCLOSURES: readonly AiDisclosure[] = [
   {
@@ -153,6 +156,14 @@ export const AI_DISCLOSURES: readonly AiDisclosure[] = [
     // it cannot become last quarter's number.
     sends: "misc.aiThreadSummarySends",
     models: ["@cf/meta/llama-3.1-8b-instruct-fast", "@cf/google/gemma-4-26b-a4b-it"],
+    defaultOn: true,
+  },
+  {
+    key: "ask",
+    label: "misc.aiAskLabel",
+    // The only feature that sends crew notes, so the sentence has to say so.
+    sends: "misc.aiAskSends",
+    models: ["@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.1-8b-instruct-fast"],
     defaultOn: true,
   },
 ] as const;

@@ -19,6 +19,7 @@ import {
 } from "../calls/voicemail-transcript";
 import { SUGGEST_REPLY_FEATURE_SPEC } from "../messaging/reply-suggestions";
 import { THREAD_SUMMARY_FEATURE_SPEC } from "../messaging/thread-summary";
+import { ASK_LOU_FEATURE_SPEC } from "../lou/ask";
 import { ENRICHMENT_FEATURE_SPEC } from "../tasks/enrichment";
 
 import { CALL_WRAPUP_FEATURE_SPEC } from "./call-wrapup";
@@ -68,6 +69,7 @@ export interface AiFeatureUsage {
  * and reported wrongly in the other.
  */
 export const AI_USAGE_FEATURES = [
+  ASK_LOU_FEATURE_SPEC,
   SUGGEST_REPLY_FEATURE_SPEC,
   // #247: beside drafting, because they are the two halves of the same thread —
   // one reads it, the other answers it — and because a crew comparing the two
@@ -86,6 +88,10 @@ export const AI_USAGE_FEATURES = [
 const AI_USAGE_COPY: Record<Locale, Record<string, Pick<AiFeatureSpec, "label" | "outcomes">>> = {
   en: Object.fromEntries(AI_USAGE_FEATURES.map((spec) => [spec.key, spec])),
   "fr-CA": {
+    ask: {
+      label: "Questions à Lou",
+      outcomes: { used: "élément cité ouvert", edited: null, discarded: null },
+    },
     suggest_reply: {
       label: "Brouillons de réponse",
       outcomes: { used: "envoyé tel quel", edited: "envoyé après modification", discarded: "non utilisé" },

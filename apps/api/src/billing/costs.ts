@@ -223,6 +223,8 @@ export const AI_UNIT_COST_CENTS = {
   call_wrapup: 0.1,
   /** 19,500 input characters and 128 output tokens, on the 8B Llama and its Gemma fallback. */
   thread_summary: 0.08,
+  /** Three calls about 24,000 characters of records, on Gemma and then Llama. Worked out in lou/ask.ts. */
+  ask: 0.54,
 } as const;
 
 /** The `company_ai_usage.feature` keys the cost model knows how to price. */

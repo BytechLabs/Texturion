@@ -266,6 +266,7 @@ const SUITES = [
   "repeating_visits",
   "task_checklist",
   "persons_numbers",
+  "ask_lou",
 ];
 
 const args = process.argv.slice(2);

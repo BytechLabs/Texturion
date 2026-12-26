@@ -51,6 +51,11 @@ export interface CompanyAiSettings {
    * from the last twelve messages has not thereby agreed to send forty.
    */
   summarize_threads: boolean;
+  /**
+   * Whether the crew can ask Lou questions. What it reads to answer, crew notes
+   * included, is only ever what the person asking can open themselves.
+   */
+  ask_lou: boolean;
 }
 
 /**
@@ -86,12 +91,14 @@ export const DEFAULT_AI_SETTINGS: CompanyAiSettings = {
    * never found, while the disclosure page names it in its own row either way.
    */
   summarize_threads: true,
+  // Nothing is read until somebody asks, and nothing reaches a customer.
+  ask_lou: true,
 };
 
 /** The columns that make up the settings row, for a `select`. */
 export const AI_SETTINGS_COLUMNS =
   "enrich_task_address,enrich_task_due,suggest_replies,business_description," +
-  "transcribe_voicemail,voicemail_intake,call_wrapup,summarize_threads";
+  "transcribe_voicemail,voicemail_intake,call_wrapup,summarize_threads,ask_lou";
 
 /** Company AI toggles, falling back to the defaults when the row is absent. */
 export async function loadAiSettings(

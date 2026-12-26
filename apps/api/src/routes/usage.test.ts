@@ -209,6 +209,15 @@ describe("GET /v1/usage", () => {
       // touched yet still has to say where it stands.
       ai: [
         {
+          key: "ask",
+          label: "question",
+          used: 0,
+          cap: 500,
+          enabled: true,
+          outcomes: [],
+          outcomesRecorded: 0,
+        },
+        {
           key: "suggest_reply",
           label: "reply drafting",
           used: 40,

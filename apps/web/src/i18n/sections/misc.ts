@@ -34,6 +34,8 @@ export const miscEn = {
   aiCallWrapupSends: "the crew member's own dictation after a call has ended, to write it down as a note. Never the call itself and never the customer's voice",
   aiThreadSummaryLabel: "Conversation catch-ups",
   aiThreadSummarySends: "up to the 40 most recent messages in that conversation, to write a short catch-up for somebody on the crew who has not read it. Internal notes are never included",
+  aiAskLabel: "Questions to Lou",
+  aiAskSends: "the question, and the records needed to answer it: customer details, texts, crew notes, voicemail transcripts, calls, tasks, visits, quotes and payments. Only what the person asking can open themselves, and only when they ask",
   // The job-photo page a homeowner opens (#294), drawn in the crew's language.
   photoLinkUnavailableTitle: "This link isn't available",
   photoLinkUnavailableDetail:
@@ -315,6 +317,8 @@ export const miscFr: Translated<typeof miscEn> = {
   aiCallWrapupSends: "la dictée du membre de l'équipe après la fin de l'appel, pour la mettre par écrit sous forme de note. Jamais l'appel lui-même et jamais la voix du client",
   aiThreadSummaryLabel: "Résumés de conversation",
   aiThreadSummarySends: "jusqu'aux 40 messages les plus récents de cette conversation, pour rédiger un court résumé à l'intention d'un membre de l'équipe qui ne l'a pas lue. Les notes internes ne sont jamais incluses",
+  aiAskLabel: "Questions à Lou",
+  aiAskSends: "la question, et ce qu'il faut pour y répondre : coordonnées des clients, textos, notes de l'équipe, transcriptions de messages vocaux, appels, tâches, visites, devis et paiements. Seulement ce que la personne qui pose la question peut ouvrir elle-même, et seulement quand elle la pose",
   photoLinkUnavailableTitle: "Ce lien n'est pas disponible",
   photoLinkUnavailableDetail:
     "Il a peut-être expiré. Demandez-en un nouveau à la personne qui vous l'a envoyé.",

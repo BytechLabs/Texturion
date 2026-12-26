@@ -113,6 +113,8 @@ describe("#431 — every AI feature says what its own outcomes mean", () => {
     // person not doing something. It also has nothing to edit, because a
     // summary is not a draft.
     expect(missing.toSorted()).toEqual([
+      "ask.discarded",
+      "ask.edited",
       "thread_summary.discarded",
       "thread_summary.edited",
       "voicemail_intake.edited",

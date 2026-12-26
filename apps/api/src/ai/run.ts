@@ -2,7 +2,8 @@
  * The ONE door onto Lou.
  *
  * Every AI cost center — task enrichment, drafted replies, voicemail
- * transcription, and whatever comes next — runs through `runAiFeature`. It is
+ * transcription, and whatever comes next — runs through `runAiFeature`, or
+ * through `openAiFeature` when one request takes several answers. This is
  * the only place that calls `env.AI.run`, so a feature cannot reach the model
  * without also going through the company's opt-in, its own monthly cap, and
  * the timeout.
@@ -152,6 +153,24 @@ export type AiRunResult =
   | { ok: true; raw: unknown }
   | { ok: false; reason: AiRunFailure };
 
+/** One request to a model, and the second model to try when the first is no use. */
+export interface AiRequest {
+  model: string;
+  input: AiInput;
+  /**
+   * A second model to try when the first answers with nothing the caller can
+   * use. It runs inside the SAME reservation: the monthly cap counts requests
+   * a person asked for, not how many shapes it took to answer one, and
+   * reserving per attempt would halve every cap that has a fallback.
+   */
+  fallback?: { model: string; input: AiInput };
+  /**
+   * Whether a raw answer is usable. Only consulted to decide on the
+   * fallback; the caller still parses the value it gets back.
+   */
+  accept?: (raw: unknown) => boolean;
+}
+
 /**
  * Run one model call for one company under one feature's budget.
  *
@@ -163,126 +182,163 @@ export type AiRunResult =
 export async function runAiFeature(
   env: Env,
   db: Db,
+  args: AiRequest & {
+    companyId: string;
+    spec: AiFeatureSpec;
+    /** Pre-loaded settings, when the caller already fetched them. */
+    settings?: CompanyAiSettings;
+  },
+): Promise<AiRunResult> {
+  const { companyId, spec, settings, ...request } = args;
+  const opened = await openAiFeature(env, db, { companyId, spec, settings, calls: 1 });
+  return opened.ok ? opened.ask(request) : opened;
+}
+
+export type AiOpened =
+  | { ok: true; ask: (request: AiRequest) => Promise<AiRunResult> }
+  | { ok: false; reason: AiRunFailure };
+
+/**
+ * The same door for a feature that needs more than one answer to finish one
+ * request. It counts once against the monthly cap, so what bounds the cost of
+ * one request is `calls` and `within`: past either, `ask` refuses without
+ * calling a model.
+ */
+export async function openAiFeature(
+  env: Env,
+  db: Db,
   args: {
     companyId: string;
     spec: AiFeatureSpec;
-    model: string;
-    input: AiInput;
-    /** Pre-loaded settings, when the caller already fetched them. */
     settings?: CompanyAiSettings;
-    /**
-     * A second model to try when the first answers with nothing the caller can
-     * use. It runs inside the SAME reservation: the monthly cap counts requests
-     * a person asked for, not how many shapes it took to answer one, and
-     * reserving per attempt would halve every cap that has a fallback.
-     */
-    fallback?: { model: string; input: AiInput };
-    /**
-     * Whether a raw answer is usable. Only consulted to decide on the
-     * fallback; the caller still parses the value it gets back.
-     */
-    accept?: (raw: unknown) => boolean;
+    /** How many times `ask` may be called. */
+    calls: number;
+    /** Milliseconds every call together may take. Left out, only the spec's own timeout applies. */
+    within?: number;
   },
-): Promise<AiRunResult> {
+): Promise<AiOpened> {
   const { companyId, spec } = args;
   try {
-    if (!env.AI) return { ok: false, reason: "unavailable" };
-
-    // #283: the AI kill switch, at the one gate every AI feature passes
-    // through. Reads as "unavailable" rather than "disabled" on purpose —
-    // "disabled" is the customer's own setting, and conflating an incident
-    // with a preference would make the switch invisible in support.
-    if (await isKilled(env, "kill:ai", companyId, db)) {
-      return { ok: false, reason: "unavailable" };
-    }
-
-    const settings = args.settings ?? (await loadAiSettings(db, companyId));
-    if (!spec.enabled(settings)) return { ok: false, reason: "disabled" };
-
-    // #581: Lou stops spending on a workspace that has stopped paying. Here,
-    // because this is the one door — a check at each cost centre is a check the
-    // next cost centre forgets.
-    //
-    // AFTER the opt-in, so a workspace that switched the feature off hears
-    // about its own switch rather than about its card. BEFORE the reservation,
-    // so a dead workspace's month is not walked down by requests that were
-    // never going to be answered: the ledger is what the cap reads, and it
-    // should count spending, not refusals.
-    if (!(await mayStillSpend(db, companyId, spec))) {
-      return { ok: false, reason: "subscription_inactive" };
-    }
-
-    const reservation = await reserveAiUsage(db, {
-      companyId,
-      feature: spec.key,
-      cap: spec.cap,
-    });
-    if (reservation.reached_cap) {
-      // Never blocks the call that reached it, which is still within the cap.
-      await reportAiCapReached(env, {
-        companyId,
-        label: spec.label,
-        cap: spec.cap,
-        stops: spec.stops,
-      }).catch((error: unknown) => {
-        void reportHandledFailure(env, "ai-cap-notice", error, {
-          ids: { companyId, feature: spec.key },
-        });
-      });
-    }
-    if (reservation.over_cap) return { ok: false, reason: "over_cap" };
-
-    const attempts = args.fallback
-      ? [{ model: args.model, input: args.input }, args.fallback]
-      : [{ model: args.model, input: args.input }];
-    for (const [index, attempt] of attempts.entries()) {
-      const last = index === attempts.length - 1;
-      // Each attempt catches its OWN failure. A model that REJECTS is the main
-      // reason a second shape exists (a wrong input contract rejects, it does
-      // not answer with something unusable), so letting a rejection escape to
-      // the outer catch would skip the fallback in exactly the case it was
-      // added for.
-      let raw: unknown;
-      try {
-        raw = await Promise.race([
-          // Built HERE, one attempt at a time (see {@link AiInput}): past every
-          // refusal above, and the fallback's shape only if the first shape
-          // actually failed. A thunk that throws is this attempt's failure like
-          // any other, which is what the per-attempt catch is for.
-          env.AI.run(attempt.model, resolveAiInput(attempt.input)),
-          new Promise<typeof TIMED_OUT>((resolve) => {
-            setTimeout(() => resolve(TIMED_OUT), spec.timeoutMs);
-          }),
-        ]);
-      } catch (error) {
-        if (last) {
-          void reportHandledFailure(env, "ai-model-response", error, {
-            ids: { companyId, feature: spec.key, model: attempt.model },
-          });
-          return { ok: false, reason: "model_error" };
-        }
-        console.warn(`ai ${spec.key}: retrying after ${attempt.model} failed:`, errorLogText(error));
-        continue;
-      }
-      if (raw === TIMED_OUT) {
-        console.error(
-          `ai ${spec.key}: ${attempt.model} timed out after ${spec.timeoutMs}ms`,
-        );
-        if (last) return { ok: false, reason: "model_error" };
-        continue;
-      }
-      if (last || args.accept === undefined || args.accept(raw)) {
-        return { ok: true, raw };
-      }
-      console.warn(`ai ${spec.key}: ${attempt.model} returned nothing usable`);
-    }
-    return { ok: false, reason: "model_error" };
+    const refusal = await refuseSpending(env, db, companyId, spec, args.settings);
+    if (refusal !== null) return { ok: false, reason: refusal };
   } catch (error) {
     void reportHandledFailure(env, "ai-run", error, {
-      ids: { companyId, feature: spec.key, model: args.model },
+      ids: { companyId, feature: spec.key },
     });
     return { ok: false, reason: "model_error" };
   }
+  const until = args.within === undefined ? Infinity : Date.now() + args.within;
+  let left = args.calls;
+  return {
+    ok: true,
+    ask: async (request) => {
+      if (left <= 0) return { ok: false, reason: "model_error" };
+      left -= 1;
+      return callModels(env, { companyId, spec, until }, request);
+    },
+  };
+}
+
+/** Every check that comes before a model, in order. Null means go ahead: one unit is reserved. */
+async function refuseSpending(
+  env: Env,
+  db: Db,
+  companyId: string,
+  spec: AiFeatureSpec,
+  known: CompanyAiSettings | undefined,
+): Promise<AiRunFailure | null> {
+  if (!env.AI) return "unavailable";
+
+  // #283: the AI kill switch, at the one gate every AI feature passes
+  // through. Reads as "unavailable" rather than "disabled" on purpose —
+  // "disabled" is the customer's own setting, and conflating an incident
+  // with a preference would make the switch invisible in support.
+  if (await isKilled(env, "kill:ai", companyId, db)) return "unavailable";
+
+  const settings = known ?? (await loadAiSettings(db, companyId));
+  if (!spec.enabled(settings)) return "disabled";
+
+  // #581: Lou stops spending on a workspace that has stopped paying. Here,
+  // because this is the one door — a check at each cost centre is a check the
+  // next cost centre forgets.
+  //
+  // AFTER the opt-in, so a workspace that switched the feature off hears
+  // about its own switch rather than about its card. BEFORE the reservation,
+  // so a dead workspace's month is not walked down by requests that were
+  // never going to be answered: the ledger is what the cap reads, and it
+  // should count spending, not refusals.
+  if (!(await mayStillSpend(db, companyId, spec))) return "subscription_inactive";
+
+  const reservation = await reserveAiUsage(db, {
+    companyId,
+    feature: spec.key,
+    cap: spec.cap,
+  });
+  if (reservation.reached_cap) {
+    // Never blocks the call that reached it, which is still within the cap.
+    await reportAiCapReached(env, {
+      companyId,
+      label: spec.label,
+      cap: spec.cap,
+      stops: spec.stops,
+    }).catch((error: unknown) => {
+      void reportHandledFailure(env, "ai-cap-notice", error, {
+        ids: { companyId, feature: spec.key },
+      });
+    });
+  }
+  return reservation.over_cap ? "over_cap" : null;
+}
+
+async function callModels(
+  env: Env,
+  { companyId, spec, until }: { companyId: string; spec: AiFeatureSpec; until: number },
+  request: AiRequest,
+): Promise<AiRunResult> {
+  const attempts = request.fallback
+    ? [{ model: request.model, input: request.input }, request.fallback]
+    : [{ model: request.model, input: request.input }];
+  for (const [index, attempt] of attempts.entries()) {
+    const last = index === attempts.length - 1;
+    const patience = Math.min(spec.timeoutMs, until - Date.now());
+    if (patience <= 0) return { ok: false, reason: "model_error" };
+    // Each attempt catches its OWN failure. A model that REJECTS is the main
+    // reason a second shape exists (a wrong input contract rejects, it does
+    // not answer with something unusable), so letting a rejection escape
+    // would skip the fallback in exactly the case it was added for.
+    let raw: unknown;
+    try {
+      raw = await Promise.race([
+        // Built HERE, one attempt at a time (see {@link AiInput}): past every
+        // refusal above, and the fallback's shape only if the first shape
+        // actually failed. A thunk that throws is this attempt's failure like
+        // any other, which is what the per-attempt catch is for.
+        env.AI!.run(attempt.model, resolveAiInput(attempt.input)),
+        new Promise<typeof TIMED_OUT>((resolve) => {
+          setTimeout(() => resolve(TIMED_OUT), patience);
+        }),
+      ]);
+    } catch (error) {
+      if (last) {
+        void reportHandledFailure(env, "ai-model-response", error, {
+          ids: { companyId, feature: spec.key, model: attempt.model },
+        });
+        return { ok: false, reason: "model_error" };
+      }
+      console.warn(`ai ${spec.key}: retrying after ${attempt.model} failed:`, errorLogText(error));
+      continue;
+    }
+    if (raw === TIMED_OUT) {
+      console.error(`ai ${spec.key}: ${attempt.model} timed out after ${patience}ms`);
+      if (last) return { ok: false, reason: "model_error" };
+      continue;
+    }
+    if (last || request.accept === undefined || request.accept(raw)) {
+      return { ok: true, raw };
+    }
+    console.warn(`ai ${spec.key}: ${attempt.model} returned nothing usable`);
+  }
+  return { ok: false, reason: "model_error" };
 }
 
 /** The input, built now if it was deferred. */
