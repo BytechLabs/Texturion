@@ -46,7 +46,7 @@ final class MoneyLineTests: XCTestCase {
     func testADraftNobodySentIsNotAFailedOne() throws {
         let shown = line(try quote("draft", ["send"]))
         XCTAssertEqual(shown.title, "Quote for $480, not\u{00A0}sent")
-        XCTAssertEqual(shown.main?.label, "Send $480")
+        XCTAssertEqual(shown.main?.label, "Send for $480")
     }
 
     func testHowAQuoteEndedIsInItsTitle() throws {

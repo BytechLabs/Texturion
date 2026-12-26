@@ -348,6 +348,9 @@ private struct NoteLine: View {
     private var done: Bool { note.done_at != nil }
     private var ink: Color { tone?.ink ?? BrandColor.ink }
     private var quiet: Color { tone?.ink.opacity(0.8) ?? BrandColor.muted500 }
+    private var written: TimedText {
+        timedText(locale: appLocale) { time in "\(author), \(time(note.created_at))" }
+    }
 
     var body: some View {
         Button(action: onOpen) {
@@ -366,10 +369,10 @@ private struct NoteLine: View {
                         .lineLimit(3)
                         .opacity(done ? finishedOpacity : 1)
                 }
-                Text("\(author), \(relativeTime(note.created_at))")
+                Text(written.visible)
                     .font(.golos(13))
                     .foregroundStyle(quiet)
-                    .accessibilityLabel("\(author), \(TimestampFormat.spoken(note.created_at, locale: appLocale))")
+                    .spokenAs(written)
             }
             .multilineTextAlignment(.leading)
             .padding(.horizontal, 16)

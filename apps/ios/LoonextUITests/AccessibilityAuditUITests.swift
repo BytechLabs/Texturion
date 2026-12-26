@@ -158,7 +158,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     /// is further down or under the keyboard.
     func testEvidenceTaskScreens() {
         for theme in ["light", "dark"] {
-            evidence("taskDetail", showing: "Add an address", theme)
+            evidence("taskDetail", showing: "Book a time", theme)
             evidence("taskDetailBooked", showing: "Booked", theme)
             evidence("taskDetailFull", showing: "Repeats every", theme) { $0.swipeUp() }
             evidence("taskDetailHidden", showing: "access to its number", theme)
@@ -185,8 +185,12 @@ final class AccessibilityAuditUITests: XCTestCase {
     func testEvidenceTaskSheets() {
         let app = launchEvidence("taskDetail", "light")
         defer { app.terminate() }
+        let more = app.buttons["More"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 40))
+        more.tap()
         let due = app.buttons["Add a due date"].firstMatch
-        XCTAssertTrue(due.waitForExistence(timeout: 40))
+        XCTAssertTrue(due.waitForExistence(timeout: 10))
+        attach(app, "task more menu", "light")
         due.tap()
         XCTAssertTrue(app.buttons["Next week"].firstMatch.waitForExistence(timeout: 10))
         sleep(1)

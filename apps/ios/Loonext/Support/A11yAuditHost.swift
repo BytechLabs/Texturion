@@ -87,7 +87,7 @@ struct A11yAuditHost: View {
         case .thread:
             VStack(spacing: 0) {
                 threadTimelineFixture()
-                composerFixture()
+                composerFixture().fixedSize(horizontal: false, vertical: true)
             }
         case .threadActionCards:
             threadActionCardsFixture()
@@ -143,7 +143,7 @@ struct A11yAuditHost: View {
             Spacer(minLength: 0)
             ThreadActionCards {
                 ForEach(0..<24) { index in
-                    Text(verbatim: "\(index)").frame(maxWidth: .infinity, minHeight: 44)
+                    Text(verbatim: "Queued \(index)").frame(maxWidth: .infinity, minHeight: 44)
                 }
             }
             composerFixture()
