@@ -11,10 +11,12 @@
 
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
+import { useId } from "react";
 
 import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
+import { Switch } from "@/components/ui/switch";
 
 /**
  * Shared scaffolding for every settings detail page (G8): mobile back link
@@ -53,10 +55,19 @@ export function SettingsPage({
   );
 }
 
+/** The one switch a card is about, beside its title. */
+export interface CardSwitch {
+  checked: boolean;
+  disabled: boolean;
+  onCheckedChange: (next: boolean) => void;
+}
+
 export function SettingsCard({
   id,
   title,
   description,
+  toggle,
+  note,
   children,
   footer,
   className,
@@ -64,29 +75,46 @@ export function SettingsCard({
   id?: string;
   title?: string;
   description?: string;
-  children: React.ReactNode;
+  /** Named by the title, so the card doesn't say its name twice. */
+  toggle?: CardSwitch;
+  /** Under the title and its switch. */
+  note?: React.ReactNode;
+  /** Leave it empty while the switch is off, and only the title and switch are drawn. */
+  children?: React.ReactNode;
   footer?: React.ReactNode;
   className?: string;
 }) {
+  const toggleId = useId();
+  const hasHeader = Boolean(title || description);
   return (
     // §2.4 border-first, no card shadow. Interior rules use the softer
     // stone-100 divider (§2.1 border-subtle) so the header/footer splits almost
     // disappear while the card edge stays crisp.
     <section id={id} className={cn("rounded-lg border bg-card", className)}>
-      {(title || description) && (
-        <div className="space-y-1 border-b border-border-subtle px-5 py-4 sm:px-6">
-          {/* Section heading — 18px/600, the confident §3.6 rung. */}
-          {title && (
-            <h2 className="text-[1.0625rem] font-semibold tracking-tight">
-              {title}
-            </h2>
-          )}
-          {description && (
-            <p className="text-sm text-muted-foreground">{description}</p>
-          )}
+      {hasHeader && (
+        <div
+          className={cn("px-5 py-4 sm:px-6", children && "border-b border-border-subtle")}
+        >
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0 space-y-1">
+              {/* Section heading — 18px/600, the confident §3.6 rung. */}
+              {title && (
+                <h2 className="text-[1.0625rem] font-semibold tracking-tight">
+                  {toggle ? <label htmlFor={toggleId}>{title}</label> : title}
+                </h2>
+              )}
+              {description && (
+                <p className="text-sm text-muted-foreground">{description}</p>
+              )}
+            </div>
+            {toggle && (
+              <Switch id={toggleId} className="tap-target" {...toggle} />
+            )}
+          </div>
+          {note}
         </div>
       )}
-      <div className="px-5 py-5 sm:px-6">{children}</div>
+      {children && <div className="px-5 py-5 sm:px-6">{children}</div>}
       {footer && (
         <div className="border-t border-border-subtle bg-muted/30 px-5 py-3.5 sm:px-6">
           {footer}

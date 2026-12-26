@@ -407,8 +407,7 @@ object DomainStrings : AppStrings.Section {
         "domain.autoTextsHoldUnverifiedCaption" to
             "A reminder repeats a time from your calendar, so it waits until that calendar was checked recently.",
         "domain.autoTextsDefault" to "{value} (default)",
-        "domain.autoTextsRatingTitle" to "Rating question after a task",
-        "domain.autoTextsRatingEnabled" to "Ask how it went",
+        "domain.autoTextsRatingEnabled" to "Ask how it went after a task",
         "domain.autoTextsRatingPreview" to "What the customer gets",
         "domain.autoTextsRatingDelay" to "Wait before asking",
         "domain.autoTextsRatingExpiry" to "Stop trying to ask for a rating after",
@@ -1008,8 +1007,7 @@ object DomainStrings : AppStrings.Section {
         "domain.autoTextsHoldUnverifiedCaption" to
             "Un rappel répète une heure de votre calendrier : il attend que ce calendrier ait été vérifié récemment.",
         "domain.autoTextsDefault" to "{value} (par défaut)",
-        "domain.autoTextsRatingTitle" to "Question de satisfaction après une tâche",
-        "domain.autoTextsRatingEnabled" to "Demander comment ça s'est passé",
+        "domain.autoTextsRatingEnabled" to "Demander comment ça s'est passé après une tâche",
         "domain.autoTextsRatingPreview" to "Ce que le client reçoit",
         "domain.autoTextsRatingDelay" to "Attendre avant de demander",
         "domain.autoTextsRatingExpiry" to "Cesser de demander une évaluation après",

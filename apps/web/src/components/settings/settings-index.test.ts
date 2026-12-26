@@ -12,7 +12,7 @@ import { settingsSectionOf } from "@/components/settings/settings-nav";
  * #719: the settings search index and the settings pages must agree.
  *
  * Reads the source of every settings page and settings component. A setting is
- * a `<SettingsCard>`; the index names each by the `id` on its card, which is
+ * a `<SettingsCard>`, or a `<CompanySwitchCard>` that draws one; the index names each by the `id` on its card, which is
  * what the search scrolls to. This fails when
  *   - an index entry points at an id no settings file has,
  *   - two entries share an anchor,
@@ -30,9 +30,11 @@ const ROOTS = [
  * trash rows come from data, so there is nothing fixed to point at. Each is
  * reached by its section's own entry instead.
  */
-const CONTENT_FILES = new Set([
+const SKIPPED_FILES = new Set([
   "app/(app)/settings/whats-new/page.tsx",
   "components/settings/trash-list.tsx",
+  // CompanySwitchCard itself. The scan checks each card made with it.
+  "components/settings/company-switch-row.tsx",
 ]);
 
 function sourceFiles(dir: string): string[] {
@@ -77,12 +79,12 @@ function scan() {
     const rel = relative(SRC, file).split(sep).join("/");
     const source = readFileSync(file, "utf8");
     for (const match of source.matchAll(/\bid="([A-Za-z][\w-]*)"/g)) ids.add(match[1]);
-    for (const match of source.matchAll(/<SettingsCard(?=[\s>])/g)) {
+    for (const match of source.matchAll(/<(?:SettingsCard|CompanySwitchCard)(?=[\s>])/g)) {
       const tag = openingTag(source, match.index + match[0].length);
       cards.push({
         file: rel,
         id: /\bid="([^"]+)"/.exec(tag)?.[1] ?? null,
-        titled: /\btitle=/.test(tag),
+        titled: /\btitle=/.test(tag) || match[0] === "<CompanySwitchCard",
       });
     }
   }
@@ -90,7 +92,7 @@ function scan() {
 }
 
 const { cards, ids } = scan();
-const settingCards = cards.filter((card) => !CONTENT_FILES.has(card.file) && card.titled);
+const settingCards = cards.filter((card) => !SKIPPED_FILES.has(card.file) && card.titled);
 const indexed = new Set(SETTINGS_INDEX.map((entry) => entry.anchor));
 
 describe(`#719 settings index against the pages (${cards.length} cards found, ${settingCards.length} settings checked, ${SETTINGS_INDEX.length} entries)`, () => {

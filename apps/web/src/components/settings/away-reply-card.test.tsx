@@ -33,9 +33,14 @@ describe(AwayReplyCard, () => {
     expect(render({})).not.toContain(NO_HOURS);
   });
 
+  it("shows names instead of codes", () => {
+    const html = render({ away_message: "Hi {first_name}, {business_name} is closed." });
+    expect(html).toContain("Hi [first name], Ace Plumbing is closed.");
+  });
+
   it("shows only its switch while it is off", () => {
     const html = render({ away_enabled: false, business_hours: {} });
-    expect(html).toContain("Text customers back when you&#x27;re closed");
+    expect(html.match(/Text customers back when you&#x27;re closed/g)).toHaveLength(1);
     expect(html).not.toContain("Your away message");
     expect(html).not.toContain(NO_HOURS);
   });

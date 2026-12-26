@@ -28,7 +28,7 @@
       "why": "ApiException keeps a stable English message for crash and support diagnostics, while the adjacent messageKey and messageVars are what customer surfaces render. Translating these diagnostic fallbacks would fragment searchable incidents by device locale; omitting the keys would expose English, so both are enforced here.",
       "literals": [
         "You're signed out.",
-        "Something went wrong ($status).",
+        "Something went wrong. Try again.",
         "Can't reach Loonext. Check your connection."
       ]
     },
@@ -71,7 +71,7 @@
       "why": "These are stable English diagnostics attached to failures that also carry catalogue message keys; every rendered surface resolves the key in the reader's locale. Translating the diagnostic field would make support evidence locale-dependent without changing customer-visible copy.",
       "literals": [
         "You're signed out.",
-        "Something went wrong (\\(status)).",
+        "Something went wrong. Try again.",
         "Bad request URL.",
         "Can't reach Loonext. Check your connection."
       ]
@@ -118,7 +118,7 @@
         "Content-Disposition: form-data; name=\\",
         "You're signed out.",
         "Can't reach Loonext. Check your connection.",
-        "Something went wrong (\\(status))."
+        "Something went wrong. Try again."
       ]
     },
     "Features/Settings/SettingsHome.swift": {

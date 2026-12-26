@@ -374,7 +374,6 @@ export const settingsEn = {
   emailRetryFailed: "Couldn't do that. Try again.",
 
   /* The emergency words and reply (#460). */
-  emergencyTitle: "Emergency texts",
   emergencyAlertLabel: "Alert everyone about an emergency",
   emergencyAlertHelp:
     "When a customer's text starts with an emergency word, everyone on the " +
@@ -959,7 +958,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "Nous réessaierons cette adresse à votre prochaine notification.",
   emailRetryFailed: "Impossible de faire cela. Réessayez.",
 
-  emergencyTitle: "Textos d'urgence",
   emergencyAlertLabel: "Alerter tout le monde en cas d'urgence",
   emergencyAlertHelp:
     "Quand le texto d'un client commence par un mot d'urgence, toute " +

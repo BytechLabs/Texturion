@@ -6,7 +6,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { SettingsCard } from "@/components/settings/section";
-import { Switch } from "@/components/ui/switch";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useSetWorkspaceMfa } from "@/lib/api/mfa";
@@ -90,24 +89,20 @@ export function RequireTwoFactorCard({
   }
 
   return (
-    <SettingsCard id="require-two-factor"
-      title={t("settingsMore.mfaTitle")}
-    >
-      <div className="flex items-center justify-between gap-4">
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-          {required ? whenItStarts + teamProgress : t("settingsMore.mfaOffBody")}
-        </p>
-        <Switch
-          className="tap-target"
-          checked={required}
-          disabled={setMfa.isPending}
-          aria-label={t("settingsMore.mfaTitle")}
-          onCheckedChange={(next) => {
+    <>
+      <SettingsCard
+        id="require-two-factor"
+        title={t("settingsMore.mfaTitle")}
+        description={required ? whenItStarts + teamProgress : t("settingsMore.mfaOffBody")}
+        toggle={{
+          checked: required,
+          disabled: setMfa.isPending,
+          onCheckedChange: (next) => {
             if (next) setConfirming(true);
             else apply(false);
-          }}
-        />
-      </div>
+          },
+        }}
+      />
 
       <ConfirmDialog
         open={confirming}
@@ -155,6 +150,6 @@ export function RequireTwoFactorCard({
         onResend={gate.handleResend}
         onCancel={gate.handleDismiss}
       />
-    </SettingsCard>
+    </>
   );
 }

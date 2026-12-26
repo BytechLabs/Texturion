@@ -138,9 +138,13 @@ export {
   MERGE_FIELD_SAMPLES,
   MERGE_FIELD_TOKENS,
   MERGE_FIELD_VARIABLES,
+  messageFromBox,
+  messageInBox,
+  messageWords,
   type MergeFieldNameKey,
   type MergeFieldToken,
   type MergeFieldValues,
+  type MessageWords,
 } from "./merge-fields";
 
 export {

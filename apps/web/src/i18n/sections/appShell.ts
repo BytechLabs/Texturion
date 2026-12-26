@@ -184,20 +184,16 @@ export const appShellEn = {
 
   // ── Settings › Business hours, and the away reply ─────────────────────────
   hoursLoading: "Loading business hours",
-  hoursTitle: "Business hours",
   hoursDescription: "Time zone: {timezone}.",
   hoursUsualWeek: "Here is a usual week to start from. Change what differs, then save.",
   hoursSaveAction: "Save hours",
   hoursSaved: "Business hours saved.",
   hoursSaveFailed: "Couldn't save your hours. Try again.",
   hoursOwnersOnly: "Only owners and admins can change business hours.",
-  awayTitle: "Away reply",
   awayEnabledLabel: "Text customers back when you're closed",
   /** #721: with no hours there is no "outside your hours". */
   awayNoHours: "No business hours are set, so this reply only goes out on dates you've marked closed.",
   awayMessageLabel: "Your away message",
-  awayMergeHint: "{first_name} and {business_name} fill in automatically.",
-  awayPreview: "Preview",
 
   // ── Settings › Billing ────────────────────────────────────────────────────
   billingTitle: "Billing",
@@ -309,13 +305,10 @@ export const appShellEn = {
   callingHostedOnly:
     "Calls to your landline stay with your carrier. These settings apply once " +
     "you add or transfer a Loonext number.",
-  mctbTitle: "Missed calls",
   mctbEnabledLabel: "Text back missed calls",
   mctbEnabledBody:
     "When nobody answers, we text the caller so they can reply instead of calling someone else.",
   mctbMessageLabel: "Your text-back message",
-  mctbHint: "{business_name} fills in automatically.",
-  mctbPreviewLabel: "What the caller gets",
   voicemailTitle: "Voicemail",
   voicemailDescription:
     "When nobody answers, callers hear your greeting and can leave a message.",
@@ -810,7 +803,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Heures d'ouverture, et la réponse d'absence ──────────────
   hoursLoading: "Chargement des heures d'ouverture",
-  hoursTitle: "Heures d'ouverture",
   hoursDescription: "Fuseau horaire : {timezone}.",
   hoursUsualWeek:
     "Voici une semaine courante pour commencer. Changez ce qui diffère, puis " +
@@ -821,12 +813,9 @@ export const appShellFr: Translated<typeof appShellEn> = {
   hoursOwnersOnly:
     "Seuls les propriétaires et les administrateurs peuvent modifier les " +
     "heures d'ouverture.",
-  awayTitle: "Réponse d'absence",
   awayEnabledLabel: "Répondre aux clients par texto quand vous êtes fermé",
   awayNoHours: "Aucune heure d'ouverture n'est définie : cette réponse ne part donc que les jours que vous avez marqués comme fermés.",
   awayMessageLabel: "Votre message d'absence",
-  awayMergeHint: "{first_name} et {business_name} se remplissent automatiquement.",
-  awayPreview: "Aperçu",
 
   // ── Paramètres › Facturation ──────────────────────────────────────────────
   billingTitle: "Facturation",
@@ -945,14 +934,11 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "Les appels vers votre ligne fixe activée pour les textos restent chez votre " +
     "fournisseur. Ces réglages s'appliqueront dès que vous ajouterez ou transférerez un " +
     "numéro Loonext.",
-  mctbTitle: "Appels manqués",
-  mctbEnabledLabel: "Texter après les appels manqués",
+  mctbEnabledLabel: "Répondre par texto aux appels manqués",
   mctbEnabledBody:
     "Quand personne ne répond, nous textons l'appelant pour qu'il réponde au lieu d'appeler " +
     "ailleurs.",
   mctbMessageLabel: "Votre texto de rappel",
-  mctbHint: "{business_name} se remplit automatiquement.",
-  mctbPreviewLabel: "Ce que l'appelant reçoit",
   voicemailTitle: "Messagerie vocale",
   voicemailDescription:
     "Quand personne ne répond, l'appelant entend votre message d'accueil et " +

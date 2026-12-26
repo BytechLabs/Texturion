@@ -125,7 +125,6 @@ export function VoicemailCard({
         )}
         {readsAloud && (
           <AutoMessageField
-            id="vm-greeting"
             label={t("appShell.voicemailGreetingLabel")}
             value={greeting}
             defaultText={defaultText}

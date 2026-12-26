@@ -1,5 +1,6 @@
 "use client";
 
+import type { MessageWords } from "@loonext/shared";
 import type { ReactNode } from "react";
 
 import { AutoMessageField, customMessage } from "@/components/settings/auto-message-field";
@@ -15,21 +16,20 @@ export function AutoMessageForm({
   settingKey,
   label,
   hint,
+  words,
   saved,
   defaultText,
   canEdit,
-  sent,
   children,
 }: {
   settingKey: "away_message" | "emergency_message" | "mctb_message";
   label: string;
-  hint: string;
+  hint?: string;
+  words?: MessageWords;
   /** The owner's own words, or null while the default goes out. */
   saved: string | null;
   defaultText: string;
   canEdit: boolean;
-  /** The message as it arrives. */
-  sent?: (message: string) => { label: string; text: string };
   /** Anything to say about the message as it is being typed. */
   children?: (message: string) => ReactNode;
 }) {
@@ -48,9 +48,9 @@ export function AutoMessageForm({
   return (
     <div className="space-y-4">
       <AutoMessageField
-        id={settingKey}
         label={label}
         value={draft}
+        words={words}
         defaultText={defaultText}
         maxLength={1000}
         disabled={!canEdit}
@@ -59,7 +59,7 @@ export function AutoMessageForm({
           <p
             aria-live="polite"
             className={cn(
-              "text-xs text-muted-foreground transition-opacity duration-150",
+              "min-h-4 shrink-0 transition-opacity duration-150",
               state === "saving" || state === "saved" ? "opacity-100" : "opacity-0",
             )}
           >
@@ -67,7 +67,6 @@ export function AutoMessageForm({
             {state === "saved" && t("common.saved")}
           </p>
         }
-        sent={sent?.(message)}
         onChange={setDraft}
         onBlur={onBlur}
       />

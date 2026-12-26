@@ -54,6 +54,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.onCallChecking" to "Checking the rota…",
         "settingsMore.onCallEndShift" to "End shift",
         "settingsMore.onCallPut" to "Put somebody on call",
+        "settingsMore.onCallPutConfirm" to "Put on call",
+        "settingsMore.onCallWho" to "Who",
         "settingsMore.onCallAlone" to "It's only you here, so every call comes to you.",
         "settingsMore.onCallUpcoming" to "{name}, {start} to {end}",
         "settingsMore.onCallNowOn" to "{name} is on call",
@@ -581,7 +583,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.remindersAddAnother" to "Add another",
         "settingsMore.remindersSave" to "Save reminders",
         "settingsMore.discard" to "Discard",
-        "settingsMore.remindersBodyLabel" to "What it says",
+        "settingsMore.remindersTurnOn" to "Turn on",
+        "settingsMore.remindersRemoveAria" to "Remove reminder: {when}",
+        "settingsMore.remindersBodyAria" to "Reminder text: {when}",
         "settingsMore.remindersNowOff" to
             "Reminders are off. Nothing will go out automatically.",
         "settingsMore.remindersSaved" to "Saved. New tasks will carry these reminders.",
@@ -888,7 +892,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.twoFactorOff" to "Two-factor authentication is off.",
 
         // -- Two-factor for the whole team -------------------------------------
-        "settingsMore.securityTitle" to "Security",
         "settingsMore.requireTwoFactor" to "Require two-factor for everyone",
         "settingsMore.requireTwoFactorOff" to
             "Without it, a stolen password is enough to text your customers as you.",
@@ -1177,7 +1180,6 @@ object SettingsMoreStrings : AppStrings.Section {
         // The last resort when GoTrue refused in a shape we could not read. The
         // status code rides along because it is the one thing a support email
         // can be looked up by.
-        "settingsMore.somethingWentWrongStatus" to "Something went wrong ({status}).",
 
         // -- A carrier is filtering this number (#235) --------------------------
         // It never says "spam" or "flagged": we know delivery fell, we do not
@@ -1254,6 +1256,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.onCallChecking" to "Vérification du tour de garde…",
         "settingsMore.onCallEndShift" to "Terminer le quart",
         "settingsMore.onCallPut" to "Mettre quelqu'un de garde",
+        "settingsMore.onCallPutConfirm" to "Mettre de garde",
+        "settingsMore.onCallWho" to "Qui",
         "settingsMore.onCallAlone" to
             "Il n'y a que vous ici, alors tous les appels vous parviennent.",
         "settingsMore.onCallUpcoming" to "{name}, de {start} à {end}",
@@ -1800,7 +1804,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.remindersAddAnother" to "Ajouter un autre rappel",
         "settingsMore.remindersSave" to "Enregistrer les rappels",
         "settingsMore.discard" to "Abandonner",
-        "settingsMore.remindersBodyLabel" to "Ce que dit le rappel",
+        "settingsMore.remindersTurnOn" to "Activer",
+        "settingsMore.remindersRemoveAria" to "Retirer le rappel : {when}",
+        "settingsMore.remindersBodyAria" to "Texte du rappel : {when}",
         "settingsMore.remindersNowOff" to
             "Les rappels sont désactivés. Rien ne partira automatiquement.",
         "settingsMore.remindersSaved" to
@@ -2122,7 +2128,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.twoFactorOff" to "L'authentification à deux facteurs est désactivée.",
 
         // -- La double authentification pour toute l'équipe --------------------
-        "settingsMore.securityTitle" to "Sécurité",
         "settingsMore.requireTwoFactor" to "Exiger la double authentification pour tout le monde",
         "settingsMore.requireTwoFactorOff" to
             "Sans elle, un mot de passe volé suffit pour texter vos clients en votre nom.",
@@ -2412,8 +2417,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "Impossible de joindre Loonext. Vérifiez votre connexion.",
         "settingsMore.cantReachSignIn" to
             "Impossible de joindre le service de connexion. Vérifiez votre connexion.",
-        "settingsMore.somethingWentWrongStatus" to
-            "Une erreur s'est produite ({status}).",
 
         // Copié de `settingsMore.numberHealthRate` / `numberHealthRateUnknown` /
         // `numberHealthBody` sur le web, caractère pour caractère.

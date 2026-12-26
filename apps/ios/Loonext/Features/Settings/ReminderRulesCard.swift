@@ -9,13 +9,14 @@ import SwiftUI
 ///   start texting a live customer base automatically. So the empty card is not
 ///   a form waiting to be filled — it is the current, correct answer — and it
 ///   reads as an offer. *Applying: Smart Defaults, without applying them.*
-/// - **Two offsets, and the ceiling is shown rather than enforced by a
-///   refusal.** The day before, so the customer can still move it, and a couple
-///   of hours out, so somebody is home. A crew that texts five times is a crew
-///   whose customers stop reading.
-/// - **Chunking.** One row per rule: when it goes, whether it is on, and the
-///   words. A picker with merge-field chips and a preview pane would be more
-///   product than this decision has.
+/// - **Two offsets, and no way to add a third.** The day before, so the customer
+///   can still move it, and a couple of hours out, so somebody is home. A crew
+///   that texts five times is a crew whose customers stop reading.
+/// - **Chunking.** One row per rule: when it goes and the words. A picker with
+///   merge-field chips and a preview pane would be more product than this
+///   decision has.
+/// - **A reminder is there or it isn't.** There is no switch beside Remove. One
+///   that was switched off before stays off until somebody turns it on.
 /// - **Ethical friction where it belongs.** Removing a rule is one tap and
 ///   undoable by adding it back; nothing has been sent. The friction is that
 ///   nothing saves until Save, so an owner editing a text that reaches every
@@ -28,6 +29,7 @@ import SwiftUI
 @MainActor
 struct ReminderRulesCard: View {
     let scope: SettingsScope
+    let businessName: String
 
     @State private var loaded = false
     @State private var loadError: String?
@@ -45,6 +47,9 @@ struct ReminderRulesCard: View {
 
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
     private var dirty: Bool { draft != saved }
+    private var words: [String: String] {
+        MergeFields.messageWords(MergeFields.tokens, businessName: businessName, locale: appLocale)
+    }
 
     var body: some View {
         SettingsCard(
@@ -97,11 +102,13 @@ struct ReminderRulesCard: View {
         ForEach(Array(draft.enumerated()), id: \.element.rowId) { index, rule in
             ReminderRuleRow(
                 rule: rule,
+                words: words,
                 canEdit: canEdit && !saving,
                 takenOffsets: draft.map(\.offset_minutes),
                 onChange: { updated in draft[index] = updated },
                 onRemove: { draft.remove(at: index) }
             )
+            .padding(.top, index == 0 ? 0 : 12)
         }
 
         if canEdit, draft.count < cap {
@@ -180,6 +187,7 @@ struct ReminderRulesCard: View {
 @MainActor
 private struct ReminderRuleRow: View {
     let rule: ReminderRule
+    let words: [String: String]
     let canEdit: Bool
     let takenOffsets: [Int]
     let onChange: @MainActor (ReminderRule) -> Void
@@ -187,8 +195,12 @@ private struct ReminderRuleRow: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    private var spokenWhen: [String: String] {
+        ["when": AppointmentReminders.offsetLabel(rule.offset_minutes, locale: appLocale).lowercased()]
     }
 
     /// Two rules at the same offset is the same reminder arriving twice, which is the
@@ -224,32 +236,30 @@ private struct ReminderRuleRow: View {
                     }
                 )
 
-                Toggle(
-                    "",
-                    isOn: Binding(
-                        get: { rule.enabled },
-                        set: { enabled in
-                            var updated = rule
-                            updated.enabled = enabled
-                            onChange(updated)
-                        }
-                    )
-                )
-                .labelsHidden()
-                .tint(BrandColor.accentMark)
-                .disabled(!canEdit)
+                if !rule.enabled {
+                    Button(t("settingsMore.remindersTurnOn")) {
+                        var updated = rule
+                        updated.enabled = true
+                        onChange(updated)
+                    }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+                    .disabled(!canEdit)
+                }
 
-                Spacer()
+                Spacer(minLength: 0)
 
                 if canEdit {
-                    Button(t("settingsMore.remove"), role: .destructive, action: onRemove)
-                        .buttonStyle(.secondary(BrandColor.destructive))
-                        .controlSize(.small)
+                    PaperIconButton(
+                        systemImage: "xmark",
+                        label: t("settingsMore.remindersRemoveAria", spokenWhen),
+                        action: onRemove
+                    )
                 }
             }
 
-            TextField(
-                t("settingsMore.remindersBodyLabel"),
+            MessageBox(
+                label: t("settingsMore.remindersBodyAria", spokenWhen),
                 text: Binding(
                     get: { rule.body },
                     set: { body in
@@ -258,12 +268,9 @@ private struct ReminderRuleRow: View {
                         onChange(updated)
                     }
                 ),
-                axis: .vertical
+                words: words,
+                enabled: canEdit && rule.enabled
             )
-            .textFieldStyle(.roundedBorder)
-            .lineLimit(2 ... 4)
-            .disabled(!canEdit)
         }
-        .padding(.top, 12)
     }
 }

@@ -125,19 +125,20 @@ describe(GreetingRecorder, () => {
       }));
     });
 
-    it("offers no new recording, only a way to delete one", () => {
+    const LIMIT = "You have 25 greetings, the most a workspace can keep.";
+
+    it("says so, with the list, only once somebody wants to record", () => {
       render(<GreetingRecorder useFor="voicemail" />);
-      expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-        "Delete a greeting",
-      ]);
-      expect(screen.getByText("You have 25 greetings, the most a workspace can keep.")).toBeInstanceOf(
-        Element,
-      );
+      expect(screen.queryByText(LIMIT)).toBeNull();
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: "Record another" }));
+      expect(screen.getByRole("dialog", { name: "Delete a greeting" })).toBeInstanceOf(Element);
+      expect(screen.getByText(LIMIT)).toBeInstanceOf(Element);
     });
 
     it("deletes any of them after asking, without callers hearing it first", async () => {
       render(<GreetingRecorder useFor="voicemail" />);
-      fireEvent.click(screen.getByRole("button", { name: "Delete a greeting" }));
+      fireEvent.click(screen.getByRole("button", { name: "Record another" }));
       fireEvent.click(screen.getByRole("button", { name: "Greeting 7 0:05" }));
       expect(screen.getAllByRole("dialog")).toHaveLength(1);
       expect(deleteMutate).not.toHaveBeenCalled();
@@ -153,7 +154,7 @@ describe(GreetingRecorder, () => {
     it("shows which ones callers hear, last, and only their question says what changes", () => {
       rows.current = rows.current.map((row, index) => ({ ...row, in_use: index === 0 || index === 3 }));
       render(<GreetingRecorder useFor="voicemail" />);
-      fireEvent.click(screen.getByRole("button", { name: "Delete a greeting" }));
+      fireEvent.click(screen.getByRole("button", { name: "Record another" }));
       const list = within(screen.getByRole("dialog"))
         .getAllByRole("button", { name: /^Greeting/ })
         .map((button) => button.textContent);
@@ -171,7 +172,7 @@ describe(GreetingRecorder, () => {
 
     it("warns about every one when the server doesn't say which are heard", () => {
       render(<GreetingRecorder useFor="voicemail" />);
-      fireEvent.click(screen.getByRole("button", { name: "Delete a greeting" }));
+      fireEvent.click(screen.getByRole("button", { name: "Record another" }));
       expect(screen.queryByText("In use")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Greeting 7 0:05" }));
       expect(screen.getByText(/goes back to the written words/)).toBeInstanceOf(Element);
@@ -180,7 +181,7 @@ describe(GreetingRecorder, () => {
     it("keeps the question open when it could not be deleted", async () => {
       deleteMutate.mockRejectedValueOnce(new Error("nope"));
       render(<GreetingRecorder useFor="voicemail" />);
-      fireEvent.click(screen.getByRole("button", { name: "Delete a greeting" }));
+      fireEvent.click(screen.getByRole("button", { name: "Record another" }));
       fireEvent.click(screen.getByRole("button", { name: "Greeting 7 0:05" }));
       fireEvent.click(screen.getByRole("button", { name: "Delete" }));
       await waitFor(() => expect(toastError).toHaveBeenCalledWith("That could not be deleted."));

@@ -3,6 +3,8 @@
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
+import { SettingsCard } from "@/components/settings/section";
+import type { CardSwitch } from "@/components/settings/section";
 import { SettingChoiceNote } from "@/components/settings/setting-choice-note";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -11,23 +13,16 @@ import { useUpdateCompany } from "@/lib/api/companies";
 import type { CompanyPatch } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 
-/** A workspace setting that is on or off, saved the moment it is switched. */
-export function CompanySwitchRow({
-  settingKey,
-  saved,
-  onByDefault,
-  canEdit,
-  label,
-  hint,
-  children,
-}: {
-  settingKey:
-    | "away_enabled"
-    | "emergency_keyword_enabled"
-    | "emergency_reply_enabled"
-    | "first_message_identification"
-    | "mctb_enabled"
-    | "quiet_hours_confirm_enabled";
+type SwitchKey =
+  | "away_enabled"
+  | "emergency_keyword_enabled"
+  | "emergency_reply_enabled"
+  | "first_message_identification"
+  | "mctb_enabled"
+  | "quiet_hours_confirm_enabled";
+
+interface CompanySwitchProps {
+  settingKey: SwitchKey;
   saved: boolean;
   onByDefault: boolean;
   canEdit: boolean;
@@ -35,19 +30,55 @@ export function CompanySwitchRow({
   hint?: string;
   /** What the switch opens, given where it stands now. */
   children: (on: boolean) => ReactNode;
-}) {
+}
+
+/** Saves the moment it is switched, and goes back when the server refuses. */
+function useCompanySwitch({ settingKey, saved, canEdit }: CompanySwitchProps): CardSwitch {
   const t = useT();
   const update = useUpdateCompany();
-  const on = (update.isPending ? update.variables[settingKey] : undefined) ?? saved;
+  return {
+    checked: (update.isPending ? update.variables[settingKey] : undefined) ?? saved,
+    disabled: !canEdit || update.isPending,
+    onCheckedChange: (next) => {
+      const patch: CompanyPatch = { [settingKey]: next };
+      update.mutate(patch, {
+        onError: (cause) =>
+          toast.error(cause instanceof ApiError ? cause.message : t("settings.saveFailed")),
+      });
+    },
+  };
+}
 
-  function change(next: boolean) {
-    const patch: CompanyPatch = { [settingKey]: next };
-    update.mutate(patch, {
-      onError: (cause) =>
-        toast.error(cause instanceof ApiError ? cause.message : t("settings.saveFailed")),
-    });
-  }
+function ChosenBy({ settingKey, onByDefault }: CompanySwitchProps) {
+  const t = useT();
+  return (
+    <SettingChoiceNote
+      settingKey={settingKey}
+      defaultLabel={t(onByDefault ? "settings.choiceDefaultOn" : "settings.choiceDefaultOff")}
+    />
+  );
+}
 
+/** A card about one workspace setting that is on or off. */
+export function CompanySwitchCard({ id, ...props }: CompanySwitchProps & { id: string }) {
+  const toggle = useCompanySwitch(props);
+  return (
+    <SettingsCard
+      id={id}
+      title={props.label}
+      description={props.hint}
+      toggle={toggle}
+      note={<ChosenBy {...props} />}
+    >
+      {props.children(toggle.checked)}
+    </SettingsCard>
+  );
+}
+
+/** One such setting in a card that holds several. */
+export function CompanySwitchRow(props: CompanySwitchProps) {
+  const { settingKey, label, hint, children } = props;
+  const toggle = useCompanySwitch(props);
   return (
     <div className="space-y-5">
       <div>
@@ -58,19 +89,11 @@ export function CompanySwitchRow({
             </Label>
             {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
           </div>
-          <Switch
-            id={settingKey}
-            checked={on}
-            disabled={!canEdit || update.isPending}
-            onCheckedChange={change}
-          />
+          <Switch id={settingKey} {...toggle} />
         </div>
-        <SettingChoiceNote
-          settingKey={settingKey}
-          defaultLabel={t(onByDefault ? "settings.choiceDefaultOn" : "settings.choiceDefaultOff")}
-        />
+        <ChosenBy {...props} />
       </div>
-      {children(on)}
+      {children(toggle.checked)}
     </div>
   );
 }

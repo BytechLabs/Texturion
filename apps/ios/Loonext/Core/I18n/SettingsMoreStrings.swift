@@ -868,6 +868,8 @@ private let settingsMoreOncallEn: [String: String] = [
     "settingsMore.onCallEndShift": "End shift",
     "settingsMore.onCallNowOn": "{name} is on call",
     "settingsMore.onCallPut": "Put somebody on call",
+    "settingsMore.onCallPutConfirm": "Put on call",
+    "settingsMore.onCallWho": "Who",
     "settingsMore.onCallAlone": "It's only you here, so every call comes to you.",
     "settingsMore.onCallUpcoming": "{name}, {start} to {end}",
     "settingsMore.onCallTitle": "On call",
@@ -880,6 +882,8 @@ private let settingsMoreOncallFr: [String: String] = [
     "settingsMore.onCallEndShift": "Terminer le quart",
     "settingsMore.onCallNowOn": "{name} est de garde",
     "settingsMore.onCallPut": "Mettre quelqu'un de garde",
+    "settingsMore.onCallPutConfirm": "Mettre de garde",
+    "settingsMore.onCallWho": "Qui",
     "settingsMore.onCallAlone":
         "Il n'y a que vous ici, alors tous les appels vous parviennent.",
     "settingsMore.onCallUpcoming": "{name}, de {start} à {end}",
@@ -936,14 +940,12 @@ private let settingsMoreReferralFr: [String: String] = [
 /// Words with no twin in `SettingsMoreStrings.kt`, because the two apps reached
 /// the same fact by a different route.
 ///
-/// `onCallWho` labels a SwiftUI `Picker`, a control Android's sheet does not
-/// have. `enableUs`, `enableUsConfirmTitle` and `usTextingDesc` belong to the
+/// `enableUs`, `enableUsConfirmTitle` and `usTextingDesc` belong to the
 /// Canadian turn-on-US-texting card, whose iOS copy was written against #328's
 /// rule that a CA workspace is billed in CAD and must never be quoted a US price.
 private let settingsMoreIosOnlyEn: [String: String] = [
     "settingsMore.enableUs": "Turn on US texting",
     "settingsMore.enableUsConfirmTitle": "Enable US texting?",
-    "settingsMore.onCallWho": "Who",
     "settingsMore.usTextingDesc":
         "Texting Canadian numbers already works. Texting US numbers needs a "
         + "one-time carrier registration.",
@@ -952,7 +954,6 @@ private let settingsMoreIosOnlyEn: [String: String] = [
 private let settingsMoreIosOnlyFr: [String: String] = [
     "settingsMore.enableUs": "Activer les textos vers les États-Unis",
     "settingsMore.enableUsConfirmTitle": "Activer la messagerie américaine ?",
-    "settingsMore.onCallWho": "Qui",
     "settingsMore.usTextingDesc":
         "L'envoi de textos vers des numéros canadiens fonctionne déjà. Les "
         + "numéros américains exigent une inscription unique auprès des "
@@ -1050,7 +1051,6 @@ private let settingsMoreIosRemindersEn: [String: String] = [
     "settingsMore.loading": "Loading…",
     "settingsMore.remindersAddAnother": "Add another",
     "settingsMore.remindersOffsetLabel": "How long before the appointment",
-    "settingsMore.remindersBodyLabel": "What it says",
     "settingsMore.remindersDesc": "A text to the customer before each appointment.",
     "settingsMore.remindersNowOff": "Reminders are off. Nothing will go out automatically.",
     "settingsMore.remindersOffBody": "Reminders are off.",
@@ -1058,6 +1058,9 @@ private let settingsMoreIosRemindersEn: [String: String] = [
     "settingsMore.remindersSaved": "Saved. New tasks will carry these reminders.",
     "settingsMore.remindersUpdatingOne": "Saved. Reminders for one booked task are being updated.",
     "settingsMore.remindersUpdatingMany": "Saved. Reminders for {count} booked tasks are being updated.",
+    "settingsMore.remindersTurnOn": "Turn on",
+    "settingsMore.remindersRemoveAria": "Remove reminder: {when}",
+    "settingsMore.remindersBodyAria": "Reminder text: {when}",
     "settingsMore.remindersRemovedUnsaved": "You removed every reminder. They still go out until you save.",
     "settingsMore.remindersSetUp": "Set up reminders",
     "settingsMore.remindersTitle": "Appointment reminders",
@@ -1068,7 +1071,6 @@ private let settingsMoreIosRemindersFr: [String: String] = [
     "settingsMore.loading": "Chargement…",
     "settingsMore.remindersAddAnother": "Ajouter un autre rappel",
     "settingsMore.remindersOffsetLabel": "Combien de temps avant le rendez-vous",
-    "settingsMore.remindersBodyLabel": "Ce que dit le rappel",
     "settingsMore.remindersDesc": "Un texto au client avant chaque rendez-vous.",
     "settingsMore.remindersNowOff":
         "Les rappels sont désactivés. Rien ne partira automatiquement.",
@@ -1077,6 +1079,9 @@ private let settingsMoreIosRemindersFr: [String: String] = [
     "settingsMore.remindersSaved": "Enregistré. Les nouvelles tâches porteront ces rappels.",
     "settingsMore.remindersUpdatingOne": "Enregistré. Les rappels d'une tâche planifiée sont en cours de mise à jour.",
     "settingsMore.remindersUpdatingMany": "Enregistré. Les rappels de {count} tâches planifiées sont en cours de mise à jour.",
+    "settingsMore.remindersTurnOn": "Activer",
+    "settingsMore.remindersRemoveAria": "Retirer le rappel : {when}",
+    "settingsMore.remindersBodyAria": "Texte du rappel : {when}",
     "settingsMore.remindersRemovedUnsaved": "Vous avez retiré tous les rappels. Ils partent encore tant que vous n'enregistrez pas.",
     "settingsMore.remindersSetUp": "Configurer les rappels",
     "settingsMore.remindersTitle": "Rappels de rendez-vous",
@@ -1376,7 +1381,6 @@ private let settingsMoreIosTwoFactorEn: [String: String] = [
         + "back into your business number takes us weeks.",
     "settingsMore.savedThem": "I've saved them",
     "settingsMore.sixDigitCode": "Six-digit code",
-    "settingsMore.somethingWentWrongStatus": "Something went wrong ({status}).",
     "settingsMore.tfaCodeCheckFailed": "Couldn't check that code. Try again.",
     "settingsMore.tfaFactorName": "Loonext on iPhone",
     "settingsMore.tfaSetupDidNotStart": "Setup didn't start. Try again.",
@@ -1403,7 +1407,6 @@ private let settingsMoreIosTwoFactorEn: [String: String] = [
     "settingsMore.requireTwoFactorOff":
         "Without it, a stolen password is enough to text your customers as you.",
     "settingsMore.requireTwoFactorTitle": "Require two-factor for everyone?",
-    "settingsMore.securityTitle": "Security",
     "settingsMore.twoFactorInForce": "Nobody gets in without it.",
     "settingsMore.twoFactorRequiredFrom": "Required from {when}.",
     "settingsMore.twoFactorTeamReady": "{enrolled} of {total} people have set it up.",
@@ -1453,7 +1456,6 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
         + "semaines.",
     "settingsMore.savedThem": "Je les ai enregistrés",
     "settingsMore.sixDigitCode": "Code à six chiffres",
-    "settingsMore.somethingWentWrongStatus": "Une erreur s'est produite ({status}).",
     "settingsMore.tfaCodeCheckFailed": "Impossible de vérifier ce code. Réessayez.",
     "settingsMore.tfaFactorName": "Loonext sur iPhone",
     "settingsMore.tfaSetupDidNotStart": "La configuration n'a pas démarré. Réessayez.",
@@ -1481,7 +1483,6 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
     "settingsMore.requireTwoFactorOff":
         "Sans elle, un mot de passe volé suffit pour texter vos clients en votre nom.",
     "settingsMore.requireTwoFactorTitle": "Exiger la double authentification pour tout le monde ?",
-    "settingsMore.securityTitle": "Sécurité",
     "settingsMore.twoFactorInForce": "Personne n'entre sans elle.",
     "settingsMore.twoFactorRequiredFrom": "Exigée à partir du {when}.",
     "settingsMore.twoFactorTeamReady": "{enrolled} personnes sur {total} l'ont configurée.",

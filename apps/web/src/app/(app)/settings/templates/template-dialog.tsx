@@ -34,7 +34,7 @@ import { ApiError } from "@/lib/api/error";
 import { useCreateTemplate, useTemplates, useUpdateTemplate } from "@/lib/api/templates";
 import type { Template } from "@/lib/api/types";
 import { formatTimestamp } from "@/lib/format/time";
-import { previewTemplate, SAMPLE_FIRST_NAME } from "@/lib/settings/away-preview";
+import { previewTemplate, SAMPLE_FIRST_NAME } from "@/lib/settings/template-preview";
 import { cn } from "@/lib/utils";
 
 /*

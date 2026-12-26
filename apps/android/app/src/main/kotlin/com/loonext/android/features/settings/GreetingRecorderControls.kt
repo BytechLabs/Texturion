@@ -322,17 +322,7 @@ internal fun GreetingRecorderControls(
                 }
             }
 
-            isFull -> {
-                Text(
-                    t("settingsMore.greetingsFull", "count" to recordings.size.toString()),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                SecondaryButton(onClick = { isDeletingOne = true }) {
-                    Text(t("settingsMore.greetingDeleteOne"))
-                }
-            }
-
-            else -> SecondaryButton(onClick = ::record) {
+            else -> SecondaryButton(onClick = { if (isFull) isDeletingOne = true else record() }) {
                 Text(t(if (hasEarlier) "settingsMore.recordAnother" else use.recordKey))
             }
         }
@@ -451,7 +441,11 @@ private fun DeleteGreeting(
             dismissLabel = t("settingsMore.keepIt"),
         )
     } else {
-        SettingSheet(t("settingsMore.greetingDeleteOne"), onDismiss = onDismiss) {
+        SettingSheet(
+            t("settingsMore.greetingDeleteOne"),
+            body = plain(t("settingsMore.greetingsFull", "count" to recordings.size.toString())),
+            onDismiss = onDismiss,
+        ) {
             // The ones that can go without a caller noticing come first.
             recordings.sortedBy { it.in_use == true }.forEachIndexed { index, recording ->
                 if (index > 0) RowDivider()

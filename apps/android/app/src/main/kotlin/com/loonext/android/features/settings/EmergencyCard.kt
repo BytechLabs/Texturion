@@ -56,57 +56,56 @@ fun EmergencyCard(
     // The line every reply ends with, in the language the customer is sent.
     val safetyLine = AppStrings.translate(company.locale, EMERGENCY_SAFETY_LINE_KEY)
 
-    SettingsCard(anchor = "emergency-words", title = t("settings.emergencyTitle")) {
-        CompanySwitchRow(
-            scope = scope,
-            settingKey = "emergency_keyword_enabled",
-            saved = company.emergency_keyword_enabled,
-            onByDefault = true,
-            label = t("settings.emergencyAlertLabel"),
-            supporting = t("settings.emergencyAlertHelp"),
-            onCompanyUpdated = onCompanyUpdated,
-        ) { alerting ->
-            if (!alerting) {
-                if (company.away_enabled) {
-                    EmergencyNotice(
-                        awayEmergencyNotice(
-                            emergencyEnabled = false,
-                            awayMessage = company.away_message ?: awayDefaultText(company),
-                            keywords = company.effectiveEmergencyWords,
-                            locale = LocalAppLocale.current,
-                        ),
-                    )
-                }
-                return@CompanySwitchRow
-            }
-            EmergencyWords(scope, company, onCompanyUpdated)
-            Spacer(Modifier.height(16.dp))
-            CompanySwitchRow(
-                scope = scope,
-                settingKey = "emergency_reply_enabled",
-                saved = company.emergency_reply_enabled,
-                onByDefault = true,
-                label = t("settings.emergencyTextBack"),
-                supporting = t("settings.emergencyTextBackHelp"),
-                onCompanyUpdated = onCompanyUpdated,
-            ) { replying ->
-                if (!replying) return@CompanySwitchRow
-                AutoMessageForm(
-                    scope = scope,
-                    settingKey = "emergency_message",
-                    label = t("settings.emergencyReplyHeading"),
-                    // Nobody can remove this line, so say so before a customer does.
-                    hint = t("settings.emergencySafetyLineNote", "line" to safetyLine),
-                    saved = company.emergency_message,
-                    defaultText = defaultMessage(
-                        company.locale,
-                        "settings.emergencyDefault",
-                        company.emergency_message,
-                        company.emergency_effective_message.removeSuffix(" $safetyLine"),
+    CompanySwitchCard(
+        anchor = "emergency-words",
+        scope = scope,
+        settingKey = "emergency_keyword_enabled",
+        saved = company.emergency_keyword_enabled,
+        onByDefault = true,
+        label = t("settings.emergencyAlertLabel"),
+        supporting = t("settings.emergencyAlertHelp"),
+        onCompanyUpdated = onCompanyUpdated,
+    ) { alerting ->
+        if (!alerting) {
+            if (company.away_enabled) {
+                EmergencyNotice(
+                    awayEmergencyNotice(
+                        emergencyEnabled = false,
+                        awayMessage = company.away_message ?: awayDefaultText(company),
+                        keywords = company.effectiveEmergencyWords,
+                        locale = LocalAppLocale.current,
                     ),
-                    onCompanyUpdated = onCompanyUpdated,
                 )
             }
+            return@CompanySwitchCard
+        }
+        EmergencyWords(scope, company, onCompanyUpdated)
+        Spacer(Modifier.height(16.dp))
+        CompanySwitchRow(
+            scope = scope,
+            settingKey = "emergency_reply_enabled",
+            saved = company.emergency_reply_enabled,
+            onByDefault = true,
+            label = t("settings.emergencyTextBack"),
+            supporting = t("settings.emergencyTextBackHelp"),
+            onCompanyUpdated = onCompanyUpdated,
+        ) { replying ->
+            if (!replying) return@CompanySwitchRow
+            AutoMessageForm(
+                scope = scope,
+                settingKey = "emergency_message",
+                label = t("settings.emergencyReplyHeading"),
+                // Nobody can remove this line, so say so before a customer does.
+                hint = t("settings.emergencySafetyLineNote", "line" to safetyLine),
+                saved = company.emergency_message,
+                defaultText = defaultMessage(
+                    company.locale,
+                    "settings.emergencyDefault",
+                    company.emergency_message,
+                    company.emergency_effective_message.removeSuffix(" $safetyLine"),
+                ),
+                onCompanyUpdated = onCompanyUpdated,
+            )
         }
     }
 }

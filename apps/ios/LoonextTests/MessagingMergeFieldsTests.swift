@@ -223,4 +223,41 @@ final class MessagingMergeFieldsTests: XCTestCase {
         }
     }
 
+    // MARK: message boxes
+
+    private struct BoxVectors: Decodable {
+        struct Case: Decodable {
+            let about: String
+            let language: String
+            let tokens: [String]
+            let business: String
+            let stored: String
+            let shown: String
+            let edited: String
+            let then: String
+        }
+
+        let cases: [Case]
+    }
+
+    func testAMessageBoxShowsWordsAndStoresTokens() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let file = root.appendingPathComponent("packages/shared/vectors/message-box.json")
+        let vectors = try JSONDecoder().decode(BoxVectors.self, from: Data(contentsOf: file))
+        XCTAssertFalse(vectors.cases.isEmpty)
+        for vector in vectors.cases {
+            let words = MergeFields.messageWords(
+                vector.tokens, businessName: vector.business, locale: vector.language
+            )
+            XCTAssertEqual(
+                MergeFields.messageInBox(vector.stored, words: words), vector.shown, vector.about
+            )
+            XCTAssertEqual(
+                MergeFields.messageFromBox(vector.edited, before: vector.stored, words: words),
+                vector.then, vector.about
+            )
+        }
+    }
 }

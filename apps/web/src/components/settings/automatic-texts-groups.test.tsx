@@ -47,7 +47,7 @@ describe("the rating question", () => {
 
   it("saves the one setting that changed", () => {
     open();
-    fireEvent.click(screen.getByRole("switch", { name: "Ask how it went" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Ask how it went after a task" }));
     expect(save.mock.calls[0][0]).toEqual({ rating_ask_enabled: false });
   });
 });

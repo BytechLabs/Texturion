@@ -11,9 +11,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { AutoMessageForm } from "@/components/settings/auto-message-form";
-import { CompanySwitchRow } from "@/components/settings/company-switch-row";
+import { CompanySwitchCard, CompanySwitchRow } from "@/components/settings/company-switch-row";
 import { EmergencyNotice } from "@/components/settings/emergency-notice";
-import { SettingsCard } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/provider";
@@ -39,61 +38,60 @@ export function EmergencyCard({
   const copy = copyForContact(null, company.locale);
 
   return (
-    <SettingsCard id="emergency-words" title={t("settings.emergencyTitle")}>
-      <CompanySwitchRow
-        settingKey="emergency_keyword_enabled"
-        saved={company.emergency_keyword_enabled}
-        onByDefault
-        canEdit={canEdit}
-        label={t("settings.emergencyAlertLabel")}
-        hint={t("settings.emergencyAlertHelp")}
-      >
-        {(alerting) =>
-          alerting ? (
-            <>
-              <EmergencyWords company={company} canEdit={canEdit} />
-              <div className="border-t border-border-subtle pt-5">
-                <CompanySwitchRow
-                  settingKey="emergency_reply_enabled"
-                  saved={company.emergency_reply_enabled}
-                  onByDefault
-                  canEdit={canEdit}
-                  label={t("settings.emergencyReplySwitch")}
-                  hint={t("settings.emergencyReplySwitchHelp")}
-                >
-                  {(replying) =>
-                    replying && (
-                      <AutoMessageForm
-                        settingKey="emergency_message"
-                        label={t("settings.emergencyMessageLabel")}
-                        // Nobody can remove this line, so say so before a customer does.
-                        hint={t("settings.emergencySafetyNote", {
-                          line: copy.emergencySafetyLine,
-                        })}
-                        saved={company.emergency_message}
-                        defaultText={copy.emergencyAck}
-                        canEdit={canEdit}
-                      />
-                    )
-                  }
-                </CompanySwitchRow>
-              </div>
-            </>
-          ) : (
-            company.away_enabled && (
-              <EmergencyNotice
-                notice={awayEmergencyNotice({
-                  say: t,
-                  emergencyEnabled: false,
-                  awayMessage: company.away_message ?? copy.awayReply,
-                  keywords: effectiveEmergencyKeywords(company.emergency_effective_keywords),
-                })}
-              />
-            )
+    <CompanySwitchCard
+      id="emergency-words"
+      settingKey="emergency_keyword_enabled"
+      saved={company.emergency_keyword_enabled}
+      onByDefault
+      canEdit={canEdit}
+      label={t("settings.emergencyAlertLabel")}
+      hint={t("settings.emergencyAlertHelp")}
+    >
+      {(alerting) =>
+        alerting ? (
+          <div className="space-y-5">
+            <EmergencyWords company={company} canEdit={canEdit} />
+            <div className="border-t border-border-subtle pt-5">
+              <CompanySwitchRow
+                settingKey="emergency_reply_enabled"
+                saved={company.emergency_reply_enabled}
+                onByDefault
+                canEdit={canEdit}
+                label={t("settings.emergencyReplySwitch")}
+                hint={t("settings.emergencyReplySwitchHelp")}
+              >
+                {(replying) =>
+                  replying && (
+                    <AutoMessageForm
+                      settingKey="emergency_message"
+                      label={t("settings.emergencyMessageLabel")}
+                      // Nobody can remove this line, so say so before a customer does.
+                      hint={t("settings.emergencySafetyNote", {
+                        line: copy.emergencySafetyLine,
+                      })}
+                      saved={company.emergency_message}
+                      defaultText={copy.emergencyAck}
+                      canEdit={canEdit}
+                    />
+                  )
+                }
+              </CompanySwitchRow>
+            </div>
+          </div>
+        ) : (
+          company.away_enabled && (
+            <EmergencyNotice
+              notice={awayEmergencyNotice({
+                say: t,
+                emergencyEnabled: false,
+                awayMessage: company.away_message ?? copy.awayReply,
+                keywords: effectiveEmergencyKeywords(company.emergency_effective_keywords),
+              })}
+            />
           )
-        }
-      </CompanySwitchRow>
-    </SettingsCard>
+        )
+      }
+    </CompanySwitchCard>
   );
 }
 

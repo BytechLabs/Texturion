@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -176,7 +177,7 @@ class SettingsCardLoadTest {
     @Test
     fun `reminders that failed to load do not say they are off`() {
         failing = true
-        render { ReminderRulesCard(it) }
+        render { ReminderRulesCard(it, "Ace Plumbing") }
         awaitText(en("common.retry"))
         assertEquals(0, count(en("settingsMore.remindersOffBody")))
 
@@ -199,10 +200,10 @@ class SettingsCardLoadTest {
 
     @Test
     fun `removing the last reminder can be saved`() {
-        render { ReminderRulesCard(it) }
+        render { ReminderRulesCard(it, "Ace Plumbing") }
         awaitText("See you tomorrow")
 
-        press(en("settingsMore.remove"))
+        compose.onNodeWithContentDescription("Remove reminder: the day before").performScrollTo().performClick()
         awaitText(en("settingsMore.remindersRemovedUnsaved"))
         press(en("settingsMore.remindersSave"))
 
@@ -214,10 +215,10 @@ class SettingsCardLoadTest {
 
     @Test
     fun `discarding brings back a removed reminder`() {
-        render { ReminderRulesCard(it) }
+        render { ReminderRulesCard(it, "Ace Plumbing") }
         awaitText("See you tomorrow")
 
-        press(en("settingsMore.remove"))
+        compose.onNodeWithContentDescription("Remove reminder: the day before").performScrollTo().performClick()
         press(en("settingsMore.discard"))
         awaitText("See you tomorrow")
         assertEquals(0, savedBodies.size)

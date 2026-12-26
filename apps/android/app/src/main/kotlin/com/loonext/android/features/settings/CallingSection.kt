@@ -199,6 +199,7 @@ private fun VoicemailCard(
             if (canEdit) {
                 AutoMessageField(
                     value = greeting,
+                    label = t("settings.voicemailPreviewLabel"),
                     defaultText = defaultText,
                     maxLength = 500,
                     enabled = !saving,
@@ -399,30 +400,30 @@ private fun RingCard(
             },
         )
 
-        Row(
-            Modifier.fillMaxWidth().padding(top = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(t("settings.ringHowLong"), style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.weight(1f))
-            SelectField(
-                // The stored value always appears, even when it is not one of the four: a
-                // picker that silently rounds somebody's setting is a picker lying about
-                // what their line does.
-                options = (RING_SECOND_CHOICES + company.ring_seconds)
-                    .distinct()
-                    .sorted()
-                    .map { SelectOption(it, ringSecondsLabel(it)) },
-                selected = company.ring_seconds,
-                enabled = canEdit && !saving,
-                onSelect = { value ->
-                    save(
-                        buildJsonObject { put("ring_seconds", value) },
-                        ringLengthUpdated,
-                    )
-                },
-            )
-        }
+        Text(
+            t("settings.ringHowLong"),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+        )
+        SelectField(
+            // The stored value always appears, even when it is not one of the four: a
+            // picker that silently rounds somebody's setting is a picker lying about
+            // what their line does.
+            options = (RING_SECOND_CHOICES + company.ring_seconds)
+                .distinct()
+                .sorted()
+                .map { SelectOption(it, ringSecondsLabel(it)) },
+            selected = company.ring_seconds,
+            enabled = canEdit && !saving,
+            label = t("settings.ringHowLong"),
+            fillWidth = true,
+            onSelect = { value ->
+                save(
+                    buildJsonObject { put("ring_seconds", value) },
+                    ringLengthUpdated,
+                )
+            },
+        )
         if (company.ring_strategy == "in_turn") {
             val reached = phonesReached(company.ring_seconds)
             Text(

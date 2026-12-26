@@ -47,13 +47,13 @@ beforeEach(() => {
 describe("/settings/automatic-texts", () => {
   it("has a card for every text that goes out by itself", () => {
     const html = render();
-    const titles = [...html.matchAll(/<h2[^>]*>([^<]+)</g)].map((match) => match[1]);
+    const titles = [...html.matchAll(/<h2[^>]*>(?:<label[^>]*>)?([^<]+)</g)].map((match) => match[1]);
     expect(titles).toEqual([
-      "Missed calls",
-      "Away reply",
-      "Emergency texts",
+      "Text back missed calls",
+      "Text customers back when you&#x27;re closed",
+      "Alert everyone about an emergency",
       "Appointment reminders",
-      "Rating question after a task",
+      "Ask how it went after a task",
     ]);
   });
 });

@@ -48,12 +48,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.loonext.android.core.i18n.t
@@ -109,14 +111,22 @@ private fun rememberAnchorHighlight(anchor: String?): AnchorHighlight {
     return highlight
 }
 
+/** The one switch a card is about, beside its title. */
+class CardSwitch(val checked: Boolean, val enabled: Boolean, val onCheckedChange: (Boolean) -> Unit)
+
+/**
+ * One thing to set. [title] is left out when the page's own title says it. A card about a single
+ * switch passes it as [toggle], which the title names, and [content] is what the switch opens.
+ */
 @Composable
 fun SettingsCard(
-    title: String,
+    title: String?,
     description: String? = null,
     modifier: Modifier = Modifier,
     /** #719: this card's id in the settings index (see SettingsSearch.kt). */
     anchor: String? = null,
     phoneNumber: String? = null,
+    toggle: CardSwitch? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val highlight = rememberAnchorHighlight(anchor)
@@ -151,18 +161,49 @@ fun SettingsCard(
             // A number that copies brings its own space above and below: it is a touch target.
             .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = if (phoneNumber == null) 16.dp else 4.dp),
     ) {
-        CopyablePhoneNumber(phoneNumber, label = title, style = MaterialTheme.typography.titleMedium)
-        if (description != null) {
-            Text(
-                description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp),
-            )
+        Row(
+            if (toggle == null) {
+                Modifier
+            } else {
+                Modifier.toggleable(
+                    value = toggle.checked,
+                    enabled = toggle.enabled,
+                    role = Role.Switch,
+                    onValueChange = toggle.onCheckedChange,
+                )
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                if (title != null) {
+                    CopyablePhoneNumber(phoneNumber, label = title, style = MaterialTheme.typography.titleMedium)
+                }
+                if (description != null) {
+                    Text(
+                        description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = if (title == null) 0.dp else 2.dp),
+                    )
+                }
+            }
+            if (toggle != null) {
+                Spacer(Modifier.width(12.dp))
+                Switch(checked = toggle.checked, onCheckedChange = null, enabled = toggle.enabled)
+            }
         }
-        if (phoneNumber == null || description != null) Spacer(Modifier.height(12.dp))
-        content()
+        Column(
+            Modifier.spaceAboveUnlessEmpty(if (phoneNumber == null || description != null) 12.dp else 0.dp),
+            content = content,
+        )
     }
+}
+
+/** A switch that is off opens nothing, and its card should not leave room for it. */
+private fun Modifier.spaceAboveUnlessEmpty(space: Dp) = layout { measurable, constraints ->
+    val content = measurable.measure(constraints)
+    val above = if (content.height == 0) 0 else space.roundToPx()
+    layout(content.width, content.height + above) { content.place(0, above) }
 }
 
 /** A setting inside a card that search opens on its own, for a card that holds several. */

@@ -85,8 +85,8 @@ function BusinessHoursCard({
   }
 
   return (
-    <SettingsCard id="business-hours"
-      title={t("appShell.hoursTitle")}
+    <SettingsCard
+      id="business-hours"
       description={t("appShell.hoursDescription", {
         timezone: timezoneName(company.timezone, t.locale),
       })}

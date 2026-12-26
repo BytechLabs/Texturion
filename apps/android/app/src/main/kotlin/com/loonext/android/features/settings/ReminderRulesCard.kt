@@ -3,12 +3,13 @@ package com.loonext.android.features.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,8 +30,10 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ReminderRule
 import com.loonext.android.core.reminders.AppointmentReminders
+import com.loonext.android.features.compose.MergeFields
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
+import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -48,9 +51,11 @@ import kotlinx.coroutines.launch
  * - **Two offsets, and no way to add a third.** The day before, so the customer
  *   can still move it, and a couple of hours out, so somebody is home. A crew
  *   that texts five times is a crew whose customers stop reading.
- * - **Chunking.** One row per rule: when it goes, whether it is on, and the
- *   words. A picker with merge-field chips and a preview pane would be more
- *   product than this decision has.
+ * - **Chunking.** One row per rule: when it goes and the words. A picker with
+ *   merge-field chips and a preview pane would be more product than this
+ *   decision has.
+ * - **A reminder is there or it isn't.** There is no switch beside Remove. One
+ *   that was switched off before stays off until somebody turns it on.
  * - **Ethical friction where it belongs.** Removing a rule is one tap and
  *   undoable by adding it back; nothing has been sent. The friction is that
  *   nothing saves until Save, so an owner editing a text that reaches every
@@ -62,10 +67,11 @@ import kotlinx.coroutines.launch
  * does not earn another row. Mirrors the web card.
  */
 @Composable
-fun ReminderRulesCard(scope: SettingsScope) {
+fun ReminderRulesCard(scope: SettingsScope, businessName: String) {
     val canEdit = SettingsRoleGate.canEditWorkspace(scope.role)
     val coroutines = rememberCoroutineScope()
     val locale = LocalAppLocale.current
+    val words = rememberMessageWords(MergeFields.TOKENS, businessName)
 
     var loaded by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
@@ -164,6 +170,7 @@ fun ReminderRulesCard(scope: SettingsScope) {
         draft.forEachIndexed { index, rule ->
             ReminderRuleRow(
                 rule = rule,
+                words = words,
                 canEdit = canEdit && !saving,
                 takenOffsets = draft.map { it.offset_minutes },
                 onChange = { updated ->
@@ -172,6 +179,7 @@ fun ReminderRulesCard(scope: SettingsScope) {
                 onRemove = {
                     draft = draft.filterIndexed { i, _ -> i != index }
                 },
+                modifier = Modifier.padding(top = if (index == 0) 0.dp else 12.dp),
             )
         }
 
@@ -213,13 +221,16 @@ fun ReminderRulesCard(scope: SettingsScope) {
 @Composable
 private fun ReminderRuleRow(
     rule: ReminderRule,
+    words: Map<String, String>,
     canEdit: Boolean,
     takenOffsets: List<Int>,
     onChange: (ReminderRule) -> Unit,
     onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val locale = LocalAppLocale.current
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+    val spokenWhen = AppointmentReminders.offsetLabel(rule.offset_minutes, locale).lowercase()
+    Column(modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -244,23 +255,31 @@ private fun ReminderRuleRow(
                 enabled = canEdit,
                 onSelect = { onChange(rule.copy(offset_minutes = it)) },
             )
-            Switch(
-                checked = rule.enabled,
-                enabled = canEdit,
-                onCheckedChange = { onChange(rule.copy(enabled = it)) },
-            )
-            if (canEdit) {
-                SecondaryButton(onClick = onRemove, compact = true, color = MaterialTheme.colorScheme.error) {
-                    Text(t("settingsMore.remove"))
+            if (!rule.enabled) {
+                SecondaryButton(
+                    onClick = { onChange(rule.copy(enabled = true)) },
+                    enabled = canEdit,
+                    compact = true,
+                ) {
+                    Text(t("settingsMore.remindersTurnOn"))
                 }
             }
+            if (canEdit) {
+                Spacer(Modifier.weight(1f))
+                PaperIconButton(
+                    icon = Icons.Outlined.Close,
+                    contentDescription = t("settingsMore.remindersRemoveAria", "when" to spokenWhen),
+                    onClick = onRemove,
+                )
+            }
         }
-        OutlinedTextField(
+        MessageBox(
             value = rule.body,
-            onValueChange = { onChange(rule.copy(body = it)) },
-            enabled = canEdit,
-            label = { Text(t("settingsMore.remindersBodyLabel")) },
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            words = words,
+            label = t("settingsMore.remindersBodyAria", "when" to spokenWhen),
+            enabled = canEdit && rule.enabled,
+            onChange = { onChange(rule.copy(body = it)) },
+            modifier = Modifier.padding(top = 6.dp),
         )
     }
 }

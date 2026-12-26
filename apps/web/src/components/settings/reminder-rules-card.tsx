@@ -4,21 +4,19 @@ import { Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { REMINDER_RULES_CAP, reminderOffsetLabel } from "@loonext/shared";
+import { MERGE_FIELD_TOKENS, REMINDER_RULES_CAP, reminderOffsetLabel } from "@loonext/shared";
 
+import { MessageBox, useMessageWords } from "@/components/settings/auto-message-field";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { SettingsCard } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useReminderRules, useSaveReminderRules } from '@/lib/api/appointment-reminders';
 import type { ReminderRule } from '@/lib/api/appointment-reminders';
-import { cn } from "@/lib/utils";
 
 /**
  * #237 — the text that stops a no-show.
@@ -36,6 +34,8 @@ import { cn } from "@/lib/utils";
  * - **The wording is one textarea per rule, not a builder.** These are two
  *   sentences a trade writes once. A template picker, merge-field chips and a
  *   preview pane would be more product than the decision has.
+ * - **A reminder is there or it isn't.** There is no switch beside Remove. One
+ *   that was switched off before stays off until somebody turns it on.
  * - **Ethical friction on the destructive edge only.** Removing a rule is one
  *   click — it is undoable by adding it back, and nothing has been sent. The
  *   friction is that nothing saves until Save: an owner editing the wording of
@@ -58,8 +58,15 @@ function draftRules(rules: ReminderRule[]): DraftRule[] {
   return rules.map((rule) => ({ ...rule, draftId: rule.id ?? String(rule.offset_minutes) }));
 }
 
-export function ReminderRulesCard({ canEdit }: { canEdit: boolean }) {
+export function ReminderRulesCard({
+  businessName,
+  canEdit,
+}: {
+  businessName: string;
+  canEdit: boolean;
+}) {
   const t = useT();
+  const words = useMessageWords(MERGE_FIELD_TOKENS, businessName);
   const query = useReminderRules();
   const save = useSaveReminderRules();
   const [draft, setDraft] = useState<DraftRule[] | null>(
@@ -169,14 +176,16 @@ export function ReminderRulesCard({ canEdit }: { canEdit: boolean }) {
                     }))}
                     className="w-48"
                   />
-                  <Switch
-                    checked={rule.enabled}
-                    disabled={!canEdit}
-                    aria-label={t("settingsMore.remindersToggleAria", {
-                      when: reminderOffsetLabel(rule.offset_minutes, t),
-                    })}
-                    onCheckedChange={(enabled) => update(index, { enabled })}
-                  />
+                  {!rule.enabled && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!canEdit}
+                      onClick={() => update(index, { enabled: true })}
+                    >
+                      {t("settingsMore.remindersTurnOn")}
+                    </Button>
+                  )}
                 </div>
                 {canEdit && (
                   <button
@@ -198,15 +207,15 @@ export function ReminderRulesCard({ canEdit }: { canEdit: boolean }) {
                   </button>
                 )}
               </div>
-              <Textarea
+              <MessageBox
                 value={rule.body}
-                disabled={!canEdit}
+                words={words}
+                disabled={!canEdit || !rule.enabled}
                 rows={3}
                 aria-label={t("settingsMore.remindersBodyAria", {
                   when: reminderOffsetLabel(rule.offset_minutes, t).toLowerCase(),
                 })}
-                onChange={(event) => update(index, { body: event.target.value })}
-                className={cn(!rule.enabled && "opacity-60")}
+                onChange={(body) => update(index, { body })}
               />
             </div>
           ))}

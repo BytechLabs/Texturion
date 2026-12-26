@@ -56,8 +56,8 @@ struct AutomaticTextsSectionView: View {
         )
         // #460: under the away reply, whose words tell a customer what to text.
         EmergencyCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
-        ReminderRulesCard(scope: scope)
-        ratingCard
+        ReminderRulesCard(scope: scope, businessName: company.name)
+        RatingQuestionCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
         moreOptions
         VStack(alignment: .leading, spacing: 6) {
             if !SettingsRoleGate.canEditWorkspace(scope.role) {
@@ -68,26 +68,6 @@ struct AutomaticTextsSectionView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
-    }
-
-    /// The question a customer gets once their task is done.
-    private var ratingCard: some View {
-        SettingsCard(title: t("domain.autoTextsRatingTitle"), anchor: "auto-text-rating") {
-            VStack(alignment: .leading, spacing: 10) {
-                switchRow(.ratingEnabled)
-                if company.rating_ask_enabled {
-                    PreviewBubble(
-                        label: t("domain.autoTextsRatingPreview"),
-                        text: applyMergeFields(
-                            AppStrings.translate(company.locale, "settings.ratingAskDefault"),
-                            contactName: nil,
-                            businessName: company.name
-                        )
-                    )
-                    pickerRows(AutoTextNumber.rating)
-                }
-            }
-        }
     }
 
     /// When a text waits for somebody, and for how long.
@@ -126,15 +106,56 @@ struct AutomaticTextsSectionView: View {
     }
 
     private func pickerRows(_ numbers: [AutoTextNumber]) -> some View {
-        ForEach(numbers, id: \.self) { number in
-            AutoTextPickerRow(
-                number: number, scope: scope, company: company, onCompanyUpdated: onCompanyUpdated
-            )
+        AutoTextPickerRows(
+            numbers: numbers, scope: scope, company: company, onCompanyUpdated: onCompanyUpdated
+        )
+    }
+}
+
+/// The question a customer gets once their task is done.
+@MainActor
+private struct RatingQuestionCard: View {
+    let scope: SettingsScope
+    let company: CompanyView
+    let onCompanyUpdated: @MainActor (CompanyView) -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
+
+    var body: some View {
+        AutoTextSwitch(
+            flag: .ratingEnabled, scope: scope, company: company, onCompanyUpdated: onCompanyUpdated
+        ) { toggle, error in
+            SettingsCard(
+                title: t(AutoTextFlag.ratingEnabled.titleKey), anchor: "auto-text-rating",
+                toggle: toggle
+            ) {
+                InlineError(error)
+                if company.rating_ask_enabled {
+                    VStack(alignment: .leading, spacing: 10) {
+                        PreviewBubble(
+                            label: t("domain.autoTextsRatingPreview"),
+                            text: applyMergeFields(
+                                AppStrings.translate(company.locale, "settings.ratingAskDefault"),
+                                contactName: nil,
+                                businessName: company.name
+                            )
+                        )
+                        AutoTextPickerRows(
+                            numbers: AutoTextNumber.rating, scope: scope, company: company,
+                            onCompanyUpdated: onCompanyUpdated
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
-/// One on/off setting, saved the moment it is switched.
+/// One on/off setting in a card that holds several.
 @MainActor
 private struct AutoTextSwitchRow: View {
     let flag: AutoTextFlag
@@ -142,23 +163,47 @@ private struct AutoTextSwitchRow: View {
     let company: CompanyView
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
 
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        AutoTextSwitch(
+            flag: flag, scope: scope, company: company, onCompanyUpdated: onCompanyUpdated
+        ) { toggle, error in
+            LabeledToggleRow(
+                label: AppStrings.translate(appLocale, flag.titleKey),
+                supporting: flag.noteKey.map { AppStrings.translate(appLocale, $0) },
+                isOn: toggle.isOn,
+                enabled: toggle.enabled,
+                onChange: toggle.onChange
+            )
+            .frame(minHeight: 44)
+
+            InlineError(error)
+        }
+    }
+}
+
+/// Saves an on/off setting the moment it is switched, and says when that was refused.
+@MainActor
+private struct AutoTextSwitch<Shown: View>: View {
+    let flag: AutoTextFlag
+    let scope: SettingsScope
+    let company: CompanyView
+    let onCompanyUpdated: @MainActor (CompanyView) -> Void
+    @ViewBuilder let shown: (CardSwitch, String?) -> Shown
+
     @State private var saving = false
     @State private var error: String?
 
-    @Environment(\.appLocale) private var appLocale
-
-    private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-
     var body: some View {
-        LabeledToggleRow(
-            label: AppStrings.translate(appLocale, flag.titleKey),
-            supporting: flag.noteKey.map { AppStrings.translate(appLocale, $0) },
-            isOn: flag.value(in: company),
-            enabled: canEdit && !saving
-        ) { save($0) }
-        .frame(minHeight: 44)
-
-        InlineError(error)
+        shown(
+            CardSwitch(
+                isOn: flag.value(in: company),
+                enabled: SettingsRoleGate.canEditWorkspace(scope.role) && !saving,
+                onChange: save
+            ),
+            error
+        )
     }
 
     private func save(_ isOn: Bool) {
@@ -173,6 +218,22 @@ private struct AutoTextSwitchRow: View {
                 self.error = error.userMessage
             }
             saving = false
+        }
+    }
+}
+
+@MainActor
+private struct AutoTextPickerRows: View {
+    let numbers: [AutoTextNumber]
+    let scope: SettingsScope
+    let company: CompanyView
+    let onCompanyUpdated: @MainActor (CompanyView) -> Void
+
+    var body: some View {
+        ForEach(numbers, id: \.self) { number in
+            AutoTextPickerRow(
+                number: number, scope: scope, company: company, onCompanyUpdated: onCompanyUpdated
+            )
         }
     }
 }

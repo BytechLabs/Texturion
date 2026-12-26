@@ -105,25 +105,30 @@ function RatingQuestionCard({
 }) {
   const t = useT();
   return (
-    <SettingsCard id="auto-text-rating" title={t("settingsMore.autoTextsGroupRating")}>
-      <div className="-my-2">
-        <SwitchRow field="rating_ask_enabled" saver={saver} />
-        {saver.settings.rating_ask_enabled && (
-          <div className="space-y-3 pt-3">
-            <MessagePreview
-              label={t("settingsMore.autoTextsRatingPreview")}
-              text={applyMergeFields(copyForContact(null, company.locale).ratingAsk, {
-                contactName: null,
-                businessName: company.name,
-              })}
-            />
-            <div className="divide-y divide-border-subtle">
-              <PickerRow field="rating_ask_delay_hours" saver={saver} />
-              <PickerRow field="rating_ask_cooldown_days" saver={saver} />
-            </div>
+    <SettingsCard
+      id="auto-text-rating"
+      title={t(AUTOMATIC_TEXT_LABEL_KEYS.rating_ask_enabled)}
+      toggle={{
+        checked: saver.settings.rating_ask_enabled,
+        disabled: saver.disabled,
+        onCheckedChange: (next) => saver.save(automaticTextPatch("rating_ask_enabled", next)),
+      }}
+    >
+      {saver.settings.rating_ask_enabled && (
+        <div className="space-y-3">
+          <MessagePreview
+            label={t("settingsMore.autoTextsRatingPreview")}
+            text={applyMergeFields(copyForContact(null, company.locale).ratingAsk, {
+              contactName: null,
+              businessName: company.name,
+            })}
+          />
+          <div className="divide-y divide-border-subtle">
+            <PickerRow field="rating_ask_delay_hours" saver={saver} />
+            <PickerRow field="rating_ask_cooldown_days" saver={saver} />
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </SettingsCard>
   );
 }

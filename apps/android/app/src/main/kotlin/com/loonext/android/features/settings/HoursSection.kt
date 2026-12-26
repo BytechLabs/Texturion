@@ -119,7 +119,7 @@ private fun BusinessHoursCard(
 
     SettingsCard(
         anchor = "business-hours",
-        title = t("settings.hoursTitle"),
+        title = null,
         description = t(
             "settings.hoursIntro",
             "timezone" to TimestampFormat.timezoneName(company.timezone, locale),

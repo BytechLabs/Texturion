@@ -8,20 +8,27 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.loonext.android.core.i18n.t
+import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.push.ChannelIds
 import com.loonext.android.telephony.RingBeaconPermission
 import com.loonext.android.telephony.collectRingBeaconDevice
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.ItemRow
+import com.loonext.android.ui.common.RowDivider
 
 internal enum class CallDeviceSetting(val label: String) {
     NOTIFICATIONS("callDevice.notifications"),
@@ -113,6 +120,7 @@ private fun Context.openCallDeviceSettings(setting: CallDeviceSetting): Boolean 
         }
 }
 
+/** What on this phone can stop a call from ringing. Not there while nothing does. */
 @Composable
 internal fun CallDeviceSettingsCard() {
     val context = LocalContext.current
@@ -122,12 +130,22 @@ internal fun CallDeviceSettingsCard() {
         settings = readCallDeviceSettings(context)
         onPauseOrDispose { }
     }
-    SettingsCard(title = t("callDevice.title"), description = t("callDevice.description")) {
-        if (settings.isEmpty()) Text(t("callDevice.ready"))
-        for (setting in settings) {
-            SecondaryButton(onClick = { launchFailed = !context.openCallDeviceSettings(setting) }, compact = true) {
-                Text(t(setting.label))
-            }
+    if (settings.isEmpty()) return
+    SettingsCard(title = t("callDevice.title")) {
+        settings.forEachIndexed { index, setting ->
+            if (index > 0) RowDivider()
+            ItemRow(
+                title = t(setting.label),
+                leading = {
+                    Icon(
+                        Icons.Outlined.WarningAmber,
+                        contentDescription = null,
+                        tint = warningInk(),
+                        modifier = Modifier.size(IconSize.Default),
+                    )
+                },
+                onOpen = { launchFailed = !context.openCallDeviceSettings(setting) },
+            )
         }
         InlineError(if (launchFailed) t("callDevice.openFailed") else null)
     }

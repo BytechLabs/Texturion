@@ -82,7 +82,7 @@ fun AutomaticTextsSection(
     AwayReplyCard(scope, company, onCompanyUpdated, onOpenHours)
     // #460: under the away reply, whose words tell a customer what to text.
     EmergencyCard(scope, company, onCompanyUpdated)
-    ReminderRulesCard(scope)
+    ReminderRulesCard(scope, company.name)
     RatingQuestionCard(company, enabled, ::save)
     MoreOptions(company, enabled, ::save)
 
@@ -103,9 +103,14 @@ private fun RatingQuestionCard(
     enabled: Boolean,
     save: (JsonObject) -> Unit,
 ) {
-    SettingsCard(title = t("domain.autoTextsRatingTitle"), anchor = "auto-text-rating") {
-        SwitchRow(AutoTexts.ratingEnabled, company, enabled, save)
-        if (!AutoTexts.ratingEnabled.read(company)) return@SettingsCard
+    val field = AutoTexts.ratingEnabled
+    val isOn = field.read(company)
+    SettingsCard(
+        title = t(field.labelKey),
+        anchor = "auto-text-rating",
+        toggle = CardSwitch(isOn, enabled) { save(AutoTexts.patch(field, it)) },
+    ) {
+        if (!isOn) return@SettingsCard
         PreviewBubble(
             label = t("domain.autoTextsRatingPreview"),
             text = applyMergeFields(

@@ -36,12 +36,9 @@ fun apiUrl(baseUrl: String, path: String, query: Map<String, String?> = emptyMap
     return url
 }
 
-private val NO_SUCH_RECORD = mapOf("status" to "404")
-
 private fun noSuchRecord() = ApiException(
     ApiErrorCode.NOT_FOUND,
-    AppStrings.translate(MessageLocale.DEFAULT, "common.errServer", NO_SUCH_RECORD),
+    AppStrings.translate(MessageLocale.DEFAULT, "common.somethingWentWrong"),
     404,
-    messageKey = "common.errServer",
-    messageVars = NO_SUCH_RECORD,
+    messageKey = "common.somethingWentWrong",
 )

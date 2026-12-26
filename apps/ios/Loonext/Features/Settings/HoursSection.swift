@@ -83,7 +83,7 @@ private struct BusinessHoursCard: View {
 
     var body: some View {
         SettingsCard(
-            title: t("settings.hoursTitle"), anchor: "business-hours",
+            title: nil, anchor: "business-hours",
             description: t(
                 "settings.hoursIntro",
                 ["timezone": TimestampFormat.timezoneName(company.timezone, locale: appLocale)]
