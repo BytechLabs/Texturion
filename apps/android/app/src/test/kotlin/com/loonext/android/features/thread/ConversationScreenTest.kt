@@ -510,7 +510,7 @@ class ConversationScreenTest {
         shoot("thread-today")
         press("On my way")
         shoot("thread-on-my-way")
-        server.answer("POST /v1/messages/send", ours("m20", at(0, "09:41"), "On my way - about 20 minutes."))
+        server.answer("POST /v1/messages/send", ours("m20", from(0.0), "On my way - about 20 minutes."))
         press("20")
         waitFor("Mark done")
         shoot("thread-after-on-my-way")
