@@ -185,6 +185,6 @@ describe("the nav's own furniture", () => {
 
   it('keeps the English ones exactly as the bar reads today', () => {
     expect(navEn.skipToContent).toBe('Skip to content');
-    expect(navEn.logIn).toBe('Log in');
+    expect(navEn.logIn).toBe('Sign in');
   });
 });

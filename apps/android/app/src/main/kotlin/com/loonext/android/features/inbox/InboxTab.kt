@@ -307,6 +307,7 @@ fun InboxTab(
     onOpenThread: (conversationId: String, highlightMessageId: String?, findQuery: String?) -> Unit,
     onOpenTask: (taskId: String) -> Unit,
     onComposeNew: (prefillContactId: String?) -> Unit,
+    onOpenTeam: () -> Unit,
     modifier: Modifier = Modifier,
     phoneLineId: String? = null,
     onSelectPhoneLine: ((String?) -> Unit)? = null,
@@ -325,6 +326,7 @@ fun InboxTab(
         onOpenTask = onOpenTask,
         onCompose = { onComposeNew(null) },
         onTextContact = { contactId -> onComposeNew(contactId) },
+        onOpenTeam = onOpenTeam,
         modifier = modifier,
         phoneLineId = phoneLineId,
         onSelectPhoneLine = onSelectPhoneLine,
@@ -1514,6 +1516,7 @@ private fun InboxList(
     onOpenTask: (taskId: String) -> Unit,
     onCompose: () -> Unit,
     onTextContact: (String) -> Unit,
+    onOpenTeam: () -> Unit,
     modifier: Modifier = Modifier,
     phoneLineId: String? = null,
     onSelectPhoneLine: ((String?) -> Unit)? = null,
@@ -1671,6 +1674,7 @@ private fun InboxList(
                 // entire audience — that pane early-returns an empty state
                 // before it ever reaches its list.
                 if (startedSteps.isNotEmpty()) {
+                    val latest = (controller.rows + controller.pinnedRows).maxByOrNull { it.last_message_at }
                     GettingStartedCard(
                         title = if (startedAudience == StartedAudience.SETUP) {
                             t("inbox.startedOwnerTitle")
@@ -1680,10 +1684,15 @@ private fun InboxList(
                         steps = startedSteps,
                         companyId = companyId,
                         kind = startedAudience,
+                        actionFor = { step ->
+                            when (step.key) {
+                                "teammate" -> onOpenTeam
+                                "reply", "note", "done" -> latest?.let { { onOpen(it.id) } }
+                                else -> null
+                            }
+                        },
                         // Capped so that at 200% text the card cannot crowd out the list.
                         modifier = Modifier.cappedAtLargeText(),
-                        footer = if (startedAudience == StartedAudience.SETUP) null
-                        else t("inbox.startedMemberFooter"),
                     )
                     Spacer(Modifier.height(14.dp))
                 }

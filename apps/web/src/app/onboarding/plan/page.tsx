@@ -1,23 +1,15 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Info } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { ModuleCard } from "@/components/billing/module-card";
-import { PORT_CHECKOUT_TIMELINE_KEYS } from "@/components/porting/copy";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { choiceSurface, SelectDot } from "@/components/ui/select-dot";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Switch } from "@/components/ui/switch";
 import { useT } from "@/i18n/provider";
 import {
   trackCheckoutStarted,
@@ -29,9 +21,9 @@ import {
 import {
   currencyForCountry,
   formatMoney,
+  PLAN_PRICE_CENTS,
   US_REGISTRATION_FEE_CENTS,
 } from "@loonext/shared";
-import { areaCodeHint } from "@loonext/shared/area-codes";
 
 import { ApiError } from "@/lib/api/error";
 import { keys } from "@/lib/api/keys";
@@ -40,7 +32,7 @@ import {
   useOnboardingCheckoutCurrencies,
   useOnboardingUpdateCompany,
 } from "@/lib/api/onboarding";
-import { usePortRequestsForCompany } from "@/lib/api/porting";
+import { openPort, usePortRequestsForCompany } from "@/lib/api/porting";
 import { PLAN_MODULE_CARDS } from "@/lib/api/types";
 import type { PlanId, PlanModule } from "@/lib/api/types";
 import { formatPhone } from "@/lib/format/phone";
@@ -49,7 +41,7 @@ import type { PlanIntent } from "@/lib/marketing/plan-intent";
 import { cn } from "@/lib/utils";
 
 import { StepError, StepLoading, StepShell } from "../step-shell";
-import { owesUsRegistration, pendingRegistrationStep, previousStepHref, stepProgress } from "../steps";
+import { owesUsRegistration, previousStepHref, stepProgress } from "../steps";
 import { useWizardStepGuard } from "../use-onboarding-state";
 import { planCards } from "./plans";
 
@@ -137,36 +129,26 @@ function PlanStep() {
   const progress = stepProgress("plan");
   const owes = owesUsRegistration(company);
   const priceAudience = currencyForCountry(company.country);
-  const registrationFee = formatMoney(
-    US_REGISTRATION_FEE_CENTS.usd,
-    "usd",
-    priceAudience,
-    t.locale,
-  );
+  const currency = planCurrencies[selectedPlan];
+  const money = (cents: number) => formatMoney(cents, currency, priceAudience, t.locale);
+  const feeCents = US_REGISTRATION_FEE_CENTS[currency];
 
   const owesFee = owes && company.registration_fee_paid_at === null;
-  const needsRegistrationDetails = pendingRegistrationStep(state.snapshot) !== null;
   const soleProp = state.registration?.brand?.sole_proprietor === true;
   const canceledReturn = searchParams.get("checkout") === "canceled";
-  // A pending (non-cancelled) port swaps the checkout copy to the porting
-  // window (PORTING.md §8.1) — honest that a transfer takes days.
-  const porting = (ports.data?.data ?? []).some(
-    (p) => p.status !== "cancelled",
-  );
+  const moving = openPort(ports.data?.data);
+  const canChangeNumber = !moving || (moving.allowed_actions?.includes("cancel") ?? false);
   const beforeFirstCheckout =
     company.subscription_status === "incomplete" ||
     company.subscription_status === "incomplete_expired";
   const campaign = state.registration?.campaign ?? company.registration.campaign;
-  const timeline = porting
-    ? PORT_CHECKOUT_TIMELINE_KEYS.map((key) => t(key))
-    : [t(company.country === "US" ? "onboarding.afterYouPayWorksUs" : "onboarding.afterYouPayWorksCa")];
-  if (needsRegistrationDetails) timeline.push(t("onboarding.afterYouPayRegistration"));
-  if (!porting && owes && campaign?.status !== "approved") {
-    timeline.push(t("onboarding.afterYouPayUsTexting"));
-  }
-  const areaLabel =
-    areaCodeHint(company.requested_area_code, null, t.locale)?.label ??
-    company.requested_area_code;
+  const startNote = moving
+    ? t("onboarding.startsWhenMoved")
+    : (owes && campaign?.status !== "approved"
+      ? t("onboarding.usTextingStarts")
+      : null);
+  const businessNumber = moving?.phone_e164 ?? company.chosen_number_e164;
+  const areaLabel = t("onboarding.numberInAreaCode", { code: company.requested_area_code });
 
   async function saveUsTexting(usTexting: boolean) {
     try {
@@ -223,18 +205,14 @@ function PlanStep() {
   return (
     <StepShell
       step="plan"
-      backHref={previousStepHref("plan", state.snapshot) ?? undefined}
+      backHref={canChangeNumber ? (previousStepHref("plan", state.snapshot) ?? undefined) : undefined}
       index={progress.index}
       total={progress.total}
       title={t("onboarding.planTitle")}
-      subtitle={t("onboarding.planSubtitle")}
     >
       <div className="space-y-6">
         {canceledReturn ? (
-          <p
-            role="status"
-            className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
-          >
+          <p role="status" className="text-sm text-muted-foreground">
             {t("onboarding.checkoutCanceled")}
           </p>
         ) : null}
@@ -285,16 +263,13 @@ function PlanStep() {
               );
             })}
           </div>
-          <p className="text-[13px] text-muted-foreground">
-            {t("onboarding.plansInclude")}{" "}
-            <Link
-              href="/legal/fair-use"
-              target="_blank"
-              className="underline underline-offset-2 hover:text-foreground"
-            >
-              {t("onboarding.plansIncludeLink")}
-            </Link>
-          </p>
+          <Link
+            href="/legal/fair-use"
+            target="_blank"
+            className="inline-block text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          >
+            {t("onboarding.plansIncludeLink")}
+          </Link>
         </div>
 
         {/* #12 plan builder: opt-in add-ons. Toggle before choosing a plan;
@@ -328,66 +303,65 @@ function PlanStep() {
           </div>
         )}
 
-        {beforeFirstCheckout && !porting ? (
-          <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
-            <div className="min-w-0">
-              <p className="text-[13px] text-muted-foreground">
-                {t("onboarding.businessNumberLabel")}
-              </p>
-              <p className="font-medium tabular-nums">
-                {company.chosen_number_e164 ? (
-                  <CopyablePhoneNumber
-                    number={company.chosen_number_e164}
-                    label={formatPhone(company.chosen_number_e164)}
-                  />
-                ) : areaLabel}
-              </p>
+        <div className="space-y-4">
+          {beforeFirstCheckout ? (
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[13px] text-muted-foreground">
+                  {t("onboarding.businessNumberLabel")}
+                </p>
+                <p className="font-medium tabular-nums">
+                  {businessNumber ? formatPhone(businessNumber) : areaLabel}
+                </p>
+              </div>
+              {canChangeNumber ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/onboarding/number">{t("onboarding.change")}</Link>
+                </Button>
+              ) : null}
             </div>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/onboarding/number">{t("onboarding.change")}</Link>
-            </Button>
-          </div>
-        ) : null}
+          ) : null}
 
-        {beforeFirstCheckout && company.country === "CA" ? (
-          <label
-            htmlFor="us-texting"
-            className="flex items-start gap-3 border-t border-border pt-4 text-sm"
-          >
-            <Checkbox
-              id="us-texting"
-              className="mt-0.5"
-              checked={
-                update.isPending
-                  ? update.variables.us_texting_enabled === true
-                  : company.us_texting_enabled
-              }
-              onCheckedChange={(checked) => void saveUsTexting(checked === true)}
-              disabled={update.isPending || choosing !== null}
-            />
-            <span>
-              <span className="font-medium">{t("onboarding.alsoTextUsLabel")}</span>
-              <span className="mt-0.5 block text-[13px] text-muted-foreground">
-                {t("onboarding.alsoTextUsHint", { fee: registrationFee })}
+          {beforeFirstCheckout && company.country === "CA" ? (
+            <label htmlFor="us-texting" className="flex items-center justify-between gap-3">
+              <span>
+                <span className="block font-medium">{t("onboarding.alsoTextUsLabel")}</span>
+                {!owesFee && (
+                  <span className="block text-[13px] text-muted-foreground">
+                    {t("onboarding.alsoTextUsHint", { fee: money(feeCents) })}
+                  </span>
+                )}
               </span>
-            </span>
-          </label>
-        ) : (owesFee ? (
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            {t("onboarding.registrationFeeLine", { fee: registrationFee })}
-            <Tooltip>
-              <TooltipTrigger
-                aria-label={t("onboarding.registrationFeeAria")}
-                className="rounded-full focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <Info className="size-4" strokeWidth={1.75} aria-hidden />
-              </TooltipTrigger>
-              <TooltipContent className="max-w-64">
-                {t("onboarding.registrationFeeTooltip")}
-              </TooltipContent>
-            </Tooltip>
-          </p>
-        ) : null)}
+              <Switch
+                id="us-texting"
+                checked={
+                  update.isPending
+                    ? update.variables.us_texting_enabled === true
+                    : company.us_texting_enabled
+                }
+                onCheckedChange={(checked) => void saveUsTexting(checked)}
+                disabled={update.isPending || choosing !== null}
+              />
+            </label>
+          ) : null}
+
+          <dl className="space-y-2">
+            {owesFee ? (
+              <div className="flex justify-between gap-3">
+                <dt>{t("onboarding.registrationFee")}</dt>
+                <dd className="tabular-nums">{money(feeCents)}</dd>
+              </div>
+            ) : null}
+            <div className="flex justify-between gap-3 font-medium">
+              <dt>{t("onboarding.dueToday")}</dt>
+              <dd className="tabular-nums">
+                {money(PLAN_PRICE_CENTS[currency][selectedPlan] + (owesFee ? feeCents : 0))}
+              </dd>
+            </div>
+          </dl>
+
+          {startNote ? <p className="text-sm text-muted-foreground">{startNote}</p> : null}
+        </div>
 
         <div className="space-y-3">
           {formError ? (
@@ -410,29 +384,6 @@ function PlanStep() {
               {t("onboarding.moneyBack")}
             </p>
           ) : null}
-        </div>
-
-        <div>
-          <h2 className="text-[15px] font-medium">
-            {porting
-              ? t("onboarding.portingTimelineTitle")
-              : t("onboarding.afterYouPayTitle")}
-          </h2>
-          <ul className="mt-3 space-y-2">
-            {timeline.map((line) => (
-              <li
-                key={line}
-                className="flex items-start gap-2.5 text-sm text-muted-foreground"
-              >
-                <Check
-                  className="mt-0.5 size-4 shrink-0 text-success"
-                  strokeWidth={1.75}
-                  aria-hidden
-                />
-                {line}
-              </li>
-            ))}
-          </ul>
         </div>
       </div>
     </StepShell>

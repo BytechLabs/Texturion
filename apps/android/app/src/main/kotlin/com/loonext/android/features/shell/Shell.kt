@@ -546,6 +546,7 @@ fun ShellContent(
                     onOpenThread = onOpenThread,
                     onOpenTask = onOpenTask,
                     onComposeNew = onComposeNew,
+                    onOpenTeam = { onOpenSettings(SettingsSection.Team) },
                     modifier = Modifier.weight(1f),
                     phoneLineId = selectedLine?.id,
                     onSelectPhoneLine = onSelectLine,

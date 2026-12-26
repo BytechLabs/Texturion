@@ -11553,6 +11553,17 @@ Both pages explained themselves at length, and what mattered most came last or h
 - Storage isn't shown. It is free on every plan (D34).
 - **Referring another business has one button.** "Share your link" opens the share sheet, which can copy too. A browser without one gets "Copy link" instead.
 
+## D252 - automatic texts read the way they are sent (amends D212, D239)
+
+- **Each text is one card with a switch beside its title.** Off shows only that row. Each reminder has the same switch on its row, and off keeps its words and time.
+- **A box shows the words as they arrive**, with the business's name and [day] in place of codes. The stored text doesn't change. No preview repeats what the box says.
+- A switch saves when pressed. Changed words or times wait for Save, because saving moves reminders that are planned already.
+- Menus show plain values. "More options" opens by itself when one of them was changed.
+- **Business hours and Calling say what an after-hours call really does** under the workspace's setting, with somebody on call and without.
+- On call is one line per shift and one button. Shifts that have not started are under "Coming up".
+- With 25 greetings kept, "Record another" says so and offers to delete one, asking first.
+- An error never shows its number.
+
 ## D253 - blocked numbers, keys, devices and the audit log are rows (amends D190, D213, D215, D239)
 
 - **A row says who or what and when.** Pressing it shows the rest and what can be done: who blocked a number and why, what a key may do, where a device was. There is no count of sign-ins.
@@ -11569,3 +11580,17 @@ Both pages explained themselves at length, and what mattered most came last or h
 - Home shows two plans, the guarantee and the one US fee.
 - Nothing is priced that can't be bought, and nobody is criticised for a price we charge too.
 - The timeline of the first week is for US readers only, and closing lines follow the reader's country.
+
+## D256 - setting up asks one thing per screen (amends D178, D208)
+
+- **One question per screen, with Back.** The phones ask for the name and the number on two screens, as the website does. Business details for US texting are three short screens in place of one with eleven fields, and what is typed stays when going back.
+- **The plan screen always shows "Due today, before tax"**, with the one-time US registration as its own line above it when it is owed.
+- **Bringing your own number is in plain view under the list of new ones**, in the US and in Canada.
+- **A number being moved in can still be changed before paying.** The earlier request is withdrawn when the new choice is sent, not by looking around.
+- A number that can't be moved leaves one button: getting a new one.
+- The language of the texts isn't asked. It follows the language of the sign-up, and Settings changes it.
+- "Already work" is said only once the number is live.
+- **Every step has a way to reach us.**
+- Getting started is one line with the next thing to do, which opens to the list. A row that leads somewhere has an arrow.
+- The welcome for a new teammate has no line about notifications, because its button says it.
+- The word is "Sign in" everywhere, and a workspace is called a business while setting one up.

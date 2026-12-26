@@ -464,11 +464,12 @@ describe(stepAllowed, () => {
 // ---------------------------------------------------------------------------
 
 describe(stepProgress, () => {
-  it("counts to three before payment, and to two after it", () => {
+  it("counts to three before payment, and to four after it", () => {
     expect(stepProgress("name")).toEqual({ index: 1, total: 3 });
     expect(stepProgress("plan")).toEqual({ index: 3, total: 3 });
-    expect(stepProgress("business")).toEqual({ index: 1, total: 2 });
-    expect(stepProgress("texting")).toEqual({ index: 2, total: 2 });
+    expect(stepProgress("business")).toEqual({ index: 1, total: 4 });
+    expect(stepProgress("business", "contact")).toEqual({ index: 3, total: 4 });
+    expect(stepProgress("texting")).toEqual({ index: 4, total: 4 });
   });
 });
 

@@ -85,6 +85,7 @@ class ScheduledInboxTest {
                                 onOpenThread = { _, _, _ -> },
                                 onOpenTask = {},
                                 onComposeNew = {},
+                                onOpenTeam = {},
                                 phoneLineId = "line-a",
                             )
                         }

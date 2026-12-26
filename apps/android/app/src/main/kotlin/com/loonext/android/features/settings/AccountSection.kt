@@ -339,7 +339,7 @@ private fun PasswordDialog(
     // Saving a first password changes this, and the dialog keeps the name it opened with.
     val hasPassword = remember { scope.me.has_password }
     val action = t(if (hasPassword) "account.changePassword" else "account.addPassword")
-    val canSubmit = password.isNotEmpty() && (!codeNeeded || code.isNotBlank())
+    val canSubmit = password.length >= PASSWORD_MIN && (!codeNeeded || code.isNotBlank())
 
     suspend fun emailCode() {
         try {
@@ -353,10 +353,6 @@ private fun PasswordDialog(
     }
 
     fun submit() {
-        if (password.length < PASSWORD_MIN) {
-            error = AppStrings.translate(locale, "settingsMore.passwordTooShort")
-            return
-        }
         saving = true
         error = null
         coroutines.launch {

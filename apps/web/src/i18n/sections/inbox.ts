@@ -206,8 +206,6 @@ export const inboxEn = {
   startedMemberDoneLabel: "Mark something done",
   startedMemberDoneHint:
     "Tick a message off when it is handled, so the rest of the crew knows nobody needs to chase it.",
-  startedMemberNotifications: "Your notification settings are yours alone.",
-  startedMemberNotificationsLink: "Change when we buzz you",
   startedOwnerTitle: "Getting started",
   startedOwnerSignupLabel: "Set your workspace up",
   startedOwnerNumberLabel: "Get your business number",
@@ -222,11 +220,8 @@ export const inboxEn = {
     "Open a conversation and answer like you would from your cell.",
   startedOwnerTeammateLabel: "Invite a teammate",
   startedOwnerTeammateLink: "Invite",
-  startedProgress: "{done} of {total} done",
-  startedProgressAria: "{done} of {total} steps done",
+  startedNext: "Next: {step}",
   startedDismissAria: "Dismiss {title}",
-  startedShowAll: "Show all steps",
-  startedShowLess: "Show only the next step",
   startedStepDone: ", done",
   startedStepNotDone: ", not done yet",
 
@@ -718,9 +713,6 @@ export const inboxFr: Translated<typeof inboxEn> = {
   startedMemberDoneHint:
     "Cochez un message une fois qu'il est réglé, pour que le reste de " +
     "l'équipe sache que personne n'a à le relancer.",
-  startedMemberNotifications:
-    "Vos paramètres de notification n'appartiennent qu'à vous.",
-  startedMemberNotificationsLink: "Choisir quand nous vous avertissons",
   startedOwnerTitle: "Premiers pas",
   startedOwnerSignupLabel: "Configurer votre espace de travail",
   startedOwnerNumberLabel: "Obtenir votre numéro d'entreprise",
@@ -736,11 +728,8 @@ export const inboxFr: Translated<typeof inboxEn> = {
     "cellulaire.",
   startedOwnerTeammateLabel: "Inviter un coéquipier",
   startedOwnerTeammateLink: "Inviter",
-  startedProgress: "{done} sur {total} de fait",
-  startedProgressAria: "{done} étapes sur {total} de faites",
+  startedNext: "Prochaine étape : {step}",
   startedDismissAria: "Masquer {title}",
-  startedShowAll: "Afficher toutes les étapes",
-  startedShowLess: "Afficher seulement la prochaine étape",
   startedStepDone: ", fait",
   startedStepNotDone: ", pas encore fait",
 

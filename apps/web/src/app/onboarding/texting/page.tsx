@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -22,7 +21,7 @@ import { trackOnboardingStepCompleted } from "@/lib/analytics/events";
 import { ApiError } from "@/lib/api/error";
 import { useSaveOnboardingRegistration } from "@/lib/api/onboarding";
 
-import { StepError, StepLoading, StepShell } from "../step-shell";
+import { LaterLink, StepError, StepLoading, StepShell } from "../step-shell";
 import { stepProgress } from "../steps";
 import { useWizardStepGuard } from "../use-onboarding-state";
 
@@ -156,9 +155,6 @@ export default function TextingDetailsPage() {
                 <FormControl>
                   <Textarea rows={3} {...field} />
                 </FormControl>
-                <FormDescription>
-                  {t("onboarding.messageFlowHint")}
-                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -185,9 +181,6 @@ export default function TextingDetailsPage() {
                 <FormControl>
                   <Textarea rows={2} {...field} />
                 </FormControl>
-                <FormDescription>
-                  {t("onboarding.sample2Hint")}
-                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -197,16 +190,19 @@ export default function TextingDetailsPage() {
               {formError}
             </p>
           ) : null}
-          <Button
-            type="submit"
-            size="lg"
-            className="w-full"
-            disabled={saveRegistration.isPending}
-          >
-            {saveRegistration.isPending
-              ? t("common.saving")
-              : t("onboarding.saveAndContinue")}
-          </Button>
+          <div className="space-y-2">
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              disabled={saveRegistration.isPending}
+            >
+              {saveRegistration.isPending
+                ? t("common.saving")
+                : t("onboarding.continue")}
+            </Button>
+            <LaterLink />
+          </div>
         </form>
       </Form>
     </StepShell>

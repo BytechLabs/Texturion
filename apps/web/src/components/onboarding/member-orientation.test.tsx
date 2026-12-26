@@ -265,7 +265,6 @@ describe("the browser prompt", () => {
       state.push = push;
       const html = render();
       expect(html, JSON.stringify(push)).not.toContain("Turn on notifications");
-      expect(html, JSON.stringify(push)).not.toContain("We can notify you");
       expect(html, JSON.stringify(push)).toContain("Start working");
     }
   });

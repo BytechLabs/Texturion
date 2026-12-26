@@ -276,10 +276,20 @@ export function stepAllowed(
   return step === (rejectedStep ?? "plan");
 }
 
+/** The business details are asked for on three short screens, one dot each. */
+export const BUSINESS_PARTS = ["legal", "address", "contact"] as const;
+export type BusinessPart = (typeof BUSINESS_PARTS)[number];
+
 /** Progress-dots position: 1-based, within the half this step belongs to. */
-export function stepProgress(step: WizardStep): { index: number; total: number } {
-  const steps = stepsAround(step);
-  return { index: steps.indexOf(step) + 1, total: steps.length };
+export function stepProgress(
+  step: WizardStep,
+  part: BusinessPart = "legal",
+): { index: number; total: number } {
+  const screens = stepsAround(step).flatMap((s) =>
+    s === "business" ? BUSINESS_PARTS.map((p) => `business/${p}`) : [s],
+  );
+  const screen = step === "business" ? `business/${part}` : step;
+  return { index: screens.indexOf(screen) + 1, total: screens.length };
 }
 
 export function pathForLocation(location: OnboardingLocation): string {

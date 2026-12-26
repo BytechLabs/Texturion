@@ -42,7 +42,7 @@ function buildSchema(t: Translate) {
 type FormValues = z.infer<ReturnType<typeof buildSchema>>;
 
 /**
- * G7 step 1: the company name, and nothing else. It lives in the local draft
+ * G7 step 1: the business name, and nothing else. It lives in the local draft
  * until POST /v1/companies, which needs the name and the area code together.
  */
 export default function CompanyNamePage() {
@@ -80,7 +80,6 @@ export default function CompanyNamePage() {
       index={progress.index}
       total={progress.total}
       title={t("onboarding.nameTitle")}
-      subtitle={t("onboarding.nameSubtitle")}
     >
       <Form {...form}>
         <form
@@ -97,7 +96,6 @@ export default function CompanyNamePage() {
                 <FormControl>
                   <Input
                     autoComplete="organization"
-                    placeholder={t("onboarding.companyNamePlaceholder")}
                     className="h-12 text-base"
                     {...field}
                   />

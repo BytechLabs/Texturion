@@ -146,11 +146,18 @@ describe(NumberPicker, () => {
     expect(onSelect).toHaveBeenLastCalledWith("416");
   });
 
-  it("searches by digits only when asked", () => {
+  it("keeps the digits and the rest of the list behind Search by digits", () => {
     vi.useFakeTimers();
+    answerWith(() => ({
+      data: Array.from({ length: 8 }, (_, i) => ({ ...DENVER, phone_number: `+1303555010${i}` })),
+    }));
     render(<Picker country="US" />);
+    expect(screen.getAllByRole("radio")).toHaveLength(5);
     expect(screen.queryByLabelText("Search by digits")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Search by digits" }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Search by digits"));
+    expect(screen.getAllByRole("radio")).toHaveLength(8);
+    expect(screen.queryByRole("button", { name: "Use the number I already have" })).toBeNull();
     fireEvent.change(screen.getByLabelText("Search by digits"), { target: { value: "77-0" } });
     act(() => { vi.runAllTimers(); });
     expect(inventory.searches.at(-1)).toMatchObject({ contains: "770" });

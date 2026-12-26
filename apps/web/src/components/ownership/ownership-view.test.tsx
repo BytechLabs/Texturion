@@ -26,7 +26,6 @@ import {
   fireEvent,
   render,
   screen,
-  within,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -63,17 +62,16 @@ const OFFERED_TO_ME: Ownership = {
   can_cancel: true,
 };
 
-/** The named backup, with nothing in flight — the page's other action. */
+/** The named backup, with nothing in flight. */
 const BACKUP_STANDING: Ownership = {
-  owner_member_id: "m-owner",
-  backup_member_id: "m-me",
-  i_am_backup: true,
-  i_am_owner: false,
+  ...OFFERED_TO_ME,
   pending: null,
-  can_offer: false,
   can_claim: true,
   can_cancel: false,
 };
+
+const replace = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
 let state: Ownership = OFFERED_TO_ME;
 
@@ -116,14 +114,6 @@ vi.mock("@/lib/supabase/browser", () => ({
 }));
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-
-vi.mock("@/lib/company/provider", () => ({
-  useCompanyId: () => "c-1",
-  useActiveCompany: () => ({
-    companyId: "c-1",
-    membership: { name: "Alvarez Plumbing" },
-  }),
-}));
 
 vi.mock("next/link", () => ({
   default: ({ href, children }: { href: string; children: ReactNode }) => (
@@ -214,6 +204,7 @@ function acceptTheOffer() {
 beforeEach(() => {
   state = OFFERED_TO_ME;
   mutate.mockReset();
+  replace.mockReset();
   requestCode.mockReset();
   listFactors
     .mockReset()
@@ -371,35 +362,17 @@ describe("accepting a workspace when the server asks who is asking", () => {
   });
 });
 
-describe("asking to take over, behind the pause that page already had", () => {
-  it("stacks the code prompt over the consequences, and retries with NO code", async () => {
-    // The claim keeps its own dialog — the ethical friction of starting a takeover —
-    // and the code prompt has to be reachable ON TOP of it, or the gate is a wall
-    // for the one action the page asks somebody to think hardest about.
+describe("when nothing is changing hands", () => {
+  it("goes to where ownership lives on the Team page", () => {
     state = BACKUP_STANDING;
-    refuseOnce("mfa_reprove_required");
     render(<OwnershipView />);
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/settings/team#ownership");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: "Ask to take over" }));
-    const pause = screen.getByRole("dialog");
-    expect(pause.textContent).toContain("Only do this if the owner genuinely");
-    fireEvent.click(
-      within(pause).getByRole("button", { name: "Ask to take over" }),
-    );
-
-    await answer("123456");
-
-    expect(challengeAndVerify).toHaveBeenCalledWith({
-      factorId: FACTOR,
-      code: "123456",
-    });
-    expect(retriedWith().action).toBe("claim");
-    expect(retriedWith().code).toBeUndefined();
-    // Both dialogs are put away by the retry's success, not just the code prompt.
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(toast.success).toHaveBeenCalledWith(
-      "Asked. The owner has 7 days to stop it.",
-    );
+  it("stays while a handover is waiting for an answer", () => {
+    render(<OwnershipView />);
+    expect(replace).not.toHaveBeenCalled();
   });
 });
 

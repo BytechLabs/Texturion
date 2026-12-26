@@ -97,13 +97,21 @@ internal data class PortForm(
     val locality: String = "",
     val adminArea: String = "",
     val postalCode: String = "",
+    val billingPhone: String = "",
+    val suite: String = "",
 ) {
+    fun hasAccount(onFile: Set<String> = emptySet()): Boolean =
+        entityName.isNotBlank() && authPersonName.isNotBlank() &&
+            (accountNumber.isNotBlank() || "account_number" in onFile)
+
+    fun hasPin(onFile: Set<String> = emptySet()): Boolean = pinPasscode.isNotBlank() || "pin_passcode" in onFile
+
+    fun hasAddress(): Boolean =
+        street.isNotBlank() && locality.isNotBlank() && adminArea.isNotBlank() && postalCode.isNotBlank()
+
     /** [onFile] is what we already have and never show back, so it may stay blank. */
     fun isComplete(asksForPin: Boolean, onFile: Set<String> = emptySet()): Boolean =
-        entityName.isNotBlank() && authPersonName.isNotBlank() &&
-            (accountNumber.isNotBlank() || "account_number" in onFile) && street.isNotBlank() &&
-            locality.isNotBlank() && adminArea.isNotBlank() && postalCode.isNotBlank() &&
-            (!asksForPin || pinPasscode.isNotBlank() || "pin_passcode" in onFile)
+        hasAccount(onFile) && hasAddress() && (!asksForPin || hasPin(onFile))
 
     /** The shared fields of POST and PUT /v1/port-requests bodies. One left out stays as it is. */
     fun fieldsJson(asksForPin: Boolean): JsonObject = buildJsonObject {
@@ -111,17 +119,26 @@ internal data class PortForm(
         put("auth_person_name", authPersonName.trim())
         if (accountNumber.isNotBlank()) put("account_number", accountNumber.trim())
         if (asksForPin && pinPasscode.isNotBlank()) put("pin_passcode", pinPasscode.trim())
+        if (billingPhone.isNotBlank()) put("billing_phone_number", billingPhone.trim())
         put("service_street", street.trim())
+        if (suite.isNotBlank()) put("service_extended", suite.trim())
         put("service_locality", locality.trim())
         put("service_admin_area", adminArea.trim())
         put("service_postal_code", postalCode.trim())
     }
 
     /** The body of POST /v1/port-requests. */
-    fun createBody(e164: String, wireless: Boolean, wantsBridgeNumber: Boolean): JsonObject = buildJsonObject {
+    fun createBody(
+        e164: String,
+        wireless: Boolean,
+        wantsBridgeNumber: Boolean,
+        /** The day they'd like it to move, as "2026-12-25". */
+        day: String? = null,
+    ): JsonObject = buildJsonObject {
         fieldsJson(wireless).forEach { (key, value) -> put(key, value) }
         put("phone_e164", e164)
         put("wants_bridge_number", wantsBridgeNumber)
+        if (day != null) put("foc_datetime_requested", "${day}T12:00:00.000Z")
     }
 }
 
@@ -163,12 +180,16 @@ internal fun PortFormFields(
     fixes: Map<String, String> = emptyMap(),
     onFile: Set<String> = emptySet(),
     focusField: String? = null,
+    /** General advice, for whoever has nothing more exact to go on. */
+    intro: String? = if (fixes.isEmpty()) t("settingsMore.portFormIntro") else null,
+    /** Setting up asks for the two that most people leave empty. */
+    asksForExtras: Boolean = false,
     shows: (key: String) -> Boolean = { true },
 ) {
     val focus = remember { FocusRequester() }
 
     @Composable
-    fun field(value: String, label: String, key: String, onChange: (String) -> Unit) {
+    fun field(value: String, label: String, key: String, help: String? = null, onChange: (String) -> Unit) {
         if (!shows(key)) return
         val fix = fixes[key]
         OutlinedTextField(
@@ -185,6 +206,7 @@ internal fun PortFormFields(
             supportingText = when {
                 fix != null -> ({ RefusedHelp(fix) })
                 key in onFile -> ({ Text(t("settingsMore.portFixAccountOnFile")) })
+                help != null -> ({ Text(help) })
                 else -> null
             },
         )
@@ -200,8 +222,7 @@ internal fun PortFormFields(
         runCatching { focus.requestFocus() }
     }
 
-    // General advice, for whoever has nothing more exact to go on.
-    if (fixes.isEmpty()) ReadOnlyLine(t("settingsMore.portFormIntro"), Modifier.padding(bottom = 8.dp))
+    if (intro != null) ReadOnlyLine(intro, Modifier.padding(bottom = 8.dp))
     field(form.entityName, t("settingsMore.accountHolder"), key = "entity_name") {
         onForm(form.copy(entityName = it))
     }
@@ -211,14 +232,24 @@ internal fun PortFormFields(
     field(form.accountNumber, t("settingsMore.accountNumber"), key = "account_number") {
         onForm(form.copy(accountNumber = it))
     }
-    if (asksForPin) {
-        if (fixes.isEmpty()) ReadOnlyLine(t("settingsMore.portWirelessNote"), Modifier.padding(top = 4.dp))
-        field(form.pinPasscode, t("settingsMore.transferPin"), key = "pin_passcode") {
-            onForm(form.copy(pinPasscode = it))
+    if (asksForExtras) {
+        field(form.billingPhone, t("setup.moveBillingPhone"), key = "billing_phone_number") {
+            onForm(form.copy(billingPhone = it))
         }
+    }
+    if (asksForPin) {
+        field(
+            form.pinPasscode,
+            t("settingsMore.transferPin"),
+            key = "pin_passcode",
+            help = if (fixes.isEmpty()) t("settingsMore.portWirelessNote") else null,
+        ) { onForm(form.copy(pinPasscode = it)) }
     }
     field(form.street, t("settingsMore.streetAddress"), key = "service_street") {
         onForm(form.copy(street = it))
+    }
+    if (asksForExtras) {
+        field(form.suite, t("setup.moveSuite"), key = "service_extended") { onForm(form.copy(suite = it)) }
     }
     field(form.locality, t("settingsMore.city"), key = "service_locality") {
         onForm(form.copy(locality = it))
@@ -640,7 +671,7 @@ internal fun StartPortDialog(
                     )
                     if (verdict != null && !verdict.portable) {
                         Text(
-                            verdict.reason ?: t("settingsMore.notPortable"),
+                            portRefusal(verdict.reason, LocalAppLocale.current),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(top = 8.dp),
                         )
@@ -886,4 +917,11 @@ private fun FixPortSheet(
             ) { Text(t(if (pending) "settingsMore.resubmitting" else "settingsMore.resubmit")) }
         }
     }
+}
+
+/** Why a number can't be moved here. Some carriers end theirs with a full stop, and the sentence has its own. */
+internal fun portRefusal(reason: String?, locale: String): String {
+    val why = reason?.trim()?.trimEnd('.')
+    if (why.isNullOrEmpty()) return AppStrings.translate(locale, "settingsMore.notPortable")
+    return AppStrings.translate(locale, "settingsMore.notPortableReason", mapOf("reason" to why))
 }

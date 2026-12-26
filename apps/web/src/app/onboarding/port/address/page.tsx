@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -100,7 +99,6 @@ export default function PortAddressPage() {
             value={street}
             onChange={(e) => setStreet(e.target.value)}
             autoComplete="street-address"
-            placeholder={t("onboarding.streetPlaceholder")}
           />
         </div>
 
@@ -116,7 +114,6 @@ export default function PortAddressPage() {
             value={extended}
             onChange={(e) => setExtended(e.target.value)}
             autoComplete="address-line2"
-            placeholder={t("onboarding.suitePlaceholder")}
           />
         </div>
 
@@ -138,7 +135,6 @@ export default function PortAddressPage() {
               value={adminArea}
               onChange={(e) => setAdminArea(e.target.value)}
               autoComplete="address-level1"
-              placeholder={country === "US" ? "CO" : "ON"}
             />
           </div>
           <div className="space-y-2">
@@ -162,7 +158,6 @@ export default function PortAddressPage() {
 
         <Button size="lg" className="w-full" onClick={onContinue}>
           {t("onboarding.continue")}
-          <ArrowRight className="size-4" aria-hidden />
         </Button>
       </div>
     </StepShell>

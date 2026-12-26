@@ -4,7 +4,6 @@ private let typingPause: Duration = .milliseconds(300)
 private let minSearchDigits = 2
 private let maxSearchDigits = 7
 private let numbersAtFirst = 5
-private let numbersPerMore = 10
 
 /// A number to order. `e164` is nil in Canada, where carriers show the digits only once it's yours.
 struct NumberPick: Equatable, Sendable {
@@ -50,22 +49,31 @@ struct NumberPicker: View {
     let country: String?
     let startAt: String
     @Binding var selection: NumberPick?
+    /// Setting up only: bring the number they already have.
+    let onUseOwn: (@MainActor () -> Void)?
 
     @State private var search: String
-    @State private var digits: String?
+    @State private var digits = ""
     @State private var places: LoadState<[AreaCode]> = .loading
     @State private var offer: LoadState<NumberOffer> = .loading
-    @State private var shown = numbersAtFirst
+    @State private var searchesDigits = false
     @State private var tries = 0
-    @FocusState private var digitsFocused: Bool
+    @FocusState private var isSearchingDigits: Bool
 
     @Environment(\.appLocale) private var appLocale
 
-    init(repo: SettingsRepository, country: String?, startAt: String, selection: Binding<NumberPick?>) {
+    init(
+        repo: SettingsRepository,
+        country: String?,
+        startAt: String,
+        selection: Binding<NumberPick?>,
+        onUseOwn: (@MainActor () -> Void)? = nil
+    ) {
         self.repo = repo
         self.country = country
         self.startAt = startAt
         _selection = selection
+        self.onUseOwn = onUseOwn
         _search = State(initialValue: startAt)
     }
 
@@ -83,8 +91,7 @@ struct NumberPicker: View {
 
     /// One digit narrows nothing, and the server refuses it.
     private var wantedDigits: String? {
-        guard let digits, digits.count >= minSearchDigits else { return nil }
-        return digits
+        digits.count >= minSearchDigits ? digits : nil
     }
 
     var body: some View {
@@ -114,15 +121,16 @@ struct NumberPicker: View {
             finding
         case .failed(let message):
             LoadError(message: message, variant: .inline) { tries += 1 }
+            ownNumber
         case .ready(let found):
             if area != nil {
                 numbers
-            } else if found.isEmpty {
-                if !typed.isEmpty { note(text("numberPicker.noMatch")) }
             } else {
+                if found.isEmpty, !typed.isEmpty { note(text("numberPicker.noMatch")) }
                 ForEach(found, id: \.code) { place in
                     smallButton("(\(place.code)) \(place.region)") { search = place.code }
                 }
+                ownNumber
             }
         }
     }
@@ -134,12 +142,14 @@ struct NumberPicker: View {
             finding
         case .failed(let message):
             LoadError(message: message, variant: .inline) { tries += 1 }
+            ownNumber
         case .ready(let offer) where offer.result.masked:
             let vars = ["code": offer.area.code]
             Text(text(offer.isNearby ? "numberPicker.assignedNearby" : "numberPicker.assigned", vars))
                 .font(.golos(16))
                 .padding(.top, 12)
             if !offer.isNearby { note(text("numberPicker.assignedNote", vars)) }
+            ownNumber
         case .ready(let offer):
             choices(offer)
         }
@@ -148,17 +158,18 @@ struct NumberPicker: View {
     @ViewBuilder
     private func choices(_ offer: NumberOffer) -> some View {
         let numbers = offer.numbers(with: selection)
+        if searchesDigits { digitsField }
         if numbers.isEmpty {
             note(
-                (digits ?? "").isEmpty
+                digits.isEmpty
                     ? text("numberPicker.none")
-                    : text("numberPicker.noneWithDigits", ["digits": digits ?? ""])
+                    : text("numberPicker.noneWithDigits", ["digits": digits])
             )
         } else if offer.isNearby {
             note(text("numberPicker.nearby", ["code": offer.area.code]))
         }
         ChoiceCards(
-            options: numbers.prefix(shown).map { number in
+            options: numbers.prefix(searchesDigits ? numbers.count : numbersAtFirst).map { number in
                 ChoiceOption(
                     number.phone_number,
                     title: formatPhone(number.phone_number),
@@ -169,28 +180,31 @@ struct NumberPicker: View {
             selected: selection?.e164
         ) { selection = offer.pick($0) }
             .padding(.top, 6)
-        if numbers.count > shown {
-            smallButton(text("numberPicker.more")) { shown += numbersPerMore }
-        }
-        if digits == nil {
-            smallButton(text("numberPicker.byDigits")) { digits = "" }
-        } else {
-            digitsField
+        WrappingRows(spacing: 8) {
+            ownNumber
+            if !searchesDigits, !numbers.isEmpty {
+                smallButton(text("numberPicker.byDigits")) { searchesDigits = true }
+            }
         }
     }
 
+    @ViewBuilder
+    private var ownNumber: some View {
+        if let onUseOwn { smallButton(text("numberPicker.useOwn"), action: onUseOwn) }
+    }
+
     private var digitsField: some View {
-        TextField(text("numberPicker.digits"), text: digitsText, prompt: Text(verbatim: ""))
+        TextField(text("numberPicker.byDigits"), text: digitsText, prompt: Text(verbatim: ""))
             .keyboardType(.numberPad)
-            .focused($digitsFocused)
-            .fieldBox(text("numberPicker.digits"))
+            .focused($isSearchingDigits)
+            .fieldBox(text("numberPicker.byDigits"))
+            .onAppear { isSearchingDigits = true }
             .padding(.vertical, 8)
-            .onAppear { digitsFocused = digits?.isEmpty == true }
     }
 
     private var digitsText: Binding<String> {
         Binding(
-            get: { digits ?? "" },
+            get: { digits },
             set: { typed in
                 let before = wantedDigits
                 digits = String(typed.filter(\.isNumber).prefix(maxSearchDigits))
@@ -240,15 +254,13 @@ struct NumberPicker: View {
         let wanted = wantedDigits
         if wanted != nil { try? await Task.sleep(for: typingPause) }
         if Task.isCancelled { return }
-        if offeredArea != area {
-            offer = .loading
-            shown = numbersAtFirst
-        }
+        if offeredArea != area { offer = .loading }
         do {
             let found = try await loadOffer(area, digits: wanted)
             if Task.isCancelled { return }
             offer = .ready(found)
-            if selection == nil { selection = found.firstPick }
+            // An area code on its own is a pick only where the carrier hides the digits.
+            if selection == nil || (selection?.e164 == nil && !found.result.masked) { selection = found.firstPick }
         } catch {
             if !Task.isCancelled { offer = .failed(error.userMessage) }
         }

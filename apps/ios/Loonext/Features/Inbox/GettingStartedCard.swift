@@ -177,11 +177,6 @@ func stepsComplete(_ steps: [StartedStep]) -> Bool {
     !steps.isEmpty && steps.allSatisfy { $0.done }
 }
 
-/// The next step alone, or the whole list once somebody asks for it.
-func shownSteps(_ steps: [StartedStep], showAll: Bool) -> [StartedStep] {
-    showAll ? steps : Array(steps.filter { !$0.done }.prefix(1))
-}
-
 // MARK: - Dismissal
 
 /// Dismissal is per company AND per card kind: dismissing one must not hide the
@@ -217,10 +212,13 @@ struct GettingStartedCard: View {
     let graph: AppGraph
     let companyId: String
     let me: Me
+    /// Where a step about answering a customer leads. Nil while nobody has written.
+    let latestConversationId: String?
+    let onOpenConversation: @MainActor (_ conversationId: String) -> Void
 
     @State private var steps: [StartedStep] = []
     @State private var dismissed = false
-    @State private var showAll = false
+    @State var isOpen = false
 
     @Environment(\.appLocale) private var appLocale
 
@@ -247,28 +245,18 @@ struct GettingStartedCard: View {
         // even with nothing to show — the fetch below hangs off it, and a
         // modifier on a view that resolved to EmptyView is not reliably run.
         VStack(spacing: 0) {
-            if !dismissed, !steps.isEmpty, !stepsComplete(steps) {
+            if !dismissed, let next = steps.first(where: { !$0.done }) {
                 PaperCard {
                     VStack(alignment: .leading, spacing: 0) {
-                        header
-                        progressBar
-                        ForEach(shownSteps(steps, showAll: showAll)) { step in
-                            row(step)
-                        }
-                        if audience == .doingTheJob {
-                            Text(
-                                AppStrings.translate(
-                                    appLocale, "inbox.startedMemberFooter"
-                                )
-                            )
-                            .font(.golos(11.5))
-                            .foregroundStyle(BrandColor.muted500)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 15)
-                            .padding(.top, 10)
+                        header(next)
+                        if isOpen {
+                            ForEach(steps) { step in
+                                row(step, hint: step == next ? step.hint : nil)
+                            }
                         }
                     }
-                    .padding(.bottom, 13)
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, isOpen ? 6 : 2)
                 }
                 .padding(.top, 6)
                 .padding(.bottom, 10)
@@ -282,110 +270,64 @@ struct GettingStartedCard: View {
         }
     }
 
-    private var header: some View {
+    private func header(_ next: StartedStep) -> some View {
         HStack(spacing: 4) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.golos(13.5, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                Text(
-                    AppStrings.translate(
-                        appLocale,
-                        "inbox.startedProgress",
-                        [
-                            "done": String(steps.filter(\.done).count),
-                            "total": String(steps.count),
-                        ]
-                    )
-                )
-                    .font(.golos(11.5))
-                    .monospacedDigit()
-                    .foregroundStyle(BrandColor.muted500)
-            }
-            Spacer(minLength: 8)
-            iconButton(showAll ? "chevron.up" : "chevron.down") { showAll.toggle() }
-                .accessibilityLabel(
-                    showAll
-                        ? AppStrings.translate(appLocale, "inbox.startedShowLess")
-                        : AppStrings.translate(appLocale, "inbox.startedShowAll")
-                )
-            iconButton("xmark") {
-                StartedDismissals().dismiss(companyId, audience)
-                dismissed = true
-            }
-            .accessibilityLabel(
-                AppStrings.translate(
-                    appLocale,
-                    "inbox.startedDismissAria",
-                    // The title is still English (see its note), so this frame
-                    // is translated and the name inside it is not — which is
-                    // the honest half-state rather than a hidden one.
-                    ["title": title.lowercased()]
-                )
-            )
-        }
-        .padding(.horizontal, 15)
-        .padding(.top, 13)
-    }
-
-    private func iconButton(_ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.scaled(IconSize.small, weight: .medium))
-                .foregroundStyle(BrandColor.muted500)
-                .frame(width: 30, height: 30)
-        }
-        .buttonStyle(.plain)
-    }
-
-    /// Progress you can see, not only count. The bar is the momentum; the
-    /// numbers above are the detail.
-    private var progressBar: some View {
-        let done = steps.filter(\.done).count
-        return ProgressView(value: Double(done), total: Double(max(steps.count, 1)))
-            .tint(BrandColor.accentMark)
-            .padding(.horizontal, 15)
-            .padding(.top, 10)
-            .accessibilityLabel(
-                AppStrings.translate(
-                    appLocale,
-                    "inbox.startedProgressAria",
-                    ["done": String(done), "total": String(steps.count)]
-                )
-            )
-    }
-
-    private func row(_ step: StartedStep) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: step.done ? "checkmark.circle.fill" : "circle")
-                .font(.scaled(IconSize.standard, weight: .regular))
-                .foregroundStyle(step.done ? BrandColor.olive : BrandColor.muted300)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(step.label)
-                    .font(.golos(13))
-                    .foregroundStyle(step.done ? BrandColor.muted500 : BrandColor.ink)
-                    .strikethrough(step.done, color: BrandColor.muted500)
-                    .accessibilityLabel(
-                        step.label
-                            + AppStrings.translate(
-                                appLocale,
-                                step.done
-                                    ? "inbox.startedStepDone"
-                                    : "inbox.startedStepNotDone"
-                            )
-                    )
-                if !step.done, let hint = step.hint {
-                    Text(hint)
-                        .font(.golos(11.5))
-                        .foregroundStyle(BrandColor.muted500)
-                        .fixedSize(horizontal: false, vertical: true)
+            ItemRow(
+                title: isOpen
+                    ? title
+                    : AppStrings.translate(appLocale, "inbox.startedNext", ["step": next.label]),
+                isExpanded: isOpen
+            ) { isOpen.toggle() }
+            if isOpen {
+                Button {
+                    StartedDismissals().dismiss(companyId, audience)
+                    dismissed = true
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.scaled(IconSize.small, weight: .medium))
+                        .foregroundStyle(BrandColor.muted600)
+                        .frame(width: 44, height: 44)
                 }
+                .buttonStyle(.plain)
+                .padding(.trailing, -12)
+                .accessibilityLabel(
+                    AppStrings.translate(appLocale, "inbox.startedDismissAria", ["title": title.lowercased()])
+                )
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 15)
-        .padding(.top, 10)
+    }
+
+    private func row(_ step: StartedStep, hint: String?) -> some View {
+        let done = AppStrings.translate(
+            appLocale, step.done ? "inbox.startedStepDone" : "inbox.startedStepNotDone"
+        )
+        return ItemRow(
+            title: step.label,
+            detail: hint.map { TimedText(visible: $0, spoken: $0) },
+            detailLines: 6,
+            onOpen: step.done ? nil : action(step),
+            leading: {
+                Image(systemName: step.done ? "checkmark.circle.fill" : "circle")
+                    .font(.scaled(IconSize.standard, weight: .regular))
+                    .foregroundStyle(step.done ? BrandColor.olive : BrandColor.muted300)
+            },
+            sign: { EmptyView() }
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(step.label + done + (hint.map { ". \($0)" } ?? ""))
+    }
+
+    /// Where an unfinished step is done, or nil where there is nothing to open.
+    private func action(_ step: StartedStep) -> (@MainActor () -> Void)? {
+        switch step.key {
+        case "teammate":
+            return { AppRouter.shared.openSettingsSection = .team }
+        case "reply", "note", "done":
+            guard let latestConversationId else { return nil }
+            return { onOpenConversation(latestConversationId) }
+        default:
+            return nil
+        }
     }
 
     /// Returns an empty list for every "say nothing" case — not this audience,

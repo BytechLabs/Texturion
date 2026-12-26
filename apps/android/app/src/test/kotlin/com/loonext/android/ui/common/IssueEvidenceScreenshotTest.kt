@@ -121,7 +121,10 @@ import com.loonext.android.features.contacts.ContactMutations
 import com.loonext.android.features.contacts.ContactsSnapshot
 import com.loonext.android.features.contacts.ContactsTab
 import com.loonext.android.features.foryou.ForYouList
+import com.loonext.android.features.inbox.GettingStartedCard
 import com.loonext.android.features.inbox.InboxAuditBody
+import com.loonext.android.features.inbox.StartedAudience
+import com.loonext.android.features.inbox.ownerSteps
 import com.loonext.android.features.settings.SettingsIndex
 import com.loonext.android.features.settings.TrashScreen
 import com.loonext.android.features.settings.WebhooksSection
@@ -298,6 +301,39 @@ class IssueEvidenceScreenshotTest {
             onDelete = {},
         ),
     )
+
+    @Test fun `getting-started light`() = shoot("getting-started", dark = false) { gettingStarted() }
+
+    @Test fun `getting-started-open light`() = shoot("getting-started-open", dark = false, afterShow = ::openGettingStarted) {
+        gettingStarted()
+    }
+
+    @Test fun `getting-started-open dark`() = shoot("getting-started-open", dark = true, afterShow = ::openGettingStarted) {
+        gettingStarted()
+    }
+
+    private fun openGettingStarted() {
+        compose.onNodeWithText("Next: Send your first reply").performClick()
+    }
+
+    @Composable
+    private fun gettingStarted() = Column {
+        GettingStartedCard(
+            title = "Getting started",
+            steps = ownerSteps(
+                numbers = previewCompany().numbers,
+                hasConversation = true,
+                usedSegments = 0,
+                activeMemberCount = 1,
+                locale = "en",
+            ),
+            companyId = "co-preview",
+            kind = StartedAudience.SETUP,
+            actionFor = { step -> {}.takeIf { step.key == "reply" || step.key == "teammate" } },
+            modifier = Modifier.padding(16.dp),
+        )
+        inbox()
+    }
 
     // --- 2. calls --------------------------------------------------------------------
 

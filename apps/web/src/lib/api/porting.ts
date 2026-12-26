@@ -306,6 +306,24 @@ export function usePortRequestsForCompany(companyId: string | null) {
   });
 }
 
+/** The request to move a number that is still on, if there is one. */
+export function openPort(ports: readonly PortRequest[] | undefined): PortRequest | undefined {
+  return ports?.find((port) => port.status !== "cancelled");
+}
+
+/**
+ * Withdraws the request to move a number that a new choice replaces. The caller hands in the
+ * request it knew about before saving, so a retry never withdraws the new one.
+ */
+export function useWithdrawPortForCompany() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { companyId: string; portId: string }) =>
+      requestCancel(input.companyId, input.portId),
+    onSuccess: (port, { companyId }) => cachePort(queryClient, companyId, port),
+  });
+}
+
 /** POST /v1/port-requests/check for an explicit company id (onboarding). */
 export function useCheckPortabilityForCompany() {
   return useMutation({

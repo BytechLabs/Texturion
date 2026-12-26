@@ -154,7 +154,7 @@ export const shellEn = {
   regHostedReview:
     "Adding texting to your existing number. Carrier review usually takes a few business days. Calls keep working the whole time.",
   regPending:
-    "US texting activates in ~3 to 7 business days (carrier approval). Calling, receiving texts, and texting Canadian numbers already work.",
+    "US texting activates once carriers approve you, usually in 3 to 7 business days. Calling, receiving texts, and texting Canadian numbers already work.",
   regBusinessDetailsNeeded: "Enter your business details for US texting",
   regTextingDetailsNeeded: "Finish your US texting setup",
   regFinishRegistration: "Continue setup",

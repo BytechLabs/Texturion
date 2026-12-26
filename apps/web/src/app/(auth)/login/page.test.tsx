@@ -33,7 +33,7 @@ afterEach(() => {
   delete window.turnstile;
 });
 
-const button = () => screen.getByRole<HTMLButtonElement>("button", { name: /log in|logging in/i });
+const button = () => screen.getByRole<HTMLButtonElement>("button", { name: /sign in|signing in/i });
 
 async function fillAndPress() {
   await act(async () => { render(<LoginPage />); });

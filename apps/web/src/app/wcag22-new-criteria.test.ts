@@ -133,7 +133,8 @@ interface Field {
 }
 
 /**
- * Every `<Input>`, `<PasswordInput>` and `<input>` opening tag, brace-aware so
+ * Every `<Input>`, `<PasswordInput>`, `<TextField>` (the business details) and
+ * `<input>` opening tag, brace-aware so
  * an arrow function in a prop (`=>`) does not end the tag early.
  *
  * `<Textarea>` is deliberately not here: free text is not a personal detail
@@ -141,7 +142,7 @@ interface Field {
  */
 function fieldsIn(rel: string, text: string): Field[] {
   const found: Field[] = [];
-  const open = /<(Input|PasswordInput|input)\b/g;
+  const open = /<(Input|PasswordInput|TextField|input)\b/g;
   let match: RegExpExecArray | null;
   while ((match = open.exec(text))) {
     let depth = 0;

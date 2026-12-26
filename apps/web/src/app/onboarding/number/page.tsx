@@ -2,7 +2,6 @@
 
 import { NANP_AREA_CODES } from "@loonext/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -15,6 +14,7 @@ import { keys } from "@/lib/api/keys";
 import { useCreateCompany } from "@/lib/api/companies";
 import { useLocalAreaCode } from "@/lib/api/numbers";
 import { useOnboardingUpdateCompany } from "@/lib/api/onboarding";
+import { openPort, usePortRequestsForCompany, useWithdrawPortForCompany } from "@/lib/api/porting";
 import { writeCompanyCookie } from "@/lib/company/cookie";
 import {
   clearReferralCode,
@@ -44,6 +44,8 @@ export default function NumberStepPage() {
   const queryClient = useQueryClient();
   const createCompany = useCreateCompany();
   const updateCompany = useOnboardingUpdateCompany();
+  const ports = usePortRequestsForCompany(state.companyId);
+  const withdrawPort = useWithdrawPortForCompany();
 
   const [picked, setPicked] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -66,12 +68,9 @@ export default function NumberStepPage() {
   }, [ready, seeded, earlierPick]);
 
   if (state.status === "error") return <StepError onRetry={state.handleRetry} />;
-  if (!ready || !seeded || !state.snapshot || localAreaCode.isLoading) return <StepLoading />;
+  if (!ready || !seeded || !state.snapshot || localAreaCode.isLoading || ports.isLoading) return <StepLoading />;
 
   const progress = stepProgress("number");
-  // Porting creates the company on its own first step, so someone who comes
-  // Back from there can still return to it.
-  const canBringNumber = company === null || draft.mode === "port";
 
   function onError(cause: unknown) {
     setSubmitting(false);
@@ -81,7 +80,8 @@ export default function NumberStepPage() {
   }
 
   function bringNumber() {
-    state.saveDraft({ mode: "port" });
+    // The draft is gone once the workspace exists, and the moving steps read the name from it.
+    state.saveDraft({ mode: "port", ...(company ? { name: company.name } : {}) });
     trackOnboardingStepCompleted("number");
     router.push("/onboarding/port");
   }
@@ -99,6 +99,10 @@ export default function NumberStepPage() {
 
     if (company && state.companyId) {
       try {
+        const replaced = openPort(ports.data?.data);
+        if (replaced) {
+          await withdrawPort.mutateAsync({ companyId: state.companyId, portId: replaced.id });
+        }
         await updateCompany.mutateAsync({
           companyId: state.companyId,
           country,
@@ -166,6 +170,7 @@ export default function NumberStepPage() {
             setPicked(value);
             setFormError(null);
           }}
+          onUseOwn={bringNumber}
         />
 
         {formError ? (
@@ -182,29 +187,6 @@ export default function NumberStepPage() {
         >
           {submitting ? t("onboarding.settingUpWorkspace") : t("onboarding.continue")}
         </Button>
-
-        {canBringNumber ? (
-          <button
-            type="button"
-            onClick={bringNumber}
-            disabled={submitting}
-            className="flex w-full items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-left transition-colors hover:bg-accent/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium">
-                {t("onboarding.bringNumberLabel")}
-              </span>
-              <span className="mt-0.5 block text-[13px] text-muted-foreground">
-                {t("onboarding.bringNumberHint")}
-              </span>
-            </span>
-            <ChevronRight
-              className="size-4 shrink-0 text-muted-foreground"
-              strokeWidth={1.75}
-              aria-hidden
-            />
-          </button>
-        ) : null}
 
         <p className="text-[13px] text-muted-foreground">
           {t("shell.emergencyCallsUnavailable", { code: "911" })}
