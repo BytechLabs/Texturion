@@ -135,10 +135,16 @@ export function TrashList() {
   );
 }
 
+/** The sign of a thing about to go, in the list and in what the row opens. */
+function LastDaySign({ row }: { row: TrashRow }) {
+  const t = useT();
+  if (daysLeft(row.purge_after) > 0) return null;
+  return <WarnBadge>{daysLeftLabel(row.purge_after, t)}</WarnBadge>;
+}
+
 function TrashItem({ row, onOpen }: { row: TrashRow; onOpen: () => void }) {
   const t = useT();
   const Icon = KIND_ICON[iconKind(row)];
-  const left = daysLeftLabel(row.purge_after, t);
   const isLastDay = daysLeft(row.purge_after) === 0;
   const detail = detailLabel(row, t);
 
@@ -152,8 +158,8 @@ function TrashItem({ row, onOpen }: { row: TrashRow; onOpen: () => void }) {
       }
       title={whoLabel(row, t)}
       detail={detail && <span className="block truncate">{detail}</span>}
-      state={isLastDay && <WarnBadge>{left}</WarnBadge>}
-      value={isLastDay ? undefined : left}
+      state={isLastDay && <LastDaySign row={row} />}
+      value={isLastDay ? undefined : daysLeftLabel(row.purge_after, t)}
       onOpen={onOpen}
     />
   );
@@ -252,6 +258,7 @@ function TrashDetails({
         </DialogHeader>
         {isPhoto(row) && <TrashedPhoto id={row.id} />}
         <div className="space-y-2 text-sm">
+          <LastDaySign row={row} />
           {/* A file with no name, or a voicemail with no length, has only its kind to show. */}
           {who !== kind && (
             <p className="font-medium break-words">

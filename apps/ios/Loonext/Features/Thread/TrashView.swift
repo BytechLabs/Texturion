@@ -224,6 +224,21 @@ struct TrashRowsList: View {
     }
 }
 
+/// The sign of a thing about to go, in the list and in what the row opens.
+private struct LastDaySign: View {
+    let row: TrashRow
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        StatusPill(
+            label: TrashText.daysLeftLabel(purgeAfter: row.purge_after, locale: appLocale),
+            tone: .warn,
+            systemImage: "exclamationmark.triangle"
+        )
+    }
+}
+
 /// One deleted thing. Only one about to go has a sign; the rest say how many days they have.
 struct TrashRowView: View {
     let row: TrashRow
@@ -250,9 +265,7 @@ struct TrashRowView: View {
                 .frame(width: 22)
                 .accessibilityLabel(TrashText.kindLabel(row, locale: appLocale))
         } sign: {
-            if isLastDay {
-                StatusPill(label: left, tone: .warn, systemImage: "exclamationmark.triangle")
-            }
+            if isLastDay { LastDaySign(row: row) }
         }
     }
 }
@@ -337,6 +350,7 @@ struct TrashSheet: View {
         SettingSheet(title: kind) {
             if TrashText.isPhoto(row) { TrashedPhoto(label: kind, load: loadPhoto) }
             VStack(alignment: .leading, spacing: 8) {
+                if TrashText.daysLeft(purgeAfter: row.purge_after) == 0 { LastDaySign(row: row) }
                 // A file with no name, or a voicemail with no length, has only its kind to show.
                 if who != kind {
                     CopyablePhoneNumber(number: TrashText.number(in: who, of: row), label: who)
