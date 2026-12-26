@@ -303,7 +303,8 @@ function DeliverySign({ delivery: { status, attempts }, isOn }: { delivery: Webh
   // Nothing goes out while the connection is off, whatever was still waiting.
   if (status === "failed" || !isOn) return <WarnBadge>{t("webhooks.deliveryFailed")}</WarnBadge>;
   // One that was never tried has nothing to retry yet.
-  if (status === "pending" && attempts > 0) return <StateSign health="failing" />;
+  const isRetrying = status === "pending" && attempts > 0;
+  if (isRetrying) return <StateSign health="failing" />;
   return <Badge variant="secondary">{t("webhooks.deliveryDelivering")}</Badge>;
 }
 
