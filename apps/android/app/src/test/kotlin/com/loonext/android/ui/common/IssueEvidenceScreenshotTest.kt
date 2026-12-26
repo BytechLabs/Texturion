@@ -802,6 +802,12 @@ class IssueEvidenceScreenshotTest {
     @Test fun `trash-note light`() =
         shoot("trash-note", dark = false, settle = true, afterShow = { pressRow("Grace Lin") }) { trash() }
 
+    @Test fun `trash-last-day light`() =
+        shoot("trash-last-day", dark = false, settle = true, afterShow = { pressRow("Priya Nair") }) { trash() }
+
+    @Test fun `trash-delete light`() =
+        shoot("trash-delete", dark = false, settle = true, afterShow = { pressRow("555-0188"); pressRow("Delete forever") }) { trash() }
+
     @Test fun `trash-photo light`() = trashedPhoto(dark = false)
     @Test fun `trash-photo dark`() = trashedPhoto(dark = true)
 
@@ -1166,7 +1172,7 @@ class IssueEvidenceScreenshotTest {
     }
 
     @Test fun `connection-deliveries light`() = connections("connection-deliveries", dark = false) {
-        pressRow("Scheduling tool")
+        pressRow("Shop website")
         pressRow("For your developer")
         pressRow("Recent deliveries")
     }
@@ -1174,6 +1180,11 @@ class IssueEvidenceScreenshotTest {
     @Test fun `connection-developer light`() = connections("connection-developer", dark = false) {
         pressRow("Scheduling tool")
         pressRow("For your developer")
+    }
+
+    @Test fun `connection-remove light`() = connections("connection-remove", dark = false) {
+        pressRow("Scheduling tool")
+        pressRow("Remove")
     }
 
     @Test fun `connection-form-new light`() = connections("connection-form-new", dark = false) { pressRow("Add a connection") }
