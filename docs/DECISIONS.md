@@ -11524,3 +11524,11 @@ Every row of the settings list had a sentence under its name. Most were cut off 
 - **A payment that failed comes first**, for whoever can pay it. It stops every text and takes a minute to fix. After that comes what a number or the US registration waits on.
 - The page the button opens says it in full, so the line isn't there.
 - On a computer the line sits over the page in Settings, so the list of pages never moves.
+
+## D254 - every fact once per page on the website (amends COPY-V2)
+
+- **A page says a fact once, where the reader needs it.** That goes for the questions at its foot as well. Where COPY-V2 asks for a repeat, this wins. The visual system stays.
+- The full price list is only on Pricing, the table with competitors only on Compare, and the amounts of texts and minutes only in the fair use policy, which Pricing and Calls link to.
+- Home shows two plans, the guarantee and the one US fee.
+- Nothing is priced that can't be bought, and nobody is criticised for a price we charge too.
+- The timeline of the first week is for US readers only, and closing lines follow the reader's country.
