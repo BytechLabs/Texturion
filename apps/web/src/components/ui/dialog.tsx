@@ -101,10 +101,13 @@ function DialogHeader({ className, ...props }: ComponentProps<"div">) {
 function DialogFooter({
   className,
   showCloseButton = false,
+  isPinned = false,
   children,
   ...props
 }: ComponentProps<"div"> & {
   showCloseButton?: boolean
+  /** Stays in view while a long dialog scrolls behind it. */
+  isPinned?: boolean
 }) {
   const t = useT()
   return (
@@ -112,6 +115,7 @@ function DialogFooter({
       data-slot="dialog-footer"
       className={cn(
         "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+        isPinned && "sticky bottom-0 z-10 -mx-6 -mb-6 bg-background px-6 pt-3 pb-6",
         className
       )}
       {...props}

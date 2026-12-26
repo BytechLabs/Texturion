@@ -103,6 +103,15 @@ internal fun MoveDaySheet(
     PlannerSheet(
         t("contactsTasks.planMoveDayTitle", "day" to TimestampFormat.fullDay(LocalDate.parse(date), locale)),
         onDismiss,
+        footer = {
+            Button(
+                onClick = { move?.let { onMove(it.change(textCustomers), message(it)) } },
+                enabled = isReady && !busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text(ask.giveTo?.let { t("contactsTasks.planGiveTo", "name" to nameOf(it)) } ?: t("contactsTasks.planMove"))
+            }
+        },
     ) {
         val showsWhose = onePerson == null && onIt.isNotEmpty()
         val mover = ask.person?.takeIf { opened.people.size > 1 }
@@ -157,13 +166,6 @@ internal fun MoveDaySheet(
         }
         if (!move?.texts.isNullOrEmpty()) {
             SwitchRow(t("contactsTasks.planTextCustomers"), textCustomers) { textCustomers = it }
-        }
-        Button(
-            onClick = { move?.let { onMove(it.change(textCustomers), message(it)) } },
-            enabled = isReady && !busy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        ) {
-            Text(ask.giveTo?.let { t("contactsTasks.planGiveTo", "name" to nameOf(it)) } ?: t("contactsTasks.planMove"))
         }
     }
 }

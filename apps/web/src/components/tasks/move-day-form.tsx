@@ -144,7 +144,7 @@ export function MoveDayForm({ week: opened, date, personId, saving, onMove }: {
             {t("tasks.planTextCustomers")}
           </label>
         )}
-        <DialogFooter>
+        <DialogFooter isPinned>
           <Button type="submit" size="sm" disabled={!isReady || saving}>
             {giveTo ? t("tasks.planGiveTo", { name: nameOf(giveTo) }) : t("tasks.planMove")}
           </Button>

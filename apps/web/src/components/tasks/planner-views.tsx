@@ -45,16 +45,19 @@ function PersonName({ person, note, actions, className }: {
 }) {
   const t = useT();
   const name = person.name ?? t("tasks.teammate");
+  const lastWord = name.slice(name.lastIndexOf(" ") + 1);
   const shape = cn("flex w-full min-w-0 items-center gap-2 text-left text-sm font-medium", className);
   const content = (
     <>
       <MemberAvatar name={name} memberId={person.id} />
       <span className="min-w-0">
         <span className="block break-words">
-          {name}
-          {/* The space keeps the arrow on the line of the last word. */}
-          {actions.length > 0 && "\u00A0"}
-          {actions.length > 0 && <ChevronDown className="inline size-4 align-[-3px] text-app-muted" strokeWidth={1.75} aria-hidden />}
+          {name.slice(0, name.length - lastWord.length)}
+          {/* The arrow stays on the line of the last word. */}
+          <span className={cn(actions.length > 0 && "whitespace-nowrap")}>
+            {lastWord}
+            {actions.length > 0 && <ChevronDown className="ml-1 inline size-4 align-[-3px] text-app-muted" strokeWidth={1.75} aria-hidden />}
+          </span>
         </span>
         {note && <span className="block text-[13px] font-normal text-app-muted">{note}</span>}
       </span>
@@ -136,7 +139,7 @@ function BookingCard({ booking, task, isUnderOff, draggable, roomy, onOpen }: {
         "block w-full rounded-md bg-app-tint text-left text-app-ink transition-colors hover:bg-app-tint-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         roomy ? "px-3 py-2.5" : "px-2 py-1.5",
       )}>
-      <span className={cn("block text-app-muted tabular-nums", roomy ? "text-[13px]" : "text-[11px] leading-4")}>
+      <span className={cn("block text-app-muted tabular-nums", roomy ? "text-[13px]" : "text-[11px] leading-4 text-balance")}>
         {time}
         {task.repeats && <Repeat className="ml-1 inline size-3 align-[-1px]" strokeWidth={2} role="img" aria-label={t("tasks.repeats")} />}
         {isSaidAbove && <TriangleAlert className="ml-1 inline size-3 align-[-1px] text-warning" strokeWidth={2} role="img" aria-label={t("tasks.planNeedsLook")} />}

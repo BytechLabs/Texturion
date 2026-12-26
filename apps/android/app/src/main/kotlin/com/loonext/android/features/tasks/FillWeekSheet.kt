@@ -84,7 +84,21 @@ internal fun FillWeekSheet(
     val booked = shown?.without(skipped)
     val count = booked?.visits?.size ?: 0
 
-    PlannerSheet(t("contactsTasks.planBookAllTitle"), onDismiss) {
+    PlannerSheet(
+        t("contactsTasks.planBookAllTitle"),
+        onDismiss,
+        footer = {
+            Button(
+                onClick = {
+                    booked?.let {
+                        onBook(it.change(textCustomers), counted("contactsTasks.planBookedAllOne", "contactsTasks.planBookedAllMany", count))
+                    }
+                },
+                enabled = count > 0 && error == null && answered == people && !busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(counted("contactsTasks.planBookAllOne", "contactsTasks.planBookAllMany", count)) }
+        },
+    ) {
         val chosen = people ?: shown?.people
         if (shown?.people != null && chosen != null && week.people.size > 1) {
             Column {
@@ -130,15 +144,6 @@ internal fun FillWeekSheet(
         if (!booked?.texts.isNullOrEmpty()) {
             SwitchRow(t("contactsTasks.planTextBooked"), textCustomers) { textCustomers = it }
         }
-        Button(
-            onClick = {
-                booked?.let {
-                    onBook(it.change(textCustomers), counted("contactsTasks.planBookedAllOne", "contactsTasks.planBookedAllMany", count))
-                }
-            },
-            enabled = count > 0 && error == null && answered == people && !busy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        ) { Text(counted("contactsTasks.planBookAllOne", "contactsTasks.planBookAllMany", count)) }
     }
 }
 

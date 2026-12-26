@@ -111,7 +111,7 @@ export function FillWeekForm({ week, from, saving, onBook }: {
             {t("tasks.planTextBooked")}
           </label>
         )}
-        <DialogFooter>
+        <DialogFooter isPinned>
           <Button type="submit" size="sm" disabled={isError || isPlaceholderData || visits.length === 0 || saving}>
             {visits.length === 1 ? t("tasks.planBookAllOne") : t("tasks.planBookAllMany", { count: visits.length })}
           </Button>

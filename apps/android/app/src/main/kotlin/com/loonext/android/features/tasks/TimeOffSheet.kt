@@ -60,7 +60,26 @@ internal fun TimeOffSheet(
         val (first, last) = LocalDate.parse(from) to LocalDate.parse(to)
         return if (first == last) TimestampFormat.weekdayDate(first, false, locale) else TimestampFormat.dayRange(first, last, locale)
     }
-    PlannerSheet(t("contactsTasks.planTimeOff"), onDismiss) {
+    PlannerSheet(
+        t("contactsTasks.planTimeOff"),
+        onDismiss,
+        footer = {
+            InlineError(error)
+            Button(
+                onClick = { onSave(person, picked.first(), picked.last()) },
+                enabled = !busy && picked.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text(
+                    if (picked.isEmpty()) t("common.save")
+                    else t("contactsTasks.planTimeOffSave", "days" to label(picked.first(), picked.last())),
+                )
+            }
+            if (onHours != null) {
+                SecondaryButton(onClick = { onHours(person) }, enabled = !busy, compact = true) { Text(t("contactsTasks.planWeeklyHours")) }
+            }
+        },
+    ) {
         if (people.size > 1) {
             Column {
                 FieldLabel(t("contactsTasks.planWho"))
@@ -87,22 +106,6 @@ internal fun TimeOffSheet(
         if (coming.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (off in coming) TimeOffRow(label(off.from, off.to), enabled = !busy) { onRemove(person, off) }
-            }
-        }
-        Column {
-            InlineError(error)
-            Button(
-                onClick = { onSave(person, picked.first(), picked.last()) },
-                enabled = !busy && picked.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Text(
-                    if (picked.isEmpty()) t("common.save")
-                    else t("contactsTasks.planTimeOffSave", "days" to label(picked.first(), picked.last())),
-                )
-            }
-            if (onHours != null) {
-                SecondaryButton(onClick = { onHours(person) }, enabled = !busy, compact = true) { Text(t("contactsTasks.planWeeklyHours")) }
             }
         }
     }

@@ -276,7 +276,7 @@ class PlannerTest {
         show()
         openPaint()
         waitFor("Who")
-        inSheet("Book").performScrollTo().performClick()
+        inSheet("Book").performClick()
         waitFor("Booked Dana for")
 
         val saved = change(0).save.single()
@@ -296,7 +296,7 @@ class PlannerTest {
         val other = days.last()
         compose.onNodeWithContentDescription(TimestampFormat.fullDay(LocalDate.parse(other), "en")).performScrollTo().performClick()
         compose.onAllNodes(hasText("Dana"))[1].performScrollTo().performClick()
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
         waitForSent(1)
         assertEquals(listOf(booked.copy(assignee_id = "dana", date = other)), change(0).save)
         assertEquals(emptyList<String>(), change(0).remove)
@@ -309,7 +309,7 @@ class PlannerTest {
         waitFor("Save")
         fromMenu("Add a day or person")
         compose.onAllNodes(hasText("Dana"))[1].performScrollTo().performClick()
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
         waitForSent(1)
         assertEquals(listOf("sam", "dana"), change(0).save.map { it.assignee_id })
         assertEquals("b1", change(0).save.first().id)
@@ -323,7 +323,7 @@ class PlannerTest {
         show()
         compose.onNodeWithText("Inspect sink leak").performClick()
         waitFor("Save")
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
         waitForSent(1)
         assertEquals(null, change(0).later)
 
@@ -347,7 +347,7 @@ class PlannerTest {
         waitFor("Save")
         val other = days.last()
         compose.onNodeWithContentDescription(TimestampFormat.fullDay(LocalDate.parse(other), "en")).performScrollTo().performClick()
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
         waitForSent(1)
         assertEquals(setOf("b1" to other, "b2" to other), change(0).save.map { it.id to it.date }.toSet())
     }
@@ -357,7 +357,7 @@ class PlannerTest {
         show()
         compose.onNodeWithText("Move day").performClick()
         waitFor("PM, Sam")
-        compose.onNodeWithText("Move").performScrollTo().performClick()
+        compose.onNodeWithText("Move").performClick()
         waitFor("Moved to")
         assertEquals(move.save, change(0).save)
         assertEquals(listOf("sink"), change(0).texts)
@@ -375,7 +375,7 @@ class PlannerTest {
         compose.waitUntil(10_000) { moveAsks.any { it["give_to"] == "dana" && it["person"] == "sam" } }
         compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Give to Dana").assertIsEnabled() }.isSuccess }
         compose.onNodeWithText("Text the customers about the change").performScrollTo().assertIsOn().performClick()
-        compose.onNodeWithText("Give to Dana").performScrollTo().performClick()
+        compose.onNodeWithText("Give to Dana").performClick()
         waitFor("Dana has these visits now.")
         assertEquals(listOf(TaskReminder("sink", on = false)), change(0).reminders)
         assertEquals(null, change(0).texts)
@@ -391,7 +391,7 @@ class PlannerTest {
         waitFor("No room in these two weeks")
         compose.onNodeWithText("Stain the deck").assertExists()
         shoot("planner-book-all")
-        compose.onNodeWithText("Book 2 visits").performScrollTo().performClick()
+        compose.onNodeWithText("Book 2 visits").performClick()
         waitFor("2 visits booked.")
         assertEquals(fill.save, change(0).save)
         assertEquals(listOf("paint"), change(0).texts)
@@ -408,7 +408,7 @@ class PlannerTest {
         compose.waitUntil(10_000) { fillAsks.contains("sam,dana") }
         compose.onNode(hasText("Paint the porch") and isToggleable()).performScrollTo().performClick()
         compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Book 1 visit").assertIsEnabled() }.isSuccess }
-        compose.onNodeWithText("Book 1 visit").performScrollTo().performClick()
+        compose.onNodeWithText("Book 1 visit").performClick()
         waitForSent(1)
         assertEquals(listOf("fence"), change(0).save.map { it.task_id })
         assertEquals(emptyList<String>(), change(0).texts.orEmpty())
@@ -425,7 +425,7 @@ class PlannerTest {
         waitFor("Every 2 weeks")
         compose.onNodeWithText("Every week").performClick()
         shoot("planner-repeat")
-        inSheet("Book").performScrollTo().performClick()
+        inSheet("Book").performClick()
         waitForSent(1)
         assertEquals(BookingRepeat("paint", "week", 1), change(0).repeat)
     }
@@ -441,7 +441,6 @@ class PlannerTest {
         val day = compose.onNodeWithContentDescription(TimestampFormat.fullDay(LocalDate.parse(later.last()), "en"))
         day.performScrollTo().performClick()
         compose.waitUntil(10_000) { asked.contains(later.first()) }
-        inSheet("Book").performScrollTo()
         compose.waitUntil(10_000) { runCatching { inSheet("Book").assertIsEnabled() }.isSuccess }
         inSheet("Book").performClick()
         waitForSent(1)
@@ -454,7 +453,7 @@ class PlannerTest {
         openPaint()
         waitFor("Who")
         compose.onNodeWithText("Text Maria about this visit").performScrollTo().assertIsOn().performClick()
-        inSheet("Book").performScrollTo().performClick()
+        inSheet("Book").performClick()
         waitForSent(1)
         assertEquals(listOf(TaskReminder("paint", on = false)), change(0).reminders)
         assertEquals(emptyList<String>(), change(0).texts)
@@ -487,7 +486,7 @@ class PlannerTest {
         compose.onNodeWithText("Use “Fit gutter”").performClick()
         waitFor("Who")
         compose.onAllNodes(hasText("Sam"))[1].performScrollTo().performClick()
-        inSheet("Book").performScrollTo().performClick()
+        inSheet("Book").performClick()
         waitFor("Booked Sam for")
 
         assertEquals(listOf("POST /v1/tasks", "PUT /v1/planner/bookings"), sent.map { it.first })
@@ -500,7 +499,7 @@ class PlannerTest {
         openPaint()
         waitFor("Who")
         compose.onNodeWithText("Nobody yet").performScrollTo().performClick()
-        inSheet("Book").performScrollTo().performClick()
+        inSheet("Book").performClick()
         waitFor("Nobody is going yet.")
         assertEquals(null, change(0).save.single().assignee_id)
 
@@ -508,7 +507,7 @@ class PlannerTest {
         compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
         waitFor("Who")
         compose.onAllNodes(hasText("Sam"))[1].performScrollTo().performClick()
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
         waitForSent(2)
         assertEquals(change(0).save.single().copy(assignee_id = "sam"), change(1).save.single())
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Nobody yet")).fetchSemanticsNodes().isEmpty() }
@@ -531,7 +530,7 @@ class PlannerTest {
         show()
         openTimeOffOfSam()
         waitFor("Weekly hours")
-        compose.onNodeWithText("Weekly hours").performScrollTo().performClick()
+        compose.onNodeWithText("Weekly hours").performClick()
         waitFor("Use company hours")
         compose.onNodeWithText("Use company hours").performScrollTo().performClick()
         waitForSent(1)
@@ -548,7 +547,7 @@ class PlannerTest {
             compose.onAllNodes(hasContentDescription(TimestampFormat.fullDay(LocalDate.parse(day), "en"))).onLast()
                 .performScrollTo().performClick()
         }
-        compose.onNode(hasText("Take ", substring = true)).performScrollTo().performClick()
+        compose.onNode(hasText("Take ", substring = true)).performClick()
         waitFor("Time off saved. 1 visit is still booked.")
         val body = json.parseToJsonElement(sent[0].second).jsonObject
         assertEquals(listOf("sam", today, days.last()), listOf("assignee_id", "from", "to").map { body.getValue(it).jsonPrimitive.content })

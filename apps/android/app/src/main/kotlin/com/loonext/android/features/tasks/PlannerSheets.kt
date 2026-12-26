@@ -136,6 +136,23 @@ internal fun BookingSheet(
                 )
             }
         },
+        footer = {
+            InlineError(error)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (editing == null && task != null) {
+                    SecondaryButton(onClick = { onOpenTask(task.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(t("contactsTasks.planOpenTask"))
+                    }
+                }
+                Button(
+                    onClick = {
+                        onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, customer?.let { text ?: it.on }, later, repeat.takeIf { task?.repeats != true }), week)
+                    },
+                    enabled = ready && !busy,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Text(t(if (editing == null) "contactsTasks.planBook" else "common.save")) }
+            }
+        },
     ) {
         if (start.taskId == null) {
             SearchablePicker(
@@ -210,23 +227,6 @@ internal fun BookingSheet(
         }
         if (editing != null && task?.repeats == true) {
             SwitchRow(t("contactsTasks.planLaterToo"), later) { later = it }
-        }
-        Column {
-            InlineError(error)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (editing == null && task != null) {
-                    SecondaryButton(onClick = { onOpenTask(task.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(t("contactsTasks.planOpenTask"))
-                    }
-                }
-                Button(
-                    onClick = {
-                        onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, customer?.let { text ?: it.on }, later, repeat.takeIf { task?.repeats != true }), week)
-                    },
-                    enabled = ready && !busy,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text(t(if (editing == null) "contactsTasks.planBook" else "common.save")) }
-            }
         }
     }
 }
@@ -382,22 +382,23 @@ internal fun PlannerSheet(
     onDismiss: () -> Unit,
     /** Beside the title. */
     menu: @Composable () -> Unit = {},
+    /** What saves it. In view however long the rest is. */
+    footer: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     AppSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(
-            Modifier
-                .testTag("planner-sheet")
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).asHeading())
-                menu()
+        Column(Modifier.testTag("planner-sheet").fillMaxWidth()) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).asHeading())
+                    menu()
+                }
+                content()
             }
-            content()
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), content = footer)
         }
     }
 }

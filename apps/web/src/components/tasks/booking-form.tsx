@@ -170,7 +170,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
             {t("tasks.planLaterToo")}
           </label>
         )}
-        <DialogFooter className="flex-row items-center gap-2 sm:justify-between">
+        <DialogFooter isPinned className="flex-row items-center gap-2 sm:justify-between">
           {editing && task ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
