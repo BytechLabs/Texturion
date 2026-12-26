@@ -79,6 +79,9 @@ const SELF_SCOPED_WRITES = new Set([
   // owner or an admin.
   "POST /planner/time-off",
   "DELETE /planner/time-off/:id",
+  // D260: a question to Lou. It only reads, as the person asking, and is a POST
+  // so that the question stays out of addresses and logs.
+  "POST /lou/ask",
   // #694: your own mute and follow on a thread. A row keyed to the caller's id
   // that only the senders read; it changes nobody else's notifications.
   "PUT /conversations/:id/mute",

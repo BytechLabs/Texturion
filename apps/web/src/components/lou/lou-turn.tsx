@@ -30,7 +30,7 @@ import { askLouFailure, canAskAgain } from "@/lib/api/ask-lou";
 import type { LouSource, LouSourceKind, LouSourceState, LouTurn } from "@/lib/api/ask-lou";
 import { reportAiOutcome } from "@/lib/api/conversations";
 import { useCompanyId } from "@/lib/company/provider";
-import { formatScheduledTime, getFormatter } from "@/lib/format/time";
+import { formatScheduledTime, formatShortDay } from "@/lib/format/time";
 import { threadHref } from "@/lib/inbox/thread-href";
 
 const KINDS: Record<LouSourceKind, { icon: LucideIcon; name: MessageKey }> = {
@@ -175,8 +175,8 @@ function SourceValue({ source }: { source: LouSource }) {
   if (!source.at) return null;
   const when = "font-normal text-app-muted";
   if (source.all_day) {
-    const day = getFormatter(t.locale, "UTC", { month: "short", day: "numeric" });
-    return <time dateTime={source.at.slice(0, 10)} className={when}>{day.format(new Date(source.at))}</time>;
+    const day = source.at.slice(0, 10);
+    return <time dateTime={day} className={when}>{formatShortDay(day, t.locale)}</time>;
   }
   if (source.hour_only) {
     return <time dateTime={source.at} className={when}>{formatScheduledTime(source.at, t.locale)}</time>;

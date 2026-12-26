@@ -495,6 +495,11 @@ export function formatScheduledRange(start: string, end: string, locale: string,
   return getFormatter(locale, timeZone, { timeStyle: "short" }).formatRange(new Date(start), new Date(end));
 }
 
+/** A `yyyy-MM-dd` day as "Nov 12", for a list. */
+export function formatShortDay(date: string, locale: string): string {
+  return getFormatter(locale, "UTC", { month: "short", day: "numeric" }).format(new Date(`${date}T12:00:00Z`));
+}
+
 export function formatWallWeekday(date: string, locale: string): string {
   return getFormatter(locale, "UTC", { weekday: "long" }).format(new Date(`${date}T12:00:00Z`));
 }

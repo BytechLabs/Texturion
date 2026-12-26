@@ -162,11 +162,11 @@ function dueText({ records }: Reading, task: Pick<TaskRow, "due_at" | "due_on" |
 /** A finished task has no hour left to keep, and one past its day is late. */
 function taskTime({ records }: Reading, task: TaskRow): Pick<LouSource, "at" | "all_day" | "state"> {
   const at = task.scheduled_at ?? task.due_at ?? null;
-  const day = task.due_on ?? (at && records.dayOf(at));
-  if (task.done) return { at: day ? `${day}T12:00:00Z` : null, all_day: true, state: "done" };
+  const on = task.due_on ?? (at && records.dayOf(at));
+  if (task.done) return { at: on ? `${on}T12:00:00Z` : null, all_day: true, state: "done" };
   const isLate = task.due_on ? task.due_on < records.today : Boolean(task.due_at && Date.parse(task.due_at) < records.now);
   const state = isLate ? "late" : null;
-  return at ? { at, all_day: false, state } : { at: day ? `${day}T12:00:00Z` : null, all_day: true, state };
+  return at ? { at, all_day: false, state } : { at: on ? `${on}T12:00:00Z` : null, all_day: true, state };
 }
 
 /** Who wrote a text, so nobody reads the crew's own words as the customer's. */
@@ -575,7 +575,7 @@ async function lookAtWorkspace({ read, records, asker }: Reading): Promise<strin
     }>("/usage"),
     read<{ data: { number_e164: string | null; status: string }[] }>("/numbers"),
   ]);
-  const hours = Object.entries(company?.business_hours ?? {})
+  const hours = company?.business_hours && Object.entries(company.business_hours)
     .map(([on, open]) => `${on} ${open ? `${open.open} to ${open.close}` : "closed"}`).join(", ");
   return [
     company && `Workspace ${company.name}, ${company.plan ?? "no"} plan, times in ${records.timezone}.`,

@@ -13,6 +13,7 @@ import { expect, it } from "vitest";
 import { DEFAULT_AI_SETTINGS } from "../ai/settings";
 import type { getDb } from "../db";
 import type { Env } from "../env";
+import { fetchWithDeadline } from "../http/deadline";
 import { ASK_LOU_MODEL, askLou } from "./ask";
 import { CREW_QUESTIONS } from "./crew-questions";
 import type { CrewQuestion } from "./crew-questions";
@@ -22,16 +23,17 @@ import { SAMPLE_ASKER, SAMPLE_NOW, SAMPLE_TIMEZONE, sampleRead } from "./sample-
 
 const PASS_MARK = 0.85;
 const AT_ONCE = 4;
+const CALL_TIMEOUT_MS = 30_000;
 
 const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token, LOU_MODEL: other } = process.env;
 
 async function run(model: string, input: Record<string, unknown>): Promise<unknown> {
   const used = other && model === ASK_LOU_MODEL ? other : model;
-  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${used}`, {
+  const response = await fetchWithDeadline(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${used}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(input),
-  });
+  }, CALL_TIMEOUT_MS);
   if (!response.ok) throw new Error(`${used} answered ${response.status}`);
   return (await response.json<{ result: unknown }>()).result;
 }

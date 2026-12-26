@@ -418,6 +418,9 @@ describe("company AI settings (GET/PATCH /v1/company/ai-settings)", () => {
       // exception below it — a dictation is text a member reads and edits
       // before it becomes anything, and no stranger ever hears it.
       call_wrapup: true,
+      // D260: on, because only the crew reads an answer and it holds nothing
+      // the person asking couldn't open.
+      ask_lou: true,
       // #247: on, for the same reason, and it is the one worth pausing over.
       // It sends MORE of a customer's words than anything else here — up to
       // forty messages of a thread rather than one message or one recording —
