@@ -1,5 +1,7 @@
 import type { BusinessHours } from "@loonext/shared";
 
+import type { SeriesRow } from "./repeat";
+
 const MINUTE = 60_000;
 const SLOT_STEP = 15 * MINUTE;
 
@@ -23,6 +25,10 @@ export interface DispatchTask {
   lng: number | null;
   updated_at: string;
   done: boolean;
+  /** There are more of it to come. */
+  repeats?: boolean;
+  /** How it repeats, or did before it was stopped. */
+  series?: SeriesRow | null;
   scheduled_count: number;
   /** When its last booking ends, on any day. */
   last_visit_ends?: string | null;
@@ -65,6 +71,8 @@ export interface DispatchPlan {
     name: string | null;
     shifts?: Record<string, WorkerHours>;
     availability?: Record<string, WorkerHours>;
+    /** Days they are away, from today on. */
+    time_off?: { id: string; from: string; to: string }[];
   }[];
   days: DispatchDay[];
   tasks: DispatchTask[];
@@ -290,6 +298,29 @@ export function dispatchWorkload(plan: DispatchPlan) {
     return { date: day.date, assignee_id: member.id, booked: work + drive, travel: drive, available,
       overloaded, travel_incomplete: legs.some((leg) => leg.minutes === null) };
   }));
+}
+
+/** The first time on a day when everybody going is free, at work and has time to get there. */
+export function crewTime(
+  plan: DispatchPlan, day: DispatchDay, visit: { task: DispatchTask; crew: string[]; minutes: number }, earliest: number,
+): number | null {
+  const { task, crew, minutes } = visit;
+  const tasks = taskIndex(plan);
+  const people = crew.map((id) => ({ id, hours: workerHours(plan, day, id), others: dayBlocks(plan, day, id) }));
+  if (people.some(({ hours }) => hours.closed || !hours.defined)) return null;
+  const first = Math.max(earliest, ...people.map(({ hours }) => hours.from));
+  // The next visit starts when one ends, or once the drive from it is done.
+  const starts = [first, ...people.flatMap(({ others }) => others.flatMap((other) =>
+    [end(other), end(other) + (travelMinutes(tasks.get(other.task_id), task) ?? 0) * MINUTE]))];
+  const isFree = (time: number) => people.every(({ id, others }) => {
+    const block = {
+      id: "", task_id: task.id, assignee_id: id, locked: false, visit: Boolean(task.address), address_confirmed: Boolean(task.address),
+      starts_at: iso(time), ends_at: iso(time + minutes * MINUTE),
+    };
+    return !issueFor(plan, day, block, task, others, tasks);
+  });
+  return starts.filter((time) => time >= first).map((time) => Math.ceil(time / SLOT_STEP) * SLOT_STEP)
+    .toSorted((a, b) => a - b).find((time) => isFree(time)) ?? null;
 }
 
 interface SlotQuery {

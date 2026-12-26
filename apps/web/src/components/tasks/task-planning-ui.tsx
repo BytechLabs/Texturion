@@ -42,7 +42,7 @@ import { useTags } from "@/lib/api/tags";
 import type { Tag, TaskLabel, TaskPriority, TaskRepeat } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-import { allowedUnits, capLabels, draftProblem, dueDay, isFlaggedPriority, isoWeekday, newRepeatDraft, nthOfMonth, priorityLabelKey, repeatUnitWord, showsRepeatIcon, weekdayName } from './task-planning';
+import { allowedUnits, capLabels, draftProblem, dueDay, isFlaggedPriority, isoWeekday, newRepeatDraft, nthOfMonth, priorityLabelKey, repeatUnitWord, showsRepeatIcon, USUAL_REPEATS, weekdayName } from './task-planning';
 import type { RepeatDraft, RepeatEndKind, RepeatKind, RepeatUnit, TaskScope } from './task-planning';
 
 // ---------------------------------------------------------------------------
@@ -148,18 +148,20 @@ export function LabelPicker({
   taken,
   onPick,
   onCreate,
+  defaultOpen = false,
   children,
 }: {
   /** Names already on the task. */
   taken: readonly string[];
   onPick: (tag: Tag) => void;
   onCreate: (name: string) => void;
+  defaultOpen?: boolean;
   /** What opens it. */
   children: ReactElement;
 }) {
   const t = useT();
   const tags = useTags().data?.data ?? [];
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [text, setText] = useState("");
   const isNamed = (name: string) => (other: string) => other.toLowerCase() === name.toLowerCase();
   const typed = text.trim();
@@ -238,14 +240,6 @@ export function RepeatMark({
     </span>
   );
 }
-
-const USUAL_REPEATS = [
-  { unit: "day", every: 1, label: "tasks.everyDay" },
-  { unit: "week", every: 1, label: "tasks.everyWeek" },
-  { unit: "week", every: 2, label: "tasks.everyTwoWeeks" },
-  { unit: "month", every: 1, label: "tasks.everyMonth" },
-  { unit: "year", every: 1, label: "tasks.everyYear" },
-] as const;
 
 interface RepeatFieldProps {
   draft: RepeatDraft | null;

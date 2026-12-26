@@ -1,17 +1,19 @@
 "use client";
 
-import { Plus, TriangleAlert } from "lucide-react";
+import { CalendarOff, ChevronDown, ChevronLeft, ChevronRight, ListTodo, Plus, Repeat, TriangleAlert } from "lucide-react";
 import { useState } from "react";
+import type { ReactNode } from "react";
 
 import { MemberAvatar } from "@/components/inbox/member-avatar";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useT } from "@/i18n/provider";
-import { formatScheduleDay, formatShortWeekday, formatWallDay, formatWallTimes } from "@/lib/format/time";
+import { formatScheduleDay, formatShortWeekday, formatWallDay, formatWallDays, formatWallTimes } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
-import { WEEK_DAYS } from "./day-keys";
-import { bookedOn, warningText } from "./planner-data";
-import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
+import { mondayOf, shiftDay, WEEK_DAYS } from "./day-keys";
+import { areAllOff, awayOn, bookedOn, needsLook, tasksToBook, warningText } from "./planner-data";
+import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWarning, PlannerWeek, TimeOff } from "./planner-data";
 
 const TASK_MIME = "application/x-loonext-task";
 const BOOKING_MIME = "application/x-loonext-booking";
@@ -19,52 +21,138 @@ const BOOKING_MIME = "application/x-loonext-booking";
 export interface PlannerActions {
   /** False for somebody who can look but not book. */
   canBook: boolean;
-  /** Null books a day nobody is going to yet. */
-  onBook: (personId: string | null, date: string) => void;
+  /** Null books a day nobody is going to yet. Without a day, the first one with room. */
+  onBook: (personId: string | null, date?: string) => void;
   onOpen: (booking: PlannerBooking) => void;
-  /** Moves everything on a day. */
-  onMoveDay: (date: string) => void;
-  /** Absent for somebody who can't change people's hours. */
-  onHours?: (person: PlannerPerson) => void;
+  /** Moves everything on a day, or only what one person has. */
+  onMoveDay: (date: string, personId?: string) => void;
+  /** Whether this person's days off are theirs to change. */
+  canSetOff: (person: PlannerPerson) => boolean;
+  onTimeOff: (person: PlannerPerson) => void;
 }
+
+const RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 function bookingsOn(week: PlannerWeek, personId: string | null, date: string) {
   return week.bookings.filter((booking) => booking.assignee_id === personId && booking.date === date);
 }
 
-function PersonName({ person }: { person: PlannerPerson }) {
+interface PersonAction {
+  label: string;
+  onSelect: () => void;
+}
+
+/** Somebody, and behind their name what can be done for them. */
+function PersonName({ person, note, actions, className }: {
+  person: PlannerPerson;
+  note?: string;
+  /** One that needs to know which day has a list of them. */
+  actions: (PersonAction | { label: string; days: PersonAction[] })[];
+  className?: string;
+}) {
   const t = useT();
   const name = person.name ?? t("tasks.teammate");
+  // The half of a double name counts, so it breaks at the hyphen.
+  const lastWord = name.slice(Math.max(name.lastIndexOf(" "), name.lastIndexOf("-")) + 1);
+  const shape = cn("flex w-full min-w-0 items-center gap-2 text-left text-sm font-medium", className);
+  const content = (
+    <>
+      <MemberAvatar name={name} memberId={person.id} />
+      <span className="min-w-0">
+        <span className="block break-words">
+          {name.slice(0, name.length - lastWord.length)}
+          {/* The arrow stays on the line of the last word. */}
+          <span className={cn(actions.length > 0 && "whitespace-nowrap")}>
+            {lastWord}
+            {actions.length > 0 && <ChevronDown className="ml-1 inline size-4 align-[-3px] text-app-muted" strokeWidth={1.75} aria-hidden />}
+          </span>
+        </span>
+        {note && <span className="block text-[13px] font-normal text-app-muted">{note}</span>}
+      </span>
+    </>
+  );
+  if (actions.length === 0) return <p className={shape}>{content}</p>;
   return (
-    <p className="flex min-w-0 items-start gap-2 text-sm font-medium">
-      <MemberAvatar name={name} memberId={person.id} className="mt-px" />
-      <span className="min-w-0 break-words">{name}</span>
+    <DropdownMenu>
+      <DropdownMenuTrigger className={cn(shape, "hover:bg-app-hover", RING)}>
+        {content}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {actions.map((action) => ("days" in action
+          ? <DropdownMenuSub key={action.label}>
+              <DropdownMenuSubTrigger>{action.label}</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                {action.days.map(({ label, onSelect }) => <DropdownMenuItem key={label} onSelect={() => onSelect()}>{label}</DropdownMenuItem>)}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          : <DropdownMenuItem key={action.label} onSelect={() => action.onSelect()}>{action.label}</DropdownMenuItem>))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Over the visits that still need somebody. */
+function NobodyYet({ className }: { className?: string }) {
+  const t = useT();
+  return (
+    <p className={cn("flex items-center gap-2 text-sm font-medium", className)}>
+      <TriangleAlert className="size-4 shrink-0 text-warning" strokeWidth={2} aria-hidden />{t("tasks.planNobody")}
     </p>
   );
 }
 
-function HoursButton({ person, onHours, className, variant }: {
+/** Somebody's day off. Striped, so nobody takes it for a day with nothing booked. Pressing it changes it. */
+function AwayBand({ person, off, shownUntil, onTimeOff, className }: {
   person: PlannerPerson;
-  onHours: (person: PlannerPerson) => void;
-  className: string;
-  variant: "link" | "ghost";
+  off: TimeOff;
+  /** The last day on screen. The band says which days only if some of them come later. */
+  shownUntil: string;
+  /** Absent for somebody who can't change it. */
+  onTimeOff?: (person: PlannerPerson) => void;
+  className?: string;
 }) {
   const t = useT();
+  const label = off.to > shownUntil ? t("tasks.planOffDays", { days: formatWallDays(off.from, off.to, t.locale) }) : t("tasks.planOff");
+  const shape = cn("flex w-full text-left text-app-ink", className);
+  const content = (
+    // The words sit on a plain patch, so the stripes never run through them.
+    <span className="flex min-w-0 items-center gap-1.5 rounded-md bg-app-inset px-1.5 py-1">
+      <CalendarOff className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+      <span className="min-w-0 break-words">{label}</span>
+    </span>
+  );
+  if (!onTimeOff) return <p className={shape}>{content}</p>;
   return (
-    <Button variant={variant} size="sm" className={cn("font-normal text-app-muted", className)} onClick={() => onHours(person)}
-      aria-label={t("tasks.planHoursTitle", { name: person.name ?? t("tasks.teammate") })}>{t("tasks.planHours")}</Button>
+    <button type="button" onClick={() => onTimeOff(person)} className={cn(shape, "transition-opacity hover:opacity-80", RING)}
+      aria-label={[t("tasks.planTimeOffTitle", { name: person.name ?? t("tasks.teammate") }), label].join(", ")}>
+      {content}
+    </button>
   );
 }
 
-function BookingCard({ booking, task, draggable, roomy, onOpen }: {
+/** What is wrong with a visit, wherever one is shown. */
+export function WarningLine({ warning, className }: { warning: PlannerWarning; className?: string }) {
+  const t = useT();
+  return (
+    <span className={cn("mt-0.5 flex items-start gap-1 text-[13px]", className)}>
+      <TriangleAlert className="mt-0.5 size-3 shrink-0 text-warning" strokeWidth={2} aria-hidden />
+      <span>{warningText(warning, t)}</span>
+    </span>
+  );
+}
+
+function BookingCard({ booking, task, isUnderOff, draggable, roomy, onOpen }: {
   booking: PlannerBooking;
   task: PlannerTask;
+  /** Their day off is said right above, so the card has only the sign. */
+  isUnderOff: boolean;
   draggable: boolean;
   roomy?: boolean;
   onOpen: (booking: PlannerBooking) => void;
 }) {
   const t = useT();
   const warning = booking.warning && warningText(booking.warning, t);
+  const isSaidAbove = isUnderOff && booking.warning?.reason === "off";
   const time = formatWallTimes(booking.start, booking.end, t.locale);
   return (
     <button type="button" draggable={draggable} title={roomy ? undefined : [task.title, time, warning].filter(Boolean).join("\n")}
@@ -77,18 +165,48 @@ function BookingCard({ booking, task, draggable, roomy, onOpen }: {
         "block w-full rounded-md bg-app-tint text-left text-app-ink transition-colors hover:bg-app-tint-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         roomy ? "px-3 py-2.5" : "px-2 py-1.5",
       )}>
-      <span className={cn("block text-app-muted tabular-nums", roomy ? "text-[13px]" : "text-[11px] leading-4")}>{time}</span>
+      <span className={cn("block text-app-muted tabular-nums", roomy ? "text-[13px]" : "text-[11px] leading-4 text-balance")}>
+        {time}
+        {task.repeats && <Repeat className="ml-1 inline size-3 align-[-1px]" strokeWidth={2} role="img" aria-label={t("tasks.repeats")} />}
+        {isSaidAbove && <TriangleAlert className="ml-1 inline size-3 align-[-1px] text-warning" strokeWidth={2} role="img" aria-label={t("tasks.planNeedsLook")} />}
+      </span>
       <span className={cn("block break-words font-medium", roomy ? "text-sm" : "line-clamp-3 text-xs", task.done && "line-through")}>{task.title}</span>
-      {warning && <span className={cn("mt-0.5 flex items-start gap-1", roomy ? "text-[13px]" : "text-[11px] leading-4")}>
-        <TriangleAlert className="mt-0.5 size-3 shrink-0 text-warning" strokeWidth={2} aria-hidden />
-        <span className={cn(!roomy && "line-clamp-2")}>{warning}</span>
-      </span>}
+      {booking.warning && !isSaidAbove && <WarningLine warning={booking.warning} className={roomy ? undefined : "text-[11px] leading-4"} />}
     </button>
   );
 }
 
+/** The week on screen, the ones before and after it, and the way back to this one. */
+export function WeekNav({ date, today, isWholeWeek = false, onDate, className }: {
+  date: string;
+  today: string;
+  /** The whole week is in view, so any day in it is this week. */
+  isWholeWeek?: boolean;
+  onDate: (date: string) => void;
+  className?: string;
+}) {
+  const t = useT();
+  const monday = mondayOf(date);
+  const isNow = isWholeWeek ? monday === mondayOf(today) : date === today;
+  return (
+    <div className={cn("flex items-center gap-1", className)}>
+      <Button variant="ghost" size="icon" aria-label={t("tasks.planPrevWeek")} onClick={() => onDate(shiftDay(date, -WEEK_DAYS))}>
+        <ChevronLeft strokeWidth={1.75} aria-hidden />
+      </Button>
+      <span className="min-w-32 text-center text-sm font-medium tabular-nums">
+        {formatWallDays(monday, shiftDay(monday, WEEK_DAYS - 1), t.locale)}
+      </span>
+      <Button variant="ghost" size="icon" aria-label={t("tasks.planNextWeek")} onClick={() => onDate(shiftDay(date, WEEK_DAYS))}>
+        <ChevronRight strokeWidth={1.75} aria-hidden />
+      </Button>
+      {/* Always there, so the arrow beside it never moves from under a thumb. */}
+      <Button variant="ghost" size="sm" className="ml-auto" disabled={isNow} onClick={() => onDate(today)}>{t("tasks.today")}</Button>
+    </div>
+  );
+}
+
 /** People down the side, days across. The first row is for visits nobody is going to yet. Drop a task or a booking on a day, or press an empty one. */
-export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onMoveDay, onDropTask, onMove }: PlannerActions & {
+export function WeekGrid({ week, canBook, onBook, onOpen, canSetOff, onTimeOff, onMoveDay, onDropTask, onMove }: PlannerActions & {
   week: PlannerWeek;
   onDropTask: (taskId: string, personId: string | null, date: string) => void;
   onMove: (bookingId: string, personId: string | null, date: string) => void;
@@ -97,54 +215,48 @@ export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onMoveDay, on
   const [over, setOver] = useState<string | null>(null);
   const days = week.days.slice(0, WEEK_DAYS);
   const tasks = new Map(week.tasks.map((task) => [task.id, task]));
-  const quiet = (date: string) =>
-    week.people.every((person) => person.days[date]?.off) && !week.bookings.some((booking) => booking.date === date);
-  const hasNobodyRow = (canBook && week.people.length > 1) || days.some((date) => bookingsOn(week, null, date).length > 0);
+  const hasNobodyRow = days.some((date) => bookingsOn(week, null, date).length > 0);
 
   return (
     <div className="overflow-hidden rounded-app-card border border-app-line bg-app-paper">
       <table className="w-full table-fixed border-collapse text-left">
         <colgroup>
-          <col className="w-32" />
-          {days.map((date) => <col key={date} className={cn(quiet(date) && "w-14")} />)}
+          <col className="w-36" />
+          {days.map((date) => <col key={date} />)}
         </colgroup>
         <thead>
           <tr className="border-b border-app-line">
             <th scope="col"><span className="sr-only">{t("tasks.planWho")}</span></th>
             {days.map((date) => (
-              <th key={date} scope="col" className="px-2 py-2.5 align-top text-[13px] font-medium">
-                <span className="sr-only">{formatWallDay(date, t.locale)}</span>
-                <span aria-hidden className={cn("inline-flex items-center gap-1.5", date !== week.today && "text-app-muted")}>
-                  {formatShortWeekday(date, t.locale)}
-                  <span className={cn("tabular-nums", date === week.today &&
-                    "grid size-6 place-items-center rounded-full bg-primary text-xs text-primary-foreground")}>
-                    {Number(date.slice(-2))}
-                  </span>
-                </span>
-                {canBook && bookedOn(week, date).length > 0 && (
-                  <Button variant="link" size="sm" className="block h-6 p-0 text-xs font-normal text-app-muted" onClick={() => onMoveDay(date)}
-                    aria-label={t("tasks.planMoveDayTitle", { day: formatWallDay(date, t.locale) })}>{t("tasks.planMove")}</Button>
-                )}
+              <th key={date} scope="col" className="p-1 align-top text-[13px] font-medium">
+                <DayHeading date={date} today={week.today} onMove={canBook && bookedOn(week, date).length > 0 ? () => onMoveDay(date) : undefined} />
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {[...(hasNobodyRow ? [null] : []), ...week.people].map((person) => (
-            <tr key={person?.id ?? "nobody"} className="border-b border-app-line last:border-b-0">
-              <th scope="row" className="p-3 align-top font-normal">
-                {person ? <PersonName person={person} /> : <p className="text-sm font-medium">{t("tasks.planNobody")}</p>}
-                {person && onHours && <HoursButton person={person} onHours={onHours} variant="link" className="h-auto p-0 pl-[26px] text-xs" />}
+          {[...(hasNobodyRow ? [null] : []), ...week.people].map((person) => {
+            const booked = person ? days.filter((date) => bookingsOn(week, person.id, date).length > 0) : [];
+            return <tr key={person?.id ?? "nobody"} className="border-b border-app-line last:border-b-0">
+              <th scope="row" className="p-1 align-top font-normal">
+                {person ? <PersonName person={person} className="min-h-11 rounded-app-ctrl p-2" actions={[
+                  ...(canBook ? [{ label: t("tasks.planBookTask"), onSelect: () => onBook(person.id) }] : []),
+                  ...(canBook && booked.length > 0 ? [{ label: t("tasks.planMoveVisits"), days: booked.map((date) =>
+                    ({ label: formatScheduleDay(date, t.locale), onSelect: () => onMoveDay(date, person.id) })) }] : []),
+                  ...(canSetOff(person) ? [{ label: t("tasks.planTimeOff"), onSelect: () => onTimeOff(person) }] : []),
+                ]} /> : <NobodyYet className="p-2" />}
               </th>
-              {days.map((date) => {
+              {days.map((date, index) => {
                 const personId = person?.id ?? null;
+                const off = person && awayOn(person, date);
+                const isOffStart = off && (index === 0 || off.from === date);
                 const cell = `${personId}:${date}`;
                 const day = formatWallDay(date, t.locale);
                 const label = person
                   ? t("tasks.planBookOn", { name: person.name ?? t("tasks.teammate"), day })
                   : t("tasks.planBookNobodyOn", { day });
                 return (
-                  <td key={date} className={cn("relative p-1 align-top", person ? "h-24" : "h-14", person?.days[date]?.off && "bg-app-inset", over === cell && "outline-2 -outline-offset-2 outline-ring")}
+                  <td key={date} className={cn("relative p-1 align-top", person ? "h-24" : "h-14", person?.days[date]?.off && "app-hatch", over === cell && "outline-2 -outline-offset-2 outline-ring")}
                     onDragOver={(event) => {
                       if (!canBook || !event.dataTransfer.types.some((type) => type === TASK_MIME || type === BOOKING_MIME)) return;
                       event.preventDefault();
@@ -167,24 +279,48 @@ export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onMoveDay, on
                       <Plus className="size-4 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" strokeWidth={1.75} aria-hidden />
                     </button>}
                     <div className="pointer-events-none relative space-y-1 pb-5 *:pointer-events-auto">
+                      {isOffStart && <AwayBand person={person} off={off} shownUntil={days.at(-1) ?? date} onTimeOff={canSetOff(person) ? onTimeOff : undefined}
+                        className="text-xs" />}
                       {bookingsOn(week, personId, date).map((booking) => {
                         const task = tasks.get(booking.task_id);
-                        return task && <BookingCard key={booking.id} booking={booking} task={task} draggable={canBook} onOpen={onOpen} />;
+                        return task && <BookingCard key={booking.id} booking={booking} task={task} isUnderOff={isOffStart ?? false} draggable={canBook} onOpen={onOpen} />;
                       })}
                     </div>
                   </td>
                 );
               })}
-            </tr>
-          ))}
+            </tr>;
+          })}
         </tbody>
       </table>
     </div>
   );
 }
 
+/** A day at the top of the week. With something booked it moves the whole day. */
+function DayHeading({ date, today, onMove }: { date: string; today: string; onMove?: () => void }) {
+  const t = useT();
+  const day = formatWallDay(date, t.locale);
+  const shown = (
+    <span aria-hidden className={cn("inline-flex items-center gap-1.5", date !== today && "text-app-muted")}>
+      {formatShortWeekday(date, t.locale)}
+      <span className={cn("tabular-nums", date === today && "grid size-6 place-items-center rounded-full text-xs ring-[1.5px] ring-current")}>
+        {Number(date.slice(-2))}
+      </span>
+      {onMove && <ChevronDown className="size-3.5 shrink-0" strokeWidth={1.75} />}
+    </span>
+  );
+  if (!onMove) return <span className="flex min-h-9 items-center px-1.5"><span className="sr-only">{day}</span>{shown}</span>;
+  return (
+    <button type="button" onClick={onMove} title={t("tasks.planMoveDay")} aria-label={t("tasks.planMoveDayTitle", { day })}
+      className={cn("flex min-h-9 w-full items-center rounded-app-ctrl px-1.5 text-left hover:bg-app-hover", RING)}>
+      {shown}
+    </button>
+  );
+}
+
 /** One day at a time, for a phone. */
-export function DayList({ week, date, canBook, onDate, onBook, onOpen, onHours, onMoveDay }: PlannerActions & {
+export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff, onTimeOff, onMoveDay }: PlannerActions & {
   week: PlannerWeek;
   date: string;
   onDate: (date: string) => void;
@@ -192,92 +328,199 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, onHours, 
   const t = useT();
   const tasks = new Map(week.tasks.map((task) => [task.id, task]));
   const nobodyYet = bookingsOn(week, null, date);
-  const card = (booking: PlannerBooking) => {
+  const isAlone = week.people.length === 1;
+  const nameOf = (person: PlannerPerson) => person.name ?? t("tasks.teammate");
+  /** Somebody who never works this weekday, with nothing booked, is only a name at the end. */
+  const isIdle = (person: PlannerPerson) => !isAlone && (person.days[date]?.off ?? false) &&
+    !awayOn(person, date) && bookingsOn(week, person.id, date).length === 0;
+  const idle = week.people.filter(isIdle);
+  const canPlan = canBook || idle.some(canSetOff);
+  const actionsFor = (person: PlannerPerson, hasVisits: boolean, isAway: boolean) => [
+    ...(canBook && !isAway ? [{ label: t("tasks.planBookTask"), onSelect: () => onBook(person.id, date) }] : []),
+    ...(canBook && hasVisits ? [{ label: t("tasks.planMoveVisits"), onSelect: () => onMoveDay(date, person.id) }] : []),
+    ...(canSetOff(person) ? [{ label: t("tasks.planTimeOff"), onSelect: () => onTimeOff(person) }] : []),
+  ];
+  const cards = (bookings: PlannerBooking[], isUnderOff = false) => bookings.map((booking) => {
     const task = tasks.get(booking.task_id);
-    return task && <BookingCard key={booking.id} booking={booking} task={task} draggable={false} roomy onOpen={onOpen} />;
-  };
+    return task && <BookingCard key={booking.id} booking={booking} task={task} isUnderOff={isUnderOff} draggable={false} roomy onOpen={onOpen} />;
+  });
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-7 gap-1">
-        {week.days.slice(0, WEEK_DAYS).map((day) => {
-          const booked = week.bookings.some((booking) => booking.date === day);
-          return (
-            <button key={day} type="button" aria-pressed={day === date} onClick={() => onDate(day)}
-              className={cn(
-                "flex h-14 flex-col items-center justify-center rounded-app-ctrl text-sm font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                day === date ? "bg-primary text-primary-foreground" : "text-app-ink hover:bg-app-hover",
-              )}>
-              <span className={cn("text-[11px] font-normal", day !== date && "text-app-muted")}>{formatShortWeekday(day, t.locale)}</span>
-              {` ${Number(day.slice(-2))}`}
-              <span aria-hidden className={cn("mt-0.5 size-1 rounded-full", booked && "bg-current")} />
-            </button>
-          );
-        })}
-      </div>
+    <div className="space-y-3">
+      <WeekNav date={date} today={week.today} onDate={onDate} className="-mx-2" />
+      <WeekStrip week={week} date={date} onDate={onDate} />
       <div className="flex min-h-9 items-center justify-between gap-2">
         <h2 className="text-base font-semibold first-letter:uppercase">{formatWallDay(date, t.locale)}</h2>
         {canBook && bookedOn(week, date).length > 0 && (
           <Button variant="outline" size="sm" onClick={() => onMoveDay(date)}>{t("tasks.planMoveDay")}</Button>
         )}
       </div>
-      <ul className="space-y-5">
+      <ul className="divide-y divide-app-line-soft overflow-hidden rounded-app-card border border-app-line bg-app-paper">
         {nobodyYet.length > 0 && (
-          <li className="space-y-2">
-            <p className="flex min-h-9 items-center text-sm font-medium">{t("tasks.planNobody")}</p>
-            {nobodyYet.map(card)}
+          <li className="space-y-2 px-4 pt-3 pb-4">
+            <NobodyYet />
+            {cards(nobodyYet)}
           </li>
         )}
-        {week.people.map((person) => {
+        {week.people.filter((person) => !isIdle(person)).map((person) => {
           const bookings = bookingsOn(week, person.id, date);
-          const name = person.name ?? t("tasks.teammate");
+          const off = awayOn(person, date);
           return (
-            <li key={person.id} className="space-y-2">
-              <div className="flex min-h-9 items-center gap-1">
-                <PersonName person={person} />
-                {onHours && <HoursButton person={person} onHours={onHours} variant="ghost" className="ml-auto" />}
-                {canBook && <Button variant="ghost" size="icon" className={cn(!onHours && "ml-auto")} aria-label={t("tasks.planBookOn", { name, day: formatWallDay(date, t.locale) })}
-                  onClick={() => onBook(person.id, date)}><Plus strokeWidth={1.75} aria-hidden /></Button>}
-              </div>
-              {bookings.length === 0 && <p className="text-sm text-app-muted">{t(person.days[date]?.off ? "tasks.planOff" : "tasks.planNothing")}</p>}
-              {bookings.map(card)}
+            <li key={person.id}>
+              <PersonName person={person} className="min-h-12 gap-3 px-4 py-2"
+                note={bookings.length === 0 && !off ? t("tasks.planNothing") : undefined}
+                actions={actionsFor(person, bookings.length > 0, off !== undefined)} />
+              {(off !== undefined || bookings.length > 0) && (
+                <div className="space-y-2 px-4 pb-4">
+                  {off && <AwayBand person={person} off={off} shownUntil={date} onTimeOff={canSetOff(person) ? onTimeOff : undefined}
+                    className="app-hatch min-h-11 items-center rounded-md px-1.5 text-sm" />}
+                  {cards(bookings, off !== undefined)}
+                </div>
+              )}
             </li>
           );
         })}
+        {idle.length > 0 && (
+          <li>
+            <NotWorking key={date} names={idle.map(nameOf)}>
+              {canPlan && idle.map((person) => (
+                <PersonName key={person.id} person={person} className="min-h-12 gap-3 px-4 py-2" actions={actionsFor(person, false, false)} />
+              ))}
+            </NotWorking>
+          </li>
+        )}
       </ul>
     </div>
   );
 }
 
-export function ToBook({ week, canBook, onPick }: {
+/** Who never works that day, in one line. It opens to the people, so what is behind a name is never out of reach. */
+function NotWorking({ names, children }: { names: string[]; children: ReactNode }) {
+  const t = useT();
+  const [isOpen, setIsOpen] = useState(false);
+  const words = (
+    <>
+      <span aria-hidden className="grid h-5 w-8 shrink-0 place-items-center"><CalendarOff className="size-4" strokeWidth={1.75} /></span>
+      <span className="min-w-0 flex-1">
+        {isOpen ? t("tasks.planNeverWorks") : t("tasks.planNotWorking", { names: new Intl.ListFormat(t.locale, { style: "short", type: "unit" }).format(names) })}
+      </span>
+    </>
+  );
+  if (!children) return <p className="flex gap-3 px-4 py-3 text-sm text-app-muted">{words}</p>;
+  return (
+    <>
+      <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}
+        className={cn("flex w-full items-start gap-3 px-4 py-3 text-left text-sm text-app-muted hover:bg-app-hover", RING)}>
+        {words}
+        <ChevronDown className={cn("mt-0.5 size-4 shrink-0 transition-transform", isOpen && "rotate-180")} strokeWidth={1.75} aria-hidden />
+      </button>
+      {isOpen && children}
+    </>
+  );
+}
+
+/** Seven days to choose from, with a dot on the ones that have something booked. */
+function WeekStrip({ week, date, onDate }: { week: PlannerWeek; date: string; onDate: (date: string) => void }) {
+  const t = useT();
+  return (
+    <div className="grid grid-cols-7 gap-1">
+      {week.days.slice(0, WEEK_DAYS).map((day) => {
+        const isChosen = day === date;
+        const isBooked = week.bookings.some((booking) => booking.date === day);
+        const isEverybodyOff = areAllOff(week.people, day);
+        return (
+          <button key={day} type="button" aria-pressed={isChosen} aria-current={day === week.today ? "date" : undefined} onClick={() => onDate(day)}
+            className={cn(
+              "flex h-14 flex-col items-center justify-center rounded-app-ctrl text-sm font-medium tabular-nums",
+              RING,
+              isChosen ? "bg-primary text-primary-foreground" : "text-app-ink hover:bg-app-hover",
+              !isChosen && isEverybodyOff && "app-hatch",
+              !isChosen && day === week.today && "ring-[1.5px] ring-inset ring-app-ink",
+            )}>
+            <span className={cn("text-[11px] font-normal", !isChosen && "text-app-muted")}>{formatShortWeekday(day, t.locale)}</span>
+            {` ${Number(day.slice(-2))}`}
+            {needsLook(week, day)
+              ? <TriangleAlert className={cn("size-3", !isChosen && "text-warning")} strokeWidth={2.5} role="img" aria-label={t("tasks.planNeedsLook")} />
+              : <span aria-hidden className="grid size-3 place-items-center"><span className={cn("size-1 rounded-full", isBooked && "bg-current")} /></span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const isOverdue = (task: PlannerTask, today: string) => task.due !== null && task.due < today;
+
+/** The day a task is due, with the triangle once that has passed. */
+export function DueLine({ task, today }: { task: PlannerTask; today: string }) {
+  const t = useT();
+  if (!task.due) return null;
+  const day = formatScheduleDay(task.due, t.locale);
+  return isOverdue(task, today) ? (
+    <span className="flex items-center gap-1.5 text-[13px] text-warning">
+      <TriangleAlert className="size-4 shrink-0 text-warning" strokeWidth={2} aria-hidden />
+      {t("inbox.forYouWhyOverdueSince", { when: day })}
+    </span>
+  ) : <span className="block text-[13px] text-app-muted">{t("tasks.planDue", { day })}</span>;
+}
+
+/** What is waiting for a day, one line until it is pressed. Absent when nothing waits. */
+export function ToBookLine({ week, canBook, onBookAll, onPick }: {
   week: PlannerWeek;
   canBook: boolean;
+  onBookAll: () => void;
   onPick: (task: PlannerTask) => void;
 }) {
   const t = useT();
-  const waiting = week.tasks.filter((task) => !task.done && !task.booked)
-    .toSorted((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+  const [isOpen, setIsOpen] = useState(false);
+  const waiting = tasksToBook(week);
+  if (waiting.length === 0) return null;
+  const isOne = waiting.length === 1;
+  const isLate = waiting.some((task) => isOverdue(task, week.today));
   return (
-    <section aria-labelledby="planner-to-book">
-      <h2 id="planner-to-book" className="pb-2 text-sm font-semibold">{t("tasks.planToBook")}</h2>
-      {waiting.length === 0 && <p className="text-sm text-app-muted">{t("tasks.planAllBooked")}</p>}
-      <ul className="space-y-1.5 xl:max-h-[calc(100dvh-10rem)] xl:overflow-y-auto">
-        {waiting.map((task) => (
-          <li key={task.id}>
-            <button type="button" draggable={canBook} onClick={() => onPick(task)}
-              onDragStart={(event) => {
-                event.dataTransfer.effectAllowed = "move";
-                event.dataTransfer.setData(TASK_MIME, task.id);
-              }}
-              className={cn("block w-full rounded-md bg-app-paper px-3 py-2 text-left hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", canBook && "lg:cursor-grab")}>
-              <span className="block break-words text-sm font-medium">{task.title}</span>
-              {task.due && <span className={cn("block text-[13px]", task.due < week.today ? "text-warning" : "text-app-muted")}>
-                {t("tasks.planDue", { day: formatScheduleDay(task.due, t.locale) })}
-              </span>}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {week.more_tasks && <p className="pt-2 text-[13px] text-app-muted">{t("tasks.planMoreTasks")}</p>}
+    <section className="overflow-hidden rounded-app-card border border-app-line bg-app-paper">
+      <div className="flex items-center gap-2 pr-3">
+        <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}
+          className={cn("flex min-h-13 min-w-0 flex-1 items-center gap-3 pl-4 text-left text-[15px] font-semibold", RING)}>
+          {isLate
+            ? <TriangleAlert className="size-5 shrink-0 text-warning" strokeWidth={1.75} role="img" aria-label={t("tasks.planNeedsLook")} />
+            : <ListTodo className="size-5 shrink-0 text-app-muted" strokeWidth={1.75} aria-hidden />}
+          <span className="min-w-0">{t(isOne ? "tasks.planWaitingOne" : "tasks.planWaitingMany", { count: waiting.length })}</span>
+          <ChevronDown className={cn("size-4 shrink-0 text-app-muted transition-transform", isOpen && "rotate-180")} strokeWidth={1.75} aria-hidden />
+        </button>
+        {canBook && <Button variant="outline" size="sm" onClick={() => (isOne ? onPick(waiting[0]) : onBookAll())}>
+          {t(isOne ? "tasks.planBook" : "tasks.planBookAll")}
+        </Button>}
+      </div>
+      {isOpen && (
+        <ul className="divide-y divide-app-line-soft border-t border-app-line-soft lg:grid lg:grid-cols-3 lg:divide-y-0">
+          {waiting.map((task) => <WaitingTask key={task.id} task={task} today={week.today} canBook={canBook} onPick={onPick} />)}
+          {week.more_tasks && <li className="px-4 py-2.5 text-[13px] text-app-muted">{t("tasks.planMoreTasks")}</li>}
+        </ul>
+      )}
     </section>
+  );
+}
+
+function WaitingTask({ task, today, canBook, onPick }: {
+  task: PlannerTask;
+  today: string;
+  canBook: boolean;
+  onPick: (task: PlannerTask) => void;
+}) {
+  return (
+    <li>
+      <button type="button" draggable={canBook} onClick={() => onPick(task)}
+        onDragStart={(event) => {
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData(TASK_MIME, task.id);
+        }}
+        className={cn("flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-app-hover", RING, canBook && "lg:cursor-grab")}>
+        <span className="min-w-0 flex-1 lg:flex-none">
+          <span className="block break-words text-sm font-medium">{task.title}</span>
+          <DueLine task={task} today={today} />
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-app-muted" strokeWidth={1.75} aria-hidden />
+      </button>
+    </li>
   );
 }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Two weeks of days to turn on and off, with the ones before and after an arrow away.
-/// A day everybody going has off is muted, and can still be picked.
+/// A day everybody going has off, or one of them is away, is striped and can still be picked.
 struct BookingDays: View {
     let opened: PlannerWeek
     /// The weeks loaded here, for whoever books in them.
@@ -92,29 +92,32 @@ struct BookingDays: View {
     private func dayToggle(_ date: String) -> some View {
         let chosen = dates.contains(date)
         let open = isOpen(date)
-        let counted = people.isEmpty ? week.people.map(\.id) : people
-        let everyoneOff = counted.allSatisfy { week.person($0)?.days[date]?.off ?? false }
-        let ink = everyoneOff ? BrandColor.muted600 : BrandColor.ink
+        let counted = week.people.filter { people.isEmpty || people.contains($0.id) }
+        let isOff = !chosen && counted.areAllOff(on: date)
         return Button { onPick(date) } label: {
             Text(PlannerClock.dayNumber(date))
                 .font(.golos(15, weight: .medium))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                .foregroundStyle(chosen ? BrandColor.paper : ink)
+                .foregroundStyle(chosen ? BrandColor.paper : BrandColor.ink)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(
-                    chosen ? BrandColor.ink : BrandColor.paper,
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                )
+                .background {
+                    if isOff { AwayStripes() } else if chosen { BrandColor.ink } else { BrandColor.paper }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay { if date == opened.today, !chosen { TodayRing() } }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!open)
         .opacity(open ? 1 : 0.35)
-        .accessibilityLabel(
-            TimestampFormat.weekdayAndDay(PlannerClock.day(date), locale: appLocale, timeZone: .gmt)
-        )
+        .accessibilityLabel(spoken(date, isOff: isOff))
         .accessibilityAddTraits(chosen ? [.isSelected] : [])
+    }
+
+    private func spoken(_ date: String, isOff: Bool) -> String {
+        let day = TimestampFormat.weekdayAndDay(PlannerClock.day(date), locale: appLocale, timeZone: .gmt)
+        return isOff ? "\(day), \(AppStrings.translate(appLocale, "contactsTasks.planOff"))" : day
     }
 }

@@ -26,6 +26,13 @@ interface TaskNotifyCopy {
   notBookedTitle: string;
   /** Bookings on several tasks changed at once. */
   scheduleChangedTitle: string;
+  /** Somebody's days off. Null is the reader. */
+  offTitle(name: string | null, days: string): string;
+  /** How many visits they still have on those days. */
+  offBody(visits: number): string;
+  workingAgainTitle(name: string | null, days: string): string;
+  openPlannerBody: string;
+  daysThrough(first: string, last: string): string;
   /** Overdue alert title when the task title is withheld. */
   overdueWithheldTitle: string;
 }
@@ -42,6 +49,14 @@ const EN: TaskNotifyCopy = {
   bookedTitle: (when, more) => `You're booked ${when}${more > 0 ? ` and ${more} more ${more === 1 ? "time" : "times"}` : ""}`,
   notBookedTitle: "You're no longer booked",
   scheduleChangedTitle: "Your schedule changed",
+  offTitle: (name, days) => `${name ? `${name} is` : "You're"} off ${days}`,
+  offBody: (visits) => {
+    if (visits === 0) return "Nothing is booked then";
+    return visits === 1 ? "1 visit is still booked then" : `${visits} visits are still booked then`;
+  },
+  workingAgainTitle: (name, days) => `${name ? `${name} is` : "You're"} no longer off ${days}`,
+  openPlannerBody: "Open the Planner to see the week",
+  daysThrough: (first, last) => `${first} to ${last}`,
   overdueWithheldTitle: "A task is overdue",
 };
 
@@ -57,6 +72,14 @@ const FR_CA: TaskNotifyCopy = {
   bookedTitle: (when, more) => `Vous êtes à l'horaire ${when}${more > 0 ? ` et ${more} autre${more === 1 ? "" : "s"} fois` : ""}`,
   notBookedTitle: "Vous n'êtes plus à l'horaire",
   scheduleChangedTitle: "Votre horaire a changé",
+  offTitle: (name, days) => `${name ? `${name} est` : "Vous êtes"} en congé ${days}`,
+  offBody: (visits) => {
+    if (visits === 0) return "Rien n'est prévu à ce moment";
+    return visits === 1 ? "1 visite est encore prévue" : `${visits} visites sont encore prévues`;
+  },
+  workingAgainTitle: (name, days) => `${name ? `${name} n'est` : "Vous n'êtes"} plus en congé ${days}`,
+  openPlannerBody: "Ouvrez le planificateur pour voir la semaine",
+  daysThrough: (first, last) => `${first} au ${last}`,
   overdueWithheldTitle: "Une tâche est en retard",
 };
 

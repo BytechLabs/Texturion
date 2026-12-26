@@ -135,6 +135,8 @@ struct SelectField<Value: Hashable>: View {
 struct SelectTrigger: View {
     let text: String
     var fillsWidth = false
+    /// Pressing it goes to where this is changed, and opens no list.
+    var goesElsewhere = false
 
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -146,7 +148,7 @@ struct SelectTrigger: View {
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
                 .multilineTextAlignment(.leading)
             if fillsWidth { Spacer(minLength: 0) }
-            Image(systemName: "chevron.down")
+            Image(systemName: goesElsewhere ? "chevron.right" : "chevron.down")
                 .font(.scaled(IconSize.small, weight: .medium))
                 .accessibilityHidden(true)
         }

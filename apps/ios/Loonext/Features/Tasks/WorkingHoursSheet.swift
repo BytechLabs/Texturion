@@ -24,7 +24,7 @@ struct WorkingHoursSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach($days, id: \.weekday) { $day in
-                        WeekdayRow(day: $day, enabled: !saving)
+                        WeekdayRow(day: $day, enabled: !saving, closedKey: "contactsTasks.planNeverWorks")
                     }
                     InlineError(failure)
                     if person.own_hours {

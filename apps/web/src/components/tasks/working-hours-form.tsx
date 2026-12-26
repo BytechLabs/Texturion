@@ -25,7 +25,7 @@ export function WorkingHoursForm({ person, saving, onSave }: {
         <DialogTitle>{t("tasks.planHoursTitle", { name: person.name ?? t("tasks.teammate") })}</DialogTitle>
         <DialogDescription className="sr-only">{t("tasks.planHoursAria")}</DialogDescription>
       </DialogHeader>
-      <WeeklyHoursGrid days={days} disabled={saving} idPrefix={`person-hours-${person.id}`}
+      <WeeklyHoursGrid days={days} disabled={saving} idPrefix={`person-hours-${person.id}`} closedLabel={t("tasks.planNeverWorks")}
         onChange={(weekday, patch) => setDays((current) =>
           current.map((day) => (day.weekday === weekday ? { ...day, ...patch } : day)))} />
       <DialogFooter className="gap-2 sm:justify-between">

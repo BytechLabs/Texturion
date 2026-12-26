@@ -106,6 +106,15 @@ export function allowedUnits(kind: RepeatKind): readonly RepeatUnit[] {
     : ["day", "week", "month", "year"];
 }
 
+/** The ones most tasks need, offered before the full form. */
+export const USUAL_REPEATS = [
+  { unit: "day", every: 1, label: "tasks.everyDay" },
+  { unit: "week", every: 1, label: "tasks.everyWeek" },
+  { unit: "week", every: 2, label: "tasks.everyTwoWeeks" },
+  { unit: "month", every: 1, label: "tasks.everyMonth" },
+  { unit: "year", every: 1, label: "tasks.everyYear" },
+] as const;
+
 /** The repeat dialog's working copy. */
 export interface RepeatDraft {
   kind: RepeatKind;
