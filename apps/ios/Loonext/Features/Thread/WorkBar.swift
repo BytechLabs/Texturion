@@ -25,11 +25,15 @@ struct WorkBar: View {
         // With large text the button goes under the words rather than squeezing them.
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
+                calendar
                 words(minWidth: 150)
                 step
             }
             VStack(alignment: .leading, spacing: 6) {
-                words(minWidth: nil)
+                HStack(spacing: 8) {
+                    calendar
+                    words(minWidth: nil)
+                }
                 step
             }
         }
@@ -44,6 +48,17 @@ struct WorkBar: View {
         .background(BrandColor.talk)
         .id(lead.id)
         .transition(.move(edge: .top).combined(with: .opacity))
+    }
+
+    /// Somebody is going there: "Today 9 AM" and "Due today 9 AM" are told apart before they are read.
+    @ViewBuilder
+    private var calendar: some View {
+        if lead.isVisit {
+            Image(systemName: "calendar")
+                .font(.scaled(IconSize.large, weight: .medium))
+                .foregroundStyle(lead.tone.ink)
+                .accessibilityHidden(true)
+        }
     }
 
     private func words(minWidth: CGFloat?) -> some View {
@@ -61,7 +76,7 @@ struct WorkBar: View {
                 }
                 .foregroundStyle(lead.tone.ink)
                 if !lead.detail.isEmpty {
-                    LineUnder(text: lead.detail, isVisit: lead.isVisit, color: lead.tone.ink.opacity(underOpacity))
+                    LineUnder(text: lead.detail, isVisit: false, color: lead.tone.ink.opacity(underOpacity))
                 }
             }
             .multilineTextAlignment(.leading)

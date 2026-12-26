@@ -77,6 +77,10 @@ internal fun WorkBar(lead: LeadLine?, onOpen: () -> Unit, modifier: Modifier = M
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Somebody is going there: "Today 9 AM" and "Due today 9 AM" are told apart before they are read.
+            if (line.visit) {
+                Icon(Icons.Outlined.Event, contentDescription = null, tint = colors.ink, modifier = Modifier.size(IconSize.Default))
+            }
             // With large text the button goes under the words rather than squeezing them.
             FlowRow(
                 Modifier.weight(1f),
@@ -103,7 +107,7 @@ internal fun WorkBar(lead: LeadLine?, onOpen: () -> Unit, modifier: Modifier = M
                             modifier = Modifier.size(IconSize.Default),
                         )
                     }
-                    if (line.detail.isNotEmpty()) LineUnder(line.detail, line.visit, colors.ink.copy(alpha = UNDER_ALPHA))
+                    if (line.detail.isNotEmpty()) LineUnder(line.detail, visit = false, colors.ink.copy(alpha = UNDER_ALPHA))
                 }
                 line.step?.let { NextStepButton(it, line.tone) }
             }
