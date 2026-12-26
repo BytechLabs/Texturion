@@ -861,7 +861,12 @@ final class ThreadController {
             }
 
         case "task.changed":
-            guard payloadString(event, "conversation_id") == conversationId else { return }
+            let changed = payloadString(event, "conversation_id")
+            guard changed == conversationId else {
+                // The customer's tasks from outside this conversation are in its list too.
+                if changed == nil { Task { await self.refreshTasks() } }
+                return
+            }
             taskChangedTick += 1
             Task { await self.refreshTasks() }
             Task {

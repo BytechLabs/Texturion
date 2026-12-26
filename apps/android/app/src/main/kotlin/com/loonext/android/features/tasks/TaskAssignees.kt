@@ -46,6 +46,21 @@ val Task.assigneeIdList: List<String>
 val TaskDetail.assigneeIdList: List<String>
     get() = taskAssigneeIds(assignee_ids, assigned_user_id)
 
+internal enum class AlertSign { FOLLOWING, MUTED }
+
+/**
+ * Whoever made a task or is on it hears about its changes, and nobody else does. A sign is
+ * only for somebody who chose otherwise.
+ */
+internal fun alertSign(task: TaskDetail, meUserId: String): AlertSign? {
+    val isTheirs = task.created_by_user_id == meUserId || meUserId in task.assigneeIdList
+    return when {
+        task.subscribed == isTheirs -> null
+        task.subscribed -> AlertSign.FOLLOWING
+        else -> AlertSign.MUTED
+    }
+}
+
 /** "Is it mine" is membership in the crew, never equality with the first assignee. */
 fun taskAssignedTo(assigneeIds: List<String>, assignedUserId: String?, userId: String?): Boolean =
     userId != null && taskAssigneeIds(assigneeIds, assignedUserId).contains(userId)

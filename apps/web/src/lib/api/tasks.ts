@@ -458,16 +458,9 @@ export function useChangeChecklist(taskId: string) {
 // derived state without waiting for the broadcast.
 // ---------------------------------------------------------------------------
 
-/** Invalidate every task read touched by a metadata change on one thread. */
-function invalidateTasks(
-  queryClient: QueryClient,
-  companyId: string,
-  conversationId: string,
-) {
-  for (const queryKey of taskMetadataInvalidationKeys(
-    companyId,
-    conversationId,
-  )) {
+/** Invalidate every task read touched by a metadata change. */
+function invalidateTasks(queryClient: QueryClient, companyId: string) {
+  for (const queryKey of taskMetadataInvalidationKeys(companyId)) {
     void queryClient.invalidateQueries({ queryKey });
   }
 }
@@ -544,7 +537,7 @@ export function useCreateTask(conversationId: string) {
         },
       }),
     onSuccess: (task) => {
-      invalidateTasks(queryClient, companyId, task.conversation_id ?? conversationId);
+      invalidateTasks(queryClient, companyId);
       void queryClient.invalidateQueries({ queryKey: ["source-tasks", companyId, task.conversation_id ?? conversationId] });
       // The `task_created` line lands in the open timeline (§4.3).
       void queryClient.invalidateQueries({
@@ -609,7 +602,7 @@ export interface UpdateTaskInput {
  * invalidated on settle so the `activity` timeline picks up the new
  * `task_assigned` / `task_due_set` line.
  */
-export function useUpdateTask(conversationId: string) {
+export function useUpdateTask() {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
@@ -655,7 +648,7 @@ export function useUpdateTask(conversationId: string) {
         keys.tasks.detail(companyId, task.id),
         (detail) => (detail ? { ...detail, ...task } : detail),
       );
-      invalidateTasks(queryClient, companyId, conversationId);
+      invalidateTasks(queryClient, companyId);
     },
     onSettled: (_data, _error, input) => {
       // Pull the fresh task_assigned / task_due_set line into the drawer's
@@ -667,7 +660,7 @@ export function useUpdateTask(conversationId: string) {
   });
 }
 
-export function useTaskConfirmation(conversationId: string) {
+export function useTaskConfirmation() {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
@@ -679,7 +672,7 @@ export function useTaskConfirmation(conversationId: string) {
       const key = keys.tasks.detail(companyId, taskId);
       queryClient.setQueryData<TaskDetail>(key, (detail) => detail ? { ...detail, ...result } : detail);
       void queryClient.invalidateQueries({ queryKey: key });
-      invalidateTasks(queryClient, companyId, conversationId);
+      invalidateTasks(queryClient, companyId);
     },
   });
 }
@@ -688,7 +681,7 @@ export function useTaskConfirmation(conversationId: string) {
  * #693: add a workspace tag to a task, by id or by name (a new name creates
  * the tag). Returns the task's labels after the change.
  */
-export function useAddTaskLabel(conversationId: string) {
+export function useAddTaskLabel() {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
@@ -711,7 +704,7 @@ export function useAddTaskLabel(conversationId: string) {
       );
       // A name that did not exist yet made a new tag.
       void queryClient.invalidateQueries({ queryKey: keys.tags(companyId) });
-      invalidateTasks(queryClient, companyId, conversationId);
+      invalidateTasks(queryClient, companyId);
     },
     onSettled: (_data, _error, input) => {
       void queryClient.invalidateQueries({
@@ -722,7 +715,7 @@ export function useAddTaskLabel(conversationId: string) {
 }
 
 /** #693: take a tag off a task. */
-export function useRemoveTaskLabel(conversationId: string) {
+export function useRemoveTaskLabel() {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
@@ -743,7 +736,7 @@ export function useRemoveTaskLabel(conversationId: string) {
               }
             : detail,
       );
-      invalidateTasks(queryClient, companyId, conversationId);
+      invalidateTasks(queryClient, companyId);
     },
     onSettled: (_data, _error, input) => {
       void queryClient.invalidateQueries({
@@ -751,30 +744,6 @@ export function useRemoveTaskLabel(conversationId: string) {
       });
     },
   });
-}
-
-/** Convenience over `useUpdateTask` — assign one person exactly (or unassign with null). */
-export function useAssignTask(conversationId: string) {
-  const update = useUpdateTask(conversationId);
-  return {
-    ...update,
-    assign: (taskId: string, assigned_user_id: string | null) =>
-      update.mutate({ taskId, assigned_user_id }),
-    assignAsync: (taskId: string, assigned_user_id: string | null) =>
-      update.mutateAsync({ taskId, assigned_user_id }),
-  };
-}
-
-/** Convenience over `useUpdateTask` — set (or clear with null) the due date. */
-export function useSetTaskDue(conversationId: string) {
-  const update = useUpdateTask(conversationId);
-  return {
-    ...update,
-    setDue: (taskId: string, due_at: string | null) =>
-      update.mutate({ taskId, due_at }),
-    setDueAsync: (taskId: string, due_at: string | null) =>
-      update.mutateAsync({ taskId, due_at }),
-  };
 }
 
 /**
@@ -852,7 +821,7 @@ export function useDeleteTask(conversationId: string) {
       }
     },
     onSettled: () => {
-      invalidateTasks(queryClient, companyId, conversationId);
+      invalidateTasks(queryClient, companyId);
       // #81: clear the source message's Task chip (has_task / promoted_task) in
       // the actor's own thread immediately — otherwise an archived task's chip
       // lingers and re-opens a now-removed task. Mirrors the create path.

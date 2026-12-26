@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { roleHasCapability } from "@loonext/shared";
-import { Bell, CalendarClock, Loader2, MoreHorizontal } from "lucide-react";
+import { Bell, BellOff, BellPlus, CalendarClock, Loader2, MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -49,8 +49,8 @@ import { ReferenceChips } from "./reference-text";
 import { ShareJobPhotos } from "./share-job-photos";
 import { buildTaskActions } from "./task-actions";
 import { ADDRESS_SOURCES, readAddress, taskAddressLine } from "./task-address";
-import { taskAssigneeIds } from "./task-assignees";
-import { TaskCalendarHold, TaskConfirmation, TaskDoneCheckbox, TaskNumber } from "./task-atoms";
+import { alertSign, taskAssigneeIds } from "./task-assignees";
+import { TaskCalendarHold, TaskConfirmation, TaskDoneCheckbox, TaskNumber, TaskSign } from "./task-atoms";
 import { TaskChecklist } from "./task-checklist";
 import { TaskCommentComposer, TaskNoteComposer } from "./task-composer";
 import { showBookingCorrection } from "./task-correction-toast";
@@ -179,14 +179,14 @@ function TaskDetailLoaded({
   const noAccess = task.viewer_level === "none";
   const fromSource = task.message_id !== null || Boolean(task.source_call_id) || Boolean(task.source);
 
-  const update = useUpdateTask(conversationId);
-  const confirmation = useTaskConfirmation(conversationId);
+  const update = useUpdateTask();
+  const confirmation = useTaskConfirmation();
   const del = useDeleteTask(conversationId);
   const done = useTaskDone();
   const follow = useTaskFollow(task.id);
-  const addLabel = useAddTaskLabel(conversationId);
+  const addLabel = useAddTaskLabel();
   const labelPhotos = useLabelJobPhotos(task.id);
-  const removeLabel = useRemoveTaskLabel(conversationId);
+  const removeLabel = useRemoveTaskLabel();
 
   // #693: an edit to a repeating task asks which ones it reaches before anything is sent.
   const [scopeAsk, setScopeAsk] = useState<((scope: TaskScope) => void) | null>(null);
@@ -274,6 +274,8 @@ function TaskDetailLoaded({
   /** Chosen in the ⋯ menu, which has to close before the picker can have the focus. */
   const nextLink = useRef<TaskRelation | null>(null);
 
+  const alerts = noAccess ? null : alertSign(task, me.data?.user_id);
+
   const taskFileIds = useMemo(() => task.attachments.map((file) => file.id), [task.attachments]);
   const due = taskDue(task);
   const booked = task.scheduled_at ? taskWhen({ ...task, due_at: null, due_on: null }, new Date()) : null;
@@ -282,7 +284,7 @@ function TaskDetailLoaded({
   const marks = (
     <span className="flex items-center gap-1.5">
       <TaskCalendarHold task={task} />
-      <TaskConfirmation task={task} />
+      <TaskConfirmation task={task} inWords />
     </span>
   );
   const canConfirm = !noAccess && (task.confirmed_at !== null || (!task.done && (due !== null || booked !== null)));
@@ -361,7 +363,14 @@ function TaskDetailLoaded({
                 task.done && "text-app-muted line-through",
               )}
             />
-            <TaskNumber task={task} className="ml-2 block" />
+            <p className="ml-2 space-x-2">
+              <TaskNumber task={task} />
+              {alerts !== null && (
+                <TaskSign icon={alerts === "following" ? BellPlus : BellOff}>
+                  {t(alerts === "following" ? "tasks.following" : "thread.mutedBadge")}
+                </TaskSign>
+              )}
+            </p>
           </>
         }
         trailing={

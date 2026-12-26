@@ -376,13 +376,16 @@ class TaskDetailTest {
     }
 
     @Test
-    fun `following and confirming are in the menu`() {
+    fun `following and confirming are in the menu, and the page says so`() {
         show(""""due_on":"${LocalDate.now().plusDays(2)}"""")
+        assertTrue(!shows("Muted") && !shows("Confirmed"))
         menu("Notify me of changes")
         waitForSent()
+        waitForText("Muted")
         menu("Customer confirmed")
         waitForSent(2)
-        assertEquals(listOf("POST /v1/tasks/t1/subscription", "PUT /v1/tasks/t1/confirmation"), server.sent.map { it.substringBefore(" {") })
+        waitForText("Confirmed")
+        assertEquals(listOf("DELETE /v1/tasks/t1/subscription", "PUT /v1/tasks/t1/confirmation"), server.sent.map { it.substringBefore(" {") })
     }
 
     @Test

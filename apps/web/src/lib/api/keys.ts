@@ -318,10 +318,9 @@ export const keys = {
  */
 export function taskMetadataInvalidationKeys(
   companyId: string,
-  conversationId: string,
 ): readonly (readonly unknown[])[] {
   return [
-    keys.tasks.checklist(companyId, conversationId),
+    keys.tasks.checklists(companyId),
     keys.tasks.lists(companyId),
     keys.tasks.plannerWeeks(companyId),
     keys.forYou(companyId),

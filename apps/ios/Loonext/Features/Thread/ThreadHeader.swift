@@ -160,14 +160,7 @@ struct ThreadHeader: View {
                         .controlSize(.small)
                 }
                 ForEach(signs) { sign in
-                    HStack(spacing: 4) {
-                        Image(systemName: sign.symbol)
-                            .font(.scaled(IconSize.small, weight: .medium))
-                            .accessibilityHidden(true)
-                        Text(sign.label).font(.golos(13, weight: .semibold))
-                    }
-                    .foregroundStyle(sign.isAlert ? BrandColor.destructive : BrandColor.ink)
-                    .accessibilityElement(children: .combine)
+                    RecordSign(symbol: sign.symbol, label: sign.label, isAlert: sign.isAlert)
                 }
                 if let whose {
                     Text(whose)

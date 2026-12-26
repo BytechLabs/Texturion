@@ -70,6 +70,7 @@ import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
+import com.loonext.android.ui.common.RecordSign
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.rememberHaptics
 import java.time.DayOfWeek
@@ -193,11 +194,13 @@ internal fun TaskMarks(task: Task) {
 
 /** What is known about the visit: held in a calendar until booked, or confirmed by the customer. */
 @Composable
-internal fun VisitMarks(calendarHold: Boolean, confirmed: Boolean) {
+internal fun VisitMarks(calendarHold: Boolean, confirmed: Boolean, inWords: Boolean = false) {
     if (calendarHold) {
         Text(t("contactsTasks.calendarHold"), style = MaterialTheme.typography.labelSmall)
     }
-    if (confirmed) {
+    if (confirmed && inWords) {
+        RecordSign(Icons.Outlined.EventAvailable, t("contactsTasks.confirmed"))
+    } else if (confirmed) {
         Icon(
             Icons.Outlined.EventAvailable,
             contentDescription = t("contactsTasks.confirmed"),

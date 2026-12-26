@@ -67,6 +67,7 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.RecordSign
 import com.loonext.android.ui.common.relativeTime
 import com.loonext.android.ui.common.rememberHaptics
 import kotlinx.serialization.json.put
@@ -348,13 +349,7 @@ private fun UnderTheName(
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         onAddName?.let { SecondaryButton(onClick = it, compact = true) { Text(t("thread.addName")) } }
-        signs.forEach { sign ->
-            val ink = if (sign.alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(sign.icon, contentDescription = null, tint = ink, modifier = Modifier.size(IconSize.Small))
-                Text(sign.label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = ink)
-            }
-        }
+        signs.forEach { RecordSign(it.icon, it.label, it.alert) }
         whose?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

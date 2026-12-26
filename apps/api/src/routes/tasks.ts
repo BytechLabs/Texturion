@@ -1831,7 +1831,8 @@ tasksRoutes.get("/tasks/export.csv", requireCapability("contacts.bulk"), async (
 
 /**
  * GET /v1/conversations/:id/tasks — the conversation checklist (T5.2). All
- * live tasks for the thread, (created_at) order, no cursor (a thread's task
+ * live tasks of its customer that the caller may see (D245), whichever thread
+ * they belong to, or none, (created_at) order, no cursor (a thread's task
  * count is small). Each row carries the derived `done` + attachment_count.
  */
 /**
@@ -2105,10 +2106,10 @@ tasksRoutes.get(
     const db = getDb(getEnv(c.env));
 
     // Company-scoped existence check (§10) — 404 before listing.
-    const conversations = unwrap<{ id: string }[]>(
+    const conversations = unwrap<{ id: string; contact_id: string | null }[]>(
       await db
         .from("conversations")
-        .select("id")
+        .select("id,contact_id")
         .eq("company_id", companyId)
         .eq("id", conversationId)
         .limit(1),
@@ -2117,6 +2118,7 @@ tasksRoutes.get(
     if (conversations.length === 0) {
       return errorResponse(c, "not_found", "No such conversation.");
     }
+    const contactId = conversations[0]?.contact_id ?? null;
     // #106: the checklist is a per-conversation view — a member with no access
     // to this number gets the same 404 as a missing thread (its tasks would
     // expose the hidden conversation's work).
@@ -2135,13 +2137,35 @@ tasksRoutes.get(
       source_call: SourceCallRow | null;
       [key: string]: unknown;
     }
+    const threads = contactId === null
+      ? [{ id: conversationId, phone_number_id: null }]
+      : unwrap<{ id: string; phone_number_id: string | null }[]>(
+          await db
+            .from("conversations")
+            .select("id,phone_number_id")
+            .eq("company_id", companyId)
+            .eq("contact_id", contactId)
+            .is("deleted_at", null)
+            .limit(CONTACT_CONVERSATION_CEILING),
+          "customer conversations",
+        );
+    const { hiddenNumberIds } = await resolveNumberAccess(db, {
+      companyId, userId: c.get("userId"), role: c.get("role"),
+    });
+    const visible = threads
+      .filter((thread) => !hiddenNumberIds?.includes(thread.phone_number_id ?? ""))
+      .map((thread) => thread.id);
+    const inThreads = `conversation_id.in.(${[...new Set([conversationId, ...visible])].join(",")})`;
     const rows = unwrap<unknown>(
       await db
         .from("tasks")
         // A visit today leads the conversation (D245), so the list says when each one is.
         .select(`${TASK_COLUMNS},scheduled_at:task_scheduled_start,${TASK_DONE_SELECT},${SOURCE_CALL_EMBED}`)
         .eq("company_id", companyId)
-        .eq("conversation_id", conversationId)
+        // One somebody typed for this customer in the task list belongs to no conversation.
+        .or(contactId === null
+          ? inThreads
+          : `${inThreads},and(contact_id.eq.${contactId},conversation_id.is.null)`)
         .is("deleted_at", null)
         .order("created_at", { ascending: true })
         .order("id", { ascending: true }),

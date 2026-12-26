@@ -528,6 +528,12 @@ class IssueEvidenceScreenshotTest {
     @Test fun `task-plain dark`() = task("task-plain", dark = true)
 
     @Test fun `task-booked light`() = task("task-booked", dark = false, fields = bookedTask())
+    /** Made by somebody else, for somebody else, and still followed. */
+    @Test fun `task-followed light`() = task(
+        "task-followed", dark = false,
+        fields = bookedTask() + """"created_by_user_id":"usr_3","assignee_ids":["usr_3"]""",
+    )
+
     @Test fun `task-booked dark`() = task("task-booked", dark = true, fields = bookedTask())
 
     @Test @Config(qualifiers = "w390dp-h1700dp-xhdpi")
@@ -1380,7 +1386,7 @@ class IssueEvidenceScreenshotTest {
 
     private fun taskJson(id: String, title: String, vararg fields: String) =
         """{"id":"$id","company_id":"co_1","title":"$title","created_by_user_id":"usr_1",""" +
-            """"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z",${fields.joinToString(",")}}"""
+            """"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","subscribed":true,${fields.joinToString(",")}}"""
 
     // --- 13. contacts -------------------------------------------------------------------
 

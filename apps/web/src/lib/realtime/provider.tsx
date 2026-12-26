@@ -785,14 +785,15 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       // TASKS.md T1.3: a task metadata change (create / assign / due / delete)
       // by ANY crew member — the ID-only payload carries just the source
       // conversation_id (D9). Refetch the two derived task reads through the
-      // API so authorization stays server-side: the affected conversation's
-      // checklist (the context-panel Tasks list) and the /tasks page lists root
+      // API so authorization stays server-side: the checklists (the
+      // context-panel Tasks list, which also has the customer's tasks from outside
+      // the conversation) and the /tasks page lists root
       // (every filter combination — List/Board/Calendar/Map). This is the exact
       // invalidation the acting client's own mutation hooks run (lib/api/tasks.ts
       // invalidateTasks), now driven cross-client off the broadcast. Done toggles
       // are NOT this event (they ride message.status), so the derived done-state
       // on the checklist already updates via that path.
-      refreshSoon(keys.tasks.checklist(companyId, event.conversation_id));
+      refreshSoon(keys.tasks.checklists(companyId));
       refreshSoon(keys.tasks.lists(companyId));
       refreshSoon(keys.tasks.plannerWeeks(companyId));
       // D223: an accepted quote offers to book its task until the task has a day.

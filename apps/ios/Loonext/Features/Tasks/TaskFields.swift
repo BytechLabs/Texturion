@@ -182,8 +182,7 @@ struct TaskFields: View {
             Text(text("contactsTasks.calendarHold"))
         }
         if values.isConfirmed {
-            Text(text("contactsTasks.confirmed"))
-                .foregroundStyle(BrandColor.olive)
+            RecordSign(symbol: "calendar.badge.checkmark", label: text("contactsTasks.confirmed"))
         }
     }
 

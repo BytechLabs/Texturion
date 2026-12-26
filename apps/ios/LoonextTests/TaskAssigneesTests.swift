@@ -34,6 +34,18 @@ final class TaskAssigneesTests: XCTestCase {
         XCTAssertTrue(task.assigneeFaces(roster: { _ in nil }).isEmpty)
     }
 
+    func testOnlySomebodyWhoChoseOtherwiseIsToldWhetherTheyHearAboutATask() throws {
+        func task(_ subscribed: Bool) throws -> TaskDetail {
+            try decode(#"{\#(baseTask),"assignee_ids":["u2"],"subscribed":\#(subscribed)}"#)
+        }
+        for theirs in ["u1", "u2"] {
+            XCTAssertNil(alertSign(try task(true), meUserId: theirs))
+            XCTAssertEqual(alertSign(try task(false), meUserId: theirs), .muted)
+        }
+        XCTAssertNil(alertSign(try task(false), meUserId: "u9"))
+        XCTAssertEqual(alertSign(try task(true), meUserId: "u9"), .following)
+    }
+
     func testACrewDecodesAndMembershipIsNotJustTheFirstAssignee() throws {
         let task: TaskItem = try decode(#"""
         {\#(baseTask),"assigned_user_id":"u2","assignee_ids":["u2","u1"],

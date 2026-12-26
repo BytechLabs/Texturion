@@ -159,7 +159,7 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
         /** [fields] is JSON, such as `"done":true`. */
         fun task(title: String, vararg fields: String): JsonObject {
             val all = listOf(
-                """"id":"t1","company_id":"co_1","number":142,"viewer_level":"text","created_by_user_id":"usr_1"""",
+                """"id":"t1","company_id":"co_1","number":142,"viewer_level":"text","created_by_user_id":"usr_1","subscribed":true""",
                 """"created_at":"2026-12-20T15:00:00Z","updated_at":"2026-12-20T15:00:00Z"""",
                 """"title":${JsonPrimitive(title)}""",
             ) + fields

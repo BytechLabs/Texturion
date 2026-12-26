@@ -195,12 +195,24 @@ struct TaskDetailView: View {
             .id(model.resets)
             .font(.golos(20, weight: .semibold))
             .foregroundStyle(task.done ? BrandColor.muted600 : BrandColor.ink)
-            TaskNumberTag(number: task.number)
-                .padding(.top, -8)
+            HStack(spacing: 8) {
+                TaskNumberTag(number: task.number)
+                if !task.isHidden { alerts(task) }
+            }
+            .padding(.top, -8)
         } trailing: {
             EmptyView()
         } actions: {
             EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private func alerts(_ task: TaskDetail) -> some View {
+        switch alertSign(task, meUserId: me.user_id) {
+        case .following: RecordSign(symbol: "bell.badge", label: text("contactsTasks.following"))
+        case .muted: RecordSign(symbol: "bell.slash", label: text("thread.mutedBadge"))
+        case nil: EmptyView()
         }
     }
 

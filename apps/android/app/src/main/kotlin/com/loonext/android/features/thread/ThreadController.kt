@@ -55,6 +55,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /** One-shot snackbar payload (id makes repeats re-fire the effect). */
 data class ThreadNotice(
@@ -879,7 +880,7 @@ class ThreadController(
     // --- Realtime ----------------------------------------------------------------
 
     private fun payloadString(event: RealtimeEvent, key: String): String? =
-        (event.payload[key] as? JsonPrimitive)?.content
+        (event.payload[key] as? JsonPrimitive)?.contentOrNull
 
     fun onRealtime(event: RealtimeEvent) {
         when (event.event) {
@@ -933,7 +934,12 @@ class ThreadController(
             }
 
             "task.changed" -> {
-                if (payloadString(event, "conversation_id") != conversationId) return
+                val changed = payloadString(event, "conversation_id")
+                // The customer's tasks from outside this conversation are in its list too.
+                if (changed != conversationId) {
+                    if (changed == null) scope.launch { refreshTasks() }
+                    return
+                }
                 taskChangedTick++
                 scope.launch { refreshTasks() }
                 scope.launch {

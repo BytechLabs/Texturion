@@ -22,7 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.NotificationAdd
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -67,9 +69,9 @@ import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.TaskDetail
+import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.model.addressProvenanceLabel
 import com.loonext.android.core.model.canDeleteFile
-import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.core.net.ApiErrorCode
@@ -91,6 +93,7 @@ import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SkeletonBlock
+import com.loonext.android.ui.common.RecordSign
 import com.loonext.android.ui.common.TaskActionId
 import com.loonext.android.ui.common.TaskActionsInput
 import com.loonext.android.ui.common.announcesChanges
@@ -448,7 +451,7 @@ private fun TaskDetailContent(
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 12.dp)) {
             // Giving up on a change puts back what is saved.
             key(editor.undone) {
-                TaskTitle(task, noAccess, editor, onToggleDone = ::toggleDone)
+                TaskTitle(task, noAccess, me.user_id, editor, onToggleDone = ::toggleDone)
                 if (noAccess) {
                     Text(
                         t("contactsTasks.taskNoAccess"),
@@ -685,7 +688,14 @@ private fun TaskDetailMenu(
 }
 
 @Composable
-private fun TaskTitle(task: TaskDetail, noAccess: Boolean, editor: TaskEditor, onToggleDone: () -> Unit) {
+private fun TaskTitle(
+    task: TaskDetail,
+    noAccess: Boolean,
+    meUserId: String,
+    editor: TaskEditor,
+    onToggleDone: () -> Unit,
+) {
+    val alerts = if (noAccess) null else alertSign(task, meUserId)
     val style = MaterialTheme.typography.titleLarge.copy(
         fontWeight = FontWeight.SemiBold,
         color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
@@ -719,6 +729,13 @@ private fun TaskTitle(task: TaskDetail, noAccess: Boolean, editor: TaskEditor, o
                 required = true,
                 saveFailures = editor.saveFailures,
             )
+        },
+        meta = {
+            when (alerts) {
+                AlertSign.FOLLOWING -> RecordSign(Icons.Outlined.NotificationAdd, t("contactsTasks.following"))
+                AlertSign.MUTED -> RecordSign(Icons.Outlined.NotificationsOff, t("thread.mutedBadge"))
+                null -> Unit
+            }
         },
     )
 }
@@ -756,7 +773,7 @@ private fun TaskDetailFields(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                VisitMarks(task.calendar_hold, confirmed = task.confirmed_at != null)
+                VisitMarks(task.calendar_hold, confirmed = task.confirmed_at != null, inWords = true)
             }
         }
     } else {

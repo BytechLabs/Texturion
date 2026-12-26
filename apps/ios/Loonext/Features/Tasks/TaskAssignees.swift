@@ -188,3 +188,15 @@ struct AssigneeStack: View {
             .overlay(Circle().strokeBorder(ground, lineWidth: 1.5))
     }
 }
+
+enum AlertSign { case following, muted }
+
+/// Whoever made a task or is on it hears about its changes, and nobody else does. A sign is
+/// only for somebody who chose otherwise.
+func alertSign(_ task: TaskDetail, meUserId: String) -> AlertSign? {
+    guard let hears = task.subscribed else { return nil }
+    let people = taskAssigneeIds(task.assignee_ids, assignedUserId: task.assigned_user_id)
+    let isTheirs = task.created_by_user_id == meUserId || people.contains(meUserId)
+    if hears == isTheirs { return nil }
+    return hears ? .following : .muted
+}
