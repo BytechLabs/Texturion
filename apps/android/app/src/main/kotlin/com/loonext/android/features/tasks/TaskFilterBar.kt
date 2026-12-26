@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -83,8 +82,7 @@ internal fun TaskFilterBar(
 @Composable
 private fun TaskFilterMenu(filters: TaskListFilters, onChange: (TaskListFilters) -> Unit, tags: List<Tag>) {
     var open by remember { mutableStateOf(false) }
-    // The button is drawn 3dp inside its touch target, so this puts its edge under the header's.
-    Box(Modifier.offset(x = 3.dp)) {
+    Box {
         ListFilterButton(count = filters.menuCount, onClick = { open = true })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             TaskFilterItems(filters, onChange, tags, onClear = {

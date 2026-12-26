@@ -60,11 +60,12 @@ describe(HelpPage, () => {
     expect(field().value).toBe("Texts stopped arriving.");
   });
 
-  it("says we reply by email and write again when it is fixed, never how soon", () => {
+  it("says we reply by email, never how soon, and what is sent along", () => {
     show(<HelpPage />);
     expect(screen.queryByText(/We reply by email\./)).not.toBeNull();
     expect(screen.queryByText(/We reply by email within/)).toBeNull();
-    expect(screen.queryByText(/write again when it's fixed/)).not.toBeNull();
+    expect(screen.queryByText(/To send a photo, reply to that email\./)).not.toBeNull();
+    expect(screen.queryByText(/Your app version and any recent errors/)).not.toBeNull();
   });
 });
 

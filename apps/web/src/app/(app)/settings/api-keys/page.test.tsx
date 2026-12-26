@@ -40,7 +40,10 @@ const OLD_WEBSITE: ApiKey = {
 };
 
 beforeEach(() => vi.clearAllMocks());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 function show(keys: ApiKey[], answerWrite: () => unknown) {
   apiFetch.mockImplementation(async (_path: string, options: RequestOptions = {}) =>
@@ -54,7 +57,7 @@ function show(keys: ApiKey[], answerWrite: () => unknown) {
   );
 }
 
-const press = async (name: string) => {
+const press = async (name: string | RegExp) => {
   fireEvent.click(await screen.findByRole("button", { name }));
 };
 
@@ -85,17 +88,51 @@ describe("the API keys page", () => {
     );
   });
 
-  it("lists switched-off keys apart, with nothing to press", async () => {
+  it("says in words how long ago a key was used, so 6 minutes never reads as 6 months", async () => {
+    const at = new Date(Date.now() - 6.5 * 60_000).toISOString();
+    show([{ ...ZAPIER, last_used_at: at }], () => null);
+    await expect(screen.findByText("Last used 6 minutes ago")).resolves.toBeDefined();
+  });
+
+  it("says yesterday with a small letter, because it is in a sentence", async () => {
+    vi.useFakeTimers({ now: new Date(2026, 10, 25, 12), toFake: ["Date"] });
+    show([{ ...ZAPIER, last_used_at: new Date(2026, 10, 24, 9).toISOString() }], () => null);
+    await expect(screen.findByText("Last used yesterday")).resolves.toBeDefined();
+  });
+
+  it("folds switched-off keys away, and opens one without a way to switch it off", async () => {
     show([ZAPIER, OLD_WEBSITE], () => null);
-    await expect(screen.findByText("Old website")).resolves.toBeDefined();
-    expect(screen.getByRole("heading", { name: "Switched off" })).toBeDefined();
-    expect(screen.getAllByRole("button", { name: "Switch off" })).toHaveLength(1);
+    await press("Switched off");
+    expect(screen.queryByText(/lnx_/)).toBeNull();
+    await press(/^Old website/);
+    expect(screen.getByRole("dialog", { name: "Old website" }).textContent).toContain("lnx_aaaaaaaa");
+    expect(screen.queryByRole("button", { name: "Switch off" })).toBeNull();
+  });
+
+  it("opens what a key can do, and asks before switching it off", async () => {
+    show([ZAPIER], () => null);
+    expect(screen.queryByText("See tasks")).toBeNull();
+    await press(/^Zapier/);
+    expect(screen.getByRole("dialog", { name: "Zapier" }).textContent).toContain("See tasks");
+
+    await press("Switch off");
+    expect(screen.getByRole("dialog", { name: "Switch off “Zapier”?" })).toBeDefined();
+    expect(apiFetch).toHaveBeenCalledOnce();
+
+    await press("Switch it off");
+    await waitFor(() =>
+      expect(apiFetch).toHaveBeenCalledWith(
+        "/v1/api-keys/k1",
+        expect.objectContaining({ method: "DELETE" }),
+      ),
+    );
   });
 
   it("says so when switching a key off fails", async () => {
     show([ZAPIER], () => {
       throw new Error("offline");
     });
+    await press(/^Zapier/);
     await press("Switch off");
     await press("Switch it off");
     await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());

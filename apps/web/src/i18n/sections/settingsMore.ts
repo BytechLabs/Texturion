@@ -47,9 +47,6 @@ export const settingsMoreEn = {
   /*
    * #321 — the changelog, in the words the phones already say. Both hold these under settingsMore.whatsNew*; the web rendered the shared module's English. The marketing copy of this list resolves against English on purpose: that site is its own deliverable.
    */
-  whatsNewBadge: "New",
-  whatsNewFooter: "Smaller repairs ship most days and are not listed. If you reported something and want to know where it got to, ask us on the Help page.",
-  whatsNewIntro: "Everything here has already shipped and is in the product now.",
 
 
   /* Words this half of Settings says in more than one card. */
@@ -1071,9 +1068,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
 
 
 
-  whatsNewBadge: "Nouveau",
-  whatsNewFooter: "De petites corrections sortent presque tous les jours et ne sont pas listées. Si vous avez signalé quelque chose et voulez savoir où ça en est, écrivez-nous depuis la page Aide.",
-  whatsNewIntro: "Tout ce qui est ici est déjà livré et se trouve dans le produit.",
 
 
   saveFailed: "Impossible d'enregistrer. Réessayez.",

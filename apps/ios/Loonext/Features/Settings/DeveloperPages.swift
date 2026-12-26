@@ -1,17 +1,19 @@
 import SwiftUI
 
-/// Opens the public page that tells a developer how connections and keys work.
-struct DeveloperGuideButton: View {
+/// What the page is for, and the public page that tells a developer how it works.
+struct DeveloperIntro: View {
+    let text: String
+
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        Button(AppStrings.translate(appLocale, "webhooks.developerGuide")) {
-            openExternal(AppStrings.translate(appLocale, "webhooks.developerGuidePage"))
+        VStack(alignment: .leading, spacing: 0) {
+            ReadOnlyLine(text)
+            LinkButton(AppStrings.translate(appLocale, "webhooks.developerGuide")) {
+                openExternal(AppStrings.translate(appLocale, "webhooks.developerGuidePage"))
+            }
         }
-        .buttonStyle(.secondary)
-        .controlSize(.small)
         .padding(.horizontal, 16)
-        .padding(.vertical, 6)
     }
 }
 

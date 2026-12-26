@@ -1289,7 +1289,7 @@ struct FoldedDevice: Identifiable, Equatable {
     var id: String { sessionIds[0] }
 }
 
-/// Somebody's own devices as they read them: this one first and alone, then the rest by
+/// Somebody's devices as they are read: this one first and alone, then the rest by
 /// latest activity, with sign-ins of the same name and place on one line.
 func foldDevices(_ sessions: [DeviceSession], locale: String? = nil) -> [FoldedDevice] {
     let latestFirst = sessions.sorted { left, right in
@@ -1331,12 +1331,12 @@ private func deviceName(_ session: DeviceSession, locale: String?) -> String {
     return deviceClientLabel(session.clientKind, locale: locale)
 }
 
-/// What one teammate is signed in on, in one line.
+/// What one teammate is signed in on.
 struct TeammateDevices: Identifiable, Equatable {
     let memberId: String
     let name: String
-    let count: Int
-    let lastActiveAt: String
+    /// Latest first.
+    let devices: [FoldedDevice]
 
     var id: String { memberId }
 }
@@ -1352,20 +1352,32 @@ func teammatesToSignOut(_ members: [Member], viewerId: String) -> [Member] {
 /// One row per teammate, latest first, because signing somebody out signs them out on
 /// every device they have. Somebody signed in nowhere has no row.
 func devicesByTeammate(
-    _ sessions: [WorkspaceSession], teammates: [Member], fallbackName: String
+    _ sessions: [WorkspaceSession], teammates: [Member], locale: String? = nil
 ) -> [TeammateDevices] {
     teammates
-        .compactMap { member -> TeammateDevices? in
-            let theirs = sessions.filter { $0.member_id == member.id }
-            guard let lastActiveAt = theirs.map(\.last_active_at).max() else { return nil }
+        .map { member in
+            let theirs = sessions.filter { $0.member_id == member.id }.map {
+                // The server leaves out a teammate's user agent.
+                DeviceSession(
+                    id: $0.id,
+                    client: $0.client,
+                    user_agent: nil,
+                    location: $0.location,
+                    signed_in_at: $0.signed_in_at,
+                    last_active_at: $0.last_active_at,
+                    current: nil
+                )
+            }
             return TeammateDevices(
                 memberId: member.id,
-                name: member.display_name.isBlank ? fallbackName : member.display_name,
-                count: theirs.count,
-                lastActiveAt: lastActiveAt
+                name: member.display_name.isBlank
+                    ? AppStrings.translate(locale, "settings.devicesCrewMemberFallback")
+                    : member.display_name,
+                devices: foldDevices(theirs, locale: locale)
             )
         }
-        .sorted { $0.lastActiveAt > $1.lastActiveAt }
+        .filter { !$0.devices.isEmpty }
+        .sorted { $0.devices[0].lastActiveAt > $1.devices[0].lastActiveAt }
 }
 
 // MARK: - Ownership (#332)

@@ -90,6 +90,15 @@ class HelpSectionTest {
     }
 
     @Test
+    fun `the small print says how we answer and what is sent along`() {
+        showHelp()
+        compose.onNodeWithText(
+            "We reply by email. To send a photo, reply to that email. " +
+                "Your app version and any recent errors are sent with your message.",
+        ).assertExists()
+    }
+
+    @Test
     fun `words that did not go out stay in the field`() {
         server.answers[ROUTE] = MockResponse(code = 500, body = """{"error":{"code":"internal","message":"Try again."}}""")
         showHelp()

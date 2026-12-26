@@ -2132,7 +2132,7 @@ data class FoldedDevice(
 )
 
 /**
- * Somebody's own devices as they read them: this one first and alone, then the rest by
+ * Somebody's devices as they are read: this one first and alone, then the rest by
  * latest activity, with sign-ins of the same name and place on one line.
  */
 fun foldDevices(sessions: List<DeviceSession>, locale: String? = null): List<FoldedDevice> =
@@ -2155,12 +2155,12 @@ private fun deviceName(session: DeviceSession, locale: String?): String =
     session.user_agent?.takeIf { session.client == SessionClient.WEB }?.let { browserOnSystem(it, locale) }
         ?: deviceClientLabel(session.client, locale)
 
-/** What one teammate is signed in on, in one line. */
+/** What one teammate is signed in on. */
 data class TeammateDevices(
     val memberId: String,
     val name: String,
-    val count: Int,
-    val lastActiveAt: String,
+    /** Latest first. */
+    val devices: List<FoldedDevice>,
 )
 
 /**
@@ -2178,17 +2178,20 @@ fun teammatesToSignOut(members: List<Member>, viewerId: String): List<Member> = 
 fun devicesByTeammate(
     sessions: List<WorkspaceSession>,
     teammates: List<Member>,
-    fallbackName: String,
-): List<TeammateDevices> = teammates.mapNotNull { member ->
-    val theirs = sessions.filter { it.member_id == member.id }
-    if (theirs.isEmpty()) return@mapNotNull null
+    locale: String? = null,
+): List<TeammateDevices> = teammates.map { member ->
+    val theirs = sessions.filter { it.member_id == member.id }.map {
+        // The server leaves out a teammate's user agent.
+        DeviceSession(it.id, it.client, null, it.location, it.signed_in_at, it.last_active_at)
+    }
     TeammateDevices(
         memberId = member.id,
-        name = member.display_name.ifBlank { fallbackName },
-        count = theirs.size,
-        lastActiveAt = theirs.maxOf { it.last_active_at },
+        name = member.display_name.ifBlank {
+            AppStrings.translate(locale, "settings.devicesCrewMemberFallback")
+        },
+        devices = foldDevices(theirs, locale),
     )
-}.sortedByDescending { it.lastActiveAt }
+}.filter { it.devices.isNotEmpty() }.sortedByDescending { it.devices.first().lastActiveAt }
 
 // ---------------------------------------------------------------------------
 // Ownership (#332)

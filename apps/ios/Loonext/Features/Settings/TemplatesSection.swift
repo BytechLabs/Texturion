@@ -14,35 +14,11 @@ private func appendToken(_ body: String, _ token: String) -> String {
 
 /// "Updated 8 minutes ago by Dana".
 private func updatedLine(_ iso: String, editor: String?, locale: String?) -> TimedText {
-    let stamp = timedText(locale: locale) { time in time(iso) }
-    let inWords = parseWireTimestamp(iso).flatMap { minutesAgoInWords(since: $0, locale: locale) }
-    func say(_ time: String) -> String {
-        let line = AppStrings.translate(locale, "settingsMore.updatedOn", ["when": time])
+    timeInWords(locale: locale) { time in
+        let line = AppStrings.translate(locale, "settingsMore.updatedOn", ["when": time(iso)])
         // Who changed it: one person's edit changes what everyone else says to customers.
         guard let editor, !editor.trimmingCharacters(in: .whitespaces).isEmpty else { return line }
-        return AppStrings.translate(
-            locale, "settingsMore.updatedBy", ["line": line, "editor": editor]
-        )
-    }
-    return TimedText(visible: say(inWords ?? stamp.visible), spoken: say(inWords ?? stamp.spoken))
-}
-
-/// "just now" or "8 minutes ago", where a list would say "8m"; nil past the first hour.
-func minutesAgoInWords(since date: Date, locale: String?, now: Date = Date()) -> String? {
-    let shape = timestampShape(
-        atMs: Int64(date.timeIntervalSince1970 * 1000),
-        nowMs: Int64(now.timeIntervalSince1970 * 1000),
-        timeZone: .current
-    )
-    switch shape.bucket {
-    case .now:
-        return AppStrings.translate(locale, "thread.agoJustNow")
-    case .minutesAgo where shape.minutes == 1:
-        return AppStrings.translate(locale, "thread.agoOneMinute")
-    case .minutesAgo:
-        return AppStrings.translate(locale, "thread.agoMinutes", ["count": String(shape.minutes)])
-    default:
-        return nil
+        return AppStrings.translate(locale, "settingsMore.updatedBy", ["line": line, "editor": editor])
     }
 }
 

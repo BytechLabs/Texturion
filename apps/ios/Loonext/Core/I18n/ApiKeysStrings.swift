@@ -50,7 +50,7 @@ enum ApiKeysStrings {
             "apiKeys.tokenCopied": "Copied",
             "apiKeys.tokenDone": "I've saved it",
             "apiKeys.revokeAction": "Switch off",
-            "apiKeys.revokeTitle": "Switch off this key?",
+            "apiKeys.revokeTitle": "Switch off “{name}”?",
             "apiKeys.revokeBody":
                 "Whatever uses it stops working right away. A key can't be turned back "
                 + "on, so you would create a new one and update the other app.",
@@ -102,7 +102,7 @@ enum ApiKeysStrings {
             "apiKeys.tokenCopied": "Copiée",
             "apiKeys.tokenDone": "Je l'ai enregistrée",
             "apiKeys.revokeAction": "Désactiver",
-            "apiKeys.revokeTitle": "Désactiver cette clé ?",
+            "apiKeys.revokeTitle": "Désactiver « {name} » ?",
             "apiKeys.revokeBody":
                 "Ce qui l'utilise cesse de fonctionner immédiatement. Une clé ne peut pas "
                 + "être réactivée : il faudrait en créer une nouvelle et mettre à jour "

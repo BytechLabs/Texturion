@@ -144,11 +144,6 @@ enum OnCall {
 
     static let deliveryHeadingKey = "domain.deliveryHeading"
 
-    /// THE PROMISE THAT MAKES A QUIETER SETTING PICKABLE. Without it nobody
-    /// chooses one, because the fear is missing the call that mattered — and
-    /// they go back to turning notifications off entirely.
-    static let deliveryUrgentAlwaysKey = "domain.deliveryUrgentAlways"
-
     static let deliveryImmediate = "immediate"
     static let deliveryBatched = "batched"
     static let deliverySummary = "summary"
