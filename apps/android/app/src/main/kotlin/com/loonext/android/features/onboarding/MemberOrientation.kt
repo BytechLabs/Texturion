@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.StickyNote2
 import androidx.compose.material3.AlertDialog
@@ -89,7 +88,6 @@ fun MemberOrientation(
                     Fact(Icons.Outlined.Inbox, t("shell.orientationInbox"))
                     Fact(Icons.Outlined.Phone, t("shell.orientationNumber"))
                     Fact(Icons.Outlined.StickyNote2, t("shell.orientationNotes"))
-                    if (ask.askable) Fact(Icons.Outlined.Notifications, t("shell.orientationNotifications"))
                 }
             }
         },

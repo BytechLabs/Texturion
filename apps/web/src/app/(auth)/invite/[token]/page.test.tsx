@@ -57,7 +57,7 @@ describe("invite acceptance", () => {
     expect(code.getAttribute("href")).toBe("/reset-password?next=%2Finvite%2Finvite-id");
     screen.getByRole("heading", { name: "This link has expired" });
     expect(screen.queryByText("You're invited")).toBeNull();
-    expect(screen.getByRole("link", { name: "Log in to accept" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe(
       "/login?next=%2Finvite%2Finvite-id",
     );
   });
@@ -65,7 +65,7 @@ describe("invite acceptance", () => {
   it.each([
     ["conflict", "This invite can't be used", "link", "Open Loonext"],
     ["not_found", "This invite link doesn't work", "link", "Open Loonext"],
-    ["forbidden", "This invite belongs to another email", "button", "Log in with a different email"],
+    ["forbidden", "This invite belongs to another email", "button", "Use a different account"],
     ["internal_error", "Something went wrong", "button", "Try again"],
   ] as const)("titles a %s refusal with what happened, over one thing to do", async (code, title, role, next) => {
     failure.current = new ApiError(code, "Ask your team for a new one.", 409);

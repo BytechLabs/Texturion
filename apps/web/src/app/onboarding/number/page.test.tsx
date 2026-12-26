@@ -5,16 +5,18 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LocaleProvider } from "@/i18n/provider";
+import type * as Porting from "@/lib/api/porting";
 import type { CompanyView } from "@/lib/api/types";
 
 import NumberStepPage from "./page";
 
-const { push, saveDraft, create, update, wizard, local } = vi.hoisted(() => ({
+const { push, saveDraft, create, update, wizard, withdraw, local } = vi.hoisted(() => ({
   push: vi.fn(),
   saveDraft: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
-  wizard: { company: null } as { company: unknown },
+  wizard: { company: null, ports: [] } as { company: unknown; ports: unknown[] },
+  withdraw: vi.fn(),
   local: { areaCode: null as string | null },
 }));
 
@@ -31,6 +33,12 @@ vi.mock("@/lib/api/companies", () => ({
 
 vi.mock("@/lib/api/onboarding", () => ({
   useOnboardingUpdateCompany: () => ({ mutateAsync: update }),
+}));
+
+vi.mock("@/lib/api/porting", async (original) => ({
+  ...(await original<typeof Porting>()),
+  usePortRequestsForCompany: () => ({ data: { data: wizard.ports }, isLoading: false }),
+  useWithdrawPortForCompany: () => ({ mutateAsync: withdraw }),
 }));
 
 vi.mock("@/lib/api/numbers", () => ({
@@ -71,6 +79,7 @@ vi.mock("../use-onboarding-state", () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   wizard.company = null;
+  wizard.ports = [];
   local.areaCode = null;
   create.mockResolvedValue({ id: "company-1" });
   update.mockResolvedValue({});
@@ -151,6 +160,20 @@ describe("the area code decides the country", () => {
   });
 });
 
+it("withdraws the move that a new number replaces", async () => {
+  wizard.company = {
+    country: "US",
+    requested_area_code: "512",
+    chosen_number_e164: null,
+    subscription_status: "incomplete",
+  } satisfies Partial<CompanyView>;
+  wizard.ports = [{ id: "port-0", status: "cancelled" }, { id: "port-1", status: "draft" }];
+  renderStep();
+  chooseAreaCode("512");
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/onboarding/plan"));
+  expect(withdraw).toHaveBeenCalledExactlyOnceWith({ companyId: "company-1", portId: "port-1" });
+});
+
 it("asks for a pick before moving on", () => {
   renderStep();
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -160,9 +183,30 @@ it("asks for a pick before moving on", () => {
 
 it("takes someone bringing a number straight to the transfer", () => {
   renderStep();
-  fireEvent.click(screen.getByRole("button", { name: /Already have a business number/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Use the number I already have" }));
   expect(saveDraft).toHaveBeenCalledWith({ mode: "port" });
   expect(push).toHaveBeenCalledWith("/onboarding/port");
+});
+
+it("offers the same in Canada, where there are no digits to search", () => {
+  local.areaCode = "416";
+  renderStep();
+  expect(screen.queryByRole("button", { name: "Search by digits" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Use the number I already have" }));
+  expect(push).toHaveBeenCalledWith("/onboarding/port");
+});
+
+it("still offers it to someone who comes back from the plan", () => {
+  wizard.company = {
+    name: "Test Plumbing",
+    country: "US",
+    requested_area_code: "512",
+    chosen_number_e164: "+15125550121",
+    subscription_status: "incomplete",
+  } satisfies Partial<CompanyView>;
+  renderStep();
+  fireEvent.click(screen.getByRole("button", { name: "Use the number I already have" }));
+  expect(saveDraft).toHaveBeenCalledWith({ mode: "port", name: "Test Plumbing" });
 });
 
 it("starts at the local area code, so nothing has to be typed", async () => {

@@ -137,27 +137,11 @@ function MemberStartedCard() {
     },
   ];
 
-  function dismiss() {
-    setDismissed(true);
-  }
-
   return (
     <ChecklistCard
       title={t("inbox.startedMemberTitle")}
       items={items}
-      onDismiss={dismiss}
-      // Their notification settings are their own, which is a real adoption
-      // blocker for anybody picturing evening buzzing — and there is nothing
-      // to derive from, because opening a settings page is not a row.
-      footer={
-        <>
-          {t("inbox.startedMemberNotifications")}{" "}
-          <Link href="/settings/notifications" className="underline">
-            {t("inbox.startedMemberNotificationsLink")}
-          </Link>
-          .
-        </>
-      }
+      onDismiss={() => setDismissed(true)}
     />
   );
 }
@@ -307,154 +291,106 @@ function OwnerChecklist({
   );
 }
 
-/** Takes the room of a `ChecklistCard` with one step and its hint. */
+/** Takes the room of a closed `ChecklistCard`. */
 function ChecklistSkeleton() {
   return (
-    <div aria-hidden className="rounded-lg border border-border bg-card p-3">
-      <div className="flex h-8 items-center">
-        <Skeleton className="h-4 w-40" />
-      </div>
-      <Skeleton className="mt-2 h-1 w-full rounded-full" />
-      <div className="mt-3 h-[55px] space-y-2 pl-6.5">
-        <Skeleton className="h-4 w-32" />
-        <Skeleton className="h-3 w-full" />
-      </div>
+    <div aria-hidden className="flex h-11 items-center rounded-lg border border-border bg-card px-3">
+      <Skeleton className="h-4 w-48" />
     </div>
   );
 }
 
 /**
- * The shared chrome: a heading, a progress bar, and the next step. The whole
- * ticked list opens from the chevron: it sits above the inbox, so by default it
- * takes one step's room rather than a third of the screen.
- *
- * Extracted when the member variant arrived (#405) rather than duplicated,
- * because two checklists that drift apart visually read as two different
- * features — and the progress bar is the one piece carrying the momentum both
- * lists depend on.
- * *Applying: the Goal Gradient Effect — progress is visible, and neither list
- * starts at zero for somebody who has already done something.*
+ * One line with the next step, which opens the whole list. It sits above the
+ * inbox, so it takes one row and no more until somebody asks.
  */
 function ChecklistCard({
   title,
   items,
   onDismiss,
-  footer,
 }: {
   title: string;
   items: StepItem[];
   onDismiss: () => void;
-  footer?: React.ReactNode;
 }) {
   const t = useT();
-  const [showAll, setShowAll] = useState(false);
-  const shown = showAll ? items : items.filter((item) => !item.done).slice(0, 1);
-  const toggleLabel = showAll ? t("inbox.startedShowLess") : t("inbox.startedShowAll");
-  const doneCount = items.filter((i) => i.done).length;
-  const pct = Math.round((doneCount / items.length) * 100);
+  const [isOpen, setIsOpen] = useState(false);
+  const next = items.find((item) => !item.done);
   return (
     <section
       aria-label={title}
-      className="rounded-lg border border-border bg-card p-3"
+      className="rounded-lg border border-border bg-card"
     >
-      <div className="flex items-center gap-1">
-        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
-          <h2 className="text-sm font-medium">{title}</h2>
-          <p className="text-[13px] text-muted-foreground tabular-nums">
-            {t("inbox.startedProgress", {
-              done: doneCount,
-              total: items.length,
-            })}
-          </p>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={toggleLabel}
-          title={toggleLabel}
-          onClick={() => setShowAll(!showAll)}
+      <div className="flex items-center">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen(!isOpen)}
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-3 text-left text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
+          <span className="min-w-0 flex-1 truncate">
+            {isOpen ? title : t("inbox.startedNext", { step: next?.label ?? "" })}
+          </span>
           <ChevronDown
-            className={cn("size-4 transition-transform", showAll && "rotate-180")}
+            className={cn("size-4 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")}
             strokeWidth={1.75}
             aria-hidden
           />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("inbox.startedDismissAria", {
-            title: title.toLowerCase(),
-          })}
-          onClick={onDismiss}
-        >
-          <X className="size-4" strokeWidth={1.75} aria-hidden />
-        </Button>
+        </button>
+        {isOpen && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="mr-1.5"
+            aria-label={t("inbox.startedDismissAria", {
+              title: title.toLowerCase(),
+            })}
+            onClick={onDismiss}
+          >
+            <X className="size-4" strokeWidth={1.75} aria-hidden />
+          </Button>
+        )}
       </div>
-      {/* Progress you can see, not only count. The bar is the momentum; the
-          numbers above are the detail. */}
-      <div
-        className="mt-2 h-1 w-full overflow-hidden rounded-full bg-app-line-soft"
-        role="img"
-        aria-label={t("inbox.startedProgressAria", {
-          done: doneCount,
-          total: items.length,
-        })}
-      >
-        <div
-          className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <ul className="mt-3 space-y-2.5">
-        {shown.map((item) => (
-          <li key={item.key} className="flex items-start gap-2.5">
-            <span
-              className={cn(
-                "mt-0.5 flex size-4 items-center justify-center rounded-full border",
-                item.done
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-muted-foreground",
-              )}
-              aria-hidden
-            >
-              {item.done ? <Check className="size-3" strokeWidth={2.5} /> : null}
-            </span>
-            <div className="min-w-0 flex-1 text-sm leading-snug">
+      {isOpen && (
+        <ul className="space-y-2.5 px-3 pb-3">
+          {items.map((item) => (
+            <li key={item.key} className="flex items-start gap-2.5">
               <span
                 className={cn(
-                  // The strike inherits the text colour. `decoration-border`
-                  // painted it in the hairline tone, which is nearly invisible
-                  // on the card, so a finished step read as faint text with no
-                  // line through it rather than as done.
-                  item.done && "text-muted-foreground line-through",
+                  "mt-0.5 flex size-4 items-center justify-center rounded-full border",
+                  item.done
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-muted-foreground",
                 )}
+                aria-hidden
               >
-                {item.label}
-                <span className="sr-only">
-                  {item.done
-                    ? t("inbox.startedStepDone")
-                    : t("inbox.startedStepNotDone")}
-                </span>
+                {item.done ? <Check className="size-3" strokeWidth={2.5} /> : null}
               </span>
-              {!item.done && item.hint ? (
-                <p className="text-[13px] text-muted-foreground">{item.hint}</p>
+              <div className="min-w-0 flex-1 text-sm leading-snug">
+                <span className={cn(item.done && "text-muted-foreground line-through")}>
+                  {item.label}
+                  <span className="sr-only">
+                    {item.done
+                      ? t("inbox.startedStepDone")
+                      : t("inbox.startedStepNotDone")}
+                  </span>
+                </span>
+                {item === next && item.hint ? (
+                  <p className="text-[13px] text-muted-foreground">{item.hint}</p>
+                ) : null}
+              </div>
+              {!item.done && item.href ? (
+                <Link
+                  href={item.href}
+                  className="shrink-0 text-[13px] font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  {item.linkLabel}
+                </Link>
               ) : null}
-            </div>
-            {!item.done && item.href ? (
-              <Link
-                href={item.href}
-                className="shrink-0 text-[13px] font-medium text-primary underline-offset-4 hover:underline"
-              >
-                {item.linkLabel}
-              </Link>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-      {footer ? (
-        <p className="mt-3 text-[13px] text-muted-foreground">{footer}</p>
-      ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

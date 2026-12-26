@@ -87,7 +87,6 @@ const ORIENTATION_COPY = [
   "Your crew shares one inbox for every text and call.",
   "Customers see the business number, not yours.",
   "Notes are for the crew. Customers never see them.",
-  "We can notify you about the texts, calls and tasks meant for you.",
 ];
 
 /**

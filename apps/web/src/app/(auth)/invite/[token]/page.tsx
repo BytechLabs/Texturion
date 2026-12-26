@@ -83,6 +83,7 @@ export default function InviteAcceptPage() {
   const [name, setName] = useState("");
   const [needsPassword, setNeedsPassword] = useState(false);
   const [password, setPassword] = useState("");
+  const [passwordShort, setPasswordShort] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -160,7 +161,9 @@ export default function InviteAcceptPage() {
   async function submitProfile(e: React.SubmitEvent) {
     e.preventDefault();
     const trimmed = name.trim();
-    if (saving || !trimmed || (needsPassword && password.length < MIN_PASSWORD_LENGTH)) {
+    if (saving || !trimmed) return;
+    if (needsPassword && password.length < MIN_PASSWORD_LENGTH) {
+      setPasswordShort(true);
       return;
     }
     setSaving(true);
@@ -186,7 +189,7 @@ export default function InviteAcceptPage() {
     }
   }
 
-  async function signOutAndLogin() {
+  async function signOutAndSignIn() {
     // Signing out to accept an invite as someone else is exactly the handover
     // that leaves the previous member's push subscription on this browser
     // (#264). No workspace is active here, so this only ends the browser's
@@ -227,7 +230,7 @@ export default function InviteAcceptPage() {
             href={login}
             className="flex min-h-11 items-center justify-center text-sm font-medium text-primary underline-offset-4 hover:underline"
           >
-            {t("onboarding.loginToAccept")}
+            {t("onboarding.signIn")}
           </Link>
         </div>
       );
@@ -242,7 +245,7 @@ export default function InviteAcceptPage() {
         </p>
         <Button asChild className="w-full">
           <Link href={login}>
-            {t("onboarding.loginToAccept")}
+            {t("onboarding.signIn")}
           </Link>
         </Button>
         <p className="text-sm text-muted-foreground">
@@ -251,9 +254,8 @@ export default function InviteAcceptPage() {
             href={emailCode}
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
-            {t("onboarding.setOneHere")}
+            {t("onboarding.inviteEmailCode")}
           </Link>
-          .
         </p>
       </div>
     );
@@ -281,14 +283,9 @@ export default function InviteAcceptPage() {
   if (profileState === "form") {
     return (
       <form method="post" onSubmit={(e) => { void submitProfile(e); }} className="space-y-4">
-        <div className="space-y-1.5">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {t(needsPassword ? "onboarding.inviteProfileTitle" : "onboarding.whatsYourName")}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {t("onboarding.nameForTeammates")}
-          </p>
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {t(needsPassword ? "onboarding.inviteProfileTitle" : "onboarding.whatsYourName")}
+        </h1>
         <div className="space-y-1.5">
           <Label htmlFor="invite-name">{t("onboarding.yourNameLabel")}</Label>
           <Input
@@ -297,7 +294,6 @@ export default function InviteAcceptPage() {
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={80}
-            placeholder={t("onboarding.inviteNamePlaceholder")}
           />
         </div>
         {needsPassword ? (
@@ -307,14 +303,18 @@ export default function InviteAcceptPage() {
               id="invite-password"
               autoComplete="new-password"
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              minLength={MIN_PASSWORD_LENGTH}
-              aria-describedby="invite-password-rule"
-              required
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setPasswordShort(false);
+              }}
+              aria-describedby={passwordShort ? "invite-password-error" : undefined}
+              aria-invalid={passwordShort}
             />
-            <p id="invite-password-rule" className="text-sm text-muted-foreground">
-              {t("onboarding.passwordTooShort")}
-            </p>
+            {passwordShort && (
+              <p id="invite-password-error" role="alert" className="text-sm text-destructive">
+                {t("onboarding.passwordTooShort")}
+              </p>
+            )}
           </div>
         ) : null}
         <Button
@@ -337,8 +337,8 @@ export default function InviteAcceptPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
         <p className="text-sm text-muted-foreground">{copy.body}</p>
         {copy.next === "switchAccount" && (
-          <Button onClick={() => void signOutAndLogin()} className="w-full">
-            {t("onboarding.loginDifferentEmail")}
+          <Button onClick={() => void signOutAndSignIn()} className="w-full">
+            {t("onboarding.useDifferentAccount")}
           </Button>
         )}
         {copy.next === "openApp" && (

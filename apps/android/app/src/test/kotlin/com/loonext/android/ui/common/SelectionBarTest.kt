@@ -149,12 +149,13 @@ class SelectionBarTest {
                 onOpenThread = { _, _, _ -> },
                 onOpenTask = {},
                 onComposeNew = {},
+                onOpenTeam = {},
                 modifier = it,
             )
         }
 
         // Both come after the list and stand above it.
-        waitFor("Getting started")
+        waitFor("Next: Send your first reply")
         waitFor("Pinned")
         val aside = listOf(NEW_TEXT, "Search", "Display options: Preview")
         aside.forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed() }

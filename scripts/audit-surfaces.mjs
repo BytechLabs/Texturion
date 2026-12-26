@@ -156,10 +156,10 @@ const fixedSurfaces = [
   },
   {
     path: "/onboarding/name",
-    label: "onboarding company name",
+    label: "onboarding business name",
     auth: true,
     onboarding: true,
-    ready: "role=heading[name=/company called/]",
+    ready: "role=heading[name=/business called/]",
   },
   {
     path: "/calls",

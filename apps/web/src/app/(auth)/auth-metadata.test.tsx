@@ -38,7 +38,7 @@ describe("(auth) group metadata", () => {
 
 describe("per-route auth tab titles (wrapped by the root '%s · Loonext')", () => {
   it("names each auth screen and never restates robots (inherited)", () => {
-    expect(loginMetadata.title).toBe("Log in");
+    expect(loginMetadata.title).toBe("Sign in");
     expect(signupMetadata.title).toBe("Create your account");
     expect(resetMetadata.title).toBe("Reset your password");
     expect(updateMetadata.title).toBe("Choose a new password");

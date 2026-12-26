@@ -87,7 +87,7 @@ export const navEn = {
   homeAria: "Loonext home",
   openMenu: "Open menu",
   closeMenu: "Close menu",
-  logIn: "Log in",
+  logIn: "Sign in",
 } as const;
 
 export const navFr: Translated<typeof navEn> = {

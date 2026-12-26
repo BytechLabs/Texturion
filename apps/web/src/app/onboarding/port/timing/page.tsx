@@ -1,7 +1,6 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, FileText } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -9,14 +8,17 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { useT } from "@/i18n/provider";
 import { trackOnboardingStepCompleted } from "@/lib/analytics/events";
-import { useCreatePortRequestForCompany } from "@/lib/api/porting";
+import {
+  openPort,
+  useCreatePortRequestForCompany,
+  usePortRequestsForCompany,
+  useWithdrawPortForCompany,
+} from "@/lib/api/porting";
 import { ApiError } from "@/lib/api/error";
 import { keys } from "@/lib/api/keys";
 import type { CreatePortRequestInput } from "@/lib/api/types";
-import { formatPhone } from "@/lib/format/phone";
 
 import { StepError, StepLoading, StepShell } from "../../step-shell";
 import { stepProgress } from "../../steps";
@@ -39,8 +41,9 @@ export default function PortTimingPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const createPort = useCreatePortRequestForCompany();
+  const ports = usePortRequestsForCompany(onboarding.companyId);
+  const withdrawPort = useWithdrawPortForCompany();
   const bridgeId = useId();
-  const bridgeLabelId = `${bridgeId}-label`;
 
   const [focDate, setFocDate] = useState("");
   const [wantsBridge, setWantsBridge] = useState(false);
@@ -51,6 +54,8 @@ export default function PortTimingPage() {
   // row (§7) instead of creating a duplicate port. A genuinely new attempt is a
   // fresh mount → a fresh key.
   const idempotencyKeyRef = useRef<string | null>(null);
+  /** The request this one replaces, noted on the first try so a retry can't withdraw the new one. */
+  const replacedRef = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
     if (!ready || seeded) return;
@@ -66,7 +71,7 @@ export default function PortTimingPage() {
   if (onboarding.status === "error") {
     return <StepError onRetry={onboarding.handleRetry} />;
   }
-  if (!ready || !onboarding.snapshot) return <StepLoading />;
+  if (!ready || !onboarding.snapshot || ports.isLoading) return <StepLoading />;
 
   const { companyId } = onboarding;
   const progress = stepProgress("number");
@@ -114,7 +119,14 @@ export default function PortTimingPage() {
     if (!idempotencyKeyRef.current) {
       idempotencyKeyRef.current = crypto.randomUUID();
     }
+    if (replacedRef.current === undefined) {
+      replacedRef.current = openPort(ports.data?.data)?.id ?? null;
+    }
     try {
+      if (replacedRef.current) {
+        await withdrawPort.mutateAsync({ companyId, portId: replacedRef.current });
+        replacedRef.current = null;
+      }
       await createPort.mutateAsync({
         companyId,
         body,
@@ -135,10 +147,6 @@ export default function PortTimingPage() {
       );
     }
   }
-
-  const display = port.phoneE164
-    ? formatPhone(port.phoneE164)
-    : t("onboarding.yourNumberFallback");
 
   return (
     <StepShell
@@ -169,54 +177,20 @@ export default function PortTimingPage() {
           />
         </div>
 
-        {/* The honest window (PORTING.md §8.1 / §9), before payment. */}
-        <div className="rounded-lg border border-border bg-card p-5">
-          <h2 className="text-[15px] font-medium">
-            {t("onboarding.portHowItWorks")}
-          </h2>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            {t("settings.portTransferWindow")}
-          </p>
-        </div>
-
-        {/* Documents are a post-payment step (§3.2 / D16) — set the expectation
-            rather than collecting files here. */}
-        <div className="flex items-start gap-2.5 rounded-lg border border-dashed border-border px-4 py-3">
-          <FileText
-            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-            strokeWidth={1.75}
-            aria-hidden
-          />
-          <p className="text-[13px] text-muted-foreground">
-            {t("onboarding.portDocumentsNote")}
-          </p>
-        </div>
-
         {/* Opt-in tide-me-over number (D16 / §8.1 step 6), default OFF. */}
-        <div className="flex items-start gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm">
-          <label
-            htmlFor={bridgeId}
-            aria-labelledby={bridgeLabelId}
-            className="flex flex-1 items-start gap-3"
-          >
-            <Checkbox
-              id={bridgeId}
-              checked={wantsBridge}
-              onCheckedChange={(checked) => setWantsBridge(checked === true)}
-              className="mt-0.5"
-              aria-label={t("onboarding.portBridgeAria")}
-            />
-            <span className="space-y-0.5">
-              <span id={bridgeLabelId} className="block font-medium">
-                {t("onboarding.portBridgeLabel")}
-              </span>
-              <span className="block text-[13px] text-muted-foreground">
-                {t("onboarding.portBridgeHint", { number: display })}
-              </span>
-            </span>
-          </label>
-          {port.phoneE164 && <CopyablePhoneNumber number={port.phoneE164} iconOnly />}
-        </div>
+        <label htmlFor={bridgeId} className="flex items-center gap-3">
+          <Checkbox
+            id={bridgeId}
+            checked={wantsBridge}
+            onCheckedChange={(checked) => setWantsBridge(checked === true)}
+          />
+          {t("onboarding.portBridgeLabel")}
+        </label>
+
+        {/* Documents come after payment (§3.2 / D16). */}
+        <p className="text-sm text-muted-foreground">
+          {t("onboarding.portDocumentsNote")}
+        </p>
 
         {error ? (
           <p role="alert" className="text-sm text-destructive">
@@ -228,16 +202,11 @@ export default function PortTimingPage() {
           size="lg"
           className="w-full"
           onClick={() => void onSubmit()}
-          disabled={createPort.isPending}
+          disabled={createPort.isPending || withdrawPort.isPending}
         >
-          {createPort.isPending ? (
-            t("onboarding.portSavingTransfer")
-          ) : (
-            <>
-              {t("onboarding.saveAndContinue")}
-              <ArrowRight className="size-4" aria-hidden />
-            </>
-          )}
+          {createPort.isPending
+            ? t("onboarding.portSavingTransfer")
+            : t("onboarding.continue")}
         </Button>
       </div>
     </StepShell>

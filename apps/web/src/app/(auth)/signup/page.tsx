@@ -34,6 +34,7 @@ import {
 import { codeAlreadySent } from "@/lib/auth/email-code";
 import { keptEmail } from "@/lib/auth/kept-email";
 import { authErrorMessage } from "@/lib/auth/messages";
+import { localizedPath } from "@/lib/marketing/translated-pages";
 import { planIntentSearch, stashPlanIntentFromSearch } from "@/lib/marketing/plan-intent";
 import type { PlanIntent } from "@/lib/marketing/plan-intent";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
@@ -53,6 +54,32 @@ function makeSchema(t: Translate) {
 }
 
 type FormValues = z.infer<ReturnType<typeof makeSchema>>;
+
+/** What creating an account agrees to. The phones say the same under their button. */
+function LegalLine() {
+  const t = useT();
+  const terms = t("onboarding.legalTerms");
+  const policy = t("onboarding.legalUsePolicy");
+  const pages: Record<string, string> = {
+    [terms]: localizedPath("/legal/terms", t.locale),
+    [policy]: localizedPath("/legal/aup", t.locale),
+  };
+  // The marker is not in the text, so the sentence splits around the two names.
+  const parts = t("onboarding.legal", { terms: `|${terms}|`, policy: `|${policy}|` }).split("|");
+  return (
+    <p className="text-center text-xs text-muted-foreground">
+      {parts.map((part) =>
+        part in pages ? (
+          <Link key={part} href={pages[part]} className="underline underline-offset-4 hover:text-foreground">
+            {part}
+          </Link>
+        ) : (
+          part
+        ),
+      )}
+    </p>
+  );
+}
 
 export default function SignupPage() {
   const t = useT();
@@ -152,14 +179,9 @@ export default function SignupPage() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t("onboarding.createYourAccount")}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {t("onboarding.signupSubtitle")}
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight">
+        {t("onboarding.createYourAccount")}
+      </h1>
       {/* SSO stacked above the email form (§1.7). A first-time OAuth user with
           no company goes through the SAME company-first onboarding as a
           password signup (D18). With a plan intent, `next` sends the callback
@@ -189,11 +211,7 @@ export default function SignupPage() {
               <FormItem>
                 <FormLabel>{t("onboarding.yourNameLabel")}</FormLabel>
                 <FormControl>
-                  <Input
-                    autoComplete="name"
-                    placeholder={t("onboarding.yourNamePlaceholder")}
-                    {...field}
-                  />
+                  <Input autoComplete="name" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -237,8 +255,9 @@ export default function SignupPage() {
           <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting
               ? t("onboarding.creatingAccount")
-              : t("onboarding.createAccountAction")}
+              : t("onboarding.createAccount")}
           </Button>
+          <LegalLine />
         </form>
       </Form>
       <p className="text-center text-sm text-muted-foreground">
@@ -247,7 +266,7 @@ export default function SignupPage() {
           href="/login"
           className="font-medium text-primary underline-offset-4 hover:underline"
         >
-          {t("onboarding.logIn")}
+          {t("onboarding.signIn")}
         </Link>
       </p>
     </div>

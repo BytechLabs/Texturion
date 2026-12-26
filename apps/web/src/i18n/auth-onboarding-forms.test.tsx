@@ -7,7 +7,7 @@ import BusinessIdentityPage from "@/app/onboarding/business/page";
 import { authLocale } from "./auth-locale";
 import { LocaleProvider } from "./provider";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({}), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/env", () => ({ publicEnv: { NEXT_PUBLIC_API_URL: "https://api.example.test" } }));
 vi.mock("@/lib/api/onboarding", () => ({ useSaveOnboardingRegistration: () => ({ isPending: false }) }));
 vi.mock("@/app/onboarding/use-onboarding-state", () => ({
@@ -29,18 +29,16 @@ it("renders French signup when the language hint overrides the browser preferenc
       <SignupPage />
     </LocaleProvider>,
   );
-  expect(html).toContain("Créer le compte");
+  expect(html).toContain("Créer un compte");
   expect(html).not.toContain("Create account");
 });
 
-it("renders the French business step and selects French for customer texts", () => {
+it("renders the French business step", () => {
   const html = renderToStaticMarkup(
     <LocaleProvider deviceLocale={authLocale(null, "fr-CA,en;q=0.5")}>
       <BusinessIdentityPage />
     </LocaleProvider>,
   );
   expect(html).toContain("Parlez-nous de votre entreprise");
-  expect(html).toContain("Vos clients recevront leurs textos en");
-  expect(html).toContain('data-value="fr-CA"');
-  expect(html).toContain(">Français<");
+  expect(html).toContain("Nom légal de l&#x27;entreprise");
 });
