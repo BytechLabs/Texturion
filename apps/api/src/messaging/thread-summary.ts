@@ -4,6 +4,7 @@ import type { ThreadSummarySection } from '@loonext/shared';
 
 import { AI_UNIT_COST_CENTS } from "../billing/costs";
 import { workersAiTokenPrice } from "../billing/workers-ai-prices";
+import { GEMMA_MODEL, LLAMA_MODEL } from "../ai/models";
 import { modelJson } from "../ai/output";
 import type { AiFeatureSpec } from "../ai/run";
 
@@ -18,7 +19,10 @@ const REFERENCE_KEYS = ["m", "msg", "message", "ref", "index", "i", "n", "source
  * disclosure honest at no extra breadth: it is one more feature reaching a model
  * a customer's messages already reach, not a new vendor.
  */
-export const THREAD_SUMMARY_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
+export {
+  LLAMA_MODEL as THREAD_SUMMARY_MODEL,
+  GEMMA_MODEL as THREAD_SUMMARY_FALLBACK_MODEL,
+} from "../ai/models";
 
 /**
  * Hard per-company monthly cap (cost cap-and-drop), and the smallest cap in the
@@ -117,8 +121,12 @@ export const THREAD_SUMMARY_CACHE_VERSION = 2;
  * model happened to cost.
  */
 export const THREAD_SUMMARY_TOKEN_RATES_USD_PER_M = (() => {
-  const price = workersAiTokenPrice(THREAD_SUMMARY_MODEL);
-  return { input: price.usdPerMillionInput, output: price.usdPerMillionOutput };
+  // Both models, because an unusable answer from the first is paid for too.
+  const prices = [LLAMA_MODEL, GEMMA_MODEL].map(workersAiTokenPrice);
+  return {
+    input: prices.reduce((sum, price) => sum + price.usdPerMillionInput, 0),
+    output: prices.reduce((sum, price) => sum + price.usdPerMillionOutput, 0),
+  };
 })();
 
 /**

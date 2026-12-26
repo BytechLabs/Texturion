@@ -253,8 +253,8 @@ features, each opt-in per company and off by default:
 
 | Feature | Model | What is sent |
 |---|---|---|
-| Task address and due date (#214, #794) | `@cf/meta/llama-3.2-1b-instruct` | The message being promoted to a job. For a voicemail, the saved transcript and intake address are used to suggest the job address. |
-| Reply drafts | `@cf/meta/llama-3.1-8b-instruct-fast` | Up to 12 recent texts and live voicemail transcripts in that thread, plus the business description. Internal notes are excluded. |
+| Task address and due date (#214, #794) | `@cf/google/gemma-4-26b-a4b-it`, then `@cf/meta/llama-3.1-8b-instruct-fast` | The message being promoted to a job. For a voicemail, the saved transcript and intake address are used to suggest the job address. |
+| Reply drafts | `@cf/meta/llama-3.1-8b-instruct-fast`, then `@cf/google/gemma-4-26b-a4b-it` | Up to 12 recent texts and live voicemail transcripts in that thread, plus the business description. Internal notes are excluded. |
 | Voicemail transcripts | `@cf/openai/whisper-large-v3-turbo` | The voicemail audio |
 
 Files: `apps/api/src/tasks/enrichment.ts`,
