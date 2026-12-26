@@ -52,11 +52,11 @@ internal fun ContactRecordMenu(
     companyId: String,
     canDelete: Boolean,
     callerIdName: String,
-    onOpen: (String) -> Unit,
     onText: (phone: String) -> Unit,
     onChanged: () -> Unit,
     onMessage: (String) -> Unit,
     onDeleted: () -> Unit,
+    extras: ContactMenuExtras,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -88,6 +88,7 @@ internal fun ContactRecordMenu(
     RecordMenu(
         expanded = expanded,
         onDismiss = onDismiss,
+        // Pressing the row already opens the contact.
         actions = contactActions(
             ContactActionsInput(
                 canOpen = true,
@@ -99,10 +100,9 @@ internal fun ContactRecordMenu(
                 canExport = false,
                 canOptIn = contact.can_opt_in != false,
             ),
-        ),
+        ).filterNot { it.id == ContactActionId.OPEN } + extras.actions,
         onSelect = { actionId, _ ->
             when (actionId) {
-                ContactActionId.OPEN -> onOpen(contact.id)
                 ContactActionId.TEXT -> onText(contact.phone_e164)
                 ContactActionId.CALL ->
                     if (softphone.hasMicPermission()) placeCall()
@@ -117,6 +117,7 @@ internal fun ContactRecordMenu(
                     }
                 }
                 ContactActionId.DELETE -> confirmDelete = true
+                else -> extras.onSelect(actionId)
             }
         },
     )

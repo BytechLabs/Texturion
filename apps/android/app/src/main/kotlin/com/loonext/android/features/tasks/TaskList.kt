@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
@@ -50,11 +51,13 @@ import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.ui.common.EmptyState
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.PickedMark
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SkeletonBlock
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.TimedText
 import com.loonext.android.ui.common.asHeading
+import com.loonext.android.ui.common.pickedRowColor
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.spokenAs
 import java.time.ZonedDateTime
@@ -237,7 +240,13 @@ internal fun TaskListRow(
         Modifier.toggleable(selected, role = Role.Checkbox) { actions.onToggleSelected(task) }
     }
     Box(modifier) {
-        Row(Modifier.fillMaxWidth().then(press).padding(start = TASK_ROW_START)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(pickedRowColor(selected == true, otherwise = Color.Transparent))
+                .then(press)
+                .padding(start = TASK_ROW_START),
+        ) {
             if (selected == null) {
                 DoneCircle(
                     done = task.done,
@@ -245,9 +254,7 @@ internal fun TaskListRow(
                     enabled = task.doneToggleAllowed(),
                 )
             } else {
-                Box(Modifier.size(TASK_TOUCH), contentAlignment = Alignment.Center) {
-                    Checkbox(checked = selected, onCheckedChange = null)
-                }
+                PickedMark(selected, TASK_TOUCH)
             }
             // The first line of the title sits level with the circle at any text size.
             val line = with(LocalDensity.current) { MaterialTheme.typography.bodyMedium.lineHeight.toDp() }

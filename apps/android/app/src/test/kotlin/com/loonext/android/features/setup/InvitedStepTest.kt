@@ -43,11 +43,12 @@ class InvitedStepTest {
     private val joined = mutableListOf<Pair<String, String>>()
     private var refreshes = 0
 
-    private fun show(name: String, failure: String? = null) {
+    private fun show(name: String, failure: String? = null, isInviteRefused: Boolean = false) {
         val step = RootState.NeedsWorkspace(
             me = Me(user_id = "u1", display_name = name, memberships = emptyList()),
             invites = listOf(invite),
             failure = failure,
+            isInviteRefused = isInviteRefused,
         )
         compose.setContent {
             LoonextTheme {
@@ -81,8 +82,20 @@ class InvitedStepTest {
 
     @Test
     fun saysWhyJoiningFailed() {
-        show(name = "Jo Painter", failure = "This invite is no longer valid.")
-        compose.onNodeWithText("This invite is no longer valid.").assertIsDisplayed()
+        show(name = "Jo Painter", failure = "You're offline.")
+        compose.onNodeWithText("You're offline.").assertIsDisplayed()
+        compose.onNodeWithText("Join Harbour Painting").assertIsEnabled()
+    }
+
+    @Test
+    fun anInviteThatCannotBeUsedIsTitledSoAndLooksForANewOne() {
+        show(name = "Jo Painter", failure = "This invite is no longer valid.", isInviteRefused = true)
+        compose.onNodeWithText("This invite can't be used").assertIsDisplayed()
+        compose.onNodeWithText("You're invited").assertDoesNotExist()
+        compose.onNodeWithText("Join Harbour Painting").assertDoesNotExist()
+        compose.onNodeWithText("Set up my own business").assertIsDisplayed()
+        compose.onNodeWithText("Check again").performClick()
+        compose.runOnIdle { assertEquals(1, refreshes) }
     }
 
     @Test

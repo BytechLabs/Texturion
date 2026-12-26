@@ -4,7 +4,7 @@
  * #523 — the control that gives a number up, and the paragraph it opens.
  *
  * THIS FILE EXISTS BECAUSE NOTHING ASSERTED THE CONTROL RENDERS AT ALL. A
- * verifier deleted the whole owner block from `NumberCard` and 1953 tests
+ * verifier deleted the whole owner block from `NumberRow` and 1953 tests
  * passed. Release is the one action on this screen a customer cannot take back
  * and the only way to stop paying rent on a line they no longer want; it had
  * less coverage than the copy button beside it.
@@ -23,7 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { NumberHoldState } from "./number-hold";
 import type { NumberStatus, PhoneNumberSummary } from "@/lib/api/types";
-import { NumberCard } from "./number-card";
+import { NumberRow } from "./number-row";
 import { releaseNumberBody } from "./release-number";
 
 const state = vi.hoisted(() => ({ role: "owner" as string }));
@@ -46,6 +46,10 @@ vi.mock("@/lib/api/ownership", () => ({
 
 vi.mock("@/lib/api/numbers", () => ({
   useReleaseNumber: () => ({ isPending: false, mutate: vi.fn() }),
+}));
+vi.mock("@/components/settings/number-source", () => ({
+  NumberSourceRow: () => null,
+  NumberSourceDialog: () => null,
 }));
 vi.mock("@/components/settings/number-access-dialog", () => ({
   NumberAccessDialog: () => null,
@@ -90,7 +94,7 @@ function show(args: {
 }) {
   state.role = args.role ?? "owner";
   render(
-    <NumberCard
+    <NumberRow
       number={numberRow(
         args.status,
         args.numberE164 === undefined ? "+14155550142" : args.numberE164,
@@ -102,8 +106,10 @@ function show(args: {
   );
 }
 
-/** The control itself, or null. */
+/** What pressing the number offers, or null when it offers no release. */
 function releaseControl(): HTMLElement | null {
+  const row = screen.queryByRole("button", { name: /555-0142/ });
+  if (row) fireEvent.click(row);
   return screen.queryByRole("button", { name: "Release" });
 }
 
@@ -112,7 +118,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("NumberCard offers Release — the guard that did not exist", () => {
+describe("NumberRow offers Release — the guard that did not exist", () => {
   it("renders it for an owner on a working number", () => {
     // The base case. Deleting the owner block used to break nothing.
     show({ status: "active" });
@@ -124,7 +130,7 @@ describe("NumberCard offers Release — the guard that did not exist", () => {
     // cannot end is a line they pay rent on forever.
     show({
       status: "suspended",
-      hold: { kind: "over_allowance", allowance: 1 },
+      hold: { kind: "over_allowance" },
     });
     expect(releaseControl()).not.toBeNull();
   });
@@ -166,9 +172,9 @@ describe("NumberCard offers Release — the guard that did not exist", () => {
     // the rule withholds the control on a held line rather than offering one it
     // should not. A working number is unaffected, which is every ordinary card.
     render(
-      <NumberCard
+      <NumberRow
         number={numberRow("suspended")}
-        hold={{ kind: "over_allowance", allowance: 1 }}
+        hold={{ kind: "over_allowance" }}
         offersOwnSettings={false}
       />,
     );
@@ -182,7 +188,7 @@ describe("…and the confirmation describes the number in front of you", () => {
     // in use, so releasing brings it back TO the allowance and no further:
     // believing this sentence costs a paid extra, or a refusal at the Starter
     // cap after the number is already gone.
-    const hold: NumberHoldState = { kind: "over_allowance", allowance: 1 };
+    const hold: NumberHoldState = { kind: "over_allowance" };
     show({ status: "suspended", hold });
 
     fireEvent.click(releaseControl()!);

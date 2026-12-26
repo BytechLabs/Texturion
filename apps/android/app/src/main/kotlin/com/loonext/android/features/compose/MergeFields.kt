@@ -1,5 +1,7 @@
 package com.loonext.android.features.compose
 
+import com.loonext.android.core.i18n.AppStrings
+
 /**
  * Merge-field substitution — an exact Kotlin port of
  * packages/shared/src/merge-fields.ts, used for the composer's live preview.
@@ -39,20 +41,34 @@ object MergeFields {
      * drift: a token offered on the phone and not the laptop means a template
      * somebody writes here and then cannot maintain there.
      *
-     * #228: the third element is a CATALOGUE KEY, not a sentence. This list is
-     * a `val` read from a template editor and from the composer's preview, and
-     * neither read happens in composition — so the description is resolved
-     * where it is rendered, with `t(...)`.
+     * Each token is beside the catalogue key of its name. The token itself is never
+     * translated: the server matches on it.
      */
-    val VARIABLES: List<Triple<String, String, String>> = listOf(
-        Triple("first_name", "First name", "thread.mergeFirstName"),
-        Triple("address", "Address", "thread.mergeAddress"),
-        Triple("job_day", "Day", "thread.mergeJobDay"),
-        Triple("job_time", "Time", "thread.mergeJobTime"),
-        Triple("my_name", "My name", "thread.mergeMyName"),
-        Triple("business_name", "Business", "thread.mergeBusinessName"),
-        Triple("our_number", "Our number", "thread.mergeOurNumber"),
+    val VARIABLES: List<Pair<String, String>> = listOf(
+        "first_name" to "thread.mergeFirstName",
+        "address" to "thread.mergeAddress",
+        "job_day" to "thread.mergeJobDay",
+        "job_time" to "thread.mergeJobTime",
+        "my_name" to "thread.mergeMyName",
+        "business_name" to "thread.mergeBusinessName",
+        "our_number" to "thread.mergeOurNumber",
     )
+
+    /**
+     * A template as a list shows it: "Hi [first name], ..." for "Hi {first_name}, ...".
+     * A token nobody supports stays as it was typed, since it needs fixing. MIRROR of
+     * nameMergeFields in packages/shared.
+     */
+    fun nameMergeFields(text: String, locale: String?): String =
+        TOKEN_PATTERN.replace(text) { match ->
+            val token = match.groupValues[1].lowercase()
+            val nameKey = VARIABLES.firstOrNull { it.first == token }?.second
+            if (nameKey == null) {
+                match.value
+            } else {
+                "[${AppStrings.translate(locale, nameKey).replaceFirstChar(Char::lowercase)}]"
+            }
+        }
 
     /**
      * #274 — stand-in values so a preview SHOWS each token working. MIRROR of

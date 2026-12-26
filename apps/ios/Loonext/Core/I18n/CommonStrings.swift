@@ -60,19 +60,16 @@ enum CommonStrings {
             /*
              * ── What "selected" says in a bulk bar ────────────────────────────
              *
-             * Common rather than inbox, and the key names are Android's
-             * (`core/i18n/CommonStrings.kt`) for the same reason it gave: the
-             * conversation list and the task list both read these through
-             * `BulkSelection`, and two copies of one sentence is how two
-             * surfaces end up disagreeing about the same number.
+             * Common because every list that can be picked from shows them in the
+             * same bar. The key names are Android's (`core/i18n/CommonStrings.kt`).
              *
              * `bulkSelectedAllMatching` deliberately carries NO number. The
              * server has not counted the set yet, and a confident "340 selected"
              * that turns out to be the 25 loaded rows is the trap #275 exists
-             * about — `BulkSelectionTests` pins that there are no digits in it.
+             * about.
              */
             "common.bulkSelectedCount": "{count} selected",
-            "common.bulkSelectedAllMatching": "All matching this filter",
+            "common.bulkSelectedAllMatching": "All matching",
         ],
         frCA: [
             "common.decodeFailed":
@@ -108,9 +105,8 @@ enum CommonStrings {
             "common.working": "En cours…",
             "common.somethingWentWrong": "Une erreur s'est produite. Réessayez.",
 
-            "common.bulkSelectedCount": "{count} sélectionnées",
-            "common.bulkSelectedAllMatching":
-                "Toutes celles qui correspondent à ce filtre",
+            "common.bulkSelectedCount": "Sélection : {count}",
+            "common.bulkSelectedAllMatching": "Tous les résultats",
         ]
     )
 }

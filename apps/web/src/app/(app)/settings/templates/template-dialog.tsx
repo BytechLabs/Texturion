@@ -1,12 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { estimateSegments, MERGE_FIELD_VARIABLES } from "@loonext/shared";
+import { MERGE_FIELD_VARIABLES } from "@loonext/shared";
 import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { segmentMeter } from "@/components/thread/segment-meter";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -32,6 +33,7 @@ import { useCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 import { useCreateTemplate, useTemplates, useUpdateTemplate } from "@/lib/api/templates";
 import type { Template } from "@/lib/api/types";
+import { formatTimestamp } from "@/lib/format/time";
 import { previewTemplate, SAMPLE_FIRST_NAME } from "@/lib/settings/away-preview";
 import { cn } from "@/lib/utils";
 
@@ -90,27 +92,37 @@ function makeSchema(t: Translate) {
 
 type FormValues = z.infer<ReturnType<typeof makeSchema>>;
 
-/**
- * The merge variables offered in the editor come from @loonext/shared (#274).
- *
- * They resolve server-side at send time (apps/api merge.ts →
- * applyMergeFields), so a saved body stores the raw {token} and the preview
- * below shows what actually ships. The list was duplicated in three template
- * editors before; a token offered on the phone and not the laptop meant a
- * template a crew member could write and then not maintain.
- */
-const TEMPLATE_VARIABLES = MERGE_FIELD_VARIABLES;
+/** "Updated 8 minutes ago by Dana". The name is left out when nobody can be named. */
+function lastChange(template: Template, t: Translate): string {
+  const by = template.updated_by_name;
+  return (
+    t("appShell.templateUpdatedAgo", { when: sinceChange(template.updated_at, t) }) +
+    (by === null ? "" : t("appShell.templateUpdatedBy", { name: by }))
+  );
+}
+
+/** A time inside a sentence: the first hour in words, where a list would say "8m". */
+function sinceChange(iso: string, t: Translate): string {
+  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (minutes >= 60 || minutes < 0) return formatTimestamp(iso, { style: "long", t });
+  if (minutes === 0) return t("thread.agoJustNow");
+  if (minutes === 1) return t("thread.agoOneMinute");
+  return t("thread.agoMinutes", { count: minutes });
+}
 
 /** Create/edit dialog for saved replies (G8 Templates; RHF + zod per G12). */
 export function TemplateDialog({
   open,
   onOpenChange,
   template,
+  onDelete,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** null = create a new template. */
   template: Template | null;
+  /** Closes this editor and asks about deleting its template. */
+  onDelete: () => void;
 }) {
   const t = useT();
   // #274: read for the category chips only — the same alphabetical list the
@@ -154,7 +166,9 @@ export function TemplateDialog({
   }, [templates.data]);
 
   const body = form.watch("body");
-  const estimate = estimateSegments(body);
+  // The one already in the field is not offered again under it.
+  const chosenCategory = form.watch("category").trim();
+  const offeredCategories = existingCategories.filter((name) => name !== chosenCategory);
   const busy = create.isPending || update.isPending;
 
   // Append a {token} to the draft (one space if the draft doesn't end in one),
@@ -177,6 +191,8 @@ export function TemplateDialog({
     company.data?.name ?? t("appShell.templateYourBusiness"),
     company.data?.numbers?.find((n) => n.status === "active")?.number_e164 ?? null,
   );
+  // Counted on the words that go out, since a filled-in name or address makes it longer.
+  const meter = segmentMeter(preview.trim(), false, t);
 
   function onSubmit(values: FormValues) {
     const onError = (cause: unknown) =>
@@ -216,8 +232,10 @@ export function TemplateDialog({
               ? t("appShell.templateDialogEditTitle")
               : t("appShell.templateNew")}
           </DialogTitle>
-          <DialogDescription>
-            {t("appShell.templateDialogDescription")}
+          <DialogDescription className={template ? "text-xs" : undefined}>
+            {template
+              ? lastChange(template, t)
+              : t("appShell.templateDialogDescription")}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -262,14 +280,12 @@ export function TemplateDialog({
                   <FormControl>
                     <Input
                       maxLength={40}
-                      placeholder={t("appShell.templateCategoryPlaceholder")}
-                      list="template-categories"
                       {...field}
                     />
                   </FormControl>
-                  {existingCategories.length > 0 && (
+                  {offeredCategories.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
-                      {existingCategories.map((category) => (
+                      {offeredCategories.map((category) => (
                         <Button
                           key={category}
                           type="button"
@@ -304,24 +320,17 @@ export function TemplateDialog({
                       {...field}
                     />
                   </FormControl>
-                  {body.trim() !== "" && (
+                  {meter.visible && (
                     <p
                       className={cn(
                         "text-xs tabular-nums",
                         // amber-700 in light for the G11 4.5:1 text bar.
-                        estimate.segments >= 4
+                        meter.warn
                           ? "text-amber-700 dark:text-warning"
                           : "text-muted-foreground",
                       )}
                     >
-                      {t("appShell.templateSegmentCount", {
-                        characters: body.length.toLocaleString(t.locale),
-                        segments: estimate.segments,
-                        unit:
-                          estimate.segments === 1
-                            ? t("appShell.templateSegmentOne")
-                            : t("appShell.templateSegmentMany"),
-                      })}
+                      {meter.label}
                     </p>
                   )}
                   <FormMessage />
@@ -336,18 +345,14 @@ export function TemplateDialog({
                 {t("appShell.templateVariablesHeading")}
               </p>
               <div className="flex flex-wrap gap-1.5">
-                {TEMPLATE_VARIABLES.map((v) => (
+                {MERGE_FIELD_VARIABLES.map((v) => (
                   <button
                     key={v.token}
                     type="button"
                     onClick={() => insertVariable(v.token)}
                     className="rounded-md border border-border bg-secondary px-2 py-1 text-xs transition-colors hover:bg-secondary/70 focus-visible:outline-2 focus-visible:outline-ring"
-                    title={t("appShell.templateInsertToken", {
-                      token: `{${v.token}}`,
-                    })}
                   >
-                    <code className="text-foreground">{`{${v.token}}`}</code>
-                    <span className="ml-1.5 text-muted-foreground">{v.label}</span>
+                    {t(v.nameKey)}
                   </button>
                 ))}
               </div>
@@ -377,6 +382,17 @@ export function TemplateDialog({
               </p>
             )}
             <DialogFooter>
+              {template && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="text-destructive hover:text-destructive sm:mr-auto"
+                  disabled={busy}
+                  onClick={onDelete}
+                >
+                  {t("common.delete")}
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"

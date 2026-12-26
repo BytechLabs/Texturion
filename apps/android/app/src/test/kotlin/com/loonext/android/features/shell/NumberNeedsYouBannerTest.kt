@@ -32,7 +32,7 @@ class NumberNeedsYouBannerTest {
     fun `names the number and opens what fixes it`() {
         val need = NumberNeed("transfer_rejected", "+14155550123")
         show(need)
-        compose.onNodeWithText("(415) 555-0123 can't move yet. Your old provider needs a change").assertExists()
+        compose.onNodeWithText("(415) 555-0123 can't move yet").assertExists()
         compose.onNodeWithText("Fix it").performClick()
         assertEquals(listOf(need), opened)
     }
@@ -40,7 +40,7 @@ class NumberNeedsYouBannerTest {
     @Test
     fun `speaks French`() {
         show(NumberNeed("registration_code"), "fr-CA")
-        compose.onNodeWithText("Entrez le code reçu par texto pour texter aux États-Unis").assertExists()
+        compose.onNodeWithText("Vos textos vers les États-Unis attendent un code").assertExists()
         compose.onNodeWithText("Entrer le code").assertExists()
     }
 

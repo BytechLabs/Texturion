@@ -18,9 +18,13 @@ class DevicesLogicTest {
         client: String = SessionClient.ANDROID,
         current: Boolean = false,
         lastActive: String = "2026-07-28T10:00:00Z",
+        place: String? = null,
+        agent: String? = null,
     ) = DeviceSession(
         id = id,
         client = client,
+        location = place,
+        user_agent = agent,
         signed_in_at = "2026-07-01T10:00:00Z",
         last_active_at = lastActive,
         current = current,
@@ -88,24 +92,40 @@ class DevicesLogicTest {
     }
 
     @Test
-    fun `puts the phone in your hand first, whatever its activity says`() {
-        val ordered = orderMyDevices(
+    fun `puts sign-ins of the same name and place on one line with the latest time`() {
+        val chrome = "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/140.0 Safari/537.36"
+        val devices = foldDevices(
             listOf(
-                session("busy-laptop", lastActive = "2026-07-28T18:00:00Z"),
-                session("this-phone", current = true, lastActive = "2026-07-20T09:00:00Z"),
-                session("old-tablet", lastActive = "2026-07-25T09:00:00Z"),
+                session("old", SessionClient.WEB, lastActive = "2026-07-20T10:00:00Z", place = "Toronto", agent = chrome),
+                session("new", SessionClient.WEB, lastActive = "2026-07-28T10:00:00Z", place = "Toronto", agent = "$chrome x"),
+                session("elsewhere", SessionClient.WEB, lastActive = "2026-07-19T10:00:00Z", place = "Hamilton", agent = chrome),
+                session("no place", SessionClient.WEB, lastActive = "2026-07-18T10:00:00Z", agent = chrome),
+                session("the app", lastActive = "2026-07-17T10:00:00Z", place = "Toronto"),
             ),
         )
-        // The device being read on comes first even though it is the LEAST
-        // recently active — the reader has to identify and dismiss it before
-        // any other row means anything.
-        assertEquals("this-phone", ordered.first().id)
-        // Everything else falls back to most recently active.
-        assertEquals(listOf("busy-laptop", "old-tablet"), ordered.drop(1).map { it.id })
+        assertEquals(
+            listOf(listOf("new", "old"), listOf("elsewhere"), listOf("no place"), listOf("the app")),
+            devices.map { it.sessionIds },
+        )
+        assertEquals("Chrome on Windows", devices.first().name)
+        assertEquals("2026-07-28T10:00:00Z", devices.first().lastActiveAt)
+    }
+
+    @Test
+    fun `keeps the phone in your hand first and alone, whatever its activity says`() {
+        val devices = foldDevices(
+            listOf(
+                session("twin", lastActive = "2026-07-28T18:00:00Z"),
+                session("this-phone", current = true, lastActive = "2026-07-20T09:00:00Z"),
+                session("second-twin", lastActive = "2026-07-25T09:00:00Z"),
+            ),
+        )
+        assertEquals(listOf(listOf("this-phone"), listOf("twin", "second-twin")), devices.map { it.sessionIds })
+        assertTrue(devices.first().current)
     }
 
     @Test
     fun `leaves an empty list empty rather than inventing a row`() {
-        assertTrue(orderMyDevices(emptyList()).isEmpty())
+        assertTrue(foldDevices(emptyList()).isEmpty())
     }
 }

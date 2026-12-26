@@ -564,9 +564,17 @@ class SettingsRepository(
      */
     suspend fun mySessions(): Page<DeviceSession> = api.get("/v1/sessions")
 
-    /** Sign one device out. */
-    suspend fun revokeMySession(sessionId: String): SessionRevokeResult =
-        api.post("/v1/sessions/revoke", buildJsonObject { put("session_id", sessionId) })
+    /** Sign one device out, which may be several sign-ins. */
+    suspend fun revokeMySessions(sessionIds: List<String>) {
+        for (id in sessionIds) {
+            try {
+                api.post<SessionRevokeResult, JsonObject>("/v1/sessions/revoke", buildJsonObject { put("session_id", id) })
+            } catch (cause: ApiException) {
+                // Already gone is what was asked for.
+                if (cause.code != ApiErrorCode.NOT_FOUND) throw cause
+            }
+        }
+    }
 
     /**
      * Sign out everywhere EXCEPT this phone. There is deliberately no "and

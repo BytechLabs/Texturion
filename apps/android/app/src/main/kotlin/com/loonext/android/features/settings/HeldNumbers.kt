@@ -1,8 +1,9 @@
 package com.loonext.android.features.settings
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import com.loonext.android.ui.common.ConfirmDialog
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,7 +23,6 @@ import com.loonext.android.core.model.HeldNumbers
 import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.SubscriptionStatus
-import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.userMessage
 import java.util.UUID
@@ -201,159 +201,58 @@ fun heldNumbersPlanNote(heldE164s: List<String?>, locale: String? = null): Strin
 }
 
 /**
- * What the numbers screen says under a number that is on hold — the one surface
- * a plain member ever sees this state on.
- *
- * WHY IT DOES NOT READ THE ROUTE. Every /v1/billing route sits behind
- * `billing.manage`, so the tech looking at this screen cannot fetch
- * [HeldNumbers] at all. What they can see is `subscription_status`, which is on
- * the company view they already have — and that is precisely the field the
- * server's own `reason` ternary switches on, so the split here cannot disagree
- * with the split there.
- *
- * WHY IT NAMES NO FIGURE AND NO ROUTE. Both belong to [heldNumberRoutes], which
- * only renders where the server has actually answered. This sentence is the
- * part that is true without asking anybody: what happened, and — first — what
- * did not.
- *
- * WHAT WAS WRONG BEFORE. One sentence for every suspended number, whatever the
- * cause: "This number is suspended. Update your payment method under Settings ›
- * Billing to bring it back." For the #523 hold that is false twice over — the
- * card on file is fine, and the billing portal it sends you to cannot fix an
- * allowance. It asked somebody to re-enter card details to solve a problem card
- * details have nothing to do with.
+ * Why a number is on hold, in two short sentences, on the one screen a member sees it on.
+ * The cause is read from the subscription, which every role can see: the routes under
+ * /v1/billing would refuse a member. A status we don't know names no cause, and somebody
+ * who can't change billing reads who can instead.
  */
 fun suspendedNumberNote(
     subscriptionStatus: String?,
     canManageBilling: Boolean,
     locale: String? = null,
 ): String {
-    // Said before the cause, every time. Somebody who reads "your plan covers
-    // fewer numbers than you're holding" and stops there has already started
-    // composing the sentence where they lost a phone number — and the next thing
-    // they do is tell customers to use a different one, or start a port they do
-    // not need.
-    val kept = heldNumberKept(many = false, locale = locale)
-    fun say(key: String) = AppStrings.translate(locale, key, mapOf("kept" to kept))
-
-    return when (subscriptionStatus) {
-        // The server calls this `over_plan_allowance`: the subscription is live
-        // and paid, there is simply more line than plan. The routes are rendered
-        // below this by [heldNumberRoutes], where the server's own answer is —
-        // so an owner is deliberately pointed nowhere here, and only a member,
-        // for whom nothing further will render, is told who to ask.
-        SubscriptionStatus.ACTIVE ->
-            say("settings.heldNoteAllowance") +
-                if (canManageBilling) {
-                    ""
-                } else {
-                    " " + say("settings.heldAskOwnerAllowance")
-                }
-
-        SubscriptionStatus.PAST_DUE, SubscriptionStatus.UNPAID ->
-            say("settings.heldNotePastDue") + " " +
-                if (canManageBilling) {
-                    say("settings.heldFixPastDue")
-                } else {
-                    say("settings.heldAskOwnerPastDue")
-                }
-
-        SubscriptionStatus.CANCELED ->
-            say("settings.heldNoteCanceled") + " " +
-                if (canManageBilling) {
-                    say("settings.heldFixCanceled")
-                } else {
-                    say("settings.heldAskOwnerCanceled")
-                }
-
-        // Never seen in practice — a workspace with no subscription has no
-        // numbers to hold. Says what is true and guesses at no cause, rather
-        // than picking whichever of the three above sounds most likely.
-        else ->
-            say("settings.heldNoteUnknown") + " " +
-                if (canManageBilling) {
-                    say("settings.heldFixUnknown")
-                } else {
-                    say("settings.heldAskOwnerAllowance")
-                }
+    val cause = when (subscriptionStatus) {
+        SubscriptionStatus.ACTIVE -> "settingsMore.numberHoldAllowance"
+        SubscriptionStatus.PAST_DUE, SubscriptionStatus.UNPAID -> "settingsMore.numberHoldPastDue"
+        SubscriptionStatus.CANCELED -> "settingsMore.numberHoldCanceled"
+        else -> null
     }
+    val stillGets = "settingsMore.numberHoldStillGets"
+    val keys =
+        if (canManageBilling) listOf(cause, stillGets) else listOf(stillGets, "settingsMore.numberHoldAskOwner")
+    return keys.filterNotNull().joinToString(" ") { AppStrings.translate(locale, it) }
 }
 
-// ---------------------------------------------------------------------------
-// The same hold, asked about from the port tracker beside the card
-// ---------------------------------------------------------------------------
+/** What the first button of a number on hold does. */
+enum class WayBack {
+    /** Pays for one more number, here. */
+    BuyHere,
+
+    /** The plan can't take another number, and the bigger one can. */
+    Upgrade,
+
+    /** The billing page says what stands in the way. */
+    SeeBilling,
+
+    /** Buying is switched off in the apps. */
+    AskUs,
+}
 
 /**
- * The way or ways back, or null when this response has nothing to say about
- * this number.
- *
- * NULL IS THE COMMON ANSWER and the gate is deliberately narrow.
- * [HeldNumberReason.SUBSCRIPTION_INACTIVE] belongs to the cancellation or the
- * failed payment, and [suspendedNumberNote] has already answered both of those
- * in the reader's own terms. Offering "buy an extra number" beside a cancelled
- * subscription would be offering a purchase the API refuses outright.
- *
- * THE REASON IS READ, NEVER RE-DERIVED. The server owns that split — it is one
- * ternary in the route — and a client computing it separately would be one
- * subscription state away from disagreeing with the product it describes.
- *
- * @param price the served [HeldNumbers.extra_number_cents] formatted for this
- *   workspace, or null when the server named no price. Null closes the paid
- *   route: a control that charges an amount we declined to name is the one thing
- *   a money control must never be.
- * @param canBuy false while buying is switched off in the apps. Every way back is
- *   a purchase, so the only one left is to ask us.
+ * The way to get [numberId] back. There is always one, also when the server couldn't be
+ * asked ([held] is null). Every figure is the server's: the plan's cap is read, not assumed.
  */
-fun heldNumberRoutes(
-    state: HeldNumbers,
-    numberId: String,
-    price: String?,
-    locale: String? = null,
-    canBuy: Boolean = true,
-): String? {
-    if (state.reason != HeldNumberReason.OVER_PLAN_ALLOWANCE) return null
-    if (state.held.none { it.id == numberId }) return null
-    if (!canBuy) return AppStrings.translate(locale, "settings.heldRouteHelpOne")
-
-    val paidRoute = canBringBack(state, numberId, price)
-
-    // The plan's hard TOTAL cap (#80) has been reached — Starter sells one extra
-    // and no more. Derived from three SERVED figures rather than from a Kotlin
-    // constant, and asked separately from `can_reinstate` because that flag is
-    // false for several reasons (a pause, an unprovisioned price, a scheduled
-    // plan change) and only this one is a fact the client can see for itself.
-    // Naming Pro for any of the others would send somebody to a plan switch the
-    // API also refuses.
-    val included = state.included
-    val cap = state.max_total
-    val atHardCap = included != null && cap != null && included + state.paid_extras >= cap
-
-    return when {
-        paidRoute && state.can_upgrade -> AppStrings.translate(
-            locale,
-            "settings.heldRoutePaidOrPro",
-            mapOf("price" to price.orEmpty()),
-        )
-
-        paidRoute -> AppStrings.translate(
-            locale,
-            "settings.heldRoutePaid",
-            mapOf("price" to price.orEmpty()),
-        )
-
-        atHardCap && state.can_upgrade -> AppStrings.translate(
-            locale,
-            "settings.heldRouteHardCap",
-            mapOf("cap" to cap.toString()),
-        )
-
-        // The server has refused the paid route for a reason this client cannot
-        // see: a paused plan, a scheduled plan change, an environment with no
-        // extra-number price. Naming a route we cannot verify would draw the only
-        // pressable path to a 409 on the whole screen, so this names the screen
-        // where the real answer is instead.
-        else -> AppStrings.translate(locale, "settings.heldRouteBilling")
-    }
+fun wayBack(company: CompanyView, held: HeldNumbers?, numberId: String, price: String?): WayBack {
+    if (!company.subscriptionActive) return WayBack.SeeBilling
+    if (!company.billing_writes_enabled) return WayBack.AskUs
+    if (held == null || held.reason != HeldNumberReason.OVER_PLAN_ALLOWANCE) return WayBack.SeeBilling
+    if (canBringBack(held, numberId, price)) return WayBack.BuyHere
+    val included = held.included
+    val cap = held.max_total
+    val isAtCap = included != null && cap != null && included + held.paid_extras >= cap
+    // Below the cap the refusal has a reason this app can't see, such as a pause, and the
+    // plan change would be refused too.
+    return if (isAtCap && held.can_upgrade) WayBack.Upgrade else WayBack.SeeBilling
 }
 
 /**
@@ -426,133 +325,80 @@ fun changePlanMessage(result: ChangePlanResult, locale: String? = null): String 
 // The surface
 // ---------------------------------------------------------------------------
 
-/**
- * The routes sentence and, where the server has said yes, the button that buys
- * this number back — rendered under [suspendedNumberNote] on the number's own
- * card.
- *
- * NOTHING RENDERS UNTIL THE SERVER HAS ANSWERED, and a failed read draws
- * nothing. That is not the [PauseRead] hazard repeated: the pause card had to
- * distinguish "told no" from "the ask failed" because it makes POSITIVE claims —
- * a green Active pill, allowances, a plan switch — off the back of an answer.
- * Nothing here claims anything when it is silent. The note above still says the
- * number is on hold and still says it has not been given up, which is the state
- * that existed before this route did.
- *
- * THE COST OF THAT, NAMED. An owner whose read failed reads the cause and is
- * pointed nowhere, because [suspendedNumberNote] deliberately leaves the routes
- * to this function rather than repeating a pointer beside a button that does the
- * thing here. The alternative — a pointer in the note that a landed read then
- * contradicts — is a screen arguing with itself on every load, to save one tap
- * in the case where the network is already failing.
- */
+/** The way to get a number on hold back, before anything else that can be done with it. */
 @Composable
 fun HeldNumberActions(
-    scope: SettingsScope,
     company: CompanyView,
     number: PhoneNumberSummary,
     held: HeldNumbers?,
-    onChanged: () -> Unit,
+    onBringBack: () -> Unit,
+    onOpenPlans: () -> Unit,
+    onOpenHelp: () -> Unit,
 ) {
-    val state = held ?: return
-    val locale = LocalAppLocale.current
-    val price = heldNumberPrice(state, company, locale)
-    val routes =
-        heldNumberRoutes(state, number.id, price, locale, canBuy = company.billing_writes_enabled)
-            ?: return
-
-    Text(
-        routes,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 6.dp),
-    )
-    // ONE PRESS, ONE NUMBER, ONE CONSENT. The route raises the billed quantity
-    // by exactly one per call, so a workspace holding three numbers buys them
-    // back one at a time rather than pressing a button that spends whatever it
-    // finds.
-    if (price != null && canBringBack(state, number.id, price)) {
-        ReinstateControl(scope, number, price, onChanged)
+    val price = held?.let { heldNumberPrice(it, company, LocalAppLocale.current) }
+    val way = wayBack(company, held, number.id, price)
+    val (label, onClick) = when (way) {
+        // The price is on the button, so nobody learns of it after pressing.
+        WayBack.BuyHere -> t("settings.heldBringBackPriced", "price" to price.orEmpty()) to onBringBack
+        WayBack.Upgrade -> t("settings.planUpgradeToPro") to onOpenPlans
+        WayBack.SeeBilling -> t("settingsMore.numberHoldSeeHow") to onOpenPlans
+        WayBack.AskUs -> t("settings.heldGetInTouch") to onOpenHelp
     }
+    Button(onClick, Modifier.fillMaxWidth().padding(top = 12.dp)) { Text(label) }
 }
 
+/** Whether the bigger plan is a second way to get the number back, beside paying for one more. */
+internal fun mayUpgradeInstead(company: CompanyView, held: HeldNumbers?, numberId: String, price: String?): Boolean =
+    held?.can_upgrade == true && wayBack(company, held, numberId, price) == WayBack.BuyHere
+
 /**
- * The button that buys one held number back, and the dialog behind it.
- *
- * THE PRICE IS ON THE BUTTON, not only in the dialog. Somebody who presses a
- * control captioned "Bring it back" and only then learns it costs money has been
- * charged by surprise, which is the shape #277 spent five commits refusing to
- * ship.
- *
- * AND THE PRESS IS CONFIRMED, which is ethical friction rather than friction for
- * its own sake: the route invoices with `always_invoice`, so the charge lands
- * the moment the dialog is confirmed rather than on some later statement.
+ * Buys one held number back. Confirmed first, because the charge lands the
+ * moment this is pressed rather than on some later statement.
  */
 @Composable
-private fun ReinstateControl(
+internal fun BringBackNumberDialog(
     scope: SettingsScope,
     number: PhoneNumberSummary,
     price: String,
+    onDismiss: () -> Unit,
     onChanged: () -> Unit,
 ) {
-    var confirming by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    // One key per attempt-intent, reused across retries of THIS dialog and
-    // regenerated the next time it opens. The route invoices immediately, so a
-    // fresh key for the same decision would be a second charge.
-    var idempotencyKey by remember { mutableStateOf("") }
+    // One key per time this opens, kept across retries: a fresh one for the
+    // same decision would be a second charge.
+    val idempotencyKey = remember { UUID.randomUUID().toString() }
     val coroutines = rememberCoroutineScope()
-    // #228: the buy-back failure is written from a coroutine, outside composition.
     val locale = LocalAppLocale.current
 
     val display = number.number_e164?.let(::formatPhone) ?: t("settings.heldThisNumber")
     val alreadyBack = t("settings.heldAlreadyBack", "number" to display)
     val backNow = t("settings.heldBackNow", "number" to display)
 
-    SecondaryButton(
-        onClick = {
-            idempotencyKey = UUID.randomUUID().toString()
+    ConfirmDialog(
+        title = t("settings.heldBringBackTitle", "number" to display),
+        body = t("settings.heldBringBackBody", "price" to price),
+        confirmLabel = t("settings.heldBringBack"),
+        pending = pending,
+        error = error,
+        onDismiss = { if (!pending) onDismiss() },
+        onConfirm = {
+            pending = true
             error = null
-            confirming = true
-        },
-        modifier = Modifier.padding(top = 8.dp),
-    ) { Text(t("settings.heldBringBackPriced", "price" to price)) }
-
-    if (confirming) {
-        ConfirmDialog(
-            title = t("settings.heldBringBackTitle", "number" to display),
-            body = t("settings.heldBringBackBody", "price" to price),
-            confirmLabel = t("settings.heldBringBack"),
-            pending = pending,
-            error = error,
-            onDismiss = { if (!pending) confirming = false },
-            onConfirm = {
-                pending = true
-                error = null
-                coroutines.launch {
-                    try {
-                        val result = scope.repo.reinstateHeldNumber(
-                            scope.companyId,
-                            number.id,
-                            idempotencyKey,
-                        )
-                        confirming = false
-                        // `already_active` is a SUCCESS with nothing billed —
-                        // an upgrade, or a double press, got there first.
-                        // Reporting it as a failure would send somebody back to
-                        // a button that would charge them for real.
-                        scope.showMessage(
-                            if (result.already_active) alreadyBack else backNow,
-                        )
-                        onChanged()
-                    } catch (cause: Exception) {
-                        error = cause.userMessage(locale)
-                    } finally {
-                        pending = false
-                    }
+            coroutines.launch {
+                try {
+                    val result = scope.repo.reinstateHeldNumber(scope.companyId, number.id, idempotencyKey)
+                    // `already_active` is a SUCCESS with nothing billed: an
+                    // upgrade, or a double press, got there first.
+                    scope.showMessage(if (result.already_active) alreadyBack else backNow)
+                    onDismiss()
+                    onChanged()
+                } catch (cause: Exception) {
+                    error = cause.userMessage(locale)
+                } finally {
+                    pending = false
                 }
-            },
-        )
-    }
+            }
+        },
+    )
 }

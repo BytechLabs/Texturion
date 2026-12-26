@@ -328,7 +328,9 @@ fun relativeTime(
     iso: String,
     now: Instant = Instant.now(),
     style: TimestampFormat.Style = TimestampFormat.Style.SHORT,
-): String = TimestampFormat.label(iso, style, now = now)
+    /** The reader's language when left out. */
+    locale: String? = null,
+): String = TimestampFormat.label(iso, style, locale, now)
 
 /** What a screen reader says: the visible label, then the exact time with its zone. */
 fun spokenTime(iso: String, locale: String, now: Instant = Instant.now()): String =
@@ -356,7 +358,7 @@ class TimedText(val visible: String, val spoken: String)
 @Composable
 inline fun timedText(
     locale: String,
-    noinline label: (String?) -> String = { relativeTime(it.orEmpty()) },
+    noinline label: (String?) -> String = { relativeTime(it.orEmpty(), locale = locale) },
     build: (time: (String?) -> String) -> String,
 ): TimedText = TimedText(
     visible = build(label),
@@ -366,9 +368,12 @@ inline fun timedText(
 /** [timedText] in the reader's language. */
 @Composable
 inline fun timedText(
-    noinline label: (String?) -> String = { relativeTime(it.orEmpty()) },
+    noinline label: ((String?) -> String)? = null,
     build: (time: (String?) -> String) -> String,
-): TimedText = timedText(LocalAppLocale.current, label) { time -> build(time) }
+): TimedText {
+    val locale = LocalAppLocale.current
+    return timedText(locale, label ?: { relativeTime(it.orEmpty(), locale = locale) }) { time -> build(time) }
+}
 
 /**
  * Speaks [text].spoken for the Text that draws [text].visible. A line with no time in it

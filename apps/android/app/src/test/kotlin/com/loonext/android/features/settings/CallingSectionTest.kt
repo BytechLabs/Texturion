@@ -1,5 +1,6 @@
 package com.loonext.android.features.settings
 
+import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +49,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 private const val GREETING =
@@ -158,8 +160,17 @@ class CallingSectionTest {
         show()
         waitFor(hasText(WRITTEN_WORDS, substring = true))
         compose.onNodeWithText("Record your own voice").assertExists()
-        compose.onNodeWithText("Record by phone").assertExists()
         compose.onNodeWithText("Callers hear").assertDoesNotExist()
+    }
+
+    @Test
+    fun `recording by phone is offered once recording has started`() {
+        shadowOf(compose.activity.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        show()
+        waitFor(hasText("Record your own voice"))
+        compose.onNodeWithText("Record by phone").assertDoesNotExist()
+        compose.onNodeWithText("Record your own voice").performScrollTo().performClick()
+        compose.onNodeWithText("Record by phone").assertExists()
     }
 
     @Test

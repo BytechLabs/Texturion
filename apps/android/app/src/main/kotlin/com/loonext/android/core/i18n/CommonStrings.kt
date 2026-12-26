@@ -113,16 +113,14 @@ object CommonStrings : AppStrings.Section {
         /*
          * ── What "selected" says in a bulk bar ────────────────────────────────
          *
-         * Common rather than inbox: the conversation list and the task list both
-         * read these through `BulkSelection.label()`, and two copies of one
-         * sentence is how two surfaces end up disagreeing about the same number.
+         * Common because every list that can be picked from shows them in the same bar.
          *
          * `bulkSelectedAllMatching` deliberately carries NO number. The server
          * has not counted the set yet, and a confident "340 selected" that turns
          * out to be wrong is the trap #275 exists about.
          */
         "common.bulkSelectedCount" to "{count} selected",
-        "common.bulkSelectedAllMatching" to "All matching this filter",
+        "common.bulkSelectedAllMatching" to "All matching",
     )
 
     override val frCA = mapOf(
@@ -196,8 +194,7 @@ object CommonStrings : AppStrings.Section {
         "push.fallbackGenericBody" to "Vous avez une nouvelle notification.",
         "push.reply" to "Répondre",
 
-        "common.bulkSelectedCount" to "{count} sélectionnées",
-        "common.bulkSelectedAllMatching" to
-            "Toutes celles qui correspondent à ce filtre",
+        "common.bulkSelectedCount" to "Sélection : {count}",
+        "common.bulkSelectedAllMatching" to "Tous les résultats",
     )
 }

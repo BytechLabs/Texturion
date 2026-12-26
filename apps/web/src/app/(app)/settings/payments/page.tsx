@@ -17,10 +17,7 @@ import { useT } from "@/i18n/provider";
 export default function PaymentsSettingsPage() {
   const t = useT();
   return (
-    <SettingsPage
-      title={t("payments.settingsTitle")}
-      description={t("payments.settingsDescription")}
-    >
+    <SettingsPage title={t("payments.settingsTitle")}>
       <PaymentsCard />
     </SettingsPage>
   );

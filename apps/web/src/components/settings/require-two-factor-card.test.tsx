@@ -707,7 +707,7 @@ describe("…and the second press before the first save lands", () => {
  *
  * Putting the prompt away in `onSuccess` is the only thing between those two facts.
  * Every sibling call site behind this gate does the same — `ownership-card`,
- * `ownership-view`, `release-number-dialog`, `text-enable-card` and, since the fix,
+ * `ownership-view`, `release-number-dialog`, `landline-row` and, since the fix,
  * `close-workspace-card` — and nothing compares them, so each one is only as safe as
  * its own test.
  */

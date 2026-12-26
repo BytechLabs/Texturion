@@ -25,12 +25,17 @@ func missingFactorTypes(_ factorTypes: [String?]) -> [String] {
     return [factorPasskey, factorAuthenticator].filter { !factorTypes.contains($0) }
 }
 
-private enum EnrolStep: Identifiable {
+/// The one sheet that is open. The next takes the place of the one before it.
+private enum TwoFactorSheet: Identifiable {
+    case choices
+    case turnOff
     case verify(factorId: String, secret: String, uri: String)
     case codes([String])
 
     var id: String {
         switch self {
+        case .choices: "choices"
+        case .turnOff: "turnOff"
         case .verify: "verify"
         case .codes: "codes"
         }
@@ -44,11 +49,10 @@ struct TwoFactorRow: View {
 
     @State private var state: LoadState<MfaState> = .loading
     @State private var refreshKey = 0
-    @State private var step: EnrolStep?
+    @State private var step: TwoFactorSheet?
     @State private var code = ""
     @State private var busy = false
     @State private var actionError: String?
-    @State private var confirmingOff = false
     /// False until the web address says this app may use passkeys for it.
     @State private var passkeysAvailable = false
 
@@ -64,22 +68,15 @@ struct TwoFactorRow: View {
         VStack(alignment: .leading, spacing: 0) {
             switch state {
             case .loading:
-                SettingRow(label: t("settingsMore.twoFactorTitle")) {
-                    ProgressView().controlSize(.small)
-                }
+                ItemRow(title: t("settingsMore.twoFactorTitle"))
             case .failed(let message):
-                SettingRow(label: t("settingsMore.twoFactorTitle"))
+                ItemRow(title: t("settingsMore.twoFactorTitle"))
                 LoadError(message: message, variant: .inline) { refreshKey += 1 }
-                    .padding(.top, 8)
             case .ready(let mfa):
-                if mfa.isEnrolled {
-                    turnedOn(mfa)
-                } else {
-                    turnedOff
-                }
+                row(mfa)
             }
             // A sheet that is open says what went wrong itself.
-            if step == nil, !confirmingOff { ErrorLine(error: actionError) }
+            if step == nil { ErrorLine(error: actionError) }
         }
         .task(id: "\(scope.me.user_id)|\(refreshKey)") {
             if case .ready = state {} else { state = .loading }
@@ -98,6 +95,10 @@ struct TwoFactorRow: View {
         .task { passkeysAvailable = await Passkeys.isDomainAssociated() }
         .sheet(item: $step) { current in
             switch current {
+            case .choices:
+                choices
+            case .turnOff:
+                turnOffSheet
             case .verify(let factorId, let secret, let uri):
                 verifySheet(factorId: factorId, secret: secret, uri: uri)
             case .codes(let codes):
@@ -108,72 +109,94 @@ struct TwoFactorRow: View {
                 }
             }
         }
-        .sheet(isPresented: $confirmingOff) {
-            ConfirmSheet(
-                title: t("settingsMore.turnOffTwoFactorTitle"),
-                message: t("settingsMore.turnOffTwoFactorBody"),
-                confirmLabel: t("settingsMore.turnItOff"),
-                destructive: true,
-                pending: busy,
-                error: actionError,
-                onConfirm: { turnOff() },
-                onDismiss: { confirmingOff = false }
-            )
+    }
+
+    // MARK: - The row and what it opens
+
+    private func row(_ mfa: MfaState) -> some View {
+        // With none left, a lost phone locks its owner out, so the row says it.
+        let noCodesLeft = mfa.isEnrolled && mfa.codesRemaining == 0
+        let warning = t("settingsMore.noRecoveryCodesLeft")
+        return ItemRow(
+            title: t("settingsMore.twoFactorTitle"),
+            detail: noCodesLeft ? TimedText(visible: warning, spoken: warning) : nil,
+            value: t(mfa.isEnrolled ? "account.on" : "account.off"),
+            onOpen: {
+                actionError = nil
+                step = .choices
+            },
+            sign: {
+                if noCodesLeft {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.scaled(IconSize.small, weight: .regular))
+                        .foregroundStyle(BrandColor.overdueAmber)
+                        .accessibilityHidden(true)
+                }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private var choices: some View {
+        if case .ready(let mfa) = state {
+            if mfa.isEnrolled {
+                turnedOn(mfa)
+            } else {
+                turnedOff
+            }
         }
     }
 
-    // MARK: - Off and on
-
     private var turnedOff: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SettingRow(
-                label: t("settingsMore.twoFactorTitle"),
-                hint: passkeysAvailable
-                    ? "\(t("account.twoFactorHint")) \(t("account.passkeyHint"))"
-                    : t("account.twoFactorHint")
-            )
-            WrappingRows(spacing: 8, lineSpacing: 8) {
+        SettingSheet(title: t("settingsMore.twoFactorTitle"), message: t("account.twoFactorHint")) {
+            Group {
+                // The passkey leads where this phone can use one.
                 if passkeysAvailable {
-                    Button(t("settingsMore.tfaUsePasskey")) { beginPasskey() }
-                        .buttonStyle(.secondary)
+                    let hint = t("account.passkeyHint")
+                    ItemRow(
+                        title: t("settingsMore.tfaUsePasskey"),
+                        detail: TimedText(visible: hint, spoken: hint),
+                        onOpen: { beginPasskey() }
+                    )
+                    RowDivider()
                 }
-                Button(t("settingsMore.tfaAddAuthenticator")) { beginEnrolment() }
-                    .buttonStyle(.secondary)
+                ItemRow(title: t("settingsMore.tfaUseAuthenticator"), onOpen: { beginEnrolment() })
             }
-            .controlSize(.small)
             .disabled(busy)
+            ErrorLine(error: actionError)
         }
     }
 
     private func turnedOn(_ mfa: MfaState) -> some View {
         let types = mfa.allFactors.map(\.type)
         let missing = missingFactorTypes(types)
-        return VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                SettingRow(label: t("settingsMore.twoFactorTitle"), hint: t(mfaSummaryKey(types)))
-                Text(codesLeft(mfa.codesRemaining))
-                    .font(.golos(12))
-                    .foregroundStyle(mfa.codesRemaining > 0 ? BrandColor.muted600 : BrandColor.overdueAmber)
-            }
-            WrappingRows(spacing: 8, lineSpacing: 8) {
+        let left = codesLeft(mfa.codesRemaining)
+        return SettingSheet(title: t("settingsMore.twoFactorTitle"), message: t(mfaSummaryKey(types))) {
+            Group {
                 if missing.contains(factorPasskey), passkeysAvailable {
-                    Button(t("settingsMore.tfaAddPasskey")) { beginPasskey() }
-                        .buttonStyle(.secondary)
+                    ItemRow(title: t("settingsMore.tfaAddPasskey"), onOpen: { beginPasskey() })
+                    RowDivider()
                 }
                 if missing.contains(factorAuthenticator) {
-                    Button(t("settingsMore.tfaAddAuthenticator")) { beginEnrolment() }
-                        .buttonStyle(.secondary)
+                    ItemRow(title: t("settingsMore.tfaAddAuthenticator"), onOpen: { beginEnrolment() })
+                    RowDivider()
                 }
-                Button(t("settingsMore.newRecoveryCodes")) { issueCodes() }
-                    .buttonStyle(.secondary)
-                Button(t("settingsMore.turnOff")) {
-                    actionError = nil
-                    confirmingOff = true
-                }
-                .buttonStyle(.secondary(BrandColor.destructive))
+                ItemRow(
+                    title: t("settingsMore.newRecoveryCodes"),
+                    detail: TimedText(visible: left, spoken: left),
+                    onOpen: { issueCodes() }
+                )
+                RowDivider()
+                ItemRow(
+                    title: t("settingsMore.turnOff"),
+                    onOpen: {
+                        actionError = nil
+                        step = .turnOff
+                    }
+                )
             }
-            .controlSize(.small)
             .disabled(busy)
+            ErrorLine(error: actionError)
         }
     }
 
@@ -186,6 +209,22 @@ struct TwoFactorRow: View {
     }
 
     // MARK: - Sheets
+
+    private var turnOffSheet: some View {
+        ConfirmSheet(
+            title: t("settingsMore.turnOffTwoFactorTitle"),
+            message: t("settingsMore.turnOffTwoFactorBody"),
+            confirmLabel: t("settingsMore.turnItOff"),
+            destructive: true,
+            pending: busy,
+            error: actionError,
+            onConfirm: { turnOff() },
+            onDismiss: {
+                step = nil
+                actionError = nil
+            }
+        )
+    }
 
     private func verifySheet(factorId: String, secret: String, uri: String) -> some View {
         ConfirmSheet(
@@ -396,7 +435,7 @@ struct TwoFactorRow: View {
                         )
                     }
                 }
-                confirmingOff = false
+                step = nil
                 refreshKey += 1
                 scope.showMessage(t("settingsMore.twoFactorOff"))
             } catch {

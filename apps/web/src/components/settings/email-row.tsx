@@ -5,18 +5,25 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { SettingRow } from "@/components/settings/setting-row";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { ItemRow } from "@/components/ui/item-row";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
 import { authErrorMessage } from "@/lib/auth/messages";
@@ -31,47 +38,51 @@ function makeSchema(t: Translate) {
 }
 type Values = z.infer<ReturnType<typeof makeSchema>>;
 
-type Step = "closed" | "editing" | "sent";
-
 /**
  * The address you sign in with. Supabase writes to both the old and the new one, and
  * the change counts once both are confirmed (D18).
  *
- * An Apple private-relay address has no Change button: Apple makes it.
+ * An Apple private-relay address can't be changed: Apple makes it.
  */
 export function EmailRow({ email }: { email: string | null }) {
   const t = useT();
   const relay = isApplePrivateRelay(email);
-  const [step, setStep] = useState<Step>("closed");
+  const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  function edit() {
+    setSent(false);
+    setOpen(true);
+  }
 
   return (
-    <SettingRow
-      label={t("account.email")}
-      hint={email ?? undefined}
-      control={
-        !relay &&
-        step !== "editing" && (
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={t("account.changeEmail")}
-            onClick={() => setStep("editing")}
-          >
-            {t("account.change")}
-          </Button>
-        )
-      }
-    >
-      {relay && <p className="text-sm text-muted-foreground">{t("settings.emailRelayNote")}</p>}
-      {step === "editing" && (
-        <EmailForm email={email} onSent={() => setStep("sent")} onCancel={() => setStep("closed")} />
+    <div>
+      <ItemRow title={t("account.email")} detail={email} onOpen={relay ? undefined : edit} />
+      {relay && (
+        <p className="pb-3 text-sm text-muted-foreground">{t("settings.emailRelayNote")}</p>
       )}
-      {step === "sent" && (
-        <p role="status" className="text-sm">
+      {sent && (
+        <p role="status" className="pb-3 text-sm">
           {t("settings.emailChangeSent")}
         </p>
       )}
-    </SettingRow>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("account.changeEmail")}</DialogTitle>
+            <DialogDescription>{t("settings.emailConfirmBoth")}</DialogDescription>
+          </DialogHeader>
+          <EmailForm
+            email={email}
+            onSent={() => {
+              setSent(true);
+              setOpen(false);
+            }}
+            onCancel={() => setOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 
@@ -114,7 +125,7 @@ function EmailForm({
         // before the page's script has loaded.
         method="post"
         onSubmit={(event) => { void form.handleSubmit(submit)(event); }}
-        className="space-y-3 sm:max-w-md"
+        className="space-y-4"
         noValidate
       >
         <FormField
@@ -124,24 +135,23 @@ function EmailForm({
             <FormItem>
               <FormLabel>{t("settings.emailNewLabel")}</FormLabel>
               <FormControl>
-                {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- Change was just pressed, and this field is what it opens. */}
+                {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- The row was just pressed, and this field is what it opens. */}
                 <Input type="email" autoComplete="email" inputMode="email" autoFocus {...field} />
               </FormControl>
-              <FormDescription>{t("settings.emailConfirmBoth")}</FormDescription>
               <FormMessage />
             </FormItem>
           )}
         />
-        <div className="flex flex-wrap gap-2">
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onCancel}>
+            {t("common.cancel")}
+          </Button>
           <Button type="submit" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting
               ? t("settings.emailSending")
               : t("account.changeEmail")}
           </Button>
-          <Button type="button" variant="outline" onClick={onCancel}>
-            {t("common.cancel")}
-          </Button>
-        </div>
+        </DialogFooter>
       </form>
     </Form>
   );

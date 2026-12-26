@@ -1121,7 +1121,7 @@ teamRoutes.post("/invites/accept", async (c) => {
     return errorResponse(
       c,
       "conflict",
-      "This invite is no longer valid (accepted, revoked, or expired).",
+      "This invite has expired or was already used. Ask your team for a new one.",
       { key: "apiRefusals.teamInviteNoLongerValid" },
     );
   }

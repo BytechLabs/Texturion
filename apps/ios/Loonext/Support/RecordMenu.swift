@@ -48,7 +48,7 @@ struct RecordMenuContent: View {
     }
 
     private func title(_ action: RecordAction) -> String {
-        AppStrings.translate(appLocale, action.labelKey)
+        AppStrings.translate(appLocale, action.labelKey, action.count.map { ["count": String($0)] } ?? [:])
     }
 
     private func title(_ choice: RecordSubAction) -> String {
@@ -134,6 +134,13 @@ func recordActionSymbol(_ id: String) -> String {
     case "call", "call-back": return "phone"
     case "cancel": return "xmark"
     case "numbers": return "phone"
+    case "select-all", "select-matching": return "checkmark.square"
+    case "export-csv": return "square.and.arrow.up"
+    case "merge": return "arrow.triangle.merge"
+    case "unassign": return "person.badge.minus"
+    case "priority": return "flag"
+    case "not-done": return "arrow.uturn.backward"
+    case "make-again": return "arrow.clockwise"
     case "remove-member": return "person.badge.minus"
     case "resend": return "paperplane"
     case "rename": return "pencil"

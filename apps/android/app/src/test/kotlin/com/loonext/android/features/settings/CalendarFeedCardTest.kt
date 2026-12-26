@@ -74,7 +74,20 @@ class CalendarFeedCardTest {
 
     private fun openWorking() {
         open("""{"active":true,"created_at":"2026-08-01T09:00:00Z","last_read_at":null}""")
+        pressRow("On")
         waitFor(en("neverRead"))
+    }
+
+    private fun openOff() {
+        open("""{"active":false}""")
+        pressRow("Off")
+        waitFor(en("create"))
+    }
+
+    /** Presses the card's one row once it says [state]. */
+    private fun pressRow(state: String) {
+        waitFor(state)
+        press(en("linkTitle"))
     }
 
     private fun waitFor(text: String) = waitUntil { count(text) > 0 }
@@ -96,8 +109,7 @@ class CalendarFeedCardTest {
 
     @Test
     fun `a new link is sent to a computer as the page that adds it`() {
-        open("""{"active":false}""")
-        waitFor(en("create"))
+        openOff()
         press(en("create"))
         waitFor(en("onComputer"))
         compose.onNodeWithText(en("linkPrivate")).assertExists()
@@ -129,9 +141,8 @@ class CalendarFeedCardTest {
 
     @Test
     fun `a new link that does not work says so until it does`() {
-        open("""{"active":false}""")
+        openOff()
         server.answers["GET $LINK_PATH"] = MockResponse(code = 404, body = "")
-        waitFor(en("create"))
         press(en("create"))
         waitFor(en("linkBroken", mapOf("status" to "404")))
 
@@ -163,7 +174,8 @@ class CalendarFeedCardTest {
 
         server.answer("GET $FEED", """{"active":false}""")
         confirm(en("revoke"))
-        waitFor(en("create"))
+        waitFor("Off")
+        assertEquals(0, count(en("revokeBody")))
         assertEquals(listOf("DELETE $FEED"), server.sent.toList())
     }
 
@@ -187,6 +199,7 @@ class CalendarFeedCardTest {
     fun `a working calendar says when it last checked`() {
         val sixMinutesAgo = Instant.now().minusSeconds(6 * 60).toString()
         open("""{"active":true,"created_at":"2026-08-01T09:00:00Z","last_read_at":"$sixMinutesAgo"}""")
+        pressRow("On")
         val spoken = en("lastRead", mapOf("when" to TimestampFormat.spoken(sixMinutesAgo, MessageLocale.EN)))
         waitUntil { compose.onAllNodesWithContentDescription(spoken).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, count(en("neverRead")))

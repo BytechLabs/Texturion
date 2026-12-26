@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TextEnablement } from "@/lib/api/types";
 import { ApiError } from "@/lib/api/error";
-import { TextEnableCard } from "./text-enable-card";
+import { LandlineRow } from "./landline-row";
 
 /** POST /v1/text-enablements/:id/cancel — the withdrawal, sent to the carrier. */
 const cancelOrder = vi.fn();
@@ -44,7 +44,7 @@ function useCancelTextEnablementStub() {
 }
 
 // Only the one mutation is replaced; the rest of the module — including the upload,
-// resubmit and verification hooks this card also reaches for — stays real.
+// resubmit and verification hooks this row also reaches for — stays real.
 vi.mock("@/lib/api/text-enablement", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useCancelTextEnablement: useCancelTextEnablementStub,
@@ -75,17 +75,62 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+const show = (order: TextEnablement) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <LandlineRow order={order} />
+    </QueryClientProvider>,
+  );
+const openRow = () => fireEvent.click(screen.getByRole("button", { name: /555-0142/ }));
+const buttons = () => screen.getAllByRole("button").map((button) => button.textContent);
+
+describe("the row", () => {
+  it("says what it waits for, and keeps every action behind the press", () => {
+    show(IN_PROGRESS);
+    expect(buttons()).toEqual(["(415) 555-0142Adding textingWaiting for your current carrier"]);
+  });
+
+  it("asks for the documents, and offers to send only once a file is chosen", () => {
+    show({ ...IN_PROGRESS, status: "pending", has_loa: false, has_bill: false });
+    expect(screen.getByText("Action needed")).toBeDefined();
+    expect(screen.getByText("Add your authorization and a recent bill")).toBeDefined();
+    openRow();
+    expect(screen.queryByRole("button", { name: "Upload documents" })).toBeNull();
+    const [letter] = document.querySelectorAll<HTMLInputElement>("input[type=file]");
+    const file = new File(["%PDF"], "letter.pdf", { type: "application/pdf" });
+    fireEvent.change(letter, { target: { files: [file] } });
+    expect(screen.getByRole("button", { name: "Upload documents" })).toBeDefined();
+  });
+
+  it("sends a chosen file before it offers to resubmit", () => {
+    show({ ...IN_PROGRESS, status: "failed" });
+    openRow();
+    expect(screen.getByRole("button", { name: "Resubmit" })).toBeDefined();
+    const [letter] = document.querySelectorAll<HTMLInputElement>("input[type=file]");
+    const file = new File(["%PDF"], "letter.pdf", { type: "application/pdf" });
+    fireEvent.change(letter, { target: { files: [file] } });
+    expect(screen.queryByRole("button", { name: "Resubmit" })).toBeNull();
+  });
+
+  it("asks for the carrier's code on its own, and for the digits once one is sent", () => {
+    show(IN_PROGRESS);
+    openRow();
+    fireEvent.click(screen.getByRole("button", { name: /^Verify you own this number/ }));
+    expect(screen.getByRole("button", { name: "Text a code" })).toBeDefined();
+    expect(screen.queryByLabelText("Verification code")).toBeNull();
+  });
+});
+
 describe("withdrawing a landline order", () => {
   /** Mount with an order that can still be withdrawn, and open the dialog. */
   function openCancel() {
     const view = render(
       <QueryClientProvider client={new QueryClient()}>
-        <TextEnableCard order={IN_PROGRESS} />
+        <LandlineRow order={IN_PROGRESS} />
       </QueryClientProvider>,
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Stop adding texting" }),
-    );
+    openRow();
+    fireEvent.click(screen.getByRole("button", { name: "Stop adding texting" }));
     return view;
   }
 

@@ -4,11 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import com.loonext.android.ui.common.SecondaryButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,124 +19,107 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.RejectionDomain
-import com.loonext.android.core.model.explainRejection
 import com.loonext.android.core.model.needsHumanHelp
+import com.loonext.android.core.model.readRejection
 import com.loonext.android.core.model.resubmissionWait
+import com.loonext.android.features.tasks.warningInk
+import com.loonext.android.ui.common.IconSize
+
+/** What a carrier turned down and what to change, in plain words with a sign beside it. */
+@Composable
+internal fun SignedReason(domain: RejectionDomain, reason: String?) {
+    val (known, said) = readRejection(domain, reason, LocalAppLocale.current)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    WithWarningSign {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            known.map { it.what to it.fix }.ifEmpty {
+                listOf(t("settingsMore.rejectionUnknownWhat") to t("settingsMore.rejectionUnknownFix"))
+            }.forEach { (what, fix) ->
+                Column {
+                    Text(what, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text(fix, style = MaterialTheme.typography.bodyMedium, color = muted)
+                }
+            }
+            if (said != null) {
+                Text(
+                    t("settingsMore.carrierSaid", "reason" to said),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = muted,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun WithWarningSign(content: @Composable () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(
+            Icons.Outlined.WarningAmber,
+            contentDescription = null,
+            tint = warningInk(),
+            modifier = Modifier.size(IconSize.Default),
+        )
+        content()
+    }
+}
+
+/** What to do about a field or a file the carrier turned down, right under it. */
+@Composable
+internal fun RefusedHelp(text: String) {
+    val color = MaterialTheme.colorScheme.error
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = color, modifier = Modifier.size(IconSize.Small))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = color)
+    }
+}
 
 /**
- * #352 — what a rejected customer reads, and the one thing they do next.
- *
- * Mirror of `apps/web/src/components/settings/rejection-notice.tsx`. `docs/
- * DESIGN.md` G7 has always required *"rejection reason in plain language +
- * 'Fix and resubmit' form"*; the form shipped and the plain language did not, so
- * a customer saw the carrier's own token — `BRAND_LEGAL_NAME_MISMATCH` —
- * followed by a sixteen-field form.
- *
- * Each part answers a specific failure, and they are the same failures on every
- * platform:
- *
- * - **Two sentences, G10's shape** (*"what happened + what to do"*). The old
- *   copy had only the first half, in the carrier's vocabulary.
- * - **A jump to the field**, which matters MORE here than on the web: the fix
- *   form is collapsed behind an "Edit your details" button, so a rejection on a
- *   phone was two taps and a scroll away from the thing that was wrong.
- * - **The carrier's own words stay on screen**, demoted, never hidden. When the
- *   catalogue does not recognise a reason that text is all the customer has.
- * - **The wait is stated**, because a second wait of unknown length is where
- *   people give up.
- * - **The second rejection offers a person.** By then they cannot tell what is
- *   wrong from what we have shown them, and a third solo attempt buys another
- *   multi-day carrier review to learn the same thing.
+ * What a rejected registration says above its form, and the one thing to do next: a jump to the
+ * field that was wrong. The wait is stated, because a second one of unknown length is where people
+ * give up, and the second refusal offers a person. Mirrors rejection-notice.tsx.
  */
 @Composable
-fun RejectionNotice(
-    domain: RejectionDomain,
+internal fun RejectionNotice(
+    scope: SettingsScope,
     reason: String?,
     submissionCount: Int?,
     onGoToField: (String) -> Unit,
-    /** Null inside a dialog: the card behind it already offers our help. */
-    helpScope: SettingsScope? = null,
 ) {
-    // #228: both the guidance and the wait are plain functions with a defaulted
-    // locale — they read the English table unless somebody names a language, and
-    // the parity vectors depend on that default. This is composition, so the
-    // reader's own language is to hand and the two sentences that tell a rejected
-    // customer what to do next are said in it.
     val locale = LocalAppLocale.current
-    val guidance = explainRejection(domain, reason, locale)
-    val stuck = needsHumanHelp(submissionCount)
-    val subject = if (domain == RejectionDomain.PORT) {
-        t("settingsMore.subjectTransfer")
-    } else {
-        t("settingsMore.subjectRegistration")
-    }
     var isAskingUs by remember { mutableStateOf(false) }
-    if (isAskingUs && helpScope != null) {
+    if (isAskingUs) {
         SupportMessageSheet(
-            graph = helpScope.graph,
-            companyId = helpScope.companyId,
+            graph = scope.graph,
+            companyId = scope.companyId,
             title = t("settingsMore.getHelp"),
-            about = if (domain == RejectionDomain.PORT) "port_rejected" else "registration_rejected",
-            showMessage = helpScope.showMessage,
+            about = "registration_rejected",
+            showMessage = scope.showMessage,
             onDismiss = { isAskingUs = false },
         )
     }
 
-    Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(
-                guidance?.what
-                    ?: t("settingsMore.rejectionUnknownWhat", "subject" to subject),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                guidance?.fix ?: t("settingsMore.rejectionUnknownFix"),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            if (!reason.isNullOrBlank()) {
-                // Carrier-authored, unbounded, and frequently one long token.
-                // Kept visible so a support conversation can quote the same
-                // string the customer is looking at.
-                Text(
-                    t("settingsMore.carrierSaid", "reason" to reason),
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+    SignedReason(RejectionDomain.REGISTRATION, reason)
+    ReadOnlyLine(resubmissionWait(RejectionDomain.REGISTRATION, locale), Modifier.padding(top = 10.dp))
+    val field = readRejection(RejectionDomain.REGISTRATION, reason, locale).known.firstNotNullOfOrNull { it.field }
+    val offersHelp = needsHumanHelp(submissionCount)
+    if (field != null || offersHelp) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+            if (field != null) {
+                SecondaryButton(onClick = { onGoToField(field) }, compact = true) {
+                    Text(t("settingsMore.takeMeToIt"))
+                }
             }
-            Text(
-                resubmissionWait(domain, locale),
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-            val field = guidance?.field
-            if (field != null || (stuck && helpScope != null)) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(top = 2.dp),
-                ) {
-                    if (field != null) {
-                        SecondaryButton(onClick = { onGoToField(field) }, compact = true) {
-                            Text(t("settingsMore.takeMeToIt"))
-                        }
-                    }
-                    if (stuck && helpScope != null) {
-                        // Offered ALONGSIDE the form, not instead of it —
-                        // somebody who now knows what to change should not wait
-                        // for a reply before changing it.
-                        SecondaryButton(onClick = { isAskingUs = true }, compact = true) {
-                            Text(t("settingsMore.getHelp"))
-                        }
-                    }
+            // Beside the form rather than in place of it: somebody who now knows what to
+            // change should not wait for a reply first.
+            if (offersHelp) {
+                SecondaryButton(onClick = { isAskingUs = true }, compact = true) {
+                    Text(t("settingsMore.getHelp"))
                 }
             }
         }

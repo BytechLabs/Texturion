@@ -52,16 +52,15 @@ export const threadEn = {
   agoHours: "{count} hours ago",
   agoSinceWriting: "since you started writing",
   sysAppointmentConfirmed: "They confirmed the appointment",
-  /*
-   * #274 — what each merge token fills in. Both phones have said these since #228 reached them; the web imported the shared table and rendered whatever English came back. The token itself stays English on every client: it is what a person types between braces and what the server matches on.
-   */
-  mergeAddress: "The address on their contact",
-  mergeBusinessName: "Your business name",
-  mergeFirstName: "The customer's first name",
-  mergeJobDay: "The day of their next booked visit",
-  mergeJobTime: "The time of it",
-  mergeMyName: "Your first name",
-  mergeOurNumber: "The number they reply to",
+  // What each blank in a template is called. The {token} itself stays English:
+  // the server matches on it.
+  mergeAddress: "Address",
+  mergeBusinessName: "Business",
+  mergeFirstName: "First name",
+  mergeJobDay: "Day",
+  mergeJobTime: "Time",
+  mergeMyName: "My name",
+  mergeOurNumber: "Our number",
   serverOnlyTokensNote: "The day and time fill in when you send.",
 
 
@@ -443,8 +442,8 @@ export const threadEn = {
   quietHoursAround: "That is around {hour} for this customer.",
   theirTimeSet: "It's about {time} where they are.",
   theirTimeAreaCode: "It's about {time} where they are, going by their area code.",
-  theirTimeUnknown: "It's about {time} at your business. We don't know their timezone.",
-  setTheirTimezone: "Set their timezone",
+  theirTimeUnknown: "It's about {time} at your business. We don't know their time zone.",
+  setTheirTimezone: "Set their time zone",
   quietHoursTail: "You can send it anyway, or pick a time in their morning.",
   pickAnotherTime: "Pick another time",
   scheduleItAnyway: "Schedule it anyway",
@@ -872,13 +871,13 @@ export const threadFr: Translated<typeof threadEn> = {
   agoHours: "il y a {count} heures",
   agoSinceWriting: "depuis que vous avez commencé à écrire",
   sysAppointmentConfirmed: "Le client a confirmé le rendez-vous",
-  mergeAddress: "L'adresse inscrite à sa fiche de contact",
-  mergeBusinessName: "Le nom de votre entreprise",
-  mergeFirstName: "Le prénom du client",
-  mergeJobDay: "Le jour de sa prochaine visite prévue",
-  mergeJobTime: "L'heure de celle-ci",
-  mergeMyName: "Votre prénom",
-  mergeOurNumber: "Le numéro auquel il répond",
+  mergeAddress: "Adresse",
+  mergeBusinessName: "Entreprise",
+  mergeFirstName: "Prénom",
+  mergeJobDay: "Jour",
+  mergeJobTime: "Heure",
+  mergeMyName: "Mon prénom",
+  mergeOurNumber: "Notre numéro",
   serverOnlyTokensNote: "Le jour et l'heure se remplissent à l'envoi.",
 
 

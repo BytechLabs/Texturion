@@ -33,7 +33,7 @@ import {
 } from "@loonext/shared";
 import { sayEnglish } from "@/i18n/translate";
 import { ApiError } from "@/lib/api/error";
-import { NumberCard } from "./number-card";
+import { NumberRow } from "./number-row";
 
 const COMPANY = "c-1";
 
@@ -152,7 +152,7 @@ let client: QueryClient;
 function tree() {
   return (
     <QueryClientProvider client={client}>
-      <NumberCard number={HOSTED} subscriptionActive offersOwnSettings={false} />
+      <NumberRow number={HOSTED} subscriptionActive offersOwnSettings={false} />
     </QueryClientProvider>
   );
 }
@@ -228,10 +228,16 @@ const removeTexting = () =>
 const confirmBox = () =>
   screen.getByLabelText<HTMLInputElement>(/to confirm/);
 
-/** Mount the card, open the release dialog, and stop there. */
+/** Press the number, then Release. */
+function pressRelease() {
+  fireEvent.click(screen.getByRole("button", { name: /555-0142/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Release" }));
+}
+
+/** Mount the row, open the release dialog, and stop there. */
 function openTheDialog() {
   const view = render(tree());
-  fireEvent.click(screen.getByRole("button", { name: "Release" }));
+  pressRelease();
   return view;
 }
 
@@ -627,7 +633,7 @@ describe("what keeps the release two presses deep", () => {
     expect(screen.getByRole("alert").textContent).toBe("Already released");
 
     fireEvent.click(screen.getByRole("button", { name: "Keep texting" }));
-    fireEvent.click(screen.getByRole("button", { name: "Release" }));
+    pressRelease();
 
     expect(
       confirmBox().value,

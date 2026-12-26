@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CompanyView, PhoneNumberSummary } from "@/lib/api/types";
+import type { CompanyView, PhoneNumberSummary, PortRequest, TextEnablement } from "@/lib/api/types";
 import NumbersSettingsPage from "./page";
 
 /**
@@ -13,6 +13,9 @@ const state = {
   company: null as unknown as CompanyView,
   numbers: [] as PhoneNumberSummary[],
   portsPending: false,
+  portsFailed: false,
+  ports: [] as PortRequest[],
+  landlines: [] as TextEnablement[],
   registrationUnfinished: false,
 };
 
@@ -68,10 +71,15 @@ vi.mock("@/lib/api/numbers", () => ({
   }),
 }));
 vi.mock("@/lib/api/porting", () => ({
-  usePortRequests: () => ({ isPending: state.portsPending }),
+  usePortRequests: () => ({
+    isPending: state.portsPending,
+    isError: state.portsFailed,
+    data: { data: state.ports },
+    refetch: vi.fn(),
+  }),
 }));
 vi.mock("@/lib/api/text-enablement", () => ({
-  useTextEnablements: () => ({ isPending: false }),
+  useTextEnablements: () => ({ isPending: false, isError: false, data: { data: state.landlines } }),
 }));
 vi.mock("@/lib/api/registration", () => ({
   useRegistration: () => ({ isPending: false, data: undefined }),
@@ -93,8 +101,9 @@ vi.mock("@/lib/api/billing", () => ({
 const numberCard = vi.hoisted(() => ({
   props: [] as { subscriptionActive?: boolean; offersOwnSettings: boolean }[],
 }));
-vi.mock("@/components/settings/number-card", () => ({
-  NumberCard: (props: {
+vi.mock("@/components/settings/number-row", () => ({
+  needsNumberChoice: ({ status }: PhoneNumberSummary) => status === "provision_failed",
+  NumberRow: (props: {
     number: PhoneNumberSummary;
     subscriptionActive?: boolean;
     offersOwnSettings: boolean;
@@ -112,11 +121,15 @@ vi.mock("@/components/settings/start-port-dialog", () => ({
 vi.mock("@/components/settings/start-text-enable-dialog", () => ({
   StartTextEnableDialog: () => null,
 }));
-vi.mock("@/components/settings/port-section", () => ({
-  PortSection: () => null,
+vi.mock("@/components/settings/port-row", () => ({
+  PortRow: ({ port, isNamedByBanner }: { port: PortRequest; isNamedByBanner?: boolean }) => (
+    <div>{`port:${port.status}${isNamedByBanner ? ":named" : ""}`}</div>
+  ),
 }));
-vi.mock("@/components/settings/text-enable-section", () => ({
-  TextEnableSection: () => null,
+vi.mock("@/components/settings/landline-row", () => ({
+  LandlineRow: ({ order, isNamedByBanner }: { order: TextEnablement; isNamedByBanner?: boolean }) => (
+    <div>{`landline:${order.status}${isNamedByBanner ? ":named" : ""}`}</div>
+  ),
 }));
 vi.mock("@/components/settings/registration-section", () => ({
   RegistrationSection: () => <div>registration</div>,
@@ -165,6 +178,9 @@ beforeEach(() => {
   held.asked = false;
   held.data = undefined;
   state.portsPending = false;
+  state.portsFailed = false;
+  state.ports = [];
+  state.landlines = [];
   state.registrationUnfinished = false;
   numberCard.props = [];
 });
@@ -246,6 +262,74 @@ describe("a number's own settings", () => {
 });
 
 describe("the order of the page", () => {
+  /** The words given, in the order the page has them. */
+  const order = (html: string, ...words: string[]) =>
+    words.toSorted((a, b) => html.indexOf(a) - html.indexOf(b));
+
+  const transfer = (status: string, e164: string) =>
+    ({ id: e164, status, phone_e164: e164, assignment_blocked: false }) as unknown as PortRequest;
+
+  const landline = (status: string, e164: string) =>
+    ({ id: e164, status, phone_e164: e164 }) as unknown as TextEnablement;
+
+  it("puts what waits for somebody above the numbers that work", () => {
+    state.numbers = [activeNumber()];
+    state.ports = [transfer("in-process", "+14165550143"), transfer("exception", "+14165550144")];
+    state.landlines = [landline("in-progress", "+14165550147"), landline("failed", "+14165550148")];
+    const right = [
+      "landline:failed",
+      "port:exception",
+      "card:active",
+      "port:in-process",
+      "landline:in-progress",
+    ];
+    expect(order(render(), ...right.toReversed())).toEqual(right);
+  });
+
+  it("draws the transfers and the landlines in the same list as the numbers", () => {
+    state.numbers = [activeNumber()];
+    state.landlines = [landline("in-progress", "+14165550147")];
+    state.ports = [transfer("exception", "+14165550144")];
+    const list = /<ul[^>]*>.*?<\/ul>/s.exec(render())?.[0] ?? "";
+    expect(list).toContain("port:exception");
+    expect(list).toContain("card:active");
+    expect(list).toContain("landline:in-progress");
+  });
+
+  it("puts the transfer the banner names first, where its link leads", () => {
+    state.company = company({ needs_you: { kind: "transfer_rejected", number: "+14165550146" } });
+    state.ports = [transfer("exception", "+14165550144"), transfer("draft", "+14165550146")];
+    const html = render();
+    expect(order(html, "port:exception", "port:draft:named")).toEqual(["port:draft:named", "port:exception"]);
+    expect(html.split('id="needs-you"')).toHaveLength(2);
+  });
+
+  it("says so when the transfers couldn't be loaded, and keeps the numbers", () => {
+    state.numbers = [activeNumber()];
+    state.portsFailed = true;
+    const html = render();
+    expect(html).toContain("card:active");
+    expect(html).toContain("Try again");
+  });
+
+  it("puts the registration first when the banner is about that", () => {
+    state.numbers = [activeNumber()];
+    state.landlines = [landline("failed", "+14165550148")];
+    state.registrationUnfinished = true;
+    state.company = company({ needs_you: { kind: "registration_rejected", number: null } });
+    const html = render();
+    expect(order(html, "landline:failed", "registration")).toEqual(["registration", "landline:failed"]);
+    expect(html.split("registration")).toHaveLength(2);
+  });
+
+  it("puts a number that still has to be picked above the ones that work", () => {
+    state.numbers = [activeNumber(), { ...activeNumber(), id: "n2", status: "provision_failed" }];
+    expect(order(render(), "card:active", "card:provision_failed")).toEqual([
+      "card:provision_failed",
+      "card:active",
+    ]);
+  });
+
   it("puts US registration above everything else until it is approved", () => {
     state.numbers = [activeNumber()];
     state.registrationUnfinished = true;

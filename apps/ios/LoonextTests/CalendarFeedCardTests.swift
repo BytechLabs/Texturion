@@ -357,8 +357,8 @@ final class CalendarFeedCardTests: XCTestCase {
 
     func testANewLinkAndTurningItOffBothAskFirst() throws {
         let source = collapsingWhitespace(try cardSource())
-        XCTAssertTrue(source.contains(#"Button(t("calendarFeed.rotate")) { ask(.rotate) }"#))
-        XCTAssertTrue(source.contains(#"Button(t("calendarFeed.revoke")) { ask(.revoke) }"#))
+        XCTAssertTrue(source.contains(#"ItemRow(title: t("calendarFeed.rotate"), onOpen: { show(.rotate) })"#))
+        XCTAssertTrue(source.contains(#"ItemRow(title: t("calendarFeed.revoke"), onOpen: { show(.revoke) })"#))
         for key in ["rotateTitle", "rotateBody", "revokeTitle", "revokeBody"] {
             XCTAssertTrue(source.contains("calendarFeed.\(key)"), "the question does not say \(key)")
         }
@@ -369,7 +369,7 @@ final class CalendarFeedCardTests: XCTestCase {
     func testTheCardIsTheOneCalendarSection() throws {
         let card = try cardSource()
         XCTAssertTrue(card.contains(#"anchor: "calendar""#), "the card is not the one Calendar anchor")
-        for key in ["sectionTitle", "sectionDescription", "create", "addToApple", "copy", "linkPrivate"] {
+        for key in ["sectionTitle", "linkTitle", "sectionDescription", "create", "addToApple", "copy", "linkPrivate"] {
             XCTAssertTrue(card.contains("calendarFeed.\(key)"), "the card does not say \(key)")
         }
     }

@@ -46,7 +46,7 @@ struct MoveNumberStep: View {
         ) {
             PortFormFields(
                 form: $form,
-                wireless: isWireless,
+                asksForPin: isWireless,
                 country: moving.check.country ?? company.country,
                 enabled: !saving
             )
@@ -61,7 +61,7 @@ struct MoveNumberStep: View {
             InlineError(error)
             PrimaryButton(
                 title: text(saving ? "setup.saving" : "setup.continue"),
-                enabled: !saving && form.isComplete(wireless: isWireless),
+                enabled: !saving && form.isComplete(asksForPin: isWireless),
                 action: save
             )
             SetupNote(text("setup.moveNote"))

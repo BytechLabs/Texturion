@@ -6,7 +6,6 @@ import android.net.Uri
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,14 +24,14 @@ import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.SkeletonBlock
 import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.common.rememberHaptics
-import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
@@ -64,13 +63,9 @@ fun CalendarFeedCard(scope: SettingsScope) {
         }
     }
 
-    SettingsCard(
-        anchor = "calendar",
-        title = t("calendarFeed.sectionTitle"),
-        description = t("calendarFeed.sectionDescription"),
-    ) {
+    SettingsCard(title = t("calendarFeed.sectionTitle"), anchor = "calendar") {
         when (val current = state) {
-            is LoadState.Loading -> SkeletonBlock(width = 180.dp, height = 40.dp)
+            is LoadState.Loading -> ItemRow(t("calendarFeed.linkTitle"))
             is LoadState.Failed -> LoadError(
                 current.message,
                 onRetry = { refreshKey++ },
@@ -82,7 +77,8 @@ fun CalendarFeedCard(scope: SettingsScope) {
     }
 }
 
-private enum class Asking { NewLink, TurnOff }
+/** One at a time: the sheet closes before a question opens. */
+private enum class CalendarView { Link, NewLink, TurnOff }
 
 @Composable
 private fun CalendarFeedBody(
@@ -96,7 +92,7 @@ private fun CalendarFeedBody(
 
     // The server gives the link once and can't show it again.
     var link by remember { mutableStateOf<String?>(null) }
-    var asking by remember { mutableStateOf<Asking?>(null) }
+    var view by remember { mutableStateOf<CalendarView?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -106,7 +102,6 @@ private fun CalendarFeedBody(
         coroutines.launch {
             try {
                 change()
-                asking = null
                 onChanged()
             } catch (cause: CancellationException) {
                 throw cause
@@ -120,73 +115,106 @@ private fun CalendarFeedBody(
 
     fun create() = run {
         link = scope.repo.createCalendarFeed(scope.companyId).url
+        view = CalendarView.Link
         haptics.confirm()
     }
 
     fun turnOff() = run {
         scope.repo.revokeCalendarFeed(scope.companyId)
+        link = null
+        view = null
         haptics.reject()
     }
 
-    fun ask(question: Asking) {
+    fun show(next: CalendarView) {
         error = null
-        asking = question
+        view = next
     }
 
-    val newLink = link
-    when {
-        newLink != null -> NewCalendarLink(newLink, scope.graph.http)
+    val isOn = link != null || status.active
+    ItemRow(
+        title = t("calendarFeed.linkTitle"),
+        value = t(if (isOn) "account.on" else "account.off"),
+        onOpen = { show(CalendarView.Link) },
+    )
 
-        status.active -> {
-            val lastRead = timedText(locale) { time ->
-                status.last_read_at
-                    ?.let { t("calendarFeed.lastRead", "when" to time(it)) }
-                    ?: t("calendarFeed.neverRead")
-            }
-            ReadOnlyLine(lastRead.visible, Modifier.spokenAs(lastRead))
-            Spacer(Modifier.height(8.dp))
-            ButtonFlow {
-                SecondaryButton(onClick = { ask(Asking.NewLink) }) {
-                    Text(t("calendarFeed.rotate"))
-                }
-                SecondaryButton(
-                    onClick = { ask(Asking.TurnOff) },
-                    color = MaterialTheme.colorScheme.error,
-                ) { Text(t("calendarFeed.revoke")) }
-            }
-        }
+    when (view) {
+        CalendarView.Link -> LinkSheet(
+            link = link,
+            status = status,
+            http = scope.graph.http,
+            busy = busy,
+            error = error,
+            onCreate = ::create,
+            onAsk = ::show,
+            onDismiss = { view = null },
+        )
 
-        else -> {
-            SecondaryButton(onClick = ::create, enabled = !busy) {
-                Text(t("calendarFeed.create"))
-            }
-            InlineError(error, Modifier.announcesChanges())
-        }
-    }
-
-    when (asking) {
-        Asking.NewLink -> ConfirmDialog(
+        CalendarView.NewLink -> ConfirmDialog(
             title = t("calendarFeed.rotateTitle"),
             body = t("calendarFeed.rotateBody"),
             confirmLabel = t("calendarFeed.rotate"),
             pending = busy,
             error = error,
-            onDismiss = { asking = null },
+            onDismiss = { view = null },
             onConfirm = ::create,
         )
 
-        Asking.TurnOff -> ConfirmDialog(
+        CalendarView.TurnOff -> ConfirmDialog(
             title = t("calendarFeed.revokeTitle"),
             body = t("calendarFeed.revokeBody"),
             confirmLabel = t("calendarFeed.revoke"),
             destructive = true,
             pending = busy,
             error = error,
-            onDismiss = { asking = null },
+            onDismiss = { view = null },
             onConfirm = ::turnOff,
         )
 
         null -> Unit
+    }
+}
+
+/** The link and what can be done with it. [link] is only known right after it was made. */
+@Composable
+private fun LinkSheet(
+    link: String?,
+    status: CalendarFeedStatus,
+    http: OkHttpClient,
+    busy: Boolean,
+    error: String?,
+    onCreate: () -> Unit,
+    onAsk: (CalendarView) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val body = when {
+        link != null -> plain(t("calendarFeed.onComputer"))
+        status.active -> timedText(LocalAppLocale.current) { time ->
+            status.last_read_at
+                ?.let { t("calendarFeed.lastRead", "when" to time(it)) }
+                ?: t("calendarFeed.neverRead")
+        }
+        else -> plain(t("calendarFeed.sectionDescription"))
+    }
+    SettingSheet(t("calendarFeed.linkTitle"), body, onDismiss) {
+        when {
+            link != null -> {
+                NewCalendarLink(link, http)
+                Spacer(Modifier.height(8.dp))
+            }
+
+            status.active -> {
+                ItemRow(t("calendarFeed.rotate"), onOpen = { onAsk(CalendarView.NewLink) })
+                RowDivider()
+            }
+
+            else -> {
+                Button(onClick = onCreate, enabled = !busy) { Text(t("calendarFeed.create")) }
+                InlineError(error, Modifier.announcesChanges())
+                return@SettingSheet
+            }
+        }
+        ItemRow(t("calendarFeed.revoke"), onOpen = { onAsk(CalendarView.TurnOff) })
     }
 }
 
@@ -218,13 +246,6 @@ private fun NewCalendarLink(link: String, http: OkHttpClient) {
     val sendTitle = t("calendarFeed.sendToComputer")
     var copied by remember(link) { mutableStateOf(false) }
 
-    // The button that made the link is gone, so this is what says it worked.
-    Text(
-        t("calendarFeed.onComputer"),
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.announcesChanges(),
-    )
-    Spacer(Modifier.height(12.dp))
     ButtonFlow {
         Button(onClick = { shareText(context, googleCalendarAddress(link), sendTitle) }) {
             Text(sendTitle)

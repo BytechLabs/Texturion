@@ -361,7 +361,7 @@ func defaultVoicemailGreeting(companyName: String, locale: String? = nil) -> Str
     AppStrings.translate(locale, "settings.defaultVoicemailGreeting", ["name": companyName])
 }
 
-// MARK: - Number status honesty — mirror of web components/settings/number-card.tsx
+// MARK: - Number status honesty — mirror of web components/settings/number-row.tsx
 
 /// A provision_failed row the auto-retry loop can't fix — needs a new pick.
 func needsNumberChoice(_ number: PhoneNumberSummary) -> Bool {
@@ -447,9 +447,7 @@ struct PortStep: Equatable, Sendable {
     let state: PortStepState
 }
 
-private let dateConfirmedStatuses: Set<String> = [
-    PortStatus.focDateConfirmed, PortStatus.activationInProgress, PortStatus.ported,
-]
+private let dateConfirmedStatuses = portDatedStatuses.union([PortStatus.ported])
 
 /// The four steps of a transfer. None is under way while the carrier has turned it back.
 func portSteps(_ port: PortRequest) -> [PortStep] {
@@ -464,6 +462,34 @@ func portSteps(_ port: PortRequest) -> [PortStep] {
         let state: PortStepState = step.isDone ? .done : index == current ? .active : .todo
         return PortStep(labelKey: step.labelKey, state: state)
     }
+}
+
+private func switchDate(_ port: PortRequest, _ locale: String?, _ timeZone: TimeZone) -> String? {
+    parseWireTimestamp(port.foc_date).map {
+        TimestampFormat.weekdayAndDay($0, locale: locale, timeZone: timeZone)
+    }
+}
+
+/// A transfer's one line in the list: what is wrong, the day it moves, or what it waits for.
+func portRowLine(_ port: PortRequest, locale: String? = nil, timeZone: TimeZone = .current) -> String {
+    func say(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(locale, "settingsMore.\(key)", vars)
+    }
+    if port.status == PortStatus.exception {
+        let known = readRejection(.port, port.rejection_reason, locale: locale).known
+        if known.count > 1 { return say("portRowProblems", ["count": String(known.count)]) }
+        return known.first?.what ?? say("rejectionUnknownWhat")
+    }
+    if port.status == PortStatus.draft {
+        return say(port.has_loa && port.has_invoice ? "portRowReady" : "portRowDocuments")
+    }
+    if port.assignment_blocked { return say("portRowAssignmentBlocked") }
+    if port.status == PortStatus.ported { return say("portRowTexting") }
+    if portDatedStatuses.contains(port.status) {
+        return switchDate(port, locale, timeZone).map { say("portRowDate", ["date": $0]) }
+            ?? say("portStepDateConfirmedLabel")
+    }
+    return say("portRowWaiting")
 }
 
 /// What is happening with a transfer now, or nil while the carrier's refusal says it.
@@ -481,12 +507,10 @@ func portStateLine(_ port: PortRequest, locale: String? = nil, timeZone: TimeZon
         return AppStrings.translate(locale, "settingsMore.portStateNumberSwitched")
     }
     if dateConfirmedStatuses.contains(port.status) {
-        let day = parseWireTimestamp(port.foc_date).map {
-            TimestampFormat.weekdayAndDay($0, locale: locale, timeZone: timeZone)
-        }
+        let unknown = AppStrings.translate(locale, "settingsMore.portSwitchDateUnknown")
         return AppStrings.translate(
             locale, "settingsMore.portStateFocConfirmed",
-            ["date": day ?? AppStrings.translate(locale, "settingsMore.portSwitchDateUnknown")]
+            ["date": switchDate(port, locale, timeZone) ?? unknown]
         )
     }
     if port.status == PortStatus.draft {
@@ -1253,17 +1277,58 @@ func deviceClientSymbol(_ client: String) -> String {
     }
 }
 
-/// The order a person reads their own device list in: the one they are
-/// holding first, then everything else by most recently active.
-///
-/// Sorted here rather than trusted from the server because "this device" has
-/// to be identified and dismissed before any other row means anything, and
-/// the server orders by activity alone.
-func orderMyDevices(_ sessions: [DeviceSession]) -> [DeviceSession] {
-    sessions.sorted { left, right in
+/// One line of the devices list: every sign-in on it reads the same.
+struct FoldedDevice: Identifiable, Equatable {
+    var sessionIds: [String]
+    let name: String
+    let client: String
+    let location: String?
+    let lastActiveAt: String
+    let isCurrent: Bool
+
+    var id: String { sessionIds[0] }
+}
+
+/// Somebody's own devices as they read them: this one first and alone, then the rest by
+/// latest activity, with sign-ins of the same name and place on one line.
+func foldDevices(_ sessions: [DeviceSession], locale: String? = nil) -> [FoldedDevice] {
+    let latestFirst = sessions.sorted { left, right in
         if left.isCurrent != right.isCurrent { return left.isCurrent }
         return left.last_active_at > right.last_active_at
     }
+    var devices: [FoldedDevice] = []
+    for session in latestFirst {
+        let name = deviceName(session, locale: locale)
+        let same = devices.firstIndex {
+            !$0.isCurrent && !session.isCurrent && $0.name == name && $0.location == session.location
+        }
+        if let same {
+            devices[same].sessionIds.append(session.id)
+        } else {
+            devices.append(
+                FoldedDevice(
+                    sessionIds: [session.id],
+                    name: name,
+                    client: session.clientKind,
+                    location: session.location,
+                    lastActiveAt: session.last_active_at,
+                    isCurrent: session.isCurrent
+                )
+            )
+        }
+    }
+    return devices
+}
+
+/// "Chrome on Windows" or "Android app". The user agent itself tells nobody anything and
+/// never shows.
+private func deviceName(_ session: DeviceSession, locale: String?) -> String {
+    if session.clientKind == SessionClient.web,
+       let userAgent = session.user_agent,
+       let browser = browserOnSystem(userAgent, locale: locale) {
+        return browser
+    }
+    return deviceClientLabel(session.clientKind, locale: locale)
 }
 
 /// What one teammate is signed in on, in one line.
@@ -2817,30 +2882,22 @@ func reinstateOutcomeMessage(
     return AppStrings.translate(locale, "settings.reinstateStuck", ["number": number])
 }
 
-/// What the NUMBERS screen says about a suspended row.
-///
-/// # It used to name a cause it could not know
-///
-/// The line was "This number is suspended. Update your payment method under
-/// Settings › Billing to bring it back." That is one of TWO reasons a number is
-/// suspended, and since #523 it is the less likely one: a resubscribe onto a
-/// smaller plan holds the surplus, and the workspace reading this is paid up.
-/// Sending them to fix a payment method that is working is a dead end they only
-/// discover after going to look.
-///
-/// # And it does not guess the other one either
-///
-/// The reason is decided by `GET /v1/billing/held-numbers`, which sits behind
-/// `billing.manage` — so a tech reading this card cannot be told which of the
-/// two it is, and deriving it here from `subscription_status` would put a second
-/// opinion about one state into the product. This says what is true in BOTH
-/// cases and points at the one screen that says which.
-func suspendedNumberLine(canManageBilling: Bool, locale: String? = nil) -> String {
-    [
-        "settings.heldNoteLead",
-        "settings.heldTailFacts",
-        canManageBilling ? "settings.heldTailWhereOwner" : "settings.heldTailWhereMember",
-    ].map { AppStrings.translate(locale, $0) }.joined(separator: " ")
+/// Why a number is on hold, in two short sentences. The cause is read from the subscription,
+/// which every role can see: the held-numbers route would refuse a member. A status we don't
+/// know names no cause, and somebody who can't change billing reads who can instead. Twin of
+/// Android's `suspendedNumberNote`.
+func suspendedNumberNote(
+    _ subscriptionStatus: String?, canManageBilling: Bool, locale: String? = nil
+) -> String {
+    let cause: String? = switch subscriptionStatus {
+    case SubscriptionStatus.active: "settingsMore.numberHoldAllowance"
+    case SubscriptionStatus.pastDue, SubscriptionStatus.unpaid: "settingsMore.numberHoldPastDue"
+    case SubscriptionStatus.canceled: "settingsMore.numberHoldCanceled"
+    default: nil
+    }
+    let stillGets = "settingsMore.numberHoldStillGets"
+    let keys = canManageBilling ? [cause, stillGets] : [stillGets, "settingsMore.numberHoldAskOwner"]
+    return keys.compactMap { $0 }.map { AppStrings.translate(locale, $0) }.joined(separator: " ")
 }
 
 /// #523 — may this number be given up right now? ONE RULE, THREE CLIENTS.
@@ -2866,7 +2923,7 @@ func suspendedNumberLine(canManageBilling: Bool, locale: String? = nil) -> Strin
 /// so this admits exactly the #523 hold. A past-due workspace has every number
 /// suspended at once, the real problem is the card, and offering "give it up for
 /// good" to somebody in that state is a press made in a panic that nothing can
-/// undo. `suspendedNumberLine` already tells them where the answer is.
+/// undo. `suspendedNumberNote` already names the cause.
 ///
 /// A NUMBER WITH NO DIGITS IS NOT RELEASABLE either, and that is not cosmetic:
 /// the sheet asks the reader to type the number back, which nobody can do for a

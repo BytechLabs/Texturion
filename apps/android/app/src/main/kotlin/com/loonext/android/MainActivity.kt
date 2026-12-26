@@ -110,6 +110,7 @@ import com.loonext.android.features.onboarding.NotificationPrimer
 import com.loonext.android.features.onboarding.shouldShowOrientation
 import com.loonext.android.features.settings.RegistrationScreen
 import com.loonext.android.features.settings.LEAD_SOURCES_ANCHOR
+import com.loonext.android.features.settings.NEEDS_YOU_ANCHOR
 import com.loonext.android.features.settings.SettingsHome
 import com.loonext.android.features.settings.SettingsSection
 import com.loonext.android.features.settings.TrashScreen
@@ -980,7 +981,7 @@ private fun ReadyShell(
                             if (need.kind.startsWith("registration_")) {
                                 Overlay.Registration
                             } else {
-                                Overlay.Settings(SettingsSection.Numbers)
+                                Overlay.Settings(SettingsSection.Numbers, NEEDS_YOU_ANCHOR)
                             },
                         )
                     }

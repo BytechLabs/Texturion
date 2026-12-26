@@ -140,10 +140,10 @@ private let portCatalogue: [CatalogueEntry] = [
         match: ["pin", "passcode", "password", "security code"],
         whatKey: "domain.rejectPortPinWhat",
         fixKey: "domain.rejectPortPinFix",
-        field: "account_number"
+        field: "pin_passcode"
     ),
     CatalogueEntry(
-        match: ["authorized person", "auth person", "signature", "loa", "letter of auth"],
+        match: ["authorized person", "auth person"],
         whatKey: "domain.rejectPortAuthWhat",
         fixKey: "domain.rejectPortAuthFix",
         field: "auth_person_name"
@@ -155,15 +155,35 @@ private let portCatalogue: [CatalogueEntry] = [
         field: "entity_name"
     ),
     CatalogueEntry(
-        match: ["address", "service address", "street", "zip", "postal", "locality"],
+        match: ["address", "service address", "street", "zip", "postal", "locality", "location"],
         whatKey: "domain.rejectPortAddressWhat",
         fixKey: "domain.rejectPortAddressFix",
         field: "service_street"
+    ),
+    // The two documents come after the details written on them: "address does not match the
+    // bill" is about the address.
+    CatalogueEntry(
+        match: ["loa", "letter of auth", "letter of authorization", "signature"],
+        whatKey: "domain.rejectPortLoaWhat",
+        fixKey: "domain.rejectPortLoaFix",
+        field: "loa"
+    ),
+    CatalogueEntry(
+        match: ["invoice", "bill"],
+        whatKey: "domain.rejectPortBillWhat",
+        fixKey: "domain.rejectPortBillFix",
+        field: "invoice"
     ),
     CatalogueEntry(
         match: ["pending order", "in progress", "another port"],
         whatKey: "domain.rejectPortPendingWhat",
         fixKey: "domain.rejectPortPendingFix",
+        field: nil
+    ),
+    CatalogueEntry(
+        match: ["foc"],
+        whatKey: "domain.rejectPortDateWhat",
+        fixKey: "domain.rejectPortDateFix",
         field: nil
     ),
     CatalogueEntry(
@@ -174,26 +194,26 @@ private let portCatalogue: [CatalogueEntry] = [
     ),
 ]
 
-/// Translate a carrier rejection, or return nil when we do not recognise it.
-///
-/// Nil is the honest answer and the UI depends on it: it then shows the
-/// carrier's own words plus an offer of help, rather than a generic sentence
-/// that hides the only concrete thing the customer was given.
-/// #228: `locale` is last and defaulted, so `ParityVectorsTests` and
-/// `PortRejectionRoutingTests` keep pinning the ROUTING in English while the
-/// rejection notice can pass the reader's language. Nothing about which entry
-/// matches depends on it — the matching is done against the carrier's own coded
-/// reason, which arrives in one language whoever is reading.
-func explainRejection(
-    _ domain: RejectionDomain,
-    _ reason: String?,
-    locale: String? = nil
+/// Why texting could not be added to a landline that stays with its own carrier.
+private let textingCatalogue: [CatalogueEntry] = [
+    CatalogueEntry(
+        match: ["ineligible carrier"],
+        whatKey: "domain.rejectTextingCarrierWhat",
+        fixKey: "domain.rejectTextingCarrierFix",
+        field: nil
+    ),
+    CatalogueEntry(
+        match: ["compliance review", "carrier rejected"],
+        whatKey: "domain.rejectTextingDocumentsWhat",
+        fixKey: "domain.rejectTextingDocumentsFix",
+        field: nil
+    ),
+]
+
+private func guidance(
+    in catalogue: [CatalogueEntry], for reason: String?, locale: String?
 ) -> RejectionGuidance? {
-    guard let text = reason?.trimmingCharacters(in: .whitespacesAndNewlines),
-          !text.isEmpty
-    else { return nil }
-    let normalised = normalise(text)
-    let catalogue = domain == .registration ? registrationCatalogue : portCatalogue
+    let normalised = normalise(reason ?? "")
     guard let entry = catalogue.first(where: { candidate in
         candidate.match.contains { normalised.contains(" \($0) ") }
     }) else { return nil }
@@ -202,6 +222,52 @@ func explainRejection(
         fix: AppStrings.translate(locale, entry.fixKey),
         field: entry.field
     )
+}
+
+/// Translate one carrier objection, or return nil when we do not recognise it.
+/// `locale` only chooses the words. The matching is done against the carrier's
+/// own reason, which arrives in one language whoever is reading.
+func explainRejection(
+    _ domain: RejectionDomain,
+    _ reason: String?,
+    locale: String? = nil
+) -> RejectionGuidance? {
+    guidance(in: domain == .registration ? registrationCatalogue : portCatalogue, for: reason, locale: locale)
+}
+
+/// The same for a landline order that failed. Nil leaves the caller its own plain line.
+func explainTextingFailure(_ reason: String?, locale: String? = nil) -> RejectionGuidance? {
+    guidance(in: textingCatalogue, for: reason, locale: locale)
+}
+
+struct RejectionReading: Equatable {
+    /// Everything we can explain. The first one with a field is where to send them.
+    let known: [RejectionGuidance]
+    /// What is left of the carrier's own words, or nil when that is only codes.
+    let said: String?
+}
+
+/// A code has no spaces in it, or gives itself away with an underscore or a bracket.
+private func readsAsWords(_ part: String) -> Bool {
+    part.contains(" ") && !part.contains { "_{}[]".contains($0) }
+}
+
+/// Everything a rejection says, ready to show. The API joins several objections
+/// with a semicolon, and fixing only the first one buys another refusal.
+func readRejection(
+    _ domain: RejectionDomain, _ reason: String?, locale: String? = nil
+) -> RejectionReading {
+    var known: [RejectionGuidance] = []
+    var said: [String] = []
+    for piece in (reason ?? "").split(separator: ";") {
+        let part = piece.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let guidance = explainRejection(domain, part, locale: locale) {
+            if !known.contains(guidance) { known.append(guidance) }
+        } else if readsAsWords(part) {
+            said.append(part)
+        }
+    }
+    return RejectionReading(known: known, said: said.isEmpty ? nil : said.joined(separator: "; "))
 }
 
 /// How long a resubmission takes, stated because its absence is where people

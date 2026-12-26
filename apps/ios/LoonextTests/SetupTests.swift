@@ -154,6 +154,10 @@ final class SetupTests: XCTestCase {
             note: nil
         )
         try await picture("setup invited", WorkspaceSetup(me: me, invites: [invite]), until: nil)
+        var refused = WorkspaceSetup(me: me, invites: [invite])
+        refused.failure = "This invite has expired or was already used. Ask your team for a new one."
+        refused.isInviteRefused = true
+        try await picture("setup invite refused", refused, until: nil)
         let closed = ClosedWorkspace(
             company_id: "c8",
             name: "Harbour Painting",

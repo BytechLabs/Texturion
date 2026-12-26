@@ -167,7 +167,6 @@ object InboxStrings : AppStrings.Section {
 
         // --- The selection bar (#275) ------------------------------------------
         "inbox.bulkClearSelectionAria" to "Clear selection",
-        "inbox.bulkMoreAria" to "More bulk actions",
         "inbox.bulkSelectAllLoaded" to "Select all {count} loaded",
         "inbox.bulkSelectAllMatching" to "Select all matching this filter",
         "inbox.bulkMarkRead" to "Mark read",
@@ -593,7 +592,6 @@ object InboxStrings : AppStrings.Section {
 
         // --- The selection bar ------------------------------------------------------
         "inbox.bulkClearSelectionAria" to "Effacer la sélection",
-        "inbox.bulkMoreAria" to "Plus d'actions groupées",
         "inbox.bulkSelectAllLoaded" to "Sélectionner les {count} chargées",
         "inbox.bulkSelectAllMatching" to "Sélectionner tout ce qui correspond à ce filtre",
         "inbox.bulkMarkRead" to "Marquer comme lues",

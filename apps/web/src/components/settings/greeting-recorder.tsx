@@ -113,7 +113,8 @@ function FullGreetings({ recordings }: { recordings: VoicemailGreeting[] }) {
 }
 
 /**
- * #309: record a greeting in the browser or over the phone. Saving one puts it to
+ * #309: record a greeting in the browser, or over the phone once recording has started
+ * or the microphone is blocked. Saving one puts it to
  * work for `useFor` straight away, and only a take that can be played back can be saved.
  */
 export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
@@ -237,19 +238,24 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
     setPhoneCall((current) => current && { ...current, ...change });
   }
 
+  /** Drops what the microphone has so far. */
+  function recordByPhone() {
+    const rec = recorder.current;
+    if (recording && rec) {
+      rec.onstop = null;
+      rec.stop();
+      for (const track of rec.stream.getTracks()) track.stop();
+      setRecording(false);
+    }
+    setMicDenied(false);
+    setPhoneCall({ phase: "form", name: suggestedName, to: "" });
+  }
+
   let controls = (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button variant="outline" onClick={() => void start()}>
-        <Mic className="size-4" aria-hidden />
-        {t(hasEarlier ? "settingsMore.greetingRecordAnother" : words.record)}
-      </Button>
-      <Button
-        variant="outline"
-        onClick={() => setPhoneCall({ phase: "form", name: suggestedName, to: "" })}
-      >
-        {t("settingsMore.greetingRecordByPhone")}
-      </Button>
-    </div>
+    <Button variant="outline" onClick={() => void start()}>
+      <Mic className="size-4" aria-hidden />
+      {t(hasEarlier ? "settingsMore.greetingRecordAnother" : words.record)}
+    </Button>
   );
   if (recordings && recordings.length >= MAX_GREETINGS && !take && !recording) {
     controls = <FullGreetings recordings={recordings} />;
@@ -309,6 +315,11 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
         <p role="alert" className="text-sm text-destructive">
           {t("settingsMore.greetingMicDenied")}
         </p>
+      )}
+      {(recording || micDenied) && (
+        <Button variant="link" className="h-auto p-0" onClick={recordByPhone}>
+          {t("settingsMore.greetingRecordByPhone")}
+        </Button>
       )}
 
       <Dialog open={phoneCall !== null} onOpenChange={(open) => !open && setPhoneCall(null)}>

@@ -938,7 +938,8 @@ final class InboxController {
                 viewer: viewer,
                 hasMembers: !people.isEmpty,
                 surface: ConversationSurface(
-                    canOpen: true,
+                    // Pressing the row already opens it.
+                    canOpen: false,
                     hasGallery: false,
                     hasCatchUp: false,
                     hasNewTask: false
@@ -968,8 +969,7 @@ final class InboxController {
     func runRowAction(
         _ row: ConversationListItem,
         actionId: String,
-        subId: String?,
-        onOpen: @MainActor (String) -> Void
+        subId: String?
     ) {
         clearBulkSelection()
         func call(_ work: @escaping () async throws -> Void) {
@@ -985,8 +985,6 @@ final class InboxController {
         let companyId = self.companyId
         let repo = self.repo
         switch actionId {
-        case ConversationActionId.open:
-            onOpen(row.id)
         case ConversationActionId.markRead, ConversationActionId.markUnread:
             toggleRead(row)
         case ConversationActionId.close, ConversationActionId.reopen:
@@ -1424,10 +1422,7 @@ private struct InboxList: View {
         }
         .selectionBar(isShown: controller.map(isSelecting) ?? false) {
             if let controller {
-                BulkSelectionBar(controller: controller, viewer: viewer) { id in
-                    controller.markLocallyRead(id)
-                    onOpen(id, nil)
-                }
+                BulkSelectionBar(controller: controller, viewer: viewer)
             }
         }
         .background(BrandColor.canvas)
@@ -1547,7 +1542,7 @@ private struct InboxList: View {
                 controller.refreshScheduled()
                 scheduledSheetOpen = true
             }
-            InboxTitleRow(compact: $compact, searchOpen: searchVisible) {
+            InboxTitleRow(compact: $compact, searchOpen: searchVisible, isPicking: isSelecting(controller)) {
                 if searchVisible {
                     searchOpen = false
                     controller.query = ""
@@ -1718,6 +1713,7 @@ private struct InboxScheduledLink: View {
 private struct InboxTitleRow: View {
     @Binding var compact: Bool
     let searchOpen: Bool
+    var isPicking = false
     let onToggleSearch: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -1732,6 +1728,7 @@ private struct InboxTitleRow: View {
                 foreground: searchOpen ? BrandColor.olive : BrandColor.muted700,
                 action: onToggleSearch
             )
+            .stepsAside(isPicking: isPicking)
             SelectField(
                 options: [
                     SelectOption(false, title: AppStrings.translate(appLocale, "inbox.displayPreview")),
@@ -1742,6 +1739,7 @@ private struct InboxTitleRow: View {
                 triggerIcon: compact ? "list.bullet" : "rectangle.grid.1x2",
                 onSelect: { compact = $0 }
             )
+            .stepsAside(isPicking: isPicking)
         }
         .padding(.horizontal, 18)
         .padding(.bottom, 10)
@@ -1895,7 +1893,8 @@ private struct ConversationListPane: View {
         let selecting = !controller.bulkSelection.isEmpty
         let picked = controller.bulkSelection.isRowSelected(row.id)
         return ConversationRow(
-            row: row, assigneeName: assigneeName(row), outboxBlocked: outboxStatuses[row.id], compact: compact
+            row: row, assigneeName: assigneeName(row), outboxBlocked: outboxStatuses[row.id], compact: compact,
+            isPicked: selecting ? picked : nil
         ) {
             if selecting {
                 controller.toggleBulkSelected(row.id)
@@ -1906,12 +1905,9 @@ private struct ConversationListPane: View {
             .tag(row.id)
             // #275: long-press starts selection mode.
             .onLongPressGesture { controller.toggleBulkSelected(row.id) }
-            // Selected rows take the olive-tinted well rather than a checkbox
-            // column: on a phone a column of controls costs a row's worth of width
-            // for something long-press already communicates.
             .listRowBackground(
                 picked
-                    ? BrandColor.olive.opacity(0.12)
+                    ? PickedMark.rowTint
                     : (pinned ? BrandColor.cream : BrandColor.paper)
             )
             .listRowSeparatorTint(BrandColor.inset)
@@ -1919,21 +1915,23 @@ private struct ConversationListPane: View {
             // unread, mark unread when read. A shortcut only — the row tap and
             // the thread still mark read the ordinary way.
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                Button {
-                    Haptics.tap()
-                    controller.toggleRead(row)
-                } label: {
-                    Label(
-                        InboxReadSwipe.title(unread: row.unread, locale: appLocale),
-                        systemImage: InboxReadSwipe.symbol(unread: row.unread)
-                    )
+                if !selecting {
+                    Button {
+                        Haptics.tap()
+                        controller.toggleRead(row)
+                    } label: {
+                        Label(
+                            InboxReadSwipe.title(unread: row.unread, locale: appLocale),
+                            systemImage: InboxReadSwipe.symbol(unread: row.unread)
+                        )
+                    }
+                    .tint(Color(.systemGray))
                 }
-                .tint(Color(.systemGray))
             }
             // #722: no close or reopen swipe where the server will not take it, and
             // then a full swipe must not fall through to Assign.
             .swipeActions(edge: .trailing, allowsFullSwipe: row.statusToggleAllowed) {
-                if row.statusToggleAllowed {
+                if !selecting, row.statusToggleAllowed {
                     Button {
                         // A full swipe COMMITS — the row leaves the list. On a
                         // swipe the finger is already moving, so the buzz is what
@@ -1957,16 +1955,18 @@ private struct ConversationListPane: View {
                     }
                     .tint(BrandColor.swipeDone)
                 }
-                Button {
-                    Haptics.tap()
-                    onAssign(row)
-                } label: {
-                    Label(
-                        AppStrings.translate(appLocale, "inbox.swipeAssign"),
-                        systemImage: "person"
-                    )
+                if !selecting {
+                    Button {
+                        Haptics.tap()
+                        onAssign(row)
+                    } label: {
+                        Label(
+                            AppStrings.translate(appLocale, "inbox.swipeAssign"),
+                            systemImage: "person"
+                        )
+                    }
+                    .tint(Color(.systemGray))
                 }
-                .tint(Color(.systemGray))
             }
     }
 
@@ -1997,6 +1997,8 @@ private struct ConversationRow: View {
     var assigneeName: String?
     var outboxBlocked: Bool? = nil
     var compact = false
+    /// Nil outside of picking, when the row opens the conversation.
+    var isPicked: Bool?
     let onTap: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -2021,7 +2023,11 @@ private struct ConversationRow: View {
         let tagsLayout = largeText ? detailLayout : AnyLayout(HStackLayout(spacing: 4))
         Button(action: onTap) {
             contentLayout {
-                InitialsAvatar(name: name, size: compact ? 32 : 40)
+                if let isPicked {
+                    PickedMark(isPicked: isPicked, size: compact ? 32 : 40)
+                } else {
+                    InitialsAvatar(name: name, size: compact ? 32 : 40)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     detailLayout {
                         Text(name)
@@ -2169,6 +2175,7 @@ private struct ConversationRow: View {
         // to sighted users isn't otherwise exposed, so read and unread
         // conversations sounded identical. Matches NotificationsView.
         .accessibilityValue(accessibilityValue)
+        .accessibilityAddTraits(isPicked == true ? .isSelected : [])
         .accessibilityHint(
             assigneeName.map {
                 AppStrings.translate(
@@ -2848,31 +2855,13 @@ private func inboxFixtureList(compact: Bool) -> some View {
     }
 }
 
-/// #275 — the selection bar, shown only while something is selected.
-///
-/// Matches the web and Android bars in reasoning rather than in pixels.
-///
-/// *The count is never invented.* In filter mode the label reads "All matching this
-/// filter" with no number in it, because the client does not know the number — the
-/// server counts the set when it runs the action. `BulkSelection.label` owns that
-/// rule for all three clients.
-///
-/// *Progressive disclosure.* Long-press one row, then "Select all N loaded", then —
-/// only if more pages exist — "Select all matching this filter". Each step says what
-/// it will do.
-///
-/// *Three actions, then a menu.* Mark read, Close and Spam are the ones #275's own
-/// scenarios name (back from a week off; a robotext blast). Assign, Tags and Delete
-/// live behind the overflow, because a row of six controls on a phone is a menu that
-/// forgot to collapse.
-///
-/// There is no send action and nothing to add one to: bulk management only.
+/// What can be done to the picked conversations. "Select all" says what it will do: the loaded
+/// rows first, then everything the filter matches, and never one that quietly means either.
 @MainActor
 private struct BulkSelectionBar: View {
     let controller: InboxController
     /// #712: what this member may do to a conversation.
     let viewer: RecordViewer
-    let onOpen: @MainActor (String) -> Void
 
     @State private var isConfirmingDelete = false
 
@@ -2892,157 +2881,131 @@ private struct BulkSelectionBar: View {
         return controller.row(id: id)
     }
 
-    private var showSelectLoaded: Bool {
-        guard let pickedIds else { return false }
-        return !loadedIds.isEmpty && !loadedIds.allSatisfy { pickedIds.contains($0) }
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Button {
-                    controller.clearBulkSelection()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.scaled(IconSize.small, weight: .semibold))
-                }
-                .buttonStyle(.plain)
-                .disabled(controller.bulkRunning)
-                .accessibilityLabel(
-                    AppStrings.translate(appLocale, "inbox.bulkClearSelectionAria")
-                )
-
-                Text(controller.bulkSelection.labelText(appLocale))
-                    .font(.golos(13, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-
-                Spacer()
-
-                if controller.bulkRunning { ProgressView() }
-
-                Menu { moreActions } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.scaled(IconSize.small, weight: .semibold))
-                }
-                .disabled(controller.bulkRunning)
-                .accessibilityLabel(moreActionsLabel)
-            }
-
-            // The escalation ladder: the page first, then the filter. Never one
-            // "select all" that quietly means whichever of the two it feels like.
-            if showSelectLoaded {
-                Button(
-                    AppStrings.translate(
-                        appLocale,
-                        "inbox.bulkSelectAllLoaded",
-                        ["count": String(loadedIds.count)]
-                    )
-                ) {
-                    controller.selectAllLoaded()
-                }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .disabled(controller.bulkRunning)
-            }
-            if controller.bulkSelection.canEscalate(
-                loadedIds: loadedIds,
-                hasMore: controller.hasMorePages
-            ) {
-                Button(
-                    AppStrings.translate(appLocale, "inbox.bulkSelectAllMatching")
-                ) {
-                    controller.selectAllMatchingFilter()
-                }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .disabled(controller.bulkRunning)
-            }
-
-            HStack(spacing: 8) {
-                BulkActionButton(
-                    title: AppStrings.translate(appLocale, "inbox.bulkMarkRead"),
-                    disabled: controller.bulkRunning
-                ) {
-                    controller.runBulk(
-                        action: "mark_read",
-                        one: "inbox.bulkMarkedReadOne",
-                        many: "inbox.bulkMarkedReadMany"
-                    )
-                }
-                BulkActionButton(
-                    title: AppStrings.translate(appLocale, "inbox.bulkClose"),
-                    disabled: controller.bulkRunning
-                ) {
-                    controller.runBulk(
-                        action: "set_status",
-                        one: "inbox.bulkClosedOne",
-                        many: "inbox.bulkClosedMany",
-                        targetStatus: ConversationStatus.closed
-                    )
-                }
-                BulkActionButton(
-                    title: AppStrings.translate(appLocale, "inbox.bulkSpam"),
-                    disabled: controller.bulkRunning
-                ) {
-                    controller.runBulk(
-                        action: "set_spam",
-                        one: "inbox.bulkMarkedSpamOne",
-                        many: "inbox.bulkMarkedSpamMany",
-                        targetSpam: true
-                    )
-                }
-            }
+        SelectionBar(
+            count: controller.bulkSelection.count,
+            onLeave: { controller.clearBulkSelection() },
+            main: main,
+            isBusy: controller.bulkRunning,
+            menuLabel: menuLabel
+        ) {
+            RecordMenuContent(actions: actions.filter { $0.group != .danger }, onSelect: run)
+            tagsMenu
+            RecordMenuContent(actions: actions.filter { $0.group == .danger }, onSelect: run)
         }
         .confirmDialog(
-            AppStrings.translate(
-                appLocale, "inbox.bulkDeleteTitle", ["count": String(pickedIds?.count ?? 0)]
-            ),
+            t("inbox.bulkDeleteTitle", ["count": String(pickedIds?.count ?? 0)]),
             isPresented: $isConfirmingDelete,
-            message: AppStrings.translate(appLocale, "inbox.bulkDeleteBody"),
-            confirmLabel: AppStrings.translate(appLocale, "common.delete")
+            message: t("inbox.bulkDeleteBody"),
+            confirmLabel: t("common.delete")
         ) {
             controller.deleteSelected()
         }
     }
 
-    private var moreActionsLabel: String {
-        guard let single else { return AppStrings.translate(appLocale, "inbox.bulkMoreAria") }
+    private var main: SelectionMainAction {
+        // A closed conversation on its own can only be reopened.
+        if let single, let reopen = actionsForOne.first(where: { $0.id == "reopen" && $0.allowed }) {
+            return .button(title: t(reopen.labelKey), systemImage: "arrow.uturn.backward") { run(reopen.id, nil, on: single) }
+        }
+        return .button(title: t("inbox.bulkClose"), systemImage: "checkmark") {
+            controller.runBulk(
+                action: "set_status",
+                one: "inbox.bulkClosedOne",
+                many: "inbox.bulkClosedMany",
+                targetStatus: ConversationStatus.closed
+            )
+        }
+    }
+
+    /// One conversation picked has its own menu, the same list its thread has.
+    private var actionsForOne: [RecordAction] {
+        single.map { controller.actions(for: $0, viewer: viewer) } ?? []
+    }
+
+    private var actions: [RecordAction] {
+        let own = single == nil ? actionsForMany : actionsForOne
+        // What the bar's own button does is not said twice.
+        return own.filter { $0.id != "close" && $0.id != "reopen" } + [
+            RecordAction(
+                id: "select-all", labelKey: "inbox.bulkSelectAllLoaded", group: .primary,
+                allowed: pickedIds.map { picked in loadedIds.contains { !picked.contains($0) } } ?? false,
+                count: loadedIds.count
+            ),
+            RecordAction(
+                id: "select-matching", labelKey: "inbox.bulkSelectAllMatching", group: .primary,
+                allowed: controller.bulkSelection.canEscalate(
+                    loadedIds: loadedIds, hasMore: controller.hasMorePages
+                )
+            ),
+        ]
+    }
+
+    private var actionsForMany: [RecordAction] {
+        [
+            RecordAction(id: "mark-read", labelKey: "inbox.bulkMarkRead", group: .state),
+            RecordAction(
+                id: "assign", labelKey: "recordMenu.assign", group: .state,
+                allowed: viewer.canWrite, submenu: controller.assignChoices
+            ),
+            RecordAction(id: "spam", labelKey: "inbox.bulkSpam", group: .danger),
+            RecordAction(
+                id: "delete", labelKey: "common.delete", group: .danger,
+                allowed: viewer.canDelete && pickedIds != nil, destructive: true
+            ),
+        ]
+    }
+
+    private func run(_ actionId: String, _ choiceId: String?) {
+        switch actionId {
+        case "select-all": controller.selectAllLoaded()
+        case "select-matching": controller.selectAllMatchingFilter()
+        default:
+            if let single {
+                run(actionId, choiceId, on: single)
+            } else {
+                runForMany(actionId, choiceId)
+            }
+        }
+    }
+
+    private func run(_ actionId: String, _ choiceId: String?, on row: ConversationListItem) {
+        controller.runRowAction(row, actionId: actionId, subId: choiceId)
+    }
+
+    private func runForMany(_ actionId: String, _ choiceId: String?) {
+        switch actionId {
+        case "mark-read":
+            controller.runBulk(
+                action: "mark_read",
+                one: "inbox.bulkMarkedReadOne",
+                many: "inbox.bulkMarkedReadMany"
+            )
+        case "assign":
+            if let choiceId { controller.assignSelected(choiceId) }
+        case "spam":
+            controller.runBulk(
+                action: "set_spam",
+                one: "inbox.bulkMarkedSpamOne",
+                many: "inbox.bulkMarkedSpamMany",
+                targetSpam: true
+            )
+        default:
+            isConfirmingDelete = true
+        }
+    }
+
+    private var menuLabel: String? {
+        guard let single else { return nil }
         let name = single.contact.name ?? ""
-        return AppStrings.translate(
-            appLocale,
+        return t(
             "recordMenu.moreActionsFor",
             ["name": name.isBlank ? formatPhone(single.contact.phone_e164) : name]
         )
     }
 
-    /// With one conversation picked, that conversation's own menu.
-    @ViewBuilder
-    private var moreActions: some View {
-        if let single {
-            tagsMenu
-            RecordMenuContent(
-                actions: controller.actions(for: single, viewer: viewer),
-                onSelect: { actionId, subId in
-                    controller.runRowAction(single, actionId: actionId, subId: subId, onOpen: onOpen)
-                }
-            )
-        } else {
-            if viewer.canWrite {
-                Menu(AppStrings.translate(appLocale, "recordMenu.assign")) {
-                    ForEach(controller.assignChoices) { choice in
-                        Button(choice.label ?? AppStrings.translate(appLocale, choice.labelKey ?? "")) {
-                            controller.assignSelected(choice.id)
-                        }
-                    }
-                }
-            }
-            tagsMenu
-            if viewer.canDelete, pickedIds != nil {
-                Button(AppStrings.translate(appLocale, "common.delete"), role: .destructive) {
-                    isConfirmingDelete = true
-                }
-            }
-        }
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
     }
 
     @ViewBuilder

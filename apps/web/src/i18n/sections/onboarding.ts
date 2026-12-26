@@ -267,7 +267,6 @@ export const onboardingEn = {
     "You can start using Loonext now. Your inbox fills in the moment your " +
     "number is ready, and we'll keep you posted at the top of every screen.",
   openInbox: "Open your inbox",
-  rejectionFallback: "the carrier flagged a detail",
   yourMobileFallback: "your mobile",
   switchDateFallback: "your switch-over date",
   otpCodeError: "Enter the 6-digit code from the text.",
@@ -426,7 +425,7 @@ export const onboardingEn = {
    */
   portChecklistTitle: "Transferring your number to Loonext",
   portChecklistNeedsDocuments:
-    "Upload your signed authorization (LOA) and a recent phone bill to start " +
+    "Upload your signed authorization and a recent phone bill to start " +
     "the transfer. Your number can't move until we have both.",
   portChecklistNeedsDocumentsCta: "Upload your documents",
   portChecklistNeedsSubmit:
@@ -435,7 +434,7 @@ export const onboardingEn = {
   portChecklistNeedsSubmitCta: "Review and submit the transfer",
   /** Shown to members, who can't upload — mirrors the OTP row's member line. */
   portChecklistMemberDocuments:
-    "Your account owner or an admin uploads the signed authorization (LOA) " +
+    "Your account owner or an admin uploads the signed authorization " +
     "and a recent phone bill to start the transfer.",
   portChecklistTrackLink: "Track it in Settings → Numbers",
 
@@ -466,7 +465,6 @@ export const onboardingEn = {
   sending: "Sending…",
   sendCode: "Send code",
   rememberedIt: "Remembered it?",
-  backToLogin: "Back to log in",
   linkExpiredTitle: "This link has expired",
   linkExpiredBody: "We can email you a code instead.",
   setNewPasswordTitle: "Choose a new password",
@@ -533,8 +531,9 @@ export const onboardingEn = {
     "invite was sent to.",
   loginToAccept: "Log in to accept",
   inviteLinkExpiredBody:
-    "This link has expired. We can email you a code to join instead. Use the email address this invite was sent to.",
+    "We can email you a code to join instead. Use the email address this invite was sent to.",
   inviteEmailCode: "Email me a code",
+  openLoonext: "Open Loonext",
   noPasswordYet: "No password yet?",
   setOneHere: "Set one here",
   whatsYourName: "What's your name?",
@@ -590,8 +589,7 @@ export const onboardingEn = {
      English one. */
   authInvalidCredentials: "That email or password isn't right. Try again.",
   authEmailExists: "You already have an account with this email. Log in instead.",
-  authWeakPassword:
-    "That password is easy to guess or has leaked online. Choose a different one with at least 8 characters.",
+  authWeakPassword: "Choose another password: this one has leaked online.",
   authSamePassword: "That's already your password. Pick a new one.",
   authCodeRefused:
     "That code isn't right or has expired. Check it, or send a new one.",
@@ -873,7 +871,6 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "réception se remplit dès que votre numéro est prêt, et nous vous " +
     "tiendrons au courant en haut de chaque écran.",
   openInbox: "Ouvrir votre boîte de réception",
-  rejectionFallback: "l'opérateur a signalé un détail",
   yourMobileFallback: "votre cellulaire",
   switchDateFallback: "votre date de transfert",
   otpCodeError: "Entrez le code à 6 chiffres reçu par texto.",
@@ -995,7 +992,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
 
   portChecklistTitle: "Transfert de votre numéro vers Loonext",
   portChecklistNeedsDocuments:
-    "Téléversez votre autorisation signée (LOA) et une facture de téléphone " +
+    "Téléversez votre autorisation signée et une facture de téléphone " +
     "récente pour lancer le transfert. Votre numéro ne peut pas être " +
     "transféré tant que nous n'avons pas les deux.",
   portChecklistNeedsDocumentsCta: "Téléverser vos documents",
@@ -1005,7 +1002,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   portChecklistNeedsSubmitCta: "Réviser et envoyer le transfert",
   portChecklistMemberDocuments:
     "Le propriétaire du compte ou un administrateur téléverse l'autorisation " +
-    "signée (LOA) et une facture de téléphone récente pour lancer le transfert.",
+    "signée et une facture de téléphone récente pour lancer le transfert.",
   portChecklistTrackLink: "Suivez-le dans Réglages → Numéros",
 
   // ── Sign up ───────────────────────────────────────────────────────────────
@@ -1036,7 +1033,6 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   sending: "Envoi…",
   sendCode: "Envoyer le code",
   rememberedIt: "Vous vous en souvenez ?",
-  backToLogin: "Retour à la connexion",
   linkExpiredTitle: "Ce lien est expiré",
   linkExpiredBody: "Nous pouvons plutôt vous envoyer un code par courriel.",
   setNewPasswordTitle: "Choisissez un nouveau mot de passe",
@@ -1109,8 +1105,9 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "équipe. Utilisez l'adresse courriel à laquelle cette invitation a été envoyée.",
   loginToAccept: "Se connecter pour accepter",
   inviteLinkExpiredBody:
-    "Ce lien a expiré. Nous pouvons vous envoyer un code pour vous joindre à l'équipe. Utilisez l'adresse courriel à laquelle cette invitation a été envoyée.",
+    "Nous pouvons vous envoyer un code pour vous joindre à l'équipe. Utilisez l'adresse courriel à laquelle cette invitation a été envoyée.",
   inviteEmailCode: "M'envoyer un code",
+  openLoonext: "Ouvrir Loonext",
   noPasswordYet: "Pas encore de mot de passe ?",
   setOneHere: "Définissez-en un ici",
   whatsYourName: "Quel est votre nom ?",
@@ -1158,8 +1155,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Ce courriel ou ce mot de passe n'est pas le bon. Réessayez.",
   authEmailExists:
     "Vous avez déjà un compte avec ce courriel. Connectez-vous plutôt.",
-  authWeakPassword:
-    "Ce mot de passe est facile à deviner ou a fuité en ligne. Choisissez-en un autre d'au moins 8 caractères.",
+  authWeakPassword: "Choisissez un autre mot de passe : celui-ci a fuité en ligne.",
   authSamePassword: "C'est déjà votre mot de passe. Choisissez-en un nouveau.",
   authCodeRefused:
     "Ce code n'est pas le bon ou a expiré. Vérifiez-le ou envoyez-en un nouveau.",

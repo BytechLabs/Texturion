@@ -1,5 +1,6 @@
 "use client";
 
+import { nameMergeFields } from "@loonext/shared";
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { Plus } from "lucide-react";
 import { useState } from "react";
@@ -7,6 +8,7 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SettingsPage } from "@/components/settings/section";
+import { ItemRow } from "@/components/ui/item-row";
 import { LoadError } from "@/components/ui/load-error";
 import { cn } from "@/lib/utils";
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
@@ -17,68 +19,9 @@ import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useDeleteTemplate, useTemplates } from "@/lib/api/templates";
 import type { Template } from "@/lib/api/types";
-import { formatTimestamp } from "@/lib/format/time";
 
 import { groupTemplates } from "./grouping";
 import { TemplateDialog } from "./template-dialog";
-
-function TemplateRow({
-  template,
-  editorName,
-  onEdit,
-  onDelete,
-}: {
-  template: Template;
-  /** #419: who last changed it, when we can name them. */
-  editorName: string | null;
-  onEdit: () => void;
-  onDelete: () => void;
-}) {
-  const t = useT();
-  return (
-    <div className="flex items-start gap-3 px-4 py-3 sm:px-5">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{template.name}</p>
-        <p className="line-clamp-2 text-sm text-muted-foreground">
-          {template.body}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {/* #419: not a permission — visibility. A template is the only
-              object here where one person's edit changes what everyone else
-              says to customers, and in a crew of ten "Sam changed this on
-              Tuesday" settles the question before it becomes a dispute.
-              The name is omitted rather than guessed when the editor has
-              left the crew or predates the column.
-              *Applying: G10 — system states must be precise.* */}
-          {t("appShell.templateUpdatedAgo", {
-            when: formatTimestamp(template.updated_at, { style: "long", t }),
-          })}
-          {editorName !== null &&
-            t("appShell.templateUpdatedBy", { name: editorName })}
-        </p>
-      </div>
-      <div className="flex shrink-0 gap-1">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onEdit}
-          aria-label={t("appShell.templateEditAria", { name: template.name })}
-        >
-          {t("appShell.templateEdit")}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="text-muted-foreground hover:text-destructive"
-          onClick={onDelete}
-          aria-label={t("appShell.templateDeleteAria", { name: template.name })}
-        >
-          {t("common.delete")}
-        </Button>
-      </div>
-    </div>
-  );
-}
 
 /**
  * Settings → Templates (G8): saved replies — list, create, edit, delete. Lives
@@ -98,7 +41,7 @@ export default function TemplatesSettingsPage() {
   // #461: curating the shared set is admin's — a template is words the whole
   // crew sends in the business's name. Using them is untouched: the composer's
   // "/" picker reads the same list and every member still has it. Without this
-  // a member deep-linking here would see buttons the API answers with 403.
+  // a member deep-linking here would open an editor the API answers with 403.
   const canCurate = role === "owner" || role === "admin";
 
   function openCreate() {
@@ -129,11 +72,6 @@ export default function TemplatesSettingsPage() {
         <p className="text-sm text-muted-foreground">
           {t("appShell.templatesEmpty")}
         </p>
-        {canCurate && (
-          <Button className="mt-4" onClick={openCreate}>
-            {t("appShell.templatesCreateFirst")}
-          </Button>
-        )}
       </div>
     );
   } else {
@@ -152,12 +90,12 @@ export default function TemplatesSettingsPage() {
             )}
             <div className="divide-y rounded-lg border bg-card">
               {group.rows.map((template) => (
-                <TemplateRow
+                <ItemRow
                   key={template.id}
-                  template={template}
-                  editorName={template.updated_by_name}
-                  onEdit={() => openEdit(template)}
-                  onDelete={() => setDeleting(template)}
+                  className="px-4 sm:px-5"
+                  title={template.name}
+                  detail={<span className="line-clamp-2">{nameMergeFields(template.body, t)}</span>}
+                  onOpen={canCurate ? () => openEdit(template) : undefined}
                 />
               ))}
             </div>
@@ -198,6 +136,10 @@ export default function TemplatesSettingsPage() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         template={editing}
+        onDelete={() => {
+          setDialogOpen(false);
+          setDeleting(editing);
+        }}
       />
 
       <ConfirmDialog

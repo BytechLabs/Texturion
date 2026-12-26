@@ -5,7 +5,6 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
 import com.loonext.android.ui.common.SelectField
-import com.loonext.android.ui.common.SelectionBar
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.ActiveFilterChip
 import androidx.compose.material.icons.outlined.People
@@ -135,7 +134,10 @@ import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.selectableRow
+import com.loonext.android.ui.common.PickedMark
+import com.loonext.android.ui.common.pickedRowColor
 import com.loonext.android.ui.common.spokenAs
+import com.loonext.android.ui.common.stepsAside
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberCsvSave
@@ -871,11 +873,8 @@ private fun ContactListScreen(
                                     val bottom = if (index == rows.lastIndex) 22.dp else 0.dp
                                     val isPicked = contact.id in selection.ids
                                     Surface(
-                                        color = if (isPicked) {
-                                            MaterialTheme.colorScheme.secondaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.surface
-                                        },
+                                        color = pickedRowColor(isPicked),
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
                                         shape = RoundedCornerShape(
                                             topStart = top,
                                             topEnd = top,
@@ -895,7 +894,7 @@ private fun ContactListScreen(
                                                     }
                                                 },
                                                 onHold = { selection.toggle(contact.id) },
-                                                modifier = Modifier.selectableRow(selecting, isPicked),
+                                                isPicked = isPicked.takeIf { selecting },
                                             )
                                             if (index != rows.lastIndex) {
                                                 RowDivider(Modifier.padding(horizontal = 15.dp))
@@ -989,6 +988,7 @@ private fun ContactListScreen(
                                         Column {
                                             DeviceContactRowItem(
                                                 row = row,
+                                                isPicking = selecting,
                                                 onText = {
                                                     haptics.tap()
                                                     onComposeTo(row.number)
@@ -1067,46 +1067,46 @@ private fun ContactListScreen(
                     .padding(end = 18.dp, bottom = 10.dp),
             )
         } else {
-            SelectionBar(onHeight = { barHeight = it }, Modifier.padding(horizontal = 18.dp)) {
-                ContactSelectionBar(
-                    selection = selection,
-                    picked = picked,
-                    shown = rows,
-                    tags = workspaceTags,
-                    canTag = canTag,
-                    canMerge = canImport,
-                    canDelete = canDelete,
-                    canExport = canExport,
-                    exporting = csv.isSaving,
-                    onExport = {
-                        exportingIds = picked.map { it.id }
-                        csv.start("contacts.csv")
-                    },
-                    onMerge = { mergingPicked = it },
-                    menuForOne = { contact, expanded, onDismiss ->
-                        ContactRecordMenu(
-                            contact = contact,
-                            expanded = expanded,
-                            onDismiss = onDismiss,
-                            graph = graph,
-                            mutations = mutations,
-                            companyId = companyId,
-                            canDelete = canDelete,
-                            callerIdName = callerIdName,
-                            onOpen = onOpenContact,
-                            onText = onComposeTo,
-                            onChanged = onRefresh,
-                            onMessage = { scope.launch { snackbar.showSnackbar(it) } },
-                            onDeleted = {
-                                selection.clear()
-                                scope.launch {
-                                    snackbar.showContactTrashUndo(graph, companyId, contact.id, locale, onRefresh)
-                                }
-                            },
-                        )
-                    },
-                )
-            }
+            ContactSelectionBar(
+                selection = selection,
+                picked = picked,
+                shown = rows,
+                tags = workspaceTags,
+                canTag = canTag,
+                canMerge = canImport,
+                canDelete = canDelete,
+                canExport = canExport,
+                exporting = csv.isSaving,
+                onExport = {
+                    exportingIds = picked.map { it.id }
+                    csv.start("contacts.csv")
+                },
+                onMerge = { mergingPicked = it },
+                onHeight = { barHeight = it },
+                modifier = Modifier.padding(horizontal = 18.dp),
+                menuForOne = { contact, extras, isOpen, onDismiss ->
+                    ContactRecordMenu(
+                        contact = contact,
+                        expanded = isOpen,
+                        onDismiss = onDismiss,
+                        extras = extras,
+                        graph = graph,
+                        mutations = mutations,
+                        companyId = companyId,
+                        canDelete = canDelete,
+                        callerIdName = callerIdName,
+                        onText = onComposeTo,
+                        onChanged = onRefresh,
+                        onMessage = { scope.launch { snackbar.showSnackbar(it) } },
+                        onDeleted = {
+                            selection.clear()
+                            scope.launch {
+                                snackbar.showContactTrashUndo(graph, companyId, contact.id, locale, onRefresh)
+                            }
+                        },
+                    )
+                },
+            )
         }
         AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = barHeight))
     }
@@ -1282,13 +1282,15 @@ private fun DeviceContactsHeader(
 @Composable
 private fun DeviceContactRowItem(
     row: DeviceContactListRow,
+    /** Only the crew's own contacts can be picked. */
+    isPicking: Boolean,
     onText: () -> Unit,
     onAdd: () -> Unit,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onText)
+            .clickable(enabled = !isPicking, onClick = onText)
             .padding(start = 15.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1306,7 +1308,7 @@ private fun DeviceContactRowItem(
                 maxLines = 1,
             )
         }
-        IconButton(onClick = onAdd) {
+        IconButton(onClick = onAdd, modifier = Modifier.stepsAside(isPicking)) {
             Icon(
                 Icons.Outlined.PersonAdd,
                 contentDescription = t("contactsTasks.addToContacts", "name" to row.name),
@@ -1323,12 +1325,14 @@ internal fun ContactRow(
     contact: Contact,
     onClick: () -> Unit,
     onHold: () -> Unit,
-    modifier: Modifier = Modifier,
+    /** Null outside of picking, when the row opens the contact. */
+    isPicked: Boolean? = null,
 ) {
     val name = contact.name?.ifBlank { null } ?: formatPhone(contact.phone_e164)
     val haptics = rememberHaptics()
     Row(
-        modifier
+        Modifier
+            .selectableRow(selecting = isPicked != null, selected = isPicked == true)
             .fillMaxWidth()
             .combinedClickable(
                 onClick = onClick,
@@ -1342,7 +1346,11 @@ internal fun ContactRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
-        InitialsAvatar(name, 40.dp, shape = RoundedCornerShape(14.dp), glyph = 12.5.sp)
+        if (isPicked == null) {
+            InitialsAvatar(name, 40.dp, shape = RoundedCornerShape(14.dp), glyph = 12.5.sp)
+        } else {
+            PickedMark(isPicked, 40.dp)
+        }
         Column(Modifier.weight(1f)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1382,18 +1390,20 @@ internal fun ContactRow(
                 modifier = Modifier.padding(top = 2.dp).spokenAs(meta).copyPhoneNumberOnHold(contact.phone_e164, onClick),
             )
         }
-        Box(
-            Modifier
-                .size(34.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.AutoMirrored.Outlined.Chat,
-                contentDescription = null,
-                modifier = Modifier.size(IconSize.Small),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (isPicked == null) {
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.Chat,
+                    contentDescription = null,
+                    modifier = Modifier.size(IconSize.Small),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

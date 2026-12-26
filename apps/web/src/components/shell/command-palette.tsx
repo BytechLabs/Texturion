@@ -536,12 +536,7 @@ export function CommandPalette() {
                 <Settings className="size-4" strokeWidth={1.75} />
                 <span className="min-w-0 flex-1 truncate">
                   <span className="font-medium">{hit.label}</span>
-                  <span className="ml-2 text-muted-foreground">
-                    {t("settingsMore.settingsSearchPath", {
-                      group: t(hit.groupLabel),
-                      section: t(hit.sectionLabel),
-                    })}
-                  </span>
+                  <span className="ml-2 text-muted-foreground">{hit.place}</span>
                 </span>
               </CommandItem>
             ))}

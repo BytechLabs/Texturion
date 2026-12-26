@@ -34,6 +34,7 @@ vi.mock("sonner", () => ({
 /** Records whatever it is given and stops when told to, like a browser that allowed the mic. */
 class FakeRecorder {
   mimeType = "audio/webm";
+  stream = { getTracks: () => [] };
   ondataavailable: ((event: { data: Blob }) => void) | null = null;
   onstop: (() => void) | null = null;
   start() {
@@ -58,6 +59,11 @@ async function recordTake(button = "Record your own voice") {
   fireEvent.click(screen.getByRole("button", { name: button }));
   fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
   await screen.findByRole("button", { name: "Use this recording" });
+}
+
+async function openPhoneForm() {
+  fireEvent.click(screen.getByRole("button", { name: "Record your own voice" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Record by phone" }));
 }
 
 beforeEach(() => {
@@ -138,18 +144,26 @@ describe(GreetingRecorder, () => {
     );
   });
 
+  it("is one button, and offers the phone once it is pressed", async () => {
+    render(<GreetingRecorder useFor="voicemail" />);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    await openPhoneForm();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Use this recording" })).toBeNull();
+  });
+
   it("says where to allow a blocked microphone", async () => {
     setMicrophone(false);
     render(<GreetingRecorder useFor="voicemail" />);
     fireEvent.click(screen.getByRole("button", { name: "Record your own voice" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/address bar/i);
-    expect(alert.textContent).toMatch(/record by phone/i);
+    expect(screen.getByRole("button", { name: "Record by phone" })).toBeInstanceOf(Element);
   });
 
   it("records by phone with nothing to fill in but the number", async () => {
     const view = render(<GreetingRecorder useFor="voicemail" />);
-    fireEvent.click(screen.getByRole("button", { name: "Record by phone" }));
+    await openPhoneForm();
     const to = await screen.findByLabelText<HTMLInputElement>("Your number");
     expect(to.type).toBe("tel");
     expect(screen.queryByLabelText("Name")).toBeNull();
@@ -177,7 +191,7 @@ describe(GreetingRecorder, () => {
 
   it("still reports the recording when the calling window was closed", async () => {
     const view = render(<GreetingRecorder useFor="voicemail" />);
-    fireEvent.click(screen.getByRole("button", { name: "Record by phone" }));
+    await openPhoneForm();
     fireEvent.change(await screen.findByLabelText("Your number"), {
       target: { value: "613 555 0199" },
     });
@@ -194,7 +208,7 @@ describe(GreetingRecorder, () => {
   it("keeps the phone form when the call could not be placed", async () => {
     captureMutate.mockRejectedValueOnce(new Error("nope"));
     render(<GreetingRecorder useFor="voicemail" />);
-    fireEvent.click(screen.getByRole("button", { name: "Record by phone" }));
+    await openPhoneForm();
     fireEvent.change(await screen.findByLabelText("Your number"), {
       target: { value: "+16135550199" },
     });

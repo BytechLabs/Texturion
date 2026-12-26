@@ -1,28 +1,17 @@
 package com.loonext.android.features.contacts
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import com.loonext.android.core.data.RecordDeletionRepository
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.t
@@ -36,8 +25,8 @@ import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
-import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.announcesChanges
+import com.loonext.android.ui.common.SelectionBar
+import com.loonext.android.ui.common.SelectionMainAction
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.showUndo
@@ -46,8 +35,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+private const val SELECT_ALL_ACTION = "select-all"
+private const val EXPORT_ACTION = "export-csv"
 private const val MERGE_ACTION = "merge"
 private const val DELETE_ACTION = "delete"
+
+/** What a list adds to the menu of the one contact picked in it. */
+internal class ContactMenuExtras(val actions: List<RecordAction>, val onSelect: (actionId: String) -> Unit)
 
 /** The contacts picked on the list, and the changes made to all of them at once. */
 @Stable
@@ -161,9 +155,8 @@ internal class ContactSelection(
 }
 
 /** What can be done to the picked contacts. Shown only while some are. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun ContactSelectionBar(
+internal fun BoxScope.ContactSelectionBar(
     selection: ContactSelection,
     picked: List<Contact>,
     shown: List<Contact>,
@@ -175,91 +168,62 @@ internal fun ContactSelectionBar(
     exporting: Boolean,
     onExport: () -> Unit,
     onMerge: (DuplicatePair) -> Unit,
-    /** The menu of the one contact picked, the same one its own page has. */
-    menuForOne: @Composable (contact: Contact, expanded: Boolean, onDismiss: () -> Unit) -> Unit,
+    onHeight: (Dp) -> Unit,
+    modifier: Modifier = Modifier,
+    /** The one contact picked has its own menu, with this list's actions added. */
+    menuForOne: @Composable (contact: Contact, extras: ContactMenuExtras, isOpen: Boolean, onDismiss: () -> Unit) -> Unit,
 ) {
     val haptics = rememberHaptics()
-    val busy = selection.isWorking || exporting
     val single = picked.singleOrNull()
-    var menuOpen by remember { mutableStateOf(false) }
     var choosingTags by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
-    val actionsForMany = listOf(
+    val listActions = listOf(
+        RecordAction(
+            SELECT_ALL_ACTION, "contactsTasks.selectAll", ActionGroup.PRIMARY,
+            allowed = picked.size < shown.size, count = shown.size,
+        ),
+        RecordAction(EXPORT_ACTION, "contactsTasks.exportCsv", ActionGroup.PRIMARY, allowed = canExport),
         RecordAction(
             MERGE_ACTION, "contactsTasks.merge", ActionGroup.STATE,
             allowed = canMerge && picked.size == 2,
         ),
         RecordAction(
             DELETE_ACTION, "common.delete", ActionGroup.DANGER,
-            allowed = canDelete, destructive = true,
+            // One contact's own menu has its own Delete.
+            allowed = canDelete && single == null, destructive = true,
         ),
     )
-
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = selection::clear, enabled = !busy) {
-                Icon(Icons.Outlined.Close, contentDescription = t("inbox.bulkClearSelectionAria"))
-            }
-            Row(
-                Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    t("contactsTasks.contactsSelected", "count" to "${picked.size}"),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.announcesChanges(),
-                )
-                if (picked.size < shown.size) {
-                    SecondaryButton(onClick = { selection.select(shown) }, enabled = !busy, compact = true) {
-                        Text(t("contactsTasks.selectAllContacts", "count" to "${shown.size}"))
-                    }
-                }
-            }
-            if (busy) LoadingIndicator()
-            if (single != null || actionsForMany.any { it.allowed }) {
-                Box {
-                    IconButton(onClick = { menuOpen = true }, enabled = !busy) {
-                        Icon(
-                            Icons.Outlined.MoreVert,
-                            contentDescription = if (single != null) {
-                                t(
-                                    "recordMenu.moreActionsFor",
-                                    "name" to (single.name?.ifBlank { null } ?: formatPhone(single.phone_e164)),
-                                )
-                            } else {
-                                t("inbox.bulkMoreAria")
-                            },
-                        )
-                    }
-                    if (single != null) {
-                        menuForOne(single, menuOpen) { menuOpen = false }
-                    } else {
-                        RecordMenu(
-                            expanded = menuOpen,
-                            onDismiss = { menuOpen = false },
-                            actions = actionsForMany,
-                            onSelect = { actionId, _ ->
-                                when (actionId) {
-                                    MERGE_ACTION -> onMerge(pairOf(picked[0], picked[1]))
-                                    DELETE_ACTION -> confirmingDelete = true
-                                }
-                            },
-                        )
-                    }
-                }
-            }
+    fun run(actionId: String) {
+        when (actionId) {
+            SELECT_ALL_ACTION -> selection.select(shown)
+            EXPORT_ACTION -> onExport()
+            MERGE_ACTION -> onMerge(pairOf(picked[0], picked[1]))
+            DELETE_ACTION -> confirmingDelete = true
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (canTag && tags.isNotEmpty()) {
-                SecondaryButton(onClick = { choosingTags = true }, enabled = !busy) {
-                    Text(t("contactsTasks.labels"))
-                }
-            }
-            if (canExport) {
-                SecondaryButton(onClick = onExport, enabled = !busy) { Text(t("contactsTasks.exportCsv")) }
-            }
+    }
+
+    SelectionBar(
+        count = picked.size,
+        onLeave = selection::clear,
+        onHeight = onHeight,
+        modifier = modifier,
+        main = SelectionMainAction(t("contactsTasks.labels"), Icons.Outlined.Sell) { choosingTags = true }
+            .takeIf { canTag && tags.isNotEmpty() },
+        isBusy = selection.isWorking || exporting,
+        menuLabel = single?.let {
+            t("recordMenu.moreActionsFor", "name" to (it.name?.ifBlank { null } ?: formatPhone(it.phone_e164)))
+        },
+        hasMenu = single != null || listActions.any { it.allowed },
+    ) { isOpen, onDismiss ->
+        if (single != null) {
+            menuForOne(single, ContactMenuExtras(listActions, ::run), isOpen, onDismiss)
+        } else {
+            RecordMenu(
+                expanded = isOpen,
+                onDismiss = onDismiss,
+                actions = listActions,
+                onSelect = { actionId, _ -> run(actionId) },
+            )
         }
     }
 

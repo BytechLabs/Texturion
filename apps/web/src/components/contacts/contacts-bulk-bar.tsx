@@ -1,20 +1,14 @@
 "use client";
 
-import { Download, MoreHorizontal, X } from "lucide-react";
+import { Download, Merge, Tag, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MergeDialog } from "@/components/contacts/duplicate-contacts-card";
-import { Button } from "@/components/ui/button";
 import { SelectionBar } from "@/components/ui/selection-bar";
 import { TagChecklist } from "@/components/ui/tag-checklist";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
 import { useBulkContacts } from '@/lib/api/contacts';
@@ -29,10 +23,6 @@ import { useCanDeleteRecords, useDeletedToast } from "@/lib/hooks/use-records-de
  * #695 - the selection bar over the customer list.
  *
  * Appears only when something is selected, in the shared `SelectionBar`.
- *
- * *Chunking.* Four things are visible: Tag, Untag, Export, and one "More" menu
- * holding the two the crew reaches for least (merge, delete). The brain holds
- * three or four.
  *
  * *Ethical Friction.* Tag and untag apply at once. Delete asks first, because it
  * takes many customers off the list. All three offer an Undo built from what the
@@ -118,91 +108,69 @@ export function ContactsBulkBar({
         }
       : null;
 
+  const hasMenu = canExport || canDeleteRecords || (canMerge && mergePair !== null);
+  const exportSelected = () =>
+    exportContacts.mutate(
+      { q: "", ids },
+      {
+        onError: (cause) =>
+          toast.error(cause instanceof ApiError ? cause.message : t("contacts.exportFailed")),
+      },
+    );
+
   return (
-    <SelectionBar>
-      <span className="text-sm font-medium tabular-nums">
-        {t("contacts.bulkSelected", { count: selected.length })}
-      </span>
-      <TagChecklist
-        label={t("contacts.bulkTags")}
-        tags={tagList}
-        itemTagIds={selected.map((row) => (row.tags ?? []).map((tag) => tag.id))}
-        selectionKey={ids.join(",")}
-        emptyLabel={t("contacts.bulkNoTags")}
-        disabled={!canEdit || bulk.isPending}
-        onToggle={(tag, action) =>
-          changeTag(action === "add" ? "add_tag" : "remove_tag", tag.id, tag.name)
+    <>
+      <SelectionBar
+        count={selected.length}
+        onLeave={onClear}
+        pending={bulk.isPending || exportContacts.isPending}
+        main={
+          canEdit
+            ? {
+                label: t("contacts.bulkTags"),
+                icon: <Tag className="size-3.5" strokeWidth={1.75} aria-hidden />,
+                choices: (
+                  <TagChecklist
+                    tags={tagList}
+                    itemTagIds={selected.map((row) => (row.tags ?? []).map((tag) => tag.id))}
+                    selectionKey={ids.join(",")}
+                    emptyLabel={t("contacts.bulkNoTags")}
+                    onToggle={(tag, action) =>
+                      changeTag(action === "add" ? "add_tag" : "remove_tag", tag.id, tag.name)
+                    }
+                  />
+                ),
+              }
+            : undefined
+        }
+        menu={
+          hasMenu && (
+            <>
+              {canExport && (
+                <DropdownMenuItem onSelect={exportSelected}>
+                  <Download strokeWidth={1.75} aria-hidden />
+                  {t("contacts.bulkExport")}
+                </DropdownMenuItem>
+              )}
+              {canMerge && mergePair && (
+                <DropdownMenuItem onSelect={() => setMerging(mergePair)}>
+                  <Merge strokeWidth={1.75} aria-hidden />
+                  {t("contacts.bulkMerge")}
+                </DropdownMenuItem>
+              )}
+              {canDeleteRecords && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onSelect={() => setConfirmingDelete(true)}>
+                    <Trash2 strokeWidth={1.75} aria-hidden />
+                    {t("contacts.bulkDelete")}
+                  </DropdownMenuItem>
+                </>
+              )}
+            </>
+          )
         }
       />
-      {canExport && (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={exportContacts.isPending}
-          onClick={() =>
-            exportContacts.mutate(
-              { q: "", ids },
-              {
-                onError: (cause) =>
-                  toast.error(
-                    cause instanceof ApiError
-                      ? cause.message
-                      : t("contacts.exportFailed"),
-                  ),
-              },
-            )
-          }
-        >
-          <Download className="size-3.5" strokeWidth={1.75} aria-hidden />
-          {t("contacts.bulkExport")}
-        </Button>
-      )}
-
-      {/* #713: both items are role-gated; with neither, the menu would open empty. */}
-      {(canMerge || canDeleteRecords) && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={t("contacts.bulkMore")}
-            >
-              <MoreHorizontal className="size-4" strokeWidth={1.75} aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            {canMerge && (
-              <DropdownMenuItem
-                disabled={mergePair === null}
-                onSelect={() => setMerging(mergePair)}
-              >
-                {mergePair === null
-                  ? t("contacts.bulkMergeNeedsTwo")
-                  : t("contacts.bulkMerge")}
-              </DropdownMenuItem>
-            )}
-            {canDeleteRecords && (
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
-                onSelect={() => setConfirmingDelete(true)}
-              >
-                {t("contacts.bulkDelete")}
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-
-      <Button
-        variant="ghost"
-        size="sm"
-        className="ml-auto"
-        onClick={onClear}
-        aria-label={t("contacts.bulkClear")}
-      >
-        <X className="size-3.5" strokeWidth={1.75} aria-hidden />
-        {t("contacts.bulkClear")}
-      </Button>
 
       <MergeDialog pair={merging} onClose={() => setMerging(null)} />
 
@@ -226,6 +194,6 @@ export function ContactsBulkBar({
           })
         }
       />
-    </SelectionBar>
+    </>
   );
 }

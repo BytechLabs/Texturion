@@ -29,6 +29,7 @@ export const inboxEn = {
   displayPreview: "Preview",
   displayCompact: "Compact",
   displayListOnly: "List only",
+  selectConversations: "Select conversations",
   searchShortPlaceholder: "Search conversations",
   newConversationAria: "New conversation",
   newAction: "New",
@@ -140,7 +141,6 @@ export const inboxEn = {
   bulkMarkRead: "Mark read",
   bulkClose: "Close",
   bulkSpam: "Spam",
-  bulkMore: "More",
   bulkAssignTo: "Assign to",
   bulkNobody: "Nobody",
   bulkTags: "Tags",
@@ -515,7 +515,7 @@ export const inboxEn = {
 
      One and many are whole sentences, because French changes more than a word. */
   bulkSelectedCount: "{count} selected",
-  bulkSelectedAllMatching: "All matching this filter",
+  bulkSelectedAllMatching: "All matching",
   bulkMarkedReadOne: "Marked {count} conversation as read",
   bulkMarkedReadMany: "Marked {count} conversations as read",
   bulkClosedOne: "Closed {count} conversation",
@@ -561,6 +561,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   displayPreview: "Aperçu",
   displayCompact: "Compact",
   displayListOnly: "Liste seule",
+  selectConversations: "Sélectionner des conversations",
   searchShortPlaceholder: "Rechercher",
   newConversationAria: "Nouvelle conversation",
   newAction: "Nouveau",
@@ -659,7 +660,6 @@ export const inboxFr: Translated<typeof inboxEn> = {
   bulkMarkRead: "Marquer comme lues",
   bulkClose: "Fermer",
   bulkSpam: "Pourriel",
-  bulkMore: "Plus",
   bulkAssignTo: "Assigner à",
   bulkNobody: "Personne",
   bulkTags: "Étiquettes",
@@ -1021,8 +1021,8 @@ export const inboxFr: Translated<typeof inboxEn> = {
   whileWaitHours: "Définir vos heures d'ouverture",
 
   // --- La sélection multiple et ce qu'une action en lot rapporte -------------
-  bulkSelectedCount: "{count} sélectionnées",
-  bulkSelectedAllMatching: "Toutes celles qui correspondent à ce filtre",
+  bulkSelectedCount: "Sélection : {count}",
+  bulkSelectedAllMatching: "Tous les résultats",
   bulkMarkedReadOne: "{count} conversation marquée comme lue",
   bulkMarkedReadMany: "{count} conversations marquées comme lues",
   bulkClosedOne: "{count} conversation fermée",

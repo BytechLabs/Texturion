@@ -8,9 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.loonext.android.core.auth.SessionPreferencesRule
@@ -40,8 +38,8 @@ class DevicesSectionTest {
 
     private val viewer = previewMe()
 
-    private fun device(id: String, client: String, agent: String, current: Boolean = false) =
-        """{"id":"$id","client":"$client","user_agent":"$agent","location":"Toronto, Ontario, CA",
+    private fun device(id: String, client: String, agent: String, place: String = "Toronto", current: Boolean = false) =
+        """{"id":"$id","client":"$client","user_agent":"$agent","location":"$place",
             "signed_in_at":"2026-07-01T09:00:00Z","last_active_at":"2026-07-20T09:00:00Z","current":$current}"""
 
     private fun person(id: String, name: String, role: String, userId: String = "u-$id") =
@@ -55,7 +53,7 @@ class DevicesSectionTest {
             "GET /v1/sessions",
             page(
                 listOf(device("d0", "android", "okhttp/4.12.0", current = true)) +
-                    (1..8).map { device("d$it", "web", "curl/8.5.0") },
+                    (1..8).map { device("d$it", "web", "curl/8.5.0", place = "Place $it") },
             ),
         )
         server.answer(
@@ -76,6 +74,7 @@ class DevicesSectionTest {
                 },
             ),
         )
+        server.answer("POST /v1/sessions/revoke", """{"sessions":1,"devices":1}""")
         server.answer("POST /v1/members/m2/sessions/revoke", """{"sessions":2,"devices":2}""")
     }
 
@@ -112,12 +111,35 @@ class DevicesSectionTest {
     }
 
     @Test
-    fun `a teammate has one row and one sign-out that says it covers every device`() {
+    fun `sign-ins that read the same share a row, and its dialog signs them all out`() {
+        server.answer(
+            "GET /v1/sessions",
+            page(
+                listOf(
+                    device("d0", "android", "okhttp/4.12.0", current = true),
+                    device("d1", "android", "okhttp/4.12.0"),
+                    device("d2", "android", "okhttp/4.11.0"),
+                ),
+            ),
+        )
         show()
-        assertEquals(1, compose.onAllNodesWithContentDescription("Sign out Sam").fetchSemanticsNodes().size)
-        assertEquals(0, compose.onAllNodesWithContentDescription("Sign out Dana").fetchSemanticsNodes().size)
+        assertEquals(2, count("Android app"))
+        assertEquals(0, count("Sign out"))
+        assertEquals(1, compose.onAllNodes(hasText("Android app") and hasClickAction()).fetchSemanticsNodes().size)
 
-        compose.onNodeWithContentDescription("Sign out Sam").performScrollTo().performClick()
+        compose.onNode(hasText("Android app") and hasClickAction()).performScrollTo().performClick()
+        waitFor("Sign out")
+        assertTrue(server.sent.isEmpty())
+        compose.onNode(hasText("Sign out") and hasClickAction()).performClick()
+        compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.size == 2 }
+        assertTrue(server.sent.first().contains("d1") && server.sent.last().contains("d2"))
+    }
+
+    @Test
+    fun `a teammate has one row, which asks before signing them out everywhere`() {
+        show()
+        assertEquals(0, count("Dana"))
+        compose.onNode(hasText("Sam") and hasClickAction()).performScrollTo().performClick()
         waitFor("Sign Sam out?")
         assertTrue(server.sent.isEmpty())
         compose.onNode(hasText("Sign them out") and hasClickAction()).performClick()
@@ -130,6 +152,13 @@ class DevicesSectionTest {
         show(role = "member")
         assertEquals(0, count("Your team's devices"))
         assertTrue(server.asked.none { it.startsWith("GET /v1/members") })
+    }
+
+    @Test
+    fun `the team card is left out while nobody else is signed in`() {
+        server.answer("GET /v1/members/sessions", page(emptyList()))
+        show()
+        assertEquals(0, count("Your team's devices"))
     }
 
     @Test

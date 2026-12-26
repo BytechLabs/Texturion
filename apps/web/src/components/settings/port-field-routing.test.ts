@@ -2,18 +2,9 @@
  * #319 — every field a port rejection names is one the fix form actually
  * carries, and can be reached.
  *
- * The rejection notice ends with "Take me to it", which scrolls to and focuses
- * the input the catalogue blames. It finds that input by `[name="<field>"]`.
- * The catalogue's field names and the form's inputs are two lists in two files
- * with nothing connecting them, so they can drift into a button that renders,
- * looks like help, and does nothing when tapped. That is worse than no button:
- * the customer concludes the product is broken on the screen where they were
- * already told their transfer was rejected.
- *
- * It HAD drifted before this test existed. The port form rendered `id` only —
- * the registration form gets `name` for free from react-hook-form's field
- * spread, and this one is controlled by hand — so every port rejection shipped
- * an inert button.
+ * "Fix and resubmit" opens at the input the catalogue blames and puts what to do
+ * under it, found by `[name="<field>"]`. The catalogue's field names and the form's
+ * inputs are two lists in two files with nothing else connecting them.
  *
  * Driven off the shared parity vectors rather than a list written here, so a
  * catalogue entry added later is checked without anybody remembering this file.
@@ -52,7 +43,12 @@ function formFieldNames(): string[] {
   );
   // The FIELDS table is the form's own list; reading it keeps this test honest
   // if a field is renamed, rather than pinning a copy of the names here.
-  return [...source.matchAll(/key:\s*"([a-z_]+)"/g)].map((m) => m[1]);
+  // The two files are buttons in the documents below it.
+  const documents = readFileSync(join(import.meta.dirname, "port-documents-form.tsx"), "utf8");
+  return [
+    ...[...source.matchAll(/key:\s*"([a-z_]+)"/g)].map((m) => m[1]),
+    ...[...documents.matchAll(/slot\(\s*"([a-z]+)"/g)].map((m) => m[1]),
+  ];
 }
 
 describe("#319 a port rejection can reach the field it blames", () => {
@@ -73,14 +69,11 @@ describe("#319 a port rejection can reach the field it blames", () => {
     expect(
       missing,
       `The catalogue sends these rejections to a field the port fix form does ` +
-        `not render, so "Take me to it" would do nothing: ${missing.join(", ")}`,
+        `not render, so it opens at the top and says nothing: ${missing.join(", ")}`,
     ).toEqual([]);
   });
 
   it("the form gives those inputs a name, which is how they are found", () => {
-    // The defect this file was written for. `id` alone is invisible to
-    // `querySelector('[name=...]')`, so the button was inert on every port
-    // rejection while looking exactly like help.
     const source = readFileSync(
       join(import.meta.dirname, "port-fix-form.tsx"),
       "utf8",

@@ -10,6 +10,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { HeaderMoreMenu } from "@/components/ui/header-more-menu";
 import { PageFrame } from "@/components/ui/page-frame";
 import { PageHeader } from "@/components/ui/page-header";
+import { focusSelectionBar } from "@/components/ui/selection-bar";
 import { useT } from "@/i18n/provider";
 import { replaceSearch } from "@/lib/url/search-state";
 
@@ -29,6 +30,7 @@ export function TasksPage() {
   );
   /** Null until "Select tasks" is chosen. */
   const [selection, setSelection] = useState<ReadonlySet<string> | null>(null);
+  const [picking, setPicking] = useState(false);
   const changeState = (next: TaskPageState) => replaceSearch(serializeTaskState(next));
 
   return (
@@ -36,6 +38,7 @@ export function TasksPage() {
       <header className="space-y-4">
         <PageHeader
           title={t("tasks.pageTitle")}
+          picking={picking}
           secondary={
             <>
               {/* From `lg` up the sidebar has the planner. */}
@@ -45,7 +48,7 @@ export function TasksPage() {
                   {t("tasks.planner")}
                 </Link>
               </Button>
-              <HeaderMoreMenu>
+              <HeaderMoreMenu onCloseAutoFocus={focusSelectionBar}>
                 <DropdownMenuItem onSelect={() => setSelection(new Set())}>
                   <ListChecks strokeWidth={1.75} aria-hidden />
                   {t("tasks.selectTasks")}
@@ -63,6 +66,7 @@ export function TasksPage() {
         onChange={changeState}
         selection={selection}
         onSelectionChange={setSelection}
+        onPickingChange={setPicking}
       />
     </PageFrame>
   );

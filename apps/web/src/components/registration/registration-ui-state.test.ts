@@ -15,7 +15,6 @@ function row(
   return {
     status: "submitted",
     sole_proprietor: false,
-    rejection_reason: null,
     deactivated_at: null,
     ...overrides,
   };
@@ -54,9 +53,6 @@ describe("SPEC §4.4 banner copy — exact strings", () => {
     );
     expect(REGISTRATION_COPY.otpPending("(416) 555-0182")).toBe(
       "One step left: enter the verification code we sent to (416) 555-0182 to finish US registration.",
-    );
-    expect(REGISTRATION_COPY.rejected("brand address mismatch")).toBe(
-      "US registration needs a fix: brand address mismatch. Update and resubmit. It takes 2 minutes.",
     );
     expect(REGISTRATION_COPY.approved).toBe("US texting is live.");
   });
@@ -128,12 +124,11 @@ describe("deriveRegistrationUiState — number lifecycle (§4.4 rows 1–2)", ()
             {
               status: "provision_failed",
               failure_reason: "no_inventory",
-              requested_area_code: "416",
             },
           ],
         }),
       ),
-    ).toEqual({ kind: "number_action_needed", areaCode: "416" });
+    ).toEqual({ kind: "number_action_needed" });
   });
 
   it("out of attempts → number_action_needed even without no_inventory", () => {
@@ -145,14 +140,11 @@ describe("deriveRegistrationUiState — number lifecycle (§4.4 rows 1–2)", ()
               status: "provision_failed",
               failure_reason: "carrier",
               provision_attempts: 5,
-              requested_area_code: "212",
             },
           ],
         }),
       ),
-      // Out of attempts → action needed, but the area code isn't the problem for
-      // a carrier failure, so it reads the honest generic line (areaCode null).
-    ).toEqual({ kind: "number_action_needed", areaCode: null });
+    ).toEqual({ kind: "number_action_needed" });
   });
 
   it("an active number silences the number states", () => {
@@ -288,17 +280,16 @@ describe("deriveRegistrationUiState — every §4.4 registration status", () => 
     ).toEqual({ kind: "approved" });
   });
 
-  it("rejected campaign → rejected with the stored reason", () => {
+  it("rejected campaign → rejected", () => {
     expect(
       deriveRegistrationUiState(
         input({
           campaign: row({
             status: "rejected",
-            rejection_reason: "Website unreachable",
           }),
         }),
       ),
-    ).toEqual({ kind: "rejected", reason: "Website unreachable" });
+    ).toEqual({ kind: "rejected" });
   });
 
   it("a campaign the carriers stopped is not in review", () => {
@@ -311,11 +302,11 @@ describe("deriveRegistrationUiState — every §4.4 registration status", () => 
     expect(
       deriveRegistrationUiState(
         input({
-          brand: row({ status: "rejected", rejection_reason: "EIN mismatch" }),
+          brand: row({ status: "rejected" }),
           campaign: row({ status: "draft" }),
         }),
       ),
-    ).toEqual({ kind: "rejected", reason: "EIN mismatch" });
+    ).toEqual({ kind: "rejected" });
   });
 
   it("deactivated approved campaign (post-grace) → registration_pending", () => {

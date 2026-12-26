@@ -21,8 +21,6 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.loonext.android.BuildConfig
@@ -34,7 +32,9 @@ import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.features.auth.AuthField
+import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.Segment
@@ -50,8 +50,6 @@ import kotlinx.coroutines.launch
 private const val APPLE_RELAY_DOMAIN = "@privaterelay.appleid.com"
 
 private const val PASSWORD_MIN = 8
-
-private enum class SigningInForm { Email, Password }
 
 /** Your name and language, how you sign in, your calendar, and leaving. */
 @Composable
@@ -163,7 +161,7 @@ private fun LanguageSetting(scope: SettingsScope) {
         }
     }
 
-    LabelAndHint(t("account.language"), t("account.languageHint"))
+    LabelAndHint(t("account.language"))
     SelectField(
         // A language this build has not heard of still shows as the chosen one.
         options = (listOf<String?>(null) + MessageLocale.ALL + chosen).distinct().map { value ->
@@ -213,50 +211,57 @@ private fun ThemeSetting(scope: SettingsScope) {
     }
 }
 
-/** Only one form is open at a time, so there is only one filled button. */
 @Composable
 private fun SigningInCard(scope: SettingsScope, authClient: SettingsAuthClient) {
-    var openForm by remember { mutableStateOf<SigningInForm?>(null) }
-
-    fun setOpen(form: SigningInForm, open: Boolean) {
-        if (open) openForm = form else if (openForm == form) openForm = null
-    }
-
     SettingsCard(title = t("account.signingInTitle"), anchor = "change-email") {
-        EmailRow(
-            scope,
-            authClient,
-            editing = openForm == SigningInForm.Email,
-            onEditingChange = { setOpen(SigningInForm.Email, it) },
-        )
+        EmailRow(scope, authClient)
         RowDivider()
-        SettingsRowAnchor("change-password") {
-            PasswordRow(
-                scope,
-                authClient,
-                editing = openForm == SigningInForm.Password,
-                onEditingChange = { setOpen(SigningInForm.Password, it) },
-            )
-        }
+        SettingsRowAnchor("change-password") { PasswordRow(scope, authClient) }
         RowDivider()
         SettingsRowAnchor("two-factor") { TwoFactorRow(scope) }
     }
 }
 
 @Composable
-private fun EmailRow(
-    scope: SettingsScope,
-    authClient: SettingsAuthClient,
-    editing: Boolean,
-    onEditingChange: (Boolean) -> Unit,
-) {
+private fun EmailRow(scope: SettingsScope, authClient: SettingsAuthClient) {
     val email by produceState<String?>(initialValue = null) {
         scope.graph.sessionStore.session.collect { value = it?.email }
     }
     val isRelay = email?.endsWith(APPLE_RELAY_DOMAIN, ignoreCase = true) == true
+    var editing by remember { mutableStateOf(false) }
+    var sent by remember { mutableStateOf(false) }
+
+    fun edit() {
+        sent = false
+        editing = true
+    }
+
+    ItemRow(
+        title = t("account.email"),
+        detail = email?.ifBlank { null }?.let(::plain),
+        onOpen = if (isRelay) null else ::edit,
+    )
+    if (isRelay) ReadOnlyLine(t("settings.emailRelayNote"), Modifier.padding(bottom = 10.dp))
+    if (sent) {
+        ReadOnlyLine(t("settingsMore.emailConfirmSent"), Modifier.padding(bottom = 10.dp).announcesChanges())
+    }
+    if (editing) {
+        EmailDialog(scope, authClient, onDismiss = { editing = false }) {
+            editing = false
+            sent = true
+        }
+    }
+}
+
+@Composable
+private fun EmailDialog(
+    scope: SettingsScope,
+    authClient: SettingsAuthClient,
+    onDismiss: () -> Unit,
+    onSent: () -> Unit,
+) {
     var newEmail by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
-    var sent by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
     val locale = LocalAppLocale.current
@@ -272,8 +277,7 @@ private fun EmailRow(
         coroutines.launch {
             try {
                 authClient.updateEmail(freshAccessToken(scope, locale), trimmed, locale)
-                sent = true
-                onEditingChange(false)
+                onSent()
             } catch (cause: Exception) {
                 error = cause.userMessage(locale)
             } finally {
@@ -282,56 +286,48 @@ private fun EmailRow(
         }
     }
 
-    SettingRow(
-        label = t("account.email"),
-        hint = email?.ifBlank { null },
-        control = if (editing || isRelay) {
-            null
-        } else {
-            {
-                RowButton(
-                    text = t("account.change"),
-                    spokenAs = t("account.changeEmail"),
-                    onClick = {
-                        newEmail = ""
-                        sent = false
-                        error = null
-                        onEditingChange(true)
-                    },
-                )
-            }
-        },
-    ) {
-        if (isRelay) ReadOnlyLine(t("settings.emailRelayNote"))
-        if (sent) ReadOnlyLine(t("settingsMore.emailConfirmSent"), Modifier.announcesChanges())
-        if (editing) {
+    ConfirmDialog(
+        title = t("account.changeEmail"),
+        body = t("settings.emailConfirmBoth"),
+        confirmLabel = t("account.changeEmail"),
+        pending = saving,
+        error = error,
+        confirmEnabled = newEmail.isNotBlank(),
+        onDismiss = onDismiss,
+        onConfirm = ::submit,
+        extraContent = {
             AuthField(
                 label = t("settingsMore.newEmail"),
                 value = newEmail,
                 onValueChange = { newEmail = it },
                 autofill = ContentType.EmailAddress,
-                modifier = Modifier.focusOnOpen().padding(top = 8.dp),
+                modifier = Modifier.focusOnOpen().padding(top = 12.dp),
                 keyboardType = KeyboardType.Email,
                 onGo = { if (!saving && newEmail.isNotBlank()) submit() },
             )
-            InlineError(error, Modifier.announcesChanges())
-            FormButtons(
-                submitLabel = if (saving) t("settingsMore.sending") else t("account.changeEmail"),
-                canSubmit = newEmail.isNotBlank(),
-                saving = saving,
-                onSubmit = ::submit,
-                onCancel = { onEditingChange(false) },
-            )
-        }
-    }
+        },
+    )
 }
 
 @Composable
-private fun PasswordRow(
+private fun PasswordRow(scope: SettingsScope, authClient: SettingsAuthClient) {
+    var editing by remember { mutableStateOf(false) }
+    val accounts = linkedAccountsName(scope.me.linked_accounts)
+    val signsInWith = if (scope.me.has_password) "account.alsoSignsInWith" else "account.signsInWith"
+
+    ItemRow(
+        title = t("account.password"),
+        detail = accounts?.let { plain(t(signsInWith, "accounts" to it)) },
+        onOpen = { editing = true },
+    )
+    if (editing) PasswordDialog(scope, authClient, onDismiss = { editing = false })
+}
+
+@Composable
+private fun PasswordDialog(
     scope: SettingsScope,
     authClient: SettingsAuthClient,
-    editing: Boolean,
-    onEditingChange: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
 ) {
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
@@ -340,21 +336,10 @@ private fun PasswordRow(
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
     val locale = LocalAppLocale.current
-    val hasPassword = scope.me.has_password
+    // Saving a first password changes this, and the dialog keeps the name it opened with.
+    val hasPassword = remember { scope.me.has_password }
     val action = t(if (hasPassword) "account.changePassword" else "account.addPassword")
     val canSubmit = password.isNotEmpty() && (!codeNeeded || code.isNotBlank())
-
-    fun clear() {
-        password = ""
-        code = ""
-        codeNeeded = false
-        error = null
-    }
-
-    fun close() {
-        clear()
-        onEditingChange(false)
-    }
 
     suspend fun emailCode() {
         try {
@@ -382,7 +367,6 @@ private fun PasswordRow(
                     nonce = code.trim().ifEmpty { null },
                     locale = locale,
                 )
-                close()
                 scope.showMessage(
                     AppStrings.translate(
                         locale,
@@ -390,6 +374,7 @@ private fun PasswordRow(
                     ),
                 )
                 scope.reloadMe()
+                onDismiss()
             } catch (cause: Exception) {
                 val reason = (cause as? ApiException)?.code
                 if (reason == REAUTHENTICATION_NEEDED && !codeNeeded) {
@@ -409,36 +394,24 @@ private fun PasswordRow(
         }
     }
 
-    SettingRow(
-        label = t("account.password"),
-        hint = linkedAccountsName(scope.me.linked_accounts)?.let { accounts ->
-            t(if (hasPassword) "account.alsoSignsInWith" else "account.signsInWith", "accounts" to accounts)
-        },
-        control = if (editing) {
-            null
-        } else {
-            {
-                RowButton(
-                    text = t(if (hasPassword) "account.change" else "account.add"),
-                    spokenAs = action,
-                    onClick = {
-                        clear()
-                        onEditingChange(true)
-                    },
-                )
-            }
-        },
-    ) {
-        if (editing) {
+    ConfirmDialog(
+        title = action,
+        body = t("auth.passwordHelper"),
+        confirmLabel = action,
+        pending = saving,
+        error = error,
+        confirmEnabled = canSubmit,
+        onDismiss = onDismiss,
+        onConfirm = ::submit,
+        extraContent = {
             AuthField(
                 label = t("settingsMore.newPassword"),
                 value = password,
                 onValueChange = { password = it },
                 autofill = ContentType.NewPassword,
-                modifier = Modifier.focusOnOpen().padding(top = 8.dp),
+                modifier = Modifier.focusOnOpen().padding(top = 12.dp),
                 keyboardType = KeyboardType.Password,
                 isPassword = true,
-                helper = t("auth.passwordHelper"),
                 onGo = { if (canSubmit && !saving) submit() },
             )
             if (codeNeeded) {
@@ -454,9 +427,6 @@ private fun PasswordRow(
                     keyboardType = KeyboardType.Number,
                     onGo = { if (canSubmit && !saving) submit() },
                 )
-            }
-            InlineError(error, Modifier.announcesChanges())
-            if (codeNeeded) {
                 SecondaryButton(
                     onClick = {
                         saving = true
@@ -467,17 +437,11 @@ private fun PasswordRow(
                     },
                     enabled = !saving,
                     modifier = Modifier.padding(top = 8.dp),
+                    compact = true,
                 ) { Text(t("auth.codeResend")) }
             }
-            FormButtons(
-                submitLabel = if (saving) t("common.saving") else action,
-                canSubmit = canSubmit,
-                saving = saving,
-                onSubmit = ::submit,
-                onCancel = ::close,
-            )
-        }
-    }
+        },
+    )
 }
 
 private suspend fun freshAccessToken(scope: SettingsScope, locale: String): String =
@@ -494,30 +458,6 @@ private fun Modifier.focusOnOpen(): Modifier {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     return focusRequester(focus)
-}
-
-@Composable
-private fun FormButtons(
-    submitLabel: String,
-    canSubmit: Boolean,
-    saving: Boolean,
-    onSubmit: () -> Unit,
-    onCancel: () -> Unit,
-) {
-    ButtonFlow(Modifier.padding(top = 8.dp)) {
-        Button(onClick = onSubmit, enabled = canSubmit && !saving) { Text(submitLabel) }
-        SecondaryButton(onClick = onCancel, enabled = !saving) { Text(t("common.cancel")) }
-    }
-}
-
-/** [spokenAs] says what the button changes, for somebody who hears the button without its row. */
-@Composable
-private fun RowButton(text: String, spokenAs: String, onClick: () -> Unit) {
-    SecondaryButton(
-        onClick = onClick,
-        modifier = Modifier.semantics { contentDescription = spokenAs },
-        compact = true,
-    ) { Text(text) }
 }
 
 /** "Google", "Google or Apple", or null for somebody who only has a password. */

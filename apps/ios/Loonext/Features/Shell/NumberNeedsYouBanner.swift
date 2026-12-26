@@ -9,7 +9,7 @@ func numberNeedWords(_ need: NumberNeed, locale: String?) -> (message: String, a
     case "registration_code": ("needsYouRegistrationCode", "needsYouEnterCode")
     case "transfer_rejected": ("needsYouTransferRejected", "needsYouFix")
     case "transfer_documents": ("needsYouTransferDocuments", "needsYouAddDocuments")
-    case "transfer_campaign": ("needsYouTransferCampaign", "needsYouSeeMore")
+    case "transfer_campaign": ("needsYouTextingFailed", "needsYouSeeMore")
     case "texting_failed": ("needsYouTextingFailed", "needsYouSeeMore")
     default: nil
     }
@@ -29,18 +29,22 @@ struct NumberNeedsYouBanner: View {
 
     var body: some View {
         if let words = numberNeedWords(need, locale: appLocale) {
-            VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.scaled(IconSize.standard))
+                    .foregroundStyle(BrandColor.overdueAmber)
+                    .accessibilityHidden(true)
                 Text(words.message)
                     .font(.golos(13))
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Button(words.action, action: onOpen)
                     .buttonStyle(.secondary)
                     .controlSize(.small)
                     .frame(minHeight: 32)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(BrandColor.canvas)
+            .background(BrandColor.amberBg)
         }
     }
 }

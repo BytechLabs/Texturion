@@ -34,6 +34,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
@@ -103,7 +104,8 @@ internal suspend fun awaitRecording(
 private const val MAX_GREETINGS = 25
 
 /**
- * #309: record a greeting on this phone or over a call. Saving one puts it to work for [use]
+ * #309: record a greeting on this phone, or over a call once recording has started or the
+ * microphone is blocked. Saving one puts it to work for [use]
  * straight away, and only a take that can be played back can be saved.
  *
  * The web twin is `apps/web/src/components/settings/greeting-recorder.tsx`.
@@ -127,6 +129,7 @@ internal fun GreetingRecorderControls(
     var recording by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var micFailed by remember { mutableStateOf(false) }
     var phoneCall by remember { mutableStateOf<PhoneCall?>(null) }
     var deleting by remember { mutableStateOf<VoicemailGreeting?>(null) }
     var callError by remember { mutableStateOf<String?>(null) }
@@ -178,13 +181,19 @@ internal fun GreetingRecorderControls(
 
     fun begin() {
         recording = recorder.start()
+        micFailed = !recording
         error = if (recording) null else message("settingsMore.micUnavailable")
     }
 
     val askForMicrophone = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (granted) begin() else error = message("settingsMore.micRefused")
+        if (granted) {
+            begin()
+        } else {
+            micFailed = true
+            error = message("settingsMore.micRefused")
+        }
     }
 
     fun record() {
@@ -197,6 +206,15 @@ internal fun GreetingRecorderControls(
         recording = false
         take = recorder.finish()
         if (take == null) error = message("settingsMore.nothingRecorded")
+    }
+
+    fun recordByPhone() {
+        recorder.discard()
+        recording = false
+        micFailed = false
+        error = null
+        callError = null
+        phoneCall = PhoneCall(suggestedName)
     }
 
     fun save(current: GreetingTake) {
@@ -336,21 +354,14 @@ internal fun GreetingRecorderControls(
                 )
             }
 
-            else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton(onClick = ::record) {
-                    Text(t(if (hasEarlier) "settingsMore.recordAnother" else use.recordKey))
-                }
-                SecondaryButton(
-                    onClick = {
-                        callError = null
-                        phoneCall = PhoneCall(suggestedName)
-                    },
-                ) {
-                    Text(t("settingsMore.recordOnPhone"))
-                }
+            else -> SecondaryButton(onClick = ::record) {
+                Text(t(if (hasEarlier) "settingsMore.recordAnother" else use.recordKey))
             }
         }
         InlineError(error)
+        if (recording || micFailed) {
+            LinkButton(onClick = ::recordByPhone) { Text(t("settingsMore.recordOnPhone")) }
+        }
     }
 
     deleting?.let { recording ->

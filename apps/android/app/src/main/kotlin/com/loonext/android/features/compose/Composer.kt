@@ -2179,7 +2179,7 @@ private fun TemplateRow(
                 ),
             )
             Text(
-                template.body,
+                MergeFields.nameMergeFields(template.body, LocalAppLocale.current),
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontSize = 12.sp,
                     lineHeight = 17.sp,

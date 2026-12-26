@@ -105,7 +105,8 @@ function heldSince(iso: string | null, locale: string): string | null {
   });
 }
 
-function ReinstateDialog({
+/** Says what bringing one number back costs, and charges for it once that is accepted. */
+export function ReinstateDialog({
   number,
   priceLabel,
   idempotencyKey,
@@ -113,7 +114,7 @@ function ReinstateDialog({
   open,
   onOpenChange,
 }: {
-  number: HeldNumber;
+  number: Pick<HeldNumber, "id" | "number_e164">;
   priceLabel: string;
   idempotencyKey: () => string;
   onDone: () => void;

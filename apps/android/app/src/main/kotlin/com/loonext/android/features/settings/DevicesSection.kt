@@ -4,13 +4,9 @@ import com.loonext.android.ui.common.IconSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.features.attachments.MeteredMedia
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.DeviceUnknown
@@ -20,12 +16,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import com.loonext.android.ui.common.InitialsAvatar
+import com.loonext.android.ui.common.ItemRow
+import com.loonext.android.ui.common.TimedText
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import androidx.compose.runtime.Composable
@@ -35,13 +29,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.loonext.android.core.security.AppLock
 import com.loonext.android.features.security.deviceCanLock
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
@@ -53,7 +45,6 @@ import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
-import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
@@ -139,10 +130,6 @@ private fun MyDevicesCard(
     sessions: List<DeviceSession>,
     onChanged: () -> Unit,
 ) {
-    // "This device" first, always: it is the row the reader has to identify
-    // and dismiss before any of the others mean anything.
-    val ordered = orderMyDevices(sessions)
-    val others = sessions.count { !it.current }
     var busy by remember { mutableStateOf(false) }
     var confirmingAll by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
@@ -151,69 +138,69 @@ private fun MyDevicesCard(
     // Every sentence below is reported from a coroutine a press started, so the
     // locale is captured while composition still has it.
     val locale = LocalAppLocale.current
+    val devices = remember(sessions, locale) { foldDevices(sessions, locale) }
+    val others = devices.count { !it.current }
     val signedOutOne = t("settings.devicesSignedOutThatOne")
     val noOtherDevices = t("settings.devicesNothingElseSignedIn")
     var showsAll by remember { mutableStateOf(false) }
-    val shown = if (showsAll) ordered else ordered.take(DEVICES_SHOWN)
+    val shown = if (showsAll) devices else devices.take(DEVICES_SHOWN)
+    var target by remember { mutableStateOf<FoldedDevice?>(null) }
 
     SettingsCard(anchor = "my-devices", title = t("settings.devicesMineTitle")) {
-        if (ordered.isEmpty()) {
+        if (devices.isEmpty()) {
             ReadOnlyLine(t("settings.devicesNoneSignedIn"))
         }
-        shown.forEachIndexed { index, session ->
+        shown.forEachIndexed { index, device ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            DeviceRow(
-                client = session.client,
-                location = session.location,
-                lastActiveAt = session.last_active_at,
-                userAgent = session.user_agent,
-                current = session.current,
-                action = {
-                    // No confirm on a single device of your own: it is small
-                    // and reversible (they sign back in). The pause is spent
-                    // on the two actions that are not.
-                    if (!session.current) {
-                        SecondaryButton(
-                            onClick = {
-                                busy = true
-                                coroutines.launch {
-                                    try {
-                                        scope.repo.revokeMySession(session.id)
-                                        haptics.confirm()
-                                        scope.showMessage(signedOutOne)
-                                        onChanged()
-                                    } catch (cause: Exception) {
-                                        scope.showMessage(cause.userMessage(locale))
-                                    } finally {
-                                        busy = false
-                                    }
-                                }
-                            },
-                            enabled = !busy,
-                            compact = true,
-                        ) {
-                            Text(
-                                t("settings.devicesSignOut"),
-                            )
-                        }
-                    }
-                },
+            DeviceRow(device, onOpen = { target = device }.takeUnless { device.current })
+        }
+        if (devices.size > shown.size) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ItemRow(
+                title = t("settings.devicesShowAll", "count" to devices.size.toString()),
+                onOpen = { showsAll = true },
             )
         }
-
         if (others > 0) {
-            Spacer(Modifier.height(4.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (ordered.size > shown.size) {
-                    SecondaryButton(onClick = { showsAll = true }) {
-                        Text(t("settings.devicesShowAll", "count" to ordered.size.toString()))
-                    }
-                }
-                SecondaryButton(onClick = { confirmingAll = true }, enabled = !busy) {
-                    Text(t("settings.devicesSignOutEverywhere"))
-                }
+            Spacer(Modifier.height(12.dp))
+            SecondaryButton(onClick = { confirmingAll = true }, enabled = !busy) {
+                Text(t("settings.devicesSignOutEverywhere"))
             }
         }
+    }
+
+    target?.let { device ->
+        val detail = deviceDetail(device)
+        ConfirmDialog(
+            title = device.name,
+            body = detail.visible,
+            bodySpoken = detail.spoken,
+            confirmLabel = t("settings.devicesSignOut"),
+            destructive = true,
+            pending = busy,
+            error = actionError,
+            onDismiss = {
+                target = null
+                actionError = null
+            },
+            onConfirm = {
+                haptics.reject()
+                busy = true
+                actionError = null
+                coroutines.launch {
+                    try {
+                        scope.repo.revokeMySessions(device.sessionIds)
+                        target = null
+                        scope.showMessage(signedOutOne)
+                        onChanged()
+                    } catch (cause: Exception) {
+                        actionError = cause.userMessage(locale)
+                    } finally {
+                        busy = false
+                    }
+                }
+            },
+        )
     }
 
     if (confirmingAll) {
@@ -231,7 +218,10 @@ private fun MyDevicesCard(
             destructive = true,
             pending = busy,
             error = actionError,
-            onDismiss = { confirmingAll = false },
+            onDismiss = {
+                confirmingAll = false
+                actionError = null
+            },
             onConfirm = {
                 haptics.reject()
                 busy = true
@@ -241,9 +231,10 @@ private fun MyDevicesCard(
                         val result = scope.repo.revokeMyOtherSessions()
                         confirmingAll = false
                         scope.showMessage(
-                            when (result.sessions) {
-                                0 -> noOtherDevices
-                                1 -> AppStrings.translate(
+                            // The lines on the list, not the sign-ins folded into them.
+                            when {
+                                result.sessions == 0 -> noOtherDevices
+                                others == 1 -> AppStrings.translate(
                                     locale,
                                     "settings.devicesSignedOutOne",
                                 )
@@ -251,7 +242,7 @@ private fun MyDevicesCard(
                                 else -> AppStrings.translate(
                                     locale,
                                     "settings.devicesSignedOutMany",
-                                    mapOf("count" to result.sessions.toString()),
+                                    mapOf("count" to others.toString()),
                                 )
                             },
                         )
@@ -275,11 +266,11 @@ private fun TeamDevicesCard(
     onChanged: () -> Unit,
 ) {
     val teammates = teammatesToSignOut(members, scope.me.user_id)
-    if (teammates.isEmpty()) return
+    val rows = devicesByTeammate(sessions, teammates, t("settings.devicesCrewMemberFallback"))
+    if (rows.isEmpty()) return
 
     val locale = LocalAppLocale.current
     val nothingSignedIn = t("settings.devicesTheyHadNothing")
-    val rows = devicesByTeammate(sessions, teammates, t("settings.devicesCrewMemberFallback"))
     var target by remember { mutableStateOf<TeammateDevices?>(null) }
     var busy by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
@@ -287,9 +278,6 @@ private fun TeamDevicesCard(
     val haptics = rememberHaptics()
 
     SettingsCard(anchor = "crew-devices", title = t("settings.devicesCrewTitle")) {
-        if (rows.isEmpty()) {
-            ReadOnlyLine(t("settings.devicesCrewNoneSignedIn"))
-        }
         rows.forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             val summary = timedText { time ->
@@ -299,30 +287,12 @@ private fun TeamDevicesCard(
                     "when" to time(row.lastActiveAt),
                 )
             }
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                InitialsAvatar(row.name, size = 36.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(row.name, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        summary.visible,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.spokenAs(summary),
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                val spokenLabel = t("settings.devicesSignMemberOutAria", "name" to row.name)
-                SecondaryButton(
-                    onClick = { target = row },
-                    enabled = !busy,
-                    compact = true,
-                    modifier = Modifier.semantics { contentDescription = spokenLabel },
-                ) { Text(t("settings.devicesSignOut")) }
-            }
+            ItemRow(
+                title = row.name,
+                detail = summary,
+                leading = { InitialsAvatar(row.name, size = 36.dp) },
+                onOpen = { target = row },
+            )
         }
     }
 
@@ -336,7 +306,10 @@ private fun TeamDevicesCard(
             destructive = true,
             pending = busy,
             error = actionError,
-            onDismiss = { target = null },
+            onDismiss = {
+                target = null
+                actionError = null
+            },
             onConfirm = {
                 haptics.reject()
                 busy = true
@@ -376,72 +349,44 @@ private fun TeamDevicesCard(
     }
 }
 
-/**
- * The person reads down the list looking for the one that is not theirs, so
- * which app and roughly where come first. A browser is named from its user
- * agent; the string itself tells nobody anything and never shows.
- */
+/** One device. Which app and roughly where come first: the reader is looking for the one that isn't theirs. */
 @Composable
-private fun DeviceRow(
-    client: String,
-    location: String?,
-    lastActiveAt: String,
-    userAgent: String?,
-    current: Boolean,
-    action: @Composable () -> Unit,
-) {
-    val locale = LocalAppLocale.current
-    val browser = userAgent?.takeIf { client == SessionClient.WEB }?.let { browserOnSystem(it, locale) }
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            clientIcon(client),
-            contentDescription = null,
-            tint = if (current) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            modifier = Modifier.size(IconSize.Large),
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    browser ?: deviceClientLabel(client, locale),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                if (current) {
-                    Spacer(Modifier.width(8.dp))
-                    StatusPill(t("settings.devicesThisDevice"), PillTone.Neutral)
-                }
-            }
-            if (location != null) {
-                Text(
-                    location,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (!current) {
-                val activity = timedText { time ->
-                    t("settings.devicesLastActive", "when" to time(lastActiveAt))
-                }
-                Text(
-                    activity.visible,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.spokenAs(activity),
-                )
-            }
-        }
-        Spacer(Modifier.width(4.dp))
-        action()
+private fun DeviceRow(device: FoldedDevice, onOpen: (() -> Unit)?) {
+    ItemRow(
+        title = device.name,
+        detail = deviceDetail(device).takeIf { it.visible.isNotEmpty() },
+        detailLines = 4,
+        leading = {
+            Icon(
+                clientIcon(device.client),
+                contentDescription = null,
+                tint = if (device.current) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(IconSize.Large),
+            )
+        },
+        state = if (device.current) {
+            { StatusPill(t("settings.devicesThisDevice"), PillTone.Neutral) }
+        } else {
+            null
+        },
+        onOpen = onOpen,
+    )
+}
+
+/** Where a device was, and when. This one is in use now, so only where. */
+@Composable
+private fun deviceDetail(device: FoldedDevice): TimedText = timedText { time ->
+    val count = device.sessionIds.size
+    val activity = when {
+        device.current -> null
+        count == 1 -> t("settings.devicesLastActive", "when" to time(device.lastActiveAt))
+        else -> t("settings.deviceSignIns", "count" to count.toString(), "when" to time(device.lastActiveAt))
     }
+    listOfNotNull(device.location, activity).joinToString("\n")
 }
 
 /** What the app does on this phone only. Each is off until somebody turns it on. */
