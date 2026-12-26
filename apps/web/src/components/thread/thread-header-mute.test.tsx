@@ -126,7 +126,7 @@ describe("ThreadHeader mute and follow", () => {
 
   it("marks a muted thread and offers Unmute instead of the durations", () => {
     renderHeader({ muted: true, muted_until: null });
-    expect(screen.getByText("Muted until you unmute")).toBeInstanceOf(Element);
+    expect(screen.getByText("Muted")).toBeInstanceOf(Element);
     openOverflow();
     expect(screen.queryByText("Mute notifications")).toBeNull();
     fireEvent.click(screen.getByText("Unmute notifications"));

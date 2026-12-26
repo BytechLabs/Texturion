@@ -315,7 +315,7 @@ private fun UnderTheName(
         }
         if (detail.muted) {
             val until = detail.muted_until?.let { relativeTime(it, style = TimestampFormat.Style.CLOCK) }
-            val muted = until?.let { t("thread.mutedUntil", "when" to it) } ?: t("thread.mutedIndefinitely")
+            val muted = until?.let { t("thread.mutedUntil", "when" to it) } ?: t("thread.mutedBadge")
             add(HeaderSign(Icons.Outlined.NotificationsOff, muted))
         }
         detail.snoozed_until?.takeIf { isSnoozed(it) }?.let { until ->

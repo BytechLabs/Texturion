@@ -105,7 +105,7 @@ export function ThreadHeader({
 
   const muted = conversation.muted && (conversation.muted_until
     ? t("thread.mutedUntil", { when: formatTimestamp(conversation.muted_until, { style: "clock", t }) })
-    : t("thread.mutedIndefinitely"));
+    : t("thread.mutedBadge"));
   const { status, assigned_user_id: assignee } = conversation;
   // What is out of the ordinary, each with its own sign. An open one has none.
   const signs = [

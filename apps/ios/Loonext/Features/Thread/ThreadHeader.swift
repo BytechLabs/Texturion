@@ -123,7 +123,7 @@ struct ThreadHeader: View {
             let until = detail.muted_until.map {
                 t("thread.mutedUntil", ["when": TimestampFormat.label($0, style: .clock, locale: appLocale)])
             }
-            signs.append(HeaderSign(symbol: "bell.slash", label: until ?? t("thread.mutedIndefinitely")))
+            signs.append(HeaderSign(symbol: "bell.slash", label: until ?? t("thread.mutedBadge")))
         }
         if let until = detail.snoozed_until, isSnoozed(until) {
             let lead = SnoozeLead.of(detail.snooze_kind)
