@@ -182,7 +182,7 @@ export function ThreadHeader({
               >
                 {t("thread.addAName")}
               </button>
-              <CopyablePhoneNumber number={phone} iconOnly className={cn("size-6 shrink-0 justify-center hover:text-app-ink", phoneCopyOnHover)} />
+              <CopyablePhoneNumber number={phone} iconOnly className={cn("hidden size-6 shrink-0 justify-center hover:text-app-ink md:inline-flex", phoneCopyOnHover)} />
             </>
           ) : (
             <CopyablePhoneNumber number={phone} className="hidden min-h-6 shrink-0 whitespace-nowrap tabular-nums md:inline-flex" />
