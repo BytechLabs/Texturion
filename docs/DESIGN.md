@@ -230,9 +230,9 @@ ratios, which fail only when something is genuinely wrong.
   May 12"), opt-out badge + revoke (if manual), address, notes (auto-saving textarea),
   tags on the conversation, prior conversations list (status + date), "Opt out this
   contact" in a quiet danger zone.
-- `/contacts`: searchable table (name, number, last activity, opted-out badge), CSV import
-  wizard (upload → column mapping with auto-detect → dry-run preview showing per-row
-  results → import summary with skipped-row reasons downloadable). Import UI must make the
+- `/contacts`: searchable list (name, number, last activity, opted-out badge), with one import
+  for CSV and vCard files (choose → what each column is → preview → who was left out and why,
+  downloadable). Import UI must make the
   `opted_out` column's meaning explicit.
 
 ## G7. Onboarding (the make-or-break flow)

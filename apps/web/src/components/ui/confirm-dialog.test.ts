@@ -35,12 +35,11 @@ const EXCEPTIONS: Record<string, string> = {
 const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "app/(app)/settings/templates/template-dialog.tsx": "form: name and body",
   "components/attachments/photo-markup-dialog.tsx": "editor: a drawing canvas",
-  "components/contacts/duplicate-contacts-card.tsx":
-    "merge preview: picks the survivor and shows both records",
-  "components/contacts/import-wizard.tsx": "multi-step import wizard",
+  "components/contacts/duplicate-contacts.tsx": "choice: which of two contacts to keep",
+  "components/contacts/import-confirm.tsx": "import step: the consent question",
+  "components/contacts/import-contacts-dialog.tsx": "import step: a file or this phone",
+  "components/contacts/import-csv-steps.tsx": "import step: what each column is",
   "components/contacts/new-contact-dialog.tsx": "form: a new contact",
-  "components/contacts/phone-picker-dialog.tsx": "picker: one of a contact's numbers",
-  "components/contacts/vcard-import-dialog.tsx": "multi-step vCard import",
   "components/tasks/time-off-form.tsx": "picker: the days somebody is away",
   "components/onboarding/member-orientation.tsx":
     "welcome: a new teammate reads it, and nothing is being confirmed",

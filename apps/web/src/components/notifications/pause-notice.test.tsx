@@ -8,11 +8,6 @@
  * messages) and #306 (a count that stopped at the page size): the product
  * stops reporting and says nothing about it.
  *
- * What is pinned here is that the notice is ABSENT on an ordinary day — a
- * banner that renders when nothing is wrong is the thing everyone learns to
- * ignore — and that when only one channel is spent it says which, because
- * "email is paused, push still works" and "you are getting nothing" are very
- * different messages to a crew.
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -24,7 +19,7 @@ import type { AlertPause } from "@/lib/api/types";
 // so a test routed through the bell would have asserted against an empty
 // string and passed for the wrong reason — and the bell's module graph reaches
 // the API client, which validates public env on import.
-import { NotificationPauseNotice } from "./pause-notice";
+import { isAlertsPaused, NotificationPauseNotice } from "./pause-notice";
 
 function paused(overrides: Partial<AlertPause> = {}): AlertPause {
   return {
@@ -36,34 +31,33 @@ function paused(overrides: Partial<AlertPause> = {}): AlertPause {
   };
 }
 
-function render(pause?: AlertPause): string {
+function render(pause: AlertPause): string {
   return renderToStaticMarkup(<NotificationPauseNotice pause={pause} />);
 }
 
+describe(isAlertsPaused, () => {
+  it("is not so on an ordinary day, or when an older server doesn't say", () => {
+    expect(isAlertsPaused(paused({ email_paused: false }))).toBe(false);
+    expect(isAlertsPaused(undefined)).toBe(false);
+  });
+
+  it("is so when either way of telling people is used up", () => {
+    expect(isAlertsPaused(paused())).toBe(true);
+    expect(isAlertsPaused(paused({ email_paused: false, push_paused: true }))).toBe(true);
+  });
+});
+
 describe("the notification pause notice (#343)", () => {
-  it("says nothing on an ordinary day", () => {
-    const html = render({ email_paused: false, push_paused: false, resets_at: "" });
-    expect(html).not.toContain("paused");
-  });
-
-  it("says nothing when the server is older and sends no pause at all", () => {
-    expect(render(undefined)).not.toContain("paused");
-  });
-
-  it("names the channel, and says the other one still works", () => {
-    // The difference between "we are broken" and "you are still covered".
+  it("speaks only of emails while push still arrives", () => {
     const html = render(paused());
-    expect(html).toContain("Email alerts are paused");
-    expect(html).toContain("still getting push");
+    expect(html).toContain("a lot of email alerts today, so the emails stop until");
   });
 
-  it("does not claim push still works when it does not", () => {
-    const html = render(paused({ email_paused: true, push_paused: true }));
-    expect(html).toContain("Notifications are paused");
-    expect(html).not.toContain("still getting push");
-  });
-
-  it("says the messages are still there, because that is the actual worry", () => {
-    expect(render(paused())).toContain("messages are all still here");
+  it("says the rest waits here once push is used up, with or without email", () => {
+    for (const email_paused of [true, false]) {
+      const html = render(paused({ email_paused, push_paused: true }));
+      expect(html).toContain("a lot of alerts today, so the rest wait here until");
+      expect(html).not.toContain("email");
+    }
   });
 });

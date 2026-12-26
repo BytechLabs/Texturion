@@ -33,8 +33,8 @@ importers:
         specifier: ^4.14.1
         version: 4.14.1
       bun:
-        specifier: 1.4.5
-        version: 1.4.5
+        specifier: 1.5.0
+        version: 1.5.0
       oxlint:
         specifier: 1.98.0
         version: 1.98.0(oxlint-tsgolint@7.1.2000)
@@ -51,8 +51,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/shared
       '@supabase/supabase-js':
-        specifier: 2.120.0
-        version: 2.120.0(@opentelemetry/api@1.9.1)
+        specifier: 2.120.1
+        version: 2.120.1(@opentelemetry/api@1.9.1)
       fflate:
         specifier: ^0.8.4
         version: 0.8.4
@@ -66,11 +66,11 @@ importers:
         specifier: 8.1.1
         version: 8.1.1
       posthog-node:
-        specifier: 6.12.0
-        version: 6.12.0(@opentelemetry/api@1.9.1)
+        specifier: 6.13.1
+        version: 6.13.1(@opentelemetry/api@1.9.1)
       stripe:
-        specifier: 23.3.0
-        version: 23.3.0(@types/node@22.20.8)
+        specifier: 23.4.0
+        version: 23.4.0(@types/node@22.20.8)
       zod:
         specifier: ^4.6.6
         version: 4.6.7
@@ -113,10 +113,10 @@ importers:
         version: 16.5.3(@mdx-js/loader@3.1.1)(@mdx-js/react@3.1.1(@types/react@19.3.4)(react@19.3.1))
       '@supabase/ssr':
         specifier: ^0.12.7
-        version: 0.12.7(@supabase/supabase-js@2.120.0(@opentelemetry/api@1.9.1))
+        version: 0.12.7(@supabase/supabase-js@2.120.1(@opentelemetry/api@1.9.1))
       '@supabase/supabase-js':
-        specifier: ^2.120.0
-        version: 2.120.0(@opentelemetry/api@1.9.1)
+        specifier: ^2.120.1
+        version: 2.120.1(@opentelemetry/api@1.9.1)
       '@tanstack/react-query':
         specifier: ^5.108.9
         version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
@@ -157,8 +157,8 @@ importers:
         specifier: ^1.467.0
         version: 1.467.5(@types/react@19.3.4)(react@19.3.1)
       posthog-node:
-        specifier: 6.12.0
-        version: 6.12.0(@opentelemetry/api@1.9.1)
+        specifier: 6.13.1
+        version: 6.13.1(@opentelemetry/api@1.9.1)
       radix-ui:
         specifier: ^1.9.1
         version: 1.9.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1865,63 +1865,63 @@ packages:
     resolution: {integrity: sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==}
     engines: {node: '>=8.0.0'}
 
-  '@oven/bun-darwin-aarch64@1.4.5':
-    resolution: {integrity: sha512-4MIFXHmctH2EhAxLXm2/qxNtv17dFtLJylvaOCsrgq6KSqHTs6eW5YSrJjRbJxYUJaR901fsN8JfZOa+CsWpWQ==}
+  '@oven/bun-darwin-aarch64@1.5.0':
+    resolution: {integrity: sha512-4TxAYZCfVYcbjWLSCJQHnSHy6MO+XcVeyntguKYiUZfuYsQAVb3M0urLb4e6GkUosL6r3hfbZUwvjKTiG3uNNQ==}
     cpu: [arm64]
     os: [darwin]
 
-  '@oven/bun-darwin-x64@1.4.5':
-    resolution: {integrity: sha512-qkLPMGHZM9NI6CeHTWwVezzmlo6cC4Ta7yUAjYIWXS366qQcOlcp75t2uZyiuVRBMPS0h9qE0tCcvCHGaFqjJg==}
+  '@oven/bun-darwin-x64@1.5.0':
+    resolution: {integrity: sha512-89GflEv5byPV6J6z+Zxu0l6HOxoNp69bY1gDezNp9Cxjb1Oy+ZHf8+9XrOfEdPxgAItKGsQBzaJTGtHdFYEJRg==}
     cpu: [x64]
     os: [darwin]
 
-  '@oven/bun-freebsd-aarch64@1.4.5':
-    resolution: {integrity: sha512-limWGUkd7wNKh9X/KJa4RyPMTdZsI+sqs7KmAWc/zFllRe5BSlN71ZfAVSYDDJMUJUQUvDdAMywH5zYkYrfUzQ==}
+  '@oven/bun-freebsd-aarch64@1.5.0':
+    resolution: {integrity: sha512-ic5i+b1s1pyokBEPNf1YhywJVpRI+guyG1RB38dSNug7qYiOrkoBqu8BUPtKSy87kRr5r3/3450e5gStkO9+MQ==}
     cpu: [arm64]
     os: [freebsd]
 
-  '@oven/bun-freebsd-x64@1.4.5':
-    resolution: {integrity: sha512-LahCo0mJJzscE0PUKO8FXdFiOc2vqt9zhf35gSFAVemeCn88idDWpp/rhNcnEsHWMhf5GMXxGJA5D9deTmzW1g==}
+  '@oven/bun-freebsd-x64@1.5.0':
+    resolution: {integrity: sha512-DsjsiTu4jz3x/34+p95PE/KvK9+QA92aCna0ojzSzhFAudkFT1gGkUyAiL/WuZqLwOnT/CEZq3YHd18w01g0Mw==}
     cpu: [x64]
     os: [freebsd]
 
-  '@oven/bun-linux-aarch64-android@1.4.5':
-    resolution: {integrity: sha512-SI502JpXyu6em6y8E3F48GO3LwjYXSG3DWEOPhf9LXJWjjnPG9OwrWajtM91saa2vAixZ0ErlZa8UzNORcgcyQ==}
+  '@oven/bun-linux-aarch64-android@1.5.0':
+    resolution: {integrity: sha512-tnhkoNPprz7dD40k/1fr9r1Q0M22TxVM6dAveeiGUjN+BSPCAWz3rIpgxjKTdR2LOWWOfo7lght/jlIsj8THYg==}
     cpu: [arm64]
     os: [android]
 
-  '@oven/bun-linux-aarch64-musl@1.4.5':
-    resolution: {integrity: sha512-XCNc+WvvMAdNNb+OWTogpy+N9wm62fkVeEVLb6how0RZhW5LPi6c7BlkeVCuWps7XjEl2saFpHFa20/1E+PAHg==}
+  '@oven/bun-linux-aarch64-musl@1.5.0':
+    resolution: {integrity: sha512-uHMFw7IYa4SdOzGx2VOspHzhfnokhjDzijTBIXmLDLMlhruztINa8fPrglLXcO+NW72EczF1u/Uh6mFKs+tizQ==}
     cpu: [arm64]
     os: [linux]
 
-  '@oven/bun-linux-aarch64@1.4.5':
-    resolution: {integrity: sha512-4BXmsSKnjOrlGWqZV4x/oWa7AVoR+B6lCXddMzOAXBIm3t50eslg9wb66gmtW1AamEQ1l1CDvmmruysEhqOWMg==}
+  '@oven/bun-linux-aarch64@1.5.0':
+    resolution: {integrity: sha512-2wuCl4uzDRyEcce91YcO/znzgCJPHNQ4tWp8tA24hreFW0jVlOwochNZ4ikPQ7rLFuh13ZpnWj766m3JcrVYhQ==}
     cpu: [arm64]
     os: [linux]
 
-  '@oven/bun-linux-x64-android@1.4.5':
-    resolution: {integrity: sha512-81X3/qn9v18bHHIHfkGikQ/KztJTJpo6GMuqtwKm/jHMQy+Z8JpjIfxdaYocxeiRwgQhBXlby2HTKPvMyEjsOg==}
+  '@oven/bun-linux-x64-android@1.5.0':
+    resolution: {integrity: sha512-VY/6IIbeheSF+aGDB+8w/MOpnftmtOfKUKQUBmB87U6hK1YG5Cl9YGuAQIvEJlKy2i05rG8B8b3vDrfaf7Txiw==}
     cpu: [x64]
     os: [android]
 
-  '@oven/bun-linux-x64-musl@1.4.5':
-    resolution: {integrity: sha512-10QoW/YfTgnURaGEaHpJCiXjLI2e5iTtfVDaA5JKcyUzaa1cq6cVUY9/Uq5XkYzvtRjHLRe9Oj/lTDIQcxy8HQ==}
+  '@oven/bun-linux-x64-musl@1.5.0':
+    resolution: {integrity: sha512-GMoAjsyAqgmE/8oOvyzs836TnfCbdzm3lH1ydY8W3SfttCw8WyfgrN/NSGep9umWH9wNYsjxHNv/IBXpDgTarA==}
     cpu: [x64]
     os: [linux]
 
-  '@oven/bun-linux-x64@1.4.5':
-    resolution: {integrity: sha512-IWX9BELoGHAUtMonkeSaNaZwXzRk+oDw6Mk+HBFXd3KHYIBNBsIGRupMZPcgNoDbJpLu6gAJjIoIVPZtt1aJ1g==}
+  '@oven/bun-linux-x64@1.5.0':
+    resolution: {integrity: sha512-D42dKQKqEJGGJ7ECSHkF8BV2M/nTP6ZJPr1p1ph3LHo79R4WPicLRDewd9O7yLRnExExNmr033YebWE8INHAPg==}
     cpu: [x64]
     os: [linux]
 
-  '@oven/bun-windows-aarch64@1.4.5':
-    resolution: {integrity: sha512-MiPFZnBNDnBXgr1oONc5pizC4fOLjnIOfNkYdFEnWzLmoFTg86naZIG3SvS7d/GglpQSAnCKMAzSjI/TAckiRw==}
+  '@oven/bun-windows-aarch64@1.5.0':
+    resolution: {integrity: sha512-ggpDqzEelHMQ3oEQXE+oRcOozstKZdDe9UJVZMsvCzZSIVQXSHAfv36xOZfIk9tj2y2nm0wBaiJfCQxgInEQeg==}
     cpu: [arm64]
     os: [win32]
 
-  '@oven/bun-windows-x64@1.4.5':
-    resolution: {integrity: sha512-FNvply651vcE/GHgNWz6mZvhmkwBuu8Hw54oNzA+CQog+HW+542rXQmZqNHRkFxazD9L3xi+iTtvO3engAgJfw==}
+  '@oven/bun-windows-x64@1.5.0':
+    resolution: {integrity: sha512-9iCXtcNoh0fpbjttB6ee1m2nAJ2RNQSWbL4gW9DYW5NQfn61Twx/y3E3Ht5vlyD5eN3DKd5DaNJjkhy/IZ3+Fg==}
     cpu: [x64]
     os: [win32]
 
@@ -2090,6 +2090,9 @@ packages:
 
   '@posthog/core@1.74.1':
     resolution: {integrity: sha512-OTUJvP0UNvIKsrdlbKDswik6oH9AyyCKGbfekdvgqMrEcxrQ3NlAJopP2zyS6rfOLbE6ct8C4GNgRGVx1Dg2Fw==}
+
+  '@posthog/core@1.74.5':
+    resolution: {integrity: sha512-B7tID2oO24Vk/+dhlDCx+JFOuDyWXynmkCroeH8XK5We/ONJrQxE7yniGHhpNtq/S+iIHSd7WI0RqYrFqvDkeg==}
 
   '@posthog/types@1.430.2':
     resolution: {integrity: sha512-lArG9BNKELOS0nf2POs5muxeouUjc8ZkLx/Dy5dVk0dLoL5v8UygaySyGfMdTlw9GsbLRspNVw+0Ctz86rYwCA==}
@@ -3232,23 +3235,23 @@ packages:
   '@standard-schema/utils@0.3.0':
     resolution: {integrity: sha512-e7Mew686owMaPJVNNLs55PUvgz371nKgwsc4vxE49zsODpJEnxgxRo2y/OKrqueavXgZNMDVj3DdHFlaSAeU8g==}
 
-  '@supabase/auth-js@2.120.0':
-    resolution: {integrity: sha512-gORJ9uYl2pmREaLi54wGWeFisPibvbYPEzMrzH1DKbdGBDiDRJ1Us0nVGkwCBQ9xt24ETD5TO+3tjKHaVNd2Gg==}
+  '@supabase/auth-js@2.120.1':
+    resolution: {integrity: sha512-2JxJ/DYBORUZIJEaYjjsMqQ9Z8lwD0sok/r9ytrbr6LQ4P2KwQ7mwFYaBrFzX5hdxNu3Lj6ifBNg3ZhfIej/oQ==}
     engines: {node: '>=22.0.0'}
 
-  '@supabase/functions-js@2.120.0':
-    resolution: {integrity: sha512-67++k8ZFik1Yg4101cuCJ0hrYKyFMZTjUaqrq+l2fFk1EEfeyiBkiTBeGjSEvJKp+3PtNsFT6YuXFIElHSRp+w==}
+  '@supabase/functions-js@2.120.1':
+    resolution: {integrity: sha512-2kbHzFA9u3ej7ftMuwgUwF2vpvS9cv7TbkCOyg2wc9YV5GBNK1+TEgJLUBEYzG5ngK2eDrvCLw1t7JqeamTJTA==}
     engines: {node: '>=22.0.0'}
 
   '@supabase/phoenix@0.4.5':
     resolution: {integrity: sha512-aAn9H9ovVyeApKy11OWOrrOGq8DV68yWeH4ud2lN9fzn4aO8Zb5GLL9m1pUg9nLqIcT+ZDfAcsZe0E/nqdv2lw==}
 
-  '@supabase/postgrest-js@2.120.0':
-    resolution: {integrity: sha512-ApkAXcTuDEFqbOqHt0hjxvK/+bp7uUJ11xoDJeeoVpMmGy//O9+ubeFQIboo0aV8q32QU6IhChNB8g2WGVrMBw==}
+  '@supabase/postgrest-js@2.120.1':
+    resolution: {integrity: sha512-gNnww2GGW1afU7EYnsKjtXaVJCQmQ6Rx759JtuBxRcvEpCU4YLGWzk4TBIVI69VxmHkPrJXlPmTzdc/iYwb/fQ==}
     engines: {node: '>=22.0.0'}
 
-  '@supabase/realtime-js@2.120.0':
-    resolution: {integrity: sha512-7cR0pLGlc4hVNROTNeF0WidA+s/UgHKDqADY0fYdCif2rhQxkPmLYIwFnStkI+l9F4tbK+8LX0lsI671a/97Mw==}
+  '@supabase/realtime-js@2.120.1':
+    resolution: {integrity: sha512-88ffnjW7wk6Slv/d6YlRQyhXT9RWvUF39DOz/fbrkc7MVe6ZYnqXlYlaA3KMpPeLoAj7suRkqDL8Oth4EZ+f0w==}
     engines: {node: '>=22.0.0'}
 
   '@supabase/ssr@0.12.7':
@@ -3256,12 +3259,12 @@ packages:
     peerDependencies:
       '@supabase/supabase-js': ^2.114.0
 
-  '@supabase/storage-js@2.120.0':
-    resolution: {integrity: sha512-NzjmKCVs8WLrvxCoNM1ubIdxT1rOv3X9CtBp3u6/FhhFxJfbGEd56Z92LyfurBcGRv5avVgrnO4O8hS1tL7UNw==}
+  '@supabase/storage-js@2.120.1':
+    resolution: {integrity: sha512-4b/uT6Unn563SSbgwgZEPyEjpPaEQWZpcsk6eqIpQB5D7arN2k1472rfIQ5Qj/SkWvX+dqpqoC8W8x9d7NAf9A==}
     engines: {node: '>=22.0.0'}
 
-  '@supabase/supabase-js@2.120.0':
-    resolution: {integrity: sha512-OYTEJXaNElU3rx1lyIIsaA2kiGGN0yKDCWRhoYfL528hHyHAjiHaQw8Hulte+xRTaUkYLOCs2USyaGiL9xgRlA==}
+  '@supabase/supabase-js@2.120.1':
+    resolution: {integrity: sha512-l1a9R/CWyEzjoxhEiYOr80RnX2znPHOZBJetxDjOV/CqJx+O0KPLXY9plsahFL7rs0OgNYQB4gOfijDAL7x9QQ==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
       '@opentelemetry/api': '>=1.0.0'
@@ -3889,8 +3892,8 @@ packages:
     resolution: {integrity: sha512-nEh+kZOPY1w+gcCMobZ6ETUp9WfibndnosbpwB1iJk/8Gt5ZF2bhS6+B6bPYz424KtwsR6Rflc3tCz1/ghX2dQ==}
     engines: {node: '>=4.0'}
 
-  bun@1.4.5:
-    resolution: {integrity: sha512-SWOAncfhwiqIyaZ3uyuUD/6o8aWbG8QtU6SChlz4u6U/C89gTZafLDCmbUvyNjx+ccxLLHV+lSsWqE1OBN8bBw==}
+  bun@1.5.0:
+    resolution: {integrity: sha512-fnjFwrqqG0tBFZJQAXa1ePCglq28xIWD/3dSw6yQgvmPhdlV5SCGUza6visx92X6PYy+4wiGOtRBlIwYjx3aGQ==}
     cpu: [arm64, x64]
     os: [darwin, linux, android, freebsd, win32]
     hasBin: true
@@ -5410,8 +5413,8 @@ packages:
       react:
         optional: true
 
-  posthog-node@6.12.0:
-    resolution: {integrity: sha512-3JI5zwHLpRWy235hklmNrsb5z8ZLXuhO1vtDRnw8IiEztHOifM0BtMM7ta7/COqDG+jUrCgwspUQpDW5+Dlo4A==}
+  posthog-node@6.13.1:
+    resolution: {integrity: sha512-8OhT2eJda54PXazcsz7OvZj53uCsbvjzWsT652kufP8RcpBuZi4SHjeIQVLzqu6RWwKaOCf2dDuNHc4f9J8egw==}
     engines: {node: '>=22.22.0'}
     peerDependencies:
       '@opentelemetry/api': ^1.2.0
@@ -5813,8 +5816,8 @@ packages:
     resolution: {integrity: sha512-vavAMRXOgBVNF6nyEEmL3DBK19iRpDcoIwW+swQ+CbGiu7lju6t+JklA1MHweoWtadgt4ISVUsXLyDq34ddcwA==}
     engines: {node: '>=4'}
 
-  stripe@23.3.0:
-    resolution: {integrity: sha512-bRi5Ow6G0/d+S+lOhlLnpMUqg5j0ZmW/64/GO+Y37VuJghaRctpF0ypnUcC9WKlFczzyFOgZImZsEfR6PPXG6w==}
+  stripe@23.4.0:
+    resolution: {integrity: sha512-9TCSxe0M1pQheiq1CwF0at7AOLZn3FWQma5KOk3k239jNZRMbknTsMeNPQO2xCxXEzDAoYn9LNznScfroZq91A==}
     engines: {node: '>=20'}
     peerDependencies:
       '@types/node': '>=20'
@@ -7822,40 +7825,40 @@ snapshots:
   '@opentelemetry/api@1.9.1':
     optional: true
 
-  '@oven/bun-darwin-aarch64@1.4.5':
+  '@oven/bun-darwin-aarch64@1.5.0':
     optional: true
 
-  '@oven/bun-darwin-x64@1.4.5':
+  '@oven/bun-darwin-x64@1.5.0':
     optional: true
 
-  '@oven/bun-freebsd-aarch64@1.4.5':
+  '@oven/bun-freebsd-aarch64@1.5.0':
     optional: true
 
-  '@oven/bun-freebsd-x64@1.4.5':
+  '@oven/bun-freebsd-x64@1.5.0':
     optional: true
 
-  '@oven/bun-linux-aarch64-android@1.4.5':
+  '@oven/bun-linux-aarch64-android@1.5.0':
     optional: true
 
-  '@oven/bun-linux-aarch64-musl@1.4.5':
+  '@oven/bun-linux-aarch64-musl@1.5.0':
     optional: true
 
-  '@oven/bun-linux-aarch64@1.4.5':
+  '@oven/bun-linux-aarch64@1.5.0':
     optional: true
 
-  '@oven/bun-linux-x64-android@1.4.5':
+  '@oven/bun-linux-x64-android@1.5.0':
     optional: true
 
-  '@oven/bun-linux-x64-musl@1.4.5':
+  '@oven/bun-linux-x64-musl@1.5.0':
     optional: true
 
-  '@oven/bun-linux-x64@1.4.5':
+  '@oven/bun-linux-x64@1.5.0':
     optional: true
 
-  '@oven/bun-windows-aarch64@1.4.5':
+  '@oven/bun-windows-aarch64@1.5.0':
     optional: true
 
-  '@oven/bun-windows-x64@1.4.5':
+  '@oven/bun-windows-x64@1.5.0':
     optional: true
 
   '@oxc-project/types@0.139.0': {}
@@ -7954,7 +7957,7 @@ snapshots:
 
   '@posthog/browser-common@0.16.15':
     dependencies:
-      '@posthog/core': 1.74.1
+      '@posthog/core': 1.74.5
       '@posthog/types': 1.430.2
       dompurify: 3.5.0
       fflate: 0.4.9
@@ -7963,6 +7966,10 @@ snapshots:
       - preact-render-to-string
 
   '@posthog/core@1.74.1':
+    dependencies:
+      '@posthog/types': 1.430.2
+
+  '@posthog/core@1.74.5':
     dependencies:
       '@posthog/types': 1.430.2
 
@@ -9125,42 +9132,42 @@ snapshots:
 
   '@standard-schema/utils@0.3.0': {}
 
-  '@supabase/auth-js@2.120.0':
+  '@supabase/auth-js@2.120.1':
     dependencies:
       tslib: 2.8.1
 
-  '@supabase/functions-js@2.120.0':
+  '@supabase/functions-js@2.120.1':
     dependencies:
       tslib: 2.8.1
 
   '@supabase/phoenix@0.4.5': {}
 
-  '@supabase/postgrest-js@2.120.0':
+  '@supabase/postgrest-js@2.120.1':
     dependencies:
       tslib: 2.8.1
 
-  '@supabase/realtime-js@2.120.0':
+  '@supabase/realtime-js@2.120.1':
     dependencies:
       '@supabase/phoenix': 0.4.5
       tslib: 2.8.1
 
-  '@supabase/ssr@0.12.7(@supabase/supabase-js@2.120.0(@opentelemetry/api@1.9.1))':
+  '@supabase/ssr@0.12.7(@supabase/supabase-js@2.120.1(@opentelemetry/api@1.9.1))':
     dependencies:
-      '@supabase/supabase-js': 2.120.0(@opentelemetry/api@1.9.1)
+      '@supabase/supabase-js': 2.120.1(@opentelemetry/api@1.9.1)
       cookie: 1.1.1
 
-  '@supabase/storage-js@2.120.0':
+  '@supabase/storage-js@2.120.1':
     dependencies:
       iceberg-js: 0.8.1
       tslib: 2.8.1
 
-  '@supabase/supabase-js@2.120.0(@opentelemetry/api@1.9.1)':
+  '@supabase/supabase-js@2.120.1(@opentelemetry/api@1.9.1)':
     dependencies:
-      '@supabase/auth-js': 2.120.0
-      '@supabase/functions-js': 2.120.0
-      '@supabase/postgrest-js': 2.120.0
-      '@supabase/realtime-js': 2.120.0
-      '@supabase/storage-js': 2.120.0
+      '@supabase/auth-js': 2.120.1
+      '@supabase/functions-js': 2.120.1
+      '@supabase/postgrest-js': 2.120.1
+      '@supabase/realtime-js': 2.120.1
+      '@supabase/storage-js': 2.120.1
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
 
@@ -9789,20 +9796,20 @@ snapshots:
     dependencies:
       '@types/node': 22.20.8
 
-  bun@1.4.5:
+  bun@1.5.0:
     optionalDependencies:
-      '@oven/bun-darwin-aarch64': 1.4.5
-      '@oven/bun-darwin-x64': 1.4.5
-      '@oven/bun-freebsd-aarch64': 1.4.5
-      '@oven/bun-freebsd-x64': 1.4.5
-      '@oven/bun-linux-aarch64': 1.4.5
-      '@oven/bun-linux-aarch64-android': 1.4.5
-      '@oven/bun-linux-aarch64-musl': 1.4.5
-      '@oven/bun-linux-x64': 1.4.5
-      '@oven/bun-linux-x64-android': 1.4.5
-      '@oven/bun-linux-x64-musl': 1.4.5
-      '@oven/bun-windows-aarch64': 1.4.5
-      '@oven/bun-windows-x64': 1.4.5
+      '@oven/bun-darwin-aarch64': 1.5.0
+      '@oven/bun-darwin-x64': 1.5.0
+      '@oven/bun-freebsd-aarch64': 1.5.0
+      '@oven/bun-freebsd-x64': 1.5.0
+      '@oven/bun-linux-aarch64': 1.5.0
+      '@oven/bun-linux-aarch64-android': 1.5.0
+      '@oven/bun-linux-aarch64-musl': 1.5.0
+      '@oven/bun-linux-x64': 1.5.0
+      '@oven/bun-linux-x64-android': 1.5.0
+      '@oven/bun-linux-x64-musl': 1.5.0
+      '@oven/bun-windows-aarch64': 1.5.0
+      '@oven/bun-windows-x64': 1.5.0
 
   bytes@3.1.2: {}
 
@@ -11776,9 +11783,9 @@ snapshots:
     transitivePeerDependencies:
       - preact-render-to-string
 
-  posthog-node@6.12.0(@opentelemetry/api@1.9.1):
+  posthog-node@6.13.1(@opentelemetry/api@1.9.1):
     dependencies:
-      '@posthog/core': 1.74.1
+      '@posthog/core': 1.74.5
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
 
@@ -12387,7 +12394,7 @@ snapshots:
 
   strip-bom@3.0.0: {}
 
-  stripe@23.3.0(@types/node@22.20.8):
+  stripe@23.4.0(@types/node@22.20.8):
     optionalDependencies:
       '@types/node': 22.20.8
 

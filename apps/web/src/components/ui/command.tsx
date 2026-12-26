@@ -53,7 +53,9 @@ function CommandDialog({
   return (
     <Dialog {...props}>
       <DialogContent
-        className={cn("overflow-hidden p-0", className)}
+        // Held by its top edge: the box typed in stays put as results come and
+        // go, and a phone's keyboard doesn't cover it.
+        className={cn("top-[12%] translate-y-0 overflow-hidden p-0", className)}
         showCloseButton={showCloseButton}
       >
         {/* Inside DialogContent so the (portalled) title/description mount only

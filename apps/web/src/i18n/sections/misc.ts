@@ -56,10 +56,7 @@ export const miscEn = {
   ...boundariesEn,
   notFoundTitle: "Page not found",
   notFoundHeading: "That page doesn't exist.",
-  notFoundBody:
-    "The link is old or mistyped. The shared inbox is real, though, and it " +
-    "is one click away.",
-  seePricing: "See pricing",
+  notFoundBody: "The link is old or mistyped.",
 
   /* Attachments — one row (components/attachments/attachment-item.tsx) */
   attachmentActionsAria: "Actions for {name}",
@@ -115,6 +112,7 @@ export const miscEn = {
   notificationsUnreadAria: "Notifications, {count} unread",
   markAllRead: "Mark all read",
   notifInboundMessage: "New message from {name}",
+  newMessagesMany: "{count} new messages from {name}",
   notifAssigned: "{name} assigned to you",
   notifTaskAssigned: "Task assigned for {name}",
   notifMissedCall: "Missed call from {name}",
@@ -125,18 +123,11 @@ export const miscEn = {
   notifLoadingMore: "Loading…",
   notifShowOlder: "Show older",
   pushOfferInFeed: "Get these when Loonext isn’t open.",
-  pushBlockedForSite:
-    "Notifications are blocked for this site. Your browser’s site settings " +
-    "can allow them again.",
 
   /* Notifications — the daily-ceiling notice (#343, pause-notice.tsx) */
-  alertsPausedAll: "Notifications are paused",
-  alertsPausedEmail: "Email alerts are paused",
-  alertsPausedPush: "Push alerts are paused",
-  alertsPausedStillPush: "You're still getting push.",
-  alertsPausedBody:
-    "{what} for today. This workspace hit its daily limit.{still} They resume",
-  alertsPausedBodyEnd: ". Your messages are all still here.",
+  alertsPaused: "You've had a lot of alerts today, so the rest wait here until {when}.",
+  alertsPausedEmail:
+    "You've had a lot of email alerts today, so the emails stop until {when}.",
 
   /* Push on this device, on /settings/notifications */
   pushCheckingAria: "Checking push notifications",
@@ -338,10 +329,7 @@ export const miscFr: Translated<typeof miscEn> = {
   /* No em-dash and no en-dash, in either language: not-found.test.tsx pins
      that for this page, and the French has to hold the same rule the English
      is held to. */
-  notFoundBody:
-    "Le lien est ancien ou mal saisi. La boîte de réception partagée, elle, " +
-    "existe bel et bien, à un clic d'ici.",
-  seePricing: "Voir les tarifs",
+  notFoundBody: "Le lien est ancien ou mal saisi.",
 
   attachmentActionsAria: "Actions pour {name}",
   attachmentOpenAria: "Ouvrir {name}",
@@ -393,6 +381,7 @@ export const miscFr: Translated<typeof miscEn> = {
   notificationsUnreadAria: "Notifications, {count} non lues",
   markAllRead: "Tout marquer comme lu",
   notifInboundMessage: "Nouveau message de {name}",
+  newMessagesMany: "{count} nouveaux messages de {name}",
   notifAssigned: "{name} vous a été assigné",
   notifTaskAssigned: "Tâche assignée pour {name}",
   notifMissedCall: "Appel manqué de {name}",
@@ -403,18 +392,11 @@ export const miscFr: Translated<typeof miscEn> = {
   notifLoadingMore: "Chargement…",
   notifShowOlder: "Afficher les plus anciennes",
   pushOfferInFeed: "Recevez-les même quand Loonext n’est pas ouvert.",
-  pushBlockedForSite:
-    "Les notifications sont bloquées pour ce site. Les paramètres de site de " +
-    "votre navigateur peuvent les autoriser de nouveau.",
 
-  alertsPausedAll: "Les notifications sont en pause",
-  alertsPausedEmail: "Les alertes par courriel sont en pause",
-  alertsPausedPush: "Les alertes push sont en pause",
-  alertsPausedStillPush: "Vous recevez encore les alertes push.",
-  alertsPausedBody:
-    "{what} pour aujourd'hui. Cet espace de travail a atteint sa limite " +
-    "quotidienne.{still} Elles reprennent",
-  alertsPausedBodyEnd: ". Vos messages sont tous encore là.",
+  alertsPaused:
+    "Vous avez reçu beaucoup d’alertes aujourd’hui, les suivantes vous attendent ici jusqu’à {when}.",
+  alertsPausedEmail:
+    "Vous avez reçu beaucoup d’alertes par courriel aujourd’hui, les courriels s’arrêtent jusqu’à {when}.",
 
   pushCheckingAria: "Vérification des notifications poussées",
   pushIosInstall:
