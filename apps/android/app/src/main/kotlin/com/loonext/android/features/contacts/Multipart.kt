@@ -4,6 +4,7 @@ import com.loonext.android.core.auth.await
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.core.net.apiUrl
 import com.loonext.android.features.attachments.AttachmentPreview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -71,7 +72,7 @@ class MultipartClient(private val api: ApiClient, private val baseUrl: String) {
             }
         }.build()
         val request = Request.Builder()
-            .url(baseUrl + path)
+            .url(apiUrl(baseUrl, path))
             .header("Authorization", "Bearer ${session.accessToken}")
             .header("X-Company-Id", companyId)
             .post(body)

@@ -9,6 +9,8 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.core.net.apiUrl
+import com.loonext.android.core.net.pathSegment
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -195,7 +197,7 @@ class WrapUpTranscriber(
             )
             .build()
         val request = Request.Builder()
-            .url("$baseUrl/v1/conversations/$conversationId/wrap-up-transcript")
+            .url(apiUrl(baseUrl, "/v1/conversations/${pathSegment(conversationId)}/wrap-up-transcript"))
             .header("Authorization", "Bearer ${session.accessToken}")
             .header("X-Company-Id", companyId)
             .post(body)

@@ -1,6 +1,7 @@
 package com.loonext.android.features.thread
 
 import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.TwoClocks
 import com.loonext.android.core.model.AcknowledgeResult
@@ -221,13 +222,13 @@ class MessagingRepository(private val api: ApiClient) {
     )
 
     suspend fun renameSavedView(companyId: String, id: String, name: String): SavedView =
-        api.patch("/v1/saved-views/$id", body = RenameSavedViewBody(name), companyId = companyId)
+        api.patch("/v1/saved-views/${pathSegment(id)}", body = RenameSavedViewBody(name), companyId = companyId)
 
     suspend fun shareSavedView(companyId: String, id: String, shared: Boolean): SavedView =
-        api.patch("/v1/saved-views/$id", body = ShareSavedViewBody(shared), companyId = companyId)
+        api.patch("/v1/saved-views/${pathSegment(id)}", body = ShareSavedViewBody(shared), companyId = companyId)
 
     suspend fun deleteSavedView(companyId: String, id: String) =
-        api.delete("/v1/saved-views/$id", companyId = companyId)
+        api.delete("/v1/saved-views/${pathSegment(id)}", companyId = companyId)
 
     /** Land on this view, or on nothing when [viewId] is null. */
     suspend fun setDefaultSavedView(
@@ -257,7 +258,7 @@ class MessagingRepository(private val api: ApiClient) {
         kind: String = "snooze",
     ) {
         api.post<JsonObject, JsonObject>(
-            "/v1/conversations/$conversationId/snooze",
+            "/v1/conversations/${pathSegment(conversationId)}/snooze",
             buildJsonObject {
                 put("until", untilIso)
                 if (note != null) put("note", note)
@@ -269,7 +270,7 @@ class MessagingRepository(private val api: ApiClient) {
 
     /** #293 — bring it back now. Idempotent, so one tap is always safe. */
     suspend fun unsnooze(companyId: String, conversationId: String) {
-        api.delete("/v1/conversations/$conversationId/snooze", companyId = companyId)
+        api.delete("/v1/conversations/${pathSegment(conversationId)}/snooze", companyId = companyId)
     }
 
     suspend fun resolveOptOutHint(
@@ -279,7 +280,7 @@ class MessagingRepository(private val api: ApiClient) {
         optedOut: Boolean,
     ) {
         api.post<JsonObject, JsonObject>(
-            "/v1/conversations/$conversationId/opt-out-hint",
+            "/v1/conversations/${pathSegment(conversationId)}/opt-out-hint",
             buildJsonObject {
                 put("hint_at", hintAt)
                 put("verdict", if (optedOut) "opted_out" else "not_an_opt_out")
@@ -294,18 +295,18 @@ class MessagingRepository(private val api: ApiClient) {
         conversationId: String,
         duration: String,
     ): MemberThreadState = api.put(
-        "/v1/conversations/$conversationId/mute",
+        "/v1/conversations/${pathSegment(conversationId)}/mute",
         body = buildJsonObject { put("duration", duration) },
         companyId = companyId,
     )
 
     suspend fun unmuteConversation(companyId: String, conversationId: String) {
-        api.delete("/v1/conversations/$conversationId/mute", companyId = companyId)
+        api.delete("/v1/conversations/${pathSegment(conversationId)}/mute", companyId = companyId)
     }
 
     /** #694: follow (or stop following) this thread for ME. */
     suspend fun setFollowing(companyId: String, conversationId: String, follow: Boolean) {
-        val path = "/v1/conversations/$conversationId/follow"
+        val path = "/v1/conversations/${pathSegment(conversationId)}/follow"
         if (follow) {
             api.put<MemberThreadState, JsonObject>(path, body = buildJsonObject {}, companyId = companyId)
         } else {
@@ -376,7 +377,7 @@ class MessagingRepository(private val api: ApiClient) {
         body: String? = null,
         quietHoursConfirmed: Boolean = false,
     ): ScheduledMessage = api.patch<ScheduledMessageEnvelope, JsonObject>(
-        "/v1/scheduled-messages/$id",
+        "/v1/scheduled-messages/${pathSegment(id)}",
         buildJsonObject {
             if (sendAtIso != null) put("send_at", sendAtIso)
             if (body != null) put("body", body)
@@ -387,15 +388,15 @@ class MessagingRepository(private val api: ApiClient) {
 
     /** Cancel it. A message that has already gone is a 404, not a success. */
     suspend fun cancelScheduledMessage(companyId: String, id: String) {
-        api.delete("/v1/scheduled-messages/$id", companyId = companyId)
+        api.delete("/v1/scheduled-messages/${pathSegment(id)}", companyId = companyId)
     }
 
     suspend fun cancelScheduledWithReceipt(companyId: String, id: String): ScheduledCancellationReceipt =
-        api.deleteReturning("/v1/scheduled-messages/$id?undo_receipt=1", companyId)
+        api.deleteReturning("/v1/scheduled-messages/${pathSegment(id)}", companyId, mapOf("undo_receipt" to "1"))
 
     suspend fun restoreScheduledMessage(companyId: String, id: String, canceledAt: String) {
         api.post<JsonObject, JsonObject>(
-            "/v1/scheduled-messages/$id/restore",
+            "/v1/scheduled-messages/${pathSegment(id)}/restore",
             buildJsonObject { put("canceled_at", canceledAt) },
             companyId = companyId,
         )
@@ -408,7 +409,7 @@ class MessagingRepository(private val api: ApiClient) {
         expectedUserId: String? = null,
     ): AcknowledgeResult =
         api.post(
-            "/v1/on-call/alerts/$alertId/acknowledge",
+            "/v1/on-call/alerts/${pathSegment(alertId)}/acknowledge",
             companyId = companyId,
             expectedUserId = expectedUserId,
         )
@@ -426,14 +427,14 @@ class MessagingRepository(private val api: ApiClient) {
     // --- Thread reads -----------------------------------------------------
 
     suspend fun detail(companyId: String, conversationId: String): ConversationDetail =
-        api.get("/v1/conversations/$conversationId", companyId = companyId)
+        api.get("/v1/conversations/${pathSegment(conversationId)}", companyId = companyId)
 
     internal suspend fun findMessages(
         companyId: String,
         conversationId: String,
         query: String,
     ): ThreadFindResults = api.get(
-        "/v1/conversations/$conversationId/messages/search",
+        "/v1/conversations/${pathSegment(conversationId)}/messages/search",
         query = mapOf("q" to query),
         companyId = companyId,
     )
@@ -444,7 +445,7 @@ class MessagingRepository(private val api: ApiClient) {
         cursor: String? = null,
         limit: Int = 50,
     ): Page<Message> = api.get(
-        "/v1/conversations/$conversationId/messages",
+        "/v1/conversations/${pathSegment(conversationId)}/messages",
         query = mapOf("cursor" to cursor, "limit" to limit.toString()),
         companyId = companyId,
     )
@@ -460,7 +461,7 @@ class MessagingRepository(private val api: ApiClient) {
         messageId: String,
         limit: Int = 50,
     ): MessagesPage = api.get(
-        "/v1/conversations/$conversationId/messages",
+        "/v1/conversations/${pathSegment(conversationId)}/messages",
         query = messagesQuery(around = messageId, limit = limit),
         companyId = companyId,
     )
@@ -472,7 +473,7 @@ class MessagingRepository(private val api: ApiClient) {
         cursor: String,
         limit: Int = 50,
     ): MessagesPage = api.get(
-        "/v1/conversations/$conversationId/messages",
+        "/v1/conversations/${pathSegment(conversationId)}/messages",
         query = messagesQuery(cursor = cursor, newer = true, limit = limit),
         companyId = companyId,
     )
@@ -483,18 +484,18 @@ class MessagingRepository(private val api: ApiClient) {
         cursor: String? = null,
         limit: Int = 50,
     ): Page<ConversationEvent> = api.get(
-        "/v1/conversations/$conversationId/events",
+        "/v1/conversations/${pathSegment(conversationId)}/events",
         query = mapOf("cursor" to cursor, "limit" to limit.toString()),
         companyId = companyId,
     )
 
     /** The COMPLETE pinned-message set, pinned_at DESC (banner endpoint). */
     suspend fun pinnedMessages(companyId: String, conversationId: String): Page<Message> =
-        api.get("/v1/conversations/$conversationId/pinned", companyId = companyId)
+        api.get("/v1/conversations/${pathSegment(conversationId)}/pinned", companyId = companyId)
 
     suspend fun markRead(companyId: String, conversationId: String, expectedUserId: String? = null) {
         api.post<JsonObject>(
-            "/v1/conversations/$conversationId/read",
+            "/v1/conversations/${pathSegment(conversationId)}/read",
             companyId = companyId,
             expectedUserId = expectedUserId,
         )
@@ -502,7 +503,7 @@ class MessagingRepository(private val api: ApiClient) {
 
     /** Drops the caller's read watermark, so the conversation counts as unread everywhere. */
     suspend fun markUnread(companyId: String, conversationId: String) {
-        api.delete("/v1/conversations/$conversationId/read", companyId = companyId)
+        api.delete("/v1/conversations/${pathSegment(conversationId)}/read", companyId = companyId)
     }
 
     // --- Conversation mutations --------------------------------------------
@@ -512,7 +513,7 @@ class MessagingRepository(private val api: ApiClient) {
         conversationId: String,
         body: JsonObject,
     ): Conversation =
-        api.patch("/v1/conversations/$conversationId", body, companyId = companyId)
+        api.patch("/v1/conversations/${pathSegment(conversationId)}", body, companyId = companyId)
 
     suspend fun setStatus(companyId: String, conversationId: String, status: String): Conversation =
         patchConversation(companyId, conversationId, buildJsonObject { put("status", status) })
@@ -544,7 +545,7 @@ class MessagingRepository(private val api: ApiClient) {
         api.post("/v1/blocked-senders", body = BlockSenderBody(phoneE164), companyId = companyId)
 
     suspend fun unblockSender(companyId: String, id: String) =
-        api.delete("/v1/blocked-senders/$id", companyId = companyId)
+        api.delete("/v1/blocked-senders/${pathSegment(id)}", companyId = companyId)
 
     suspend fun setSpam(companyId: String, conversationId: String, spam: Boolean): Conversation =
         patchConversation(companyId, conversationId, buildJsonObject { put("is_spam", spam) })
@@ -578,10 +579,10 @@ class MessagingRepository(private val api: ApiClient) {
         api.post("/v1/lead-sources", buildJsonObject { put("name", name) }, companyId = companyId)
 
     suspend fun renameLeadSource(companyId: String, id: String, name: String): LeadSource =
-        api.patch("/v1/lead-sources/$id", buildJsonObject { put("name", name) }, companyId = companyId)
+        api.patch("/v1/lead-sources/${pathSegment(id)}", buildJsonObject { put("name", name) }, companyId = companyId)
 
     suspend fun setLeadSourceArchived(companyId: String, id: String, archived: Boolean): LeadSource =
-        api.patch("/v1/lead-sources/$id", buildJsonObject { put("archived", archived) }, companyId = companyId)
+        api.patch("/v1/lead-sources/${pathSegment(id)}", buildJsonObject { put("archived", archived) }, companyId = companyId)
 
     /**
      * #250: "this is not spam" against the CLASSIFIER, which is a different
@@ -650,7 +651,7 @@ class MessagingRepository(private val api: ApiClient) {
     /** Attach an existing tag by id. Attaching an attached tag is a no-op. */
     suspend fun attachTag(companyId: String, conversationId: String, tagId: String): Tag =
         api.post(
-            "/v1/conversations/$conversationId/tags",
+            "/v1/conversations/${pathSegment(conversationId)}/tags",
             buildJsonObject { put("tag_id", tagId) },
             companyId = companyId,
         )
@@ -661,14 +662,14 @@ class MessagingRepository(private val api: ApiClient) {
      */
     suspend fun attachTagByName(companyId: String, conversationId: String, name: String): Tag =
         api.post(
-            "/v1/conversations/$conversationId/tags",
+            "/v1/conversations/${pathSegment(conversationId)}/tags",
             buildJsonObject { put("name", name) },
             companyId = companyId,
         )
 
     /** Detach. 404 = it wasn't attached (already removed elsewhere). */
     suspend fun detachTag(companyId: String, conversationId: String, tagId: String) {
-        api.delete("/v1/conversations/$conversationId/tags/$tagId", companyId = companyId)
+        api.delete("/v1/conversations/${pathSegment(conversationId)}/tags/${pathSegment(tagId)}", companyId = companyId)
     }
 
     // --- Sending -----------------------------------------------------------
@@ -710,7 +711,7 @@ class MessagingRepository(private val api: ApiClient) {
     )
 
     suspend fun retry(companyId: String, messageId: String): Message =
-        api.post("/v1/messages/$messageId/retry", companyId = companyId)
+        api.post("/v1/messages/${pathSegment(messageId)}/retry", companyId = companyId)
 
     suspend fun createNote(
         companyId: String,
@@ -720,7 +721,7 @@ class MessagingRepository(private val api: ApiClient) {
         mentionUserIds: List<String> = emptyList(),
         workPhase: String? = null,
     ): Message = api.post(
-        "/v1/conversations/$conversationId/notes",
+        "/v1/conversations/${pathSegment(conversationId)}/notes",
         NoteBody(
             body = body,
             task_id = taskId,
@@ -736,7 +737,7 @@ class MessagingRepository(private val api: ApiClient) {
         conversationId: String,
     ): List<MentionableMember> =
         api.get<Page<MentionableMember>>(
-            "/v1/conversations/$conversationId/mentionable-members",
+            "/v1/conversations/${pathSegment(conversationId)}/mentionable-members",
             companyId = companyId,
         ).data
 
@@ -744,7 +745,7 @@ class MessagingRepository(private val api: ApiClient) {
 
     suspend fun setDone(companyId: String, messageId: String, done: Boolean): Message =
         api.patch(
-            "/v1/messages/$messageId",
+            "/v1/messages/${pathSegment(messageId)}",
             buildJsonObject { put("done", done) },
             companyId = companyId,
         )
@@ -753,7 +754,7 @@ class MessagingRepository(private val api: ApiClient) {
     suspend fun setCallTaskDone(companyId: String, taskId: String, done: Boolean) {
         // The answer is the raw task row; nothing here reads it, so it is not decoded as one.
         api.patch<JsonObject, JsonObject>(
-            "/v1/tasks/$taskId",
+            "/v1/tasks/${pathSegment(taskId)}",
             buildJsonObject { put("done", done) },
             companyId = companyId,
         )
@@ -764,7 +765,7 @@ class MessagingRepository(private val api: ApiClient) {
         messageId: String,
         pinned: Boolean,
     ): Message = api.patch(
-        "/v1/messages/$messageId",
+        "/v1/messages/${pathSegment(messageId)}",
         buildJsonObject { put("pinned", pinned) },
         companyId = companyId,
     )
@@ -815,7 +816,7 @@ class MessagingRepository(private val api: ApiClient) {
         body: String,
         category: String = "",
     ): Template = api.patch(
-        "/v1/templates/$templateId",
+        "/v1/templates/${pathSegment(templateId)}",
         buildJsonObject {
             put("name", name)
             put("body", body)
@@ -825,7 +826,7 @@ class MessagingRepository(private val api: ApiClient) {
     )
 
     suspend fun deleteTemplate(companyId: String, templateId: String) {
-        api.delete("/v1/templates/$templateId", companyId = companyId)
+        api.delete("/v1/templates/${pathSegment(templateId)}", companyId = companyId)
     }
 
     suspend fun tags(companyId: String): Page<Tag> =
@@ -838,7 +839,7 @@ class MessagingRepository(private val api: ApiClient) {
     /** #298: say what a tag means. Blank clears it back to unexplained. */
     suspend fun describeTag(companyId: String, tagId: String, description: String): Tag =
         api.patch(
-            "/v1/tags/$tagId",
+            "/v1/tags/${pathSegment(tagId)}",
             buildJsonObject {
                 if (description.isBlank()) put("description", JsonNull)
                 else put("description", description)
@@ -856,7 +857,7 @@ class MessagingRepository(private val api: ApiClient) {
         fromTagId: String,
         intoTagId: String,
     ): TagMergeResult = api.post(
-        "/v1/tags/$fromTagId/merge",
+        "/v1/tags/${pathSegment(fromTagId)}/merge",
         buildJsonObject { put("into_tag_id", intoTagId) },
         companyId = companyId,
     )
@@ -865,7 +866,7 @@ class MessagingRepository(private val api: ApiClient) {
         api.get("/v1/members", companyId = companyId)
 
     suspend fun contact(companyId: String, contactId: String): Contact =
-        api.get("/v1/contacts/$contactId", companyId = companyId)
+        api.get("/v1/contacts/${pathSegment(contactId)}", companyId = companyId)
 
     suspend fun contacts(
         companyId: String,
@@ -931,7 +932,7 @@ class MessagingRepository(private val api: ApiClient) {
          */
         standing: CarrierStanding?,
     ): ThreadSummary = try {
-        api.post("/v1/conversations/$conversationId/summary", companyId = companyId)
+        api.post("/v1/conversations/${pathSegment(conversationId)}/summary", companyId = companyId)
     } catch (e: CancellationException) {
         // The reader left the thread mid-request: never swallow cancellation.
         throw e
@@ -948,7 +949,7 @@ class MessagingRepository(private val api: ApiClient) {
     // --- Opt-out ---------------------------------------------------------------
 
     suspend fun setThreadOptOut(companyId: String, conversationId: String, enabled: Boolean): OptOut {
-        val path = "/v1/conversations/$conversationId/opt-out"
+        val path = "/v1/conversations/${pathSegment(conversationId)}/opt-out"
         return if (enabled) api.post(path, companyId = companyId)
         else api.deleteReturning(path, companyId = companyId)
     }
@@ -974,7 +975,7 @@ class MessagingRepository(private val api: ApiClient) {
         variant: String = "preview",
     ): AttachmentUrl =
         api.get(
-            "/v1/attachments/$attachmentId/url",
+            "/v1/attachments/${pathSegment(attachmentId)}/url",
             query = if (variant == "original") mapOf("variant" to "original") else emptyMap(),
             companyId = companyId,
         )
@@ -992,10 +993,10 @@ class MessagingRepository(private val api: ApiClient) {
         companyId: String,
         attachmentId: String,
     ): AttachmentReport =
-        api.post("/v1/attachments/$attachmentId/report", companyId = companyId)
+        api.post("/v1/attachments/${pathSegment(attachmentId)}/report", companyId = companyId)
 
     suspend fun deleteAttachment(companyId: String, attachmentId: String) {
-        api.delete("/v1/attachments/$attachmentId", companyId = companyId)
+        api.delete("/v1/attachments/${pathSegment(attachmentId)}", companyId = companyId)
     }
 
     /**
@@ -1010,7 +1011,7 @@ class MessagingRepository(private val api: ApiClient) {
         cursor: String? = null,
         limit: Int = 50,
     ): Page<GalleryItem> = api.get(
-        "/v1/conversations/$conversationId/attachments",
+        "/v1/conversations/${pathSegment(conversationId)}/attachments",
         query = mapOf("cursor" to cursor, "limit" to limit.toString()),
         companyId = companyId,
     )
@@ -1024,7 +1025,7 @@ class MessagingRepository(private val api: ApiClient) {
         field: String,
         value: String?,
     ): Contact = api.patch(
-        "/v1/contacts/$contactId",
+        "/v1/contacts/${pathSegment(contactId)}",
         buildJsonObject {
             if (value == null) put(field, JsonNull) else put(field, value)
         },
@@ -1033,7 +1034,7 @@ class MessagingRepository(private val api: ApiClient) {
 
     /** The conversation checklist (T5.2): all live tasks, created_at ASC. */
     suspend fun conversationTasks(companyId: String, conversationId: String): Page<Task> =
-        api.get("/v1/conversations/$conversationId/tasks", companyId = companyId)
+        api.get("/v1/conversations/${pathSegment(conversationId)}/tasks", companyId = companyId)
 }
 
 // ---------------------------------------------------------------------------

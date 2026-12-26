@@ -5,6 +5,7 @@ import com.loonext.android.core.model.CallEffects
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.net.pathSegment
 import kotlinx.serialization.Serializable
 
 /**
@@ -55,7 +56,7 @@ class CallsRepository(private val api: ApiClient) {
 
     /** One call, by its carrier session id: the call's own page. */
     suspend fun call(companyId: String, sessionId: String): Call =
-        api.get("/v1/calls/$sessionId", companyId = companyId)
+        api.get("/v1/calls/${pathSegment(sessionId)}", companyId = companyId)
 
     /** #725: 30-day counts per reason, for the settings that cause them (settings.manage). */
     suspend fun effects(companyId: String): CallEffects =
@@ -63,7 +64,7 @@ class CallsRepository(private val api: ApiClient) {
 
     /** Mint a fresh signed playback URL — on demand, per view. */
     suspend fun voicemail(companyId: String, sessionId: String): VoicemailPlayback =
-        api.get("/v1/calls/$sessionId/voicemail", companyId = companyId)
+        api.get("/v1/calls/${pathSegment(sessionId)}/voicemail", companyId = companyId)
 
     /** Member display names for the transfer picker (targets are id-only). */
     suspend fun members(companyId: String): Page<Member> = api.get(

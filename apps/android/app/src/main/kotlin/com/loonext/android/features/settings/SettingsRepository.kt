@@ -1,5 +1,7 @@
 package com.loonext.android.features.settings
 
+import com.loonext.android.core.net.apiUrl
+import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.roles.SelfDowngrade
 import com.loonext.android.BuildConfig
 import com.loonext.android.core.auth.await
@@ -155,7 +157,7 @@ class SettingsRepository(
     ): OnCallShiftCreated = api.post("/v1/on-call", body = body, companyId = companyId)
 
     suspend fun endOnCallShift(companyId: String, id: String) {
-        api.delete("/v1/on-call/$id", companyId = companyId)
+        api.delete("/v1/on-call/${pathSegment(id)}", companyId = companyId)
     }
 
     // -- #243 API keys -------------------------------------------------------
@@ -178,7 +180,7 @@ class SettingsRepository(
 
     /** Revoke. A stamp on the server, not a delete. */
     suspend fun revokeApiKey(companyId: String, id: String) {
-        api.delete("/v1/api-keys/$id", companyId = companyId)
+        api.delete("/v1/api-keys/${pathSegment(id)}", companyId = companyId)
     }
 
     // -- #243 connections (outbound webhooks) -------------------------------
@@ -206,10 +208,10 @@ class SettingsRepository(
         id: String,
         body: UpdateWebhookEndpointBody,
     ): WebhookEndpointEnvelope =
-        api.patch("/v1/webhooks/$id", body = body, companyId = companyId)
+        api.patch("/v1/webhooks/${pathSegment(id)}", body = body, companyId = companyId)
 
     suspend fun deleteWebhookEndpoint(companyId: String, id: String) {
-        api.delete("/v1/webhooks/$id", companyId = companyId)
+        api.delete("/v1/webhooks/${pathSegment(id)}", companyId = companyId)
     }
 
     /** The other response that carries a signing key, and the last one. */
@@ -217,7 +219,7 @@ class SettingsRepository(
         companyId: String,
         id: String,
     ): MintedWebhookSecret =
-        api.post("/v1/webhooks/$id/secret", companyId = companyId)
+        api.post("/v1/webhooks/${pathSegment(id)}/secret", companyId = companyId)
 
     /**
      * Send a signed ping and relay what came back.
@@ -230,13 +232,13 @@ class SettingsRepository(
         companyId: String,
         id: String,
     ): WebhookTestResult =
-        api.post("/v1/webhooks/$id/test", companyId = companyId)
+        api.post("/v1/webhooks/${pathSegment(id)}/test", companyId = companyId)
 
     suspend fun webhookDeliveries(
         companyId: String,
         id: String,
     ): WebhookDeliveryList =
-        api.get("/v1/webhooks/$id/deliveries", companyId = companyId)
+        api.get("/v1/webhooks/${pathSegment(id)}/deliveries", companyId = companyId)
 
     suspend fun reminderRules(companyId: String): ReminderRulesResponse =
         api.get("/v1/appointment-reminders", companyId = companyId)
@@ -341,7 +343,7 @@ class SettingsRepository(
      * question rather than something a member may ask about themselves.
      */
     suspend fun memberNumberAccess(companyId: String, userId: String): MemberNumberAccess =
-        api.get("/v1/numbers/access/explain/$userId", companyId = companyId)
+        api.get("/v1/numbers/access/explain/${pathSegment(userId)}", companyId = companyId)
 
     /**
      * #286: what I reach, and why — INCLUDING the numbers I do not.
@@ -366,7 +368,7 @@ class SettingsRepository(
         confirmLosingAccess: Boolean = false,
     ): Member =
         api.patch(
-            "/v1/members/$memberId",
+            "/v1/members/${pathSegment(memberId)}",
             buildJsonObject {
                 put("role", role)
                 if (confirmLosingAccess) put(SelfDowngrade.ACK, true)
@@ -375,11 +377,11 @@ class SettingsRepository(
         )
 
     suspend fun memberHoldings(companyId: String, memberId: String): MemberHoldings =
-        api.get("/v1/members/$memberId/holdings", companyId = companyId)
+        api.get("/v1/members/${pathSegment(memberId)}/holdings", companyId = companyId)
 
     /** [takesOver] gets their open work. Null leaves it unassigned. */
     suspend fun removeMember(companyId: String, memberId: String, takesOver: String?) {
-        api.delete("/v1/members/$memberId", companyId, mapOf("reassign_to" to takesOver))
+        api.delete("/v1/members/${pathSegment(memberId)}", companyId, mapOf("reassign_to" to takesOver))
     }
 
     /**
@@ -596,7 +598,7 @@ class SettingsRepository(
         api.get("/v1/members/sessions", companyId = companyId)
 
     suspend fun revokeMemberSessions(companyId: String, memberId: String): SessionRevokeResult =
-        api.post("/v1/members/$memberId/sessions/revoke", companyId = companyId)
+        api.post("/v1/members/${pathSegment(memberId)}/sessions/revoke", companyId = companyId)
 
     // -- account (#346) -----------------------------------------------------
     //
@@ -639,7 +641,7 @@ class SettingsRepository(
         )
 
     suspend fun resendInvite(companyId: String, inviteId: String) {
-        api.post<Invite>("/v1/invites/$inviteId/resend", companyId = companyId)
+        api.post<Invite>("/v1/invites/${pathSegment(inviteId)}/resend", companyId = companyId)
     }
 
     /** The signed-in person's own open invites, from every company. */
@@ -649,7 +651,7 @@ class SettingsRepository(
         api.post("/v1/invites/accept", mapOf("invite_id" to inviteId), companyId = null)
 
     suspend fun revokeInvite(companyId: String, inviteId: String) {
-        api.delete("/v1/invites/$inviteId", companyId = companyId)
+        api.delete("/v1/invites/${pathSegment(inviteId)}", companyId = companyId)
     }
 
     // -- numbers ------------------------------------------------------------
@@ -712,7 +714,7 @@ class SettingsRepository(
         numberId: String,
         number: NumberPick,
     ): PhoneNumberSummary = api.post(
-        "/v1/numbers/$numberId/remediate",
+        "/v1/numbers/${pathSegment(numberId)}/remediate",
         number.orderBody(),
         companyId = companyId,
     )
@@ -735,7 +737,7 @@ class SettingsRepository(
         api.json.decodeFromString(
             api.raw(
                 "DELETE",
-                "/v1/numbers/$numberId",
+                "/v1/numbers/${pathSegment(numberId)}",
                 body = code?.let {
                     api.json.encodeToString(
                         buildJsonObject { put("confirmation_code", it) },
@@ -746,11 +748,11 @@ class SettingsRepository(
         )
 
     suspend fun numberAccess(companyId: String, numberId: String): NumberAccess =
-        api.get("/v1/numbers/$numberId/access", companyId = companyId)
+        api.get("/v1/numbers/${pathSegment(numberId)}/access", companyId = companyId)
 
     /** #307: this line's identity, resolved with what each field inherits. */
     suspend fun numberIdentity(companyId: String, numberId: String): NumberIdentity =
-        api.get("/v1/numbers/$numberId/identity", companyId = companyId)
+        api.get("/v1/numbers/${pathSegment(numberId)}/identity", companyId = companyId)
 
     // -- #309 recorded voicemail greetings ----------------------------------
 
@@ -794,7 +796,7 @@ class SettingsRepository(
 
     /** Delete one. Every line using it goes back to the written words. */
     suspend fun deleteGreeting(companyId: String, id: String) {
-        api.delete("/v1/voicemail-greetings/$id", companyId)
+        api.delete("/v1/voicemail-greetings/${pathSegment(id)}", companyId)
     }
 
     /**
@@ -808,13 +810,13 @@ class SettingsRepository(
         companyId: String,
         numberId: String,
         body: JsonObject,
-    ): NumberIdentity = api.patch("/v1/numbers/$numberId/identity", body, companyId = companyId)
+    ): NumberIdentity = api.patch("/v1/numbers/${pathSegment(numberId)}/identity", body, companyId = companyId)
 
     suspend fun setNumberAccess(
         companyId: String,
         numberId: String,
         body: JsonObject,
-    ): NumberAccess = api.put("/v1/numbers/$numberId/access", body, companyId = companyId)
+    ): NumberAccess = api.put("/v1/numbers/${pathSegment(numberId)}/access", body, companyId = companyId)
 
     // -- port-in ------------------------------------------------------------
 
@@ -838,7 +840,7 @@ class SettingsRepository(
 
     /** PUT /v1/port-requests/:id — fix-and-resubmit edits (draft/exception). */
     suspend fun updatePort(companyId: String, portId: String, body: JsonObject): PortRequest =
-        api.put("/v1/port-requests/$portId", body, companyId = companyId)
+        api.put("/v1/port-requests/${pathSegment(portId)}", body, companyId = companyId)
 
     suspend fun uploadPortDocuments(
         companyId: String,
@@ -846,18 +848,18 @@ class SettingsRepository(
         parts: List<DocumentUpload>,
         locale: String? = null,
     ): PortRequest = api.json.decodeFromString(
-        multipartPut("/v1/port-requests/$portId/documents", companyId, parts, locale),
+        multipartPut("/v1/port-requests/${pathSegment(portId)}/documents", companyId, parts, locale),
     )
 
     suspend fun submitPort(companyId: String, portId: String): PortRequest =
-        api.post("/v1/port-requests/$portId/submit", companyId = companyId)
+        api.post("/v1/port-requests/${pathSegment(portId)}/submit", companyId = companyId)
 
     suspend fun resubmitPort(companyId: String, portId: String): PortRequest =
-        api.post("/v1/port-requests/$portId/resubmit", companyId = companyId)
+        api.post("/v1/port-requests/${pathSegment(portId)}/resubmit", companyId = companyId)
 
     /** Owner-only. */
     suspend fun cancelPort(companyId: String, portId: String): PortRequest =
-        api.post("/v1/port-requests/$portId/cancel", companyId = companyId)
+        api.post("/v1/port-requests/${pathSegment(portId)}/cancel", companyId = companyId)
 
     // -- text-enablement ------------------------------------------------------
 
@@ -882,18 +884,18 @@ class SettingsRepository(
         parts: List<DocumentUpload>,
         locale: String? = null,
     ): TextEnablementOrder = api.json.decodeFromString(
-        multipartPut("/v1/text-enablements/$orderId/documents", companyId, parts, locale),
+        multipartPut("/v1/text-enablements/${pathSegment(orderId)}/documents", companyId, parts, locale),
     )
 
     suspend fun resubmitTextEnablement(companyId: String, orderId: String): TextEnablementOrder =
-        api.post("/v1/text-enablements/$orderId/resubmit", companyId = companyId)
+        api.post("/v1/text-enablements/${pathSegment(orderId)}/resubmit", companyId = companyId)
 
     suspend fun requestVerificationCode(
         companyId: String,
         orderId: String,
         method: String,
     ): TextEnablementOrder = api.post(
-        "/v1/text-enablements/$orderId/verification-codes",
+        "/v1/text-enablements/${pathSegment(orderId)}/verification-codes",
         buildJsonObject { put("verification_method", method) },
         companyId = companyId,
     )
@@ -903,14 +905,14 @@ class SettingsRepository(
         orderId: String,
         code: String,
     ): TextEnablementOrder = api.post(
-        "/v1/text-enablements/$orderId/verification-codes/verify",
+        "/v1/text-enablements/${pathSegment(orderId)}/verification-codes/verify",
         buildJsonObject { put("code", code) },
         companyId = companyId,
     )
 
     /** Owner-only. */
     suspend fun cancelTextEnablement(companyId: String, orderId: String): TextEnablementOrder =
-        api.post("/v1/text-enablements/$orderId/cancel", companyId = companyId)
+        api.post("/v1/text-enablements/${pathSegment(orderId)}/cancel", companyId = companyId)
 
     // -- 10DLC registration ---------------------------------------------------
 
@@ -970,7 +972,7 @@ class SettingsRepository(
 
     /** Stripe's page for paying a year up front. EXTERNAL browser only. */
     suspend fun buyPrepaidYear(companyId: String): HostedUrl =
-        api.post("/v1/billing/prepay?return_to=android", companyId = companyId)
+        api.post("/v1/billing/prepay", companyId = companyId, query = mapOf("return_to" to "android"))
 
     /**
      * @param convertPrepaid #583: "yes, end my prepaid year and credit me the rest".
@@ -1065,17 +1067,18 @@ class SettingsRepository(
 
     /** Hosted Stripe Billing Portal URL — open in an EXTERNAL browser. */
     suspend fun billingPortal(companyId: String): HostedUrl =
-        api.post("/v1/billing/portal?return_to=android", companyId = companyId)
+        api.post("/v1/billing/portal", companyId = companyId, query = mapOf("return_to" to "android"))
 
     /** Stripe's payment page. It leads back to this app. EXTERNAL browser only. */
     suspend fun checkout(companyId: String, plan: String, expectedCurrency: String? = null): CheckoutPage =
         api.post(
-            "/v1/billing/checkout?return_to=android",
+            "/v1/billing/checkout",
             buildJsonObject {
                 put("plan", plan)
                 if (expectedCurrency != null) put("expected_currency", expectedCurrency)
             },
             companyId = companyId,
+            query = mapOf("return_to" to "android"),
         )
 
     // -- setting up a business --------------------------------------------------
@@ -1154,7 +1157,7 @@ class SettingsRepository(
         numberId: String,
         idempotencyKey: String,
     ): ReinstateResult = api.post(
-        "/v1/billing/held-numbers/$numberId/reinstate",
+        "/v1/billing/held-numbers/${pathSegment(numberId)}/reinstate",
         buildJsonObject { },
         companyId = companyId,
         idempotencyKey = idempotencyKey,
@@ -1229,7 +1232,7 @@ class SettingsRepository(
             }
         }.build()
         val request = Request.Builder()
-            .url(baseUrl + path)
+            .url(apiUrl(baseUrl, path))
             .header("Authorization", "Bearer ${session.accessToken}")
             .header("X-Company-Id", companyId)
             .put(body)

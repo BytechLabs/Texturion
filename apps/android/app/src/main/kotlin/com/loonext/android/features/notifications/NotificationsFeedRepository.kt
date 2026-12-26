@@ -7,6 +7,7 @@ import com.loonext.android.core.model.NotificationPrefs
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.UnreadCount
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.net.pathSegment
 import kotlinx.serialization.Serializable
 
 /**
@@ -52,7 +53,7 @@ class NotificationsFeedRepository(private val api: ApiClient) {
     /** Mark ONE notification read (#188) — older and newer items keep their state. */
     suspend fun markReadItem(companyId: String, id: String, createdAt: String): NewlyRead =
         api.post(
-            "/v1/notifications/$id/read",
+            "/v1/notifications/${pathSegment(id)}/read",
             MarkReadItemBody(createdAt),
             companyId = companyId,
         )
