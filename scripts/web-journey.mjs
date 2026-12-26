@@ -127,6 +127,8 @@ async function checkShortThreadActions(inbox, api) {
       viewed_at: now,
       decided_at: now,
       created_at: now,
+      allowed_actions: [],
+      task: { id: randomUUID(), booked: false },
     }));
     quotes.push(...Array.from({ length: 4 }, (_, index) => ({
       ...quotes[0],
@@ -137,6 +139,7 @@ async function checkShortThreadActions(inbox, api) {
       sent_at: null,
       viewed_at: null,
       decided_at: null,
+      task: null,
     })));
     await payment.route(quotesUrl.href, async (route) => {
       const response = await route.fetch();
@@ -169,7 +172,9 @@ async function checkShortThreadActions(inbox, api) {
     });
     await payment.setViewportSize({ width: 1100, height: 880 });
     await payment.goto(threadUrl.href);
-    await payment.getByText("Install the faucet", { exact: true }).waitFor();
+    const money = payment.getByRole("button", { name: /Open money, tasks and notes$/ });
+    await money.waitFor();
+    await payment.getByRole("button", { name: "Book the work", exact: true }).waitFor();
     const scheduledActions = payment.getByRole("button", { name: /Cancel the message scheduled for/ });
     await scheduledActions.last().waitFor({ state: "attached" });
     assert.equal(await scheduledActions.count(), 7);
@@ -181,18 +186,20 @@ async function checkShortThreadActions(inbox, api) {
     assert.ok(await timelineHeight() >= 120, "Mobile keeps room to read conversation history");
     await scheduledActions.last().click({ trial: true });
     await scheduledActions.first().click({ trial: true });
-    await payment.getByRole("button", { name: "Ask for payment", exact: true }).last().click();
+    await money.click({ position: { x: 24, y: 24 } });
+    await payment.getByText("Draft, Draft quote 1", { exact: true }).waitFor();
+    await payment.getByRole("button", { name: "Send a quote or ask for a payment", exact: true }).click();
+    await payment.getByRole("menuitem", { name: "Ask for payment", exact: true }).click();
     const amount = payment.getByLabel("Amount", { exact: true });
     await amount.fill("17.43");
     const amountBox = await amount.boundingBox();
     assert.ok(amountBox, "The payment amount is visible");
     await payment.mouse.move(amountBox.x + amountBox.width / 2, amountBox.y + amountBox.height / 2);
-    await payment.mouse.wheel(0, 360);
-
     const submit = payment.getByRole("button", { name: "Ask for $17.43", exact: true });
     const cancel = payment.getByRole("button", { name: "Cancel", exact: true });
     // A Playwright click can scroll the hidden page frame.
-    for (const button of [submit, cancel]) {
+    for (const [button, scroll] of [[submit, 360], [cancel, -360]]) {
+      await payment.mouse.wheel(0, scroll);
       await payment.waitForFunction((element) => {
         const bounds = element.getBoundingClientRect();
         return element.contains(document.elementFromPoint(
@@ -369,18 +376,20 @@ async function checkJourney(page, web, api, telnyx) {
     await inbox.getByRole("menuitem", { name: "New quote", exact: true }).click();
     const quote = `Replace the kitchen sink ${marker}`;
     await inbox.getByRole("textbox", { name: "Amount", exact: true }).fill("129.95");
-    await inbox.getByRole("textbox", { name: "What the work is", exact: true }).fill(quote);
+    await inbox.getByRole("textbox", { name: "The work", exact: true }).fill(quote);
     await inbox.getByRole("button", { name: "Save draft", exact: true }).click();
-    const row = inbox.getByText(quote, { exact: true }).locator("xpath=../..");
-    const remove = row.getByRole("button", { name: "Delete draft", exact: true });
-    await remove.scrollIntoViewIfNeeded();
-    for (const button of [row.getByRole("button", { name: /^Send for/ }), row.getByRole("button", { name: "Edit draft", exact: true }), remove]) {
-      const box = await button.boundingBox();
+    // The draft is listed with the money, its next step under it and the rest behind a press.
+    const row = inbox.getByRole("button", { name: new RegExp(`^More for .*${marker}`) });
+    await row.click();
+    const remove = inbox.getByRole("menuitem", { name: "Delete draft", exact: true });
+    for (const item of [inbox.getByRole("menuitem", { name: "Edit draft", exact: true }), remove]) {
+      const box = await item.boundingBox();
       assert.ok(box && box.x >= 0 && box.x + box.width <= 320);
     }
     await remove.click();
     await inbox.getByRole("dialog", { name: "Delete draft", exact: true }).getByRole("button", { name: "Delete draft", exact: true }).click();
     await row.waitFor({ state: "hidden" });
+    await inbox.getByRole("button", { name: "Back", exact: true }).click();
     await checkShortThreadActions(inbox, api);
     await inbox.setViewportSize({ width: 390, height: 640 });
 
