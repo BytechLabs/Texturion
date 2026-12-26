@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.33.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.32.0...ios-v0.33.0) (2026-12-26)
+
+
+### Features
+
+* **clients:** press a blocked number, key or device for more ([#1476](https://github.com/BytechLabs/Texturion/issues/1476)) ([4822bbf](https://github.com/BytechLabs/Texturion/commit/4822bbfdfb923707ea78dfb106a40e8a596643f8))
+* **clients:** press a connection to see how it is doing ([#1466](https://github.com/BytechLabs/Texturion/issues/1466)) ([21d4ba4](https://github.com/BytechLabs/Texturion/commit/21d4ba446ca61d169370b140341197b163268030))
+* **clients:** shorter settings, with what needs you on top ([#1472](https://github.com/BytechLabs/Texturion/issues/1472)) ([55d0fed](https://github.com/BytechLabs/Texturion/commit/55d0fed060ff876ec6d8227897fd28d550efb026))
+
 ## [0.32.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.31.0...ios-v0.32.0) (2026-12-26)
 
 
