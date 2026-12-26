@@ -53,7 +53,8 @@ import type { Env } from "../env";
 
 import { conversationContactName } from "./contact-name";
 import { deliverPush } from "./deliver";
-import { PAYMENT_PUSH_COPY, QUOTE_ACCEPTED_PUSH_COPY } from "./payment-copy";
+import { PAYMENT_PUSH_COPY, QUOTE_DECISION_PUSH_COPY } from "./payment-copy";
+import type { QuoteDecision } from "./payment-copy";
 
 /**
  * The three things that happen to money after an ask is sent.
@@ -193,18 +194,19 @@ export async function notifyPayment(
   return notifyFinancialActivity(env, input, (contactName) => paymentAlert(env.APP_ORIGIN, input, contactName), db);
 }
 
-export async function notifyQuoteAccepted(
+/** The customer answered from their link, so nobody in the workspace has seen it yet. */
+export async function notifyQuoteDecision(
   env: Env,
-  input: { companyId: string; conversationId: string; quoteId: string },
+  input: { companyId: string; conversationId: string; quoteId: string; decision: QuoteDecision },
   db: SupabaseClient = getDb(env),
 ): Promise<void> {
-  const line = (locale: Locale) => QUOTE_ACCEPTED_PUSH_COPY[locale].line;
+  const line = (locale: Locale) => QUOTE_DECISION_PUSH_COPY[locale][input.decision].line;
   return notifyFinancialActivity(env, input, (contactName) => ({
-    title: (locale) => QUOTE_ACCEPTED_PUSH_COPY[locale].title(contactName),
+    title: (locale) => QUOTE_DECISION_PUSH_COPY[locale][input.decision].title(contactName),
     body: line,
     withheldBody: line,
     url: `${env.APP_ORIGIN}/inbox/${input.conversationId}`,
-    collapseKey: `quote:accepted:${input.quoteId}`,
+    collapseKey: `quote:${input.decision}:${input.quoteId}`,
   }), db);
 }
 

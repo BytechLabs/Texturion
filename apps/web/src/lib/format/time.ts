@@ -224,8 +224,11 @@ export function formatAbsoluteDateTime(
  * "Sep 9, 3:42 PM"). `clock` is `long` that never says an age, for a record
  * whose times are read against each other ("Started 3:42 PM, Ended 3:51 PM").
  * `timeOnly` leaves the day out, for a row under a heading that names the day.
+ * `schedule` is for a planned time days away, inside a sentence: "until Sun 8 AM",
+ * with the minutes only when there are some, the weekday where `long` says
+ * "Tomorrow", and no year.
  */
-export type TimestampStyle = "short" | "long" | "clock" | "timeOnly";
+export type TimestampStyle = "short" | "long" | "clock" | "timeOnly" | "schedule";
 
 /**
  * #720: the label a date is shown with, from the shared rule
@@ -252,17 +255,23 @@ export function formatTimestamp(
   const zone = timeZone ?? browserTimezone() ?? "UTC";
   const draw = (options: Intl.DateTimeFormatOptions) =>
     getFormatter(t.locale, zone, options).format(at);
-  const clock = () => draw({ hour: "numeric", minute: "2-digit" });
+  const isBrief = style === "schedule" && zonedWallClock(iso, zone)?.minute === 0;
+  const time: Intl.DateTimeFormatOptions = {
+    hour: "numeric",
+    ...(!isBrief && { minute: "2-digit" }),
+  };
+  const clock = () => draw(time);
   if (style === "timeOnly") return clock();
   const long = style !== "short";
+  const isExact = style === "clock" || style === "schedule";
 
   const shape = timestampShape(at.getTime(), now.getTime(), zone);
   switch (shape.bucket) {
     case "now": {
-      return style === "clock" ? clock() : t("misc.timeNow");
+      return isExact ? clock() : t("misc.timeNow");
     }
     case "minutesAgo": {
-      return style === "clock" ? clock() : `${shape.minutes}m`;
+      return isExact ? clock() : `${shape.minutes}m`;
     }
     case "today": {
       return clock();
@@ -273,28 +282,28 @@ export function formatTimestamp(
         : t("misc.timeYesterday");
     }
     case "tomorrow": {
+      if (style === "schedule") return draw({ weekday: "short", ...time });
       return long
         ? t("misc.timeTomorrowAt", { time: clock() })
         : t("misc.timeTomorrow");
     }
     case "thisWeek": {
       return long
-        ? draw({ weekday: "short", hour: "numeric", minute: "2-digit" })
+        ? draw({ weekday: "short", ...time })
         : draw({ weekday: "short" });
     }
     case "thisYear": {
       return long
-        ? draw({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+        ? draw({ month: "short", day: "numeric", ...time })
         : draw({ month: "short", day: "numeric" });
     }
     case "older": {
       return long
         ? draw({
-            year: "numeric",
+            ...(style !== "schedule" && { year: "numeric" }),
             month: "short",
             day: "numeric",
-            hour: "numeric",
-            minute: "2-digit",
+            ...time,
           })
         : draw({ year: "numeric", month: "short", day: "numeric" });
     }

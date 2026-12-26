@@ -1494,6 +1494,84 @@ describe("PATCH /v1/messages/:id — done state (D14)", () => {
   });
 });
 
+async function patchMessage(body: unknown): Promise<Response> {
+  return app.fetch(
+    new Request(`https://api.loonext.com/v1/messages/${MESSAGE_ID}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${await auth.token()}`,
+        "X-Company-Id": COMPANY_ID,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(body),
+    }),
+    env,
+  );
+}
+
+describe("PATCH /v1/messages/:id with new words for a note", () => {
+  function noteStubs(row: Partial<MessageRow>, files: unknown[] = []) {
+    const note = messageRow({
+      id: MESSAGE_ID,
+      company_id: COMPANY_ID,
+      conversation_id: CONVERSATION_ID,
+      direction: "note",
+      sent_by_user_id: auth.subject,
+      ...row,
+    });
+    const update = stubRoute(restMatch(env, "PATCH", "messages"), (call) => [
+      { ...note, ...(call.body as Partial<MessageRow>) },
+    ]);
+    const references = stubRoute(rpcMatch(env, "api_sync_references"), () => null);
+    return {
+      update,
+      references,
+      all: [
+        jwksRoute(auth),
+        authorizeRoute(env, { id: "11111111-0000-4000-8000-000000000011", role: "member" }),
+        stubRoute(restMatch(env, "GET", "messages"), () => [note]).route,
+        stubRoute(restMatch(env, "GET", "attachments"), () => files).route,
+        update.route,
+        references.route,
+        stubRoute(restMatch(env, "GET", "number_access_rules"), () => []).route,
+        stubRoute(rpcMatch(env, "member_number_levels"), () => []).route,
+      ],
+    };
+  }
+
+  it("saves what its author wrote, says when, and reads it for tasks again", async () => {
+    const stubs = noteStubs({ body: "Gate code 1234" });
+    stubFetch(...stubs.all);
+    const response = await patchMessage({ body: " Gate code 4321, see #T-14 " });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ body: "Gate code 4321, see #T-14", attachments: [] });
+    expect(stubs.update.calls[0].body).toMatchObject({
+      body: "Gate code 4321, see #T-14",
+      edited_at: expect.any(String),
+    });
+    expect(stubs.references.calls[0].body).toMatchObject({ p_source_kind: "note", p_source_id: MESSAGE_ID });
+  });
+
+  it.each([
+    ["somebody else's note", { sent_by_user_id: "99999999-0000-4000-8000-000000000099" }],
+    ["a text to the customer", { direction: "outbound" as const, status: "sent" as const }],
+  ])("refuses %s", async (_what, row) => {
+    const stubs = noteStubs(row);
+    stubFetch(...stubs.all);
+    const response = await patchMessage({ body: "Something else" });
+    expect(response.status).toBe(403);
+    expect(stubs.update.calls).toHaveLength(0);
+  });
+
+  it("can lose its words only when it has a file", async () => {
+    stubFetch(...noteStubs({}).all);
+    expect((await patchMessage({ body: "" })).status).toBe(422);
+    const file = { id: MESSAGE_ID, owner_id: MESSAGE_ID, file_name: "a.jpg", content_type: "image/jpeg", size_bytes: 9 };
+    stubFetch(...noteStubs({}, [file]).all);
+    expect((await patchMessage({ body: "" })).status).toBe(200);
+  });
+});
+
 describe("PATCH /v1/messages/:id — pin state (#3)", () => {
   const PINNED_AT = "2026-07-04T09:00:00.000Z";
 
@@ -1563,26 +1641,11 @@ describe("PATCH /v1/messages/:id — pin state (#3)", () => {
     };
   }
 
-  async function patchPin(body: unknown): Promise<Response> {
-    return app.fetch(
-      new Request(`https://api.loonext.com/v1/messages/${MESSAGE_ID}`, {
-        method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${await auth.token()}`,
-          "X-Company-Id": COMPANY_ID,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify(body),
-      }),
-      env,
-    );
-  }
-
   it("pins: stamps pinned_at + pinned_by_user_id via the atomic RPC", async () => {
     const stubs = pinStubs({ pinned_at: null, pinned_by_user_id: null });
     stubFetch(...stubs.all);
 
-    const response = await patchPin({ pinned: true });
+    const response = await patchMessage({ pinned: true });
     expect(response.status).toBe(200);
     // Company-scoped everywhere (§10) — the pre-RPC lookup AND the RPC args.
     expect(stubs.lookup.calls[0].url.searchParams.get("company_id")).toBe(
@@ -1613,7 +1676,7 @@ describe("PATCH /v1/messages/:id — pin state (#3)", () => {
     });
     stubFetch(...stubs.all);
 
-    const response = await patchPin({ pinned: false });
+    const response = await patchMessage({ pinned: false });
     expect(response.status).toBe(200);
     expect(stubs.rpc.calls[0].body).toMatchObject({
       p_pinned: false,
@@ -1632,7 +1695,7 @@ describe("PATCH /v1/messages/:id — pin state (#3)", () => {
     });
     stubFetch(...stubs.all);
 
-    const response = await patchPin({ pinned: true });
+    const response = await patchMessage({ pinned: true });
     expect(response.status).toBe(200);
     expect(stubs.rpc.calls).toHaveLength(1);
     await expect(response.json()).resolves.toMatchObject({ pinned_at: PINNED_AT });
@@ -1642,7 +1705,7 @@ describe("PATCH /v1/messages/:id — pin state (#3)", () => {
     const stubs = pinStubs({}, { found: false });
     stubFetch(...stubs.all);
 
-    const response = await patchPin({ pinned: true });
+    const response = await patchMessage({ pinned: true });
     expect(response.status).toBe(404);
     await expect(errorCode(response)).resolves.toBe("not_found");
     expect(stubs.rpc.calls).toHaveLength(0);
@@ -1657,7 +1720,7 @@ describe("PATCH /v1/messages/:id — pin state (#3)", () => {
       { pinned: 1 },
       { done: true, pinned: true },
     ]) {
-      const response = await patchPin(body);
+      const response = await patchMessage(body);
       expect(response.status, JSON.stringify(body)).toBe(422);
     }
     expect(stubs.rpc.calls).toHaveLength(0);
@@ -1674,7 +1737,7 @@ describe("PATCH /v1/messages/:id — pin state (#3)", () => {
         pinned_by_user_id: null,
       });
       stubFetch(...stubs.all);
-      const response = await patchPin({ pinned: true });
+      const response = await patchMessage({ pinned: true });
       expect(response.status, row.direction).toBe(200);
       expect(stubs.rpc.calls).toHaveLength(1);
       vi.unstubAllGlobals();
@@ -1853,6 +1916,38 @@ describe("GET /v1/conversations/:id/messages (§7)", () => {
 });
 
 /** #718: anchored loading. Message n sits at 2026-07-01T<n>:00 so ids order with time. */
+describe("GET /v1/conversations/:id/messages?only=notes", () => {
+  async function list(query: string) {
+    const messages = stubRoute(restMatch(env, "GET", "messages"), () => []);
+    stubFetch(
+      jwksRoute(auth),
+      authorizeRoute(env, { id: "11111111-0000-4000-8000-000000000011", role: "member" }),
+      stubRoute(restMatch(env, "GET", "conversations"), () => [{ id: CONVERSATION_ID }]).route,
+      messages.route,
+      stubRoute(rpcMatch(env, "member_number_levels"), () => []).route,
+    );
+    const response = await app.fetch(
+      new Request(`https://api.loonext.com/v1/conversations/${CONVERSATION_ID}/messages${query}`, {
+        headers: { Authorization: `Bearer ${await auth.token()}`, "X-Company-Id": COMPANY_ID },
+      }),
+      env,
+    );
+    return { response, messages };
+  }
+
+  it("reads the crew's notes alone", async () => {
+    const { response, messages } = await list("?only=notes");
+    expect(response.status).toBe(200);
+    expect(messages.calls[0].url.searchParams.get("direction")).toBe("eq.note");
+  });
+
+  it("reads everything without it, and refuses another word", async () => {
+    const { messages } = await list("");
+    expect(messages.calls[0].url.searchParams.get("direction")).toBeNull();
+    expect((await list("?only=calls")).response.status).toBe(422);
+  });
+});
+
 describe("GET /v1/conversations/:id/messages — anchored (#718)", () => {
   const mid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const row = (n: number) => ({

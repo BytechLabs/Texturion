@@ -15,6 +15,7 @@ import { jwtAuth } from "../auth/jwt";
 import type { AppEnv } from "../context";
 import type { Env } from "../env";
 import { ApiError, errorResponse } from "../http/errors";
+import { hashToken } from "../public-links/tokens";
 import { restMatch, rpcMatch, stubRoute } from '../test/messaging-support';
 import type { Stub } from '../test/messaging-support';
 import { authorizeRoute, completeEnv, createTestAuth, jwksRoute, stubFetch as stubFetchBase } from '../test/support';
@@ -142,6 +143,9 @@ function stubFetch(...routes: FetchRoute[]) {
       (url) => url.pathname.endsWith("/rest/v1/task_assignees"),
       () => [],
     ).route,
+    // D224: photos on a task's comments, and the customer's link to them.
+    stubRoute(restMatch(env, "GET", "task_comments"), () => []).route,
+    stubRoute(restMatch(env, "GET", "public_links"), () => []).route,
     // Every list read asks which numbers the caller may see. No rules here.
     numberAccessRoute(),
   );
@@ -1272,6 +1276,8 @@ describe("GET /v1/conversations/:id/tasks — checklist", () => {
     });
     // Checklist read is company-scoped + live-only, ordered created_at asc.
     const q = list.calls[0].url.searchParams;
+    // A visit today leads the conversation, so each one says when it is.
+    expect(q.get("select")).toContain("scheduled_at:task_scheduled_start");
     expect(q.get("conversation_id")).toBe(`eq.${CONVERSATION_ID}`);
     expect(q.get("deleted_at")).toBe("is.null");
     expect(q.get("order")).toContain("created_at.asc");
@@ -1581,6 +1587,83 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
     expect(naq.get("owner_id")).toBe(`in.(${NOTE_ID})`);
     const laq = union.legacyAttach.calls[0].url.searchParams;
     expect(laq.get("owner_id")).toBe(`in.(${TASK_ID})`);
+  });
+
+  it("photos on a task's own comments are its photos, and the customer's link shows", async () => {
+    const detail = stubRoute(restMatch(env, "GET", "tasks"), () => [
+      taskRow({ message_id: null, conversation_id: null, messages: null }),
+    ]);
+    const comments = stubRoute(restMatch(env, "GET", "task_comments"), () => [
+      { id: NOTE_ID, task_id: TASK_ID, work_phase: "before", sent_by_user_id: NOTE_AUTHOR },
+    ]);
+    const files = stubRoute(
+      restMatch(env, "GET", "attachments", (url) => url.searchParams.get("owner_type") === "eq.task_comment"),
+      () => [
+        {
+          id: NOTE_ATT_ID,
+          owner_id: NOTE_ID,
+          file_name: null,
+          content_type: "image/jpeg",
+          size_bytes: 12,
+          created_at: "2026-07-02T14:00:00.000Z",
+        },
+      ],
+    );
+    const link = stubRoute(restMatch(env, "GET", "public_links"), () => [
+      { expires_at: "2026-08-01T00:00:00.000Z", token_hash: "x", created_at: "2026-07-02T00:00:00.000Z" },
+    ]);
+    stubFetch(
+      jwksRoute(auth),
+      membersRoute(),
+      numberAccessRoute(),
+      subscriptionRoute(),
+      detail.route,
+      comments.route,
+      files.route,
+      link.route,
+      ...["profiles", "attachments", "message_attachments", "messages", "conversation_events"].map(
+        (table) => stubRoute(restMatch(env, "GET", table), () => []).route,
+      ),
+    );
+
+    const response = await request("GET", `/v1/tasks/${TASK_ID}`);
+    const body = await response.json<Record<string, unknown>>();
+    expect(body.attachments).toMatchObject([
+      { id: NOTE_ATT_ID, source: "note", note_id: NOTE_ID, work_phase: "before", added_by_user_id: NOTE_AUTHOR },
+    ]);
+    expect(body.photo_share).toEqual({ expires_at: "2026-08-01T00:00:00.000Z", text: null });
+  });
+
+  it.each([
+    ["delivered", "sent"],
+    ["failed", "failed"],
+  ])("says the photos were texted, and a %s text reads as %s", async (status, text) => {
+    const tokenHash = await hashToken("shown-once");
+    const detail = stubRoute(restMatch(env, "GET", "tasks"), () => [taskRow()]);
+    const link = stubRoute(restMatch(env, "GET", "public_links"), () => [
+      { expires_at: "2026-08-01T00:00:00.000Z", token_hash: tokenHash, created_at: "2026-07-02T00:00:00.000Z" },
+    ]);
+    const texts = stubRoute(
+      restMatch(env, "GET", "messages", (url) => url.searchParams.has("body")),
+      () => [
+        { body: "https://x.test/photos/another-task", status: "sent" },
+        { body: "https://x.test/photos/shown-once", status },
+      ],
+    );
+    stubFetch(
+      jwksRoute(auth),
+      membersRoute(),
+      numberAccessRoute(),
+      subscriptionRoute(),
+      detail.route,
+      link.route,
+      texts.route,
+      ...["profiles", "attachments", "message_attachments", "messages", "conversation_events", "task_comments"].map(
+        (table) => stubRoute(restMatch(env, "GET", table), () => []).route,
+      ),
+    );
+    const body = await (await request("GET", `/v1/tasks/${TASK_ID}`)).json<Record<string, unknown>>();
+    expect(body.photo_share).toEqual({ expires_at: "2026-08-01T00:00:00.000Z", text });
   });
 
   it("#2: a note promoted to a task surfaces the source note's OWN files in the union", async () => {
@@ -2246,7 +2329,7 @@ describe("POST /v1/tasks/bulk (#478)", () => {
   });
 
   it("assign forwards the people to ADD as p_target_user_ids (#689 C)", async () => {
-    const rpc = rpcStub({ ...ok, action: "assign" });
+    const rpc = rpcStub({ ...ok, action: "assign", applied: [] });
     stubFetch(jwksRoute(auth), membersRoute(), numberAccessRoute(), rpc.route);
     const response = await request("POST", "/v1/tasks/bulk", {
       action: "assign",

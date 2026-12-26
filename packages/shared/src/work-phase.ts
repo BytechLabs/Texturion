@@ -30,6 +30,8 @@
  * reordering the day to match the label.
  */
 
+import type { Locale } from "./locale";
+
 /** The two labels, in the order they appear on a job. */
 export const WORK_PHASES = ["before", "after"] as const;
 
@@ -155,4 +157,14 @@ export function jobPhaseSummary(items: readonly JobPhotoLike[]): string | null {
   if (before > 0) parts.push(`${before} before`);
   if (after > 0) parts.push(`${after} after`);
   return parts.join(", ");
+}
+
+const JOB_PHOTOS_SMS: Record<Locale, (business: string, url: string) => string> = {
+  en: (business, url) => `${business}: here are the photos of the work.\n${url}`,
+  "fr-CA": (business, url) => `${business} : voici les photos des travaux.\n${url}`,
+};
+
+/** The text that takes a customer to the photos of their work, in their language. */
+export function jobPhotosSms(args: { businessName: string; url: string; locale: Locale }): string {
+  return JOB_PHOTOS_SMS[args.locale](args.businessName.trim(), args.url);
 }

@@ -1161,4 +1161,58 @@ exception
       'NULL, so a thread without a number cannot exist';
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- PR-16: money taken by hand (D248). It can be taken back, a card payment
+-- can't, an amount written down never runs out, and a card payment that lands
+-- on top of a hand-made mark is the one that counts.
+-- ---------------------------------------------------------------------------
+
+do $$
+declare
+  v_owed   uuid := 'ba000000-0000-4000-8000-000000001601';
+  v_linked uuid := 'ba000000-0000-4000-8000-000000001602';
+  v_status text;
+  v_by     text;
+  v_result jsonb;
+begin
+  insert into public.payment_requests
+    (id, company_id, conversation_id, contact_id, amount_cents, currency, description, expires_at)
+  values
+    (v_owed, 'ba000000-0000-4000-8000-0000000000c1', 'ba000000-0000-4000-8000-0000000000f1',
+     'ba000000-0000-4000-8000-0000000000d1', 45000, 'usd', 'Deck stain', now() - interval '1 day');
+  perform public.expire_payment_requests(500);
+  select status into v_status from public.payment_requests where id = v_owed;
+  if v_status is distinct from 'requested' then
+    raise exception 'PR-16 FAILED: an amount with no link ran out (%)', v_status;
+  end if;
+
+  update public.payment_requests set status = 'paid', paid_at = now(), paid_by = 'cash' where id = v_owed;
+  update public.payment_requests set status = 'requested', paid_at = null, paid_by = null where id = v_owed;
+
+  perform pg_temp.new_request(v_linked, 'plink_by_hand');
+  update public.payment_requests set status = 'paid', paid_at = now(), paid_by = 'cheque' where id = v_linked;
+  v_result := public.api_mark_payment_request_paid('plink_by_hand', 'acct_northline', 'cs_16', 'pi_16', 'ch_16', 25000);
+  if v_result ->> 'outcome' is distinct from 'paid' then
+    raise exception 'PR-16 FAILED: a card payment over a hand-made mark was dropped (%)', v_result;
+  end if;
+  v_result := public.api_mark_payment_request_paid('plink_by_hand', 'acct_northline', 'cs_16', 'pi_16', 'ch_16', 25000);
+  if v_result ->> 'outcome' is distinct from 'already_paid' then
+    raise exception 'PR-16 FAILED: the second delivery counted again (%)', v_result;
+  end if;
+  select paid_by into v_by from public.payment_requests where id = v_linked;
+  if v_by is distinct from 'card' then
+    raise exception 'PR-16 FAILED: the card payment is recorded as %', v_by;
+  end if;
+  begin
+    update public.payment_requests set status = 'requested', paid_at = null, paid_by = null where id = v_linked;
+    raise exception 'PR-16 FAILED: a card payment was reopened';
+  exception when check_violation then null;
+  end;
+
+  if exists (select 1 from public.audit_log where target_id = v_owed::text and action = 'payments.request_status_changed') then
+    raise exception 'PR-16 FAILED: money taken by hand is recorded as the customer paying';
+  end if;
+  raise notice 'PR-16 PASSED: money taken by hand is its own thing';
+end $$;
+
 rollback;

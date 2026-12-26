@@ -43,6 +43,35 @@ export function notifyAssignedTask(
   return finishFollowUp(c, notify);
 }
 
+/**
+ * A selection handed over at once: one alert each, saying how many are new to
+ * them. A task they were already on is not news, and one alert per task would
+ * bury their phone.
+ */
+export function notifyBulkAssignees(
+  c: Context<AppEnv>,
+  input: {
+    companyId: string;
+    actorUserId: string;
+    people: readonly string[];
+    applied: readonly { previous: Record<string, unknown> }[];
+  },
+): Promise<void> {
+  const env = getEnv(c.env);
+  const { companyId, actorUserId, people, applied } = input;
+  const alerts = [...new Set(people)].map(async (assigneeUserId) => {
+    const count = applied.filter(({ previous }) => {
+      const had = previous.assignee_ids;
+      return !(Array.isArray(had) && had.includes(assigneeUserId));
+    }).length;
+    if (count === 0) return;
+    await notifyAssigned(env, {
+      kind: "task_bulk", companyId, count, actorUserId, assigneeUserId,
+    }).catch((error: unknown) => reportHandledFailure(env, "bulk-task-assignment-alert", error));
+  });
+  return finishFollowUp(c, Promise.all(alerts).then(() => undefined));
+}
+
 export async function afterTaskCreated(
   c: Context<AppEnv>,
   input: {

@@ -129,6 +129,7 @@ export const COMPANY_COLUMNS_NOT_SETTINGS = {
   first_inbound_reply_at: "a record of when something happened",
   second_member_sent_at: "a record of when something happened",
   offramp_opted_in_at: "a record of when something happened",
+  money_back_asked_at: "a record of when something happened",
   winback_dismissed_at: "a record of when something happened",
   referral_prompt_dismissed_at: "a record of when something happened",
   backup_owner_prompted_at: "a record of when something happened",

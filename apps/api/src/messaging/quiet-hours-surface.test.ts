@@ -100,6 +100,13 @@ const SEND_SITES: Record<string, { shape: string; why: string }> = {
       "hole in it: a tech blocked at 9:40pm schedules for 8am and meets no " +
       "gate at all, because 8am is not a quiet hour",
   },
+  "routes/money-owed.ts": {
+    shape: "reply-exempt",
+    why:
+      "D248: a reminder about money still owed. The same shape as " +
+      "routes/payments.ts: it can't start a conversation, and one person " +
+      "presses it for one customer, at most once a day",
+  },
   "routes/quotes.ts": {
     shape: "reply-exempt",
     why:

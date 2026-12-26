@@ -775,4 +775,91 @@ begin
   end if;
 end $$;
 
+-- Files wait with the text, and become the message's own when it goes.
+do $$
+declare
+  v_company constant uuid := '5d000000-0000-4000-8000-0000000000c1';
+  v_conversation constant uuid := '5d000000-0000-4000-8000-0000000000e1';
+  v_user constant uuid := '5d000000-0000-4000-8000-00000000000a';
+  v_path constant text := '5d000000-0000-4000-8000-0000000000c1/later-files/0';
+  v_other constant text := '5d000000-0000-4000-8000-0000000000c1/later-files/9';
+  v_media constant jsonb := jsonb_build_array(jsonb_build_object(
+    'storage_path', v_path, 'content_type', 'image/jpeg', 'size_bytes', 9, 'sha256', 'aa'));
+  v_first jsonb;
+  v_result jsonb;
+  v_id uuid;
+begin
+  delete from public.scheduled_messages where company_id = v_company;
+  insert into storage.objects (bucket_id, name, created_at) values
+    ('mms-media', v_path, now() - interval '3 days'), ('mms-media', v_other, now() - interval '3 days');
+
+  v_first := public.api_schedule_message(v_company, v_conversation, v_user, '', now() + interval '2 hours',
+    'America/New_York', 'area_code', now() + interval '1 day', 'photo-1', false, v_media);
+  v_id := (v_first #>> '{scheduled_message,id}')::uuid;
+  if v_first ->> 'outcome' is distinct from 'scheduled' then
+    raise exception 'SM-files: a photo with no words was refused: %', v_first;
+  end if;
+
+  v_result := public.api_schedule_message(v_company, v_conversation, v_user, '',
+    (v_first #>> '{scheduled_message,send_at}')::timestamptz,
+    'America/New_York', 'area_code', now() + interval '1 day', 'photo-1', false, v_media);
+  if v_result ->> 'outcome' is distinct from 'replayed' then
+    raise exception 'SM-files: the same photo again is the same text: %', v_result;
+  end if;
+  v_result := public.api_schedule_message(v_company, v_conversation, v_user, '',
+    (v_first #>> '{scheduled_message,send_at}')::timestamptz,
+    'America/New_York', 'area_code', now() + interval '1 day', 'photo-1', false,
+    jsonb_set(v_media, '{0,sha256}', '"bb"'));
+  if v_result ->> 'outcome' is distinct from 'key_conflict' then
+    raise exception 'SM-files: a different photo is a different text: %', v_result;
+  end if;
+
+  if array(select public.api_orphan_mms_media_objects(now(), 100)) is distinct from array[v_other] then
+    raise exception 'SM-files: a waiting file must be kept and a lost one collected';
+  end if;
+  update public.scheduled_messages set status = 'canceled', canceled_at = now() - interval '2 days' where id = v_id;
+  if not (v_path = any (array(select public.api_orphan_mms_media_objects(now(), 100)))) then
+    raise exception 'SM-files: files of a long canceled text must be collected';
+  end if;
+
+  v_id := (public.api_schedule_message(v_company, v_conversation, v_user, 'The finished wall',
+    now() + interval '2 hours', 'America/New_York', 'area_code', now() + interval '1 day', v_media)
+      #>> '{scheduled_message,id}')::uuid;
+  v_result := public.api_fire_scheduled_message(v_id, 3);
+  if v_result ->> 'outcome' is distinct from 'fired'
+     or (v_result #>> '{message,media_count}')::integer is distinct from 1
+     or not exists (select 1 from public.message_attachments a
+                     where a.message_id = (v_result #>> '{message,id}')::uuid
+                       and a.storage_path = v_path and a.size_bytes = 9) then
+    raise exception 'SM-files: the message must carry the file: %', v_result;
+  end if;
+end $$;
+
+-- The inbox says when a conversation's first text goes.
+do $$
+declare
+  v_company constant uuid := '5d000000-0000-4000-8000-0000000000c1';
+  v_user constant uuid := '5d000000-0000-4000-8000-00000000000a';
+  v_contact uuid;
+  v_conversation uuid;
+  v_send_at constant timestamptz := date_trunc('hour', now()) + interval '5 hours';
+  v_row jsonb;
+begin
+  insert into public.contacts (company_id, phone_e164) values (v_company, '+12125559777') returning id into v_contact;
+  insert into public.conversations (company_id, contact_id, phone_number_id, status)
+  values (v_company, v_contact, '5d000000-0000-4000-8000-0000000000f1', 'open') returning id into v_conversation;
+  perform public.api_schedule_message(v_company, v_conversation, v_user, 'Hello', v_send_at,
+    'America/New_York', 'area_code', v_send_at + interval '1 day');
+
+  select r into v_row from public.api_list_conversations(v_company, v_user, 50) r where r ->> 'id' = v_conversation::text;
+  if (v_row ->> 'first_text_at')::timestamptz is distinct from v_send_at then
+    raise exception 'SM-first: the row must say when the first text goes: %', v_row;
+  end if;
+  select r into v_row from public.api_list_conversations(v_company, v_user, 50) r
+   where r ->> 'id' = '5d000000-0000-4000-8000-0000000000e1';
+  if v_row ->> 'first_text_at' is not null then
+    raise exception 'SM-first: a conversation with messages has nothing to announce: %', v_row;
+  end if;
+end $$;
+
 rollback;

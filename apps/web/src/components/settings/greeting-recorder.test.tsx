@@ -125,15 +125,15 @@ describe(GreetingRecorder, () => {
       }));
     });
 
-    const LIMIT = "You have 25 greetings, the most a workspace can keep.";
+    const LIMIT = "You have 25 greetings";
 
     it("says so, with the list, only once somebody wants to record", () => {
       render(<GreetingRecorder useFor="voicemail" />);
       expect(screen.queryByText(LIMIT)).toBeNull();
       expect(screen.getAllByRole("button")).toHaveLength(1);
       fireEvent.click(screen.getByRole("button", { name: "Record another" }));
-      expect(screen.getByRole("dialog", { name: "Delete a greeting" })).toBeInstanceOf(Element);
-      expect(screen.getByText(LIMIT)).toBeInstanceOf(Element);
+      expect(screen.getByRole("dialog", { name: LIMIT })).toBeInstanceOf(Element);
+      expect(screen.getByText("Delete one to record another.")).toBeInstanceOf(Element);
     });
 
     it("deletes any of them after asking, without callers hearing it first", async () => {

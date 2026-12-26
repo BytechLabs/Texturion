@@ -128,6 +128,8 @@ export interface CallRow {
   /** #210: when the call was answered — the live-duration anchor. */
   answered_at: string | null;
   started_at: string;
+  /** Somebody has talked to them since this missed call or voicemail, so nobody has to call back. */
+  returned: boolean;
 }
 
 /**
@@ -259,7 +261,7 @@ callsRoutes.get("/calls/:sessionId", requireCapability("conversations.read"), as
       .is("deleted_at", null)
       .limit(1),
     "call detail",
-  ) as (Omit<CallRow, "answered_by_name"> & {
+  ) as (Omit<CallRow, "answered_by_name" | "returned"> & {
     ended_at: string | null;
     direction: string;
     voicemail_path: string | null;
@@ -270,7 +272,7 @@ callsRoutes.get("/calls/:sessionId", requireCapability("conversations.read"), as
   const [call] = rows;
   if (!call) return errorResponse(c, "not_found", "No such call.");
 
-  const [, actorNames] = await Promise.all([
+  const [, actorNames, returned] = await Promise.all([
     assertNumberLevel(db, {
       companyId: c.get("companyId"),
       userId: c.get("userId"),
@@ -279,6 +281,7 @@ callsRoutes.get("/calls/:sessionId", requireCapability("conversations.read"), as
       need: "read",
     }),
     resolveActorNames(db, [call.answered_by_user_id]),
+    db.rpc("api_call_returned", { p_call_id: call.id }),
   ]);
   const { voicemail_path, voicemail_deleted_at, contacts, ...rest } = call;
   // #691: a voicemail in the Trash is a voicemail that is not there.
@@ -295,6 +298,7 @@ callsRoutes.get("/calls/:sessionId", requireCapability("conversations.read"), as
         }
       : {}),
     contact_name: contacts?.name ?? null,
+    returned: unwrap<boolean>(returned, "call returned"),
     answered_by_name: call.answered_by_user_id
       ? actorNames.get(call.answered_by_user_id) ?? null
       : null,

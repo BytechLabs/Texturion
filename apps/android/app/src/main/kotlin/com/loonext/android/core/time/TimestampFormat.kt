@@ -32,9 +32,12 @@ object TimestampFormat {
 
     /**
      * [CLOCK] is [LONG] that never says an age, for a record whose times are
-     * read against each other ("Started 3:42 PM, Ended 3:51 PM").
+     * read against each other ("Started 3:42 PM, Ended 3:51 PM"). [SCHEDULE] is
+     * for a planned time days away, inside a sentence: "until Sun 8 AM", with the
+     * minutes only when there are some, the weekday where [LONG] says "Tomorrow",
+     * and no year.
      */
-    enum class Style { SHORT, LONG, CLOCK }
+    enum class Style { SHORT, LONG, CLOCK, SCHEDULE }
 
     /**
      * The reader's language for callers that have no composition to read it
@@ -172,36 +175,44 @@ object TimestampFormat {
         val key = locale ?: readerLocale
         val at = instant.atZone(zone)
         val long = style != Style.SHORT
+        val isExact = style == Style.CLOCK || style == Style.SCHEDULE
+        val time = if (style == Style.SCHEDULE) shortClock(at, locale) else drawClock(at, tag)
         val shape = timestampShape(instant.toEpochMilli(), now.toEpochMilli(), zone)
         return when (shape.bucket) {
             TimestampBucket.NOW ->
-                if (style == Style.CLOCK) drawClock(at, tag) else AppStrings.translate(key, "time.now")
+                if (isExact) time else AppStrings.translate(key, "time.now")
             TimestampBucket.MINUTES_AGO ->
-                if (style == Style.CLOCK) drawClock(at, tag) else "${shape.minutes}m"
-            TimestampBucket.TODAY -> drawClock(at, tag)
+                if (isExact) time else "${shape.minutes}m"
+            TimestampBucket.TODAY -> time
             TimestampBucket.YESTERDAY ->
                 if (long) {
-                    AppStrings.translate(key, "time.yesterdayAt", mapOf("time" to drawClock(at, tag)))
+                    AppStrings.translate(key, "time.yesterdayAt", mapOf("time" to time))
                 } else {
                     AppStrings.translate(key, "time.yesterday")
                 }
             TimestampBucket.TOMORROW ->
-                if (long) {
-                    AppStrings.translate(key, "time.tomorrowAt", mapOf("time" to drawClock(at, tag)))
+                if (style == Style.SCHEDULE) {
+                    "${draw(at, tag, "EEE", "EEE")} $time"
+                } else if (long) {
+                    AppStrings.translate(key, "time.tomorrowAt", mapOf("time" to time))
                 } else {
                     AppStrings.translate(key, "time.tomorrow")
                 }
             TimestampBucket.THIS_WEEK -> {
                 val day = draw(at, tag, "EEE", "EEE")
-                if (long) "$day ${drawClock(at, tag)}" else day
+                if (long) "$day $time" else day
             }
             TimestampBucket.THIS_YEAR -> {
                 val day = draw(at, tag, "MMM d", "d MMM")
-                if (long) "$day, ${drawClock(at, tag)}" else day
+                if (long) "$day, $time" else day
             }
             TimestampBucket.OLDER -> {
-                val day = draw(at, tag, "MMM d, yyyy", "d MMM yyyy")
-                if (long) "$day, ${drawClock(at, tag)}" else day
+                val day = if (style == Style.SCHEDULE) {
+                    draw(at, tag, "MMM d", "d MMM")
+                } else {
+                    draw(at, tag, "MMM d, yyyy", "d MMM yyyy")
+                }
+                if (long) "$day, $time" else day
             }
         }
     }

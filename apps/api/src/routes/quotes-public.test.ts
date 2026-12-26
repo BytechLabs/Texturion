@@ -255,7 +255,7 @@ describe("GET /q/:token", () => {
 
     const response = await call(`/q/${TOKEN}`);
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ withdrawn: true, status: "withdrawn", locale: "fr-CA" });
+    await expect(response.json()).resolves.toEqual({ withdrawn: true, status: "withdrawn", replaced: false, locale: "fr-CA" });
     expect(sb.find("POST", "/rest/v1/rpc/api_issue_quote_decision_link")).toHaveLength(0);
   });
 });
@@ -564,6 +564,7 @@ describe("POST /q/:token/decline", () => {
   it("records a decline with no member actor", async () => {
     const sb = stubResolving("quote_decline");
     sb.on("POST", "/rest/v1/rpc/api_record_quote_decision", () => true);
+    sb.on("GET", "/rest/v1/quotes", () => [{ conversation_id: CONVERSATION_ID }]);
     stubFetch(sb.route);
 
     const response = await call(`/q/${TOKEN}/decline`, {
@@ -576,5 +577,18 @@ describe("POST /q/:token/decline", () => {
     expect(sb.find("POST", "/rest/v1/rpc/api_record_quote_decision")[0]?.body).toMatchObject({
       p_quote_id: QUOTE_ID, p_decision: "declined", p_actor: null,
     });
+    // The crew's alert starts by asking who can see the conversation.
+    expect(sb.find("GET", "/rest/v1/conversations")[0]?.url.searchParams.get("id")).toBe(`eq.${CONVERSATION_ID}`);
+  });
+
+  it("alerts nobody when the answer was not recorded", async () => {
+    const sb = stubResolving("quote_decline");
+    sb.on("POST", "/rest/v1/rpc/api_record_quote_decision", () => false);
+    stubFetch(sb.route);
+
+    const response = await call(`/q/${TOKEN}/decline`, { method: "POST" });
+
+    expect(response.status).toBe(409);
+    expect(sb.find("GET", "/rest/v1/conversations")).toHaveLength(0);
   });
 });

@@ -44,7 +44,7 @@ struct HoursSectionView: View {
         // only mean anything as an exception to it, and an owner looking for
         // "we're shut on Boxing Day" looks where they set their hours.
         ClosedDatesCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
-        OnCallCard(scope: scope)
+        OnCallCard(scope: scope, company: company)
     }
 }
 
@@ -82,13 +82,7 @@ private struct BusinessHoursCard: View {
     }
 
     var body: some View {
-        SettingsCard(
-            title: nil, anchor: "business-hours",
-            description: t(
-                "settings.hoursIntro",
-                ["timezone": TimestampFormat.timezoneName(company.timezone, locale: appLocale)]
-            )
-        ) {
+        SettingsCard(title: nil, anchor: "business-hours") {
             if !hoursSet {
                 Text(
                     canEdit
@@ -103,6 +97,11 @@ private struct BusinessHoursCard: View {
                     WeekdayRow(day: $day, enabled: canEdit && !saving)
                 }
             }
+            ReadOnlyLine(t(
+                "settings.hoursIntro",
+                ["timezone": TimestampFormat.timezoneName(company.timezone, locale: appLocale)]
+            ))
+            .padding(.top, 8)
             if !allValid {
                 ReadOnlyLine(t("settings.hoursInvalid"))
             }

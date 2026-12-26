@@ -51,19 +51,42 @@ import { getEnv } from "../env";
 import { ApiError } from "../http/errors";
 import { loadAutomaticTextSettings } from "../messaging/automatic-text-settings";
 import { resolveDestinationClock } from "../messaging/destination-clock";
-import { optionalIdempotencyKey, parseJsonBody, pathUuid, unwrap, unwrapOptional } from "./core/http";
+import {
+  decodeOutboundMedia,
+  MAX_OUTBOUND_MEDIA_BODY_BYTES,
+  MAX_OUTBOUND_MEDIA_ITEMS,
+} from "../messaging/media";
+import {
+  scheduledHorizonError,
+  scheduledMediaSummary,
+  scheduledQuietHoursError,
+  scheduleText,
+} from "../messaging/schedule-text";
+import {
+  assertBodyWithinLimit,
+  optionalIdempotencyKey,
+  parseJsonBody,
+  pathUuid,
+  unwrap,
+  unwrapOptional,
+} from "./core/http";
+import { mediaItemSchema } from "./messages";
 
 export const scheduledMessageRoutes = new Hono<AppEnv>();
 
 const scheduleSchema = z.object({
   conversation_id: z.uuid(),
-  body: z.string().trim().min(1).max(SCHEDULED_BODY_MAX),
+  body: z.string().trim().max(SCHEDULED_BODY_MAX).default(""),
   send_at: z.iso.datetime(),
   /**
    * Mirrors compose's flag. A caller that has shown the person the quiet-hours
    * warning sends this back; one that has not gets the 409.
    */
   quiet_hours_confirmed: z.boolean().optional(),
+  /** The same files a text sent now can carry. */
+  media: z.array(mediaItemSchema).min(1).max(MAX_OUTBOUND_MEDIA_ITEMS).optional(),
+}).refine((value) => value.body !== "" || value.media !== undefined, {
+  error: "Provide a body, media, or both.",
 });
 
 /**
@@ -78,29 +101,6 @@ const scheduleSchema = z.object({
  * that it cannot arrive in a different week.
  */
 
-interface ScheduleOutcome {
-  outcome: string;
-  scheduled_message?: Record<string, unknown>;
-  limit?: number;
-  limit_days?: number;
-}
-
-function scheduledHorizonError(days: number) {
-  return new ApiError("validation_failed", `We can hold a message for up to ${days} days.`, {
-    key: "apiRefusals.scheduledTextHorizon",
-    vars: { days: String(days) },
-  });
-}
-
-function scheduledQuietHoursError(localHour: number) {
-  const hour = String(localHour).padStart(2, "0");
-  return new ApiError(
-    "quiet_hours_confirmation_required",
-    `That lands at ${hour}:00 where this customer is. Confirm with quiet_hours_confirmed to schedule it anyway.`,
-    { key: "apiRefusals.scheduledTextQuietHours", vars: { hour } },
-  );
-}
-
 scheduledMessageRoutes.post(
   "/scheduled-messages",
   requireCapability("conversations.send"),
@@ -109,11 +109,12 @@ scheduledMessageRoutes.post(
     const userId = c.get("userId");
     const db = getDb(getEnv(c.env));
     const idempotencyKey = optionalIdempotencyKey(c);
+    assertBodyWithinLimit(c, MAX_OUTBOUND_MEDIA_BODY_BYTES);
 
     // The shared parser, so a malformed body fails with the same envelope and
     // the same field-level summary as every other route rather than a sentence
     // written here.
-    const { conversation_id, body, send_at, quiet_hours_confirmed } =
+    const { conversation_id, body, send_at, quiet_hours_confirmed, media } =
       await parseJsonBody(c, scheduleSchema);
     const sendAt = new Date(send_at);
 
@@ -165,69 +166,18 @@ scheduledMessageRoutes.post(
       throw scheduledQuietHoursError(clock.localHour);
     }
 
-    const settings = await loadAutomaticTextSettings(db, companyId);
-    const result = unwrap<ScheduleOutcome>(
-      await db.rpc("api_schedule_message", {
-        p_company_id: companyId,
-        p_conversation_id: conversation_id,
-        p_user_id: userId,
-        p_body: body,
-        p_send_at: sendAt.toISOString(),
-        p_clock_timezone: clock.timezone,
-        p_clock_source: clock.source,
-        p_idempotency_key: idempotencyKey,
-        p_needs_quiet_confirmation: needsQuietConfirmation,
-        p_expires_at: new Date(
-          sendAt.getTime() + settings.scheduled_text_expiry_hours * 3_600_000,
-        ).toISOString(),
-      }),
-      "schedule message",
-    );
-
-    switch (result.outcome) {
-      case "scheduled":
-      case "replayed": {
-        return c.json({ scheduled_message: result.scheduled_message }, result.outcome === "replayed" ? 200 : 201);
-      }
-      case "quiet_confirmation": {
-        throw scheduledQuietHoursError(clock.localHour);
-      }
-      case "key_conflict": {
-        throw new ApiError("conflict", "Idempotency-Key was already used for a different scheduled text.", {
-          key: "apiRefusals.scheduledTextKeyUsed",
-        });
-      }
-      case "not_found": {
-        throw new ApiError("not_found", "That conversation is not here.");
-      }
-      case "in_the_past": {
-        throw new ApiError(
-          "validation_failed",
-          "That time has already passed. Pick one in the future.",
-        );
-      }
-      case "too_far_out": {
-        throw scheduledHorizonError(result.limit_days ?? SCHEDULED_HORIZON_DAYS);
-      }
-      case "thread_cap": {
-        throw new ApiError(
-          "validation_failed",
-          `This conversation already has ${result.limit} messages waiting to send.`,
-        );
-      }
-      case "company_cap": {
-        throw new ApiError(
-          "validation_failed",
-          `Your workspace already has ${result.limit} messages waiting to send.`,
-        );
-      }
-      default: {
-        // A sentinel this route has not been taught about. A plain throw, so
-        // it surfaces as a 500 in PostHog rather than being dressed up as a
-        // validation message the person could act on.
-        throw new Error(`unexpected schedule outcome: ${result.outcome}`);
-      }
-    }
+    const { scheduledMessage, replayed } = await scheduleText(db, {
+      companyId,
+      conversationId: conversation_id,
+      userId,
+      body,
+      sendAt,
+      clock,
+      needsQuietConfirmation,
+      idempotencyKey,
+      media: media ? decodeOutboundMedia(media) : [],
+    });
+    return c.json({ scheduled_message: scheduledMessage }, replayed ? 200 : 201);
   },
 );
 
@@ -276,7 +226,7 @@ scheduledMessageRoutes.get(
       .from("scheduled_messages")
       .select(
         "id,conversation_id,body,send_at,clock_timezone,clock_source,status," +
-          "held_reason,held_reason_key,held_at,expires_at,sent_message_id,created_by,created_at," +
+          "held_reason,held_reason_key,held_at,expires_at,sent_message_id,created_by,created_at,media," +
           // WHO this is going to. The thread strip does not need it — the
           // customer's name is already in the header above it — but the
           // workspace view is a list of texts to DIFFERENT people, and a list
@@ -328,6 +278,7 @@ scheduledMessageRoutes.get(
         );
         return {
           ...row,
+          media: scheduledMediaSummary(row.media),
           allowed_actions: canText
             ? allowed
             : allowed.filter((action) => action !== "edit" && action !== "cancel"),
@@ -345,8 +296,11 @@ scheduledMessageRoutes.get(
  * changed something they had not.
  */
 const updateSchema = z.object({
-  body: z.string().trim().min(1).max(SCHEDULED_BODY_MAX).optional(),
+  /** Empty only when its files say it all. */
+  body: z.string().trim().max(SCHEDULED_BODY_MAX).optional(),
   send_at: z.iso.datetime().optional(),
+  /** Goes out with the next run, within a minute. Read by our clock, not theirs. */
+  send_now: z.literal(true).optional(),
   quiet_hours_confirmed: z.boolean().optional(),
 });
 
@@ -362,6 +316,7 @@ scheduledMessageRoutes.patch(
 
     const existing = unwrapOptional<{
       status: string;
+      media: unknown[];
       conversation_id: string;
       created_by: string;
       conversations: {
@@ -373,7 +328,7 @@ scheduledMessageRoutes.patch(
       await db
         .from("scheduled_messages")
         .select(
-          "status,conversation_id,created_by," +
+          "status,media,conversation_id,created_by," +
             "conversations(phone_number_id,contact_phone_e164,contacts(timezone))",
         )
         .eq("id", id)
@@ -406,12 +361,15 @@ scheduledMessageRoutes.patch(
     }
 
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (patchBody.body === "" && existing.media.length === 0) {
+      throw new ApiError("validation_failed", "Provide a body, media, or both.");
+    }
     if (patchBody.body !== undefined) patch.body = patchBody.body;
 
-    if (patchBody.send_at !== undefined) {
-      const sendAt = new Date(patchBody.send_at);
+    if (patchBody.send_now || patchBody.send_at !== undefined) {
       const now = Date.now();
-      if (Number.isNaN(sendAt.getTime()) || sendAt.getTime() <= now) {
+      const sendAt = new Date(patchBody.send_now ? now : patchBody.send_at ?? "");
+      if (!patchBody.send_now && (Number.isNaN(sendAt.getTime()) || sendAt.getTime() <= now)) {
         throw new ApiError(
           "validation_failed",
           "That time has already passed. Pick one in the future.",
@@ -496,7 +454,8 @@ scheduledMessageRoutes.patch(
         "That message is no longer waiting to send.",
       );
     }
-    return c.json({ scheduled_message: updated[0] });
+    const [row] = updated;
+    return c.json({ scheduled_message: { ...row, media: scheduledMediaSummary(row.media) } });
   },
 );
 

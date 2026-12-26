@@ -3,7 +3,14 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { ON_CALL_COPY, ON_CALL_PRESETS, onCallLine, onCallWindow } from "@loonext/shared";
+import {
+  hasBusinessHours,
+  nobodyOnCallKey,
+  ON_CALL_COPY,
+  ON_CALL_PRESETS,
+  onCallLine,
+  onCallWindow,
+} from "@loonext/shared";
 import type { OnCallPreset } from "@loonext/shared";
 
 import { SettingsCard } from "@/components/settings/section";
@@ -28,36 +35,19 @@ import { ApiError } from "@/lib/api/error";
 import { useCreateOnCallShift, useEndOnCallShift, useOnCallShifts } from '@/lib/api/on-call';
 import type { OnCallShift } from '@/lib/api/on-call';
 import { useMembers } from "@/lib/api/team";
-import type { Member } from "@/lib/api/types";
+import type { CompanyView, Member } from "@/lib/api/types";
 import { formatTimestamp } from "@/lib/format/time";
 
 /**
- * #244 — who is holding the phone tonight.
+ * #244: who is holding the phone tonight.
  *
- * Design notes, and the principles behind them:
- *
- * - **The empty state is the default, and it states the CONSEQUENCE.** Every
- *   existing workspace has no rota, so a blank card would read as a gap
- *   somebody forgot to fill. What an owner needs to know is what "nobody on
- *   call" actually costs them — everyone gets woken — because that, not the
- *   absence of a row, is the thing they might want to change.
- *   *Applying: Loss Aversion — frame the choice around what the crew is
- *   currently losing (their nights), not around a feature they could enable.*
- *
- * - **Three presets, not a datetime builder.** The real decision is "Dana has
- *   tonight". Start and end pickers turn a five-second choice into a form, and
- *   a form does not get filled in from a van. Same argument #237 made about
- *   reminder offsets. *Applying: Chunking, and Smart Defaults — the person
- *   defaults to whoever is looking, which is right for the solo owner who is
- *   most of this product's users.*
- *
- * - **The escalation promise is where somebody is chosen.** Putting one
- *   person on call is only a good decision if the owner knows what happens
- *   when that person sleeps through it.
- *
- * - **A shift is a row, and pressing it ends it.** The question only says which
- *   shift: ending one FAILS SAFE, because with nobody on call the alert goes
- *   to everyone.
+ * - With nobody on call, the card says what that means under the workspace's own
+ *   after-hours setting.
+ * - Three presets instead of start and end times. "Dana has tonight" is the
+ *   decision, and a form does not get filled in from a van.
+ * - What happens when that person sleeps through it is said where they are chosen.
+ * - A shift is a row, and pressing it ends it. The question only says which one:
+ *   ending one fails safe. Shifts that have not started are under "Coming up".
  */
 
 /** The workspace's current offset from UTC, in minutes. */
@@ -69,11 +59,11 @@ function offsetMinutesNow(): number {
   return -new Date().getTimezoneOffset();
 }
 
-function formatUntil(iso: string, t: Translate): string {
-  return formatTimestamp(iso, { style: "long", t });
+function shiftTime(iso: string, t: Translate): string {
+  return formatTimestamp(iso, { style: "schedule", t });
 }
 
-export function OnCallCard({ canEdit }: { canEdit: boolean }) {
+export function OnCallCard({ company, canEdit }: { company: CompanyView; canEdit: boolean }) {
   const t = useT();
   // #228: the shared on-call copy names catalogue keys, so this says them in
   // the reader's language.
@@ -94,16 +84,17 @@ export function OnCallCard({ canEdit }: { canEdit: boolean }) {
   const now = Date.now();
   const isLive = (shift: OnCallShift) =>
     new Date(shift.starts_at).getTime() <= now && new Date(shift.ends_at).getTime() > now;
-  const rows = shifts.data ?? [];
+  const live = (shifts.data ?? []).filter(isLive);
+  const later = (shifts.data ?? []).filter((shift) => !isLive(shift));
 
   function lineOf(shift: OnCallShift): string {
     const name = nameOf(shift.user_id);
-    const end = formatUntil(shift.ends_at, t);
+    const end = shiftTime(shift.ends_at, t);
     return isLive(shift)
       ? onCallLine(name, end, say)
       : t("settingsMore.onCallUpcoming", {
           name,
-          start: formatUntil(shift.starts_at, t),
+          start: shiftTime(shift.starts_at, t),
           end,
         });
   }
@@ -118,6 +109,18 @@ export function OnCallCard({ canEdit }: { canEdit: boolean }) {
     });
   }
 
+  const rowsOf = (list: OnCallShift[]) => (
+    <div className="divide-y divide-border-subtle">
+      {list.map((shift) => (
+        <ItemRow
+          key={shift.id}
+          title={lineOf(shift)}
+          onOpen={canEdit ? () => setEnding(shift) : undefined}
+        />
+      ))}
+    </div>
+  );
+
   let body;
   if (shifts.isPending) {
     body = <Skeleton className="h-5 w-64" />;
@@ -126,21 +129,25 @@ export function OnCallCard({ canEdit }: { canEdit: boolean }) {
   } else {
     body = (
       <div className="space-y-4">
-        {!rows.some(isLive) && (
-          // Not "no shifts". The sentence says what the current state costs.
+        {live.length > 0 ? (
+          <div className="-mt-3">{rowsOf(live)}</div>
+        ) : (
           <p className="text-sm text-muted-foreground">
-            {alone ? t("settingsMore.onCallAlone") : say(ON_CALL_COPY.nobody)}
+            {say(
+              nobodyOnCallKey({
+                isAlone: alone,
+                hasHours: hasBusinessHours(company.business_hours),
+                afterHoursCalls: company.after_hours_calls,
+              }),
+            )}
           </p>
         )}
-        {rows.length > 0 && (
-          <div className="-mt-3 divide-y divide-border-subtle">
-            {rows.map((shift) => (
-              <ItemRow
-                key={shift.id}
-                title={lineOf(shift)}
-                onOpen={canEdit ? () => setEnding(shift) : undefined}
-              />
-            ))}
+        {later.length > 0 && (
+          <div>
+            <h3 className="text-xs font-medium text-muted-foreground">
+              {t("settingsMore.onCallLater")}
+            </h3>
+            {rowsOf(later)}
           </div>
         )}
         {canEdit && !alone && roster.length > 0 && (

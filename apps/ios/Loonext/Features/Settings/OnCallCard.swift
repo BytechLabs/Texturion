@@ -1,28 +1,18 @@
 import SwiftUI
 
-/// #244 — who is holding the phone tonight.
+/// #244: who is holding the phone tonight. Mirrors the web and Android cards.
 ///
-/// Design notes, and the principles behind them:
-///
-/// - **The empty state is the default, and it states the CONSEQUENCE.** Every
-///   existing workspace has no rota, so a blank card would read as a gap
-///   somebody forgot to fill. What an owner needs to know is what "nobody on
-///   call" costs them — everyone gets woken. *Applying: Loss Aversion — frame
-///   the choice around what the crew is currently losing, their nights.*
-/// - **Three presets, not a datetime builder.** The real decision is "Dana has
-///   tonight". *Applying: Chunking & Smart Defaults.*
-/// - **The escalation promise is where somebody is chosen.** Putting one person
-///   on call is only a good decision if the owner knows what happens when that
-///   person sleeps through it.
-/// - **A shift is a row, and pressing it ends it.** The question only says which
-///   shift: ending one FAILS SAFE, because with nobody on call the alert goes to
-///   everyone.
-///
-/// Mirrors the web and Android cards; `OnCallCopyTests` keeps the sentences
-/// identical.
+/// - With nobody on call, the card says what that means under the workspace's own
+///   after-hours setting.
+/// - Three presets instead of start and end times. "Dana has tonight" is the
+///   decision, and a form does not get filled in from a van.
+/// - What happens when that person sleeps through it is said where they are chosen.
+/// - A shift is a row, and pressing it ends it. The question only says which one:
+///   ending one fails safe. Shifts that have not started are under "Coming up".
 @MainActor
 struct OnCallCard: View {
     let scope: SettingsScope
+    let company: CompanyView
 
     @State private var loaded = false
     @State private var loadError: String?
@@ -83,17 +73,23 @@ struct OnCallCard: View {
 
     @ViewBuilder
     private var rows: some View {
-        // Not "no shifts". The sentence says what the state costs.
-        if !shifts.contains(where: isLive) {
-            ReadOnlyLine(t(isAlone ? "settingsMore.onCallAlone" : OnCall.nobodyKey))
+        let live = shifts.filter(isLive)
+        let later = shifts.filter { !isLive($0) }
+        if live.isEmpty {
+            ReadOnlyLine(t(OnCall.nobodyKey(
+                isAlone: isAlone,
+                hasHours: hasBusinessHours(company.business_hours),
+                afterHoursCalls: company.after_hours_calls
+            )))
         }
-        ForEach(shifts) { shift in
-            if shift.id != shifts.first?.id { RowDivider() }
-            if canEdit {
-                ItemRow(title: line(shift), onOpen: { ending = shift })
-            } else {
-                ItemRow(title: line(shift))
-            }
+        shiftRows(live)
+        if !later.isEmpty {
+            Text(t("settingsMore.onCallLater"))
+                .font(.golos(13))
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 12)
+            shiftRows(later)
         }
         if !canEdit {
             ReadOnlyLine(t(OnCall.readOnlyKey))
@@ -105,6 +101,17 @@ struct OnCallCard: View {
         }
     }
 
+    private func shiftRows(_ rows: [OnCallShift]) -> some View {
+        ForEach(rows) { shift in
+            if shift.id != rows.first?.id { RowDivider() }
+            if canEdit {
+                ItemRow(title: line(shift), onOpen: { ending = shift })
+            } else {
+                ItemRow(title: line(shift))
+            }
+        }
+    }
+
     private func isLive(_ shift: OnCallShift) -> Bool {
         let now = Date().timeIntervalSince1970
         return parseIso(shift.starts_at) <= now && parseIso(shift.ends_at) > now
@@ -113,10 +120,10 @@ struct OnCallCard: View {
     private func line(_ shift: OnCallShift) -> String {
         let name = members.first { $0.user_id == shift.user_id }?.display_name
             ?? t("settingsMore.someone")
-        if isLive(shift) { return OnCall.line(name, until: until(shift.ends_at), locale: appLocale) }
+        if isLive(shift) { return OnCall.line(name, until: shiftTime(shift.ends_at), locale: appLocale) }
         return t(
             "settingsMore.onCallUpcoming",
-            ["name": name, "start": until(shift.starts_at), "end": until(shift.ends_at)]
+            ["name": name, "start": shiftTime(shift.starts_at), "end": shiftTime(shift.ends_at)]
         )
     }
 
@@ -240,7 +247,7 @@ private func parseIso(_ value: String) -> TimeInterval {
     return formatter.date(from: value)?.timeIntervalSince1970 ?? 0
 }
 
-/// "Sat 8:00 AM" — the crew's own clock, because that is when they wake up.
-private func until(_ iso: String) -> String {
-    TimestampFormat.label(iso, style: .long)
+/// "Sat 8 AM": the crew's own clock, because that is when they wake up.
+private func shiftTime(_ iso: String) -> String {
+    TimestampFormat.label(iso, style: .schedule)
 }

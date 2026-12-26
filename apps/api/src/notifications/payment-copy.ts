@@ -122,16 +122,30 @@ export const PAYMENT_PUSH_COPY: Record<Locale, PaymentPushCopy> = {
   "fr-CA": FR,
 };
 
-export const QUOTE_ACCEPTED_PUSH_COPY: Record<Locale, {
+export type QuoteDecision = "accepted" | "declined";
+
+export const QUOTE_DECISION_PUSH_COPY: Record<Locale, Record<QuoteDecision, {
   title(contact: string): string;
   line: string;
-}> = {
+}>> = {
   en: {
-    title: (contact) => `${contact} accepted the quote`,
-    line: "The quote was accepted.",
+    accepted: {
+      title: (contact) => `${contact} said yes to the quote`,
+      line: "Open it to book the work.",
+    },
+    declined: {
+      title: (contact) => `${contact} said no to the quote`,
+      line: "Open it to text them or send a new one.",
+    },
   },
   "fr-CA": {
-    title: (contact) => `${contact} a accepté la soumission`,
-    line: "La soumission a été acceptée.",
+    accepted: {
+      title: (contact) => `${contact} a dit oui au devis`,
+      line: "Ouvrez-le pour planifier le travail.",
+    },
+    declined: {
+      title: (contact) => `${contact} a dit non au devis`,
+      line: "Ouvrez-le pour lui écrire ou envoyer un nouveau devis.",
+    },
   },
 };

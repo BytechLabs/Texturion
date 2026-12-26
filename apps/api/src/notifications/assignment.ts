@@ -69,6 +69,8 @@ export type AssignmentNotification = {
    * it says what happened and sends them to the one place that shows it.
    */
   | { kind: "conversation_bulk"; count: number }
+  /** The same for a selection of tasks: how many are new to this person. */
+  | { kind: "task_bulk"; count: number }
   /** Somebody was removed, and all their open work went to one person. */
   | { kind: "take_over"; leaverName: string | null; conversations: number; tasks: number }
 );
@@ -305,6 +307,19 @@ export function assignmentAlert(
       // Per PERSON, not per conversation: a second bulk assign replaces the
       // first rather than stacking, because the newer count supersedes it.
       collapseKey: `assigned:bulk:${input.assigneeUserId}`,
+    };
+  }
+
+  if (input.kind === "task_bulk") {
+    if (input.count <= 0) return null;
+    return {
+      title: (locale) => THREAD_PUSH_COPY[locale].assignTasksTitle(actor(locale), input.count),
+      body: (locale) => THREAD_PUSH_COPY[locale].assignTasksBody,
+      url: `${env.APP_ORIGIN}/tasks`,
+      nativeKind: "task_assigned",
+      written: "us",
+      withheld: (locale) => ({ body: THREAD_PUSH_COPY[locale].assignTasksBody }),
+      collapseKey: `assigned:tasks:${input.assigneeUserId}`,
     };
   }
 

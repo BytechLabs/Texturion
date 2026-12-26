@@ -5,9 +5,11 @@ import {
   EXTRA_NUMBER_CURRENCY,
   EXTRA_NUMBER_MONTHLY_CENTS,
   formatMoney,
+  MONEY_BACK_DAYS,
   PLAN_PRICE_CENTS,
   resolveLocale,
   stateMachines,
+  SUPPORT_EMAIL,
 } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Hono } from "hono";
@@ -34,6 +36,7 @@ import {
 } from "../billing/number-allowance";
 import { cartSignature, idempotencyKey } from "../billing/idempotency";
 import { clearPendingDowngrade, pendingDowngrade, recordPendingDowngrade } from "../billing/pending-plan";
+import { moneyBackOf } from "../billing/money-back";
 import {
   conversionPreview,
   convertPrepaidYear,
@@ -64,12 +67,14 @@ import {
 import { getStripe, retrieveSubscription, Stripe } from '../billing/stripe';
 import type { AppEnv, MemberRole } from "../context";
 import { getDb } from "../db";
+import { emailLayout, toHtml } from "../email/html";
+import { sendEmail } from "../email/resend";
 import { callerIp } from "../public-links/guard";
 import { getEnv } from '../env';
 import type { Env } from '../env';
 import { ApiError, errorResponse } from "../http/errors";
 import { returnApp, returnUrl } from "./app-return";
-import { expectOk, parseJsonBody } from "./core/http";
+import { expectOk, parseJsonBody, unwrap } from "./core/http";
 import {
   handleCheckoutCompleted,
   isProvisionableCheckout,
@@ -807,6 +812,104 @@ billingRoutes.post("/dismiss-winback", async (c) => {
     "dismiss winback",
   );
   return c.body(null, 204);
+});
+
+interface MoneyBackCompany extends Record<string, unknown> {
+  name: string;
+  plan: string | null;
+  stripe_customer_id: string | null;
+  subscription_started_at: string | null;
+}
+
+/**
+ * POST /v1/billing/money-back: the 30-day guarantee, asked for in one press. Somebody on our side
+ * ends the plan and issues the refund, as for an email, so nothing here moves money.
+ */
+billingRoutes.post("/money-back", async (c) => {
+  if (c.get("role") !== "owner") {
+    return errorResponse(c, "forbidden", "Only the owner can ask for the money back.", {
+      key: "apiRefusals.moneyBackOwnerOnly",
+    });
+  }
+  const env = getEnv(c.env);
+  const db = getDb(env);
+  const companyId = c.get("companyId");
+  const company = unwrap<MoneyBackCompany>(
+    await db
+      .from("companies")
+      .select("name,plan,stripe_customer_id,subscription_started_at,subscription_start_approximate,money_back_asked_at")
+      .eq("id", companyId)
+      .is("deleted_at", null)
+      .single(),
+    "money back company",
+  );
+  const state = moneyBackOf(company);
+  if (state === null) {
+    return errorResponse(
+      c,
+      "conflict",
+      `Your first ${MONEY_BACK_DAYS} days are over, so the first payment can't be refunded.`,
+      { key: "apiRefusals.moneyBackOver" },
+    );
+  }
+  if (state.asked_at !== null) return c.json({ money_back: state });
+
+  const { data: account, error: accountError } = await db.auth.admin.getUserById(c.get("userId"));
+  if (accountError) throw new Error(`money back sender lookup failed: ${accountError.message}`);
+  const { email } = account.user;
+  if (!email) throw new Error("money back sender has no email address");
+
+  const askedAt = new Date().toISOString();
+  // Two presses send one request: only the first finds it empty.
+  const claimed = unwrap(
+    await db
+      .from("companies")
+      .update({ money_back_asked_at: askedAt })
+      .eq("id", companyId)
+      .is("money_back_asked_at", null)
+      .select("id"),
+    "money back claim",
+  );
+  if (claimed.length === 1) {
+    const text = [
+      `${company.name} asked for their first payment back, inside their first ${MONEY_BACK_DAYS} days.`,
+      "Cancel the subscription now and refund the whole first invoice, then reply to this email.",
+      "",
+      "---",
+      `From: ${email}, owner`,
+      `Workspace: ${company.name} (${companyId})`,
+      `Plan: ${company.plan ?? "none"}`,
+      `Stripe customer: ${company.stripe_customer_id ?? "none"}`,
+      `First paid: ${company.subscription_started_at}`,
+    ].join("\n");
+    try {
+      await sendEmail(env, {
+        to: SUPPORT_EMAIL,
+        replyTo: email,
+        subject: `Money back: ${company.name}`,
+        text,
+        html: emailLayout(toHtml(text)),
+      });
+    } catch (error) {
+      // Nobody was told, so it must not look asked for. The app offers it again.
+      expectOk(
+        await db
+          .from("companies")
+          .update({ money_back_asked_at: null })
+          .eq("id", companyId)
+          .eq("money_back_asked_at", askedAt),
+        "money back release",
+      );
+      throw error;
+    }
+    await recordAuditFromRequest(db, c, {
+      companyId,
+      action: "billing.money_back_asked",
+      targetType: "company",
+      targetId: companyId,
+    });
+  }
+  return c.json({ money_back: { until: state.until, asked_at: askedAt } });
 });
 
 function explicitlyDisabled(enabled: unknown): boolean {

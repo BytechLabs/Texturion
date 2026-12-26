@@ -160,6 +160,54 @@ begin
 end $$;
 
 -- ===========================================================================
+-- C-4b. A missed call says whether somebody has talked to them since.
+-- ===========================================================================
+do $$
+declare
+  v_company uuid := '77777777-7777-4777-8777-777000000000';
+  v_owner uuid := '77777777-7777-4777-8777-777777777777';
+  v_call uuid;
+  v_conv uuid;
+  v_back uuid;
+begin
+  select id into v_conv from public.conversations where company_id = v_company;
+  update public.calls set outcome = 'missed', started_at = now() - interval '1 hour', answered_at = null, conversation_id = v_conv
+   where call_session_id = 'sess-c1' and company_id = v_company
+  returning id into v_call;
+
+  if public.api_call_returned(v_call) then raise exception 'C-4b FAILED: nobody has called back yet'; end if;
+  if (select r->>'returned' from public.api_list_calls(v_company, 50) r where r->>'id' = v_call::text) is distinct from 'false' then
+    raise exception 'C-4b FAILED: the list says somebody has';
+  end if;
+
+  -- They rang out and nobody picked up: still not talked to.
+  insert into public.calls (company_id, phone_number_id, call_session_id, caller_e164, conversation_id,
+                            direction, outcome, answered_by_user_id, started_at)
+  select company_id, phone_number_id, 'sess-c4b-back', caller_e164, conversation_id,
+         'outbound', 'missed', v_owner, now() - interval '30 minutes'
+    from public.calls where id = v_call
+  returning id into v_back;
+  if public.api_call_returned(v_call) then raise exception 'C-4b FAILED: a call nobody took counts'; end if;
+
+  update public.calls set outcome = 'answered', answered_at = started_at where id = v_back;
+  if not public.api_call_returned(v_call) then raise exception 'C-4b FAILED: called back, and it does not say so'; end if;
+  if public.api_call_returned(v_back) then raise exception 'C-4b FAILED: a call the crew made waits for nobody'; end if;
+  delete from public.calls where id = v_back;
+
+  -- A text from the crew does as well, and so does marking them as waiting or closed.
+  insert into public.messages (company_id, conversation_id, direction, body, status, sent_by_user_id, created_at)
+  values (v_company, v_conv, 'outbound', 'Sorry I missed you', 'delivered', v_owner, now() - interval '20 minutes');
+  if not public.api_call_returned(v_call) then raise exception 'C-4b FAILED: texted, and it does not say so'; end if;
+  delete from public.messages where conversation_id = v_conv and body = 'Sorry I missed you';
+  if public.api_call_returned(v_call) then raise exception 'C-4b FAILED: the text is gone, and it still counts'; end if;
+  update public.conversations set status = 'waiting' where id = v_conv;
+  if not public.api_call_returned(v_call) then raise exception 'C-4b FAILED: marked as waiting, and it does not say so'; end if;
+  update public.conversations set status = 'open' where id = v_conv;
+  update public.calls set outcome = 'voicemail', conversation_id = null where id = v_call;
+  raise notice 'C-4b PASSED: a missed call says whether somebody has talked to them since';
+end $$;
+
+-- ===========================================================================
 -- C-6. D38 outbound: direction persists (and never flips on merge); the
 --      billed measure counts out_customer legs into the same D36 pool; the
 --      per-dial counter counts both outbound legs.
@@ -241,7 +289,7 @@ end $$;
 do $$
 declare fn text; acl boolean;
 begin
-  foreach fn in array array['api_upsert_call', 'api_thread_call', 'api_list_calls'] loop
+  foreach fn in array array['api_upsert_call', 'api_thread_call', 'api_list_calls', 'api_call_returned'] loop
     select has_function_privilege('authenticated', p.oid, 'EXECUTE') into acl
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.proname = fn limit 1;

@@ -21,7 +21,7 @@ const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
 const MEMBER_ID = "0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a";
 const CONV_ID = "aaaaaaaa-1111-4222-8333-444444444444";
 /** The files on notes and tasks, without the ones whose note is in the Trash. */
-const FILES_RPC = "/rest/v1/rpc/api_conversation_files";
+const FILES_RPC = "/rest/v1/rpc/api_files";
 const PERIOD_START = "2026-07-01T00:00:00+00:00";
 // #121: the FIXED 200 GB per-period pool — see EGRESS_ALLOWANCE_BYTES (#16).
 const EGRESS_ALLOWANCE = 200 * 1024 * 1024 * 1024;
@@ -193,7 +193,7 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
     const [mmsCall] = sb.find("GET", "/rest/v1/message_attachments");
     expect(mmsCall.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
     expect(mmsCall.url.searchParams.get("messages.conversation_id")).toBe(
-      `eq.${CONV_ID}`,
+      `in.(${CONV_ID})`,
     );
     expect(mmsCall.url.searchParams.get("select")).toContain("messages!inner");
     // A photo on a text in the Trash is left out until the text is restored.
@@ -201,7 +201,8 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
     const [genericCall] = sb.find("POST", FILES_RPC);
     expect(genericCall.body).toMatchObject({
       p_company_id: COMPANY_ID,
-      p_conversation_id: CONV_ID,
+      p_conversation_ids: [CONV_ID],
+      p_task_ids: [],
     });
 
     // MMS bucket signs mms-media (prefix stripped); generic signs attachments.

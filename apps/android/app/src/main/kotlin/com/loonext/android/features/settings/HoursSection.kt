@@ -89,7 +89,7 @@ fun HoursSection(
 ) {
     BusinessHoursCard(scope, company, onCompanyUpdated)
     ClosedDatesCard(scope, company, onCompanyUpdated)
-    OnCallCard(scope)
+    OnCallCard(scope, company)
 }
 
 @Composable
@@ -120,10 +120,6 @@ private fun BusinessHoursCard(
     SettingsCard(
         anchor = "business-hours",
         title = null,
-        description = t(
-            "settings.hoursIntro",
-            "timezone" to TimestampFormat.timezoneName(company.timezone, locale),
-        ),
     ) {
         if (!hoursSet) {
             Text(
@@ -145,6 +141,13 @@ private fun BusinessHoursCard(
                 )
             }
         }
+        ReadOnlyLine(
+            t(
+                "settings.hoursIntro",
+                "timezone" to TimestampFormat.timezoneName(company.timezone, locale),
+            ),
+            Modifier.padding(top = 8.dp),
+        )
         if (!allValid) {
             ReadOnlyLine(t("settings.hoursInvalid"))
         }

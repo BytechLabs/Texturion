@@ -281,6 +281,34 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     en: ({ who, name }) => `${who} sent ${name} the invite again`,
     fr: ({ who, name }) => `${who} a renvoyé l'invitation à ${name}`,
   },
+  "member.invite_link_made": {
+    kind: "team",
+    en: ({ who, name, after }) => `${who} made an invite link for ${name} as ${role(after.role, "en")}`,
+    fr: ({ who, name, after }) => `${who} a créé un lien d'invitation pour ${name} (${role(after.role, "fr-CA")})`,
+  },
+  "member.invite_role_changed": {
+    kind: "team",
+    en: ({ who, name, after }) => `${who} changed the invite to ${name}, now ${role(after.role, "en")}`,
+    fr: ({ who, name, after }) => `${who} a changé l'invitation de ${name} (${role(after.role, "fr-CA")})`,
+  },
+  "member.invite_numbers_changed": {
+    kind: "team",
+    en: ({ who, name }) => `${who} changed which numbers ${name} will use`,
+    fr: ({ who, name }) => `${who} a changé les numéros que ${name} utilisera`,
+  },
+  "member.number_changed": {
+    kind: "team",
+    en: ({ who, name, after }) => {
+      const number = phone(after.number) ?? "a number";
+      if (after.level === "none") return `${who} hid ${number} from ${name}`;
+      return `${who} let ${name} use ${number}${after.level === "note" ? ", notes only" : ""}`;
+    },
+    fr: ({ who, name, after }) => {
+      const number = phone(after.number) ?? "un numéro";
+      if (after.level === "none") return `${who} a caché ${number} à ${name}`;
+      return `${who} a permis à ${name} d’utiliser ${number}${after.level === "note" ? ", notes seulement" : ""}`;
+    },
+  },
   "member.invite_revoked": {
     kind: "team",
     en: ({ who, name }) => `${who} cancelled the invite to ${name}`,
@@ -500,8 +528,8 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
       {
         sent: ({ name }) => `the quote for ${name} was sent`,
         viewed: ({ name }) => `${name} opened the quote`,
-        accepted: ({ name }) => `${name} accepted the quote`,
-        declined: ({ name }) => `${name} declined the quote`,
+        accepted: ({ name }) => `${name} said yes to the quote`,
+        declined: ({ name }) => `${name} said no to the quote`,
         withdrawn: ({ name }) => `the quote for ${name} was withdrawn`,
         expired: ({ name }) => `the quote for ${name} expired`,
       },
@@ -511,8 +539,8 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
       {
         sent: ({ name }) => `le devis pour ${name} a été envoyé`,
         viewed: ({ name }) => `${name} a ouvert le devis`,
-        accepted: ({ name }) => `${name} a accepté le devis`,
-        declined: ({ name }) => `${name} a refusé le devis`,
+        accepted: ({ name }) => `${name} a dit oui au devis`,
+        declined: ({ name }) => `${name} a dit non au devis`,
         withdrawn: ({ name }) => `le devis pour ${name} a été retiré`,
         expired: ({ name }) => `le devis pour ${name} a expiré`,
       },
@@ -909,6 +937,11 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
       return on === null ? "le forfait va prendre fin" : `le forfait prendra fin le ${on}`;
     },
   },
+  "billing.money_back_asked": {
+    kind: "billing",
+    en: ({ who }) => `${who} asked for the first payment back`,
+    fr: ({ who }) => `${who} a demandé le remboursement du premier paiement`,
+  },
   "billing.number_reinstated": {
     kind: "billing",
     en: ({ who, name }) => `${who} paid to bring back ${name}`,
@@ -975,6 +1008,21 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     kind: "billing",
     en: ({ who, name }) => `${who} cancelled the payment request to ${name}`,
     fr: ({ who, name }) => `${who} a annulé la demande de paiement à ${name}`,
+  },
+  "payments.paid_by_hand": {
+    kind: "billing",
+    en: (subject) => `${subject.who} recorded ${money(subject)} from ${subject.name}`,
+    fr: (subject) => `${subject.who} a noté ${money(subject)} de ${subject.name}`,
+  },
+  "payments.marked_unpaid": {
+    kind: "billing",
+    en: (subject) => `${subject.who} marked ${money(subject)} from ${subject.name} as not paid`,
+    fr: (subject) => `${subject.who} a indiqué que ${money(subject)} de ${subject.name} n'est pas payé`,
+  },
+  "payments.amount_owed": {
+    kind: "billing",
+    en: (subject) => `${subject.who} noted that ${subject.name} owes ${money(subject)}`,
+    fr: (subject) => `${subject.who} a noté que ${subject.name} doit ${money(subject)}`,
   },
   "payments.request_status_changed": {
     kind: "billing",

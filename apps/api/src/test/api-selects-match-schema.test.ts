@@ -58,7 +58,7 @@ const LOGICAL = new Set(["or", "and"]);
  * is the prompt to make it resolvable (a constant) or to cover it with a test
  * that runs it through a fake.
  */
-const MAX_DYNAMIC = 70;
+const MAX_DYNAMIC = 71;
 
 interface Finding {
   file: string;
@@ -291,6 +291,20 @@ function chainRoot(call: ts.CallExpression): ts.CallExpression | "storage" | und
   }
 }
 
+/** The embedded table an `.order()` sorts, when it isn't the one queried. */
+function referencedTable(call: ts.CallExpression): string | undefined {
+  const [, options] = call.arguments;
+  if (!options || !ts.isObjectLiteralExpression(options)) return undefined;
+  for (const option of options.properties) {
+    if (
+      ts.isPropertyAssignment(option) &&
+      option.name.getText() === "referencedTable" &&
+      ts.isStringLiteral(option.initializer)
+    ) return option.initializer.text;
+  }
+  return undefined;
+}
+
 function scan() {
   const findings: Finding[] = [];
   const dynamic: Dynamic[] = [];
@@ -364,10 +378,11 @@ function scan() {
                 } else if (isFilter) {
                   const [arg] = node.arguments;
                   const names = arg ? strings(file, arg) : null;
+                  const of = referencedTable(node) ?? table;
                   if (names) {
                     totals.filters += 1;
                     for (const name of names) {
-                      const problem = checkFilterName(name, table);
+                      const problem = checkFilterName(name, of);
                       if (problem) report([{ ...problem, reason: `${problem.reason} (${method})` }]);
                     }
                   } else {

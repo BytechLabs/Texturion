@@ -53,6 +53,9 @@ interface ThreadPushCopy {
   assignBulkTitle(actorName: string, count: number): string;
   /** The bulk alert's body, and its withheld form: a count has nothing to hide. */
   assignBulkBody: string;
+  /** The same for a selection of tasks. */
+  assignTasksTitle(actorName: string, count: number): string;
+  assignTasksBody: string;
   /** Everything somebody who left was working on, taken over by one person. */
   takeOverTitle(leaverName: string | null): string;
   takeOverBody(conversations: number, tasks: number): string;
@@ -84,6 +87,9 @@ const EN: ThreadPushCopy = {
   assignBulkTitle: (actorName, count) =>
     `${actorName} assigned you ${count} ${count === 1 ? "conversation" : "conversations"}`,
   assignBulkBody: "Open your inbox to see them",
+  assignTasksTitle: (actorName, count) =>
+    `${actorName} assigned you ${count} ${count === 1 ? "task" : "tasks"}`,
+  assignTasksBody: "Open your tasks to see them",
   takeOverTitle: (leaverName) => `You're taking over from ${leaverName ?? "a teammate"}`,
   takeOverBody: (conversations, tasks) => counted(" and ", [
     [conversations, "conversation", "conversations"], [tasks, "task", "tasks"],
@@ -123,6 +129,9 @@ const FR: ThreadPushCopy = {
   // Bodies are not truncated at ~40 chars the way titles are, so the full
   // house phrase ("boîte de réception", shell.ts navInbox) fits.
   assignBulkBody: "Ouvrez votre boîte de réception pour les voir",
+  assignTasksTitle: (actorName, count) =>
+    `${actorName} vous a assigné ${count} ${count === 1 ? "tâche" : "tâches"}`,
+  assignTasksBody: "Ouvrez vos tâches pour les voir",
   takeOverTitle: (leaverName) => leaverName
     ? `Vous prenez le relais de ${leaverName}`
     : "Vous prenez le relais d'un coéquipier",

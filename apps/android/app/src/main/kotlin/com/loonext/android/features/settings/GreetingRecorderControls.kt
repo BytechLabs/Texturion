@@ -442,8 +442,8 @@ private fun DeleteGreeting(
         )
     } else {
         SettingSheet(
-            t("settingsMore.greetingDeleteOne"),
-            body = plain(t("settingsMore.greetingsFull", "count" to recordings.size.toString())),
+            t("settingsMore.greetingsFull", "count" to recordings.size.toString()),
+            body = plain(t("settingsMore.greetingDeleteOne")),
             onDismiss = onDismiss,
         ) {
             // The ones that can go without a caller noticing come first.

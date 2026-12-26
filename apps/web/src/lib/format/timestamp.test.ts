@@ -32,6 +32,15 @@ describe("#720 formatTimestamp", () => {
     expect(label("2025-09-09T19:42:00Z", "timeOnly")).toBe("3:42 PM");
   });
 
+  it("TS-1d: a planned time shows minutes only when there are some, and names the weekday", () => {
+    expect(label("2026-11-10T22:00:00Z", "schedule")).toBe("5 PM");
+    expect(label("2026-11-10T22:46:00Z", "schedule")).toBe("5:46 PM");
+    expect(label("2026-11-11T13:00:00Z", "schedule")).toBe("Wed 8 AM");
+    expect(label("2026-11-20T13:00:00Z", "schedule")).toBe("Nov 20, 8 AM");
+    expect(label("2027-01-04T13:00:00Z", "schedule")).toBe("Jan 4, 8 AM");
+    expect(label("2026-11-11T13:00:00Z", "schedule", fr)).toBe("mer. 08 h");
+  });
+
   it("TS-2: yesterday and tomorrow say so, with the time when there is room", () => {
     expect(label("2026-11-09T20:42:00Z")).toBe("Yesterday");
     expect(label("2026-11-09T20:42:00Z", "long")).toBe("Yesterday 3:42 PM");

@@ -65,6 +65,9 @@ enum TimestampFormat {
     enum Style {
         case short
         case long
+        /// A planned time days away, inside a sentence: "until Sun 8 AM", with the minutes
+        /// only when there are some, the weekday where `long` says "Tomorrow", and no year.
+        case schedule
     }
 
     private static func isFrench(_ locale: String?) -> Bool {
@@ -237,18 +240,21 @@ enum TimestampFormat {
         timeZone: TimeZone = .current
     ) -> String {
         let words = locale ?? UiLocaleStore.readerLocale
-        let long = style == .long
+        let isSchedule = style == .schedule
+        let long = style != .short
         let shape = timestampShape(
             atMs: Int64((date.timeIntervalSince1970 * 1000).rounded()),
             nowMs: Int64((now.timeIntervalSince1970 * 1000).rounded()),
             timeZone: timeZone
         )
-        let time = clock(date, locale: locale, timeZone: timeZone)
+        let time = isSchedule
+            ? briefClock(date, locale: locale, timeZone: timeZone)
+            : clock(date, locale: locale, timeZone: timeZone)
         switch shape.bucket {
         case .now:
-            return AppStrings.translate(words, "time.now")
+            return isSchedule ? time : AppStrings.translate(words, "time.now")
         case .minutesAgo:
-            return "\(shape.minutes)m"
+            return isSchedule ? time : "\(shape.minutes)m"
         case .today:
             return time
         case .yesterday:
@@ -256,6 +262,9 @@ enum TimestampFormat {
                 ? AppStrings.translate(words, "time.yesterdayAt", ["time": time])
                 : AppStrings.translate(words, "time.yesterday")
         case .tomorrow:
+            if isSchedule {
+                return "\(draw(date, locale, timeZone, english: "EEE", french: "EEE")) \(time)"
+            }
             return long
                 ? AppStrings.translate(words, "time.tomorrowAt", ["time": time])
                 : AppStrings.translate(words, "time.tomorrow")
@@ -266,7 +275,9 @@ enum TimestampFormat {
             let day = draw(date, locale, timeZone, english: "MMM d", french: "d MMM")
             return long ? "\(day), \(time)" : day
         case .older:
-            let day = draw(date, locale, timeZone, english: "MMM d, yyyy", french: "d MMM yyyy")
+            let day = isSchedule
+                ? draw(date, locale, timeZone, english: "MMM d", french: "d MMM")
+                : draw(date, locale, timeZone, english: "MMM d, yyyy", french: "d MMM yyyy")
             return long ? "\(day), \(time)" : day
         }
     }

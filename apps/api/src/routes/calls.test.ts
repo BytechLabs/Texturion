@@ -986,7 +986,7 @@ describe("GET /v1/calls/:sessionId (#336 — a call has an address)", () => {
   const SESSION = "85011718-87f2-11f1-b490-02420aef29a0";
   const CALL_NUMBER_ID = "bbbbbbbb-0000-4000-8000-000000000002";
 
-  function detailStub(opts: { hidden?: boolean; row?: Record<string, unknown> } = {}) {
+  function detailStub(opts: { hidden?: boolean; returned?: boolean; row?: Record<string, unknown> } = {}) {
     const sb = supabaseStub(env);
     sb.on(
       "POST",
@@ -1030,6 +1030,7 @@ describe("GET /v1/calls/:sessionId (#336 — a call has an address)", () => {
         ...opts.row,
       },
     ]);
+    sb.on("POST", "/rest/v1/rpc/api_call_returned", () => opts.returned ?? false);
     sb.on("GET", "/rest/v1/profiles", () => []);
     return sb;
   }
@@ -1050,6 +1051,19 @@ describe("GET /v1/calls/:sessionId (#336 — a call has an address)", () => {
     expect(body.call_session_id).toBe(SESSION);
     expect(body.voicemail_transcript).toBe("Leaking tap upstairs.");
     expect(body.outcome).toBe("voicemail");
+    expect(body.returned).toBe(false);
+  });
+
+  it("says when somebody has got back to them since (D247)", async () => {
+    const sb = detailStub({ returned: true });
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), `/v1/calls/${SESSION}`, {
+      companyId: COMPANY_ID,
+    });
+    await expect(res.json()).resolves.toMatchObject({ returned: true });
+    const [asked] = sb.find("POST", "/rest/v1/rpc/api_call_returned");
+    expect(asked.body).toEqual({ p_call_id: "cccccccc-0000-4000-8000-000000000009" });
   });
 
   it("says whether there is audio WITHOUT leaking the storage key", async () => {

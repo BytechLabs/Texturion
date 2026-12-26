@@ -45,13 +45,20 @@ export const quoteMachine = defineMachine<QuoteState>({
       { action: "delete", capability: "conversations.send" },
     ],
     sent: [
+      { action: "remind", capability: "conversations.send" },
+      { action: "revise", capability: "conversations.send" },
       { action: "withdraw", capability: "conversations.send" },
       { action: "decline", capability: "conversations.send" },
     ],
     viewed: [
+      { action: "remind", capability: "conversations.send" },
+      { action: "revise", capability: "conversations.send" },
       { action: "withdraw", capability: "conversations.send" },
       { action: "decline", capability: "conversations.send" },
     ],
     accepted: [{ action: "undo_acceptance", capability: "settings.manage" }],
+    declined: [{ action: "revise", capability: "conversations.send" }],
+    withdrawn: [{ action: "revise", capability: "conversations.send" }],
+    expired: [{ action: "revise", capability: "conversations.send" }],
   }),
 });

@@ -165,6 +165,13 @@ export function supabaseStub(env: Env): SupabaseStub {
       respond: () => [],
     },
     {
+      // D245: the thread says when the caller last had it open. The ambient
+      // answer is "never"; the suite that cares registers its own.
+      method: "GET",
+      matcher: "/rest/v1/conversation_reads",
+      respond: () => [],
+    },
+    {
       // #695: the contact list and detail decorate each row with its tags. The
       // ambient answer is "no contact carries any", the state every earlier
       // contacts test was written against.

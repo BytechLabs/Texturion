@@ -122,3 +122,33 @@ export function paymentRequestSms(args: {
     args.url,
   );
 }
+
+const PAYMENT_REMINDER_SMS: typeof PAYMENT_SMS = {
+  en: (business, amount, description, url) =>
+    `${business}: a reminder that ${amount} for ${description} is still unpaid.\n` +
+    `Pay securely here:\n${url}`,
+  "fr-CA": (business, amount, description, url) =>
+    `${business} : un rappel que ${amount} pour ${description} reste à payer.\n` +
+    `Payez en toute sécurité ici :\n${url}`,
+};
+
+const PAYMENT_REMINDER_WITHOUT_LINK_SMS: Record<Locale, (business: string, amount: string, description: string) => string> = {
+  en: (business, amount, description) =>
+    `${business}: a reminder that ${amount} for ${description} is still unpaid. ` +
+    `If you've already paid, let us know here.`,
+  "fr-CA": (business, amount, description) =>
+    `${business} : un rappel que ${amount} pour ${description} reste à payer. ` +
+    `Si c'est déjà payé, dites-le-nous ici.`,
+};
+
+/** A nudge about money still owed. A business that can't take cards has no link to send. */
+export function paymentReminderSms(
+  args: Omit<Parameters<typeof paymentRequestSms>[0], "url"> & { url: string | null },
+): string {
+  const amount = formatMoney(args.amountCents, args.currency, args.currency, args.locale);
+  const business = args.businessName.trim();
+  const description = args.description.trim();
+  return args.url === null
+    ? PAYMENT_REMINDER_WITHOUT_LINK_SMS[args.locale](business, amount, description)
+    : PAYMENT_REMINDER_SMS[args.locale](business, amount, description, args.url);
+}

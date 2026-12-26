@@ -243,8 +243,16 @@ object ApiErrorStrings : AppStrings.Section {
             "Sole Proprietor registration allows 1 phone number.",
         "apiRefusals.teamAlreadyMember" to
             "Already a member of this company.",
+        "apiRefusals.teamInviteGone" to "This invite was already used or canceled.",
         "apiRefusals.teamInviteNoLongerValid" to
             "This invite has expired or was already used. Ask your team for a new one.",
+        "apiRefusals.moneyBackOwnerOnly" to "Only the owner can ask for the money back.",
+        "apiRefusals.moneyBackOver" to "Your first 30 days are over, so the first payment can't be refunded.",
+        "apiRefusals.personHasEveryNumber" to "Owners and admins can use every number.",
+        "apiRefusals.numberGone" to "This number is no longer in your workspace.",
+        "apiRefusals.personLeft" to "This person is no longer on the team.",
+        "apiRefusals.teamAdminInviteNeedsEmail" to
+            "An admin can only be invited by email.",
         "apiRefusals.teamInvitePlanChanged" to
             "Your plan changed. Try the invite again.",
         "apiRefusals.teamInviteScheduledSeatLimit" to
@@ -300,6 +308,16 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.quoteTextRetry" to "The quote text failed. Retry it in the conversation.",
         "apiRefusals.quoteNotFound" to "No such quote.",
         "apiRefusals.quoteExpiryFuture" to "Choose a future expiry for this quote.",
+        "apiRefusals.quoteAlreadyAccepted" to "The customer just accepted the earlier quote.",
+        "apiRefusals.photosNoConversation" to "This task has no conversation to send the photos in.",
+        "apiRefusals.photosTextRetry" to "The text with the photos failed. Retry it in the conversation.",
+        "apiRefusals.photosGone" to "Those photos were already deleted.",
+        "apiRefusals.quoteReminderUnavailable" to "The customer doesn't need a reminder about this quote right now.",
+        "apiRefusals.paymentNotFound" to "That payment couldn't be found.",
+        "apiRefusals.paymentCalledOff" to "This payment was called off.",
+        "apiRefusals.paymentByCardStays" to "A card payment can't be undone here. Refund it from Stripe instead.",
+        "apiRefusals.paymentReminderUnavailable" to "The customer doesn't need a reminder about this right now.",
+        "apiRefusals.paymentReminderFailed" to "The reminder failed. Retry it in the conversation.",
         "apiRefusals.quoteDraftLocked" to "This quote draft can no longer be changed.",
         "apiRefusals.quoteDeclineUnavailable" to "This quote can no longer be declined.",
         "apiRefusals.quoteUndoUnavailable" to "This quote can no longer be reopened.",
@@ -359,6 +377,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.bookingDuePrecision" to "Provide a time or a date for this task.",
         "apiRefusals.remindersWorkspaceNotFound" to "No such workspace.",
         "apiRefusals.scheduledTextHorizon" to "We can hold a message for up to {days} days.",
+        "apiRefusals.scheduledTextTooLong" to "A scheduled text can be up to {max} characters.",
         "apiRefusals.scheduledTextQuietHours" to
             "That lands at {hour}:00 in the customer's quiet hours. Confirm to schedule it anyway.",
         "apiRefusals.scheduledTextKeyUsed" to
@@ -382,6 +401,8 @@ object ApiErrorStrings : AppStrings.Section {
             "Row {row} exceeds {limit} other phone numbers.",
         "apiRefusals.noActiveSendingNumber" to
             "There is no active number available to send from.",
+        "apiRefusals.checklistLineGone" to "Somebody took that off the checklist.",
+        "apiRefusals.checklistFull" to "A checklist can have up to 50 items.",
         "apiErrors.unauthorized" to "You're signed out. Sign in again to carry on.",
         "apiErrors.forbidden" to "You don't have access to that.",
         "apiErrors.subscription_inactive" to "Your subscription isn't active.",
@@ -652,8 +673,16 @@ object ApiErrorStrings : AppStrings.Section {
             "L’inscription comme entreprise individuelle permet un seul numéro.",
         "apiRefusals.teamAlreadyMember" to
             "Cette personne est déjà membre de cet espace de travail.",
+        "apiRefusals.teamInviteGone" to "Cette invitation a déjà été utilisée ou annulée.",
         "apiRefusals.teamInviteNoLongerValid" to
             "Cette invitation a expiré ou a déjà été utilisée. Demandez-en une nouvelle à votre équipe.",
+        "apiRefusals.moneyBackOwnerOnly" to "Seul le propriétaire peut demander le remboursement.",
+        "apiRefusals.moneyBackOver" to "Vos 30 premiers jours sont passés, donc le premier paiement ne peut plus être remboursé.",
+        "apiRefusals.personHasEveryNumber" to "Les propriétaires et les administrateurs peuvent utiliser tous les numéros.",
+        "apiRefusals.numberGone" to "Ce numéro ne fait plus partie de votre espace de travail.",
+        "apiRefusals.personLeft" to "Cette personne ne fait plus partie de l’équipe.",
+        "apiRefusals.teamAdminInviteNeedsEmail" to
+            "Un administrateur ne peut être invité que par courriel.",
         "apiRefusals.teamInvitePlanChanged" to
             "Votre forfait a changé. Réessayez d’envoyer l’invitation.",
         "apiRefusals.teamInviteScheduledSeatLimit" to
@@ -709,6 +738,16 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.quoteTextRetry" to "Le texto du devis a échoué. Réessayez dans la conversation.",
         "apiRefusals.quoteNotFound" to "Devis introuvable.",
         "apiRefusals.quoteExpiryFuture" to "Choisissez une date d’expiration future pour ce devis.",
+        "apiRefusals.quoteAlreadyAccepted" to "Le client vient d'accepter le devis précédent.",
+        "apiRefusals.photosNoConversation" to "Cette tâche n'a pas de conversation où envoyer les photos.",
+        "apiRefusals.photosTextRetry" to "Le texto avec les photos a échoué. Réessayez dans la conversation.",
+        "apiRefusals.photosGone" to "Ces photos ont déjà été supprimées.",
+        "apiRefusals.quoteReminderUnavailable" to "Le client n'a pas besoin d'un rappel pour ce devis en ce moment.",
+        "apiRefusals.paymentNotFound" to "Ce paiement est introuvable.",
+        "apiRefusals.paymentCalledOff" to "Ce paiement a été annulé.",
+        "apiRefusals.paymentByCardStays" to "Un paiement par carte ne peut pas être annulé ici. Remboursez-le plutôt dans Stripe.",
+        "apiRefusals.paymentReminderUnavailable" to "Le client n'a pas besoin d'un rappel à ce sujet en ce moment.",
+        "apiRefusals.paymentReminderFailed" to "Le rappel a échoué. Réessayez dans la conversation.",
         "apiRefusals.quoteDraftLocked" to "Ce brouillon de devis ne peut plus être modifié.",
         "apiRefusals.quoteDeclineUnavailable" to "Ce devis ne peut plus être refusé.",
         "apiRefusals.quoteUndoUnavailable" to "Ce devis ne peut plus être rouvert.",
@@ -771,6 +810,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.bookingDuePrecision" to "Indiquez une heure ou une date pour cette tâche.",
         "apiRefusals.remindersWorkspaceNotFound" to "Cet espace de travail est introuvable.",
         "apiRefusals.scheduledTextHorizon" to "Vous pouvez planifier un texto jusqu’à {days} jours à l’avance.",
+        "apiRefusals.scheduledTextTooLong" to "Un texto planifié peut contenir jusqu’à {max} caractères.",
         "apiRefusals.scheduledTextQuietHours" to
             "Ce texto arrive vers {hour} h pendant les heures de silence du client. Confirmez pour le programmer quand même.",
         "apiRefusals.scheduledTextKeyUsed" to
@@ -794,6 +834,8 @@ object ApiErrorStrings : AppStrings.Section {
             "La ligne {row} contient plus de {limit} autres numéros de téléphone.",
         "apiRefusals.noActiveSendingNumber" to
             "Il n’y a aucun numéro actif pour envoyer ce texto.",
+        "apiRefusals.checklistLineGone" to "Quelqu’un a retiré cet élément de la liste.",
+        "apiRefusals.checklistFull" to "Une liste peut avoir jusqu’à 50 éléments.",
         "apiErrors.unauthorized" to "Vous êtes déconnecté. Reconnectez-vous pour continuer.",
         "apiErrors.forbidden" to "Vous n'avez pas accès à cela.",
         "apiErrors.subscription_inactive" to "Votre abonnement n'est pas actif.",

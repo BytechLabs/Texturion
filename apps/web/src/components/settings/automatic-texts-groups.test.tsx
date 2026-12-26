@@ -33,7 +33,7 @@ function open(company: Partial<CompanyView> = {}, canEdit = true) {
 beforeEach(() => save.mockReset());
 afterEach(cleanup);
 
-describe("the rating question", () => {
+describe("asking how it went after a task", () => {
   it("shows the text a customer gets, with the business named", () => {
     open();
     expect(screen.queryByText(/Thanks for having Ace Plumbing out/)).not.toBeNull();
@@ -63,7 +63,7 @@ describe("more options", () => {
 
   it("are open once somebody has changed one of them", () => {
     open({ hold_rating_ask_on_reply: false });
-    const holding = screen.getByRole("switch", { name: "Hold the rating question" });
+    const holding = screen.getByRole("switch", { name: "Hold asking how it went" });
     expect(holding.getAttribute("aria-checked")).toBe("false");
   });
 

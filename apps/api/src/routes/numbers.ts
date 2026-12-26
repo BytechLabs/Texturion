@@ -1,4 +1,5 @@
 import {
+  ASSIGNABLE_ROLES,
   billingCurrencyOf,
   companySettingDefault,
   isValidBusinessHours,
@@ -8,6 +9,7 @@ import {
 } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { z } from "zod";
 
 import type { AfterHoursCalls, RingStrategy } from '@loonext/shared';
@@ -1136,6 +1138,38 @@ numbersRoutes.patch("/:id/identity", requireCapability("numbers.manage"), async 
   return c.json(identity);
 });
 
+interface AccessRule {
+  principal_kind: "all" | "role" | "user";
+  principal: string | null;
+  level: "text" | "note" | "none";
+}
+
+/**
+ * The rules as one of the three shapes the number's screen draws. D237: `people` are those
+ * whose own level differs, when there are any.
+ */
+function accessShape(rules: AccessRule[]) {
+  const everybody = rules.find((rule) => rule.principal_kind === "all");
+  const role = rules.find((rule) => rule.principal_kind === "role");
+  const named = rules.flatMap((rule) =>
+    rule.principal_kind === "user" && rule.principal ? [{ user_id: rule.principal, level: rule.level }] : [],
+  );
+  const people = named.length > 0 ? { people: named } : {};
+  if (role) return { access: "role", role: role.principal, level: role.level, ...people };
+  if (rules.length === 0 || everybody?.level === "text") return { access: "everyone", ...people };
+  if (everybody) return { access: "role", role: "member", level: "note", ...people };
+
+  const allowed = named.filter((person) => person.level !== "none");
+  // Everybody was left out one by one, which is only owners and admins.
+  if (allowed.length === 0) return { access: "role", role: "admin", level: "text" };
+  return {
+    access: "users",
+    user_ids: allowed.map((person) => person.user_id),
+    level: allowed.every((person) => person.level === "text") ? "text" : "note",
+    ...people,
+  };
+}
+
 /** GET /v1/numbers/:id/access — the number's current access shape (O/A). */
 numbersRoutes.get("/:id/access", requireCapability("numbers.manage"), async (c) => {
   const env = getEnv(c.env);
@@ -1162,28 +1196,9 @@ numbersRoutes.get("/:id/access", requireCapability("numbers.manage"), async (c) 
     .eq("company_id", companyId)
     .eq("phone_number_id", id);
   if (error) throw new Error(`number_access lookup failed: ${error.message}`);
-  const rules = (data ?? []) as {
-    principal_kind: "all" | "role" | "user";
-    principal: string | null;
-    level: "text" | "note";
-  }[];
+  const rules = (data ?? []) as AccessRule[];
 
-  if (rules.length === 0) return c.json({ access: "everyone" });
-  const roleRule = rules.find((rule) => rule.principal_kind === "role");
-  if (roleRule) {
-    return c.json({
-      access: "role",
-      role: roleRule.principal,
-      level: roleRule.level,
-    });
-  }
-  return c.json({
-    access: "users",
-    user_ids: rules
-      .filter((rule) => rule.principal_kind === "user")
-      .map((rule) => rule.principal),
-    level: rules[0]?.level ?? "text",
-  });
+  return c.json(accessShape(rules));
 });
 
 /**
@@ -1228,120 +1243,115 @@ numbersRoutes.get("/:id/access", requireCapability("numbers.manage"), async (c) 
  * owner-facing route with the gate removed.
  */
 numbersRoutes.get("/access/me", requireCapability("workspace.access"), async (c) => {
-  const db = getDb(getEnv(c.env));
-  const companyId = c.get("companyId");
   const userId = c.get("userId");
-
-  const { data, error } = await db.rpc("member_number_access_explained", {
-    p_user_id: userId,
-    p_company_id: companyId,
-  });
-  if (error) {
-    throw new Error(`member_number_access_explained failed: ${error.message}`);
-  }
-
-  // Unfiltered by access ON PURPOSE, and it is the whole point: a member is
-  // told about the numbers they CANNOT reach as well as the ones they can.
-  // Only the E.164 and the verdict cross the wire — never the line's label,
-  // greeting or any of the identity a hidden number carries.
-  const { data: numberRows, error: numberError } = await db
-    .from("phone_numbers")
-    .select("id,number_e164")
-    .eq("company_id", companyId)
-    .neq("status", "released");
-  if (numberError) {
-    throw new Error(`phone_numbers lookup failed: ${numberError.message}`);
-  }
-  const numbers = new Map(
-    (numberRows ?? []).map((row) => [
-      (row as { id: string }).id,
-      (row as { number_e164: string }).number_e164,
-    ]),
-  );
-
-  const rows = (data ?? []) as {
-    phone_number_id: string;
-    level: "text" | "note" | "none";
-    decided_by: string;
-    principal: string | null;
-  }[];
-
-  return c.json({
-    user_id: userId,
-    numbers: rows
-      .filter((row) => numbers.has(row.phone_number_id))
-      .map((row) => ({
-        phone_number_id: row.phone_number_id,
-        number_e164: numbers.get(row.phone_number_id) ?? null,
-        level: row.level,
-        decided_by: row.decided_by,
-        principal: row.principal,
-      })),
-  });
+  return c.json({ user_id: userId, numbers: await explainedNumbers(c, userId, false) });
 });
 
 numbersRoutes.get("/access/explain/:userId", requireCapability("numbers.manage"), async (c) => {
-  const env = getEnv(c.env);
-  const db = getDb(env);
+  const userId = pathUuid(c, "userId");
+  return c.json({ user_id: userId, numbers: await explainedNumbers(c, userId, true) });
+});
+
+const newcomerQuerySchema = z.object({ role: z.enum(ASSIGNABLE_ROLES) });
+
+/** D237: GET /v1/numbers/access/newcomer?role= — what somebody invited in that role starts with. */
+numbersRoutes.get("/access/newcomer", requireCapability("team.manage"), async (c) => {
+  const { role } = parseWith(newcomerQuerySchema, c.req.query());
+  const levels = await getDb(getEnv(c.env)).rpc("number_access_for", {
+    p_company_id: c.get("companyId"),
+    p_role: role,
+  });
+  if (levels.error) throw new Error(`number_access_for failed: ${levels.error.message}`);
+  return c.json({ numbers: await withNumbers(c, levels.data as ExplainedLevel[], true) });
+});
+
+interface ExplainedLevel {
+  phone_number_id: string;
+  level: "text" | "note" | "none";
+  decided_by: string;
+  principal: string | null;
+}
+
+async function explainedNumbers(c: Context<AppEnv>, userId: string, named: boolean) {
+  const { data, error } = await getDb(getEnv(c.env)).rpc("member_number_access_explained", {
+    p_user_id: userId,
+    p_company_id: c.get("companyId"),
+  });
+  if (error) throw new Error(`member_number_access_explained failed: ${error.message}`);
+  return withNumbers(c, data as ExplainedLevel[], named);
+}
+
+/**
+ * The levels with each number's digits. The hidden ones are in it on purpose, because a
+ * member is told what they can't reach as well, and then only the digits cross. Its name is
+ * for whoever manages the numbers. A released number is gone, so it is left out.
+ */
+async function withNumbers(c: Context<AppEnv>, levels: ExplainedLevel[] | null, named: boolean) {
+  const { data, error } = await getDb(getEnv(c.env))
+    .from("phone_numbers")
+    .select("id,number_e164,label")
+    .eq("company_id", c.get("companyId"))
+    .neq("status", "released");
+  if (error) throw new Error(`phone_numbers lookup failed: ${error.message}`);
+  const numbers = new Map(
+    ((data ?? []) as { id: string; number_e164: string | null; label: string | null }[]).map((row) => [row.id, row]),
+  );
+  return (levels ?? [])
+    .filter((row) => numbers.has(row.phone_number_id))
+    .map((row) => ({
+      phone_number_id: row.phone_number_id,
+      number_e164: numbers.get(row.phone_number_id)?.number_e164 ?? null,
+      ...(named ? { label: numbers.get(row.phone_number_id)?.label ?? null } : {}),
+      level: row.level,
+      decided_by: row.decided_by,
+      principal: row.principal,
+    }));
+}
+
+const personLevelSchema = z.strictObject({ level: z.enum(["text", "note", "none"]) });
+
+/**
+ * D237: PUT /v1/numbers/:id/access/people/:userId — what one person can do on this number.
+ * Everybody else keeps what they have.
+ */
+numbersRoutes.put("/:id/access/people/:userId", requireCapability("numbers.manage"), async (c) => {
+  const id = pathUuid(c, "id");
   const userId = pathUuid(c, "userId");
   const companyId = c.get("companyId");
+  const { level } = await parseJsonBody(c, personLevelSchema);
+  const db = getDb(getEnv(c.env));
 
-  const { data, error } = await db.rpc("member_number_access_explained", {
-    p_user_id: userId,
+  const { data: outcome, error } = await db.rpc("api_set_member_number", {
     p_company_id: companyId,
+    p_user_id: userId,
+    p_phone_number_id: id,
+    p_level: level,
   });
-  if (error) {
-    throw new Error(`member_number_access_explained failed: ${error.message}`);
+  if (error) throw new Error(`api_set_member_number failed: ${error.message}`);
+  if (outcome === "number_not_found") {
+    return errorResponse(c, "not_found", "This number is no longer in your workspace.", { key: "apiRefusals.numberGone" });
   }
-  const rows = (data ?? []) as {
-    phone_number_id: string;
-    level: "text" | "note" | "none";
-    decided_by:
-      | "user"
-      | "role"
-      | "all"
-      | "no-match"
-      | "unruled"
-      | "role-override"
-      | "not-a-member";
-    principal: string | null;
-  }[];
-
-  // The numbers themselves, so the screen can say "+1 415 555 0301" rather than
-  // a uuid. Unfiltered by access on purpose: the reader is an owner or admin,
-  // who reach every number by definition (#106, no self-lockout).
-  const { data: numberRows, error: numberError } = await db
-    .from("phone_numbers")
-    .select("id,number_e164,status")
-    .eq("company_id", companyId)
-    .neq("status", "released");
-  if (numberError) {
-    throw new Error(`phone_numbers lookup failed: ${numberError.message}`);
+  if (outcome === "person_not_found") {
+    return errorResponse(c, "not_found", "This person is no longer on the team.", { key: "apiRefusals.personLeft" });
   }
-  const numbers = new Map(
-    (numberRows ?? []).map((row) => [
-      (row as { id: string }).id,
-      row as { id: string; number_e164: string },
-    ]),
-  );
+  if (outcome === "has_every_number") {
+    return errorResponse(c, "conflict", "Owners and admins can use every number.", {
+      key: "apiRefusals.personHasEveryNumber",
+    });
+  }
 
-  return c.json({
-    user_id: userId,
-    numbers: rows
-      // A released number is gone; reporting access to it would be answering a
-      // question nobody asked with a row nobody can act on.
-      .filter((row) => numbers.has(row.phone_number_id))
-      .map((row) => {
-        const number = numbers.get(row.phone_number_id);
-        return {
-          phone_number_id: row.phone_number_id,
-          number_e164: number?.number_e164 ?? null,
-          level: row.level,
-          decided_by: row.decided_by,
-          principal: row.principal,
-        };
-      }),
+  const [member, number] = await Promise.all([
+    db.from("company_members").select("id").eq("company_id", companyId).eq("user_id", userId).limit(1),
+    db.from("phone_numbers").select("number_e164").eq("company_id", companyId).eq("id", id).limit(1),
+  ]);
+  await recordAuditFromRequest(db, c, {
+    companyId,
+    action: "member.number_changed",
+    targetType: "member",
+    targetId: member.data?.[0]?.id ?? null,
+    after: { number: number.data?.[0]?.number_e164, level },
   });
+  return c.json({ phone_number_id: id, user_id: userId, level });
 });
 
 /** PUT /v1/numbers/:id/access — replace the number's access rules (O/A). */

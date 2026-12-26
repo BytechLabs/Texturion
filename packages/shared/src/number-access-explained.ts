@@ -20,6 +20,8 @@
  */
 
 /** What the caller may do with the number. Mirrors `NumberAccessLevel`. */
+import { roleHasCapability } from "./capabilities";
+import type { MemberRole } from "./capabilities";
 import type { SayKey } from "./support";
 
 export type NumberAccessLevel = "text" | "note" | "none";
@@ -37,6 +39,8 @@ export type NumberAccessDecidedBy =
 export interface NumberAccessExplanation {
   phone_number_id: string;
   number_e164: string | null;
+  /** What the business calls it. Only for whoever manages the numbers. */
+  label?: string | null;
   level: NumberAccessLevel;
   decided_by: NumberAccessDecidedBy;
   /** The role a 'role' rule named. Null for every other kind. */
@@ -49,10 +53,10 @@ export interface NumberAccessExplanation {
  * "Can text" rather than "text" because the level is a capability, and an owner
  * scanning a list is asking a yes/no question about sending.
  */
-export function numberAccessLevelLabel(level: NumberAccessLevel, say: SayKey): string {
+export function numberAccessLevelLabel(level: NumberAccessLevel, say: SayKey, role: MemberRole = "member"): string {
   switch (level) {
     case "text": {
-      return say("domain.numberAccessCanText");
+      return say(roleHasCapability(role, "conversations.send") ? "domain.numberAccessCanText" : "domain.numberAccessCanRead");
     }
     case "note": {
       return say("domain.numberAccessNoteOnly");
@@ -61,6 +65,16 @@ export function numberAccessLevelLabel(level: NumberAccessLevel, say: SayKey): s
       return say("domain.numberAccessHidden");
     }
   }
+}
+
+/** D237: what one person's level can be. Somebody who can only look has nothing between seeing and not. */
+export function numberAccessChoices(role: MemberRole): NumberAccessLevel[] {
+  return roleHasCapability(role, "conversations.note") ? ["text", "note", "none"] : ["text", "none"];
+}
+
+/** D237: whether the numbers somebody uses are a choice in that role at all. */
+export function numberAccessIsChosen(role: MemberRole): boolean {
+  return role !== "owner" && role !== "admin" && roleHasCapability(role, "conversations.read");
 }
 
 /**

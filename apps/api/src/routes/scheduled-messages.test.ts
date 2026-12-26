@@ -92,7 +92,7 @@ it("returns a scheduled text on replay even when the destination clock now asks 
   });
 
   expect(response.status).toBe(200);
-  await expect(response.json()).resolves.toEqual({ scheduled_message: { id: SCHEDULED_ID } });
+  await expect(response.json()).resolves.toEqual({ scheduled_message: { id: SCHEDULED_ID, media: [] } });
   expect(sb.find("POST", "/rest/v1/rpc/api_schedule_message")[0].body).toMatchObject({
     p_idempotency_key: "schedule-1",
     p_needs_quiet_confirmation: true,
@@ -277,6 +277,42 @@ describe("PATCH /v1/scheduled-messages/:id follows the machine (#722)", () => {
     });
   });
 
+  it("sends a held text now, by its own clock, once a quiet hour is confirmed", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-28T06:30:00Z"), toFake: ["Date"] });
+    try {
+      const sb = supabaseStub(env);
+      sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+      sb.on("GET", "/rest/v1/scheduled_messages", () => ({
+        status: "held",
+        media: [],
+        conversation_id: CONVERSATION_ID,
+        created_by: auth.subject,
+        conversations: { phone_number_id: null, contact_phone_e164: "+14155550123", contacts: { timezone: "America/Los_Angeles" } },
+      }));
+      sb.on("GET", "/rest/v1/messages", () => []);
+      sb.on("GET", "/rest/v1/companies", () => [{ id: COMPANY_ID }]);
+      sb.on("PATCH", "/rest/v1/scheduled_messages", () => [{ id: SCHEDULED_ID, status: "pending" }]);
+      stubFetch(jwksRoute(auth), sb.route);
+      const token = await auth.token();
+      const sendNow = (body: Record<string, unknown>) =>
+        apiRequest(app, env, token, `/v1/scheduled-messages/${SCHEDULED_ID}`, {
+          method: "PATCH", companyId: COMPANY_ID, body: { send_now: true, ...body },
+        });
+
+      const late = await sendNow({});
+      const refused = await late.json<{ error: { code: string } }>();
+      expect(refused.error.code).toBe("quiet_hours_confirmation_required");
+      expect(sb.find("PATCH", "/rest/v1/scheduled_messages")).toHaveLength(0);
+
+      expect((await sendNow({ quiet_hours_confirmed: true })).status).toBe(200);
+      expect(sb.find("PATCH", "/rest/v1/scheduled_messages")[0].body).toMatchObject({
+        status: "pending", send_at: "2026-12-28T06:30:00.000Z", held_reason_key: null,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("hands a rescheduled text to the person who picked the time only when its author can no longer text", async () => {
     const author = "77777777-8888-4999-8aaa-bbbbbbbbbbbb";
     for (const authorMayText of [true, false]) {
@@ -378,5 +414,63 @@ describe("a scheduled text or thread that is not here is a 404, not a failure", 
       body: { body: "New words" },
     });
     expect(res.status).toBe(404);
+  });
+});
+
+describe("files on a scheduled text", () => {
+  const PNG = btoa(String.fromCodePoint(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0));
+  const media = [{ content_type: "image/png", base64: PNG }];
+
+  async function scheduleWithPhoto(outcome: string) {
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+    sb.on("GET", "/rest/v1/conversations", () => [
+      { contact_phone_e164: "+16135550142", contacts: { timezone: "America/Toronto" } },
+    ]);
+    sb.on("POST", "/rest/v1/rpc/api_schedule_message", (call) => ({
+      outcome,
+      scheduled_message: { id: SCHEDULED_ID, media: (call.body as { p_media: unknown }).p_media },
+    }));
+    sb.on("GET", /\/rest\/v1\//, () => []);
+    const files: string[] = [];
+    stubFetch(jwksRoute(auth), async (url, request) => {
+      if (!url.pathname.startsWith("/storage/v1/object/mms-media")) return undefined;
+      files.push(request.method);
+      return Response.json(request.method === "DELETE" ? [] : { Key: "x" });
+    }, sb.route);
+    const response = await apiRequest(app, env, await auth.token(), "/v1/scheduled-messages", {
+      method: "POST",
+      companyId: COMPANY_ID,
+      headers: { "Idempotency-Key": "schedule-photo" },
+      body: {
+        conversation_id: CONVERSATION_ID,
+        media,
+        send_at: new Date(Date.now() + 86_400_000).toISOString(),
+        quiet_hours_confirmed: true,
+      },
+    });
+    return { response, files, sb };
+  }
+
+  it("stores the photo and schedules it with no words", async () => {
+    const { response, files, sb } = await scheduleWithPhoto("scheduled");
+    expect(response.status).toBe(201);
+    await expect(response.json()).resolves.toEqual({
+      scheduled_message: { id: SCHEDULED_ID, media: [{ content_type: "image/png", size_bytes: 9 }] },
+    });
+    expect(files).toEqual(["POST"]);
+    expect(sb.find("POST", "/rest/v1/rpc/api_schedule_message")[0].body).toMatchObject({
+      p_body: "",
+      p_media: [{
+        storage_path: expect.stringMatching(new RegExp(`^${COMPANY_ID}/[0-9a-f-]{36}/0$`)),
+        content_type: "image/png",
+        sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      }],
+    });
+  });
+
+  it.each(["replayed", "thread_cap"])("keeps no second copy when the text was not written (%s)", async (outcome) => {
+    const { files } = await scheduleWithPhoto(outcome);
+    expect(files).toEqual(["POST", "DELETE"]);
   });
 });

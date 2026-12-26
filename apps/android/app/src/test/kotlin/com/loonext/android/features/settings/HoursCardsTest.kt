@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -27,6 +28,7 @@ import com.loonext.android.AppGraph
 import com.loonext.android.core.auth.SupabaseAuth
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.HoursException
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.MemberRole
@@ -374,17 +376,17 @@ class HoursCardsTest {
 
     @Test
     fun `somebody alone in the workspace is not asked who is on call`() {
-        render { OnCallCard(it) }
-        awaitUntil("the on-call line") { count(en("settingsMore.onCallAlone")) == 1 }
+        render { OnCallCard(it, company) }
+        awaitUntil("the on-call line") { count(en("domain.onCallAlone")) == 1 }
         assertEquals(0, count(en("settingsMore.onCallPut")))
     }
 
     @Test
     fun `somebody is put on call from one button, for the time that is picked`() {
         members = TWO_MEMBERS
-        render { OnCallCard(it) }
+        render { OnCallCard(it, company) }
         awaitUntil("the button") { count(en("settingsMore.onCallPut")) == 1 }
-        assertEquals(1, count(en(OnCall.NOBODY_KEY)))
+        assertEquals(1, count(en("domain.onCallNobody")))
         press(en("settingsMore.onCallPut"))
         assertEquals(1, count(en(OnCall.ESCALATION_KEY)))
         press(en("domain.onCallPresetWeek"))
@@ -395,16 +397,38 @@ class HoursCardsTest {
     }
 
     @Test
+    fun `nobody on call says what an after-hours call does under the current setting`() {
+        members = TWO_MEMBERS
+        company = company.copy(business_hours = mapOf("mon" to DayHours("08:00", "17:00")))
+        render { OnCallCard(it, company) }
+        awaitUntil("the rings line") { count(en("domain.onCallNobodyRings")) == 1 }
+        company = company.copy(after_hours_calls = "voicemail")
+        awaitUntil("the voicemail line") { count(en("domain.onCallNobodyVoicemail")) == 1 }
+    }
+
+    @Test
+    fun `a shift that has not started is under its own heading`() {
+        members = TWO_MEMBERS
+        shifts = """[$ONE_SHIFT,{"id":"s-2","user_id":"user-2","starts_at":"2098-01-01T00:00:00Z","ends_at":"2098-01-02T00:00:00Z"}]"""
+        render { OnCallCard(it, company) }
+        awaitUntil("the heading") { count(en("settingsMore.onCallLater")) == 1 }
+        val heading = compose.onNodeWithText(en("settingsMore.onCallLater")).getBoundsInRoot().top
+        val live = compose.onNodeWithText("Dana is on call until", substring = true).getBoundsInRoot().top
+        val later = compose.onNodeWithText("Sam, ", substring = true).getBoundsInRoot().top
+        assertTrue(live < heading && heading < later)
+    }
+
+    @Test
     fun `a shift ends from its row`() {
         members = TWO_MEMBERS
         shifts = """[{"id":"s-1","user_id":"user-2","starts_at":"2020-01-01T00:00:00Z","ends_at":"2099-01-01T00:00:00Z"}]"""
-        render { OnCallCard(it) }
+        render { OnCallCard(it, company) }
         val row = hasText("Sam is on call until", substring = true)
         awaitUntil("the shift") { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(0, count(en(OnCall.NOBODY_KEY)))
+        assertEquals(0, count(en("domain.onCallNobody")))
         compose.onNode(row).performScrollTo().performClick()
         compose.onNode(hasText(en("settingsMore.onCallEndShift")) and hasClickAction()).performClick()
-        awaitUntil("nobody on call") { count(en(OnCall.NOBODY_KEY)) == 1 }
+        awaitUntil("nobody on call") { count(en("domain.onCallNobody")) == 1 }
     }
 
     @Test

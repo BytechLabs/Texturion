@@ -8,7 +8,7 @@ import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import { errorResponse } from "../http/errors";
-import { notifyQuoteAccepted } from "../notifications/payment";
+import { notifyQuoteDecision } from "../notifications/payment";
 import { reportHandledFailure, workerEnv } from "../observability/capture";
 import {
   callerCountry,
@@ -108,7 +108,7 @@ publicQuoteRoutes.get("/q/:token", publicLinkGuard(), async (c) => {
     callerCountry(c),
   );
   if (resolved.outcome === "revoked") {
-    const withdrawal = unwrap<{ contact_locale: string | null; company_locale: string | null } | null>(
+    const withdrawal = unwrap<{ contact_locale: string | null; company_locale: string | null; replaced?: boolean } | null>(
       await db.rpc("api_public_quote_withdrawal", { p_token_hash: await hashToken(viewToken) }),
       "public quote withdrawal",
     );
@@ -116,6 +116,7 @@ publicQuoteRoutes.get("/q/:token", publicLinkGuard(), async (c) => {
       return c.json({
         withdrawn: true,
         status: "withdrawn",
+        replaced: withdrawal.replaced === true,
         locale: resolveLocale(withdrawal.contact_locale, withdrawal.company_locale),
       });
     }
@@ -266,10 +267,11 @@ publicQuoteRoutes.post("/q/:token/accept", publicLinkGuard(), async (c) => {
   }
 
   if (row.conversation_id) {
-    await notifyQuoteAccepted(env, {
+    await notifyQuoteDecision(env, {
       companyId: resolved.company_id,
       conversationId: row.conversation_id,
       quoteId: row.id,
+      decision: "accepted",
     }, db).catch((error: unknown) => {
       void reportHandledFailure(env, "quote-accepted-notification", error, {
         ids: { quoteId: row.id },
@@ -343,7 +345,8 @@ publicQuoteRoutes.post("/q/:token/accept", publicLinkGuard(), async (c) => {
 });
 
 publicQuoteRoutes.post("/q/:token/decline", publicLinkGuard(), async (c) => {
-  const db = getDb(getEnv(c.env));
+  const env = getEnv(c.env);
+  const db = getDb(env);
   const country = callerCountry(c);
   const resolved = await resolvePublicLink(db, c.req.param("token"), "quote_decline", country);
   if (!resolved.ok || !resolved.link_id || !resolved.subject_id || !resolved.company_id) {
@@ -359,5 +362,22 @@ publicQuoteRoutes.post("/q/:token/decline", publicLinkGuard(), async (c) => {
     p_reason: null,
     p_country: country,
   }), "public quote decline");
+  if (declined) {
+    const { company_id: companyId, subject_id: quoteId } = resolved;
+    // The no is already saved, so a failed alert must not reach the customer.
+    try {
+      const [quote] = unwrap<{ conversation_id: string }[]>(
+        await db.from("quotes").select("conversation_id").eq("company_id", companyId).eq("id", quoteId).limit(1),
+        "declined quote lookup",
+      );
+      if (quote) {
+        await notifyQuoteDecision(env, {
+          companyId, conversationId: quote.conversation_id, quoteId, decision: "declined",
+        }, db);
+      }
+    } catch (error) {
+      void reportHandledFailure(env, "quote-declined-notification", error, { ids: { quoteId } });
+    }
+  }
   return c.json({ declined }, declined ? 200 : 409);
 });

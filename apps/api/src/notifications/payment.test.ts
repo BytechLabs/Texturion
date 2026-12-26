@@ -21,7 +21,7 @@ import { fcmEnv, fcmService, makeServiceAccount } from "../test/fcm-account";
 import { supabaseStub } from "../test/routes-harness";
 import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
-import { notifyPayment, notifyQuoteAccepted, PAYMENT_PUSH_KIND, paymentAlert } from './payment';
+import { notifyPayment, notifyQuoteDecision, PAYMENT_PUSH_KIND, paymentAlert } from './payment';
 import type { PaymentNotification } from './payment';
 import { encodeBase64Url } from "./webpush";
 
@@ -336,7 +336,10 @@ describe("who hears about it", () => {
 });
 
 describe("what reaches the phones", () => {
-  it("sends quote acceptance through the payment channel in Canadian French", async () => {
+  it.each([
+    ["accepted", "Maria Alvarez a dit oui au devis", "Ouvrez-le pour planifier le travail."],
+    ["declined", "Maria Alvarez a dit non au devis", "Ouvrez-le pour lui écrire ou envoyer un nouveau devis."],
+  ] as const)("sends a quote that was %s through the payment channel in Canadian French", async (decision, title, body) => {
     const account = await makeServiceAccount();
     const service = fcmService();
     const w = await world({
@@ -347,18 +350,19 @@ describe("what reaches the phones", () => {
     });
     stubFetch(...w.routes, ...service.routes);
 
-    await notifyQuoteAccepted(fcmEnv(account), {
+    await notifyQuoteDecision(fcmEnv(account), {
       companyId: PAID.companyId,
       conversationId: PAID.conversationId,
       quoteId: REQUEST_ID,
+      decision,
     }, getDb(env));
 
     expect(service.sends).toHaveLength(1);
     expect(service.sends[0].message.data).toMatchObject({
       kind: PAYMENT_PUSH_KIND,
-      tag: `quote:accepted:${REQUEST_ID}`,
-      title: "Maria Alvarez a accepté la soumission",
-      body: "La soumission a été acceptée.",
+      tag: `quote:${decision}:${REQUEST_ID}`,
+      title,
+      body,
     });
   });
 

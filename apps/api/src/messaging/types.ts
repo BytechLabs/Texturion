@@ -41,6 +41,8 @@ export interface MessageRow {
   reaction_to_message_id?: string | null;
   reaction_emoji?: string | null;
   reaction_removed?: boolean;
+  /** When a note's author last changed its words. */
+  edited_at?: string | null;
   created_at: string;
   updated_at: string;
 }

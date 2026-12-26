@@ -4,6 +4,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { CompanyView } from "@/lib/api/types";
+
 import { OnCallCard } from "./on-call-card";
 
 const { crew, create, end, refetch } = vi.hoisted(() => ({
@@ -30,6 +32,10 @@ const DANA = { user_id: "u-1", display_name: "Dana" };
 const SAM = { user_id: "u-2", display_name: "Sam" };
 const HOUR = 3_600_000;
 const at = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
+const COMPANY = {
+  business_hours: { mon: { open: "08:00", close: "17:00" } },
+  after_hours_calls: "ring_everyone",
+} as unknown as CompanyView;
 const buttons = () => screen.queryAllByRole("button").map((button) => button.textContent);
 
 afterEach(() => {
@@ -42,25 +48,54 @@ afterEach(() => {
 describe(OnCallCard, () => {
   it("asks nothing of somebody who is alone in the workspace", () => {
     crew.members = [DANA];
-    render(<OnCallCard canEdit />);
+    render(<OnCallCard company={COMPANY} canEdit />);
     expect(screen.queryByText("It's only you here, so every call comes to you.")).not.toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("says nobody is on call, with one button", () => {
     crew.members = [DANA, SAM];
-    render(<OnCallCard canEdit />);
+    render(<OnCallCard company={COMPANY} canEdit />);
     expect(screen.queryByText(/Nobody is on call/)).not.toBeNull();
     expect(buttons()).toEqual(["Put somebody on call"]);
+  });
+
+  it("says what after-hours calls do under the current setting", () => {
+    crew.members = [DANA, SAM];
+    const card = render(<OnCallCard company={COMPANY} canEdit />);
+    const line = () => screen.getByText(/Nobody is on call/).textContent;
+    expect(line()).toBe(
+      "Nobody is on call, so after-hours calls ring everyone who can see the number.",
+    );
+    card.rerender(
+      <OnCallCard company={{ ...COMPANY, after_hours_calls: "voicemail" }} canEdit />,
+    );
+    expect(line()).toBe("Nobody is on call, so after-hours calls go to voicemail.");
+    card.rerender(<OnCallCard company={{ ...COMPANY, business_hours: {} }} canEdit />);
+    expect(line()).toBe("Nobody is on call.");
+  });
+
+  it("keeps a shift that has not started apart from the one that is on", () => {
+    crew.members = [DANA, SAM];
+    crew.shifts = [
+      { id: "s-1", user_id: "u-2", starts_at: at(-1), ends_at: at(5) },
+      { id: "s-2", user_id: "u-1", starts_at: at(48), ends_at: at(60) },
+    ];
+    render(<OnCallCard company={COMPANY} canEdit />);
+    const now = screen.getByRole("button", { name: /^Sam is on call until/ });
+    const later = screen.getByRole("button", { name: /^Dana, / });
+    const heading = screen.getByRole("heading", { name: "Coming up" });
+    expect(now.compareDocumentPosition(heading)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(heading.compareDocumentPosition(later)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("asks for the person and the time once the button is pressed", async () => {
     crew.members = [DANA, SAM];
     create.mockResolvedValue({});
-    render(<OnCallCard canEdit />);
+    render(<OnCallCard company={COMPANY} canEdit />);
     fireEvent.click(screen.getByRole("button", { name: "Put somebody on call" }));
     expect(
-      screen.getByRole("radio", { name: "Tonight 6pm until 8am tomorrow" }).getAttribute("aria-checked"),
+      screen.getByRole("radio", { name: "Tonight 6 PM until 8 AM tomorrow" }).getAttribute("aria-checked"),
     ).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: /The next 7 days/ }));
     fireEvent.click(screen.getByRole("button", { name: "Put on call" }));
@@ -73,7 +108,7 @@ describe(OnCallCard, () => {
   it("ends a shift from its row", () => {
     crew.members = [DANA, SAM];
     crew.shifts = [{ id: "s-1", user_id: "u-2", starts_at: at(-1), ends_at: at(5) }];
-    render(<OnCallCard canEdit />);
+    render(<OnCallCard company={COMPANY} canEdit />);
     expect(screen.queryByText(/Nobody is on call/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Sam is on call until/ }));
     fireEvent.click(screen.getByRole("button", { name: "End shift" }));
@@ -83,7 +118,7 @@ describe(OnCallCard, () => {
   it("shows a member who is on call, with nothing to press", () => {
     crew.members = [DANA, SAM];
     crew.shifts = [{ id: "s-1", user_id: "u-2", starts_at: at(-1), ends_at: at(5) }];
-    render(<OnCallCard canEdit={false} />);
+    render(<OnCallCard company={COMPANY} canEdit={false} />);
     expect(screen.queryByText(/^Sam is on call until/)).not.toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
   });
@@ -91,7 +126,7 @@ describe(OnCallCard, () => {
   it("shows only the retry line when the shifts can't load", () => {
     crew.members = [DANA, SAM];
     crew.failed = true;
-    render(<OnCallCard canEdit />);
+    render(<OnCallCard company={COMPANY} canEdit />);
     expect(buttons()).toEqual(["Try again"]);
     expect(screen.queryByText(/Nobody is on call/)).toBeNull();
   });

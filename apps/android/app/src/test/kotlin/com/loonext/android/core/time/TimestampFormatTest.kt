@@ -96,6 +96,18 @@ class TimestampFormatTest {
     }
 
     @Test
+    fun `a planned time is the weekday and a short clock, with no year`() {
+        fun planned(iso: String, locale: String = "en") =
+            TimestampFormat.label(iso, TimestampFormat.Style.SCHEDULE, locale, now, zone)
+        assertEquals("5 PM", planned("2026-11-10T22:00:00Z"))
+        assertEquals("5:46 PM", planned("2026-11-10T22:46:00Z"))
+        assertEquals("Wed 8 AM", planned("2026-11-11T13:00:00Z"))
+        assertEquals("Nov 20, 8 AM", planned("2026-11-20T13:00:00Z"))
+        assertEquals("Jan 4, 8 AM", planned("2027-01-04T13:00:00Z"))
+        assertEquals("mer. 8 h", planned("2026-11-11T13:00:00Z", "fr-CA"))
+    }
+
+    @Test
     fun `french words and day-month order`() {
         assertEquals("maintenant", short("2026-11-10T19:59:40Z", "fr-CA"))
         assertEquals("Hier", short("2026-11-09T20:42:00Z", "fr-CA"))

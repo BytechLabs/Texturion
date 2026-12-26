@@ -87,9 +87,6 @@ function BusinessHoursCard({
   return (
     <SettingsCard
       id="business-hours"
-      description={t("appShell.hoursDescription", {
-        timezone: timezoneName(company.timezone, t.locale),
-      })}
       footer={
         canEdit && dirty ? (
           <div className="flex items-center justify-end">
@@ -121,6 +118,9 @@ function BusinessHoursCard({
             onChange={patchDay}
           />
         )}
+        <p className="text-xs text-muted-foreground">
+          {t("appShell.hoursDescription", { timezone: timezoneName(company.timezone, t.locale) })}
+        </p>
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -152,7 +152,7 @@ export default function BusinessHoursSettingsPage() {
         <div className="space-y-6">
           <BusinessHoursCard company={company.data} canEdit={canEdit} />
           <ClosedDatesCard company={company.data} canEdit={canEdit} />
-          <OnCallCard canEdit={canEdit} />
+          <OnCallCard company={company.data} canEdit={canEdit} />
         </div>
       ))}
     </SettingsPage>

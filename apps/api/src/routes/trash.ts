@@ -4,7 +4,8 @@
  * route is in routes/attachments.ts, because its uploader may also delete it.
  *
  * Every route here asks for `records.delete`: owner and admin by default, never a
- * member. Deleting is a soft move into the Trash: the item is hidden from every
+ * member. The one exception is somebody's own note, which its author can delete
+ * and put back. Deleting is a soft move into the Trash: the item is hidden from every
  * read path at once and restorable until the daily job (or "Delete forever")
  * erases it. The #106 number-access list is applied INSIDE the SQL, so a member
  * who cannot see a number can neither delete nor restore anything on it.
@@ -18,13 +19,14 @@
  *
  * Audit events carry ids and kinds, never content.
  */
+import { roleHasCapability } from "@loonext/shared";
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { z } from "zod";
 
 import { assertEgressWithinAllowance, assertMintRateWithinLimit } from "../attachments/egress";
 import { recordAuditFromRequest } from "../audit/log";
-import { requireCapability } from "../auth/company";
+import { requireCapability, roleRefused } from "../auth/company";
 import { resolveNumberAccess } from "../auth/number-access";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
@@ -82,6 +84,28 @@ async function whoIs(c: Ctx) {
   };
 }
 
+/**
+ * Whether this person may delete a message, or put back one that is `deleted`.
+ * Somebody who can't delete records can still do both to a note they wrote,
+ * unless somebody else deleted it.
+ */
+async function mayMoveMessage(c: Ctx, id: string, deleted: boolean): Promise<boolean> {
+  const userId = c.get("userId");
+  if (roleHasCapability(c.get("role"), "records.delete")) return true;
+  const notes = getDb(getEnv(c.env))
+    .from("messages")
+    .select("id")
+    .eq("company_id", c.get("companyId"))
+    .eq("id", id)
+    .eq("direction", "note")
+    .eq("sent_by_user_id", userId);
+  const own = unwrap<{ id: string }[]>(
+    await (deleted ? notes.eq("deleted_by_user_id", userId) : notes.is("deleted_at", null)).limit(1),
+    "own note lookup",
+  );
+  return own.length > 0;
+}
+
 function notInTrash(c: Ctx) {
   return errorResponse(c, "not_found", "That item is not in the Trash.");
 }
@@ -89,9 +113,10 @@ function notInTrash(c: Ctx) {
 /** DELETE /v1/messages/:id — one message or internal note into the Trash. */
 trashRoutes.delete(
   "/messages/:id",
-  requireCapability("records.delete"),
+  requireCapability("conversations.note"),
   async (c) => {
     const id = pathUuid(c, "id");
+    if (!(await mayMoveMessage(c, id, false))) return roleRefused(c);
     const who = await whoIs(c);
 
     const result = unwrap<{
@@ -105,7 +130,8 @@ trashRoutes.delete(
         p_user_id: who.userId,
         p_message_id: id,
         p_hidden_number_ids: who.hidden,
-        p_include_tasks: c.req.query("include_tasks") === "true",
+        p_include_tasks: c.req.query("include_tasks") === "true"
+          && roleHasCapability(c.get("role"), "records.delete"),
       }),
       "message trash",
     );
@@ -354,9 +380,13 @@ export function nestTrashDetails<T extends { id: string; deleted_at: string } & 
 /** POST /v1/trash/restore — put one item back. */
 trashRoutes.post(
   "/trash/restore",
-  requireCapability("records.delete"),
+  requireCapability("conversations.note"),
   async (c) => {
     const body = await parseJsonBody(c, restoreSchema);
+    const allowed = body.kind === "message"
+      ? await mayMoveMessage(c, body.id, true)
+      : roleHasCapability(c.get("role"), "records.delete");
+    if (!allowed) return roleRefused(c);
     const who = await whoIs(c);
 
     const result = unwrap<{ outcome: string; scheduled_restored?: number; scheduled_missed?: number }>(

@@ -1206,7 +1206,7 @@ describe("S34, emails", () => {
 
   it("reads the invite's id from the row routes/team.ts answers with", () => {
     expect(source("apps/api/src/routes/team.ts")).toContain(
-      "return c.json({ ...invite, email_sent: emailSent }, resendInviteId ? 200 : 201);",
+      "return c.json({ ...publicInvite(invite), email_sent: emailSent }, resendInviteId ? 200 : 201);",
     );
   });
 
