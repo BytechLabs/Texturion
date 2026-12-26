@@ -1,4 +1,4 @@
-import { Home, Inbox, ListChecks, PhoneIncoming, Settings, Users } from 'lucide-react';
+import { Inbox, ListChecks, PhoneIncoming, Settings, Users, Zap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 import type { MemberRole } from "@loonext/shared";
@@ -35,7 +35,7 @@ export interface NavItem {
 const FOR_YOU_NAV: NavItem = {
   labelKey: "shell.navForYouTitleCase",
   href: "/for-you",
-  icon: Home,
+  icon: Zap,
 };
 const INBOX_NAV: NavItem = {
   labelKey: "shell.navInbox",

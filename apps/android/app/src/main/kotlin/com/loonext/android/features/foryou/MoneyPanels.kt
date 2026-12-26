@@ -31,7 +31,7 @@ import com.loonext.android.ui.common.formatPhone
 import java.time.Duration
 import java.time.Instant
 
-/** Who still owes money, oldest first: they paid, or they need a reminder (D257). */
+/** Who still owes money, oldest first: they paid, or they need a reminder (D259). */
 @Composable
 internal fun MoneyOwedPanel(
     owed: MoneyOwed,

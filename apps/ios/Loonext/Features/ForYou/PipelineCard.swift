@@ -61,7 +61,7 @@ struct PipelineReportResponse: Codable, Sendable {
     @Default<DefaultEmptyList<PipelineStageTag>> var stages: [PipelineStageTag] = []
 }
 
-/// #354, D261 — how many of the quotes were won. The page leaves it out when
+/// #354, D262 — how many of the quotes were won. The page leaves it out when
 /// nothing has been quoted, since "0%" would be untrue and discouraging.
 ///
 /// The line says it all until five quotes have been answered. From then on it opens

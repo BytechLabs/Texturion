@@ -2,7 +2,7 @@ import Foundation
 
 /// #736: what follows the list of needs on the For you page, as panels a member
 /// arranges: which ones, in what order, and whether each is one line that opens
-/// where it stands or stays open (D261).
+/// where it stands or stays open (D262).
 ///
 /// The hand-port of `packages/shared/src/dashboard-layout.ts`, minus
 /// `placePanels`: a phone is one column, so every width of an open panel is

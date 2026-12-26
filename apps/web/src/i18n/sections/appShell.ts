@@ -47,7 +47,6 @@ export const appShellEn = {
 
   // ── Contacts list ─────────────────────────────────────────────────────────
   contactsTitle: "Contacts",
-  contactsImportCsv: "Import CSV",
 
   // ── Contact detail ────────────────────────────────────────────────────────
   contactLoading: "Loading contact",
@@ -555,7 +554,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Liste des clients ─────────────────────────────────────────────────────
   contactsTitle: "Clients",
-  contactsImportCsv: "Importer un CSV",
 
   // ── Fiche client ──────────────────────────────────────────────────────────
   contactLoading: "Chargement du client",

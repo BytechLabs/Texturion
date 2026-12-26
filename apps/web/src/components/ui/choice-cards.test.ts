@@ -19,8 +19,6 @@ import { ChoiceCards } from "./choice-cards";
  */
 const OPEN_EXCEPTIONS: Record<string, string> = {
   "app/onboarding/plan/page.tsx": "radio cards with a price: the plan choice",
-  "components/contacts/duplicate-contacts-card.tsx":
-    "which record survives a merge: each row also has a button that copies its number",
   "components/numbers/number-picker.tsx":
     "rows of live numbers: results to pick from, not options with consequences",
 };
@@ -83,6 +81,7 @@ describe("#746 one ChoiceCards", () => {
       .map(({ path }) => path);
     expect(users).toEqual(
       expect.arrayContaining([
+        "components/contacts/duplicate-contacts.tsx",
         "components/settings/ring-card.tsx",
         "components/settings/after-hours-calls-card.tsx",
         "components/settings/number-access-dialog.tsx",
@@ -95,7 +94,6 @@ describe("#746 one ChoiceCards", () => {
   it("the choices it cannot draw use the shared mark and tint", () => {
     const pickers = [
       "app/onboarding/plan/page.tsx",
-      "components/contacts/duplicate-contacts-card.tsx",
       "components/numbers/number-picker.tsx",
     ];
     for (const path of pickers) {

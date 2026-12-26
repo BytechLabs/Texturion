@@ -6,7 +6,6 @@ import { CountPill } from "@/components/ui/count-pill";
 import {
   AtSign,
   Bell,
-  CheckCheck,
   ListChecks,
   MessageSquareText,
   PhoneMissed,
@@ -27,16 +26,19 @@ import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import {
   useMarkAllNotificationsRead,
-  useMarkNotificationReadItem,
+  useMarkNotificationsRead,
   useNotificationsFeed,
   useNotificationsUnreadCount,
 } from "@/lib/api/notifications";
 import { flattenPages } from "@/lib/api/pagination";
+import { browserTimezone } from "@/lib/format/time";
 import { threadHref } from "@/lib/inbox/thread-href";
+import { groupNotifications } from "@/lib/notifications/group-messages";
+import type { NotificationRow } from "@/lib/notifications/group-messages";
 import { usePushSubscription } from "@/lib/push/use-push-subscription";
 import type { NotificationItem, NotificationType } from "@/lib/api/types";
 import { contactDisplayName } from "@/lib/format/phone";
-import { NotificationPauseNotice } from "./pause-notice";
+import { isAlertsPaused, NotificationPauseNotice } from "./pause-notice";
 import { Timestamp } from "@/components/ui/timestamp";
 import { useForYouNotificationsRealtime } from "@/lib/realtime/for-you-notifications";
 import { cn } from "@/lib/utils";
@@ -55,11 +57,14 @@ const TYPE_ICON: Record<NotificationType, typeof MessageSquareText> = {
   webhook_disabled: Bell,
 };
 
-/** One-line, past-tense summary of a notification (calm — the name is the hero). */
-function describe(item: NotificationItem, name: string, t: Translate): string {
+/** What happened, in one line. */
+function describe({ item, count }: NotificationRow, t: Translate): string {
+  const name = contactDisplayName(item.contact);
   switch (item.type) {
     case "inbound_message": {
-      return t("misc.notifInboundMessage", { name });
+      return count > 1
+        ? t("misc.newMessagesMany", { count, name })
+        : t("misc.notifInboundMessage", { name });
     }
     case "assigned": {
       return t("misc.notifAssigned", { name });
@@ -94,77 +99,62 @@ function deepLink(item: NotificationItem): string | null {
     : null;
 }
 
-function NotificationRow({
-  item,
+function FeedRow({
+  row,
   onSelect,
 }: {
-  item: NotificationItem;
-  onSelect: (item: NotificationItem) => void;
+  row: NotificationRow;
+  onSelect: (row: NotificationRow) => void;
 }) {
   const t = useT();
+  const { item } = row;
   const Icon = TYPE_ICON[item.type] ?? Bell;
-  const name = contactDisplayName(item.contact);
-  const href = deepLink(item);
+  const unread = row.unread.length > 0;
+  const what = describe(row, t);
 
   const body = (
     <>
-      {/* Unread dot (petrol) points; read items recede to a hollow slot so the
-          row height never jumps. */}
       <span
         aria-hidden
         className={cn(
-          "mt-1.5 size-1.5 shrink-0 rounded-full",
-          item.unread ? "bg-primary" : "bg-transparent",
+          "mt-[7px] size-1.5 shrink-0 rounded-full",
+          unread ? "bg-primary" : "bg-transparent",
         )}
       />
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <Icon className="size-4" strokeWidth={1.75} aria-hidden />
-      </span>
+      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
       <span className="min-w-0 flex-1">
         <span
+          title={what}
           className={cn(
-            "block truncate text-sm",
-            item.unread
-              ? "font-medium text-foreground"
-              : "text-muted-foreground",
+            "line-clamp-2 text-sm break-words",
+            unread ? "font-medium text-foreground" : "text-muted-foreground",
           )}
         >
-          {describe(item, name, t)}
+          {what}
         </span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">
-          <Timestamp at={item.created_at} style="short" />
-        </span>
+        <Timestamp at={item.created_at} style="short" className="text-xs text-muted-foreground" />
       </span>
     </>
   );
+  const shape = "flex w-full items-start gap-3 px-4 py-2.5 text-left";
 
   // A notification without a destination remains readable outside a button.
-  if (!href) {
-    return (
-      <div className="flex w-full items-start gap-3 px-4 py-3 text-left">
-        {body}
-      </div>
-    );
-  }
+  if (!deepLink(item)) return <div className={shape}>{body}</div>;
 
   return (
     <button
       type="button"
-      onClick={() => onSelect(item)}
-      className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors duration-150 ease-out hover:bg-app-hover"
+      onClick={() => onSelect(row)}
+      className={cn(
+        shape,
+        "transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+      )}
     >
       {body}
     </button>
   );
 }
 
-/**
- * The notifications feed body (header row + list + pagination), shared by the
- * bell popover (desktop / page headers) and the mobile account sheet (#100).
- * Owns its own queries; `active` gates the feed fetch so a collapsed host
- * never loads pages. Selecting an item marks it (and everything older) read,
- * deep-links to its thread, and asks the host to dismiss via `onNavigate`.
- */
 /**
  * The offer to turn on browser notifications, made where someone is already
  * looking for them.
@@ -179,57 +169,68 @@ function PushOffer() {
   const t = useT();
   const push = usePushSubscription();
 
-  if (push.phase === "idle") {
-    return (
-      <div className="flex items-center justify-between gap-3 border-b border-border bg-accent/40 px-4 py-2.5">
-        <p className="text-xs text-muted-foreground">
-          {t("misc.pushOfferInFeed")}
-        </p>
-        <Button size="xs" onClick={() => void push.subscribe()}>
-          {t("misc.turnOn")}
-        </Button>
-      </div>
-    );
-  }
-
-  // Denied is the browser's to undo, not ours: say where, and offer nothing
-  // that cannot work. Every other phase is either fine or still settling.
-  if (push.phase === "denied") {
-    return (
-      <p className="border-b border-border bg-accent/40 px-4 py-2.5 text-xs text-muted-foreground">
-        {t("misc.pushBlockedForSite")}
-      </p>
-    );
-  }
-
-  return null;
+  // Blocked is the browser's to undo. Settings, Notifications says where.
+  if (push.phase !== "idle") return null;
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
+      <p className="text-xs text-muted-foreground">{t("misc.pushOfferInFeed")}</p>
+      <Button size="xs" variant="outline" onClick={() => void push.subscribe()}>
+        {t("misc.turnOn")}
+      </Button>
+    </div>
+  );
 }
 
+/** Reads everything. It keeps its space when nothing is unread, so nothing beside it moves. */
+export function MarkAllRead({ className }: { className?: string }) {
+  const t = useT();
+  const count = useNotificationsUnreadCount().data?.count ?? 0;
+  const markAllRead = useMarkAllNotificationsRead();
+  return (
+    <Button
+      variant="ghost"
+      size="xs"
+      disabled={markAllRead.isPending}
+      onClick={() => markAllRead.mutate()}
+      className={cn("text-muted-foreground", count === 0 && "invisible", className)}
+    >
+      {t("misc.markAllRead")}
+    </Button>
+  );
+}
+
+/**
+ * The list itself, shared by the bell (desktop) and the account sheet on a phone
+ * (#100). `active` holds the read back while the host is closed.
+ */
 export function NotificationFeed({
   active,
+  isInline = false,
   onNavigate,
 }: {
   active: boolean;
+  /** Inside a page that scrolls and whose own row has the title and "Mark all read". */
+  isInline?: boolean;
   onNavigate: () => void;
 }) {
   const t = useT();
   const router = useRouter();
   const unread = useNotificationsUnreadCount();
   const feed = useNotificationsFeed(active);
-  const markAllRead = useMarkAllNotificationsRead();
-  const markRead = useMarkNotificationReadItem();
+  const markRead = useMarkNotificationsRead();
 
-  const count = unread.data?.count ?? 0;
-  const items = useMemo(() => flattenPages(feed.data), [feed.data]);
+  const pause = unread.data?.alert_pause;
+  const rows = useMemo(
+    () => groupNotifications(flattenPages(feed.data), browserTimezone() ?? "UTC"),
+    [feed.data],
+  );
 
-  const onSelect = (item: NotificationItem) => {
-    // Opening ONE notification marks just that one read — everything else,
-    // newer AND older, keeps its dot. The host closes, then we deep-link.
-    if (item.unread) {
-      markRead.mutate({ id: item.id, created_at: item.created_at });
-    }
+  const onSelect = (row: NotificationRow) => {
+    // Opening a row marks what it stands for read. Everything else, newer and
+    // older, keeps its dot.
+    if (row.unread.length > 0) markRead.mutate(row.unread);
     onNavigate();
-    const href = deepLink(item);
+    const href = deepLink(row.item);
     if (href) {
       router.push(href);
     }
@@ -237,7 +238,7 @@ export function NotificationFeed({
 
   let notifications;
   if (feed.isPending) {
-    notifications = <ListSkeleton rows={4} avatar lines={2} className="p-3" />;
+    notifications = <ListSkeleton rows={5} lines={2} className="space-y-6 px-4 py-4" />;
   } else if (feed.isError) {
     notifications = (
       <LoadError
@@ -247,7 +248,7 @@ export function NotificationFeed({
         className="py-10"
       />
     );
-  } else if (items.length === 0) {
+  } else if (rows.length === 0) {
     notifications = (
       <div className="px-6 py-10 text-center">
         <p className="text-sm text-muted-foreground">
@@ -257,11 +258,11 @@ export function NotificationFeed({
     );
   } else {
     notifications = (
-      <ScrollArea className="max-h-[min(24rem,60vh)]">
+      <>
         <ul className="divide-y divide-border-subtle">
-          {items.map((item) => (
-            <li key={item.id}>
-              <NotificationRow item={item} onSelect={onSelect} />
+          {rows.map((row) => (
+            <li key={row.item.id}>
+              <FeedRow row={row} onSelect={onSelect} />
             </li>
           ))}
         </ul>
@@ -280,31 +281,25 @@ export function NotificationFeed({
             </Button>
           </div>
         )}
-      </ScrollArea>
+      </>
     );
+    if (!isInline) {
+      notifications = (
+        <ScrollArea className="max-h-[min(24rem,60vh)]">{notifications}</ScrollArea>
+      );
+    }
   }
 
   return (
     <>
-      <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-        <span className="text-sm font-medium text-foreground">
-          {t("misc.notifications")}
-        </span>
-        <Button
-          variant="ghost"
-          size="xs"
-          disabled={count === 0 || markAllRead.isPending}
-          onClick={() => markAllRead.mutate()}
-          className="text-muted-foreground"
-        >
-          <CheckCheck className="size-3" strokeWidth={1.75} aria-hidden />
-          {t("misc.markAllRead")}
-        </Button>
-      </div>
+      {!isInline && (
+        <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+          <span className="text-sm font-medium text-foreground">{t("misc.notifications")}</span>
+          <MarkAllRead />
+        </div>
+      )}
 
-      <NotificationPauseNotice pause={unread.data?.alert_pause} />
-
-      <PushOffer />
+      {isAlertsPaused(pause) ? <NotificationPauseNotice pause={pause} /> : <PushOffer />}
 
       {notifications}
     </>
@@ -312,14 +307,8 @@ export function NotificationFeed({
 }
 
 /**
- * D24 notifications bell + popover. A quiet Bell in the page header with an
- * unread dot/count from GET /v1/notifications/unread-count; the popover lists
- * the derived feed (GET /v1/notifications) newest-first with a per-item
- * read/unread dot, relative time, an icon per type, a deep-link, and one
- * "Mark all read". Opening a single notification marks just it (and everything
- * older) read via POST /v1/notifications/mark-read — a watermark advance to that
- * item's timestamp, so newer notifications stay unread. Dismissing the popover
- * (ESC / click-away) is the "I've seen everything" gesture and marks all read.
+ * D24: the bell and its list. Pressing a row marks what it stands for read; the
+ * rest is read only by "Mark all read". Opening or closing the list marks nothing.
  */
 export function NotificationBell({
   appVariant = false,

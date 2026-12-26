@@ -18,7 +18,6 @@ class ChoiceCardsGuardTest {
         ),
         roster = listOf(
             GuardException("features/settings/BillingSection.kt", radio, 1, "The plan cards: a price and a feature list on each card, not a label and a line."),
-            GuardException("features/contacts/DuplicateContactsCard.kt", radio, 1, "Which record survives a merge: one radio per row of a comparison, not a stack of options."),
         ),
     )
 

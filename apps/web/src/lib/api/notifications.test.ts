@@ -10,7 +10,7 @@ vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://stub.supabase.local");
 vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "stub-publishable-key");
 vi.stubEnv("NEXT_PUBLIC_API_URL", "https://stub-api.local");
 
-const { markFeedAllRead, markFeedReadItem } = await import(
+const { markFeedAllRead, markFeedReadItems } = await import(
   "./notifications"
 );
 
@@ -53,10 +53,10 @@ function feed(items: NotificationItem[]): InfiniteData<Page<NotificationItem>> {
 }
 
 // ---------------------------------------------------------------------------
-// markFeedReadItem — the optimistic mirror of the per-item read (#188)
+// markFeedReadItems — the optimistic mirror of the per-item read (#188)
 // ---------------------------------------------------------------------------
 
-describe("markFeedReadItem", () => {
+describe("markFeedReadItems", () => {
   it("clears the dot on exactly one item, leaving newer AND older unread", () => {
     const data = feed([
       item("a", T.newest, true),
@@ -64,7 +64,7 @@ describe("markFeedReadItem", () => {
       item("c", T.old, true),
     ]);
 
-    const flat = markFeedReadItem(data, "b")!.pages.flatMap((p) => p.data);
+    const flat = markFeedReadItems(data, new Set(["b"]))!.pages.flatMap((p) => p.data);
 
     // The whole reason this replaced the watermark advance: reading one thing
     // must not bury the ones under it.
@@ -81,24 +81,24 @@ describe("markFeedReadItem", () => {
       item("b", T.mid, true),
       item("c", T.old, true),
     ]);
-    const flat = markFeedReadItem(data, "c")!.pages.flatMap((p) => p.data);
+    const flat = markFeedReadItems(data, new Set(["c"]))!.pages.flatMap((p) => p.data);
     expect(flat.find((i) => i.id === "c")!.unread).toBe(false);
   });
 
   it("does not mutate the input data or its items", () => {
     const data = feed([item("a", T.newest, true), item("b", T.mid, true)]);
-    markFeedReadItem(data, "a");
+    markFeedReadItems(data, new Set(["a"]));
     expect(data.pages[0].data[0].unread).toBe(true);
   });
 
   it("an unknown id changes nothing", () => {
     const data = feed([item("a", T.newest, true)]);
-    const flat = markFeedReadItem(data, "nope")!.pages.flatMap((p) => p.data);
+    const flat = markFeedReadItems(data, new Set(["nope"]))!.pages.flatMap((p) => p.data);
     expect(flat[0].unread).toBe(true);
   });
 
   it("returns undefined untouched when there is no cache entry", () => {
-    expect(markFeedReadItem(undefined, "a")).toBeUndefined();
+    expect(markFeedReadItems(undefined, new Set(["a"]))).toBeUndefined();
   });
 });
 

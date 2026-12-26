@@ -149,7 +149,7 @@ object VCardProperties {
      * The server unfolds, so an app that did not would ask about a property that
      * does not exist and stay silent about the one that does.
      */
-    private fun unfold(text: String): List<String> {
+    internal fun unfold(text: String): List<String> {
         val normalized = text.replace(Regex("\\r\\n?"), "\n")
         val lines = mutableListOf<String>()
         for (line in normalized.split("\n")) {
@@ -196,7 +196,8 @@ object VCardProperties {
      */
     fun contentLineProperties(line: String): List<String> = lineValues(line).map { it.first }.distinct()
 
-    private fun lineValues(line: String): List<Pair<String, String>> {
+    /** [contentLineProperties] with the text each one holds. */
+    internal fun lineValues(line: String): List<Pair<String, String>> {
         var colon = -1
         var inQuotes = false
         for (i in line.indices) {

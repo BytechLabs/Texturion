@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 const AsLine = createContext(false);
 
-/** D261: the panels nobody has opened for good, a line each in one card. */
+/** D262: the panels nobody has opened for good, a line each in one card. */
 export function PanelLines({ children }: { children: React.ReactNode }) {
   return (
     <AsLine value>

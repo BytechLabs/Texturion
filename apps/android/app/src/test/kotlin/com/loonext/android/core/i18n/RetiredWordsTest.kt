@@ -21,8 +21,6 @@ class RetiredWordsTest {
     /** Key to why "label" is the right word there. */
     private val otherMeanings = mapOf(
         "contactsTasks.labelField" to "the name of a custom field's label",
-        "contactsTasks.importPropertiesLead" to "a vCard label typed beside a number, a file-format term",
-        "contactsTasks.importParameterNote" to "a vCard property parameter, a file-format term",
     )
 
     /** "Thread" is retired for "conversation", the record the menus already name. */

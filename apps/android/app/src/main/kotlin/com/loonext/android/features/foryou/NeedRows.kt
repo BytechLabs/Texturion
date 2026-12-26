@@ -62,7 +62,7 @@ private fun ForYouTask.isVisitToday(now: ZonedDateTime): Boolean {
     return time.booked && time.day == now.toLocalDate()
 }
 
-/** D261: everything that needs this member today, in the order to deal with it. */
+/** D262: everything that needs this member today, in the order to deal with it. */
 internal fun ForYou.needsYou(now: ZonedDateTime): List<NeedRow> = NeedsYou.inOrder(
     buildList {
         text_alerts.mapTo(this) { NeedRow.TextAlert(it) }

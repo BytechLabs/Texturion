@@ -467,7 +467,7 @@ export const onboardingEn = {
   inviteConflictTitle: "This invite can't be used",
   inviteNotFoundTitle: "This invite link doesn't work",
   inviteNotFoundBody:
-    "It may have been revoked. Ask your team to send a new one.",
+    "It may have been cancelled. Ask your team to send a new one.",
   inviteErrorTitle: "Something went wrong",
   inviteErrorBody:
     "We couldn't accept the invite. Check your connection and try again.",
@@ -942,7 +942,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   inviteConflictTitle: "Cette invitation ne peut pas être utilisée",
   inviteNotFoundTitle: "Ce lien d'invitation ne fonctionne pas",
   inviteNotFoundBody:
-    "Il a peut-être été révoqué. Demandez à votre équipe d'en envoyer un nouveau.",
+    "L'invitation a peut-être été annulée. Demandez à votre équipe d'en envoyer une nouvelle.",
   inviteErrorTitle: "Une erreur s'est produite",
   inviteErrorBody:
     "Nous n'avons pas pu accepter l'invitation. Vérifiez votre connexion et réessayez.",

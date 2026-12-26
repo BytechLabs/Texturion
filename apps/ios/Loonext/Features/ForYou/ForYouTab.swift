@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The first tab, which everybody lands on (D261). This half reads and writes;
+/// The first tab, which everybody lands on (D262). This half reads and writes;
 /// `ForYouPage` is what it looks like.
 @MainActor
 struct ForYouTab: View {
@@ -27,7 +27,7 @@ struct ForYouTab: View {
     @State private var invites: [Invite] = []
     @State private var decisions: ScheduleDecisions?
     @State private var recentCalls: [Call] = []
-    /// D257: who still owes money, and what can be done about it.
+    /// D259: who still owes money, and what can be done about it.
     @State private var moneyOwed: MoneyOwed?
     @State private var paymentChanger: PaymentChanger?
     @State private var quotes: [Quote] = []

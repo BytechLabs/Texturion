@@ -37,6 +37,15 @@ final class LouSectionTests: XCTestCase {
         XCTAssertTrue(on.transcribe_voicemail)
     }
 
+    func testSomebodyWhoCannotChangeThemSeesOnlyWhatIsOn() throws {
+        let some = try turned("voicemail_intake", false, from: turned("suggest_reply", false, from: allOn))
+        XCTAssertEqual(louRowsShown(some, canEdit: true).map(\.key).count, louSkills.count)
+        XCTAssertEqual(
+            louRowsShown(some, canEdit: false).map(\.key),
+            ["thread_summary", "enrich", "voicemail_transcript", "call_wrapup"]
+        )
+    }
+
     func testASwitchSendsEverySettingAndLeavesTheDescriptionAlone() async throws {
         let route = "PATCH /v1/company/ai-settings"
         let server = AnsweringServer([route: "{}"])
@@ -61,14 +70,16 @@ final class LouSectionTests: XCTestCase {
     }
 
     func testTheLouPageInBothThemes() async throws {
-        for (name, role, business) in [
-            ("lou", MemberRole.owner, #""We fix and replace plumbing in homes around Toronto.""#),
-            ("lou member", MemberRole.member, "null"),
+        for (name, role, locale) in [
+            ("lou", MemberRole.owner, MessageLocale.en),
+            ("lou french", MemberRole.owner, MessageLocale.frCA),
+            ("lou member", MemberRole.member, MessageLocale.en),
         ] {
             let answers = [
                 "GET /v1/company/ai-settings": """
                 {"enrich_task_address":true,"enrich_task_due":true,"suggest_replies":true,"summarize_threads":true,\
-                "transcribe_voicemail":true,"voicemail_intake":false,"call_wrapup":true,"business_description":\(business)}
+                "transcribe_voicemail":true,"voicemail_intake":false,"call_wrapup":true,\
+                "business_description":"We fix and replace plumbing in homes around Toronto."}
                 """,
                 "GET /v1/usage": """
                 {"ai":[{"key":"suggest_reply","label":"drafted replies","used":172,"cap":200,"enabled":true},\
@@ -88,6 +99,7 @@ final class LouSectionTests: XCTestCase {
                 LouTab(
                     graph: AppGraph(sessionStore: signedInStore(), transport: server), companyId: "c1", me: me
                 )
+                .environment(\.appLocale, locale)
             }
         }
     }

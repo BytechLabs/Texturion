@@ -171,7 +171,7 @@ export interface PipelineInsightMessage {
  * there is nothing honest to say, and a 100% win rate off two quotes is noise
  * presented as an achievement.
  *
- * How many are still waiting is left to the list of them (D261).
+ * How many are still waiting is left to the list of them (D262).
  */
 export function pipelineInsightKeys(
   report: PipelineReport,

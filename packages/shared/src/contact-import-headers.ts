@@ -283,12 +283,7 @@ export function contactImportColumnSamples(
   return [...seen.values()];
 }
 
-/**
- * How many of a column's distinct values every client prints unprompted.
- *
- * One number for all three clients. The web wizard used to print three while
- * both phone apps printed five, for no reason either could state.
- */
+/** How many of a column's distinct values a client names at once. One number for all of them. */
 export const CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT = 5;
 
 /**

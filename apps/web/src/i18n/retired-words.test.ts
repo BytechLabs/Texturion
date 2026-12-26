@@ -17,7 +17,6 @@ const LABEL_WORD = /\blabels?\b/i;
 /** `section.key` to why "label" is the right word there. */
 const OTHER_MEANINGS: Record<string, string> = {
   "contacts.fieldLabel": "the name of a custom field's label",
-  "contacts.vcardParameterNote": "a vCard line carries a label parameter (TEL;TYPE), a file-format term",
 };
 
 /** Placeholders such as `{label}` name a variable, not a word the reader sees. */

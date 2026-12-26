@@ -228,7 +228,7 @@ func callDirectionSymbol(_ call: Call) -> String {
     return call.outcome == CallOutcome.voicemail ? "recordingtape" : "phone.arrow.down.left"
 }
 
-/// D261: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing.
+/// D262: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing.
 func isActionableMiss(_ call: Call) -> Bool {
     call.outcome == CallOutcome.missed && call.direction != "outbound" && call.returned != true
 }

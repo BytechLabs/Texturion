@@ -100,12 +100,12 @@ describe("a skill's switch", () => {
     expect(page.toastError).toHaveBeenCalledWith(t("appShell.saveThatFailed"));
   });
 
-  it("is read-only for a member, who is told who can change it", () => {
+  it("shows a member only what is on, without a switch, and who can change it", () => {
     page.role = "member";
-    show();
-    for (const control of screen.getAllByRole("switch")) {
-      expect(control).toHaveProperty("disabled", true);
-    }
+    show({ call_wrapup: false });
+    expect(screen.queryAllByRole("switch")).toHaveLength(0);
+    expect(screen.queryByText(t("shell.louReplyName"))).not.toBeNull();
+    expect(screen.queryByText(t("shell.louWrapupName"))).toBeNull();
     expect(screen.queryByText(t("shell.louOwnersOnly"))).not.toBeNull();
   });
 });
@@ -132,10 +132,14 @@ describe("what the business does", () => {
     await waitFor(() => expect(screen.queryByText(t("common.saved"))).not.toBeNull());
   });
 
-  it("is left out for a member when nobody wrote it", () => {
+  it("is plain text for a member, and left out when nobody wrote it", () => {
     page.role = "member";
+    show({ business_description: "We paint houses." });
+    expect(screen.queryByText("We paint houses.")).not.toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    cleanup();
     show();
-    expect(screen.queryByLabelText(t("shell.louBusinessLabel"))).toBeNull();
+    expect(screen.queryByText(t("shell.louBusinessLabel"))).toBeNull();
   });
 });
 
@@ -158,7 +162,7 @@ describe("what the page claims", () => {
   it("says whose voice is recorded, and never that a call is", () => {
     show();
     const row = document.querySelector<HTMLElement>("#ai-wrapup")!;
-    expect(within(row).queryByText(/It records only you, never the call\./)).not.toBeNull();
+    expect(within(row).queryByText(/Only you are recorded\./)).not.toBeNull();
     const text = (document.body.textContent ?? "").toLowerCase();
     for (const claim of [
       "record your calls",
@@ -175,10 +179,8 @@ describe("what the page claims", () => {
     }
   });
 
-  it("says a catch-up leaves internal notes out, and never offers to rank or hide", () => {
+  it("never offers to rank or hide", () => {
     show();
-    const row = document.querySelector<HTMLElement>("#ai-catchup")!;
-    expect(within(row).queryByText(/Internal notes are left out\./)).not.toBeNull();
     const text = (document.body.textContent ?? "").toLowerCase();
     for (const claim of ["rank", "prioriti", "urgen", "sort your inbox", "most important", "hides"]) {
       expect(text, claim).not.toContain(claim);

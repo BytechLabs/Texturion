@@ -5,7 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { MergeDialog } from "@/components/contacts/duplicate-contacts-card";
+import { MergeDialog } from "@/components/contacts/duplicate-contacts";
 import { SelectionBar } from "@/components/ui/selection-bar";
 import { TagChecklist } from "@/components/ui/tag-checklist";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -22,7 +22,7 @@ import { useCanDeleteRecords, useDeletedToast } from "@/lib/hooks/use-records-de
 /**
  * #695 - the selection bar over the customer list.
  *
- * Appears only when something is selected, in the shared `SelectionBar`.
+ * Shown while picking, in the shared `SelectionBar`.
  *
  * *Ethical Friction.* Tag and untag apply at once. Delete asks first, because it
  * takes many customers off the list. All three offer an Undo built from what the
@@ -108,7 +108,7 @@ export function ContactsBulkBar({
         }
       : null;
 
-  const hasMenu = canExport || canDeleteRecords || (canMerge && mergePair !== null);
+  const hasMenu = selected.length > 0 && (canExport || canDeleteRecords || (canMerge && mergePair !== null));
   const exportSelected = () =>
     exportContacts.mutate(
       { q: "", ids },
@@ -129,6 +129,7 @@ export function ContactsBulkBar({
             ? {
                 label: t("contacts.bulkTags"),
                 icon: <Tag className="size-3.5" strokeWidth={1.75} aria-hidden />,
+                disabled: selected.length === 0,
                 choices: (
                   <TagChecklist
                     tags={tagList}
