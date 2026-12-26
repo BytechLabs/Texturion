@@ -62,6 +62,7 @@ class ConversationScreenTest {
 
     // --- what the server says ------------------------------------------------------
 
+    /** Minus one is tomorrow. */
     private fun at(daysAgo: Long, time: String): String =
         LocalDate.now().minusDays(daysAgo).atTime(LocalTime.parse(time)).atZone(ZoneId.systemDefault()).toInstant().toString()
 
@@ -126,7 +127,7 @@ class ConversationScreenTest {
     private fun full(detail: String = "", texts: List<String> = firstTexts) = Given(
         texts = texts, events = happened, payments = listOf(owed()), quotes = listOf(quote()),
         tasks = listOf(
-            task("t1", "Order the 50 gallon Rheem", ""","due_at":"${from(20.0)}","due_time_set":true"""),
+            task("t1", "Order the 50 gallon Rheem", ""","due_at":"${at(-1, "09:00")}","due_time_set":true"""),
             task("t2", "Confirm the tank is in stock").replace("\"done\":false", "\"done\":true"),
         ),
         detail = detail,
@@ -408,7 +409,7 @@ class ConversationScreenTest {
                 "voicemail_transcript":"Hi, it is Maria. The water is worse this morning. Can somebody call me back?"}""",
             by = null,
         )
-        show(Given(listOf(failed) + firstTexts, listOf(voicemail) + happened, tasks = listOf(task("t1", "Order the 50 gallon Rheem", ""","due_at":"${from(20.0)}","due_time_set":true"""))))
+        show(Given(listOf(failed) + firstTexts, listOf(voicemail) + happened, tasks = listOf(task("t1", "Order the 50 gallon Rheem", ""","due_at":"${at(-1, "09:00")}","due_time_set":true"""))))
         waitFor("Not delivered")
         shoot("thread-failed")
     }
