@@ -66,7 +66,7 @@ export const apiKeysEn = {
 
   /* Revoke */
   revokeAction: "Switch off",
-  revokeTitle: "Switch off this key?",
+  revokeTitle: "Switch off “{name}”?",
   revokeBody:
     "Whatever uses it stops working right away. A key can't be turned back " +
     "on, so you would create a new one and update the other app.",
@@ -127,7 +127,7 @@ export const apiKeysFr: Translated<typeof apiKeysEn> = {
   tokenDone: "Je l'ai enregistrée",
 
   revokeAction: "Désactiver",
-  revokeTitle: "Désactiver cette clé ?",
+  revokeTitle: "Désactiver « {name} » ?",
   revokeBody:
     "Ce qui l'utilise cesse de fonctionner immédiatement. Une clé ne peut " +
     "pas être réactivée : il faudrait en créer une nouvelle et mettre à " +

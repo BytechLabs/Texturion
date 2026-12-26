@@ -358,26 +358,28 @@ object DomainStrings : AppStrings.Section {
 
         // ── A member's own quiet hours (#244) ────────────────────────────────
         "domain.quietHoursHeading" to "Quiet hours",
-        "domain.quietHoursReassurance" to "Notifications wait until quiet hours end.",
+        "domain.quietHoursReassurance" to
+            "Notifications wait until they end. Emergencies still come through.",
         "domain.quietHoursFrom" to "Quiet from",
         "domain.quietHoursUntil" to "Quiet until",
         "domain.quietHoursTo" to "to",
 
         // ── How loud each kind of notification is (#297) ─────────────────────
+        "domain.deliveryWhen" to "When they arrive",
         "domain.deliveryHeading" to "When push notifications arrive",
-        // THE PROMISE THAT MAKES A QUIETER SETTING PICKABLE.
-        "domain.deliveryUrgentAlways" to
-            "Emergencies, on-call alerts and alerts nobody picked up always come straight " +
-            "through.",
         "domain.deliveryImmediate" to "Straight away",
         "domain.deliveryImmediateDetail" to "Each one as it happens.",
         "domain.deliveryBatched" to "Grouped up",
-        "domain.deliveryBatchedDetail" to "One notification covers everything since the last one.",
+        // Without the promise about emergencies nobody picks a quieter setting.
+        "domain.deliveryBatchedDetail" to
+            "One notification covers everything since the last one. Emergencies don't wait.",
         "domain.deliverySummary" to "Once a day",
-        // Said next to "Once a day", the option people misread as off.
-        "domain.deliverySummaryDetail" to "Everything waits for your daily summary.",
+        "domain.deliverySummaryDetail" to
+            "Everything waits for your daily summary, except emergencies.",
         "domain.deliveryPerKind" to "Different for each kind",
         "domain.deliveryPerKindDetail" to "Choose for texts, calls, tasks and more.",
+        "domain.deliveryNever" to "Never",
+        "domain.deliveryNeverDetail" to "Off on all your devices, emergencies too.",
         "domain.deliverySummaryLabel" to "Daily summary",
         "domain.deliverySummaryBody" to "Who is waiting and what is due.",
         "domain.categoryMessagesMine" to "Texts in conversations assigned to me",
@@ -959,24 +961,25 @@ object DomainStrings : AppStrings.Section {
         // ── A member's own quiet hours (#244) ────────────────────────────────
         "domain.quietHoursHeading" to "Heures de silence",
         "domain.quietHoursReassurance" to
-            "Les notifications attendent la fin des heures de silence.",
+            "Les notifications attendent leur fin. Les urgences passent quand même.",
         "domain.quietHoursFrom" to "Silence à partir de",
         "domain.quietHoursUntil" to "Silence jusqu'à",
         "domain.quietHoursTo" to "à",
 
         // ── How loud each kind of notification is (#297) ─────────────────────
+        "domain.deliveryWhen" to "Quand elles arrivent",
         "domain.deliveryHeading" to "Quand arrivent les notifications poussées",
-        "domain.deliveryUrgentAlways" to
-            "Les urgences, les alertes de garde et les alertes que personne n'a prises passent " +
-            "toujours immédiatement.",
         "domain.deliveryImmediate" to "Immédiatement",
         "domain.deliveryImmediateDetail" to "Chacune dès qu'elle arrive.",
         "domain.deliveryBatched" to "Regroupées",
         "domain.deliveryBatchedDetail" to
-            "Une seule notification pour tout ce qui est arrivé depuis la dernière.",
+            "Une seule notification pour tout ce qui est arrivé depuis la dernière. " +
+            "Les urgences n'attendent pas.",
         "domain.deliverySummary" to "Une fois par jour",
-        "domain.deliverySummaryDetail" to "Tout attend votre résumé quotidien.",
+        "domain.deliverySummaryDetail" to "Tout attend votre résumé quotidien, sauf les urgences.",
         "domain.deliveryPerKind" to "Selon le type",
+        "domain.deliveryNever" to "Jamais",
+        "domain.deliveryNeverDetail" to "Désactivées sur tous vos appareils, même les urgences.",
         "domain.deliveryPerKindDetail" to
             "Choisissez pour les textos, les appels, les tâches et plus encore.",
         "domain.deliverySummaryLabel" to "Résumé quotidien",

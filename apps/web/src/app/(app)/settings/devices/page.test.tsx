@@ -104,6 +104,7 @@ describe("your devices", () => {
 
   it("asks before signing a device out, and says where it was", () => {
     render(<DevicesSettingsPage />);
+    expect(screen.queryByText("Toronto, Ontario, CA")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Android app/ }));
     const dialog = within(screen.getByRole("dialog", { name: "Android app" }));
     expect(dialog.getByText("Toronto, Ontario, CA")).toBeInstanceOf(Element);
@@ -120,7 +121,7 @@ describe("your devices", () => {
       device("s-old-phone", { client: "android", last_active_at: "2026-07-02T18:00:00.000Z" }),
     ];
     render(<DevicesSettingsPage />);
-    expect(screen.getByText(/^2 sign-ins, last active/)).toBeInstanceOf(Element);
+    expect(screen.queryByText(/sign-ins/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Android app/ }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(signOutMine.mock.calls[0][0]).toEqual({ sessionIds: ["s-phone", "s-old-phone"] });
@@ -141,7 +142,9 @@ describe("your devices", () => {
     const devices = card("Your devices");
     expect(devices.getAllByRole("button", { name: /^Web browser/ })).toHaveLength(4);
 
-    fireEvent.click(devices.getByRole("button", { name: "Show all 9" }));
+    const showAll = devices.getByRole("button", { name: "Show all 9" });
+    expect(showAll.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(showAll);
     expect(devices.getAllByRole("button", { name: /^Web browser/ })).toHaveLength(8);
     expect(devices.queryByRole("button", { name: "Show all 9" })).toBeNull();
   });
@@ -156,13 +159,21 @@ describe("your team's devices", () => {
       expect.stringContaining("Avery Admin"),
       expect.stringContaining("Riley Tech"),
     ]);
-    expect(team.getByText(/^2 devices, last active/)).toBeInstanceOf(Element);
-    expect(team.getByText(/^1 device, last active/)).toBeInstanceOf(Element);
+    expect(team.getAllByText(/^Last active/)).toHaveLength(2);
   });
 
-  it("says it signs them out everywhere before it does", () => {
+  it("shows somebody's devices, and says it signs them out everywhere before it does", () => {
+    crew.rows.push({ ...teamDevice("s-5", "m-2", "2026-07-19T12:00:00.000Z"), client: "web" });
     render(<DevicesSettingsPage />);
     fireEvent.click(screen.getByRole("button", { name: /Riley Tech/ }));
+    const theirs = within(screen.getByRole("dialog", { name: "Riley Tech" }));
+    // Two sign-ins of the phone read the same, so they are one line.
+    expect(theirs.getAllByText("iPhone or iPad")).toHaveLength(1);
+    expect(theirs.getByText("Web browser")).toBeInstanceOf(Element);
+    expect(theirs.getAllByText("Hamilton, Ontario, CA")).toHaveLength(2);
+    expect(screen.queryByText(/signed out on every device/)).toBeNull();
+
+    fireEvent.click(theirs.getByRole("button", { name: "Sign them out" }));
     expect(screen.getByText(/signed out on every device/)).toBeInstanceOf(Element);
     expect(signOutMember).not.toHaveBeenCalled();
 

@@ -50,7 +50,7 @@ object ApiKeysStrings : AppStrings.Section {
         "apiKeys.tokenCopied" to "Copied",
         "apiKeys.tokenDone" to "I've saved it",
         "apiKeys.revokeAction" to "Switch off",
-        "apiKeys.revokeTitle" to "Switch off this key?",
+        "apiKeys.revokeTitle" to "Switch off “{name}”?",
         "apiKeys.revokeBody" to
             "Whatever uses it stops working right away. A key can't be turned back " +
             "on, so you would create a new one and update the other app.",
@@ -103,7 +103,7 @@ object ApiKeysStrings : AppStrings.Section {
         "apiKeys.tokenCopied" to "Copiée",
         "apiKeys.tokenDone" to "Je l'ai enregistrée",
         "apiKeys.revokeAction" to "Désactiver",
-        "apiKeys.revokeTitle" to "Désactiver cette clé ?",
+        "apiKeys.revokeTitle" to "Désactiver « {name} » ?",
         "apiKeys.revokeBody" to
             "Ce qui l'utilise cesse de fonctionner immédiatement. Une clé ne peut pas " +
             "être réactivée : il faudrait en créer une nouvelle et mettre à jour " +

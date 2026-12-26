@@ -118,7 +118,7 @@ final class OneFilledPrimaryPatternGuardTests: XCTestCase {
             try files(containing: " LinkButton("),
             [
                 "BillingSection.swift", "CloseWorkspaceCard.swift", "Composer.swift",
-                "GreetingRecorderControls.swift", "InvitedStep.swift", "PlanStep.swift", "UsageSection.swift",
+                "DeveloperPages.swift", "GreetingRecorderControls.swift", "InvitedStep.swift", "PlanStep.swift", "UsageSection.swift",
             ],
             "An action is a `.secondary` button."
         )

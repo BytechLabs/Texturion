@@ -606,8 +606,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.blockedNumbersOn" to "Blocked {date}",
         "settingsMore.blockedNumbersReason" to "Reason: {reason}",
         "settingsMore.blockedNumbersUnblock" to "Unblock",
-        "settingsMore.blockedNumbersBlock" to "Block",
         "settingsMore.sectionAuditLog" to "Audit log",
+        "settingsMore.auditIntro" to "Who changed what in your workspace. Kept for 12 months.",
         "settingsMore.auditPerson" to "Person",
         "settingsMore.auditChange" to "Change",
         "settingsMore.auditAllChanges" to "All changes",
@@ -1093,12 +1093,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.greetingInUse" to "In use",
 
         // -- What's new ------------------------------------------------------
-        "settingsMore.whatsNewIntro" to
-            "Everything here has already shipped and is in the product now.",
-        "settingsMore.whatsNewBadge" to "New",
-        "settingsMore.whatsNewFooter" to
-            "Smaller repairs ship most days and are not listed. If you reported " +
-            "something and want to know where it got to, ask us on the Help page.",
 
         // -- The workspace itself --------------------------------------------
         // `{business_name}` in the description below is a MERGE FIELD, not an
@@ -1828,8 +1822,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.blockedNumbersOn" to "Bloqué le {date}",
         "settingsMore.blockedNumbersReason" to "Raison : {reason}",
         "settingsMore.blockedNumbersUnblock" to "Débloquer",
-        "settingsMore.blockedNumbersBlock" to "Bloquer",
         "settingsMore.sectionAuditLog" to "Journal d'audit",
+        "settingsMore.auditIntro" to
+            "Qui a changé quoi dans votre espace de travail. Conservé 12 mois.",
         "settingsMore.auditPerson" to "Personne",
         "settingsMore.auditChange" to "Changement",
         "settingsMore.auditAllChanges" to "Tous les changements",
@@ -2344,13 +2339,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.greetingInUse" to "Utilisé",
 
         // -- What's new ------------------------------------------------------
-        "settingsMore.whatsNewIntro" to
-            "Tout ce qui est ici est déjà livré et se trouve dans le produit.",
-        "settingsMore.whatsNewBadge" to "Nouveau",
-        "settingsMore.whatsNewFooter" to
-            "De petites corrections sortent presque tous les jours et ne sont pas " +
-            "listées. Si vous avez signalé quelque chose et voulez savoir où ça en " +
-            "est, écrivez-nous depuis la page Aide.",
 
         // -- The workspace itself --------------------------------------------
         "settingsMore.workspaceName" to "Nom de l'entreprise",

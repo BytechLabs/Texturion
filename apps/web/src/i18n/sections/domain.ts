@@ -78,7 +78,7 @@ export const domainEn = {
   catchUpAttribution: "Lou read this conversation. Tap any line to see the message it came from.",
   /* #228: a member's quiet hours. */
   quietHoursHeading: "Quiet hours",
-  quietHoursReassurance: "Notifications wait until quiet hours end.",
+  quietHoursReassurance: "Notifications wait until they end. Emergencies still come through.",
   /* #228 — the reminder ladder's offsets. "The day before" is a phrase
      rather than a count: French says "La veille", which shares no word
      with "{count} jours avant". Hence five keys, not two. */
@@ -173,15 +173,17 @@ export const domainEn = {
   categoryMissedCalls: "Missed calls",
   categoryVoicemails: "Voicemails",
   deliveryBatched: "Grouped up",
-  deliveryBatchedDetail: "One notification covers everything since the last one.",
+  deliveryBatchedDetail: "One notification covers everything since the last one. Emergencies don't wait.",
   deliveryHeading: "When push notifications arrive",
+  deliveryWhen: "When they arrive",
   deliveryImmediate: "Straight away",
   deliveryImmediateDetail: "Each one as it happens.",
   deliverySummary: "Once a day",
-  deliverySummaryDetail: "Everything waits for your daily summary.",
+  deliverySummaryDetail: "Everything waits for your daily summary, except emergencies.",
   deliveryPerKind: "Different for each kind",
   deliveryPerKindDetail: "Choose for texts, calls, tasks and more.",
-  deliveryUrgentAlways: "Emergencies, on-call alerts and alerts nobody picked up always come straight through.",
+  deliveryNever: "Never",
+  deliveryNeverDetail: "Off on all your devices, emergencies too.",
 
 
   /*
@@ -427,7 +429,7 @@ export const domainFr: Translated<typeof domainEn> = {
   catchUpSectionOpen: "Ce qui reste en suspens",
   catchUpAttribution: "Lou a lu cette conversation. Touchez une ligne pour voir le message d'où elle vient.",
   quietHoursHeading: "Heures de silence",
-  quietHoursReassurance: "Les notifications attendent la fin des heures de silence.",
+  quietHoursReassurance: "Les notifications attendent leur fin. Les urgences passent quand même.",
   reminderOffsetDayBefore: "La veille",
   reminderOffsetDays: "{count} jours avant",
   reminderOffsetHour: "1 heure avant",
@@ -503,15 +505,17 @@ export const domainFr: Translated<typeof domainEn> = {
   categoryMissedCalls: "Appels manqués",
   categoryVoicemails: "Messages vocaux",
   deliveryBatched: "Regroupées",
-  deliveryBatchedDetail: "Une seule notification pour tout ce qui est arrivé depuis la dernière.",
+  deliveryBatchedDetail: "Une seule notification pour tout ce qui est arrivé depuis la dernière. Les urgences n'attendent pas.",
   deliveryHeading: "Quand arrivent les notifications poussées",
+  deliveryWhen: "Quand elles arrivent",
   deliveryImmediate: "Immédiatement",
   deliveryImmediateDetail: "Chacune dès qu'elle arrive.",
   deliverySummary: "Une fois par jour",
-  deliverySummaryDetail: "Tout attend votre résumé quotidien.",
+  deliverySummaryDetail: "Tout attend votre résumé quotidien, sauf les urgences.",
   deliveryPerKind: "Selon le type",
   deliveryPerKindDetail: "Choisissez pour les textos, les appels, les tâches et plus encore.",
-  deliveryUrgentAlways: "Les urgences, les alertes de garde et les alertes que personne n'a prises passent toujours immédiatement.",
+  deliveryNever: "Jamais",
+  deliveryNeverDetail: "Désactivées sur tous vos appareils, même les urgences.",
 
 
   referralAction: "Partager votre lien",

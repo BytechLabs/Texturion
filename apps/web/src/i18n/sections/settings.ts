@@ -126,9 +126,8 @@ export const settingsEn = {
   helpSend: "Send message",
   helpSending: "Sending…",
   helpSent: "Message sent. We'll reply to {email}.",
-  helpReplyPromise: "We reply by email.",
+  helpReplyPromise: "We reply by email. To send a photo, reply to that email.",
   helpAttached: "Your app version and any recent errors are sent with your message.",
-  helpEmailPhoto: "To send a photo, write to",
   helpFaqUsSendQ: "Why won't my text to a US number send?",
   helpFaqUsSendA: "US carriers require every business number to be registered before it can text US phones. Approval usually takes 3 to 7 business days, and there is nothing to do while it runs. Calls to US numbers work the whole time, and Canadian texts are unaffected.",
   helpFaqPendingQ: "What does “registration pending” actually mean?",
@@ -346,7 +345,6 @@ export const settingsEn = {
   deliverySummaryLabel: "Daily summary",
   deliverySummaryBody: "Who is waiting and what is due.",
   deliverySummaryTimeAria: "Time of your daily summary",
-  deliveryModesSaveFailed: "Couldn't save that.",
 
   /* One signed-in device (#236). */
   deviceWeb: "Web browser",
@@ -356,7 +354,6 @@ export const settingsEn = {
   deviceUnknown: "Unrecognised device",
   deviceThisOne: "This device",
   deviceLastActive: "Last active {when}",
-  deviceSignIns: "{count} sign-ins, last active {when}",
 
   /* "We can't reach this address" (#386). */
   emailUnreachable: "We can't email you at {email}",
@@ -722,9 +719,8 @@ export const settingsFr: Translated<typeof settingsEn> = {
   helpSend: "Envoyer le message",
   helpSending: "Envoi…",
   helpSent: "Message envoyé. Nous répondrons à {email}.",
-  helpReplyPromise: "Nous répondons par courriel.",
+  helpReplyPromise: "Nous répondons par courriel. Pour envoyer une photo, répondez à ce courriel.",
   helpAttached: "La version de votre application et les erreurs récentes sont envoyées avec votre message.",
-  helpEmailPhoto: "Pour envoyer une photo, écrivez à",
   helpFaqUsSendQ: "Pourquoi mon texto vers un numéro américain ne part-il pas ?",
   helpFaqUsSendA: "Les fournisseurs américains exigent que chaque numéro d'entreprise soit inscrit avant de pouvoir texter des téléphones américains. L'approbation prend habituellement de 3 à 7 jours ouvrables, et il n'y a rien à faire pendant ce temps. Les appels vers les numéros américains fonctionnent tout du long, et les textos canadiens ne sont pas touchés.",
   helpFaqPendingQ: "Que veut dire « inscription en attente », au juste ?",
@@ -931,7 +927,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   deliverySummaryLabel: "Résumé quotidien",
   deliverySummaryBody: "Qui attend et ce qui est dû.",
   deliverySummaryTimeAria: "Heure de votre résumé quotidien",
-  deliveryModesSaveFailed: "Impossible d'enregistrer.",
 
   deviceWeb: "Navigateur web",
   deviceBrowserOn: "{browser} sur {system}",
@@ -940,7 +935,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   deviceUnknown: "Appareil non reconnu",
   deviceThisOne: "Cet appareil",
   deviceLastActive: "Dernière activité {when}",
-  deviceSignIns: "{count} connexions, dernière activité {when}",
 
   emailUnreachable: "Nous ne pouvons pas vous écrire à {email}",
   emailBouncing:
