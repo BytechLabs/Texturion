@@ -13,6 +13,12 @@ export interface LouSkill {
 
 /** Everything Lou does, by its key in the usage report. */
 export const LOU_SKILLS: Record<string, LouSkill> = {
+  ask: {
+    name: "shell.louAskName",
+    how: "shell.louAskHow",
+    isOn: (settings) => settings.ask_lou,
+    turn: (on) => ({ ask_lou: on }),
+  },
   suggest_reply: {
     name: "shell.louReplyName",
     how: "shell.louReplyHow",

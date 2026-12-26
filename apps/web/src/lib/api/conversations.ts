@@ -1188,7 +1188,9 @@ export type AiOutcomeFeature =
   // see. "Read it and got on with the job" is a person NOT doing something, and
   // three clients inventing three scroll heuristics for it would produce a
   // number nobody could interpret. See THREAD_SUMMARY_FEATURE_SPEC.outcomes.
-  | "thread_summary";
+  | "thread_summary"
+  // Only "used", when somebody opens a record behind an answer.
+  | "ask";
 
 export function reportAiOutcome(
   companyId: string,

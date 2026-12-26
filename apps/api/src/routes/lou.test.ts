@@ -78,8 +78,9 @@ describe("POST /v1/lou/ask", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it("is not for somebody who can only read", async () => {
-    const { response, run } = await ask({ role: "read_only" });
+  it("is for whoever can open the conversations", async () => {
+    await expect(ask({ role: "read_only" })).resolves.toMatchObject({ response: { status: 200 } });
+    const { response, run } = await ask({ role: "bookkeeper" });
     expect(response.status).toBe(403);
     expect(run).not.toHaveBeenCalled();
   });

@@ -41,8 +41,11 @@ export function clip(text: string | null | undefined, max = LINE_CHARS): string 
 }
 
 export function nameOf(contact: { name?: string | null; phone_e164?: string | null } | null | undefined): string {
-  return contact?.name?.trim() || (contact?.phone_e164 ? formatPhone(contact.phone_e164) : "Unknown");
+  return contact?.name?.trim() || (contact?.phone_e164 ? formatPhone(contact.phone_e164) : NOBODY);
 }
+
+/** What the model reads for somebody without a name or a number. */
+const NOBODY = "Unknown";
 
 export function moneyText(cents: number, currency: string): string {
   const known = currency as BillingCurrency;
@@ -78,6 +81,8 @@ export class LouRecords {
     this.#sources.set(mark, {
       conversation_id: null, message_id: null, at: null, all_day: false, amount_cents: null, currency: null,
       ...source,
+      // The apps have their own words for somebody unknown.
+      title: source.title === NOBODY ? "" : source.title,
       text: clip(source.text, SOURCE_CHARS),
     });
     return mark;

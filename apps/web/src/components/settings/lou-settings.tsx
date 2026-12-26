@@ -27,7 +27,7 @@ const BUSINESS_DESCRIPTION_NEAR_MAX = 240;
 const NEAR_LIMIT_SHARE = 0.8;
 
 /**
- * What Lou does, each with its switch. The Lou page and Settings, Lou both draw this.
+ * What Lou does, each with its switch.
  * A phone has no card around the rows, so each hint has room for its one line.
  */
 export function LouSettings() {
@@ -63,6 +63,7 @@ export function LouSettings() {
       {(canEdit || Object.values(LOU_SKILLS).some(isOn)) && (
         <div className="divide-y divide-border sm:divide-border-subtle sm:rounded-lg sm:border sm:bg-card sm:px-6 sm:py-5">
           {/* The settings search scrolls to these ids. */}
+          <SkillRow id="ai-ask" name="ask" {...shared} />
           <SkillRow id="ai-replies" name="suggest_reply" {...shared} />
           <SkillRow id="ai-catchup" name="thread_summary" {...shared} />
           <SkillRow id="ai-task" name="enrich" {...shared} />

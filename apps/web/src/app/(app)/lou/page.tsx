@@ -1,4 +1,4 @@
-import { LouPage } from "@/components/shell/lou-page";
+import { LouPage } from "@/components/lou/lou-page";
 
 export default function LouRoute() {
   return <LouPage />;

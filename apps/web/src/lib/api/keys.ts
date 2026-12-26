@@ -112,6 +112,7 @@ export const keys = {
     [companyId, "notification-prefs"] as const,
   /** #214 per-company AI enrichment opt-in (Settings → AI). */
   aiSettings: (companyId: string) => [companyId, "ai-settings"] as const,
+  askLou: (companyId: string) => [companyId, "ask-lou"] as const,
 
   conversations: {
     /** Root for every conversation list (all filter combinations). */

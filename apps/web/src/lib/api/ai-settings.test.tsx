@@ -23,6 +23,7 @@ const SAVED: CompanyAiSettings = {
   voicemail_intake: false,
   call_wrapup: true,
   summarize_threads: true,
+  ask_lou: true,
 };
 
 function mount() {

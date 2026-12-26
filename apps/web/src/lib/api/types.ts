@@ -1067,6 +1067,8 @@ export interface CompanyAiSettings {
    * reads.
    */
   voicemail_intake: boolean;
+  /** Whether the crew can ask Lou questions about the workspace's own records. */
+  ask_lou: boolean;
   /**
    * #507: whether a crew member can DICTATE a post-call wrap-up instead of
    * typing it. Off leaves the note composer exactly as it is — the words were

@@ -58,9 +58,9 @@ function readerFor(c: Context<AppEnv>, dispatch: Dispatch): LouRead {
 export function louRoutes(dispatch: Dispatch): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
 
-  // `conversations.note`, like every other AI feature: the month's questions
-  // belong to the whole crew.
-  routes.post("/lou/ask", requireCapability("conversations.note"), async (c) => {
+  // Asking is reading, so whoever can open the conversations can ask. What they
+  // can't open, the lookups can't either.
+  routes.post("/lou/ask", requireCapability("conversations.read"), async (c) => {
     const { question, earlier } = await parseJsonBody(c, askSchema);
     const env = getEnv(c.env);
     const db = getDb(env);

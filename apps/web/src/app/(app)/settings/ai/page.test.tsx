@@ -5,7 +5,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LOU_SKILLS } from "@/components/settings/lou-skills";
-import { LouPage } from "@/components/shell/lou-page";
 import { makeTranslate } from "@/i18n/translate";
 import type { AiFeatureUsage, CompanyAiSettings } from "@/lib/api/types";
 import LouSettingsPage from "./page";
@@ -21,6 +20,7 @@ const ALL_ON: CompanyAiSettings = {
   voicemail_intake: true,
   call_wrapup: true,
   summarize_threads: true,
+  ask_lou: true,
 };
 
 const page = vi.hoisted(() => ({
@@ -66,6 +66,7 @@ const switchFor = (key: string) => screen.getByRole("switch", { name: t(LOU_SKIL
 
 describe("a skill's switch", () => {
   it.each([
+    ["ask", { ask_lou: false }],
     ["suggest_reply", { suggest_replies: false }],
     ["thread_summary", { summarize_threads: false }],
     ["enrich", { enrich_task_address: false, enrich_task_due: false }],
@@ -185,13 +186,5 @@ describe("what the page claims", () => {
     for (const claim of ["rank", "prioriti", "urgen", "sort your inbox", "most important", "hides"]) {
       expect(text, claim).not.toContain(claim);
     }
-  });
-});
-
-describe(LouPage, () => {
-  it("shows the same list as Settings, Lou", () => {
-    page.settings = { isPending: false, isError: false, data: ALL_ON };
-    render(<LouPage />);
-    expect(screen.getAllByRole("switch")).toHaveLength(Object.keys(LOU_SKILLS).length);
   });
 });

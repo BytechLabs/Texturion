@@ -5,6 +5,7 @@ import { BLOG_POSTS, blogPostPath } from "@/lib/marketing/blog";
 import { absoluteUrl, LIVE_ROUTES } from "@/lib/marketing/site";
 
 const AI_FEATURES: Record<AiDisclosure["key"], { label: string; cap: number; description: string }> = {
+  ask: { label: "Questions to Lou", cap: 500, description: "Lou answers a crew member from the texts, calls, tasks and payments they can already open, and links the records." },
   suggest_reply: { label: "Suggested replies", cap: 1500, description: "Lou drafts a reply for the crew to review, edit and send." },
   enrich: { label: "Task details", cap: 1000, description: "Lou suggests an address and due date from the message. Each has its own switch." },
   voicemail_transcript: { label: "Voicemail transcripts", cap: 500, description: "The crew can read and search what the caller said." },
