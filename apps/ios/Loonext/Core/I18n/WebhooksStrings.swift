@@ -22,7 +22,6 @@ enum WebhooksStrings {
         name: "WebhooksStrings",
         en: [
             "webhooks.navWebhooks": "Connections",
-            "webhooks.navWebhooksDesc": "Send what happens here to your other apps",
             "webhooks.title": "Connections",
             "webhooks.intro":
                 "Send what happens here to your other apps, such as a scheduling or "
@@ -39,7 +38,7 @@ enum WebhooksStrings {
                 + "another.",
             "webhooks.loadFailed": "Couldn't load your connections. Try again.",
             "webhooks.statusNeverUsed": "Not used yet",
-            "webhooks.statusFailing": "Failing",
+            "webhooks.statusFailing": "Retrying",
             "webhooks.statusPaused": "Paused",
             "webhooks.statusStopped": "Stopped",
             "webhooks.lastSuccess": "Last delivered {when}",
@@ -47,18 +46,20 @@ enum WebhooksStrings {
                 "The last attempt was refused. We'll keep trying, with longer gaps in "
                 + "between.",
             "webhooks.stoppedBody":
-                "This address refused too many deliveries in a row, so we stopped sending "
-                + "to it. Everything since then has been missed. Change the address, or "
-                + "turn it back on once it works again.",
+                "Your app refused too many deliveries, so we stopped. What happened since "
+                + "then wasn't sent.",
             "webhooks.resumeAction": "Turn back on",
             "webhooks.pauseAction": "Pause",
             "webhooks.addTitle": "Add a connection",
             "webhooks.editTitle": "Edit connection",
             "webhooks.editAction": "Edit",
+            "webhooks.changeAddress": "Change the address",
             "webhooks.urlLabel": "Where should we send it?",
             "webhooks.nameLabel": "Name (optional)",
             "webhooks.namePlaceholder": "Scheduling tool",
             "webhooks.eventsLabel": "What should we send?",
+            "webhooks.everything": "Everything",
+            "webhooks.eventsSome": "{count} of {total}",
             "webhooks.sendEverything": "Send everything that happens",
             "webhooks.saveAction": "Save",
             "webhooks.cancelAction": "Cancel",
@@ -77,7 +78,7 @@ enum WebhooksStrings {
             "webhooks.testSending": "Sending…",
             "webhooks.testOk": "Your app answered. This connection works.",
             "webhooks.testRefused":
-                "Your app answered {status}. It's reachable, but it refused this.",
+                "Your app is reachable, but it refused this (error {status}).",
             "webhooks.testUnreachable": "We couldn't reach that address at all.",
             "webhooks.testTimeout": "That address took too long to answer.",
             "webhooks.rotateAction": "Create a new signing key",
@@ -87,22 +88,18 @@ enum WebhooksStrings {
                 + "until your app is updated with the new one.",
             "webhooks.rotateConfirm": "Create a new key",
             "webhooks.deleteAction": "Remove",
-            "webhooks.deleteTitle": "Remove this connection?",
-            "webhooks.deleteBody":
-                "We'll stop sending to {url}. Anything that app does with these events will "
-                + "stop happening.",
+            "webhooks.deleteTitle": "Remove “{name}”?",
+            "webhooks.deleteBody": "That app will get nothing more from Loonext.",
             "webhooks.deleteConfirm": "Remove it",
             "webhooks.keepIt": "Keep it",
+            "webhooks.forDeveloper": "For your developer",
             "webhooks.deliveriesAction": "Recent deliveries",
             "webhooks.deliveriesTitle": "Recent deliveries",
-            "webhooks.deliveriesHide": "Hide",
             "webhooks.deliveriesMore": "Show more",
             "webhooks.deliveriesEmpty": "Nothing has been sent to this address yet.",
-            "webhooks.deliveryPending": "Waiting to retry",
-            "webhooks.deliverySucceeded": "Delivered",
             "webhooks.deliveryFailed": "Gave up",
             "webhooks.deliveryDelivering": "Sending",
-            "webhooks.deliveryAnswered": "Your app answered {status}.",
+            "webhooks.deliveryAnswered": "Your app refused it (error {status}).",
             "webhooks.event.messageReceived": "A customer texts you",
             "webhooks.event.messageSent": "You text a customer",
             "webhooks.event.messageFailed": "A text doesn't go through",
@@ -138,7 +135,6 @@ enum WebhooksStrings {
         ],
         frCA: [
             "webhooks.navWebhooks": "Connexions",
-            "webhooks.navWebhooksDesc": "Envoyez ce qui se passe ici à vos autres applications",
             "webhooks.title": "Connexions",
             "webhooks.intro":
                 "Envoyez ce qui se passe ici à vos autres applications, comme un outil de "
@@ -155,7 +151,7 @@ enum WebhooksStrings {
                 + "ajouter une autre.",
             "webhooks.loadFailed": "Impossible de charger vos connexions. Réessayez.",
             "webhooks.statusNeverUsed": "Pas encore utilisée",
-            "webhooks.statusFailing": "En échec",
+            "webhooks.statusFailing": "Nouvel essai",
             "webhooks.statusPaused": "En pause",
             "webhooks.statusStopped": "Arrêtée",
             "webhooks.lastSuccess": "Dernière livraison {when}",
@@ -163,18 +159,20 @@ enum WebhooksStrings {
                 "La dernière tentative a été refusée. Nous continuerons d'essayer, à "
                 + "intervalles plus longs.",
             "webhooks.stoppedBody":
-                "Cette adresse a refusé trop de livraisons d'affilée, alors nous avons "
-                + "arrêté d'y envoyer. Tout ce qui a suivi a été manqué. Changez l'adresse, "
-                + "ou réactivez la connexion quand l'adresse fonctionnera de nouveau.",
+                "Votre application a refusé trop d'envois et nous avons arrêté. Ce qui s'est "
+                + "passé depuis n'a pas été envoyé.",
             "webhooks.resumeAction": "Réactiver",
             "webhooks.pauseAction": "Mettre en pause",
             "webhooks.addTitle": "Ajouter une connexion",
             "webhooks.editTitle": "Modifier la connexion",
             "webhooks.editAction": "Modifier",
+            "webhooks.changeAddress": "Changer l'adresse",
             "webhooks.urlLabel": "Où devons-nous l'envoyer ?",
             "webhooks.nameLabel": "Nom (facultatif)",
             "webhooks.namePlaceholder": "Outil de planification",
             "webhooks.eventsLabel": "Qu'est-ce qu'on envoie ?",
+            "webhooks.everything": "Tout",
+            "webhooks.eventsSome": "{count} sur {total}",
             "webhooks.sendEverything": "Envoyer tout ce qui se passe",
             "webhooks.saveAction": "Enregistrer",
             "webhooks.cancelAction": "Annuler",
@@ -193,8 +191,7 @@ enum WebhooksStrings {
             "webhooks.testSending": "Envoi…",
             "webhooks.testOk": "Votre application a répondu. Cette connexion fonctionne.",
             "webhooks.testRefused":
-                "Votre application a répondu {status}. Elle est joignable, mais elle a "
-                + "refusé ceci.",
+                "Votre application est joignable, mais elle a refusé (erreur {status}).",
             "webhooks.testUnreachable": "Nous n'avons pas pu joindre cette adresse du tout.",
             "webhooks.testTimeout": "Cette adresse a mis trop de temps à répondre.",
             "webhooks.rotateAction": "Créer une nouvelle clé de signature",
@@ -204,22 +201,18 @@ enum WebhooksStrings {
                 + "seront refusées tant que votre application n'aura pas la nouvelle.",
             "webhooks.rotateConfirm": "Créer une nouvelle clé",
             "webhooks.deleteAction": "Retirer",
-            "webhooks.deleteTitle": "Retirer cette connexion ?",
-            "webhooks.deleteBody":
-                "Nous cesserons d'envoyer à {url}. Tout ce que cette application fait avec "
-                + "ces événements cessera de se produire.",
+            "webhooks.deleteTitle": "Retirer « {name} » ?",
+            "webhooks.deleteBody": "Cette application ne recevra plus rien de Loonext.",
             "webhooks.deleteConfirm": "La retirer",
             "webhooks.keepIt": "La garder",
+            "webhooks.forDeveloper": "Pour votre développeur",
             "webhooks.deliveriesAction": "Livraisons récentes",
             "webhooks.deliveriesTitle": "Livraisons récentes",
-            "webhooks.deliveriesHide": "Masquer",
             "webhooks.deliveriesMore": "Afficher plus",
             "webhooks.deliveriesEmpty": "Rien n'a encore été envoyé à cette adresse.",
-            "webhooks.deliveryPending": "En attente de reprise",
-            "webhooks.deliverySucceeded": "Livré",
             "webhooks.deliveryFailed": "Abandonné",
             "webhooks.deliveryDelivering": "Envoi en cours",
-            "webhooks.deliveryAnswered": "Votre application a répondu {status}.",
+            "webhooks.deliveryAnswered": "Votre application l'a refusé (erreur {status}).",
             "webhooks.event.messageReceived": "Un client vous écrit",
             "webhooks.event.messageSent": "Vous écrivez à un client",
             "webhooks.event.messageFailed": "Un message ne passe pas",

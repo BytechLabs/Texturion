@@ -4,7 +4,6 @@ package com.loonext.android.core.i18n
 object AccountStrings : AppStrings.Section {
     override val en = mapOf(
         "account.title" to "Account",
-        "account.blurb" to "Your name, language, sign-in and calendar",
         "account.profileTitle" to "Profile",
         "account.name" to "Name",
         "account.nameSaved" to "Name saved.",
@@ -51,7 +50,6 @@ object AccountStrings : AppStrings.Section {
 
     override val frCA = mapOf(
         "account.title" to "Compte",
-        "account.blurb" to "Votre nom, votre langue, la connexion et le calendrier",
         "account.profileTitle" to "Profil",
         "account.name" to "Nom",
         "account.nameSaved" to "Nom enregistré.",

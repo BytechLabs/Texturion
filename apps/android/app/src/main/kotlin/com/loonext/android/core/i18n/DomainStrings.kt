@@ -391,7 +391,6 @@ object DomainStrings : AppStrings.Section {
         "domain.categorySendFailures" to "Texts that could not be delivered",
         // ── Automatic texts settings (#689) ──────────────────────────────────
         "domain.autoTextsTitle" to "Automatic texts",
-        "domain.autoTextsBlurb" to "Missed calls, away reply, reminders, ratings",
         "domain.autoTextsReadOnly" to "Only owners and admins can change these settings.",
         "domain.autoTextsUsOff" to
             "US texting isn't on for this workspace, so customers with US numbers don't get these texts.",
@@ -993,7 +992,6 @@ object DomainStrings : AppStrings.Section {
         "domain.categorySendFailures" to "Textos qui n’ont pas pu être livrés",
         // ── Réglages des textos automatiques (#689) ──────────────────────────
         "domain.autoTextsTitle" to "Textos automatiques",
-        "domain.autoTextsBlurb" to "Appels manqués, réponse d'absence, rappels, satisfaction",
         "domain.autoTextsReadOnly" to "Seuls les propriétaires et les administrateurs peuvent modifier ces réglages.",
         "domain.autoTextsUsOff" to
             "La messagerie vers les États-Unis n'est pas activée pour cet espace de travail : les clients avec un numéro américain ne reçoivent pas ces textos.",

@@ -1,10 +1,16 @@
 import SwiftUI
 
+/// #731: a row's name, which a group heading must stay clearly smaller than.
+enum ItemRowStyle {
+    static let titleSize: CGFloat = 15
+}
+
 /// One thing in a list: who it is, a line about it, one figure and one state.
 /// There is no slot for a button. Pressing the row opens what can be done with the
 /// thing, so a list never repeats the same actions on every line. A row with nothing
 /// to open leaves out `onOpen` and draws no arrow. A row about a phone number passes it
-/// as `copyValue`, so holding the row copies it.
+/// as `copyValue`, so holding the row copies it. A row that unfolds what is under it passes
+/// `isExpanded`.
 @MainActor
 struct ItemRow<Leading: View, Sign: View>: View {
     let title: String
@@ -12,6 +18,9 @@ struct ItemRow<Leading: View, Sign: View>: View {
     let detail: TimedText?
     let detailLines: Int
     let value: String?
+    /// What VoiceOver says in place of `value`, when it is a compact time.
+    let valueSpoken: String?
+    let isExpanded: Bool?
     let onOpen: (@MainActor () -> Void)?
     let leading: Leading
     let sign: Sign
@@ -22,6 +31,8 @@ struct ItemRow<Leading: View, Sign: View>: View {
         detail: TimedText? = nil,
         detailLines: Int = 2,
         value: String? = nil,
+        valueSpoken: String? = nil,
+        isExpanded: Bool? = nil,
         onOpen: (@MainActor () -> Void)? = nil,
         @ViewBuilder leading: () -> Leading,
         @ViewBuilder sign: () -> Sign
@@ -31,6 +42,8 @@ struct ItemRow<Leading: View, Sign: View>: View {
         self.detail = detail
         self.detailLines = detailLines
         self.value = value
+        self.valueSpoken = valueSpoken
+        self.isExpanded = isExpanded
         self.onOpen = onOpen
         self.leading = leading()
         self.sign = sign()
@@ -46,13 +59,18 @@ struct ItemRow<Leading: View, Sign: View>: View {
         }
     }
 
+    private var arrow: String {
+        guard let isExpanded else { return "chevron.right" }
+        return isExpanded ? "chevron.up" : "chevron.down"
+    }
+
     private var content: some View {
         HStack(spacing: 12) {
             leading
             VStack(alignment: .leading, spacing: 2) {
                 WrappingRows(spacing: 8) {
                     Text(title)
-                        .font(.golos(15))
+                        .font(.golos(ItemRowStyle.titleSize))
                         .foregroundStyle(BrandColor.ink)
                     sign
                 }
@@ -67,11 +85,12 @@ struct ItemRow<Leading: View, Sign: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if let value {
                 Text(value)
+                    .accessibilityLabel(valueSpoken ?? value)
                     .font(.golos(15, weight: .medium))
                     .foregroundStyle(BrandColor.ink)
             }
             if onOpen != nil {
-                Image(systemName: "chevron.right")
+                Image(systemName: arrow)
                     .font(.scaled(IconSize.small, weight: .semibold))
                     .foregroundStyle(BrandColor.muted250)
                     .accessibilityHidden(true)
@@ -90,11 +109,14 @@ extension ItemRow where Leading == EmptyView {
         detail: TimedText? = nil,
         detailLines: Int = 2,
         value: String? = nil,
+        valueSpoken: String? = nil,
+        isExpanded: Bool? = nil,
         onOpen: (@MainActor () -> Void)? = nil,
         @ViewBuilder sign: () -> Sign
     ) {
         self.init(
-            title: title, copyValue: copyValue, detail: detail, detailLines: detailLines, value: value, onOpen: onOpen,
+            title: title, copyValue: copyValue, detail: detail, detailLines: detailLines, value: value,
+            valueSpoken: valueSpoken, isExpanded: isExpanded, onOpen: onOpen,
             leading: { EmptyView() }, sign: sign
         )
     }
@@ -107,10 +129,13 @@ extension ItemRow where Leading == EmptyView, Sign == EmptyView {
         detail: TimedText? = nil,
         detailLines: Int = 2,
         value: String? = nil,
+        valueSpoken: String? = nil,
+        isExpanded: Bool? = nil,
         onOpen: (@MainActor () -> Void)? = nil
     ) {
         self.init(
-            title: title, copyValue: copyValue, detail: detail, detailLines: detailLines, value: value, onOpen: onOpen,
+            title: title, copyValue: copyValue, detail: detail, detailLines: detailLines, value: value,
+            valueSpoken: valueSpoken, isExpanded: isExpanded, onOpen: onOpen,
             leading: { EmptyView() }, sign: { EmptyView() }
         )
     }

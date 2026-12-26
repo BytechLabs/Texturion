@@ -19,22 +19,96 @@ private let eventTypes = [
     "quote.accepted",
 ]
 
-private let newConnection = "new"
 private let deliveriesAtFirst = 10
 
-/// "Paused" is the customer's decision and "stopped" is ours.
-private enum ConnectionHealth {
-    case healthy, never, failing, paused, stopped
+/// Where search opens this page. Two cards carry it, one at a time.
+private let connectionsAnchor = "webhook-add"
 
-    init(_ endpoint: WebhookEndpoint) {
-        if !endpoint.active {
-            self = endpoint.disabled_reason == nil ? .paused : .stopped
-        } else if endpoint.consecutive_failures > 0 {
-            self = .failing
-        } else {
-            self = endpoint.last_success_at == nil ? .never : .healthy
+/// "Paused" is the customer's decision and "stopped" is ours.
+enum ConnectionHealth {
+    case healthy, never, failing, paused, stopped
+}
+
+/// What can be done with a connection, beside its name.
+enum ConnectionAction: Hashable {
+    case turnOn, changeAddress, edit, pause, forDeveloper, test, deliveries, newKey, delete
+
+    var labelKey: String {
+        switch self {
+        case .turnOn: "webhooks.resumeAction"
+        case .changeAddress: "webhooks.changeAddress"
+        case .edit: "webhooks.editAction"
+        case .test: "webhooks.testAction"
+        case .pause: "webhooks.pauseAction"
+        case .forDeveloper: "webhooks.forDeveloper"
+        case .deliveries: "webhooks.deliveriesAction"
+        case .newKey: "webhooks.rotateAction"
+        case .delete: "webhooks.deleteAction"
         }
     }
+
+    /// What the sheet turns into. Nil for what is done at once.
+    var panel: ConnectionPanel? {
+        switch self {
+        case .changeAddress, .edit: .form
+        case .deliveries: .deliveries
+        case .newKey: .askNewKey
+        case .delete: .askDelete
+        case .turnOn, .test, .pause, .forDeveloper: nil
+        }
+    }
+}
+
+enum ConnectionPanel {
+    case details, form, deliveries, askNewKey, askDelete
+}
+
+extension WebhookEndpoint {
+    var title: String { description ?? url }
+
+    var health: ConnectionHealth {
+        if !active { return disabled_reason == nil ? .paused : .stopped }
+        if consecutive_failures > 0 { return .failing }
+        return last_success_at == nil ? .never : .healthy
+    }
+
+    /// The rule its address broke, when that is why we stopped. Only a new address fixes it.
+    var refusedAddressKey: String? {
+        guard !active, let reason = disabled_reason, reason.hasPrefix("webhooks.urlError.") else { return nil }
+        return reason
+    }
+
+    /// The one thing it waits for.
+    var neededAction: ConnectionAction? {
+        if refusedAddressKey != nil { return .changeAddress }
+        return active ? nil : .turnOn
+    }
+
+    var otherActions: [ConnectionAction] {
+        let isRefused = refusedAddressKey != nil
+        return (isRefused ? [] : [.edit]) + (active ? [.pause] : []) + [.forDeveloper, .delete]
+    }
+
+    /// Folded under `forDeveloper`.
+    var developerActions: [ConnectionAction] {
+        (refusedAddressKey == nil ? [.test] : []) + [.deliveries, .newKey]
+    }
+}
+
+/// Those that wait for somebody first, the rest as the server lists them.
+func connectionsInOrder(_ endpoints: [WebhookEndpoint]) -> [WebhookEndpoint] {
+    endpoints.filter { $0.health == .stopped }
+        + endpoints.filter { $0.health == .failing }
+        + endpoints.filter { $0.health != .stopped && $0.health != .failing }
+}
+
+/// How much of what happens a connection gets: "Everything" or "3 of 15".
+func sentEventsLabel(_ events: [String], locale: String?) -> String {
+    let count = eventTypes.count { events.contains($0) }
+    if count == eventTypes.count { return AppStrings.translate(locale, "webhooks.everything") }
+    return AppStrings.translate(
+        locale, "webhooks.eventsSome", ["count": "\(count)", "total": "\(eventTypes.count)"]
+    )
 }
 
 /// Mirrors `webhookEventLabelKey` in packages/shared.
@@ -43,19 +117,21 @@ private func eventLabelKey(_ type: String) -> String {
     return "webhooks.event.\(parts[0])\(parts.dropFirst().map(\.capitalized).joined())"
 }
 
-private func deliveryStatusKey(_ status: String) -> String {
-    switch status {
-    case "succeeded": "webhooks.deliverySucceeded"
-    case "failed": "webhooks.deliveryFailed"
-    case "delivering": "webhooks.deliveryDelivering"
-    default: "webhooks.deliveryPending"
-    }
+/// The catalogue key a refused address is answered with, in place of a sentence.
+func refusedAddressKey(_ error: Error) -> String? {
+    guard let message = (error as? ApiError)?.message, message.hasPrefix("webhooks.") else { return nil }
+    return message
 }
 
-/// The server answers a refused address with the catalogue key of the reason, and `translate`
-/// gives any other sentence back as it is.
-private func webhookErrorText(_ error: Error, _ locale: String?) -> String {
-    AppStrings.translate(locale, error.userMessage)
+private func connectionErrorText(_ error: Error, _ locale: String?) -> String {
+    refusedAddressKey(error).map { AppStrings.translate(locale, $0) } ?? error.userMessage
+}
+
+/// What the page's one sheet is about: a connection, or a new one when there is none.
+private struct OpenedConnection: Identifiable {
+    let endpoint: WebhookEndpoint?
+
+    var id: String { endpoint?.id ?? "new" }
 }
 
 /// #243 — Connections, written for the owner who was told "connect it to the scheduling app"
@@ -67,8 +143,7 @@ struct WebhooksSectionView: View {
 
     @State private var list: WebhookEndpointList?
     @State private var failed: String?
-    /// One form at a time: the id of the connection being edited, or `newConnection`.
-    @State private var openForm: String?
+    @State private var opened: OpenedConnection?
     @State private var newSecret: String?
 
     @Environment(\.appLocale) private var appLocale
@@ -99,61 +174,83 @@ struct WebhooksSectionView: View {
             } else if let failed {
                 LoadError(message: failed, variant: .card) { Task { await load() } }
             } else {
-                ListSkeleton(rows: 2, lines: 2, inset: 16)
+                ListSkeleton(rows: 2, lines: 1, inset: 16)
             }
 
             DeveloperGuideButton()
         }
         .task { await load() }
+        .sheet(item: $opened) { sheet($0.endpoint) }
     }
 
     @ViewBuilder
     private func connections(_ list: WebhookEndpointList) -> some View {
-        ForEach(list.endpoints) { endpoint in
-            if openForm == endpoint.id {
-                form(endpoint)
-            } else {
-                ConnectionCard(
-                    scope: scope,
-                    endpoint: endpoint,
-                    onEdit: { openForm = endpoint.id },
-                    onChanged: { Task { await load() } },
-                    onNewSecret: { newSecret = $0 }
-                )
-            }
-        }
-
-        if openForm == newConnection {
-            form(nil)
-        } else if list.endpoints.isEmpty {
-            SettingsCard(title: words("webhooks.empty")) {
+        let add: @MainActor () -> Void = { opened = OpenedConnection(endpoint: nil) }
+        if list.endpoints.isEmpty {
+            SettingsCard(title: words("webhooks.empty"), anchor: connectionsAnchor) {
                 VStack(alignment: .leading, spacing: 12) {
                     ReadOnlyLine(words("webhooks.emptyBody"))
-                    Button(words("webhooks.addAction")) { openForm = newConnection }
+                    Button(words("webhooks.addAction")) { add() }
                         .buttonStyle(.secondary)
                 }
             }
-        } else if openForm == nil {
+        } else {
+            let endpoints = connectionsInOrder(list.endpoints)
+            PaperCard {
+                SettingsRowAnchor(anchor: connectionsAnchor) {
+                    ForEach(endpoints) { endpoint in
+                        if endpoint.id != endpoints.first?.id { RowDivider() }
+                        row(endpoint)
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .padding(.vertical, 4)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+
             AddAnotherButton(
                 label: words("webhooks.addAction"),
                 limit: list.cap > 0 && list.endpoints.count >= list.cap
                     ? AppStrings.translate(appLocale, "webhooks.capReached", ["count": "\(list.cap)"])
                     : nil
-            ) { openForm = newConnection }
+            ) { add() }
         }
     }
 
-    private func form(_ endpoint: WebhookEndpoint?) -> some View {
-        ConnectionForm(
-            scope: scope,
-            endpoint: endpoint,
-            onClose: { openForm = nil },
-            onSaved: { secret in
-                openForm = nil
-                if let secret { newSecret = secret }
-                Task { await load() }
-            }
-        )
+    private func row(_ endpoint: WebhookEndpoint) -> some View {
+        let unused = words("webhooks.statusNeverUsed")
+        return ItemRow(
+            title: endpoint.title,
+            detail: endpoint.health == .never ? TimedText(visible: unused, spoken: unused) : nil,
+            onOpen: { opened = OpenedConnection(endpoint: endpoint) }
+        ) {
+            StateSign(health: endpoint.health)
+        }
+    }
+
+    @ViewBuilder
+    private func sheet(_ endpoint: WebhookEndpoint?) -> some View {
+        if let endpoint {
+            ConnectionSheet(
+                scope: scope,
+                endpoint: endpoint,
+                onChanged: { changed in
+                    guard let index = list?.endpoints.firstIndex(where: { $0.id == changed.id }) else { return }
+                    list?.endpoints[index] = changed
+                },
+                onDone: { finish() },
+                onNewKey: { finish(secret: $0) }
+            )
+        } else {
+            ConnectionForm(scope: scope, endpoint: nil, onSaved: { finish(secret: $0) })
+        }
+    }
+
+    private func finish(secret: String? = nil) {
+        opened = nil
+        if let secret { newSecret = secret }
+        Task { await load() }
     }
 
     private func load() async {
@@ -168,32 +265,325 @@ struct WebhooksSectionView: View {
     }
 }
 
+/// The same sign on the row and in what it opens. Only "stopped" waits for somebody.
+private struct StateSign: View {
+    let health: ConnectionHealth
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        switch health {
+        case .stopped: TroublePill(label: words("webhooks.statusStopped"))
+        case .failing:
+            StatusPill(label: words("webhooks.statusFailing"), tone: .neutral, systemImage: "arrow.clockwise")
+        case .paused: StatusPill(label: words("webhooks.statusPaused"), tone: .neutral, systemImage: "pause")
+        case .healthy, .never: EmptyView()
+        }
+    }
+
+    private func words(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
+}
+
+/// On what went wrong, with the sign whatever waits for somebody has.
+private struct TroublePill: View {
+    let label: String
+
+    var body: some View {
+        StatusPill(label: label, tone: .warn, systemImage: "exclamationmark.triangle")
+    }
+}
+
+// MARK: - One connection
+
+/// How a connection is doing and what can be done with it. What needs more than a press takes the
+/// place of the rest, in the same sheet.
+@MainActor
+struct ConnectionSheet: View {
+    let scope: SettingsScope
+    let onChanged: @MainActor (WebhookEndpoint) -> Void
+    /// Saved or deleted, so the sheet closes.
+    let onDone: @MainActor () -> Void
+    let onNewKey: @MainActor (String) -> Void
+
+    private struct TestAnswer {
+        let isOk: Bool
+        let text: String
+    }
+
+    @State private var endpoint: WebhookEndpoint
+    @State private var panel = ConnectionPanel.details
+    @State private var isWorking = false
+    @State private var isTesting = false
+    @State private var showsDeveloper = false
+    @State private var testAnswer: TestAnswer?
+    @State private var error: String?
+
+    @Environment(\.appLocale) private var appLocale
+
+    init(
+        scope: SettingsScope,
+        endpoint: WebhookEndpoint,
+        onChanged: @escaping @MainActor (WebhookEndpoint) -> Void,
+        onDone: @escaping @MainActor () -> Void,
+        onNewKey: @escaping @MainActor (String) -> Void
+    ) {
+        self.scope = scope
+        self.onChanged = onChanged
+        self.onDone = onDone
+        self.onNewKey = onNewKey
+        _endpoint = State(initialValue: endpoint)
+    }
+
+    private func words(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    var body: some View {
+        switch panel {
+        case .details: details
+        case .form:
+            ConnectionForm(scope: scope, endpoint: endpoint, onBack: { show(.details) }, onSaved: { _ in onDone() })
+        case .deliveries:
+            DeliveriesView(scope: scope, endpointId: endpoint.id, isOn: endpoint.active, onBack: { show(.details) })
+        case .askNewKey: askNewKey
+        case .askDelete: askDelete
+        }
+    }
+
+    private var details: some View {
+        SettingSheet(title: endpoint.title) {
+            // Elsewhere it is in Edit. Here only when it is what is wrong.
+            if endpoint.description != nil, endpoint.refusedAddressKey != nil {
+                ReadOnlyLine(endpoint.url).padding(.bottom, 12)
+            }
+            health
+            if let needed = endpoint.neededAction {
+                Button(words(needed.labelKey)) { press(needed) }
+                    .buttonStyle(.filled)
+                    .disabled(isWorking)
+                    .padding(.bottom, 12)
+            }
+            ErrorLine(error: error)
+            ForEach(endpoint.otherActions, id: \.self) { action in
+                if action != endpoint.otherActions.first { RowDivider() }
+                row(action)
+                if action == .forDeveloper, showsDeveloper {
+                    ForEach(endpoint.developerActions, id: \.self) { inner in
+                        RowDivider().padding(.leading, 16)
+                        row(inner).padding(.leading, 16)
+                    }
+                }
+            }
+            .disabled(isWorking)
+        }
+        .interactiveDismissDisabled(isWorking)
+    }
+
+    @ViewBuilder
+    private var health: some View {
+        switch endpoint.health {
+        case .stopped:
+            signed(endpoint.refusedAddressKey ?? "webhooks.stoppedBody")
+        case .failing:
+            signed("webhooks.failingBody")
+        case .healthy:
+            let line = timedText(locale: appLocale) { time in
+                words("webhooks.lastSuccess", ["when": time(endpoint.last_success_at)])
+            }
+            sentence(line.visible)
+                .spokenAs(line)
+                .foregroundStyle(BrandColor.muted600)
+                .padding(.bottom, 8)
+        case .never:
+            sentence(words("webhooks.statusNeverUsed"))
+                .foregroundStyle(BrandColor.muted600)
+                .padding(.bottom, 8)
+        case .paused:
+            StateSign(health: .paused).padding(.bottom, 12)
+        }
+    }
+
+    private func signed(_ key: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            StateSign(health: endpoint.health)
+            sentence(words(key)).foregroundStyle(BrandColor.ink)
+        }
+        .padding(.bottom, 12)
+    }
+
+    private func sentence(_ text: String) -> some View {
+        Text(text)
+            .font(.golos(14))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private func row(_ action: ConnectionAction) -> some View {
+        if action == .test {
+            if isTesting {
+                ItemRow(title: words("webhooks.testSending"))
+            } else {
+                ItemRow(
+                    title: words(action.labelKey),
+                    detail: testAnswer.map { TimedText(visible: $0.text, spoken: $0.text) },
+                    detailLines: 4,
+                    onOpen: { press(action) },
+                    sign: { if testAnswer?.isOk == false { testFailedSign } }
+                )
+            }
+        } else if action == .forDeveloper {
+            ItemRow(
+                title: words(action.labelKey),
+                isExpanded: showsDeveloper,
+                onOpen: { showsDeveloper.toggle() }
+            )
+        } else {
+            ItemRow(title: words(action.labelKey), onOpen: { press(action) })
+        }
+    }
+
+    /// The line under the row says what went wrong.
+    private var testFailedSign: some View {
+        Image(systemName: "exclamationmark.triangle")
+            .font(.scaled(IconSize.small, weight: .bold))
+            .foregroundStyle(BrandColor.overdueAmber)
+            .accessibilityHidden(true)
+    }
+
+    private var askNewKey: some View {
+        ConfirmSheet(
+            title: words("webhooks.rotateTitle"),
+            message: words("webhooks.rotateBody"),
+            confirmLabel: words("webhooks.rotateConfirm"),
+            pending: isWorking,
+            error: error,
+            dismissLabel: words("webhooks.cancelAction"),
+            onConfirm: {
+                run {
+                    let replaced = try await scope.repo.rotateWebhookSecret(scope.companyId, id: endpoint.id)
+                    onNewKey(replaced.secret_once)
+                }
+            },
+            onDismiss: { show(.details) }
+        )
+    }
+
+    private var askDelete: some View {
+        ConfirmSheet(
+            title: AppStrings.translate(appLocale, "webhooks.deleteTitle", ["name": endpoint.title]),
+            message: words("webhooks.deleteBody"),
+            confirmLabel: words("webhooks.deleteConfirm"),
+            destructive: true,
+            pending: isWorking,
+            error: error,
+            dismissLabel: words("webhooks.keepIt"),
+            onConfirm: {
+                run {
+                    try await scope.repo.deleteWebhookEndpoint(scope.companyId, id: endpoint.id)
+                    onDone()
+                }
+            },
+            onDismiss: { show(.details) }
+        )
+    }
+
+    private func show(_ next: ConnectionPanel) {
+        error = nil
+        panel = next
+    }
+
+    private func press(_ action: ConnectionAction) {
+        if let next = action.panel {
+            show(next)
+            return
+        }
+        switch action {
+        case .turnOn: setActive(true)
+        case .pause: setActive(false)
+        default: sendTest()
+        }
+    }
+
+    /// The page's notices are behind this sheet, so what went wrong is said in it.
+    private func run(_ work: @MainActor @escaping () async throws -> Void) {
+        isWorking = true
+        error = nil
+        Task {
+            do {
+                try await work()
+            } catch {
+                self.error = connectionErrorText(error, appLocale)
+            }
+            isWorking = false
+        }
+    }
+
+    private func setActive(_ active: Bool) {
+        run {
+            endpoint = try await scope.repo.updateWebhookEndpoint(
+                scope.companyId,
+                id: endpoint.id,
+                body: UpdateWebhookEndpointBody(active: active)
+            ).endpoint
+            onChanged(endpoint)
+        }
+    }
+
+    private func sendTest() {
+        isTesting = true
+        testAnswer = nil
+        run {
+            defer { isTesting = false }
+            let result = try await scope.repo.testWebhookEndpoint(scope.companyId, id: endpoint.id)
+            let answer = TestAnswer(isOk: result.ok, text: testText(result))
+            testAnswer = answer
+            AccessibilityNotification.Announcement(answer.text).post()
+        }
+    }
+
+    private func testText(_ result: WebhookTestResult) -> String {
+        if result.ok { return words("webhooks.testOk") }
+        if result.reason == "timeout" { return words("webhooks.testTimeout") }
+        if let status = result.status { return words("webhooks.testRefused", ["status": "\(status)"]) }
+        return words("webhooks.testUnreachable")
+    }
+}
+
+// MARK: - The form
+
 /// Adds a connection, or edits `endpoint` when there is one. `onSaved` gets a new connection's key.
 @MainActor
 struct ConnectionForm: View {
     let scope: SettingsScope
     let endpoint: WebhookEndpoint?
-    let onClose: () -> Void
-    let onSaved: (_ secret: String?) -> Void
+    let onBack: (@MainActor () -> Void)?
+    let onSaved: @MainActor (_ secret: String?) -> Void
 
     private let sentEverything: Bool
     @State private var url: String
     @State private var name: String
     @State private var sendsEverything: Bool
     @State private var picked: [String]
+    @State private var isChoosing = false
     @State private var isSaving = false
+    /// Why this address can't be used, until it is changed.
+    @State private var refusedKey: String?
+    @State private var error: String?
+    @FocusState private var isAddressFocused: Bool
 
     @Environment(\.appLocale) private var appLocale
 
     init(
         scope: SettingsScope,
         endpoint: WebhookEndpoint?,
-        onClose: @escaping () -> Void,
-        onSaved: @escaping (_ secret: String?) -> Void
+        onBack: (@MainActor () -> Void)? = nil,
+        onSaved: @escaping @MainActor (_ secret: String?) -> Void
     ) {
         self.scope = scope
         self.endpoint = endpoint
-        self.onClose = onClose
+        self.onBack = onBack
         self.onSaved = onSaved
         let events = endpoint?.events ?? eventTypes
         let isEverything = Set(eventTypes).isSubset(of: events)
@@ -202,6 +592,7 @@ struct ConnectionForm: View {
         _name = State(initialValue: endpoint?.description ?? "")
         _sendsEverything = State(initialValue: isEverything)
         _picked = State(initialValue: isEverything ? [] : events)
+        _refusedKey = State(initialValue: endpoint?.refusedAddressKey)
     }
 
     private func words(_ key: String) -> String {
@@ -211,39 +602,55 @@ struct ConnectionForm: View {
     private var address: String { url.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
-        SettingsCard(
-            title: words(endpoint == nil ? "webhooks.addTitle" : "webhooks.editTitle"),
-            anchor: "webhook-add"
-        ) {
+        SettingSheet(title: words(endpoint == nil ? "webhooks.addTitle" : "webhooks.editTitle"), onBack: onBack) {
             VStack(alignment: .leading, spacing: 14) {
-                TextField("https://", text: $url)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.URL)
-                    .fieldBox(words("webhooks.urlLabel"))
+                addressField
                 TextField(words("webhooks.namePlaceholder"), text: $name)
                     .fieldBox(words("webhooks.nameLabel"))
-                LabeledToggleRow(label: words("webhooks.sendEverything"), isOn: sendsEverything) {
-                    sendsEverything = $0
-                }
-                if !sendsEverything { eventList }
+            }
+            ItemRow(
+                title: words("webhooks.eventsLabel"),
+                value: sentEventsLabel(sendsEverything ? eventTypes : picked, locale: appLocale),
+                isExpanded: isChoosing,
+                onOpen: { isChoosing.toggle() }
+            )
+            .padding(.top, 8)
+            if isChoosing { choices }
+            ErrorLine(error: error)
+            Button(words(isSaving ? "webhooks.savingAction" : "webhooks.saveAction")) {
+                Task { await save() }
+            }
+            .buttonStyle(.filled)
+            .disabled(isSaving || address.isEmpty || (!sendsEverything && picked.isEmpty))
+            .padding(.top, 12)
+        }
+        // A stray swipe would lose the address that was typed.
+        .interactiveDismissDisabled(isSaving || url != (endpoint?.url ?? ""))
+    }
 
-                HStack(spacing: 8) {
-                    Button(words(isSaving ? "webhooks.savingAction" : "webhooks.saveAction")) {
-                        Task { await save() }
-                    }
-                    .buttonStyle(.filled)
-                    .disabled(isSaving || address.isEmpty || (!sendsEverything && picked.isEmpty))
-                    Button(words("webhooks.cancelAction"), action: onClose)
-                        .buttonStyle(.secondary)
-                }
+    private var addressField: some View {
+        let refusal = refusedKey.map(words)
+        return VStack(alignment: .leading, spacing: 4) {
+            TextField("https://", text: $url)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .focused($isAddressFocused)
+                .accessibilityHint(refusal ?? "")
+                .fieldBox(words("webhooks.urlLabel"), isRefused: refusal != nil)
+                .onChange(of: url) { refusedKey = nil }
+            if let refusal {
+                RefusedHelp(refusal, systemImage: "exclamationmark.triangle").accessibilityHidden(true)
             }
         }
     }
 
-    private var eventList: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            FieldLabel(words("webhooks.eventsLabel"))
+    @ViewBuilder
+    private var choices: some View {
+        LabeledToggleRow(label: words("webhooks.sendEverything"), isOn: sendsEverything) {
+            sendsEverything = $0
+        }
+        if !sendsEverything {
             ForEach(eventTypes, id: \.self) { type in
                 LabeledToggleRow(label: words(eventLabelKey(type)), isOn: picked.contains(type)) { isOn in
                     if isOn { picked.append(type) } else { picked.removeAll { $0 == type } }
@@ -254,12 +661,18 @@ struct ConnectionForm: View {
 
     private func save() async {
         isSaving = true
+        error = nil
         defer { isSaving = false }
         do {
             let secret = try await send()
             onSaved(secret)
         } catch {
-            scope.showMessage(webhookErrorText(error, appLocale))
+            if let refused = refusedAddressKey(error) {
+                refusedKey = refused
+                isAddressFocused = true
+            } else {
+                self.error = error.userMessage
+            }
         }
     }
 
@@ -287,201 +700,14 @@ struct ConnectionForm: View {
     }
 }
 
-@MainActor
-private struct ConnectionCard: View {
-    let scope: SettingsScope
-    let endpoint: WebhookEndpoint
-    let onEdit: () -> Void
-    let onChanged: () -> Void
-    let onNewSecret: (String) -> Void
-
-    @State private var isRemoving = false
-    @State private var isReplacingSecret = false
-    @State private var showsDeliveries = false
-    @State private var isTesting = false
-
-    @Environment(\.appLocale) private var appLocale
-
-    private var name: String { endpoint.description ?? endpoint.url }
-
-    private func words(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
-    }
-
-    var body: some View {
-        SettingsCard(title: name) {
-            VStack(alignment: .leading, spacing: 8) {
-                if endpoint.description != nil {
-                    Text(endpoint.url)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(BrandColor.muted600)
-                }
-                health
-                HStack(alignment: .top, spacing: 8) {
-                    buttons
-                    Spacer(minLength: 0)
-                    // 44 points to touch, but only as high as the buttons it sits beside.
-                    menu.padding(.vertical, -7)
-                }
-                if showsDeliveries {
-                    DeliveriesView(scope: scope, endpointId: endpoint.id) { showsDeliveries = false }
-                }
-            }
-        }
-        .confirmDialog(
-            words("webhooks.deleteTitle"),
-            isPresented: $isRemoving,
-            message: AppStrings.translate(appLocale, "webhooks.deleteBody", ["url": endpoint.url]),
-            confirmLabel: words("webhooks.deleteConfirm"),
-            cancelLabel: words("webhooks.keepIt")
-        ) {
-            run {
-                try await scope.repo.deleteWebhookEndpoint(scope.companyId, id: endpoint.id)
-                onChanged()
-            }
-        }
-        .confirmDialog(
-            words("webhooks.rotateTitle"),
-            isPresented: $isReplacingSecret,
-            message: words("webhooks.rotateBody"),
-            confirmLabel: words("webhooks.rotateConfirm"),
-            cancelLabel: words("webhooks.cancelAction"),
-            tone: .standard
-        ) {
-            run {
-                let replaced = try await scope.repo.rotateWebhookSecret(scope.companyId, id: endpoint.id)
-                onNewSecret(replaced.secret_once)
-            }
-        }
-    }
-
-    /// A label only when something is wrong; a working connection says when it last delivered.
-    @ViewBuilder
-    private var health: some View {
-        switch ConnectionHealth(endpoint) {
-        case .healthy:
-            let line = timedText(locale: appLocale) { time in
-                AppStrings.translate(
-                    appLocale,
-                    "webhooks.lastSuccess",
-                    ["when": time(endpoint.last_success_at)]
-                )
-            }
-            ReadOnlyLine(line.visible).spokenAs(line)
-        case .never:
-            ReadOnlyLine(words("webhooks.statusNeverUsed"))
-        case .paused:
-            StatusPill(label: words("webhooks.statusPaused"), tone: .neutral)
-        case .failing:
-            StatusPill(label: words("webhooks.statusFailing"), tone: .warn)
-            ReadOnlyLine(words("webhooks.failingBody"))
-        case .stopped:
-            StatusPill(label: words("webhooks.statusStopped"), tone: .bad)
-            ReadOnlyLine(words("webhooks.stoppedBody"))
-        }
-    }
-
-    private var buttons: some View {
-        WrappingRows(spacing: 8) {
-            Button(words("webhooks.editAction"), action: onEdit)
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-            if !endpoint.active {
-                Button(words("webhooks.resumeAction")) { setActive(true) }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-            }
-            Button(words(isTesting ? "webhooks.testSending" : "webhooks.testAction"), action: sendTest)
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .disabled(isTesting)
-        }
-    }
-
-    private var menu: some View {
-        Menu {
-            RecordMenuContent(
-                actions: [
-                    RecordAction(id: "deliveries", labelKey: "webhooks.deliveriesAction", group: .primary),
-                    RecordAction(
-                        id: "pause",
-                        labelKey: "webhooks.pauseAction",
-                        group: .primary,
-                        allowed: endpoint.active
-                    ),
-                    RecordAction(id: "new-secret", labelKey: "webhooks.rotateAction", group: .primary),
-                    RecordAction(
-                        id: "delete",
-                        labelKey: "webhooks.deleteAction",
-                        group: .danger,
-                        destructive: true
-                    ),
-                ],
-                onSelect: { action, _ in
-                    switch action {
-                    case "deliveries": showsDeliveries = true
-                    case "pause": setActive(false)
-                    case "new-secret": isReplacingSecret = true
-                    default: isRemoving = true
-                    }
-                }
-            )
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.scaled(IconSize.small, weight: .semibold))
-                .foregroundStyle(BrandColor.muted600)
-                .frame(width: 44, height: 44, alignment: .trailing)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel(AppStrings.translate(appLocale, "recordMenu.moreActionsFor", ["name": name]))
-    }
-
-    private func run(_ work: @MainActor @escaping () async throws -> Void) {
-        Task {
-            do {
-                try await work()
-            } catch {
-                scope.showMessage(webhookErrorText(error, appLocale))
-            }
-        }
-    }
-
-    private func setActive(_ active: Bool) {
-        run {
-            _ = try await scope.repo.updateWebhookEndpoint(
-                scope.companyId,
-                id: endpoint.id,
-                body: UpdateWebhookEndpointBody(active: active)
-            )
-            onChanged()
-        }
-    }
-
-    private func sendTest() {
-        isTesting = true
-        run {
-            defer { isTesting = false }
-            let answer = try await scope.repo.testWebhookEndpoint(scope.companyId, id: endpoint.id)
-            if answer.ok {
-                scope.showMessage(words("webhooks.testOk"))
-            } else if answer.reason == "timeout" {
-                scope.showMessage(words("webhooks.testTimeout"))
-            } else if let status = answer.status {
-                scope.showMessage(
-                    AppStrings.translate(appLocale, "webhooks.testRefused", ["status": "\(status)"])
-                )
-            } else {
-                scope.showMessage(words("webhooks.testUnreachable"))
-            }
-        }
-    }
-}
+// MARK: - What was sent
 
 @MainActor
 struct DeliveriesView: View {
     let scope: SettingsScope
     let endpointId: String
-    let onHide: () -> Void
+    let isOn: Bool
+    let onBack: @MainActor () -> Void
 
     @State private var deliveries: [WebhookDelivery]?
     @State private var failed: String?
@@ -489,23 +715,12 @@ struct DeliveriesView: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private func words(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
+    private func words(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(words("webhooks.deliveriesTitle"))
-                    .font(.golos(14, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                Spacer(minLength: 8)
-                Button(words("webhooks.deliveriesHide"), action: onHide)
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-            }
-            .frame(minHeight: 44)
-
+        SettingSheet(title: words("webhooks.deliveriesTitle"), onBack: onBack) {
             if let deliveries {
                 rows(deliveries)
             } else if let failed {
@@ -529,30 +744,38 @@ struct DeliveriesView: View {
             Button(words("webhooks.deliveriesMore")) { showsAll = true }
                 .buttonStyle(.secondary)
                 .controlSize(.small)
+                .padding(.top, 8)
         }
     }
 
+    /// One that arrived needs only its time.
     private func row(_ delivery: WebhookDelivery) -> some View {
         let type = delivery.event_type
-        return HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(eventTypes.contains(type) ? words(eventLabelKey(type)) : type)
-                    .font(.golos(14))
-                    .foregroundStyle(BrandColor.ink)
-                ReadOnlyLine(outcome(delivery))
-            }
-            Spacer(minLength: 0)
-            if let at = delivery.created_at {
-                ReadOnlyLine(relativeTime(at)).exactTime(at)
+        let when = timedText(locale: appLocale) { time in time(delivery.created_at) }
+        return ItemRow(
+            title: eventTypes.contains(type) ? words(eventLabelKey(type)) : type,
+            detail: answer(delivery),
+            value: when.visible,
+            valueSpoken: when.spoken
+        ) {
+            switch delivery.status {
+            case "succeeded":
+                EmptyView()
+            // Nothing goes out while the connection is off, whatever was still waiting.
+            case _ where delivery.status == "failed" || !isOn:
+                TroublePill(label: words("webhooks.deliveryFailed"))
+            case "pending" where delivery.attempts > 0:
+                StateSign(health: .failing)
+            default:
+                StatusPill(label: words("webhooks.deliveryDelivering"), tone: .neutral)
             }
         }
-        .padding(.vertical, 10)
     }
 
-    private func outcome(_ delivery: WebhookDelivery) -> String {
-        let status = words(deliveryStatusKey(delivery.status))
-        guard delivery.status != "succeeded", let answer = delivery.response_status else { return status }
-        return status + ". " + AppStrings.translate(appLocale, "webhooks.deliveryAnswered", ["status": "\(answer)"])
+    private func answer(_ delivery: WebhookDelivery) -> TimedText? {
+        guard delivery.status != "succeeded", let status = delivery.response_status else { return nil }
+        let sentence = words("webhooks.deliveryAnswered", ["status": "\(status)"])
+        return TimedText(visible: sentence, spoken: sentence)
     }
 
     private func load() async {

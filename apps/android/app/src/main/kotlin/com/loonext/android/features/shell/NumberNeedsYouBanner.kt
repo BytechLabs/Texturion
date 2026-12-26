@@ -16,7 +16,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.Capability
+import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.NumberNeed
+import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
@@ -33,9 +37,29 @@ private val WORDS = mapOf(
     "transfer_documents" to ("shell.needsYouTransferDocuments" to "shell.needsYouAddDocuments"),
     "transfer_campaign" to ("shell.needsYouTextingFailed" to "shell.needsYouSeeMore"),
     "texting_failed" to ("shell.needsYouTextingFailed" to "shell.needsYouSeeMore"),
+    PAYMENT_FAILED to ("shell.needsYouPaymentFailed" to "shell.needsYouUpdateCard"),
 )
 
-/** What the workspace's texting waits on. The server sends it only to somebody who can do it. */
+/** Ours rather than the server's, which names only what a number waits on. */
+internal const val PAYMENT_FAILED = "payment_failed"
+
+/**
+ * The one most pressing thing. An unpaid bill stops every text and takes a minute to fix, so it
+ * goes first for whoever can pay it; then what a number waits on.
+ * Null while the first registration is unfinished, which has a line of its own.
+ */
+fun whatNeedsYou(company: CompanyView?, role: String?): NumberNeed? {
+    if (company == null || company.registration?.completion_step != null) return null
+    val isUnpaid = company.subscription_status == SubscriptionStatus.PAST_DUE ||
+        company.subscription_status == SubscriptionStatus.UNPAID
+    return if (isUnpaid && MemberRole.has(role, Capability.BILLING_MANAGE)) {
+        NumberNeed(PAYMENT_FAILED)
+    } else {
+        company.needs_you
+    }
+}
+
+/** What the workspace waits on, for somebody who can do it. */
 @Composable
 fun NumberNeedsYouBanner(need: NumberNeed?, onOpen: (NumberNeed) -> Unit) {
     if (need == null) return

@@ -195,7 +195,11 @@ data class EnableUsResult(
 data class RegistrationDetailPair(
     val brand: RegistrationDetail? = null,
     val campaign: RegistrationDetail? = null,
-)
+) {
+    /** The carriers took back an approval. There is nothing to send again, so nothing explains how. */
+    val isStopped: Boolean
+        get() = brand?.status != RegistrationStatus.REJECTED && campaign?.status == RegistrationStatus.SUSPENDED
+}
 
 /**
  * GET /v1/account/deletion-preview (#346) — what deleting your account would

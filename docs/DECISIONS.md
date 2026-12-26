@@ -11530,3 +11530,13 @@ An email link for one account, opened where another is signed in, used to replac
 
 - **It asks first**, with both addresses, and one press does it. "Stay signed in" leaves everything as it was.
 - **Nobody signed in, or the same person, sees no extra step.**
+
+## D250 - the settings list is names, and one line says what needs somebody
+
+Every row of the settings list had a sentence under its name. Most were cut off on a phone, and a warning could hide in any of them.
+
+- **A row is an icon and a name.** What a page holds is found with the search above the list.
+- **What needs somebody is one line with one button**, the same line on top of the inbox and of Settings, on all three apps. Rows carry no signs of their own.
+- **A payment that failed comes first**, for whoever can pay it. It stops every text and takes a minute to fix. After that comes what a number or the US registration waits on.
+- The page the button opens says it in full, so the line isn't there.
+- On a computer the line sits over the page in Settings, so the list of pages never moves.

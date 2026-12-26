@@ -67,6 +67,7 @@ import {
   withIdentificationDerived,
   withLifecycleActions,
   withMctbDerived,
+  withMoneyBack,
   withSeatDerived,
 } from "./core/company-view";
 import { executionCtxOf, parseJsonBody, unwrap } from "./core/http";
@@ -1440,7 +1441,7 @@ companiesRoutes.patch("/company", requireCapability("settings.manage"), async (c
           withEmergencyDerived(
             withMctbDerived(
               withAwayDerived(
-                withIdentificationDerived(withLifecycleActions(company, c.get("role"))),
+                withIdentificationDerived(withLifecycleActions(withMoneyBack(company, c.get("role")), c.get("role"))),
               ),
             ),
           ),

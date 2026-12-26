@@ -19,7 +19,6 @@ enum ApiKeysStrings {
         name: "ApiKeysStrings",
         en: [
             "apiKeys.navApiKeys": "API keys",
-            "apiKeys.navApiKeysDesc": "Let another app read or update this workspace",
             "apiKeys.title": "API keys",
             "apiKeys.intro":
                 "Let another app read or update this workspace. Give each app its own "
@@ -70,8 +69,6 @@ enum ApiKeysStrings {
         ],
         frCA: [
             "apiKeys.navApiKeys": "Clés API",
-            "apiKeys.navApiKeysDesc":
-                "Permettez à une autre application de lire ou modifier cet espace",
             "apiKeys.title": "Clés API",
             "apiKeys.intro":
                 "Permettez à une autre application de lire ou modifier cet espace. Donnez "

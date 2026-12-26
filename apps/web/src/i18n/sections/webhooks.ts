@@ -19,7 +19,6 @@ import type { Translated } from "../translated";
 
 export const webhooksEn = {
   navWebhooks: "Connections",
-  navWebhooksDesc: "Send what happens here to your other apps",
 
   title: "Connections",
   intro:
@@ -40,7 +39,7 @@ export const webhooksEn = {
 
   /* One endpoint */
   statusNeverUsed: "Not used yet",
-  statusFailing: "Failing",
+  statusFailing: "Retrying",
   statusPaused: "Paused",
   statusStopped: "Stopped",
   lastSuccess: "Last delivered {when}",
@@ -48,9 +47,8 @@ export const webhooksEn = {
     "The last attempt was refused. We'll keep trying, with longer gaps in " +
     "between.",
   stoppedBody:
-    "This address refused too many deliveries in a row, so we stopped " +
-    "sending to it. Everything since then has been missed. Change the " +
-    "address, or turn it back on once it works again.",
+    "Your app refused too many deliveries, so we stopped. What happened " +
+    "since then wasn't sent.",
   resumeAction: "Turn back on",
   pauseAction: "Pause",
 
@@ -58,10 +56,13 @@ export const webhooksEn = {
   addTitle: "Add a connection",
   editTitle: "Edit connection",
   editAction: "Edit",
+  changeAddress: "Change the address",
   urlLabel: "Where should we send it?",
   nameLabel: "Name (optional)",
   namePlaceholder: "Scheduling tool",
   eventsLabel: "What should we send?",
+  everything: "Everything",
+  eventsSome: "{count} of {total}",
   sendEverything: "Send everything that happens",
   saveAction: "Save",
   cancelAction: "Cancel",
@@ -83,7 +84,7 @@ export const webhooksEn = {
   testAction: "Send a test",
   testSending: "Sending…",
   testOk: "Your app answered. This connection works.",
-  testRefused: "Your app answered {status}. It's reachable, but it refused this.",
+  testRefused: "Your app is reachable, but it refused this (error {status}).",
   testUnreachable: "We couldn't reach that address at all.",
   testTimeout: "That address took too long to answer.",
 
@@ -97,24 +98,20 @@ export const webhooksEn = {
 
   /* Delete */
   deleteAction: "Remove",
-  deleteTitle: "Remove this connection?",
-  deleteBody:
-    "We'll stop sending to {url}. Anything that app does with these events " +
-    "will stop happening.",
+  deleteTitle: "Remove “{name}”?",
+  deleteBody: "That app will get nothing more from Loonext.",
   deleteConfirm: "Remove it",
   keepIt: "Keep it",
 
   /* Deliveries */
+  forDeveloper: "For your developer",
   deliveriesAction: "Recent deliveries",
   deliveriesTitle: "Recent deliveries",
-  deliveriesHide: "Hide",
   deliveriesMore: "Show more",
   deliveriesEmpty: "Nothing has been sent to this address yet.",
-  deliveryPending: "Waiting to retry",
-  deliverySucceeded: "Delivered",
   deliveryFailed: "Gave up",
   deliveryDelivering: "Sending",
-  deliveryAnswered: "Your app answered {status}.",
+  deliveryAnswered: "Your app refused it (error {status}).",
 
   /* Event names */
   "event.messageReceived": "A customer texts you",
@@ -150,7 +147,6 @@ export const webhooksEn = {
 
 export const webhooksFr: Translated<typeof webhooksEn> = {
   navWebhooks: "Connexions",
-  navWebhooksDesc: "Envoyez ce qui se passe ici à vos autres applications",
 
   title: "Connexions",
   intro:
@@ -170,7 +166,7 @@ export const webhooksFr: Translated<typeof webhooksEn> = {
   loadFailed: "Impossible de charger vos connexions. Réessayez.",
 
   statusNeverUsed: "Pas encore utilisée",
-  statusFailing: "En échec",
+  statusFailing: "Nouvel essai",
   statusPaused: "En pause",
   statusStopped: "Arrêtée",
   lastSuccess: "Dernière livraison {when}",
@@ -178,20 +174,21 @@ export const webhooksFr: Translated<typeof webhooksEn> = {
     "La dernière tentative a été refusée. Nous continuerons d'essayer, à " +
     "intervalles plus longs.",
   stoppedBody:
-    "Cette adresse a refusé trop de livraisons d'affilée, alors nous avons " +
-    "arrêté d'y envoyer. Tout ce qui a suivi a été manqué. Changez " +
-    "l'adresse, ou réactivez la connexion quand l'adresse fonctionnera de " +
-    "nouveau.",
+    "Votre application a refusé trop d'envois et nous avons arrêté. Ce qui " +
+    "s'est passé depuis n'a pas été envoyé.",
   resumeAction: "Réactiver",
   pauseAction: "Mettre en pause",
 
   addTitle: "Ajouter une connexion",
   editTitle: "Modifier la connexion",
   editAction: "Modifier",
+  changeAddress: "Changer l'adresse",
   urlLabel: "Où devons-nous l'envoyer ?",
   nameLabel: "Nom (facultatif)",
   namePlaceholder: "Outil de planification",
   eventsLabel: "Qu'est-ce qu'on envoie ?",
+  everything: "Tout",
+  eventsSome: "{count} sur {total}",
   sendEverything: "Envoyer tout ce qui se passe",
   saveAction: "Enregistrer",
   cancelAction: "Annuler",
@@ -212,8 +209,7 @@ export const webhooksFr: Translated<typeof webhooksEn> = {
   testSending: "Envoi…",
   testOk: "Votre application a répondu. Cette connexion fonctionne.",
   testRefused:
-    "Votre application a répondu {status}. Elle est joignable, mais elle a " +
-    "refusé ceci.",
+    "Votre application est joignable, mais elle a refusé (erreur {status}).",
   testUnreachable: "Nous n'avons pas pu joindre cette adresse du tout.",
   testTimeout: "Cette adresse a mis trop de temps à répondre.",
 
@@ -225,23 +221,19 @@ export const webhooksFr: Translated<typeof webhooksEn> = {
   rotateConfirm: "Créer une nouvelle clé",
 
   deleteAction: "Retirer",
-  deleteTitle: "Retirer cette connexion ?",
-  deleteBody:
-    "Nous cesserons d'envoyer à {url}. Tout ce que cette application fait " +
-    "avec ces événements cessera de se produire.",
+  deleteTitle: "Retirer « {name} » ?",
+  deleteBody: "Cette application ne recevra plus rien de Loonext.",
   deleteConfirm: "La retirer",
   keepIt: "La garder",
 
+  forDeveloper: "Pour votre développeur",
   deliveriesAction: "Livraisons récentes",
   deliveriesTitle: "Livraisons récentes",
-  deliveriesHide: "Masquer",
   deliveriesMore: "Afficher plus",
   deliveriesEmpty: "Rien n'a encore été envoyé à cette adresse.",
-  deliveryPending: "En attente de reprise",
-  deliverySucceeded: "Livré",
   deliveryFailed: "Abandonné",
   deliveryDelivering: "Envoi en cours",
-  deliveryAnswered: "Votre application a répondu {status}.",
+  deliveryAnswered: "Votre application l'a refusé (erreur {status}).",
 
   "event.messageReceived": "Un client vous écrit",
   "event.messageSent": "Vous écrivez à un client",

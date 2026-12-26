@@ -764,6 +764,7 @@ describe("GET /v1/conversations/:id (embedded first message page)", () => {
       "/rest/v1/conversation_snoozes",
       "/rest/v1/conversation_member_prefs",
       "/rest/v1/alert_escalations",
+      "/rest/v1/conversation_reads",
       "/rest/v1/rpc/member_number_levels",
     ]) {
       expect(probe.together("/rest/v1/conversations", path), path).toBe(true);
@@ -772,6 +773,22 @@ describe("GET /v1/conversations/:id (embedded first message page)", () => {
     expect((await res.json<{ open_alert: unknown }>()).open_alert).toMatchObject({
       on_call_name: "Dana",
     });
+  });
+
+  it("D245: says when the caller last had it open, and that they never did", async () => {
+    const lastReadAt = "2026-07-01T09:00:00+00:00";
+    for (const [rows, expected] of [[[{ last_read_at: lastReadAt }], lastReadAt], [[], null]] as const) {
+      const sb = threadWorld([]);
+      sb.on("GET", "/rest/v1/conversation_reads", () => rows);
+      stubFetch(jwksRoute(auth), sb.route);
+
+      const res = await apiRequest(app, env, await auth.token(), `/v1/conversations/${CONV_ID}`, {
+        companyId: COMPANY_ID,
+      });
+      await expect(res.json<Record<string, unknown>>()).resolves.toMatchObject({ last_read_at: expected });
+      const [read] = sb.find("GET", "/rest/v1/conversation_reads");
+      expect(read?.url.searchParams.get("user_id")).toBe(`eq.${auth.subject}`);
+    }
   });
 
   it("takes the workspace's clock from the row it already read", async () => {
@@ -1085,6 +1102,26 @@ describe("PATCH /v1/conversations/:id (events per changed field)", () => {
     expect(sb.find("POST", "/rest/v1/conversation_events")).toHaveLength(0);
   });
 
+  it("takes the urgent mark off, and puts it back as it was but never later than now", async () => {
+    const patched = async (emergencyAt: string | null, body: string | null) => {
+      const sb = patchStub(conversationRow({ emergency_at: emergencyAt }));
+      stubFetch(jwksRoute(auth), sb.route);
+      const res = await apiRequest(app, env, await auth.token(), `/v1/conversations/${CONV_ID}`, {
+        method: "PATCH", companyId: COMPANY_ID, body: { emergency_at: body },
+      });
+      expect(res.status).toBe(200);
+      const [update] = sb.find("PATCH", "/rest/v1/conversations");
+      return (update?.body as { emergency_at: string | null } | undefined)?.emergency_at;
+    };
+    const since = "2026-07-04T09:00:00.000Z";
+    await expect(patched(since, null)).resolves.toBeNull();
+    await expect(patched(null, since)).resolves.toBe(since);
+    const later = await patched(null, new Date(Date.now() + 86_400_000).toISOString());
+    expect(Date.parse(later ?? "")).toBeLessThanOrEqual(Date.now());
+    // Already urgent: the newer alarm stands.
+    await expect(patched(since, "2026-07-01T09:00:00Z")).resolves.toBeUndefined();
+  });
+
   it("unpin: clears both pin columns (#3)", async () => {
     const sb = patchStub(
       conversationRow({
@@ -1258,6 +1295,31 @@ describe("POST /v1/conversations/:id/notes", () => {
     );
     expect(bump.url.searchParams.get("id")).toBe(`eq.${CONV_ID}`);
     expect(bump.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+  });
+
+  it("answers with the first note when a phone sends the same one again (D226)", async () => {
+    const sb = memberStub();
+    sb.on("GET", "/rest/v1/conversations", () => [conversationRow()]);
+    sb.on("POST", "/rest/v1/messages", () =>
+      Response.json({ code: "23505", message: "duplicate key" }, { status: 409 }),
+    );
+    sb.on("GET", "/rest/v1/messages", () => [noteRow()]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), `/v1/conversations/${CONV_ID}/notes`, {
+      method: "POST",
+      companyId: COMPANY_ID,
+      headers: { "Idempotency-Key": "note-1" },
+      body: { body: "Customer prefers mornings" },
+    });
+
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({ id: NOTE_ID });
+    expect(sb.find("POST", "/rest/v1/messages")[0].body).toMatchObject({ idempotency_key: "note-1" });
+    const [lookup] = sb.find("GET", "/rest/v1/messages");
+    expect(lookup.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    expect(lookup.url.searchParams.get("sent_by_user_id")).toBe(`eq.${auth.subject}`);
+    expect(sb.find("PATCH", "/rest/v1/conversations")).toHaveLength(0);
   });
 
   it("reads the references out of a note that has a hash, after it is saved (#690)", async () => {
@@ -2394,6 +2456,17 @@ describe("#293 snooze routes", () => {
     );
     expect(res.status).toBe(422);
     expect(writes).toHaveLength(0);
+  });
+
+  it("puts a reminder back that was already due", async () => {
+    const { sb, writes } = snoozeStub();
+    stubFetch(jwksRoute(auth), sb.route);
+    const until = new Date(Date.now() - 60_000).toISOString();
+    const res = await apiRequest(app, env, await auth.token(), `/v1/conversations/${CONV_ID}/snooze`, {
+      method: "POST", companyId: COMPANY_ID, body: { until, kind: "follow_up" },
+    });
+    expect(res.status).toBe(200);
+    expect(writes[0].body).toMatchObject({ until, kind: "follow_up" });
   });
 
   it("refuses a return time past the cap, and a note past the column check", async () => {

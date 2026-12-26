@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -33,6 +35,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.RejectionDomain
 import com.loonext.android.core.model.readRejection
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
@@ -70,7 +73,7 @@ fun RegistrationBlock(
     val isUnfinished = isRegistrationUnfinished(company, registration)
     SettingsCard(
         title = t("settingsMore.textingRegistration"),
-        description = if (isUnfinished) t("settingsMore.textingRegistrationDesc") else null,
+        description = t("settingsMore.textingRegistrationDesc").takeIf { isUnfinished && !registration.isStopped },
         anchor = "us-registration",
     ) {
         if (isUnfinished) {
@@ -114,7 +117,6 @@ internal fun RegistrationSteps(
     val wasSent = listOfNotNull(brand, campaign).any { it.status != RegistrationStatus.DRAFT }
     if (wasSent) {
         RegistrationRow(t("settingsMore.businessIdentity"), brand, draftLine = t("settingsMore.regDraftLine"))
-        Spacer(Modifier.height(8.dp))
         // The server sends the texts by itself once the business is approved.
         val textsWait = brand?.status == RegistrationStatus.SUBMITTED || brand?.status == RegistrationStatus.PENDING
         RegistrationRow(
@@ -135,7 +137,7 @@ internal fun RegistrationSteps(
             onGoToField = { focusField = it },
         )
     } else if (campaign?.status == RegistrationStatus.SUSPENDED) {
-        ReadOnlyLine(t("settingsMore.regSuspendedDetail"), Modifier.padding(top = 8.dp))
+        ReadOnlyLine(t("settingsMore.regSuspendedDetail"))
         val (known, said) = readRejection(
             RejectionDomain.REGISTRATION,
             campaign.rejection_reason,
@@ -449,15 +451,12 @@ private fun RegistrationRow(label: String, detail: RegistrationDetail?, draftLin
             else -> draftLine
         }
     }
-    Column(Modifier.fillMaxWidth()) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        Text(
-            line.visible,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.spokenAs(line),
-        )
-    }
+    val isStopped = detail?.status == RegistrationStatus.SUSPENDED
+    ItemRow(
+        title = label,
+        detail = line.takeUnless { isStopped },
+        state = { if (isStopped) StatusPill(line.visible, PillTone.Warn, icon = Icons.Outlined.WarningAmber) },
+    )
 }
 
 @Composable

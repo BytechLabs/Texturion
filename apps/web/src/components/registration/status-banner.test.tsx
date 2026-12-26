@@ -60,6 +60,16 @@ describe("WorkspaceStatusBanner for a number that waits on somebody", () => {
     );
   });
 
+  it("puts a failed payment first for somebody who can pay it", () => {
+    derived.current = { kind: "payment_issue" };
+    company.current = {
+      data: { ...view, needs_you: { kind: "registration_suspended", number: null } },
+    };
+    const html = renderToStaticMarkup(<WorkspaceStatusBanner />);
+    expect(html).toContain('href="/settings/billing"');
+    expect(html).not.toContain("US texts are stopped");
+  });
+
   it("is not on the page it leads to", () => {
     derived.current = { kind: "none" };
     company.current = {

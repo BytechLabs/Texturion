@@ -526,10 +526,13 @@ struct ShellView: View {
 
     @ViewBuilder
     private var numberNeedsYouBanner: some View {
-        if let need = hydratedMe.company?.needs_you,
-           hydratedMe.company?.registration.completion_step == nil {
+        if let need = whatNeedsYou(hydratedMe.company, role: role) {
             NumberNeedsYouBanner(need: need) {
-                if need.kind.hasPrefix("registration_") {
+                if need.kind == paymentFailed {
+                    pendingSettingsSection = .billing
+                    pendingSettingsAnchor = nil
+                    activeSheet = .settings
+                } else if need.kind.hasPrefix("registration_") {
                     path.append(.registration)
                 } else {
                     pendingSettingsSection = .numbers

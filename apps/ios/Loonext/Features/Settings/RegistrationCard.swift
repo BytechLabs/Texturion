@@ -45,7 +45,7 @@ struct RegistrationBlock: View {
             SettingsCard(
                 title: AppStrings.translate(appLocale, "settingsMore.textingRegistration"),
                 anchor: "us-registration",
-                description: isUnfinished
+                description: isUnfinished && !registration.isStopped
                     ? AppStrings.translate(appLocale, "settingsMore.textingRegistrationDesc") : nil
             ) {
                 if isUnfinished {
@@ -109,7 +109,6 @@ struct RegistrationSteps: View {
                     detail: registration.brand,
                     draftLine: text("settingsMore.regDraftLine")
                 )
-                Spacer().frame(height: 8)
                 RegistrationRow(
                     label: text("settingsMore.messagingCampaign"),
                     detail: registration.campaign,
@@ -127,7 +126,6 @@ struct RegistrationSteps: View {
                 )
             } else if let campaign = registration.campaign, campaign.status == RegistrationStatus.suspended {
                 ReadOnlyLine(text("settingsMore.regSuspendedDetail"))
-                    .padding(.top, 8)
                 if let reason = suspendedReason(campaign.rejection_reason) {
                     ReadOnlyLine(AppStrings.translate(appLocale, "settingsMore.regSuspendedReason", ["reason": reason]))
                         .padding(.top, 6)
@@ -236,13 +234,11 @@ private struct RegistrationRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.golos(16))
-            Text(line.visible)
-                .spokenAs(line)
-                .font(.golos(13))
-                .foregroundStyle(.secondary)
+        let isStopped = detail?.status == RegistrationStatus.suspended
+        ItemRow(title: label, detail: isStopped ? nil : line) {
+            if isStopped {
+                StatusPill(label: line.visible, tone: .warn, systemImage: "exclamationmark.triangle")
+            }
         }
     }
 }

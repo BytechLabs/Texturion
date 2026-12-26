@@ -1,15 +1,15 @@
 package com.loonext.android.features.settings
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.features.tasks.TaskTestServer
@@ -73,6 +73,10 @@ class TrashScreenTest {
 
     private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.waitForIdle(); count(text) > 0 }
 
+    /** A sheet slides in, and who deleted something is loaded, so neither is there at once. */
+    private fun waitToSee(what: SemanticsMatcher) =
+        compose.waitUntil(10_000) { compose.waitForIdle(); compose.onNode(what).isDisplayed() }
+
     private fun press(text: String) {
         compose.onNode(hasText(text, substring = true) and hasClickAction()).performClick()
         compose.waitForIdle()
@@ -92,12 +96,12 @@ class TrashScreenTest {
         waitFor("Includes the task \u201CReplace the tap\u201D")
         // On the row and in the sheet.
         assertEquals(2, count("Erased within a day"))
-        compose.onNodeWithContentDescription("by Sam Okafor", substring = true).assertIsDisplayed()
+        waitToSee(hasContentDescription("by Sam Okafor", substring = true))
         press("Restore")
         waitFor("Restored")
         assertTrue(server.sent.single().contains("m1"))
         assertEquals(0, count("See you Tuesday"))
-        compose.onNodeWithText("Dana Whitcomb").assertIsDisplayed()
+        waitToSee(hasText("Dana Whitcomb"))
     }
 
     @Test
@@ -109,7 +113,7 @@ class TrashScreenTest {
             compose.onAllNodesWithContentDescription("Photo").fetchSemanticsNodes().size == 1
         }
         compose.onAllNodesWithText("Priya Nair").assertCountEquals(2)
-        compose.onNodeWithText("Restore").assertIsDisplayed()
+        waitToSee(hasText("Restore"))
     }
 
     @Test

@@ -69,7 +69,6 @@ import com.loonext.android.features.thread.PickedMention
 import com.loonext.android.ui.common.PreviewHarness
 import com.loonext.android.ui.common.previewCompany
 import com.loonext.android.ui.common.previewMe
-import com.loonext.android.ui.common.previewUsage
 import com.loonext.android.ui.theme.LoonextTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -302,7 +301,6 @@ class AccessibilityAuditTest(private val fontScale: Float) {
                     company = previewCompany(),
                     me = previewMe(),
                     role = "owner",
-                    usage = previewUsage(),
                     onHandOver = {},
                     unsentCount = { 0 },
                     onOpen = {},
