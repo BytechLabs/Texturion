@@ -66,7 +66,12 @@ private struct ChecklistRow: View {
     let onChange: @MainActor (ChecklistChange) -> Void
     let onRemove: @MainActor (ChecklistLine) -> Void
 
+    @State private var isWriting = false
     @Environment(\.appLocale) private var appLocale
+
+    private var removes: String {
+        AppStrings.translate(appLocale, "contactsTasks.checklistRemove", ["item": line.text])
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -76,11 +81,11 @@ private struct ChecklistRow: View {
                 .foregroundStyle(line.done ? BrandColor.muted600 : BrandColor.ink)
                 .strikethrough(line.done)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if !isReadOnly {
-                TaskRowIconButton(
-                    title: AppStrings.translate(appLocale, "contactsTasks.checklistRemove", ["item": line.text]),
-                    icon: "xmark"
-                ) { onRemove(line) }
+            // Only beside the line being written. It keeps its place, so nothing moves.
+            if isWriting {
+                TaskRowIconButton(title: removes, icon: "xmark") { onRemove(line) }
+            } else if !isReadOnly {
+                Color.clear.frame(width: 44, height: 44)
             }
         }
     }
@@ -100,6 +105,9 @@ private struct ChecklistRow: View {
         .disabled(isReadOnly)
         .accessibilityLabel(line.text)
         .accessibilityAddTraits(line.done ? [.isToggle, .isSelected] : .isToggle)
+        .accessibilityActions {
+            if !isReadOnly { Button(removes) { onRemove(line) } }
+        }
         // The box sits inside its 44 points, so this puts it in line with the icons above.
         .padding(.leading, -11)
     }
@@ -110,7 +118,7 @@ private struct ChecklistRow: View {
             Text(line.text).padding(.vertical, 12)
         } else {
             TaskTextField(
-                value: line.text, name: line.text, offer: line.text, limit: checklistLineMax,
+                value: line.text, name: line.text, offer: line.text, limit: checklistLineMax, isWriting: $isWriting,
                 onSave: { next in
                     if next.isEmpty { onRemove(line) } else { onChange(ChecklistChange(id: line.id, text: next)) }
                 }
@@ -132,20 +140,28 @@ private struct NewChecklistLine: View {
 
     var body: some View {
         let offer = AppStrings.translate(appLocale, "contactsTasks.checklistAdd")
+        HStack(alignment: .top, spacing: 0) {
+            Image(systemName: "plus")
+                .font(.scaled(IconSize.standard))
+                .foregroundStyle(BrandColor.muted600)
+                .frame(width: 44, height: max(44, 24 + TypeScale.scaledValue(for: 18)))
+                .padding(.leading, -11)
+                .accessibilityHidden(true)
+            field(offer)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { focused = true }
+    }
+
+    private func field(_ offer: String) -> some View {
         TextField(offer, text: $draft, prompt: Text(offer).foregroundStyle(BrandColor.muted600), axis: .vertical)
             .font(.golos(15))
             .foregroundStyle(BrandColor.ink)
             .submitLabel(.next)
             .focused($focused)
             .accessibilityLabel(offer)
-            .padding(.horizontal, 12)
             .padding(.vertical, 12)
             .frame(minHeight: 44)
-            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(BrandColor.muted500) }
-            .contentShape(Rectangle())
-            .onTapGesture { focused = true }
-            .padding(.leading, 33)
-            .padding(.top, 4)
             .onAppear { if startsHere { focused = true } }
             .onChange(of: draft) { _, next in
                 if next.contains(where: \.isNewline) {

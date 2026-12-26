@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -53,7 +53,7 @@ export function TaskChecklist({ task, readOnly = false }: { task: Pick<TaskDetai
       </div>
       <ul>
         {lines.map((line, index) => (
-          <li key={line.id} className="flex items-start gap-1">
+          <li key={line.id} className="group flex items-start gap-1">
             <span className="flex h-10 w-6 shrink-0 items-center md:h-9">
               <Checkbox
                 checked={line.done}
@@ -79,11 +79,14 @@ export function TaskChecklist({ task, readOnly = false }: { task: Pick<TaskDetai
                     }}
                   />
                 </div>
+                {/* Only beside the line being written or pointed at. It keeps its place, so nothing moves. */}
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className="shrink-0 text-app-muted md:mt-0.5"
+                  className="invisible shrink-0 text-app-muted group-focus-within:visible group-hover:visible md:mt-0.5"
+                  // The line keeps the cursor, so the press is not lost as this leaves.
+                  onPointerDown={(event) => event.preventDefault()}
                   aria-label={t("tasks.checklistRemove", { item: line.text })}
                   onClick={() => remove(line, index)}
                 >
@@ -122,7 +125,11 @@ function NewLine({ focused, onAdd }: { focused: boolean; onAdd: (lines: Checklis
     if (startsHere.current) field.current?.focus();
   }, []);
   return (
-    <textarea
+    <label className="flex items-start gap-1">
+      <span className="flex h-10 w-6 shrink-0 items-center text-app-muted md:h-9">
+        <Plus className="size-4" strokeWidth={1.75} aria-hidden />
+      </span>
+      <textarea
       rows={1}
       ref={field}
       value={draft}
@@ -134,7 +141,8 @@ function NewLine({ focused, onAdd }: { focused: boolean; onAdd: (lines: Checklis
         else setDraft(event.target.value);
       }}
       onBlur={() => add(draft)}
-      className="ml-7 block min-h-10 w-[calc(100%-1.75rem)] resize-none rounded-app-ctrl border border-control bg-transparent field-sizing-content px-2 py-2 text-base text-app-ink outline-none placeholder:text-app-muted focus-visible:ring-2 focus-visible:ring-ring md:min-h-9 md:text-sm"
-    />
+      className="block min-h-10 min-w-0 flex-1 resize-none rounded-app-ctrl bg-transparent field-sizing-content px-2 py-2 text-base text-app-ink outline-none transition-colors placeholder:text-app-muted hover:bg-app-paper focus-visible:ring-2 focus-visible:ring-ring md:min-h-9 md:text-sm"
+      />
+    </label>
   );
 }

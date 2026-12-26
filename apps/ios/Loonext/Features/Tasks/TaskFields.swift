@@ -281,8 +281,8 @@ struct TaskFields: View {
         TaskRow(icon: "text.alignleft", verticalPadding: 0) {
             TaskTextField(
                 value: values.notes,
-                name: text("contactsTasks.notesField"),
-                offer: text("contactsTasks.addNotes"),
+                name: text("contactsTasks.detailsField"),
+                offer: text("contactsTasks.addDetails"),
                 limit: taskDescriptionMax,
                 isMultiline: true,
                 savesWhileTyping: isForm,
@@ -381,7 +381,7 @@ struct TaskFields: View {
             Button(text("contactsTasks.addAddress"), systemImage: "mappin.and.ellipse") { typing = .address }
         }
         if values.notes.isEmpty {
-            Button(text("contactsTasks.addNotes"), systemImage: "text.alignleft") { typing = .notes }
+            Button(text("contactsTasks.addDetails"), systemImage: "text.alignleft") { typing = .notes }
         }
         if !values.priority.isFlagged {
             priorityMenu { Label(text("contactsTasks.priority"), systemImage: "flag") }

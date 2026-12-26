@@ -1,10 +1,10 @@
 package com.loonext.android.features.tasks
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Checkbox
@@ -39,7 +40,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -136,13 +139,25 @@ private fun ChecklistRow(
         color = if (line.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         textDecoration = if (line.done) TextDecoration.LineThrough else null,
     )
-    Row(Modifier.fillMaxWidth().padding(start = TASK_ROW_START, end = 6.dp)) {
+    var writing by remember { mutableStateOf(false) }
+    val removes = t("contactsTasks.checklistRemove", "item" to line.text)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = TASK_ROW_START, end = 6.dp)
+            .onFocusChanged { writing = it.hasFocus },
+    ) {
         Box(Modifier.size(TASK_TOUCH), contentAlignment = Alignment.Center) {
             Checkbox(
                 checked = line.done,
                 onCheckedChange = onTick,
                 enabled = onTick != null,
-                modifier = Modifier.semantics { contentDescription = line.text },
+                modifier = Modifier.semantics {
+                    contentDescription = line.text
+                    if (onTick != null) {
+                        customActions = listOf(CustomAccessibilityAction(removes) { onRemove(); true })
+                    }
+                },
             )
         }
         if (onTick == null) {
@@ -157,7 +172,8 @@ private fun ChecklistRow(
                 style = style,
                 saveFailures = saveFailures,
             )
-            RowIcon(Icons.Outlined.Close, t("contactsTasks.checklistRemove", "item" to line.text), onRemove)
+            // Only beside the line being written. It keeps its place, so nothing moves.
+            if (writing) RowIcon(Icons.Outlined.Close, removes, onRemove) else Spacer(Modifier.size(TASK_TOUCH))
         }
     }
 }
@@ -191,19 +207,24 @@ private fun NewLine(startsHere: Boolean, onAdd: (List<ChecklistLine>) -> Unit) {
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
         keyboardActions = KeyboardActions(onNext = { add(draft) }),
         decorationBox = { inner ->
-            Box(
-                Modifier
-                    .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
-                    .heightIn(min = TASK_TOUCH)
-                    .padding(horizontal = 12.dp, vertical = fieldLinePadding(style)),
-            ) {
-                if (draft.isEmpty()) Text(label, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                inner()
+            Row(Modifier.fillMaxWidth()) {
+                Box(Modifier.size(TASK_TOUCH), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Outlined.Add,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(IconSize.Default),
+                    )
+                }
+                Box(Modifier.weight(1f).heightIn(min = TASK_TOUCH).padding(vertical = fieldLinePadding(style))) {
+                    if (draft.isEmpty()) Text(label, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    inner()
+                }
             }
         },
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = TASK_ROW_START + TASK_TOUCH, end = TASK_SIDE, top = 4.dp)
+            .padding(start = TASK_ROW_START, end = TASK_SIDE)
             .focusRequester(focus)
             .onPreviewKeyEvent { event ->
                 val finishes = event.key == Key.Enter

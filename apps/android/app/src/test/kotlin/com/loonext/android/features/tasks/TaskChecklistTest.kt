@@ -103,6 +103,7 @@ class TaskChecklistTest {
         show()
         compose.onNode(hasText("More") and hasClickAction()).performClick()
         compose.onNode(hasText("Checklist") and hasClickAction()).performClick()
+        shoot("checklist-empty")
         newLine().performTextInput("Shut off the water")
         newLine().performImeAction()
         newLine().performTextInput("Swap the valve\n\n Check for drips \n")
@@ -125,6 +126,9 @@ class TaskChecklistTest {
     @Test
     fun `a removed line comes back where it was`() {
         show(TWO_LINES)
+        compose.onNodeWithContentDescription("Remove Shut off the water").assertDoesNotExist()
+        compose.onNode(hasContentDescription("Shut off the water") and hasSetTextAction()).performClick()
+        shoot("checklist-writing")
         compose.onNodeWithContentDescription("Remove Shut off the water").performClick()
         waitUntil { kept() == "Swap the valve" }
         compose.onNodeWithText("Undo").performClick()

@@ -16,6 +16,8 @@ struct TaskTextField: View {
     let startsFocused: Bool
     /// `#` offers tasks and customers to refer to.
     let references: (@MainActor (String) async -> [ReferencePick])?
+    /// Whether the cursor is in it, for a row that shows more while it is.
+    let isWriting: Binding<Bool>?
     let onSave: @MainActor (String) -> Void
 
     @State private var text: String
@@ -33,6 +35,7 @@ struct TaskTextField: View {
         savesWhileTyping: Bool = false,
         startsFocused: Bool = false,
         references: (@MainActor (String) async -> [ReferencePick])? = nil,
+        isWriting: Binding<Bool>? = nil,
         onSave: @escaping @MainActor (String) -> Void
     ) {
         self.value = value
@@ -44,6 +47,7 @@ struct TaskTextField: View {
         self.savesWhileTyping = savesWhileTyping
         self.startsFocused = startsFocused
         self.references = references
+        self.isWriting = isWriting
         self.onSave = onSave
         _text = State(initialValue: value)
         _saved = State(initialValue: value)
@@ -71,6 +75,7 @@ struct TaskTextField: View {
                 saved = next
             }
             .onChange(of: focused) { _, isFocused in
+                isWriting?.wrappedValue = isFocused
                 // Coming back to a field that failed to save tries it again.
                 if isFocused { saved = value } else { save() }
             }

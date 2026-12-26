@@ -59,6 +59,13 @@ afterEach(() => {
 });
 
 describe("a task's checklist", () => {
+  it("offers to remove a line only beside the one being written or pointed at", () => {
+    show([MOP]);
+    const { className } = screen.getByRole("button", { name: "Remove Mop the hall" });
+    expect(className).toContain("invisible");
+    expect(className).toContain("group-focus-within:visible");
+  });
+
   it("adds a line on Enter and waits for the next one", async () => {
     show([]);
     fireEvent.change(input(), { target: { value: "Mop the hall\n" } });

@@ -11639,7 +11639,8 @@ Giving somebody one task told them. Choosing six tasks and giving them all to so
 What there was to do on a visit went into the notes, where nothing could be ticked off. The office could not see how far along somebody was without calling.
 
 - **"Checklist" is a small button on a task**, beside Priority and Repeat. It opens a line to write in. Enter adds the line and waits for the next one, and a pasted list becomes one line each. There is nothing to save.
-- A line can be ticked, reworded in place, or removed. Removing has Undo, which puts it back where it was.
+- A line can be ticked, reworded in place, or removed. The X to remove it shows only beside the line somebody is writing in, so a list being worked through is ticks and words. Removing has Undo, which puts it back where it was.
+- What a task says about itself is its **details**. A **note** is what somebody writes on it later. The two used to share one word on the same page.
 - Up to 50 lines of 200 letters.
 - **The lines belong to the repeat, and the ticks to the visit.** Every occurrence starts with the whole list, unticked. A line added, reworded or removed changes the open occurrences after this one too, without asking which.
 - An open task's row says "2 of 5 done". Ticking the last line doesn't finish the task: somebody may still have to talk to the customer.

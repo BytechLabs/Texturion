@@ -196,8 +196,8 @@ export function TaskFields({
           value={notes}
           onCommit={onNotes}
           maxLength={NOTES_MAX_LENGTH}
-          aria-label={t("tasks.notes")}
-          placeholder={t("tasks.addNotes")}
+          aria-label={t("tasks.details")}
+          placeholder={t("tasks.addDetails")}
           ref={adding === "notes" ? focusField : undefined}
         />
       </FieldRow>}
@@ -260,7 +260,7 @@ const DETAILS: Record<Detail, { icon: LucideIcon; label: MessageKey }> = {
   due: { icon: CalendarDays, label: "tasks.addDueDate" },
   customer: { icon: User, label: "tasks.addCustomer" },
   address: { icon: MapPin, label: "tasks.addAddress" },
-  notes: { icon: AlignLeft, label: "tasks.addNotes" },
+  notes: { icon: AlignLeft, label: "tasks.addDetails" },
   priority: { icon: Flag, label: "tasks.priority" },
   label: { icon: TagIcon, label: "tasks.label" },
 };

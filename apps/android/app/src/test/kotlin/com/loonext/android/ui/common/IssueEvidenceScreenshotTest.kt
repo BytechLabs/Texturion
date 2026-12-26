@@ -655,6 +655,7 @@ class IssueEvidenceScreenshotTest {
             """"addr_street":"14 Birch Lane","addr_unit":"Unit 2","addr_city":"Napa","addr_state":"CA","addr_postal_code":"94559","addr_provenance":"message"""",
             """"priority":"urgent","labels":[{"id":"tg1","name":"Repeat customer"},{"id":"tg2","name":"Landlord"}]""",
             """"repeat":{"kind":"schedule","unit":"month","every":6}""",
+            """"checklist":[{"id":"l1","text":"Shut off the water","done":true},{"id":"l2","text":"Swap both valves","done":false},{"id":"l3","text":"Photo of the finished sink","done":false}]""",
             """"attachments":[{"id":"a1","source":"message","kind":"file","file_name":"Quote 1042.pdf","content_type":"application/pdf","size_bytes":182044,"created_at":"2026-12-20T14:58:00Z"}]""",
         )
     }

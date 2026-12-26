@@ -119,7 +119,7 @@ class TaskDetailTest {
         for (offer in listOf("Book a time", "Assign someone", "Repeat", "More")) {
             compose.onAllNodes(hasText(offer) and hasClickAction()).assertCountEquals(1)
         }
-        val rest = listOf("Add a due date", "Add a customer", "Add an address", "Add notes", "Priority", "Tag")
+        val rest = listOf("Add a due date", "Add a customer", "Add an address", "Add details", "Priority", "Tag")
         for (hidden in rest + listOf("Save", "Normal", "Directions")) assertTrue(hidden, !shows(hidden))
         press("More")
         for (offer in rest) compose.onAllNodes(hasText(offer) and hasClickAction()).assertCountEquals(1)
@@ -253,16 +253,16 @@ class TaskDetailTest {
     @Test
     fun `a repeating task asks which ones, and giving up changes nothing`() {
         show(""""due_on":"2027-01-04","addr_street":"14 Birch Lane","repeat":{"kind":"schedule","unit":"week","every":1,"weekdays":[1]}""")
-        add("Add notes")
-        field("Notes").performTextInput("Bring the ladder")
+        add("Add details")
+        field("Details").performTextInput("Bring the ladder")
         field("Address").performClick()
         waitForText("Repeating task")
         press("Cancel")
         waitUntil { !shows("Bring the ladder") }
         assertTrue(server.sent.isEmpty())
 
-        add("Add notes")
-        field("Notes").performTextInput("Bring the ladder")
+        add("Add details")
+        field("Details").performTextInput("Bring the ladder")
         field("Address").performClick()
         waitForText("Repeating task")
         press("This and future")
