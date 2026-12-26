@@ -27,12 +27,17 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.DayHours
+import com.loonext.android.core.model.NumberNeed
 import com.loonext.android.core.model.SettingChoice
 import com.loonext.android.core.model.SettingChoices
 import com.loonext.android.features.settings.CalendarFeedCard
 import com.loonext.android.features.settings.CallingSection
 import com.loonext.android.features.settings.OnCallCard
+import com.loonext.android.features.settings.RegistrationDetail
+import com.loonext.android.features.settings.RegistrationDetailPair
+import com.loonext.android.features.settings.RegistrationSteps
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.settings.SettingsScope
 import com.loonext.android.features.settings.TeamSection
@@ -359,12 +364,42 @@ class IssueEvidenceScreenshotTest {
     @Test @Config(qualifiers = "w390dp-h1700dp-xhdpi")
     fun `settings dark`() = shoot("settings", dark = true, heightDp = 1700) { settings() }
 
+    @Test @Config(qualifiers = "w390dp-h1700dp-xhdpi")
+    fun `settings with a need light`() = shoot("settings-need", dark = false, heightDp = 1700) { settingsWithANeed() }
+
+    @Test @Config(qualifiers = "w390dp-h1700dp-xhdpi")
+    fun `settings with a need dark`() = shoot("settings-need", dark = true, heightDp = 1700) { settingsWithANeed() }
+
+    @Test fun `registration stopped light`() = shoot("registration-stopped", dark = false) { registrationStopped() }
+    @Test fun `registration stopped dark`() = shoot("registration-stopped", dark = true) { registrationStopped() }
+
+    @Test fun `settings with a failed payment light`() = shoot("settings-unpaid", dark = false) { settingsUnpaid() }
+
+    @Test @Config(qualifiers = "fr-rCA-w360dp-h800dp-xhdpi")
+    fun `settings with a failed payment in French`() = shoot("settings-unpaid-fr", dark = false, heightDp = 800, widthDp = 360) {
+        CompositionLocalProvider(LocalAppLocale provides MessageLocale.FR_CA) { settingsUnpaid() }
+    }
+
     @Composable
-    private fun settings() = SettingsIndex(
-        company = previewCompany(),
+    private fun settingsUnpaid() = settings(previewCompany().copy(subscription_status = "past_due"))
+
+    @Composable
+    private fun settingsWithANeed() = settings(previewCompany().copy(needs_you = NumberNeed("registration_suspended")))
+
+    @Composable
+    private fun registrationStopped() {
+        val approved = RegistrationDetail("b", "brand", "approved", approved_at = "2026-07-01T12:00:00Z")
+        val stopped = RegistrationDetail("c", "campaign", "suspended", rejection_reason = "Too many opt-outs")
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+            RegistrationSteps(settingsScope(), previewCompany(), RegistrationDetailPair(approved, stopped), onChanged = {})
+        }
+    }
+
+    @Composable
+    private fun settings(company: CompanyView = previewCompany()) = SettingsIndex(
+        company = company,
         me = previewMe(),
         role = "owner",
-        usage = previewUsage(),
         onHandOver = {},
         unsentCount = { 0 },
         onOpen = {},

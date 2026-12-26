@@ -3,7 +3,6 @@ import type { Translated } from "../translated";
 /** Settings, Account. The phones use the same words under the same names. */
 export const accountEn = {
   title: "Account",
-  blurb: "Your name, language, sign-in and calendar",
   profileTitle: "Profile",
   name: "Name",
   nameSaved: "Name saved.",
@@ -55,7 +54,6 @@ export const accountEn = {
 
 export const accountFr: Translated<typeof accountEn> = {
   title: "Compte",
-  blurb: "Votre nom, votre langue, la connexion et le calendrier",
   profileTitle: "Profil",
   name: "Nom",
   nameSaved: "Nom enregistré.",

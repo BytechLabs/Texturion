@@ -127,40 +127,13 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    var blurbKey: String {
-        switch self {
-        case .workspace: "settingsMore.sectionWorkspaceBlurb"
-        case .hours: "settingsMore.sectionHoursBlurb"
-        case .automaticTexts: "domain.autoTextsBlurb"
-        case .calling: "settingsMore.sectionCallingBlurb"
-        case .templates: "settingsMore.sectionTemplatesBlurb"
-        case .ai: "settingsMore.sectionAiBlurb"
-        case .team: "settingsMore.sectionTeamBlurb"
-        case .numbers: "settingsMore.sectionNumbersBlurb"
-        case .blockedNumbers: "settingsMore.sectionBlockedNumbersBlurb"
-        case .usage: "settingsMore.sectionUsageBlurb"
-        case .billing: "settingsMore.sectionBillingBlurb"
-        case .payments: "settingsMore.sectionPaymentsBlurb"
-        case .notifications: "settingsMore.sectionNotificationsBlurb"
-        case .account: "account.blurb"
-        case .devices: "settingsMore.sectionDevicesBlurb"
-        case .auditLog: "settingsMore.sectionAuditLogBlurb"
-        case .help: "settingsMore.sectionHelpBlurb"
-        case .whatsNew: "settingsMore.sectionWhatsNewBlurb"
-        case .webhooks: "webhooks.navWebhooksDesc"
-        case .apiKeys: "apiKeys.navApiKeysDesc"
-        }
-    }
-
     /// The English words, for callers with no reader to ask — previews, and any
     /// guard that compares this enum against the shared tables. A View shows
     /// `t(section.titleKey)` instead, which is the reader's language. Android
     /// keeps exactly this pair for exactly this reason.
     var title: String { AppStrings.translate(nil, titleKey) }
 
-    var blurb: String { AppStrings.translate(nil, blurbKey) }
-
-    /// Outline SF Symbol for the spec-28 icon tile.
+    /// Outline SF Symbol in front of the row's name.
     var icon: String {
         switch self {
         case .workspace: "building.2"
@@ -347,6 +320,15 @@ struct SettingsHome: View {
         }
     }
 
+    private func open(_ need: NumberNeed) {
+        if need.kind == paymentFailed {
+            path.append(SettingsSection.billing)
+        } else {
+            settingAnchor = need.kind.hasPrefix("registration_") ? "us-registration" : needsYouAnchor
+            path.append(SettingsSection.numbers)
+        }
+    }
+
     private func indexList(_ company: CompanyView) -> some View {
         VStack(spacing: 0) {
             // #719: finds a setting by what it does ("time zone"), not by
@@ -364,6 +346,9 @@ struct SettingsHome: View {
             .padding(.top, 8)
             .padding(.bottom, 6)
             .contentMaxWidth()
+            if let need = whatNeedsYou(company, role: role) {
+                NumberNeedsYouBanner(need: need) { open(need) }
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 13) {
                     if !query.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -402,13 +387,11 @@ struct SettingsHome: View {
                                 PaperCard {
                                     ForEach(Array(entry.sections.enumerated()), id: \.element.id) { index, section in
                                         if index > 0 { RowDivider() }
-                                        NavigationLink(value: section) {
-                                            SettingsSectionRow(
-                                                section: section,
-                                                showMarker: section == .whatsNew && showWhatsNewMarker
-                                            )
-                                        }
-                                        .buttonStyle(.plain)
+                                        SettingsSectionRow(
+                                            section: section,
+                                            showMarker: section == .whatsNew && showWhatsNewMarker,
+                                            onOpen: { path.append(section) }
+                                        )
                                         .accessibilityIdentifier("settings-section-\(section.id)")
                                     }
                                 }
@@ -418,7 +401,7 @@ struct SettingsHome: View {
                     }
                 }
                 .padding(.horizontal, 18)
-                .padding(.top, 6)
+                .padding(.top, 12)
                 .padding(.bottom, 24)
                 // Cap + center the index on a regular-width (iPad) window so it
                 // doesn't stretch edge-to-edge (#180).
@@ -566,6 +549,7 @@ struct SettingsHome: View {
             merged.numbers = company.numbers
             merged.enabled_modules = company.enabled_modules
             merged.registration = company.registration
+            merged.needs_you = company.needs_you
             companyState = .ready(merged)
         }
         let refreshCompany: @MainActor () -> Void = { refreshKey += 1 }
@@ -742,59 +726,33 @@ struct SettingsHome: View {
     }
 }
 
-/// #731: a settings row's title, which a group heading (10.5pt, upper case)
-/// must stay clearly smaller than.
-enum SettingsRowStyle {
-    static let titleSize: CGFloat = 13.5
-}
-
-/// Spec-28 index row: inset icon tile, 13.5 semibold title, 11 muted blurb.
-/// Standalone so the responsive index preview can render the real section
-/// grammar without the (heavily-defaulted) `CompanyView` the live screen loads.
+/// One row of the settings list: a name and nothing else. What a page holds is found with the
+/// search above the list, and what waits for somebody is the line over it.
+/// Standalone so the index preview draws the real row without loading a workspace.
+@MainActor
 private struct SettingsSectionRow: View {
     let section: SettingsSection
     /// #321: true only for the What's new row, and only when unseen.
-    var showMarker: Bool = false
+    var showMarker = false
+    let onOpen: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        HStack(spacing: 12) {
+        ItemRow(title: AppStrings.translate(appLocale, section.titleKey), onOpen: onOpen) {
             Image(systemName: section.icon)
                 .font(.scaled(IconSize.standard))
                 .foregroundStyle(BrandColor.muted900)
-                .frame(width: 36, height: 36)
-                .background(
-                    BrandColor.inset,
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                )
+                .frame(width: 28)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(AppStrings.translate(appLocale, section.titleKey))
-                    .font(.golos(SettingsRowStyle.titleSize, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                Text(AppStrings.translate(appLocale, section.blurbKey))
-                    .font(.golos(11))
-                    .foregroundStyle(BrandColor.muted400)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 8)
-            // #321: a dot, and nothing else. The audience is holding a phone on
-            // a job site, so this marks that there is something behind a row
-            // they choose to open, never anything that arrives over the top.
+        } sign: {
             if showMarker {
                 Circle()
                     .fill(BrandColor.ink)
                     .frame(width: 8, height: 8)
             }
-            Image(systemName: "chevron.right")
-                .font(.scaled(IconSize.small, weight: .semibold))
-                .foregroundStyle(BrandColor.muted250)
-                .accessibilityHidden(true)
         }
         .padding(.horizontal, 15)
-        .padding(.vertical, 11)
-        .contentShape(Rectangle())
     }
 }
 
@@ -825,14 +783,11 @@ private struct SettingsIndexPreview: View {
                         PaperCard {
                             ForEach(Array(entry.sections.enumerated()), id: \.element.id) { index, section in
                                 if index > 0 { RowDivider() }
-                                // A button, as the real rows are links: one element per row.
-                                Button {} label: {
-                                    SettingsSectionRow(
-                                        section: section,
-                                        showMarker: section == .whatsNew && showWhatsNewMarker
-                                    )
-                                }
-                                    .buttonStyle(.plain)
+                                SettingsSectionRow(
+                                    section: section,
+                                    showMarker: section == .whatsNew && showWhatsNewMarker,
+                                    onOpen: {}
+                                )
                             }
                         }
                     }

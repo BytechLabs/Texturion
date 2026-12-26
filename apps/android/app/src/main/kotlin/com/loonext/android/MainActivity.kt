@@ -119,6 +119,8 @@ import com.loonext.android.ui.common.LocalOpenTrash
 import com.loonext.android.features.shell.AccountSheet
 import com.loonext.android.features.shell.MainShell
 import com.loonext.android.features.shell.NumberNeedsYouBanner
+import com.loonext.android.features.shell.PAYMENT_FAILED
+import com.loonext.android.features.shell.whatNeedsYou
 import com.loonext.android.features.auth.MfaGate
 import com.loonext.android.features.auth.NewPasswordScreen
 import com.loonext.android.features.shell.RootState
@@ -976,12 +978,12 @@ private fun ReadyShell(
                     }
                     val setupStep = hydratedMe.company?.registration?.completion_step
                     RegistrationSetupBanner(setupStep, role) { push(Overlay.Registration) }
-                    NumberNeedsYouBanner(hydratedMe.company?.needs_you.takeIf { setupStep == null }) { need ->
+                    NumberNeedsYouBanner(whatNeedsYou(hydratedMe.company, role)) { need ->
                         push(
-                            if (need.kind.startsWith("registration_")) {
-                                Overlay.Registration
-                            } else {
-                                Overlay.Settings(SettingsSection.Numbers, NEEDS_YOU_ANCHOR)
+                            when {
+                                need.kind == PAYMENT_FAILED -> Overlay.Settings(SettingsSection.Billing)
+                                need.kind.startsWith("registration_") -> Overlay.Registration
+                                else -> Overlay.Settings(SettingsSection.Numbers, NEEDS_YOU_ANCHOR)
                             },
                         )
                     }

@@ -15,7 +15,6 @@ import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.Membership
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.SubscriptionStatus
-import com.loonext.android.core.model.Usage
 import com.loonext.android.ui.theme.LoonextTheme
 
 /**
@@ -96,11 +95,4 @@ fun previewMe(): Me = Me(
         ),
     ),
     company = previewCompany(),
-)
-
-fun previewUsage(): Usage = Usage(
-    status = "quiet",
-    period_end = "2026-08-01T00:00:00Z",
-    included_segments = 2500,
-    used_segments = 640,
 )

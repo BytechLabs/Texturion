@@ -59,7 +59,7 @@ export const REGISTRATION_COPY = {
   /** Canceled subscription: reads keep working, sending is off. */
   subscriptionCanceled: EN("shell.regSubscriptionCanceled"),
   /** past_due / unpaid: a failed payment paused outbound texting. */
-  paymentIssue: EN("shell.regPaymentIssue"),
+  paymentIssue: EN("shell.needsYouPaymentFailed"),
 } as const;
 
 /**

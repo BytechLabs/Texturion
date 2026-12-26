@@ -177,6 +177,11 @@ struct EnableUsResult: Codable, Sendable {
 struct RegistrationDetailPair: Codable, Sendable {
     let brand: RegistrationDetail?
     let campaign: RegistrationDetail?
+
+    /// The carriers took back an approval. There is nothing to send again, so nothing explains how.
+    var isStopped: Bool {
+        brand?.status != RegistrationStatus.rejected && campaign?.status == RegistrationStatus.suspended
+    }
 }
 
 // MARK: - Document upload (multipart PUT routes)

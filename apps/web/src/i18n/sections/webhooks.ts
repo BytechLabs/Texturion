@@ -19,7 +19,6 @@ import type { Translated } from "../translated";
 
 export const webhooksEn = {
   navWebhooks: "Connections",
-  navWebhooksDesc: "Send what happens here to your other apps",
 
   title: "Connections",
   intro:
@@ -148,7 +147,6 @@ export const webhooksEn = {
 
 export const webhooksFr: Translated<typeof webhooksEn> = {
   navWebhooks: "Connexions",
-  navWebhooksDesc: "Envoyez ce qui se passe ici à vos autres applications",
 
   title: "Connexions",
   intro:

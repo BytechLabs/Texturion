@@ -1,5 +1,10 @@
 import SwiftUI
 
+/// #731: a row's name, which a group heading must stay clearly smaller than.
+enum ItemRowStyle {
+    static let titleSize: CGFloat = 15
+}
+
 /// One thing in a list: who it is, a line about it, one figure and one state.
 /// There is no slot for a button. Pressing the row opens what can be done with the
 /// thing, so a list never repeats the same actions on every line. A row with nothing
@@ -65,7 +70,7 @@ struct ItemRow<Leading: View, Sign: View>: View {
             VStack(alignment: .leading, spacing: 2) {
                 WrappingRows(spacing: 8) {
                     Text(title)
-                        .font(.golos(15))
+                        .font(.golos(ItemRowStyle.titleSize))
                         .foregroundStyle(BrandColor.ink)
                     sign
                 }

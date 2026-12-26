@@ -26,7 +26,6 @@ package com.loonext.android.core.i18n
 object WebhooksStrings : AppStrings.Section {
     override val en = mapOf(
         "webhooks.navWebhooks" to "Connections",
-        "webhooks.navWebhooksDesc" to "Send what happens here to your other apps",
 
         "webhooks.title" to "Connections",
         "webhooks.intro" to
@@ -151,8 +150,6 @@ object WebhooksStrings : AppStrings.Section {
 
     override val frCA = mapOf(
         "webhooks.navWebhooks" to "Connexions",
-        "webhooks.navWebhooksDesc" to
-            "Envoyez ce qui se passe ici à vos autres applications",
 
         "webhooks.title" to "Connexions",
         "webhooks.intro" to
