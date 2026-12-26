@@ -551,6 +551,13 @@ const envSchema = z.object({
    * like every other limiter here.
    */
   RING_BEACON_RATE_LIMITER: rateLimiterSchema.optional(),
+
+  /** Text-enablement orders, papers and codes, per workspace and action. */
+  TEXT_ENABLEMENT_RATE_LIMITER: rateLimiterSchema.optional(),
+  /** Calls placed from the apps, per workspace. */
+  CALL_RATE_LIMITER: rateLimiterSchema.optional(),
+  /** Voicemail greetings recorded in the app, per workspace. */
+  GREETING_RATE_LIMITER: rateLimiterSchema.optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

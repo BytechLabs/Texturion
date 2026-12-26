@@ -217,6 +217,56 @@ describe("#309 recording a greeting", () => {
     expect(harness.rest.rows("companies")[0].voicemail_greeting_id).toBeUndefined();
   });
 
+  it("keeps up to 25, by either way of recording", async () => {
+    const greetings = Array.from({ length: 25 }, (_, n) => ({ id: `g-${n}`, name: `G${n}` }));
+    const harness = buildHarness({ greetings });
+    const saved = await harness.request(
+      "/v1/voicemail-greetings",
+      upload({ name: "One more", durationMs: "8200" }),
+    );
+    const called = await harness.request(
+      "/v1/voicemail-greetings/capture-call",
+      captureCall("One more", "+16135550123"),
+    );
+    expect([saved.status, called.status]).toEqual([409, 409]);
+    await expect(saved.text()).resolves.toContain("Delete one");
+    expect(harness.storage.uploads).toHaveLength(0);
+    expect(harness.dials).toHaveLength(0);
+  });
+
+  it("takes the recording back out when another one filled the last place", async () => {
+    const harness = buildHarness({ greetingInsertFails: "LX025" });
+    const res = await harness.request(
+      "/v1/voicemail-greetings",
+      upload({ name: "Late", durationMs: "8200" }),
+    );
+    expect(res.status).toBe(409);
+    expect(harness.storage.removed).toHaveLength(1);
+  });
+
+  it("stores nothing for a workspace whose subscription ended", async () => {
+    const harness = buildHarness({ subscriptionStatus: "canceled" });
+    const res = await harness.request(
+      "/v1/voicemail-greetings",
+      upload({ name: "After hours", durationMs: "8200" }),
+    );
+    expect(res.status).toBe(402);
+    expect(harness.storage.uploads).toHaveLength(0);
+  });
+
+  it("limits recordings per workspace", async () => {
+    const harness = buildHarness();
+    const limit = vi.fn(async (_options: { key: string }) => ({ success: false }));
+    harness.env.GREETING_RATE_LIMITER = { limit };
+    const res = await harness.request(
+      "/v1/voicemail-greetings",
+      upload({ name: "After hours", durationMs: "8200" }),
+    );
+    expect(res.status).toBe(429);
+    expect(limit).toHaveBeenCalledExactlyOnceWith({ key: `greeting-upload:${COMPANY_ID}` });
+    expect(harness.storage.uploads).toHaveLength(0);
+  });
+
   it.each([
     ["voicemail", "voicemail_greeting_id"],
     ["after_hours", "after_hours_greeting_id"],

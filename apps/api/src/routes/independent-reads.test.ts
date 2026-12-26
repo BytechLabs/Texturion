@@ -262,6 +262,7 @@ describe("independent reads are issued together", () => {
     sb.on("GET", "/rest/v1/member_telephony_credentials", () => [
       { telnyx_credential_id: "cred_existing", sip_username: "gencredBBB" },
     ]);
+    sb.on("GET", "/rest/v1/audit_log", () => []);
     const mint: FetchRoute = (url) =>
       url.pathname.endsWith('/v2/telephony_credentials/cred_existing/token')
         ? new Response("jwt-token-abc", { status: 201 })
@@ -270,6 +271,7 @@ describe("independent reads are issued together", () => {
       flags: rpc("api_evaluate_flags"),
       subscription: read("companies"),
       credential: read("member_telephony_credentials"),
+      endedCalls: read("audit_log"),
     });
     stubFetch(jwksRoute(auth), probe.route, sb.route, mint);
 

@@ -1720,6 +1720,7 @@ private let settingsMoreIosTemplatesEn: [String: String] = [
     "settingsMore.deleteTemplateTitle": "Delete \"{name}\"?",
     "settingsMore.editTemplate": "Edit template",
     "settingsMore.keepIt": "Keep it",
+    "settingsMore.greetingPickToDelete": "Choose one to delete",
     "settingsMore.newTemplate": "New template",
     "settingsMore.noTemplatesYet":
         "No templates yet. Save a reply you send often, then insert it from "
@@ -1761,6 +1762,7 @@ private let settingsMoreIosTemplatesFr: [String: String] = [
     "settingsMore.deleteTemplateTitle": "Supprimer « {name} » ?",
     "settingsMore.editTemplate": "Modifier le modèle",
     "settingsMore.keepIt": "Le garder",
+    "settingsMore.greetingPickToDelete": "Choisissez celui à supprimer",
     "settingsMore.newTemplate": "Nouveau modèle",
     "settingsMore.noTemplatesYet":
         "Aucun modèle pour l'instant. Enregistrez une réponse que vous "

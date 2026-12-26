@@ -241,6 +241,7 @@ Each entry lists the transitions the definition allows, the guards that exist to
 - **States:** `pending`, `action-required`, `in-progress`, `completed`, `failed`, `cancelled`. `mapHostedStatus` maps Telnyx's order status; unknown values keep the current state and are reported. `cancelled` is guarded by `.neq("status","cancelled")`.
 - **Writers:** `apps/api/src/telnyx/text-enablement.ts:123,283,311`, `apps/api/src/routes/text-enablement.ts:474,570` (resubmit reset, guarded against a double click), `apps/api/src/telnyx/provisioning.ts:1191` (cancel).
 - **Lease on the same rows:** `provisioning_lease_until` (claim/release, `claim_text_enablement_lease`); `attempts` is the poll budget, `resubmit_count` the lifetime resubmits.
+- **Expiry:** `expires_at` is set while an order is open and cleared once the number is confirmed (`ownership_verified_at`) or the carrier accepts the papers. `expireTextEnablementOrders` cancels the ones that ran out.
 - **Recorded:** PostHog by `state_transition_text_enablement` and `state_entered_text_enablement` on `text_enablement_orders`. Activity: audit log `text_enablement.status_changed`, written by a trigger in `supabase/migrations/20261111420000_every_state_transition_is_recorded.sql` (actor null: the system).
 
 ### data_export

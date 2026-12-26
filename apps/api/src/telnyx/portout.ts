@@ -180,6 +180,8 @@ async function handleOneNumber(
     .from("phone_numbers")
     .select("id,company_id,status,companies(name)")
     .eq("number_e164", phone)
+    // A row that was released or has already moved away is a former holder's.
+    .in("status", ["active", "suspended"])
     .limit(1);
   if (error) throw new Error(`port-out number lookup failed: ${error.message}`);
 

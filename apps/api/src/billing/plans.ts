@@ -387,6 +387,18 @@ export function hasLiveSubscription(status: LocalSubscriptionStatus): boolean {
  */
 export const DIAL_STOP_MULTIPLE = 5;
 
+/**
+ * What one workspace's outbound calls may cost us in a UTC day, in cents, at
+ * costs.ts prices (10c a dial, 1.2c a minute). All workspaces share the
+ * carrier's USD 25 daily limit, so no single one may use more than half of it.
+ * At two minutes a call that is about 64 calls on Starter and 100 on Pro. Checked
+ * when a call starts, so one already going on is never ended by it.
+ */
+export const DAILY_CALL_BUDGET_CENTS: Record<PlanId, number> = {
+  starter: 800,
+  pro: 1250,
+};
+
 /** Hard ceiling on the customer-set cap multiplier (mirrors voice-webhook). */
 const MAX_DIAL_CAP_MULTIPLIER = 10;
 
