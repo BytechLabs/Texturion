@@ -103,14 +103,10 @@ struct TrashView: View {
                 onPurge: { open(.purge, row) }
             )
         case .purge:
-            ConfirmSheet(
-                title: t("trash.deleteForeverTitle"),
-                message: TrashText.purgeLabel(row, locale: appLocale),
-                confirmLabel: t("trash.deleteForeverConfirm"),
-                destructive: true,
-                pending: busy,
+            TrashPurgeSheet(
+                row: row,
+                busy: busy,
                 error: refusal,
-                dismissLabel: t("trash.keep"),
                 onConfirm: { act(on: row) { await model.purge(row, locale: appLocale) } },
                 onDismiss: { panel = nil }
             )
@@ -294,6 +290,23 @@ private struct TrashedPhoto: View {
     }
 }
 
+/// The deleted words, looking like what they were: a text, or the crew's own note.
+private struct TrashedWords: View {
+    let words: String
+    let isNote: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        Text(words)
+            .font(.golos(16))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(isNote ? BrandColor.cream : BrandColor.paper, in: shape)
+            .overlay(shape.strokeBorder(BrandColor.avatarTint))
+            .padding(.vertical, 2)
+    }
+}
+
 /// What one deleted thing was, and the way back.
 struct TrashSheet: View {
     let row: TrashRow
@@ -329,7 +342,9 @@ struct TrashSheet: View {
                     CopyablePhoneNumber(number: TrashText.number(in: who, of: row), label: who)
                         .font(.golos(17, weight: .semibold))
                 }
-                if !detail.isEmpty, detail != kind {
+                if let words = TrashText.words(row) {
+                    TrashedWords(words: words, isNote: row.details?.direction == MessageDirection.note)
+                } else if !detail.isEmpty, detail != kind {
                     CopyablePhoneNumber(number: TrashText.number(in: detail, of: row), label: detail)
                 }
                 ForEach(row.details?.linked_tasks ?? []) { job in
@@ -351,6 +366,31 @@ struct TrashSheet: View {
             ItemRow(title: t("trash.deleteForever"), onOpen: onPurge)
                 .disabled(busy)
         }
+    }
+}
+
+/// The question before something is erased for good.
+private struct TrashPurgeSheet: View {
+    let row: TrashRow
+    let busy: Bool
+    let error: String?
+    let onConfirm: @MainActor () -> Void
+    let onDismiss: @MainActor () -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        ConfirmSheet(
+            title: AppStrings.translate(appLocale, "trash.deleteForeverTitle"),
+            message: TrashText.purgeLabel(row, locale: appLocale),
+            confirmLabel: AppStrings.translate(appLocale, "trash.deleteForeverConfirm"),
+            destructive: true,
+            pending: busy,
+            error: error,
+            dismissLabel: AppStrings.translate(appLocale, "trash.keep"),
+            onConfirm: onConfirm,
+            onDismiss: onDismiss
+        )
     }
 }
 
@@ -449,16 +489,21 @@ private struct TrashAuditScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(BrandColor.canvas)
         .sheet(item: $opened) { panel in
-            TrashSheet(
-                row: panel.row,
-                meUserId: "u-me",
-                memberNames: ["u-other": "Sam Okafor"],
-                loadPhoto: { nil },
-                busy: false,
-                error: nil,
-                onRestore: {},
-                onPurge: {}
-            )
+            switch panel.step {
+            case .details:
+                TrashSheet(
+                    row: panel.row,
+                    meUserId: "u-me",
+                    memberNames: ["u-other": "Sam Okafor"],
+                    loadPhoto: { nil },
+                    busy: false,
+                    error: nil,
+                    onRestore: {},
+                    onPurge: { opened = TrashPanel(step: .purge, row: panel.row) }
+                )
+            case .purge:
+                TrashPurgeSheet(row: panel.row, busy: false, error: nil, onConfirm: {}, onDismiss: { opened = nil })
+            }
         }
     }
 }

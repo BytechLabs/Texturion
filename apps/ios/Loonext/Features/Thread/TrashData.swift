@@ -200,7 +200,12 @@ enum TrashText {
         row.details?.contact_phone.flatMap { formatPhone($0) == label ? $0 : nil }
     }
 
-    /// The second line: what is inside, in a few words.
+    /// The deleted text or note itself, or nil when there are no words to show.
+    static func words(_ row: TrashRow) -> String? {
+        row.kind == "message" ? trimmed(row.details?.snippet) : nil
+    }
+
+    /// The second line: what is inside, in a few words. A text is quoted, or a short one reads as a label.
     static func detailLabel(_ row: TrashRow, locale: String?) -> String {
         let details = row.details
         switch row.kind {
@@ -219,8 +224,8 @@ enum TrashText {
             let key = count == 1 ? "trash.messageCountOne" : "trash.messageCountMany"
             return AppStrings.translate(locale, key, ["count": String(count)])
         case "message":
-            let snippet = (details?.snippet ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            return snippet.isEmpty ? AppStrings.translate(locale, "trash.noSnippet") : snippet
+            guard let text = words(row) else { return AppStrings.translate(locale, "trash.noSnippet") }
+            return AppStrings.translate(locale, "trash.quoted", ["text": text])
         case "call":
             let outcome = details?.outcome
             let baseKey: String

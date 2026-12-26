@@ -133,7 +133,7 @@ fun deliveryLabel(message: Message, locale: String? = null): String? =
 
 /** The cream internal-note well fill (dark theme falls back to raised paper). */
 @Composable
-private fun noteWellColor(): Color =
+internal fun noteWellColor(): Color =
     if (isDarkTheme()) MaterialTheme.colorScheme.surfaceContainerHigh
     else BrandColor.Cream
 

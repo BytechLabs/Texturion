@@ -75,7 +75,7 @@ describe("row labels", () => {
 
   it("describes what is inside", () => {
     expect(detailLabel(conversation, t)).toBe("1 message");
-    expect(detailLabel(note, t)).toBe("Gate code is 1234");
+    expect(detailLabel(note, t)).toBe("“Gate code is 1234”");
     expect(
       detailLabel(
         {

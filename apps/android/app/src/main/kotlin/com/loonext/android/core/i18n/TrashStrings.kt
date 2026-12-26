@@ -61,6 +61,7 @@ object TrashStrings : AppStrings.Section {
             "{count} messages",
         "trash.noSnippet" to
             "No text",
+        "trash.quoted" to "“{text}”",
         "trash.callOutcomeAnswered" to
             "Answered",
         "trash.callOutcomeMissed" to
@@ -169,6 +170,7 @@ object TrashStrings : AppStrings.Section {
             "{count} messages",
         "trash.noSnippet" to
             "Aucun texte",
+        "trash.quoted" to "« {text} »",
         "trash.callOutcomeAnswered" to
             "Répondu",
         "trash.callOutcomeMissed" to

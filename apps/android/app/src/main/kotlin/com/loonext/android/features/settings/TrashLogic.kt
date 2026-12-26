@@ -114,14 +114,18 @@ internal fun trashContactPhone(item: TrashItem): String? = when (item.kind) {
 internal fun trashNumberIn(label: String, item: TrashItem): String? =
     trashContactPhone(item)?.takeIf { formatPhone(it) == label }
 
-/** The second line: what is inside, in a few words. */
+/** The deleted text or note itself, or null when there are no words to show. */
+internal fun trashWords(item: TrashItem): String? =
+    item.message?.takeIf { item.kind == TrashKind.MESSAGE }?.snippet?.trim()?.takeIf { it.isNotEmpty() }
+
+/** The second line: what is inside, in a few words. A text is quoted, or a short one reads as a label. */
 internal fun trashDetailLabel(item: TrashItem, say: Say): String = when (item.kind) {
     TrashKind.CONVERSATION -> {
         val count = item.conversation?.message_count ?: 0
         say(if (count == 1) "trash.messageCountOne" else "trash.messageCountMany", mapOf("count" to "$count"))
     }
     TrashKind.MESSAGE ->
-        item.message?.snippet?.trim()?.takeIf { it.isNotEmpty() } ?: say("trash.noSnippet", emptyMap())
+        trashWords(item)?.let { say("trash.quoted", mapOf("text" to it)) } ?: say("trash.noSnippet", emptyMap())
     TrashKind.CALL -> {
         val outcome = item.call?.outcome
         val base = when (outcome) {

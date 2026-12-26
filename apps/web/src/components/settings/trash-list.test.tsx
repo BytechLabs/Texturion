@@ -101,6 +101,17 @@ describe(TrashList, () => {
     expect(filled.map((button) => button.textContent)).toEqual(["Restore"]);
   });
 
+  it("quotes a deleted text in its row, and shows its own words when opened", () => {
+    state.rows = [{
+      ...CONVERSATION,
+      kind: "message",
+      message: { contact_name: "Dana Rivera", contact_phone: null, conversation_id: "c-1", direction: "inbound", snippet: "Thursday" },
+    }];
+    render(<TrashList />);
+    const dialog = openRow(/“Thursday”/);
+    expect(dialog.getByText("Thursday")).toBeInstanceOf(Element);
+  });
+
   it("offers to copy the number of somebody with no name", () => {
     state.rows = [{
       ...CONVERSATION,

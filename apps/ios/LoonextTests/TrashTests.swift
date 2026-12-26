@@ -147,6 +147,11 @@ final class TrashTests: XCTestCase {
         XCTAssertEqual(TrashText.kindLabel(rows[1], locale: en), "Note")
         XCTAssertEqual(TrashText.whoLabel(rows[1], locale: en), "(415) 555-0188")
         XCTAssertEqual(TrashText.detailLabel(rows[1], locale: en), "No text")
+        let text = TrashRow(
+            id: "t", kind: "message", deleted_at: "", purge_after: "", message: TrashDetails(snippet: " Thursday ")
+        )
+        XCTAssertEqual(TrashText.words(text), "Thursday")
+        XCTAssertEqual(TrashText.detailLabel(text, locale: en), "“Thursday”")
         XCTAssertEqual(TrashText.detailLabel(rows[2], locale: en), "Missed. Includes a voicemail")
         // No name and no number.
         XCTAssertEqual(TrashText.whoLabel(rows[3], locale: en), "Unknown contact")
