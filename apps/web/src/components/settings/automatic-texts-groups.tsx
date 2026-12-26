@@ -19,7 +19,7 @@ import type { MessageKey } from '@/i18n/provider';
 import { useUpdateCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 import type { CompanyView } from "@/lib/api/types";
-import { AUTOMATIC_TEXT_LABEL_KEYS, automaticTextChoiceLabel, automaticTextPatch, choicesWithCurrent, isAnyHoldingSettingChanged, readAutomaticTextSettings } from '@/lib/settings/automatic-texts';
+import { AUTOMATIC_TEXT_LABEL_KEYS, automaticTextPatch, choicesWithCurrent, formatAutomaticTextDuration, isAnyHoldingSettingChanged, readAutomaticTextSettings } from '@/lib/settings/automatic-texts';
 import type { BooleanField, NumberField } from '@/lib/settings/automatic-texts';
 import { cn } from "@/lib/utils";
 
@@ -87,7 +87,7 @@ function PickerRow({ field, saver }: { field: NumberField; saver: Saver }) {
           }
           options={choicesWithCurrent(field, value).map((choice) => ({
             value: String(choice),
-            label: automaticTextChoiceLabel(t, field, choice),
+            label: formatAutomaticTextDuration(t, field, choice),
           }))}
         />
       </div>
@@ -105,25 +105,30 @@ function RatingQuestionCard({
 }) {
   const t = useT();
   return (
-    <SettingsCard id="auto-text-rating" title={t("settingsMore.autoTextsGroupRating")}>
-      <div className="-my-2">
-        <SwitchRow field="rating_ask_enabled" saver={saver} />
-        {saver.settings.rating_ask_enabled && (
-          <div className="space-y-3 pt-3">
-            <MessagePreview
-              label={t("settingsMore.autoTextsRatingPreview")}
-              text={applyMergeFields(copyForContact(null, company.locale).ratingAsk, {
-                contactName: null,
-                businessName: company.name,
-              })}
-            />
-            <div className="divide-y divide-border-subtle">
-              <PickerRow field="rating_ask_delay_hours" saver={saver} />
-              <PickerRow field="rating_ask_cooldown_days" saver={saver} />
-            </div>
+    <SettingsCard
+      id="auto-text-rating"
+      title={t(AUTOMATIC_TEXT_LABEL_KEYS.rating_ask_enabled)}
+      toggle={{
+        checked: saver.settings.rating_ask_enabled,
+        disabled: saver.disabled,
+        onCheckedChange: (next) => saver.save(automaticTextPatch("rating_ask_enabled", next)),
+      }}
+    >
+      {saver.settings.rating_ask_enabled && (
+        <div className="space-y-3">
+          <MessagePreview
+            label={t("settingsMore.autoTextsRatingPreview")}
+            text={applyMergeFields(copyForContact(null, company.locale).ratingAsk, {
+              contactName: null,
+              businessName: company.name,
+            })}
+          />
+          <div className="-mb-2 divide-y divide-border-subtle">
+            <PickerRow field="rating_ask_delay_hours" saver={saver} />
+            <PickerRow field="rating_ask_cooldown_days" saver={saver} />
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </SettingsCard>
   );
 }
@@ -193,8 +198,7 @@ function MoreOptions({ saver }: { saver: Saver }) {
 /**
  * Settings > Automatic texts, below the texts an owner words: the rating
  * question, then how texts wait. Numbers are picked from a short list, never
- * typed, and the list says which one is the default. Each control saves on its
- * own and shows what the server answered, so a refused change snaps back.
+ * typed. Each control saves on its own and shows what the server answered, so a refused change snaps back.
  */
 export function AutomaticTextsGroups({
   company,

@@ -15,22 +15,14 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/**
- * A workspace setting that is on or off, saved the moment it is switched.
- *
- * [content] is what the switch opens, given where it stands now.
- */
+/** The switch for a workspace setting, saved the moment it is switched. */
 @Composable
-internal fun CompanySwitchRow(
+private fun rememberCompanySwitch(
     scope: SettingsScope,
     settingKey: String,
     saved: Boolean,
-    onByDefault: Boolean,
-    label: String,
     onCompanyUpdated: (CompanyView) -> Unit,
-    supporting: String? = null,
-    content: @Composable (on: Boolean) -> Unit,
-) {
+): CardSwitch {
     val locale = LocalAppLocale.current
     var on by remember(saved) { mutableStateOf(saved) }
     var saving by remember { mutableStateOf(false) }
@@ -53,14 +45,53 @@ internal fun CompanySwitchRow(
             }
         }
     }
+    return CardSwitch(on, SettingsRoleGate.canEditWorkspace(scope.role) && !saving, ::change)
+}
 
+/**
+ * A card about one workspace setting that is on or off.
+ *
+ * [content] is what the switch opens, given where it stands now.
+ */
+@Composable
+internal fun CompanySwitchCard(
+    anchor: String,
+    scope: SettingsScope,
+    settingKey: String,
+    saved: Boolean,
+    onByDefault: Boolean,
+    label: String,
+    onCompanyUpdated: (CompanyView) -> Unit,
+    supporting: String? = null,
+    content: @Composable (on: Boolean) -> Unit,
+) {
+    val toggle = rememberCompanySwitch(scope, settingKey, saved, onCompanyUpdated)
+    SettingsCard(title = label, description = supporting, anchor = anchor, toggle = toggle) {
+        SettingChoiceNote(scope, settingKey, JsonPrimitive(saved), onOffLabel(onByDefault))
+        content(toggle.checked)
+    }
+}
+
+/** One such setting in a card that holds several. */
+@Composable
+internal fun CompanySwitchRow(
+    scope: SettingsScope,
+    settingKey: String,
+    saved: Boolean,
+    onByDefault: Boolean,
+    label: String,
+    onCompanyUpdated: (CompanyView) -> Unit,
+    supporting: String? = null,
+    content: @Composable (on: Boolean) -> Unit,
+) {
+    val toggle = rememberCompanySwitch(scope, settingKey, saved, onCompanyUpdated)
     LabeledSwitchRow(
         label = label,
         supporting = supporting,
-        checked = on,
-        onCheckedChange = ::change,
-        enabled = SettingsRoleGate.canEditWorkspace(scope.role) && !saving,
+        checked = toggle.checked,
+        onCheckedChange = toggle.onCheckedChange,
+        enabled = toggle.enabled,
     )
     SettingChoiceNote(scope, settingKey, JsonPrimitive(saved), onOffLabel(onByDefault))
-    content(on)
+    content(toggle.checked)
 }

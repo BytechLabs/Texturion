@@ -251,4 +251,12 @@ final class ContactsDataTests: XCTestCase {
         XCTAssertEqual(error.messageVars["header"], "Phone")
         XCTAssertEqual(error.messageVars["values"], "Company, Role")
     }
+
+    func testAnUnreadableErrorSaysNoCode() {
+        let error = MultipartClient.responseError(status: 404, data: Data())
+
+        XCTAssertEqual(error.httpStatus, 404)
+        XCTAssertEqual(error.userMessage("en"), "Something went wrong. Try again.")
+        XCTAssertEqual(error.userMessage("fr-CA"), "Une erreur s'est produite. Réessayez.")
+    }
 }

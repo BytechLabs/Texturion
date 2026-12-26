@@ -5,8 +5,12 @@ import {
   hasMergeFields,
   MERGE_FIELD_TOKENS,
   mergeFieldsNeeded,
+  messageFromBox,
+  messageInBox,
+  messageWords,
   nameMergeFields,
 } from "./merge-fields";
+import vectors from "../vectors/message-box.json" with { type: "json" };
 
 describe("applyMergeFields — substitution", () => {
   it("substitutes {first_name} with the first token of the contact name", () => {
@@ -223,5 +227,27 @@ describe("nameMergeFields, for a list of templates", () => {
 
   it("leaves a token nobody supports as it was typed, since it needs fixing", () => {
     expect(nameMergeFields("Hi {frist_name}", () => "")).toBe("Hi {frist_name}");
+  });
+});
+
+describe("a message in its box", () => {
+  const names: Record<string, Record<string, string>> = {
+    en: {
+      "thread.mergeFirstName": "First name",
+      "thread.mergeJobDay": "Day",
+      "thread.mergeJobTime": "Time",
+      "thread.mergeBusinessName": "Business",
+    },
+    fr: { "thread.mergeJobDay": "Jour", "thread.mergeJobTime": "Heure" },
+  };
+
+  it.each(vectors.cases)("$about", (row) => {
+    const words = messageWords(
+      MERGE_FIELD_TOKENS.filter((token) => row.tokens.includes(token)),
+      row.business,
+      (key) => names[row.language][key] ?? key,
+    );
+    expect(messageInBox(row.stored, words)).toBe(row.shown);
+    expect(messageFromBox(row.edited, row.stored, words)).toBe(row.then);
   });
 });

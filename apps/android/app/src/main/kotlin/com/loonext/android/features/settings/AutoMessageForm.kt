@@ -1,16 +1,11 @@
 package com.loonext.android.features.settings
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
@@ -30,11 +25,12 @@ internal fun AutoMessageForm(
     scope: SettingsScope,
     settingKey: String,
     label: String,
-    hint: String,
     /** The owner's own words, or null while the default goes out. */
     saved: String?,
     defaultText: String,
     onCompanyUpdated: (CompanyView) -> Unit,
+    words: Map<String, String> = emptyMap(),
+    hint: String? = null,
     content: @Composable (message: String) -> Unit = {},
 ) {
     val locale = LocalAppLocale.current
@@ -69,13 +65,10 @@ internal fun AutoMessageForm(
         if (accepted && saved != customMessage(draft, defaultText)) draft = saved ?: defaultText
     }
 
-    Text(
-        label,
-        style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.padding(top = 12.dp),
-    )
     AutoMessageField(
         value = draft,
+        label = label,
+        words = words,
         defaultText = defaultText,
         maxLength = 1000,
         enabled = SettingsRoleGate.canEditWorkspace(scope.role),

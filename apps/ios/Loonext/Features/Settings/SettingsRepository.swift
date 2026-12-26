@@ -1330,11 +1330,7 @@ struct SettingsRepository: Sendable {
             throw ApiError(
                 code: parsed?.error.code ?? ApiErrorCode.internalError,
                 message: parsed?.error.message
-                    ?? AppStrings.translate(
-                        locale,
-                        "settingsMore.somethingWentWrongStatus",
-                        ["status": String(status)]
-                    ),
+                    ?? AppStrings.translate(locale, "common.somethingWentWrong"),
                 httpStatus: status
             )
         }

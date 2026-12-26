@@ -53,9 +53,12 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.onCallTitle" to "On call",
         "settingsMore.onCallChecking" to "Checking the rota…",
         "settingsMore.onCallEndShift" to "End shift",
+        "settingsMore.onCallRemoveShift" to "Remove shift",
         "settingsMore.onCallPut" to "Put somebody on call",
-        "settingsMore.onCallAlone" to "It's only you here, so every call comes to you.",
+        "settingsMore.onCallPutConfirm" to "Put on call",
+        "settingsMore.onCallWho" to "Who",
         "settingsMore.onCallUpcoming" to "{name}, {start} to {end}",
+        "settingsMore.onCallLater" to "Coming up",
         "settingsMore.onCallNowOn" to "{name} is on call",
         "settingsMore.someone" to "Someone",
         "settingsMore.remove" to "Remove",
@@ -566,16 +569,11 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- Appointment reminders -------------------------------------------
         "settingsMore.remindersTitle" to "Appointment reminders",
         "settingsMore.remindersDesc" to "A text to the customer before each appointment.",
-        "settingsMore.remindersOffBody" to "Reminders are off.",
-        "settingsMore.remindersRemovedUnsaved" to
-            "You removed every reminder. They still go out until you save.",
-        "settingsMore.remindersSetUp" to "Set up reminders",
         "settingsMore.remindersAddAnother" to "Add another",
         "settingsMore.remindersSave" to "Save reminders",
         "settingsMore.discard" to "Discard",
-        "settingsMore.remindersBodyLabel" to "What it says",
-        "settingsMore.remindersNowOff" to
-            "Reminders are off. Nothing will go out automatically.",
+        "settingsMore.remindersBodyAria" to "Reminder text: {when}",
+        "settingsMore.remindersNowOff" to "Reminders are off.",
         "settingsMore.remindersSaved" to "Saved. New tasks will carry these reminders.",
         "settingsMore.remindersUpdatingOne" to "Saved. Reminders for one booked task are being updated.",
         "settingsMore.remindersUpdatingMany" to "Saved. Reminders for {count} booked tasks are being updated.",
@@ -876,7 +874,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.twoFactorOff" to "Two-factor authentication is off.",
 
         // -- Two-factor for the whole team -------------------------------------
-        "settingsMore.securityTitle" to "Security",
         "settingsMore.requireTwoFactor" to "Require two-factor for everyone",
         "settingsMore.requireTwoFactorOff" to
             "Without it, a stolen password is enough to text your customers as you.",
@@ -1023,8 +1020,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.calling" to "Calling…",
         "settingsMore.callMe" to "Call me",
         "settingsMore.deleteGreeting" to "Delete {name}",
-        "settingsMore.greetingsFull" to "You have {count} greetings, the most a workspace can keep.",
-        "settingsMore.greetingDeleteOne" to "Delete a greeting",
+        "settingsMore.greetingsFull" to "You have {count} greetings",
+        "settingsMore.greetingDeleteOne" to "Delete one to record another.",
         "settingsMore.greetingInUse" to "In use",
 
         // -- What's new ------------------------------------------------------
@@ -1056,7 +1053,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "Adds “{suffix}”. A long text can then count as two.",
         "settingsMore.nightTextTitle" to "Ask before texting at night",
         "settingsMore.nightTextDesc" to
-            "From 8pm to 8am the customer's time, you confirm before it sends. " +
+            "From 8 PM to 8 AM the customer's time, you confirm before it sends. " +
             "Replies are never held up.",
         "settingsMore.nightTextOff" to
             "Your texts go out at any hour. Automatic texts still wait for the " +
@@ -1102,7 +1099,6 @@ object SettingsMoreStrings : AppStrings.Section {
         // The last resort when GoTrue refused in a shape we could not read. The
         // status code rides along because it is the one thing a support email
         // can be looked up by.
-        "settingsMore.somethingWentWrongStatus" to "Something went wrong ({status}).",
 
         // -- A carrier is filtering this number (#235) --------------------------
         // It never says "spam" or "flagged": we know delivery fell, we do not
@@ -1178,10 +1174,12 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.onCallTitle" to "De garde",
         "settingsMore.onCallChecking" to "Vérification du tour de garde…",
         "settingsMore.onCallEndShift" to "Terminer le quart",
+        "settingsMore.onCallRemoveShift" to "Retirer le quart",
         "settingsMore.onCallPut" to "Mettre quelqu'un de garde",
-        "settingsMore.onCallAlone" to
-            "Il n'y a que vous ici, alors tous les appels vous parviennent.",
+        "settingsMore.onCallPutConfirm" to "Mettre de garde",
+        "settingsMore.onCallWho" to "Qui",
         "settingsMore.onCallUpcoming" to "{name}, de {start} à {end}",
+        "settingsMore.onCallLater" to "À venir",
         "settingsMore.onCallNowOn" to "{name} est de garde",
         "settingsMore.someone" to "Quelqu'un",
         "settingsMore.remove" to "Retirer",
@@ -1710,16 +1708,11 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- Appointment reminders -------------------------------------------
         "settingsMore.remindersTitle" to "Rappels de rendez-vous",
         "settingsMore.remindersDesc" to "Un texto au client avant chaque rendez-vous.",
-        "settingsMore.remindersOffBody" to "Les rappels sont désactivés.",
-        "settingsMore.remindersRemovedUnsaved" to
-            "Vous avez retiré tous les rappels. Ils partent encore tant que vous n'enregistrez pas.",
-        "settingsMore.remindersSetUp" to "Configurer les rappels",
         "settingsMore.remindersAddAnother" to "Ajouter un autre rappel",
         "settingsMore.remindersSave" to "Enregistrer les rappels",
         "settingsMore.discard" to "Abandonner",
-        "settingsMore.remindersBodyLabel" to "Ce que dit le rappel",
-        "settingsMore.remindersNowOff" to
-            "Les rappels sont désactivés. Rien ne partira automatiquement.",
+        "settingsMore.remindersBodyAria" to "Texte du rappel : {when}",
+        "settingsMore.remindersNowOff" to "Les rappels sont désactivés.",
         "settingsMore.remindersSaved" to
             "Enregistré. Les nouvelles tâches porteront ces rappels.",
         "settingsMore.remindersUpdatingOne" to
@@ -2036,7 +2029,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.twoFactorOff" to "L'authentification à deux facteurs est désactivée.",
 
         // -- La double authentification pour toute l'équipe --------------------
-        "settingsMore.securityTitle" to "Sécurité",
         "settingsMore.requireTwoFactor" to "Exiger la double authentification pour tout le monde",
         "settingsMore.requireTwoFactorOff" to
             "Sans elle, un mot de passe volé suffit pour texter vos clients en votre nom.",
@@ -2194,9 +2186,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.calling" to "Appel en cours…",
         "settingsMore.callMe" to "Appelez-moi",
         "settingsMore.deleteGreeting" to "Supprimer {name}",
-        "settingsMore.greetingsFull" to
-            "Vous avez {count} messages d'accueil, le maximum par espace de travail.",
-        "settingsMore.greetingDeleteOne" to "Supprimer un message d'accueil",
+        "settingsMore.greetingsFull" to "Vous avez {count} messages d'accueil",
+        "settingsMore.greetingDeleteOne" to "Supprimez-en un pour en enregistrer un autre.",
         "settingsMore.greetingInUse" to "Utilisé",
 
         // -- What's new ------------------------------------------------------
@@ -2257,8 +2248,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "Impossible de joindre Loonext. Vérifiez votre connexion.",
         "settingsMore.cantReachSignIn" to
             "Impossible de joindre le service de connexion. Vérifiez votre connexion.",
-        "settingsMore.somethingWentWrongStatus" to
-            "Une erreur s'est produite ({status}).",
 
         // Copié de `settingsMore.numberHealthRate` / `numberHealthRateUnknown` /
         // `numberHealthBody` sur le web, caractère pour caractère.

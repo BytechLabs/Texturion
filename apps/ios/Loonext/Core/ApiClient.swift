@@ -331,13 +331,12 @@ actor ApiClient {
             let serverMessage = parsed?.error.message
             throw ApiError(
                 code: code,
-                message: serverMessage ?? "Something went wrong (\(status)).",
+                message: serverMessage ?? "Something went wrong. Try again.",
                 httpStatus: status,
                 requestId: requestId,
                 messageKey: parsed?.error.message_key
-                    ?? (serverMessage == nil ? "common.errServer" : nil),
-                messageVars: parsed?.error.message_vars
-                    ?? ["status": String(status)]
+                    ?? (serverMessage == nil ? "common.somethingWentWrong" : nil),
+                messageVars: parsed?.error.message_vars ?? [:]
             )
         }
     }

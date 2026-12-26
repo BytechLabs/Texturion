@@ -78,14 +78,120 @@ enum MergeFields {
             result += ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
             let token = ns.substring(with: match.range(at: 1)).lowercased()
             if let variable = variables.first(where: { $0.token == token }) {
-                let name = AppStrings.translate(locale, variable.nameKey)
-                result += "[\(name.prefix(1).lowercased())\(name.dropFirst())]"
+                result += inBrackets(variable, locale: locale)
             } else {
                 result += ns.substring(with: match.range)
             }
             cursor = match.range.location + match.range.length
         }
         return result + ns.substring(from: cursor)
+    }
+
+    private static func inBrackets(_ variable: Variable, locale: String?) -> String {
+        let name = AppStrings.translate(locale, variable.nameKey)
+        return "[\(name.prefix(1).lowercased())\(name.dropFirst())]"
+    }
+
+    /// What a message box shows for each of `tokens`: the business's own name, and "[day]" or
+    /// "[jour]" for the parts that differ from one customer to the next. MIRROR of
+    /// messageWords in packages/shared, as are `messageInBox` and `messageFromBox`.
+    static func messageWords(
+        _ tokens: [String], businessName: String, locale: String?
+    ) -> [String: String] {
+        var words: [String: String] = [:]
+        for variable in variables where tokens.contains(variable.token) {
+            words[variable.token] = inBrackets(variable, locale: locale)
+        }
+        let business = businessName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if words["business_name"] != nil, !business.isEmpty { words["business_name"] = business }
+        return words
+    }
+
+    private struct TokenInBox {
+        let typed: String
+        let start: Int
+        let end: Int
+    }
+
+    private static func fillBox(
+        _ stored: String, _ words: [String: String]
+    ) -> (text: [Unicode.Scalar], tokens: [TokenInBox]) {
+        guard let pattern = tokenPattern() else { return (Array(stored.unicodeScalars), []) }
+        let ns = stored as NSString
+        var text: [Unicode.Scalar] = []
+        var tokens: [TokenInBox] = []
+        var cursor = 0
+        for match in pattern.matches(in: stored, range: NSRange(location: 0, length: ns.length)) {
+            guard let shown = words[ns.substring(with: match.range(at: 1)).lowercased()] else { continue }
+            let between = NSRange(location: cursor, length: match.range.location - cursor)
+            text += ns.substring(with: between).unicodeScalars
+            let start = text.count
+            text += shown.unicodeScalars
+            tokens.append(
+                TokenInBox(typed: ns.substring(with: match.range), start: start, end: text.count)
+            )
+            cursor = match.range.location + match.range.length
+        }
+        text += ns.substring(from: cursor).unicodeScalars
+        return (text, tokens)
+    }
+
+    private static func string(_ scalars: ArraySlice<Unicode.Scalar>) -> String {
+        String(String.UnicodeScalarView(scalars))
+    }
+
+    /// A stored message as its box shows it. A token the message can't carry stays as it was
+    /// typed.
+    static func messageInBox(_ stored: String, words: [String: String]) -> String {
+        string(fillBox(stored, words).text[...])
+    }
+
+    /// What to store after one edit to the box that showed `before`. A token outside the edit
+    /// stays a token, and typing "[day]" makes one. A business name somebody types is kept as
+    /// typed: a number can have its own name, and the message says what the box says.
+    static func messageFromBox(
+        _ shown: String, before: String, words: [String: String]
+    ) -> String {
+        let (was, tokens) = fillBox(before, words)
+        let now = Array(shown.unicodeScalars)
+        let head = zip(now, was).prefix { $0 == $1 }.count
+        let tail = zip(now[head...].reversed(), was[head...].reversed()).prefix { $0 == $1 }.count
+        let editEnd = now.count - tail
+
+        // The text from one place to another, with a bracketed word the edit touched as its token.
+        func store(_ from: Int, _ to: Int) -> String {
+            var text = ""
+            var at = from
+            while at < to {
+                if now[at] == "[", at < editEnd,
+                   let close = now[(at + 1) ..< to].firstIndex(where: { $0 == "[" || $0 == "]" }),
+                   now[close] == "]", close + 1 > head {
+                    let typed = string(now[at ... close])
+                    let named = words.first { _, word in
+                        word.hasPrefix("[") && word.caseInsensitiveCompare(typed) == .orderedSame
+                    }
+                    if let named {
+                        text += "{\(named.key)}"
+                        at = close + 1
+                        continue
+                    }
+                }
+                text.unicodeScalars.append(now[at])
+                at += 1
+            }
+            return text
+        }
+
+        var stored = ""
+        var from = 0
+        for token in tokens {
+            let isAfterEdit = token.start >= was.count - tail
+            if token.end > head, !isAfterEdit { continue }
+            let moved = isAfterEdit ? now.count - was.count : 0
+            stored += store(from, token.start + moved) + token.typed
+            from = token.end + moved
+        }
+        return stored + store(from, now.count)
     }
 
     /// #274 — stand-in values so a preview SHOWS each token working. MIRROR of

@@ -12,6 +12,7 @@
  * happens to be roaming.
  */
 
+import type { AfterHoursCalls } from "./number-identity";
 import type { SayKey } from "./support";
 
 export type OnCallPreset = "tonight" | "weekend" | "week";
@@ -95,26 +96,50 @@ export function onCallWindow(
 }
 
 /**
- * What the card says, in one place.
- *
- * The empty state is the important one. A workspace with no rota is not
- * misconfigured — it is the default, and every existing workspace is in it —
- * so the sentence has to say what that MEANS rather than look like a gap
- * somebody forgot to fill.
+ * What the card says, in one place. With nobody on call it says
+ * {@link nobodyOnCallKey}.
  */
 export const ON_CALL_COPY = {
   heading: "settingsMore.onCallTitle",
-  /** Nobody holding it. States the consequence, because that is the decision. */
-  nobody: "domain.onCallNobody",
   /** Somebody is, and this is only ever shown with their name in front. */
   until: "domain.onCallUntil",
-  /** The escalation promise, so an owner knows the risk they are taking. */
-  escalation: "domain.onCallEscalation",
   /** A member looking at a card they cannot change. */
   read_only: "domain.onCallReadOnly",
 } as const;
 
-/** "Dana is on call until 8:00 AM" — assembled in one place, not three. */
+/**
+ * What happens to a call after hours while nobody is on call. Having no rota is
+ * the default, so the line says what it means under the workspace's own setting.
+ * With no hours set there is no "after hours" to talk about.
+ */
+export function nobodyOnCallKey(input: {
+  isAlone: boolean;
+  hasHours: boolean;
+  afterHoursCalls: AfterHoursCalls;
+}): string {
+  const goesToVoicemail = input.hasHours && input.afterHoursCalls === "voicemail";
+  if (input.isAlone) {
+    return goesToVoicemail ? "domain.onCallAloneVoicemail" : "domain.onCallAlone";
+  }
+  if (!input.hasHours) return "domain.onCallNobody";
+  return goesToVoicemail ? "domain.onCallNobodyVoicemail" : "domain.onCallNobodyRings";
+}
+
+/**
+ * What being on call changes about a call after hours, said where somebody is
+ * chosen. Both other settings ring only the person on call.
+ */
+export function onCallRingsKey(input: {
+  hasHours: boolean;
+  afterHoursCalls: AfterHoursCalls;
+}): string {
+  if (!input.hasHours) return "domain.onCallNoHours";
+  return input.afterHoursCalls === "ring_everyone"
+    ? "domain.onCallRingsEveryone"
+    : "domain.onCallRingsOnlyThem";
+}
+
+/** "Dana is on call until 8 AM", assembled in one place, not three. */
 export function onCallLine(name: string, until: string, say: SayKey): string {
   return say("domain.onCallLine").replace("{name}", name).replace("{until}", until);
 }

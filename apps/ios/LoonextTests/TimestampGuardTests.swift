@@ -94,7 +94,7 @@ final class TimestampGuardTests: XCTestCase {
     }
 
     /// Compact draws in `text`: relativeTime, formatDue, and a TimestampFormat.label that is
-    /// not LONG (a `.long` in the 220 characters after the call counts as LONG).
+    /// not LONG or SCHEDULE (a `.long` or `.schedule` in the 220 characters after the call counts).
     private static func compactDraws(_ text: String) -> Int {
         var total = compactCalls.reduce(0) { $0 + count($1, in: text) }
         guard let regex = try? NSRegularExpression(pattern: labelCall) else { return total }
@@ -106,7 +106,7 @@ final class TimestampGuardTests: XCTestCase {
                     length: min(220, whole.length - match.range.location)
                 )
             )
-            if !window.contains(".long") { total += 1 }
+            if !window.contains(".long"), !window.contains(".schedule") { total += 1 }
         }
         return total
     }

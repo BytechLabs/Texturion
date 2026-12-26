@@ -9,7 +9,6 @@ import { SETTINGS_SECTIONS } from "@/components/settings/settings-nav";
 import {
   AUTOMATIC_TEXT_CHOICES,
   AUTOMATIC_TEXT_LABEL_KEYS,
-  automaticTextChoiceLabel,
   automaticTextPatch,
   choicesWithCurrent,
   formatAutomaticTextDuration,
@@ -126,20 +125,6 @@ describe(formatAutomaticTextDuration, () => {
         }
       }
     }
-  });
-});
-
-describe(automaticTextChoiceLabel, () => {
-  it("marks the default in the list, and nothing else", () => {
-    expect(automaticTextChoiceLabel(en, "rating_ask_delay_hours", 4)).toBe(
-      "4 hours (default)",
-    );
-    expect(automaticTextChoiceLabel(en, "rating_ask_delay_hours", 8)).toBe(
-      "8 hours",
-    );
-    expect(automaticTextChoiceLabel(fr, "reminder_expiry_hours", 2)).toBe(
-      "2 heures (par défaut)",
-    );
   });
 });
 

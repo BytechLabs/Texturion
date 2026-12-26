@@ -18,7 +18,6 @@ function openForm(saved: string | null = null) {
     <AutoMessageForm
       settingKey="away_message"
       label="Your away message"
-      hint="{business_name} fills in automatically."
       saved={saved}
       defaultText={DEFAULT_TEXT}
       canEdit

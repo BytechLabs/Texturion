@@ -119,13 +119,6 @@ internal object AutoTexts {
         return AppStrings.translate(locale, key, mapOf("count" to count.toString()))
     }
 
-    /** A choice in a picker. The default says so: "4 hours (default)". */
-    fun choiceLabel(field: IntField, value: Int, locale: String?): String {
-        val words = durationLabel(value, field.unit, locale)
-        if (value != field.default) return words
-        return AppStrings.translate(locale, "domain.autoTextsDefault", mapOf("value" to words))
-    }
-
     /** One change, one PATCH: only the field that moved goes on the wire. */
     fun patch(field: BoolField, value: Boolean): JsonObject =
         buildJsonObject { put(field.key, value) }

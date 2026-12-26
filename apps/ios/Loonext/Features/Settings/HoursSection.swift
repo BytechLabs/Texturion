@@ -44,7 +44,7 @@ struct HoursSectionView: View {
         // only mean anything as an exception to it, and an owner looking for
         // "we're shut on Boxing Day" looks where they set their hours.
         ClosedDatesCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
-        OnCallCard(scope: scope)
+        OnCallCard(scope: scope, company: company)
     }
 }
 
@@ -82,44 +82,46 @@ private struct BusinessHoursCard: View {
     }
 
     var body: some View {
-        SettingsCard(
-            title: t("settings.hoursTitle"), anchor: "business-hours",
-            description: t(
-                "settings.hoursIntro",
-                ["timezone": TimestampFormat.timezoneName(company.timezone, locale: appLocale)]
-            )
-        ) {
-            if !hoursSet {
-                Text(
-                    canEdit
-                        ? t("settings.hoursNotSet") + " " + t("settings.hoursUsualWeek")
-                        : t("settings.hoursNotSet")
-                )
-                .font(.golos(15))
-                .padding(.bottom, 6)
-            }
-            if hoursSet || canEdit {
-                ForEach($days, id: \.weekday) { $day in
-                    WeekdayRow(day: $day, enabled: canEdit && !saving)
+        SettingsCard(anchor: "business-hours") {
+            VStack(alignment: .leading, spacing: 0) {
+                if !hoursSet {
+                    Text(
+                        canEdit
+                            ? t("settings.hoursNotSet") + " " + t("settings.hoursUsualWeek")
+                            : t("settings.hoursNotSet")
+                    )
+                    .font(.golos(15))
+                    .padding(.bottom, 6)
+                }
+                if hoursSet || canEdit {
+                    ForEach($days, id: \.weekday) { $day in
+                        WeekdayRow(day: $day, enabled: canEdit && !saving)
+                    }
+                }
+                ReadOnlyLine(t(
+                    "settings.hoursIntro",
+                    ["timezone": TimestampFormat.timezoneName(company.timezone, locale: appLocale)]
+                ))
+                .padding(.top, 8)
+                if !allValid {
+                    ReadOnlyLine(t("settings.hoursInvalid"))
+                }
+                InlineError(error)
+                if canEdit {
+                    if dirty {
+                        Button(
+                            saving ? t("common.saving") : t("settings.hoursSaveAction")
+                        ) { save() }
+                            .buttonStyle(.filled)
+                            .disabled(!allValid || saving)
+                            .padding(.top, 10)
+                    }
+                } else {
+                    Spacer().frame(height: 4)
+                    ReadOnlyLine(t("settings.hoursReadOnly"))
                 }
             }
-            if !allValid {
-                ReadOnlyLine(t("settings.hoursInvalid"))
-            }
-            InlineError(error)
-            if canEdit {
-                if dirty {
-                    Button(
-                        saving ? t("common.saving") : t("settings.hoursSaveAction")
-                    ) { save() }
-                        .buttonStyle(.filled)
-                        .disabled(!allValid || saving)
-                        .padding(.top, 10)
-                }
-            } else {
-                Spacer().frame(height: 4)
-                ReadOnlyLine(t("settings.hoursReadOnly"))
-            }
+            .padding(.vertical, 10)
         }
     }
 

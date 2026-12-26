@@ -167,11 +167,7 @@ struct NoteFileUploader: Sendable {
             throw ApiError(
                 code: parsed?.error.code ?? ApiErrorCode.internalError,
                 message: parsed?.error.message
-                    ?? AppStrings.translate(
-                        locale,
-                        "thread.somethingWentWrongStatus",
-                        ["status": String(response.status)]
-                    ),
+                    ?? AppStrings.translate(locale, "common.somethingWentWrong"),
                 httpStatus: response.status
             )
         }

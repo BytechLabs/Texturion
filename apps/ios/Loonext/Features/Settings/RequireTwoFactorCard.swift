@@ -34,29 +34,11 @@ struct RequireTwoFactorCard: View {
     }
 
     var body: some View {
-        SettingsCard(title: t("settingsMore.securityTitle"), anchor: "require-two-factor") {
-            LabeledToggleRow(
-                label: t("settingsMore.requireTwoFactor"),
-                supporting: policyNote,
-                isOn: isRequired,
-                enabled: !isBusy
-            ) { isOn in
-                problem = nil
-                if isOn {
-                    isChoosingDeadline = true
-                } else {
-                    relax(
-                        HandoverProof(action: Self.relaxAction, label: "") { code in
-                            changed(
-                                try await scope.repo.setWorkspaceMfa(
-                                    scope.companyId, required: false, code: code
-                                )
-                            )
-                        },
-                        code: nil
-                    )
-                }
-            }
+        SettingsCard(
+            title: t("settingsMore.requireTwoFactor"), anchor: "require-two-factor",
+            description: policyNote,
+            toggle: CardSwitch(isOn: isRequired, enabled: !isBusy, onChange: change)
+        ) {
             if !isChoosingDeadline, let problem { InlineError(problem) }
         }
         .onChange(of: company.mfa_required_at) { _, _ in saved = nil }
@@ -74,6 +56,24 @@ struct RequireTwoFactorCard: View {
                 }
             )
         }
+    }
+
+    private func change(to isOn: Bool) {
+        problem = nil
+        if isOn {
+            isChoosingDeadline = true
+            return
+        }
+        relax(
+            HandoverProof(action: Self.relaxAction, label: "") { code in
+                changed(
+                    try await scope.repo.setWorkspaceMfa(
+                        scope.companyId, required: false, code: code
+                    )
+                )
+            },
+            code: nil
+        )
     }
 
     /// What the switch means right now: why to turn it on, when it starts, and who is ready.

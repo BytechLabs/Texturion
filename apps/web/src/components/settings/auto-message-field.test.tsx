@@ -5,26 +5,30 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { AutoMessageField, customMessage } from "./auto-message-field";
+import { AutoMessageField, customMessage, useMessageWords } from "./auto-message-field";
 
 const DEFAULT_TEXT = "Thanks for texting {business_name}.";
 
 function Field({ saved }: { saved: string | null }) {
   const [value, setValue] = useState(saved ?? DEFAULT_TEXT);
+  const words = useMessageWords(["business_name"], "Ace Plumbing");
   return (
-    <AutoMessageField
-      id="message"
-      label="Your message"
-      value={value}
-      defaultText={DEFAULT_TEXT}
-      maxLength={1000}
-      disabled={false}
-      sent={{ label: "Preview", text: value.replace("{business_name}", "Ace").trim() }}
-      onChange={setValue}
-    />
+    <>
+      <AutoMessageField
+        label="Your message"
+        value={value}
+        words={words}
+        defaultText={DEFAULT_TEXT}
+        maxLength={1000}
+        disabled={false}
+        onChange={setValue}
+      />
+      <output>{value}</output>
+    </>
   );
 }
 
+const stored = () => screen.getByRole("status").textContent;
 const box = () => screen.getByLabelText<HTMLTextAreaElement>("Your message");
 
 afterEach(cleanup);
@@ -44,7 +48,7 @@ describe(customMessage, () => {
 describe(AutoMessageField, () => {
   it("starts from the words that go out today, ready to edit", () => {
     render(<Field saved={null} />);
-    expect(box().value).toBe(DEFAULT_TEXT);
+    expect(box().value).toBe("Thanks for texting Ace Plumbing.");
     expect(screen.queryByText(/go back to the default/)).toBeNull();
   });
 
@@ -54,13 +58,12 @@ describe(AutoMessageField, () => {
     fireEvent.change(box(), { target: { value: "" } });
     expect(box().value).toBe("");
     fireEvent.blur(box());
-    expect(box().value).toBe(DEFAULT_TEXT);
+    expect(stored()).toBe(DEFAULT_TEXT);
   });
 
-  it("shows a preview only when it says something the box does not", () => {
+  it("shows the business's name and keeps its token in what is stored", () => {
     render(<Field saved={null} />);
-    expect(screen.queryByText("Thanks for texting Ace.")).not.toBeNull();
-    fireEvent.change(box(), { target: { value: "Back at 8." } });
-    expect(screen.queryByText("Preview")).toBeNull();
+    fireEvent.change(box(), { target: { value: "Thanks for texting Ace Plumbing! Back at 8." } });
+    expect(stored()).toBe("Thanks for texting {business_name}! Back at 8.");
   });
 });

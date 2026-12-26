@@ -8,7 +8,8 @@ struct AutoMessageForm<Content: View>: View {
     let scope: SettingsScope
     let settingKey: String
     let label: String
-    let hint: String
+    let words: [String: String]
+    let hint: String?
     let defaultText: String
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
     let content: (String) -> Content
@@ -27,7 +28,8 @@ struct AutoMessageForm<Content: View>: View {
         scope: SettingsScope,
         settingKey: String,
         label: String,
-        hint: String,
+        words: [String: String] = [:],
+        hint: String? = nil,
         saved: String?,
         defaultText: String,
         onCompanyUpdated: @escaping @MainActor (CompanyView) -> Void,
@@ -36,6 +38,7 @@ struct AutoMessageForm<Content: View>: View {
         self.scope = scope
         self.settingKey = settingKey
         self.label = label
+        self.words = words
         self.hint = hint
         self.defaultText = defaultText
         self.onCompanyUpdated = onCompanyUpdated
@@ -50,9 +53,6 @@ struct AutoMessageForm<Content: View>: View {
     }
 
     var body: some View {
-        Text(label)
-            .font(.golos(15))
-            .padding(.top, 12)
         AutoMessageField(
             label: label,
             text: Binding(
@@ -70,6 +70,7 @@ struct AutoMessageForm<Content: View>: View {
             defaultText: defaultText,
             maxLength: 1000,
             enabled: SettingsRoleGate.canEditWorkspace(scope.role),
+            words: words,
             hint: hint,
             status: status
         )

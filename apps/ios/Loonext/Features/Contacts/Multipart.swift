@@ -132,12 +132,11 @@ struct MultipartClient: Sendable {
         let serverMessage = parsed?.error.message
         return ApiError(
             code: parsed?.error.code ?? ApiErrorCode.internalError,
-            message: serverMessage ?? "Something went wrong (\(status)).",
+            message: serverMessage ?? "Something went wrong. Try again.",
             httpStatus: status,
             messageKey: parsed?.error.message_key
-                ?? (serverMessage == nil ? "common.errServer" : nil),
-            messageVars: parsed?.error.message_vars
-                ?? ["status": String(status)]
+                ?? (serverMessage == nil ? "common.somethingWentWrong" : nil),
+            messageVars: parsed?.error.message_vars ?? [:]
         )
     }
 }

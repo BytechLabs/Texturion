@@ -771,7 +771,6 @@ enum ThreadStrings {
                 + "them back on.",
             "domain.catchUpRateLimited":
                 "That was a lot of catch-ups at once. Try again in a moment.",
-            "thread.somethingWentWrongStatus": "Something went wrong ({status}).",
             "thread.summaryOfferMessages": "{count} messages",
             "thread.summaryOfferQuietDay": "quiet for a day",
             "thread.summaryOfferQuietDays": "quiet for {count} days",
@@ -1618,7 +1617,6 @@ enum ThreadStrings {
             "domain.catchUpRateLimited":
                 "Cela fait beaucoup de résumés d'un coup. Réessayez dans un "
                 + "moment.",
-            "thread.somethingWentWrongStatus": "Une erreur s'est produite ({status}).",
             "thread.summaryOfferMessages": "{count} messages",
             "thread.summaryOfferQuietDay": "silencieuse depuis un jour",
             "thread.summaryOfferQuietDays": "silencieuse depuis {count} jours",

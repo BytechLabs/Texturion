@@ -95,26 +95,24 @@ internal fun RequireTwoFactorCard(scope: SettingsScope, company: CompanyView, on
         }
     }
 
-    SettingsCard(title = t("settingsMore.securityTitle"), anchor = "require-two-factor") {
-        LabeledSwitchRow(
-            label = t("settingsMore.requireTwoFactor"),
-            supporting = policyNote(policy, company),
-            checked = policy.required,
-            enabled = !busy,
-            onCheckedChange = { isOn ->
-                error = null
-                if (isOn) {
-                    choosingDeadline = true
-                } else {
-                    relax(
-                        HandoverProof(action = RELAX_MFA, label = "") { code ->
-                            changed(scope.repo.setWorkspaceMfa(scope.companyId, required = false, code = code))
-                        },
-                        null,
-                    )
-                }
-            },
-        )
+    SettingsCard(
+        title = t("settingsMore.requireTwoFactor"),
+        description = policyNote(policy, company),
+        anchor = "require-two-factor",
+        toggle = CardSwitch(checked = policy.required, enabled = !busy) { isOn ->
+            error = null
+            if (isOn) {
+                choosingDeadline = true
+            } else {
+                relax(
+                    HandoverProof(action = RELAX_MFA, label = "") { code ->
+                        changed(scope.repo.setWorkspaceMfa(scope.companyId, required = false, code = code))
+                    },
+                    null,
+                )
+            }
+        },
+    ) {
         if (!choosingDeadline) error?.let { InlineError(it) }
     }
 

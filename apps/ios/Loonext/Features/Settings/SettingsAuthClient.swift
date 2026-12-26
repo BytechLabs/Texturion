@@ -336,11 +336,7 @@ struct SettingsAuthClient: Sendable {
             ?? ApiErrorCode.unauthorized
         let message = object?["msg"]?.stringValue
             ?? object?["error_description"]?.stringValue
-            ?? AppStrings.translate(
-                locale,
-                "settingsMore.somethingWentWrongStatus",
-                ["status": String(status)]
-            )
+            ?? AppStrings.translate(locale, "common.somethingWentWrong")
         return ApiError(code: code, message: message, httpStatus: status, messageKey: authRefusalKeys[code])
     }
 }

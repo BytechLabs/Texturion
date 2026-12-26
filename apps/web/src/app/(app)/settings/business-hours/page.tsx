@@ -14,6 +14,7 @@ import { useCompany, useUpdateCompany } from "@/lib/api/companies";
 import { WeeklyHoursGrid } from "@/components/settings/weekly-hours-grid";
 import { ApiError } from "@/lib/api/error";
 import { timezoneName } from "@/lib/format/time";
+import { cn } from "@/lib/utils";
 
 import { useT } from "@/i18n/provider";
 import {
@@ -85,11 +86,8 @@ function BusinessHoursCard({
   }
 
   return (
-    <SettingsCard id="business-hours"
-      title={t("appShell.hoursTitle")}
-      description={t("appShell.hoursDescription", {
-        timezone: timezoneName(company.timezone, t.locale),
-      })}
+    <SettingsCard
+      id="business-hours"
       footer={
         canEdit && dirty ? (
           <div className="flex items-center justify-end">
@@ -102,7 +100,8 @@ function BusinessHoursCard({
         ) : undefined
       }
     >
-      <div className="space-y-3">
+      {/* The first row brings its own space above. */}
+      <div className={cn("space-y-3", hoursSet && "-mt-4")}>
         {!hoursSet && (
           <p className="text-sm">
             {t("settingsMore.hoursNotSet")}
@@ -121,6 +120,9 @@ function BusinessHoursCard({
             onChange={patchDay}
           />
         )}
+        <p className="text-xs text-muted-foreground">
+          {t("appShell.hoursDescription", { timezone: timezoneName(company.timezone, t.locale) })}
+        </p>
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -152,7 +154,7 @@ export default function BusinessHoursSettingsPage() {
         <div className="space-y-6">
           <BusinessHoursCard company={company.data} canEdit={canEdit} />
           <ClosedDatesCard company={company.data} canEdit={canEdit} />
-          <OnCallCard canEdit={canEdit} />
+          <OnCallCard company={company.data} canEdit={canEdit} />
         </div>
       ))}
     </SettingsPage>

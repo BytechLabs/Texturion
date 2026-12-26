@@ -23,9 +23,8 @@ function render(changes: Partial<CompanyView>): string {
 describe(MissedCallTextCard, () => {
   it("shows only its switch while it is off", () => {
     const html = render({ mctb_enabled: false });
-    expect(html).toContain("Text back missed calls");
+    expect(html.match(/Text back missed calls/g)).toHaveLength(1);
     expect(html).not.toContain("Your text-back message");
-    expect(html).not.toContain("What the caller gets");
   });
 
   it("says when every number is a landline, whose calls ring another carrier", () => {
@@ -34,15 +33,13 @@ describe(MissedCallTextCard, () => {
     expect(render({})).not.toContain("Calls to your landline");
   });
 
-  it("starts from the default and shows it as the caller gets it", () => {
-    const html = render({});
-    expect(html).toMatch(/>\s*Sorry we missed your call! This is \{business_name\}/);
-    expect(html).toContain("This is Ace Plumbing.");
+  it("starts from the default, with the business's name in it", () => {
+    expect(render({})).toMatch(/>\s*Sorry we missed your call! This is Ace Plumbing\./);
   });
 
-  it("shows the owner's own words as the caller gets them", () => {
+  it("shows the owner's own words once", () => {
     const html = render({ mctb_message: "You reached {business_name}. Text us your street address." });
-    expect(html).toContain("You reached Ace Plumbing. Text us your street address.");
+    expect(html.match(/You reached Ace Plumbing\. Text us your street address\./g)).toHaveLength(1);
   });
 
   it("starts a French workspace from the French words its callers get", () => {

@@ -199,13 +199,6 @@ enum AutomaticTexts {
         AppStrings.translate(locale, count < 2 ? one : many, ["count": String(count)])
     }
 
-    /// A choice in a picker. The default says so: "4 hours (default)".
-    static func label(_ number: AutoTextNumber, value: Int, locale: String?) -> String {
-        let words = duration(value, unit: number.unit, locale: locale)
-        guard value == number.fallback else { return words }
-        return AppStrings.translate(locale, "domain.autoTextsDefault", ["value": words])
-    }
-
     /// Whether a setting behind "More options" is off its default.
     static func isAnyHoldingSettingChanged(_ company: CompanyView) -> Bool {
         (AutoTextFlag.onReply + [.holdUnverifiedCalendar]).contains { !$0.value(in: company) }

@@ -63,12 +63,76 @@ object MergeFields {
         TOKEN_PATTERN.replace(text) { match ->
             val token = match.groupValues[1].lowercase()
             val nameKey = VARIABLES.firstOrNull { it.first == token }?.second
-            if (nameKey == null) {
-                match.value
-            } else {
-                "[${AppStrings.translate(locale, nameKey).replaceFirstChar(Char::lowercase)}]"
-            }
+            if (nameKey == null) match.value else inBrackets(locale, nameKey)
         }
+
+    private fun inBrackets(locale: String?, nameKey: String): String =
+        "[${AppStrings.translate(locale, nameKey).replaceFirstChar(Char::lowercase)}]"
+
+    /**
+     * What a message box shows for each of [tokens]: the business's own name, and "[day]" or
+     * "[jour]" for the parts that differ from one customer to the next. MIRROR of messageWords
+     * in packages/shared, as are [messageInBox] and [messageFromBox].
+     */
+    fun messageWords(tokens: List<String>, businessName: String, locale: String?): Map<String, String> =
+        VARIABLES.filter { it.first in tokens }.associate { (token, nameKey) ->
+            val name = if (token == "business_name") businessName.trim() else ""
+            token to name.ifEmpty { inBrackets(locale, nameKey) }
+        }
+
+    private class TokenInBox(val typed: String, val start: Int, val end: Int)
+
+    private fun fillBox(stored: String, words: Map<String, String>): Pair<String, List<TokenInBox>> {
+        val tokens = mutableListOf<TokenInBox>()
+        val text = StringBuilder()
+        var from = 0
+        for (match in TOKEN_PATTERN.findAll(stored)) {
+            val shown = words[match.groupValues[1].lowercase()] ?: continue
+            text.append(stored, from, match.range.first)
+            tokens += TokenInBox(match.value, text.length, text.length + shown.length)
+            text.append(shown)
+            from = match.range.last + 1
+        }
+        return text.append(stored, from, stored.length).toString() to tokens
+    }
+
+    /** A stored message as its box shows it. A token the message can't carry stays as it was typed. */
+    fun messageInBox(stored: String, words: Map<String, String>): String = fillBox(stored, words).first
+
+    /**
+     * What to store after one edit to the box that showed [before]. A token outside the edit
+     * stays a token, and typing "[day]" makes one. A business name somebody types is kept as
+     * typed: a number can have its own name, and the message says what the box says.
+     */
+    fun messageFromBox(shown: String, before: String, words: Map<String, String>): String {
+        val (was, tokens) = fillBox(before, words)
+        val head = shown.commonPrefixWith(was).length
+        val tail = shown.substring(head).commonSuffixWith(was.substring(head)).length
+        val editEnd = shown.length - tail
+
+        // The text from one place to another, with a bracketed word the edit touched as its token.
+        fun store(from: Int, to: Int): String =
+            BRACKETED_PATTERN.replace(shown.substring(from, to)) { match ->
+                val isTouched = from + match.range.first < editEnd && from + match.range.last + 1 > head
+                val token = words.entries.firstOrNull { (_, word) ->
+                    word.startsWith("[") && word.equals(match.value, ignoreCase = true)
+                }?.key
+                if (isTouched && token != null) "{$token}" else match.value
+            }
+
+        val stored = StringBuilder()
+        var from = 0
+        for (token in tokens) {
+            val isAfterEdit = token.start >= was.length - tail
+            if (token.end > head && !isAfterEdit) continue
+            val moved = if (isAfterEdit) shown.length - was.length else 0
+            stored.append(store(from, token.start + moved)).append(token.typed)
+            from = token.end + moved
+        }
+        return stored.append(store(from, shown.length)).toString()
+    }
+
+    private val BRACKETED_PATTERN = Regex("""\[[^\[\]]+]""")
 
     /**
      * #274 — stand-in values so a preview SHOWS each token working. MIRROR of

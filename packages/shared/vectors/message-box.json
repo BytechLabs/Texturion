@@ -1,0 +1,222 @@
+{
+  "about": "A message box shows the business's name and [day] where the stored text has {tokens}. `shown` is the box for `stored`; `then` is what to store once the box reads `edited`. Read by the tests of all three clients.",
+  "cases": [
+    {
+      "about": "nothing changed",
+      "language": "en",
+      "tokens": [
+        "first_name",
+        "address",
+        "job_day",
+        "job_time",
+        "my_name",
+        "business_name",
+        "our_number"
+      ],
+      "business": "Ace Plumbing",
+      "stored": "Hi {first_name}, {business_name} is booked for {job_day} at {job_time}.",
+      "shown": "Hi [first name], Ace Plumbing is booked for [day] at [time].",
+      "edited": "Hi [first name], Ace Plumbing is booked for [day] at [time].",
+      "then": "Hi {first_name}, {business_name} is booked for {job_day} at {job_time}."
+    },
+    {
+      "about": "a token keeps the way it was typed",
+      "language": "en",
+      "tokens": [
+        "first_name",
+        "address",
+        "job_day",
+        "job_time",
+        "my_name",
+        "business_name",
+        "our_number"
+      ],
+      "business": "Ace Plumbing",
+      "stored": "Hi {First_Name}",
+      "shown": "Hi [first name]",
+      "edited": "Hi [first name]!",
+      "then": "Hi {First_Name}!"
+    },
+    {
+      "about": "an edit before the tokens",
+      "language": "en",
+      "tokens": [
+        "first_name",
+        "address",
+        "job_day",
+        "job_time",
+        "my_name",
+        "business_name",
+        "our_number"
+      ],
+      "business": "Ace Plumbing",
+      "stored": "Hi {first_name}, {business_name} is booked for {job_day} at {job_time}.",
+      "shown": "Hi [first name], Ace Plumbing is booked for [day] at [time].",
+      "edited": "Hello [first name], Ace Plumbing is booked for [day] at [time].",
+      "then": "Hello {first_name}, {business_name} is booked for {job_day} at {job_time}."
+    },
+    {
+      "about": "an edit between two tokens",
+      "language": "en",
+      "tokens": [
+        "first_name",
+        "address",
+        "job_day",
+        "job_time",
+        "my_name",
+        "business_name",
+        "our_number"
+      ],
+      "business": "Ace Plumbing",
+      "stored": "Hi {first_name}, {business_name} is booked for {job_day} at {job_time}.",
+      "shown": "Hi [first name], Ace Plumbing is booked for [day] at [time].",
+      "edited": "Hi [first name], Ace Plumbing comes for [day] at [time].",
+      "then": "Hi {first_name}, {business_name} comes for {job_day} at {job_time}."
+    },
+    {
+      "about": "an edit after the tokens",
+      "language": "en",
+      "tokens": [
+        "first_name",
+        "address",
+        "job_day",
+        "job_time",
+        "my_name",
+        "business_name",
+        "our_number"
+      ],
+      "business": "Ace Plumbing",
+      "stored": "Hi {first_name}, {business_name} is booked for {job_day} at {job_time}.",
+      "shown": "Hi [first name], Ace Plumbing is booked for [day] at [time].",
+      "edited": "Hi [first name], Ace Plumbing is booked for [day] at [time]. Bye",
+      "then": "Hi {first_name}, {business_name} is booked for {job_day} at {job_time}. Bye"
+    },
+    {
+      "about": "an edit inside the business's name keeps the words that are left",
+      "language": "en",
+      "tokens": [
+        "first_name",
+        "address",
+        "job_day",
+        "job_time",
+        "my_name",
+        "business_name",
+        "our_number"
+      ],
+      "business": "Ace Plumbing",
+      "stored": "Hi {first_name}, {business_name} is booked for {job_day} at {job_time}.",
+      "shown": "Hi [first name], Ace Plumbing is booked for [day] at [time].",
+      "edited": "Hi [first name], Ace is booked for [day] at [time].",
+      "then": "Hi {first_name}, Ace is booked for {job_day} at {job_time}."
+    },
+    {
+      "about": "a token taken out",
+      "language": "en",
+      "tokens": [
+        "first_name",
+        "address",
+        "job_day",
+        "job_time",
+        "my_name",
+        "business_name",
+        "our_number"
+      ],
+      "business": "Ace Plumbing",
+      "stored": "Hi {first_name}, {business_name} is booked for {job_day} at {job_time}.",
+      "shown": "Hi [first name], Ace Plumbing is booked for [day] at [time].",
+      "edited": "Hi [first name], Ace Plumbing is booked for [day].",
+      "then": "Hi {first_name}, {business_name} is booked for {job_day}."
+    },
+    {
+      "about": "a bracketed word becomes a token as it is typed",
+      "language": "en",
+      "tokens": [
+        "first_name",
+        "address",
+        "job_day",
+        "job_time",
+        "my_name",
+        "business_name",
+        "our_number"
+      ],
+      "business": "Ace Plumbing",
+      "stored": "See you [Day",
+      "shown": "See you [Day",
+      "edited": "See you [Day]",
+      "then": "See you {job_day}"
+    },
+    {
+      "about": "typed words that look like ours stay as they are",
+      "language": "en",
+      "tokens": [
+        "first_name",
+        "address",
+        "job_day",
+        "job_time",
+        "my_name",
+        "business_name",
+        "our_number"
+      ],
+      "business": "Ace Plumbing",
+      "stored": "We are Ace Plumbing [day] {frist_name} [urgent]",
+      "shown": "We are Ace Plumbing [day] {frist_name} [urgent]",
+      "edited": "We are Ace Plumbing [day] {frist_name} [urgent]!",
+      "then": "We are Ace Plumbing [day] {frist_name} [urgent]!"
+    },
+    {
+      "about": "a token this message can't carry",
+      "language": "en",
+      "tokens": [
+        "business_name"
+      ],
+      "business": "Ace Plumbing",
+      "stored": "{first_name}, {business_name}",
+      "shown": "{first_name}, Ace Plumbing",
+      "edited": "{first_name}, Ace Plumbing!",
+      "then": "{first_name}, {business_name}!"
+    },
+    {
+      "about": "a business with no name yet",
+      "language": "en",
+      "tokens": [
+        "business_name"
+      ],
+      "business": " ",
+      "stored": "From {business_name}",
+      "shown": "From [business]",
+      "edited": "From [business].",
+      "then": "From {business_name}."
+    },
+    {
+      "about": "French",
+      "language": "fr",
+      "tokens": [
+        "job_day",
+        "job_time"
+      ],
+      "business": "Ace",
+      "stored": "Le {job_day} à {job_time}, [jour",
+      "shown": "Le [jour] à [heure], [jour",
+      "edited": "Le [jour] à [heure], [jour]",
+      "then": "Le {job_day} à {job_time}, {job_day}"
+    },
+    {
+      "about": "the box is cleared",
+      "language": "en",
+      "tokens": [
+        "first_name",
+        "address",
+        "job_day",
+        "job_time",
+        "my_name",
+        "business_name",
+        "our_number"
+      ],
+      "business": "Ace Plumbing",
+      "stored": "Hi {first_name}, {business_name} is booked for {job_day} at {job_time}.",
+      "shown": "Hi [first name], Ace Plumbing is booked for [day] at [time].",
+      "edited": "",
+      "then": ""
+    }
+  ]
+}

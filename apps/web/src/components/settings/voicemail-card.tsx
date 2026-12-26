@@ -125,7 +125,6 @@ export function VoicemailCard({
         )}
         {readsAloud && (
           <AutoMessageField
-            id="vm-greeting"
             label={t("appShell.voicemailGreetingLabel")}
             value={greeting}
             defaultText={defaultText}
@@ -163,7 +162,7 @@ export function VoicemailCard({
         onOpenChange={(open) => !open && setDeleting(null)}
         title={t("settingsMore.greetingDeleteTitle", { name: deleting?.name ?? "" })}
         description={t("settingsMore.greetingDeleteBody")}
-        cancelLabel={t("settingsMore.greetingKeepIt")}
+        cancelLabel={t("settingsMore.keepIt")}
         confirmLabel={t("common.delete")}
         pending={remove.isPending}
         onConfirm={() => deleting && deleteRecording(deleting.id)}

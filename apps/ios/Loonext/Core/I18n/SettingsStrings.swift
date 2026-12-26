@@ -344,7 +344,6 @@ private let settingsDeleteAccountFr: [String: String] = [
 /// sentence the SERVER appends to an outgoing text, mirrored from shared, and
 /// this screen only quotes it back.
 private let settingsEmergencyEn: [String: String] = [
-    "settings.emergencyTitle": "Emergency texts",
     "settings.emergencyAlertLabel": "Alert everyone about an emergency",
     "settings.emergencyAlertHelp":
         "When a customer's text starts with an emergency word, everyone on the crew "
@@ -367,7 +366,6 @@ private let settingsEmergencyEn: [String: String] = [
 ]
 
 private let settingsEmergencyFr: [String: String] = [
-    "settings.emergencyTitle": "Textos d'urgence",
     "settings.emergencyAlertLabel": "Alerter tout le monde en cas d'urgence",
     "settings.emergencyAlertHelp":
         "Quand le texto d'un client commence par un mot d'urgence, toute l'équipe "
@@ -477,13 +475,8 @@ private let settingsDevicesFr: [String: String] = [
 // Settings → business hours, and the away and emergency replies (#157, #414, #453, #460)
 // ---------------------------------------------------------------------------
 
-/// `{first_name}` and `{business_name}` inside `settings.awayHint` are MERGE
-/// FIELDS, not catalogue tokens: they are the literal words an owner types into
-/// the away message, so they read the same in both languages and are left
-/// untouched by the interpolator (an unknown token stays visible on purpose).
 private let settingsHoursEn: [String: String] = [
-    "settings.hoursTitle": "Business hours",
-    "settings.hoursIntro": "Time zone: {timezone}.",
+    "settings.hoursIntro": "Time zone: {timezone}",
     "settings.hoursNotSet": "No hours are set, so you count as open at any time.",
     "settings.hoursUsualWeek":
         "Here is a usual week to start from. Change what differs, then save.",
@@ -495,23 +488,19 @@ private let settingsHoursEn: [String: String] = [
     "settings.hoursClose": "Close",
     "settings.hoursTo": "to",
     "settings.hoursClosed": "Closed",
-    "settings.awayTitle": "Away reply",
     "settings.awayEnable": "Text customers back when you're closed",
     "settings.awayMessageLabel": "Your away message",
     "settings.awayNoHours": "No business hours are set, so this reply only goes out on dates you've marked closed.",
-    "settings.awayHint": "{first_name} and {business_name} fill in automatically.",
     "settings.awayDefault":
         "Thanks for texting us. We're out of the office right now and will reply "
         + "first thing. If this is an emergency, reply URGENT and we'll call you.",
     "settings.ratingAskDefault":
         "Thanks for having {business_name} out. How did it go? Reply with a number from 1 to 5 - 5 is great.",
     "settings.autoMessageClear": "Clear the box to go back to the default.",
-    "settings.awayPreviewLabel": "Preview",
 ]
 
 private let settingsHoursFr: [String: String] = [
-    "settings.hoursTitle": "Heures d'ouverture",
-    "settings.hoursIntro": "Fuseau horaire : {timezone}.",
+    "settings.hoursIntro": "Fuseau horaire : {timezone}",
     "settings.hoursNotSet":
         "Aucune heure n'est définie : vous êtes considéré comme ouvert en tout temps.",
     "settings.hoursUsualWeek":
@@ -528,11 +517,9 @@ private let settingsHoursFr: [String: String] = [
     "settings.hoursClose": "Fermeture",
     "settings.hoursTo": "à",
     "settings.hoursClosed": "Fermé",
-    "settings.awayTitle": "Réponse d'absence",
     "settings.awayEnable": "Répondre aux clients par texto quand vous êtes fermé",
     "settings.awayMessageLabel": "Votre message d'absence",
     "settings.awayNoHours": "Aucune heure d'ouverture n'est définie : cette réponse ne part donc que les jours que vous avez marqués comme fermés.",
-    "settings.awayHint": "{first_name} et {business_name} se remplissent automatiquement.",
     "settings.awayDefault":
         "Merci de nous avoir ecrit. Nous sommes absents pour le moment et nous "
         + "repondrons des notre retour. En cas d'urgence, repondez URGENT et nous "
@@ -540,7 +527,6 @@ private let settingsHoursFr: [String: String] = [
     "settings.ratingAskDefault":
         "Merci d'avoir fait appel a {business_name}. Comment cela s'est-il passe? Repondez avec un chiffre de 1 a 5 - 5 est excellent.",
     "settings.autoMessageClear": "Videz le champ pour revenir au texte par défaut.",
-    "settings.awayPreviewLabel": "Aperçu",
 ]
 
 // ---------------------------------------------------------------------------
@@ -563,14 +549,11 @@ private let settingsCallingEn: [String: String] = [
         "Calls to your text-enabled landline stay with your carrier. These settings apply "
         + "once you add or transfer a Loonext number.",
 
-    "settings.textBackTitle": "Missed calls",
     "settings.textBackSwitch": "Text back missed calls",
     "settings.textBackSwitchHelp":
         "When nobody answers, we text the caller so they can reply instead of calling "
         + "someone else.",
     "settings.textBackMessageLabel": "Your text-back message",
-    "settings.textBackHint": "{business_name} fills in automatically.",
-    "settings.textBackPreviewLabel": "What the caller receives",
 
     "settings.voicemailTitle": "Voicemail",
     "settings.voicemailIntro":
@@ -617,7 +600,7 @@ private let settingsCallingEn: [String: String] = [
     "settings.afterHoursOnCallOnly": "Ring only whoever's on call",
     "settings.afterHoursOnCallOnlyDetail": "If nobody is on call, everyone's phone rings.",
     "settings.afterHoursVoicemail": "Send to voicemail",
-    "settings.afterHoursVoicemailDetail": "If someone is on call, their phone still rings.",
+    "settings.afterHoursVoicemailDetail": "If somebody is on call, their phone still rings.",
     "settings.afterHoursUpdated": "After-hours calling updated.",
     "settings.afterHoursUsualGreeting": "Your usual greeting",
     "settings.afterHoursReadOnly":
@@ -652,14 +635,11 @@ private let settingsCallingFr: [String: String] = [
         + "fournisseur. Ces réglages s'appliqueront dès que vous ajouterez ou transférerez "
         + "un numéro Loonext.",
 
-    "settings.textBackTitle": "Appels manqués",
     "settings.textBackSwitch": "Répondre par texto aux appels manqués",
     "settings.textBackSwitchHelp":
         "Quand personne ne répond, nous textons l'appelant pour qu'il réponde au lieu "
         + "d'appeler ailleurs.",
     "settings.textBackMessageLabel": "Votre texto de rappel",
-    "settings.textBackHint": "{business_name} se remplit automatiquement.",
-    "settings.textBackPreviewLabel": "Ce que l'appelant reçoit",
 
     "settings.voicemailTitle": "Messagerie vocale",
     "settings.voicemailIntro":
@@ -1355,7 +1335,7 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.legalName": "Legal name",
     "settingsMore.louThisMonth": "Lou this month",
     "settingsMore.nightTextDesc":
-        "From 8pm to 8am the customer's time, you confirm before it sends. "
+        "From 8 PM to 8 AM the customer's time, you confirm before it sends. "
         + "Replies are never held up.",
     "settingsMore.nightTextOff":
         "Your texts go out at any hour. Automatic texts still wait for the "

@@ -1,5 +1,7 @@
 import SwiftUI
 
+private let awayReplyTokens = ["first_name", "business_name"]
+
 /// Whether customers are texted back while the business is closed, and with what.
 @MainActor
 struct AwayReplyCard: View {
@@ -15,25 +17,24 @@ struct AwayReplyCard: View {
     }
 
     var body: some View {
-        SettingsCard(title: t("settings.awayTitle"), anchor: "away-reply") {
-            CompanySwitchRow(
-                scope: scope,
-                settingKey: "away_enabled",
-                saved: company.away_enabled,
-                onByDefault: false,
-                label: t("settings.awayEnable"),
-                onCompanyUpdated: onCompanyUpdated
-            ) { on in
-                if on {
-                    // #721: with no hours set, only a closed date sends the reply.
-                    if !hasBusinessHours(company.business_hours) {
-                        ReachNote(text: t("settings.awayNoHours"))
-                        Button(t("settings.afterHoursSetHours")) { onOpenHours() }
-                            .buttonStyle(.secondary)
-                            .padding(.top, 8)
-                    }
-                    form
+        CompanySwitchCard(
+            anchor: "away-reply",
+            scope: scope,
+            settingKey: "away_enabled",
+            saved: company.away_enabled,
+            onByDefault: false,
+            label: t("settings.awayEnable"),
+            onCompanyUpdated: onCompanyUpdated
+        ) { on in
+            if on {
+                // #721: with no hours set, only a closed date sends the reply.
+                if !hasBusinessHours(company.business_hours) {
+                    ReachNote(text: t("settings.awayNoHours"))
+                    Button(t("settings.afterHoursSetHours")) { onOpenHours() }
+                        .buttonStyle(.secondary)
+                        .padding(.vertical, 8)
                 }
+                form
             }
         }
     }
@@ -43,20 +44,13 @@ struct AwayReplyCard: View {
             scope: scope,
             settingKey: "away_message",
             label: t("settings.awayMessageLabel"),
-            hint: t("settings.awayHint"),
+            words: MergeFields.messageWords(
+                awayReplyTokens, businessName: company.name, locale: appLocale
+            ),
             saved: company.away_message,
             defaultText: awayDefaultText(company),
             onCompanyUpdated: onCompanyUpdated
         ) { message in
-            // {first_name} gets a sample name: the away reply does carry the contact's.
-            let preview = applyMergeFields(
-                message,
-                contactName: sampleFirstName,
-                businessName: company.name
-            )
-            if preview != message {
-                PreviewBubble(label: t("settings.awayPreviewLabel"), text: preview)
-            }
             // With the emergency alert off, the Emergency card says so.
             if company.emergency_keyword_enabled {
                 EmergencyNotice(

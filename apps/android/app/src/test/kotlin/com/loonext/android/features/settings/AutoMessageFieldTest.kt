@@ -13,8 +13,10 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.requestFocus
 import com.loonext.android.ui.theme.LoonextTheme
 import org.junit.Assert.assertEquals
@@ -26,6 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 private const val DEFAULT_TEXT = "Thanks for texting us."
+private val WORDS = mapOf("business_name" to "Ace Plumbing", "job_day" to "[day]")
 private const val CLEAR_HINT = "Clear the box to go back to the default."
 
 @RunWith(RobolectricTestRunner::class)
@@ -42,6 +45,8 @@ class AutoMessageFieldTest {
             Column {
                 AutoMessageField(
                     value = text,
+                    label = "Your message",
+                    words = WORDS,
                     defaultText = DEFAULT_TEXT,
                     maxLength = 1000,
                     enabled = true,
@@ -67,6 +72,14 @@ class AutoMessageFieldTest {
         // The server names the owner's words once there are some, so the default is the app's copy.
         val french = defaultMessage("fr-CA", key, "Back at 8.", "Back at 8.")
         assertEquals(true, french.startsWith("Merci de nous avoir ecrit."))
+    }
+
+    @Test fun `the box shows names, and what is stored keeps its tokens`() {
+        text = "{business_name} comes {job_day}."
+        show()
+        compose.onNodeWithContentDescription("Your message").performTextReplacement("Ace Plumbing comes [day]. Bye.")
+        compose.runOnIdle { assertEquals("{business_name} comes {job_day}. Bye.", text) }
+        compose.onAllNodesWithText("Ace Plumbing comes [day]. Bye.").assertCountEquals(1)
     }
 
     @Test fun `a cleared box gets the default back when you leave it`() {

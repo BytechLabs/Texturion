@@ -35,6 +35,24 @@ final class OnCallTests: XCTestCase {
         )
     }
 
+    func testWithNobodyOnCallItSaysWhatTheCallingSettingDoes() {
+        func key(_ isAlone: Bool, _ hasHours: Bool, _ calls: String) -> String {
+            OnCall.nobodyKey(isAlone: isAlone, hasHours: hasHours, afterHoursCalls: calls)
+        }
+        XCTAssertEqual(key(false, true, "ring_everyone"), "domain.onCallNobodyRings")
+        XCTAssertEqual(key(false, true, "voicemail"), "domain.onCallNobodyVoicemail")
+        XCTAssertEqual(key(false, false, "voicemail"), "domain.onCallNobody")
+        XCTAssertEqual(key(true, true, "ring_everyone"), "domain.onCallAlone")
+        XCTAssertEqual(key(true, true, "voicemail"), "domain.onCallAloneVoicemail")
+    }
+
+    func testWithSomebodyOnCallItSaysWhoAnAfterHoursCallRings() {
+        XCTAssertEqual(OnCall.ringsKey(hasHours: true, afterHoursCalls: "ring_everyone"), "domain.onCallRingsEveryone")
+        XCTAssertEqual(OnCall.ringsKey(hasHours: true, afterHoursCalls: "on_call_only"), "domain.onCallRingsOnlyThem")
+        XCTAssertEqual(OnCall.ringsKey(hasHours: true, afterHoursCalls: "voicemail"), "domain.onCallRingsOnlyThem")
+        XCTAssertEqual(OnCall.ringsKey(hasHours: false, afterHoursCalls: "voicemail"), "domain.onCallNoHours")
+    }
+
     func testTonightIsSixToEightInTheCrewsOwnClock() {
         let window = OnCall.window(
             "tonight",

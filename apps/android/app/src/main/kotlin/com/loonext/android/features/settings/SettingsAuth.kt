@@ -139,11 +139,7 @@ class SettingsAuthClient(
             ?: ApiErrorCode.UNAUTHORIZED
         val message = obj?.get("msg")?.jsonPrimitive?.content
             ?: obj?.get("error_description")?.jsonPrimitive?.content
-            ?: AppStrings.translate(
-                locale,
-                "settingsMore.somethingWentWrongStatus",
-                mapOf("status" to status.toString()),
-            )
+            ?: AppStrings.translate(locale, "common.somethingWentWrong")
         return ApiException(code, message, status, messageKey = AUTH_REFUSALS[code])
     }
 }

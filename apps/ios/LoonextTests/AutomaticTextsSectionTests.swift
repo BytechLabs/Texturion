@@ -7,7 +7,9 @@ import XCTest
 final class AutomaticTextsSectionTests: XCTestCase {
     private static let reminderRules = """
     {"rules":[{"id":"r1","position":0,"offset_minutes":1440,
-    "body":"Reminder: {business_name} is coming {job_day} at {job_time}.","enabled":true}],
+    "body":"Reminder: {business_name} is coming {job_day} at {job_time}.","enabled":true},
+    {"id":"r2","position":1,"offset_minutes":120,
+    "body":"{business_name} will be there soon.","enabled":false}],
     "suggested":[],"cap":2}
     """
 
@@ -42,7 +44,23 @@ final class AutomaticTextsSectionTests: XCTestCase {
             "automatic texts more", height: 2700, company(#","hold_rating_ask_on_reply":false"#)
         )
         let open = try company()
-        try await keepPictures("business hours", height: 1200) { server in
+        let around = { (hours: Double) in
+            ISO8601DateFormatter().string(from: Date().addingTimeInterval(hours * 60 * 60))
+        }
+        let answers = [
+            "GET /v1/members": """
+            {"data":[{"id":"m1","user_id":"u1","role":"owner","display_name":"Jo Painter",
+            "created_at":"2026-01-01T00:00:00Z"},{"id":"m2","user_id":"u2","role":"member",
+            "display_name":"Sam Rivera","created_at":"2026-01-01T00:00:00Z"}]}
+            """,
+            "GET /v1/on-call": """
+            {"data":[{"id":"s1","user_id":"u2","starts_at":"\(around(-2))","ends_at":"\(around(10))"},
+            {"id":"s2","user_id":"u1","starts_at":"\(around(48))","ends_at":"\(around(60))"}]}
+            """,
+        ]
+        try await keepPictures(
+            "business hours", height: 1200, answers: answers, until: "GET /v1/on-call"
+        ) { server in
             page { HoursSectionView(scope: scope(server), company: open, onCompanyUpdated: { _ in }) }
         }
     }

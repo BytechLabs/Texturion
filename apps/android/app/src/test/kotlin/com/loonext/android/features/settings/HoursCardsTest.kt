@@ -12,7 +12,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,9 +25,12 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
+import com.loonext.android.core.auth.Session
+import com.loonext.android.core.auth.SessionSource
 import com.loonext.android.core.auth.SupabaseAuth
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.HoursException
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.MemberRole
@@ -32,9 +39,9 @@ import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.net.ApiClient
-import com.loonext.android.core.auth.Session
-import com.loonext.android.core.auth.SessionSource
+import java.time.Instant
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
@@ -47,6 +54,7 @@ import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -55,6 +63,15 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /** The cards on Business hours and Automatic texts: what saves, when, and what stays hidden. */
+private const val DANA =
+    """{"id":"m-1","user_id":"user-1","role":"owner","created_at":"2026-01-01T00:00:00Z","display_name":"Dana"}"""
+private fun daysAhead(days: Long) = Instant.now().plus(days, ChronoUnit.DAYS).toString()
+
+private const val TWO_MEMBERS =
+    """$DANA,{"id":"m-2","user_id":"user-2","role":"member","created_at":"2026-01-01T00:00:00Z","display_name":"Sam"}"""
+private const val ONE_SHIFT =
+    """{"id":"s-1","user_id":"user-1","starts_at":"2020-01-01T00:00:00Z","ends_at":"2099-01-01T00:00:00Z"}"""
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class HoursCardsTest {
@@ -66,6 +83,10 @@ class HoursCardsTest {
     private lateinit var graph: AppGraph
     private val patches = CopyOnWriteArrayList<String>()
     private var hoursOpened = 0
+
+    @Volatile private var members = DANA
+    @Volatile private var shifts = "[]"
+    private val shiftBodies = CopyOnWriteArrayList<String>()
     private var company by mutableStateOf(
         CompanyView(
             id = "c1",
@@ -89,10 +110,16 @@ class HoursCardsTest {
                     patches += patch
                     MockResponse(body = JsonObject(companyJson() + Json.parseToJsonElement(patch).jsonObject).toString())
                 }
-                "GET /v1/members" -> MockResponse(
-                    body = """{"data":[{"id":"m-1","user_id":"user-1","role":"owner","created_at":"2026-01-01T00:00:00Z","display_name":"Dana"}]}""",
-                )
-                "GET /v1/on-call" -> MockResponse(body = """{"data":[]}""")
+                "GET /v1/members" -> MockResponse(body = """{"data":[$members]}""")
+                "GET /v1/on-call" -> MockResponse(body = """{"data":$shifts}""")
+                "POST /v1/on-call" -> {
+                    shiftBodies += request.body?.utf8().orEmpty()
+                    MockResponse(code = 201, body = ONE_SHIFT)
+                }
+                "DELETE /v1/on-call/s-1" -> {
+                    shifts = "[]"
+                    MockResponse(code = 204)
+                }
                 else -> MockResponse(code = 404, body = "{}")
             }
     }
@@ -171,6 +198,9 @@ class HoursCardsTest {
 
     private fun count(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().size
 
+    private fun boxes(label: String) =
+        compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().size
+
     /** Wall-clock wait: the network here is real, and off the compose clock. */
     private fun awaitUntil(what: String, check: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 30_000
@@ -192,12 +222,12 @@ class HoursCardsTest {
     @Test
     fun `the away reply saves as soon as it is switched on, then shows its message`() {
         render()
-        assertEquals(0, count(en("settings.awayMessageLabel")))
+        assertEquals(0, boxes(en("settings.awayMessageLabel")))
 
         press(en("settings.awayEnable"))
 
         awaitPatch("""{"away_enabled":true}""")
-        assertEquals(1, count(en("settings.awayMessageLabel")))
+        assertEquals(1, boxes(en("settings.awayMessageLabel")))
     }
 
     @Test
@@ -237,6 +267,14 @@ class HoursCardsTest {
 
         awaitPatch("""{"mctb_enabled":true}""")
         awaitUntil("the reply") { company.mctb_enabled }
+    }
+
+    @Test
+    fun `an automatic text names its switch once and shows the business's name in its box`() {
+        company = company.copy(mctb_enabled = true, mctb_message = "This is {business_name}.")
+        render { MissedCallTextCard(it, company) { next -> company = next } }
+        assertEquals(1, count(en("settings.textBackSwitch")))
+        assertEquals(1, count("This is Northside Plumbing."))
     }
 
     @Test
@@ -341,9 +379,75 @@ class HoursCardsTest {
 
     @Test
     fun `somebody alone in the workspace is not asked who is on call`() {
-        render { OnCallCard(it) }
-        awaitUntil("the on-call line") { count(en("settingsMore.onCallAlone")) == 1 }
+        render { OnCallCard(it, company) }
+        awaitUntil("the on-call line") { count(en("domain.onCallAlone")) == 1 }
         assertEquals(0, count(en("settingsMore.onCallPut")))
+    }
+
+    @Test
+    fun `somebody is put on call from one button, for the time that is picked`() {
+        members = TWO_MEMBERS
+        render { OnCallCard(it, company) }
+        awaitUntil("the button") { count(en("settingsMore.onCallPut")) == 1 }
+        assertEquals(1, count(en("domain.onCallNobody")))
+        press(en("settingsMore.onCallPut"))
+        assertEquals(1, count(en("domain.onCallNoHours")))
+        press(en("domain.onCallPresetWeek"))
+        press(en("settingsMore.onCallPutConfirm"))
+        awaitUntil("the shift") { shiftBodies.isNotEmpty() }
+        assertTrue(shiftBodies.single().contains(""""user_id":"user-1""""))
+        awaitUntil("the sheet to close") { count(en("settingsMore.onCallPutConfirm")) == 0 }
+    }
+
+    @Test
+    fun `nobody on call says what an after-hours call does under the current setting`() {
+        members = TWO_MEMBERS
+        company = company.copy(business_hours = mapOf("mon" to DayHours("08:00", "17:00")))
+        render { OnCallCard(it, company) }
+        awaitUntil("the rings line") { count(en("domain.onCallNobodyRings")) == 1 }
+        company = company.copy(after_hours_calls = "voicemail")
+        awaitUntil("the voicemail line") { count(en("domain.onCallNobodyVoicemail")) == 1 }
+    }
+
+    @Test
+    fun `a shift that has not started is under its own heading`() {
+        members = TWO_MEMBERS
+        shifts = """[$ONE_SHIFT,{"id":"s-2","user_id":"user-2","starts_at":"${daysAhead(30)}","ends_at":"${daysAhead(31)}"}]"""
+        render { OnCallCard(it, company) }
+        awaitUntil("the heading") { count(en("settingsMore.onCallLater")) == 1 }
+        val heading = compose.onNodeWithText(en("settingsMore.onCallLater")).getBoundsInRoot().top
+        val live = compose.onNodeWithText("Dana is on call until", substring = true).getBoundsInRoot().top
+        val later = compose.onNodeWithText("Sam, ", substring = true).getBoundsInRoot().top
+        assertTrue(live < heading && heading < later)
+    }
+
+    @Test
+    fun `a shift ends from its row`() {
+        members = TWO_MEMBERS
+        shifts = """[{"id":"s-1","user_id":"user-2","starts_at":"2020-01-01T00:00:00Z","ends_at":"2099-01-01T00:00:00Z"}]"""
+        render { OnCallCard(it, company) }
+        val row = hasText("Sam is on call until", substring = true)
+        awaitUntil("the shift") { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(0, count(en("domain.onCallNobody")))
+        compose.onNode(row).performScrollTo().performClick()
+        compose.onNode(hasText(en("settingsMore.onCallEndShift")) and hasClickAction()).performClick()
+        awaitUntil("nobody on call") { count(en("domain.onCallNobody")) == 1 }
+    }
+
+    @Test
+    fun `a shift that has not started is removed, not ended`() {
+        members = TWO_MEMBERS
+        shifts = """[{"id":"s-1","user_id":"user-2","starts_at":"${daysAhead(30)}","ends_at":"${daysAhead(31)}"}]"""
+        render { OnCallCard(it, company) }
+        awaitUntil("the shift") { count(en("settingsMore.onCallLater")) == 1 }
+        val row = hasText("Sam, ", substring = true)
+        compose.onNode(row).performScrollTo().performClick()
+        compose.onNodeWithText(en("settingsMore.keepIt")).performClick()
+        assertEquals(1, compose.onAllNodes(row).fetchSemanticsNodes().size)
+        compose.onNode(row).performScrollTo().performClick()
+        assertEquals(0, count(en("settingsMore.onCallEndShift")))
+        compose.onNode(hasText(en("settingsMore.onCallRemoveShift")) and hasClickAction()).performClick()
+        awaitUntil("nobody on call") { count(en("settingsMore.onCallLater")) == 0 }
     }
 
     @Test

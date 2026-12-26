@@ -372,13 +372,12 @@ class ApiClient(
             val serverMessage = parsed?.error?.message
             throw ApiException(
                 code = code,
-                message = serverMessage ?: "Something went wrong ($status).",
+                message = serverMessage ?: "Something went wrong. Try again.",
                 httpStatus = status,
                 requestId = requestId,
                 messageKey = parsed?.error?.message_key
-                    ?: if (serverMessage == null) "common.errServer" else null,
-                messageVars = parsed?.error?.message_vars
-                    ?: mapOf("status" to status.toString()),
+                    ?: if (serverMessage == null) "common.somethingWentWrong" else null,
+                messageVars = parsed?.error?.message_vars.orEmpty(),
             )
         }
     }

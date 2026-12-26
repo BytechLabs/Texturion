@@ -104,14 +104,11 @@ struct GreetingRecorderControls: View {
                 }
             } else if let current = take {
                 takeControls(current)
-            } else if isFull {
-                Text(t("settingsMore.greetingsFull", ["count": String(recordings.count)]))
-                    .font(.golos(15))
-                Button(t("settingsMore.greetingDeleteOne")) { isDeletingOne = true }
-                    .buttonStyle(.secondary)
             } else {
-                Button(t(hasEarlier ? "settingsMore.recordAnother" : use.recordKey)) { record() }
-                    .buttonStyle(.secondary)
+                Button(t(hasEarlier ? "settingsMore.recordAnother" : use.recordKey)) {
+                    if isFull { isDeletingOne = true } else { record() }
+                }
+                .buttonStyle(.secondary)
             }
             InlineError(error)
             if (recording || micFailed) && !isFull {
@@ -373,7 +370,10 @@ private struct DeleteGreetingSheet: View {
                 }
             )
         } else {
-            SettingSheet(title: t("settingsMore.greetingDeleteOne")) {
+            SettingSheet(
+                title: t("settingsMore.greetingsFull", ["count": String(recordings.count)]),
+                message: t("settingsMore.greetingDeleteOne")
+            ) {
                 ForEach(rows) { recording in
                     if recording.id != rows.first?.id { RowDivider() }
                     ItemRow(

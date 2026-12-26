@@ -82,6 +82,6 @@ describe("business hours once saved", () => {
 
   it("names the time zone the way people say it", () => {
     render(<BusinessHoursSettingsPage />);
-    expect(screen.queryByText("Time zone: Eastern Time.")).not.toBeNull();
+    expect(screen.queryByText("Time zone: Eastern Time")).not.toBeNull();
   });
 });

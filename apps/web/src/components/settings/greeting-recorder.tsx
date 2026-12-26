@@ -66,10 +66,17 @@ export function freeGreetingName(base: string, recordings: { name: string }[]): 
 }
 
 /** Nothing can be recorded until one goes. Any of them can, without being put to use first. */
-function FullGreetings({ recordings }: { recordings: VoicemailGreeting[] }) {
+function FullGreetings({
+  recordings,
+  open,
+  onClose,
+}: {
+  recordings: VoicemailGreeting[];
+  open: boolean;
+  onClose: () => void;
+}) {
   const t = useT();
   const remove = useDeleteGreeting();
-  const [isChoosing, setIsChoosing] = useState(false);
   const [deleting, setDeleting] = useState<VoicemailGreeting | null>(null);
   // The ones that can go without a caller noticing come first.
   const rows = [
@@ -81,7 +88,7 @@ function FullGreetings({ recordings }: { recordings: VoicemailGreeting[] }) {
     try {
       await remove.mutateAsync(id);
       setDeleting(null);
-      setIsChoosing(false);
+      onClose();
       toast.success(t("settingsMore.greetingDeleted"));
     } catch (error) {
       toast.error(
@@ -91,21 +98,13 @@ function FullGreetings({ recordings }: { recordings: VoicemailGreeting[] }) {
   }
 
   return (
-    <div className="space-y-2">
-      <p className="text-sm text-app-muted">
-        {t("settingsMore.greetingsFull", { count: recordings.length })}
-      </p>
-      <Button variant="outline" onClick={() => setIsChoosing(true)}>
-        {t("settingsMore.greetingDeleteOne")}
-      </Button>
+    <>
       {/* One dialog at a time. Keeping the picked one goes back to the list. */}
-      <Dialog open={isChoosing && deleting === null} onOpenChange={setIsChoosing}>
-        <DialogContent
-          className="max-h-[85vh] overflow-y-auto sm:max-w-md"
-          aria-describedby={undefined}
-        >
+      <Dialog open={open && deleting === null} onOpenChange={(next) => !next && onClose()}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{t("settingsMore.greetingDeleteOne")}</DialogTitle>
+            <DialogTitle>{t("settingsMore.greetingsFull", { count: recordings.length })}</DialogTitle>
+            <DialogDescription>{t("settingsMore.greetingDeleteOne")}</DialogDescription>
           </DialogHeader>
           <div className="divide-y divide-border-subtle">
             {rows.map((row) => (
@@ -128,17 +127,17 @@ function FullGreetings({ recordings }: { recordings: VoicemailGreeting[] }) {
       </Dialog>
       <ConfirmDialog
         open={deleting !== null}
-        onOpenChange={(open) => !open && setDeleting(null)}
+        onOpenChange={(next) => !next && setDeleting(null)}
         title={t("settingsMore.greetingDeleteTitle", { name: deleting?.name ?? "" })}
         description={
           deleting?.in_use === false ? undefined : t("settingsMore.greetingDeleteBody")
         }
-        cancelLabel={t("settingsMore.greetingKeepIt")}
+        cancelLabel={t("settingsMore.keepIt")}
         confirmLabel={t("common.delete")}
         pending={remove.isPending}
         onConfirm={() => deleting && void deleteRecording(deleting.id)}
       />
-    </div>
+    </>
   );
 }
 
@@ -161,6 +160,7 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
   const [recording, setRecording] = useState(false);
   const [micDenied, setMicDenied] = useState(false);
   const [phoneCall, setPhoneCall] = useState<PhoneCall | null>(null);
+  const [isMakingRoom, setIsMakingRoom] = useState(false);
   // The recording a call will add. Closing the window does not end the call.
   const [awaitedName, setAwaitedName] = useState<string | null>(null);
   const greetings = useVoicemailGreetings(true, awaitedName ? 5000 : false);
@@ -283,14 +283,18 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
   }
 
   let controls = (
-    <Button variant="outline" onClick={() => void start()}>
+    <Button
+      variant="outline"
+      onClick={() => {
+        if (isFull) setIsMakingRoom(true);
+        else void start();
+      }}
+    >
       <Mic className="size-4" aria-hidden />
       {t(hasEarlier ? "settingsMore.greetingRecordAnother" : words.record)}
     </Button>
   );
-  if (recordings && isFull && !take && !recording) {
-    controls = <FullGreetings recordings={recordings} />;
-  } else if (recording) {
+  if (recording) {
     controls = (
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="destructive" onClick={() => recorder.current?.stop()}>
@@ -353,6 +357,11 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
         </Button>
       )}
 
+      <FullGreetings
+        recordings={recordings ?? []}
+        open={isMakingRoom}
+        onClose={() => setIsMakingRoom(false)}
+      />
       <Dialog open={phoneCall !== null} onOpenChange={(open) => !open && setPhoneCall(null)}>
         <DialogContent className="sm:max-w-md">
           {phoneCall?.phase === "calling" ? (

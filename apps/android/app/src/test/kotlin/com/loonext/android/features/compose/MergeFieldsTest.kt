@@ -1,5 +1,11 @@
 package com.loonext.android.features.compose
 
+import com.loonext.android.core.model.MessageLocale
+import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -245,4 +251,28 @@ class MergeFieldsTest {
         assertTrue(preview, preview.contains("(415) 555-0142"))
     }
 
+
+    // --- a message in its box ---
+
+    @Test
+    fun `a message box agrees with the shared cases`() {
+        val cases = Json.parseToJsonElement(vectors("message-box.json")).jsonObject.getValue("cases").jsonArray
+        assertTrue("no message-box vectors", cases.isNotEmpty())
+        for (case in cases.map { it.jsonObject }) {
+            fun text(key: String) = case.getValue(key).jsonPrimitive.content
+            val words = MergeFields.messageWords(
+                case.getValue("tokens").jsonArray.map { it.jsonPrimitive.content },
+                text("business"),
+                if (text("language") == "fr") MessageLocale.FR_CA else MessageLocale.EN,
+            )
+            assertEquals(text("about"), text("shown"), MergeFields.messageInBox(text("stored"), words))
+            assertEquals(text("about"), text("then"), MergeFields.messageFromBox(text("edited"), text("stored"), words))
+        }
+    }
+
+    private fun vectors(name: String): String =
+        generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { File(it, "packages/shared/vectors/$name") }
+            .first { it.exists() }
+            .readText()
 }
