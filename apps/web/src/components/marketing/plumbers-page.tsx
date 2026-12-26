@@ -7,7 +7,8 @@ import { JsonLd } from "@/components/marketing/ui/json-ld";
 import { plumbersCopy } from "@/i18n/marketing/for-plumbers";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { fill } from "@/i18n/marketing/home";
-import { activationChip, activationClaim } from "@/lib/marketing/activation";
+import { ActivationText } from "@/components/marketing/activation-text";
+import { activationChip } from "@/lib/marketing/activation";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
 
 const PATH = "/for/plumbers";
@@ -80,12 +81,6 @@ export function PlumbersPageBody({
       { title: copy.featureCrawlspaceTitle, body: copy.featureCrawlspaceBody },
     ],
 
-    pricingH2: (
-      <>
-        <PlanPrice plan="starter" />
-        {` ${copy.pricingH2After}`}
-      </>
-    ),
     pricingBody: (
       <>
         {`${copy.pricingBodyBefore} `}
@@ -117,7 +112,7 @@ export function PlumbersPageBody({
     ],
 
     finalH2: copy.finalH2,
-    finalSub: fill(copy.finalSub, { claim: activationClaim(locale) }),
+    finalSub: <ActivationText text={copy.finalSub} locale={locale} />,
   };
 
   return (

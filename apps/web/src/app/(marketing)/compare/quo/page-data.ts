@@ -4,6 +4,12 @@ import type {
 } from "@/components/marketing/compare/ledger-table";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { compareQuoCopy } from "@/i18n/marketing/compare-quo";
+import {
+  EXTRA_NUMBER_CURRENCY,
+  EXTRA_NUMBER_MONTHLY_CENTS,
+  formatMoney,
+  PLAN_PRICE_CENTS,
+} from "@loonext/shared";
 
 import {
   COMPARE_VERIFIED_ON,
@@ -14,6 +20,22 @@ export const QUO_SEAT_PRICING = {
   perUserMonthly: 19,
   minimumSeats: 1,
 } as const;
+
+/** Both columns are in US dollars, and French always says so: "29 $ US". */
+const usd = (cents: number, locale: MarketingLocale) =>
+  formatMoney(cents, "usd", locale === "fr-CA" ? "cad" : "usd", locale);
+
+/** Fills in what a second number costs on Starter, the plan these pages compare. */
+export const withExtraNumberPrice = (text: string, locale: MarketingLocale) =>
+  text.replace(
+    "{extra}",
+    formatMoney(
+      EXTRA_NUMBER_MONTHLY_CENTS.starter,
+      EXTRA_NUMBER_CURRENCY,
+      locale === "fr-CA" ? "cad" : "usd",
+      locale,
+    ),
+  );
 
 export function quoColumns(locale: MarketingLocale = "en"): LedgerColumn[] {
   const copy = compareQuoCopy(locale);
@@ -43,8 +65,11 @@ export function quoRows(locale: MarketingLocale = "en"): LedgerTableRow[] {
     {
       label: c.numberLabel,
       cells: [
-        { value: c.numberOursValue, note: c.numberOursNote },
-        { value: c.numberRivalValue, note: c.numberRivalNote },
+        {
+          value: withExtraNumberPrice(c.numberOursValue, locale),
+          note: c.numberOursNote,
+        },
+        { value: c.numberRivalValue },
       ],
     },
     {
@@ -86,8 +111,8 @@ export function quoRows(locale: MarketingLocale = "en"): LedgerTableRow[] {
       label: c.totalLabel,
       total: true,
       cells: [
-        "$29",
-        { value: "~$59", note: c.totalRivalNote },
+        usd(PLAN_PRICE_CENTS.usd.starter, locale),
+        { value: `~${usd(5900, locale)}`, note: c.totalRivalNote },
       ],
     },
   ];

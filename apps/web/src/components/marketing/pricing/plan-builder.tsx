@@ -29,7 +29,6 @@ import { navCopy } from "@/i18n/marketing/nav";
 import { appLink } from "@/lib/marketing/site";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { fill } from "@/i18n/marketing/fill";
-import { priceCopy } from "@/i18n/marketing/price-copy";
 import { pricingCopy } from "@/i18n/marketing/pricing";
 import { formatMoney, PLAN_PRICE_CENTS, US_REGISTRATION_FEE_CENTS } from "@loonext/shared";
 import { useEffect, useRef, useState } from 'react';
@@ -123,7 +122,6 @@ export function PlanBuilder({
   locale?: MarketingLocale;
 }) {
   const copy = pricingCopy(locale);
-  const guarantee = priceCopy[locale];
   const { country } = useCountry();
   const [plan, setPlan] = useState<PlanId>(DEFAULT_SELECTION.plan);
   const planRefs = useRef<Partial<Record<PlanId, HTMLButtonElement | null>>>({});
@@ -187,7 +185,7 @@ export function PlanBuilder({
       {/* ------------------------------------------------------------------ */}
       <div>
         <p className="fr-eyebrow text-[color:var(--fr-ink-55)]">
-          {copy.builderStep1}
+          {copy.builderPlanTitle}
         </p>
         <div
           role="radiogroup"
@@ -284,7 +282,7 @@ export function PlanBuilder({
         {SELLABLE_ADDON_CARDS.length > 0 && (
           <>
             <p className="fr-eyebrow mt-10 text-[color:var(--fr-ink-55)]">
-              {copy.builderStep2}
+              {copy.builderAddonsTitle}
             </p>
             <div className="mt-4 space-y-3">
               {SELLABLE_ADDON_CARDS.map((card) => {
@@ -338,20 +336,11 @@ export function PlanBuilder({
       {/* first-month line, CTA carrying the configuration.                   */}
       {/* ------------------------------------------------------------------ */}
       <div className="fr-card p-6 sm:p-7 lg:sticky lg:top-24">
-        <p className="fr-eyebrow text-[color:var(--fr-ink-55)]">
-          {copy.builderReceiptTitle}
-        </p>
-
         <div aria-live="polite">
-          <dl className="mt-4 space-y-2.5">
-            <div className="flex items-baseline justify-between gap-4">
-              <dt className="text-[0.9375rem] text-[color:var(--fr-ink)]">
-                {chosenPlan.name}
-              </dt>
-              <dd className="fr-mono-data text-[color:var(--fr-ink)]">
-                {chosenPlan.price}{copy.addonPerMo}
-              </dd>
-            </div>
+          <p className="font-body-mkt text-[1.0625rem] font-bold text-[color:var(--fr-ink)]">
+            {chosenPlan.name}
+          </p>
+          <dl className="mt-4 space-y-2.5 empty:hidden">
             {SELLABLE_ADDON_CARDS.filter((card) =>
               addons.includes(card.id),
             ).map((card) => (
@@ -373,7 +362,7 @@ export function PlanBuilder({
             <span className="text-[0.9375rem] font-semibold text-[color:var(--fr-ink)]">
               {copy.builderEveryMonth}
             </span>
-            <span className="fr-figure text-[color:var(--fr-ink)]">
+            <span className="fr-figure whitespace-nowrap text-4xl text-[color:var(--fr-ink)] sm:text-5xl">
               {price(monthly)}
               <span className="fr-mono-data ml-1 text-[color:var(--fr-ink-55)]">
                 {copy.addonPerMo}
@@ -381,19 +370,16 @@ export function PlanBuilder({
             </span>
           </div>
 
-          {/* The one country-specific block. US: the one-time $29 registration
-              fee is ALWAYS its own first-month line, never rolled into the
-              monthly figure (owner ruling), so the first month is $58 then $29.
-              Canada: no registration fee and no carrier wait, so the first
-              month equals every month. Base and add-on prices are identical
-              either way (USD, plus tax). */}
+          {/* US only: the one-time registration fee is ALWAYS its own
+              first-month line, never rolled into the monthly figure (owner
+              ruling). A Canadian pays the monthly figure every month. */}
           {country === "us" ? (
             <dl className="mt-4 space-y-2">
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-[0.875rem] text-[color:var(--fr-ink-70)]">
                   {copy.builderRegLine}
                 </dt>
-                <dd className="fr-mono-data text-[color:var(--fr-ink)]">
+                <dd className="fr-mono-data shrink-0 whitespace-nowrap text-[color:var(--fr-ink)]">
                   + {price(US_REGISTRATION_FEE_CENTS.usd / 100)}
                 </dd>
               </div>
@@ -406,26 +392,12 @@ export function PlanBuilder({
                 </dd>
               </div>
             </dl>
-          ) : (
-            <div className="mt-4 flex items-start gap-2 rounded-[10px] bg-[color:var(--fr-frost)] px-4 py-3.5">
-              <GreenTick />
-              <p className="text-[0.875rem] leading-relaxed text-[color:var(--fr-ink)]">
-                {copy.builderCaBefore} {price(monthly)}
-                {copy.builderCaAfter}
-              </p>
-            </div>
-          )}
+          ) : null}
         </div>
 
-        {country === "us" ? (
-          <p className="mt-3 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink-55)]">
-            {copy.builderTaxUs}
-          </p>
-        ) : (
-          <p className="mt-3 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink-55)]">
-            {copy.builderTaxCa}
-          </p>
-        )}
+        <p className="mt-3 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink-55)]">
+          {copy.builderTax}
+        </p>
 
         <CtaButton
           href={appLink(signupHref(selection), locale)}
@@ -441,7 +413,7 @@ export function PlanBuilder({
 
         <p className="mt-4 flex items-start gap-2 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink)]">
           <GreenTick />
-          {country === "us" ? guarantee.guaranteeUs : guarantee.guaranteeCa}
+          {copy.builderGuarantee}
         </p>
       </div>
     </div>

@@ -5,17 +5,15 @@ import {
   quoColumns,
   quoFootnote,
   quoRows,
+  withExtraNumberPrice,
 } from "@/app/(marketing)/compare/quo/page-data";
 import {
   compareAsOf,
   compareMonth,
 } from "@/app/(marketing)/compare/verification";
 import { compareQuoCopy } from "@/i18n/marketing/compare-quo";
-import { footerCopy } from "@/i18n/marketing/footer";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
-import { LIVE_ROUTES } from "@/lib/marketing/site";
-import { localizedPath } from "@/lib/marketing/translated-pages";
 
 import {
   CompareCta,
@@ -98,7 +96,6 @@ export function CompareQuoPageBody({
 
       <HonestFit
         heading={copy.fitTitle}
-        intro={copy.fitIntro}
         loonextTitle={copy.loonextTitle}
         loonextBody={
           <>
@@ -109,14 +106,6 @@ export function CompareQuoPageBody({
             <CountryOnly country="ca">
               <p>{copy.loonextCa}</p>
             </CountryOnly>
-            <p>
-              <Link
-                href={localizedPath(LIVE_ROUTES.developers, locale)}
-                className="font-medium text-[color:var(--fr-olive)] underline-offset-2 hover:underline"
-              >
-                {footerCopy(locale).developers}
-              </Link>
-            </p>
           </>
         }
         competitorTitle={copy.rivalTitle}
@@ -126,12 +115,6 @@ export function CompareQuoPageBody({
             <p>{copy.rivalBodyTwo}</p>
           </>
         }
-        points={[
-          { title: copy.pointCallingTitle, body: copy.pointCallingBody },
-          { title: copy.pointFeesTitle, body: copy.pointFeesBody },
-          { title: copy.pointAppsTitle, body: copy.pointAppsBody },
-        ]}
-        recommendation={copy.recommendation}
       />
 
       <CountryOnly country="us">
@@ -142,7 +125,6 @@ export function CompareQuoPageBody({
             { text: copy.switchNumber, good: true },
             { text: copy.switchLive, good: true },
             { text: copy.switchUsGuarantee, good: true },
-            { text: copy.switchCalling },
           ]}
         />
       </CountryOnly>
@@ -154,7 +136,6 @@ export function CompareQuoPageBody({
             { text: copy.switchNumber, good: true },
             { text: copy.switchLive, good: true },
             { text: copy.switchCaGuarantee, good: true },
-            { text: copy.switchCalling },
           ]}
         />
       </CountryOnly>
@@ -167,8 +148,10 @@ export function CompareQuoPageBody({
             q: copy.faqPriceQ,
             a: copy.faqPriceA.replace("{month}", compareMonth(locale)),
           },
-          { q: copy.faqExtrasQ, a: copy.faqExtrasA },
-          { q: copy.faqFitQ, a: copy.faqFitA },
+          {
+            q: copy.faqExtrasQ,
+            a: withExtraNumberPrice(copy.faqExtrasA, locale),
+          },
         ]}
       />
 

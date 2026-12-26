@@ -123,7 +123,6 @@ export const contactsEn = {
   timelineAugItem: "Photo of the old unit",
   ctaSubBefore:
     "One history per customer, assembled from every text and call,",
-  ctaSubAfter: ". See the price.",
 } as const;
 
 export const contactsFr: Translated<typeof contactsEn> = {
@@ -231,7 +230,6 @@ export const contactsFr: Translated<typeof contactsEn> = {
   timelineAugItem: "Photo de l'ancien appareil",
   ctaSubBefore:
     "Un seul historique par client, assemblé à partir de chaque texto et de chaque appel,",
-  ctaSubAfter: ". Voyez le prix.",
 };
 
 const CONTACTS_COPY = {

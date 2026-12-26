@@ -55,12 +55,7 @@ export const securityEn = {
     "We will tell you. If a breach of security safeguards creates a real risk of significant harm, PIPEDA and Law 25 require us to notify the affected people and the regulators as soon as feasible, and we treat that as a floor rather than a target: our commitment is to notify affected workspaces within 72 hours of confirming a breach, with what we know at that point rather than waiting for a complete picture. Where we are a processor for your data, we notify you and you notify your own customers. The timeline above is when you hear from us.",
   missingTitle: "What we do not have",
   missingBody:
-    "No SOC 2, no ISO 27001, and no third-party penetration test. Saying so is the point: those take a company larger than this one, and a page that implied otherwise would be the least trustworthy thing on it. What stands in their place is everything above, specific and checkable and true today, plus a public sub-processor list and a repository anybody can read. If a certification is a hard requirement for you, we are not there yet, and we would rather you learn that here than three weeks into a procurement.",
-  certificationsTitle: "Certifications: we hold none",
-  certificationsBody:
-    "No SOC 2, no ISO 27001, and none in progress. A Type II report is an observation window plus an auditor, and buying one now would describe controls around a product that still changes weekly. We would rather spend that on the things above, which are true today and which you can check.",
-  certificationsSignal:
-    "If your procurement needs one, tell us. That is the signal we watch for, and it is a better one than a date we picked ourselves.",
+    "No SOC 2, no ISO 27001, none in progress, and no third-party penetration test. If a certification is a hard requirement for you, we are not there yet. Tell us: that is the signal we watch for.",
   disclosureTitle: "Responsible disclosure",
   disclosureBefore: "Found a vulnerability? We want to hear from you. Email",
   disclosureAfter:
@@ -89,7 +84,7 @@ export const securityFr: Translated<typeof securityEn> = {
     "Loonext traite et stocke les données aux États-Unis : la base de données, l'authentification et les fichiers fonctionnent sur Supabase dans la région AWS",
   claimRegionAfter:
     "Notre façon de traiter les renseignements personnels est décrite dans notre",
-  privacyLink: "politique de confidentialité (en anglais)",
+  privacyLink: "politique de confidentialité",
   claimSubprocessorsTitle: "La liste des sous-traitants est publique",
   claimSubprocessorsBefore:
     "Chaque fournisseur qui traite des données pour nous, les données touchées et sa région d'exploitation figurent sur notre",
@@ -100,7 +95,7 @@ export const securityFr: Translated<typeof securityEn> = {
     "Traitement documenté des données pendant 30 jours après l'annulation",
   claimDeletionBefore:
     "Après l'annulation, votre numéro est conservé 30 jours puis libéré. Les données du compte et des messages ne sont ensuite gardées que pendant la durée exigée par les obligations légales, fiscales et celles des fournisseurs, puis supprimées ou anonymisées, exactement comme le décrivent nos",
-  termsLink: "conditions d'utilisation (en anglais)",
+  termsLink: "conditions d'utilisation",
   and: "et notre",
   claimDeletionMiddle:
     "Ce qui est effacé, ce qui demeure, pourquoi, et ce que la fermeture d'un espace de travail ne peut pas atteindre sont expliqués sur la page",
@@ -123,12 +118,7 @@ export const securityFr: Translated<typeof securityEn> = {
     "Nous vous le dirons. Lorsqu'une atteinte aux mesures de sécurité crée un risque réel de préjudice grave, la LPRPDE et la Loi 25 nous obligent à aviser les personnes touchées et les organismes de réglementation dès que possible. Nous considérons cette exigence comme un minimum : nous nous engageons à prévenir les espaces de travail touchés dans les 72 heures suivant la confirmation d'une atteinte, avec ce que nous savons alors plutôt que d'attendre un portrait complet. Lorsque nous traitons vos données pour vous, nous vous avisons et vous avisez vos propres clients. Le délai ci-dessus est celui dans lequel vous aurez de nos nouvelles.",
   missingTitle: "Ce que nous n'avons pas",
   missingBody:
-    "Aucune certification SOC 2 ou ISO 27001 et aucun test d'intrusion par une tierce partie. Le dire est le but : ces démarches demandent une entreprise plus grande, et une page qui laisserait croire le contraire serait la moins digne de confiance. Elles sont remplacées ici par des mesures précises, vérifiables et vraies aujourd'hui, une liste publique de sous-traitants et un dépôt que tout le monde peut lire. Si une certification est obligatoire pour vous, nous n'y sommes pas encore et préférons que vous l'appreniez ici plutôt qu'après trois semaines d'approvisionnement.",
-  certificationsTitle: "Certifications : nous n'en détenons aucune",
-  certificationsBody:
-    "Aucune SOC 2, aucune ISO 27001 et aucune en cours. Un rapport de type II exige une période d'observation et un auditeur; en acheter un maintenant décrirait des contrôles autour d'un produit qui change encore chaque semaine. Nous préférons investir dans les mesures ci-dessus, vraies aujourd'hui et vérifiables.",
-  certificationsSignal:
-    "Si votre approvisionnement en exige une, dites-le-nous. C'est le signal que nous suivons, et il vaut mieux qu'une date choisie par nous-mêmes.",
+    "Aucune certification SOC 2 ou ISO 27001, aucune en cours, et aucun test d'intrusion par une tierce partie. Si une certification est obligatoire pour vous, nous n'y sommes pas encore. Dites-le-nous : c'est le signal que nous suivons.",
   disclosureTitle: "Divulgation responsable",
   disclosureBefore:
     "Vous avez trouvé une vulnérabilité? Nous voulons vous lire. Écrivez à",

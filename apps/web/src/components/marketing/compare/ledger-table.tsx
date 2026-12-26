@@ -1,3 +1,4 @@
+/* oxlint-disable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role -- Stacked on a phone, the rows lose their table meaning in some browsers unless the roles are written out. */
 import { cn } from "@/lib/utils";
 import { compareUiCopy } from "@/i18n/marketing/compare-ui";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
@@ -11,8 +12,8 @@ import type { MarketingLocale } from "@/i18n/marketing/footer";
  *
  * The Loonext column header is cobalt (the marketing voice), but the cells
  * never shout: emphasis is weight, not color, so the facts stay louder than
- * the styling. Horizontal scroll is contained; the page body never scrolls
- * sideways.
+ * the styling. On a phone each row stacks: the line item, then every column's
+ * name beside its value, so nothing scrolls sideways.
  *
  * Server component; it renders only what the page passes it, and every page's
  * data is dated and sourced at the call site.
@@ -63,75 +64,82 @@ export function LedgerTable({
   const copy = compareUiCopy(locale);
   return (
     <div className={cn("fr-card overflow-hidden", className)}>
-      {/* #238: `min-w-[40rem]` guarantees this scrolls sideways on a phone, so
-          it MUST be reachable by keyboard — without `tabIndex` the comparison
-          is readable to a mouse and a finger and stops at the first column for
-          anybody driving with a keyboard. The columns are there; no key gets to
-          them. Caught by `check-app-a11y.mjs` at 375px as
-          `scrollable-region-focusable`.
-
-          Named by the `<caption>` the table already carries, via
-          `aria-labelledby`-by-proxy: `role="group"` with `aria-label` would
-          duplicate that name, so the region stays unlabelled and the caption
-          does the announcing — which is what a caption is for. */}
-      <div
-        className="overflow-x-auto"
-        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard users can scroll the table horizontally.
-        tabIndex={0}
+      <table
+        role="table"
+        className="block w-full border-collapse text-left md:table"
       >
-        <table className="w-full min-w-[40rem] border-collapse text-left">
-          <caption className="sr-only">{caption}</caption>
-          <thead>
-            <tr>
-              <th scope="col" className="w-[22%] px-5 py-4">
-                <span className="sr-only">{copy.lineItem}</span>
-              </th>
-              {columns.map((col) => (
-                <th key={col.label} scope="col" className="px-5 py-4 align-top">
-                  <span
-                    className={cn(
-                      "font-body-mkt block text-[0.9375rem] font-semibold",
-                      col.highlight
-                        ? "text-[color:var(--fr-olive)]"
-                        : "text-[color:var(--fr-ink)]",
-                    )}
-                  >
-                    {col.label}
-                  </span>
-                  {col.sub ? (
-                    <span className="fr-eyebrow mt-1 block normal-case tracking-normal text-[color:var(--fr-ink-55)]">
-                      {col.sub}
-                    </span>
-                  ) : null}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => (
-              <tr
-                key={row.label}
-                className={cn(
-                  // Frost striping carries the separation; no rules (Law 10).
-                  row.total
-                    ? "bg-[color:var(--fr-frost)]"
-                    : i % 2 === 1 && "bg-[color:var(--fr-frost)]/60",
-                )}
+        <caption className="sr-only">{caption}</caption>
+        <thead role="rowgroup" className="sr-only md:not-sr-only md:table-header-group">
+          <tr role="row">
+            <th role="columnheader" scope="col" className="w-[22%] px-5 py-4">
+              <span className="sr-only">{copy.lineItem}</span>
+            </th>
+            {columns.map((col) => (
+              <th
+                key={col.label}
+                role="columnheader"
+                scope="col"
+                className="px-5 py-4 align-top"
               >
-                <th
-                  scope="row"
+                <span
                   className={cn(
-                    "px-5 py-4 text-left align-top font-body-mkt text-[0.8125rem] font-medium text-[color:var(--fr-ink-55)]",
-                    row.total && "font-semibold text-[color:var(--fr-ink)]",
+                    "font-body-mkt block text-[0.9375rem] font-semibold",
+                    col.highlight
+                      ? "text-[color:var(--fr-olive)]"
+                      : "text-[color:var(--fr-ink)]",
                   )}
                 >
-                  {row.label}
-                </th>
-                {row.cells.map((raw, j) => {
-                  const cell = asCell(raw);
-                  const column = columns[j];
-                  return (
-                    <td key={column?.label ?? cell.value} className="px-5 py-4 align-top">
+                  {col.label}
+                </span>
+                {col.sub ? (
+                  <span className="fr-eyebrow mt-1 block normal-case tracking-normal text-[color:var(--fr-ink-55)]">
+                    {col.sub}
+                  </span>
+                ) : null}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody role="rowgroup" className="block md:table-row-group">
+          {rows.map((row, i) => (
+            <tr
+              key={row.label}
+              role="row"
+              className={cn(
+                "block space-y-3 px-5 py-5 md:table-row",
+                // Frost striping carries the separation; no rules (Law 10).
+                row.total
+                  ? "bg-[color:var(--fr-frost)]"
+                  : i % 2 === 1 && "bg-[color:var(--fr-frost)]/60",
+              )}
+            >
+              <th
+                role="rowheader"
+                scope="row"
+                className={cn(
+                  "font-body-mkt block text-left align-top text-[0.9375rem] font-semibold text-[color:var(--fr-ink)] md:table-cell md:px-5 md:py-4 md:text-[0.8125rem]",
+                  !row.total &&
+                    "md:font-medium md:text-[color:var(--fr-ink-55)]",
+                )}
+              >
+                {row.label}
+              </th>
+              {row.cells.map((raw, j) => {
+                const cell = asCell(raw);
+                const column = columns[j];
+                return (
+                  <td
+                    key={column?.label ?? cell.value}
+                    role="cell"
+                    className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 align-top md:table-cell md:px-5 md:py-4"
+                  >
+                    <span
+                      aria-hidden
+                      className="font-body-mkt text-[0.8125rem] leading-snug text-[color:var(--fr-ink-55)] md:hidden"
+                    >
+                      {column?.label}
+                    </span>
+                    <span className="block">
                       <span
                         className={cn(
                           "fr-mono-data block leading-snug text-[color:var(--fr-ink)]",
@@ -145,14 +153,14 @@ export function LedgerTable({
                           {cell.note}
                         </span>
                       ) : null}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                    </span>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

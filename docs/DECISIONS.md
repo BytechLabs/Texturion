@@ -11561,3 +11561,11 @@ Both pages explained themselves at length, and what mattered most came last or h
 - Pressing somebody under "Your team's devices" shows their devices before it offers to sign them out.
 - What's new shows five entries by day, without "New" marks. On the website the whole entry is the link.
 - Help says that we reply by email and what is sent along, and nothing else.
+
+## D254 - every fact once per page on the website (amends COPY-V2)
+
+- **A page says a fact once, where the reader needs it.** That goes for the questions at its foot as well. Where COPY-V2 asks for a repeat, this wins. The visual system stays.
+- The full price list is only on Pricing, the table with competitors only on Compare, and the amounts of texts and minutes only in the fair use policy, which Pricing and Calls link to.
+- Home shows two plans, the guarantee and the one US fee.
+- Nothing is priced that can't be bought, and nobody is criticised for a price we charge too.
+- The timeline of the first week is for US readers only, and closing lines follow the reader's country.

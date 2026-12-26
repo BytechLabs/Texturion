@@ -42,7 +42,7 @@ export function CompareHero({
   lead,
   locale = "en",
 }: {
-  /** The page's load-bearing arithmetic, e.g. "$49/USER/MO · THEIR PUBLISHED STARTER SEAT". */
+  /** The page's load-bearing arithmetic, e.g. "$49/USER/MO · THEIR PUBLISHED STANDARD SEAT". */
   dateline: string;
   title: string;
   lead: ReactNode;
@@ -85,7 +85,7 @@ export function LedgerBand({
   footnote,
 }: {
   heading: string;
-  lead: ReactNode;
+  lead?: ReactNode;
   children: ReactNode;
   footnote: ReactNode;
 }) {
@@ -93,9 +93,11 @@ export function LedgerBand({
     <FrSection ground="frost">
       <div className="mx-auto max-w-5xl">
         <h2 className="fr-h2 text-[color:var(--fr-ink)]">{heading}</h2>
-        <p className="fr-body mt-4 max-w-2xl text-[color:var(--fr-ink-70)]">
-          {lead}
-        </p>
+        {lead ? (
+          <p className="fr-body mt-4 max-w-2xl text-[color:var(--fr-ink-70)]">
+            {lead}
+          </p>
+        ) : null}
         <Reveal className="mt-8">{children}</Reveal>
         <p className="mt-4 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink-55)]">
           {footnote}
@@ -134,6 +136,7 @@ export function SliderBand({
               perUserMonthly={perUserMonthly}
               minimumSeats={minimumSeats}
               rival={rival}
+              audience={locale === "fr-CA" ? "cad" : "usd"}
               locale={locale}
             />
           }
@@ -163,21 +166,23 @@ export function HonestFit({
   recommendation,
 }: {
   heading: string;
-  intro: ReactNode;
+  intro?: ReactNode;
   loonextTitle: string;
   loonextBody: ReactNode;
   competitorTitle: string;
   competitorBody: ReactNode;
-  points: { title: string; body: ReactNode }[];
-  recommendation: ReactNode;
+  points?: { title: string; body: ReactNode }[];
+  recommendation?: ReactNode;
 }) {
   return (
     <FrSection>
       <div className="mx-auto max-w-4xl">
         <h2 className="fr-h2 text-[color:var(--fr-ink)]">{heading}</h2>
-        <p className="fr-body mt-4 max-w-2xl text-[color:var(--fr-ink-70)]">
-          {intro}
-        </p>
+        {intro ? (
+          <p className="fr-body mt-4 max-w-2xl text-[color:var(--fr-ink-70)]">
+            {intro}
+          </p>
+        ) : null}
 
         <div className="mt-10 grid gap-6 md:grid-cols-2">
           <Reveal className="h-full">
@@ -202,26 +207,30 @@ export function HonestFit({
           </Reveal>
         </div>
 
-        <ul className="mt-8 space-y-4">
-          {points.map((point) => (
-            <li key={point.title}>
-              <FrCard well className="p-5">
-                <p className="text-[0.9375rem] font-semibold text-[color:var(--fr-ink)]">
-                  {point.title}
-                </p>
-                <p className="mt-1.5 text-[0.875rem] leading-relaxed text-[color:var(--fr-ink-70)]">
-                  {point.body}
-                </p>
-              </FrCard>
-            </li>
-          ))}
-        </ul>
+        {points ? (
+          <ul className="mt-8 space-y-4">
+            {points.map((point) => (
+              <li key={point.title}>
+                <FrCard well className="p-5">
+                  <p className="text-[0.9375rem] font-semibold text-[color:var(--fr-ink)]">
+                    {point.title}
+                  </p>
+                  <p className="mt-1.5 text-[0.875rem] leading-relaxed text-[color:var(--fr-ink-70)]">
+                    {point.body}
+                  </p>
+                </FrCard>
+              </li>
+            ))}
+          </ul>
+        ) : null}
 
-        <FrCard className="mt-8 p-6">
-          <p className="text-[0.9375rem] leading-relaxed text-[color:var(--fr-ink)]">
-            {recommendation}
-          </p>
-        </FrCard>
+        {recommendation ? (
+          <FrCard className="mt-8 p-6">
+            <p className="text-[0.9375rem] leading-relaxed text-[color:var(--fr-ink)]">
+              {recommendation}
+            </p>
+          </FrCard>
+        ) : null}
       </div>
     </FrSection>
   );
