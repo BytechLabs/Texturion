@@ -1,12 +1,14 @@
 package com.loonext.android.core.update
 
 import com.loonext.android.ui.common.IconSize
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,108 +29,105 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.android.play.core.install.model.ActivityResult.RESULT_IN_APP_UPDATE_FAILED
 import com.loonext.android.BuildConfig
 import com.loonext.android.core.i18n.t
+import com.loonext.android.ui.common.SecondaryButton
+import kotlinx.coroutines.launch
 
 /**
- * #339 — the two things we can say about an old build, and they are not the
- * same kind of thing.
+ * #339: the two things we can say about an old build.
  *
- * SOFT: a calm card at the bottom, dismissible for the session. An update
- * exists and is worth having; ignoring it costs nothing, so it does not get a
- * dialog and does not steal focus.
+ * [UpdateNotice]: a newer version exists and is worth having. One line above
+ * the tab, which covers nothing and goes away when somebody says so.
  *
- * BLOCK: a full screen nobody can get past. D71 reserves it for security or
- * genuine incompatibility — for a plumber standing in a customer's basement,
+ * [Updates]: a full screen nobody can get past. D71 reserves it for security or
+ * genuine incompatibility: for a plumber standing in a customer's basement,
  * being locked out is worse than almost any bug it would prevent. It always
- * names WHY and always offers the way out.
- *
- * Ported 1:1 in behaviour from web's `update-prompt.tsx` and iOS's
- * `UpdatePrompt.swift`, because a person with two devices must not be told two
- * different things about the same release.
+ * names why and always offers the way out.
  */
 @Composable
-fun UpdatePrompt(state: UpdateState) {
-    val context = LocalContext.current
-    var dismissedVersion by remember { mutableStateOf<String?>(null) }
-
-    // Dismissal is per RECOMMENDED VERSION: a tap made last week must not
-    // swallow the next release's notice.
-    LaunchedEffect(state.policy?.recommended_version) {
-        if (dismissedVersion != null && dismissedVersion != state.policy?.recommended_version) {
-            dismissedVersion = null
-        }
+fun Updates(updates: UpdateRepository, play: PlayUpdates) {
+    val scope = rememberCoroutineScope()
+    val state by updates.state.collectAsStateWithLifecycle()
+    val update = rememberUpdate(updates, play)
+    LaunchedEffect(Unit) { updates.refresh() }
+    LifecycleResumeEffect(Unit) {
+        val look = scope.launch { play.look() }
+        onPauseOrDispose { look.cancel() }
     }
+    if (state.requirement == UpdateRequirement.BLOCK) UpdateBlock(state, update)
+}
 
-    when (state.requirement) {
-        UpdateRequirement.BLOCK -> UpdateBlock(state, context)
-        UpdateRequirement.SOFT -> {
-            if (dismissedVersion != state.policy?.recommended_version) {
-                UpdateCard(
-                    state = state,
-                    onUpdate = { openUpdate(context, state.policy?.update_url) },
-                    onDismiss = { dismissedVersion = state.policy?.recommended_version },
-                )
+@Composable
+fun UpdateNotice(updates: UpdateRepository, play: PlayUpdates) {
+    val scope = rememberCoroutineScope()
+    val state by updates.state.collectAsStateWithLifecycle()
+    val inPlay by play.state.collectAsStateWithLifecycle()
+    val update = rememberUpdate(updates, play)
+    UpdateLine(state, inPlay, update) {
+        updates.dismiss()
+        scope.launch { play.dismiss() }
+    }
+}
+
+/** Through Google Play where it can, and to the store where it can't. */
+@Composable
+private fun rememberUpdate(updates: UpdateRepository, play: PlayUpdates): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    fun openStore() = openUpdate(context, updates.state.value.policy?.update_url)
+    val question = rememberLauncherForActivityResult(StartIntentSenderForResult()) { answer ->
+        when (answer.resultCode) {
+            Activity.RESULT_OK -> play.accepted()
+            RESULT_IN_APP_UPDATE_FAILED -> openStore()
+            else -> {
+                updates.dismiss()
+                scope.launch { play.dismiss() }
             }
         }
-        UpdateRequirement.NONE -> Unit
+    }
+    return {
+        scope.launch {
+            val isRequired = updates.state.value.requirement == UpdateRequirement.BLOCK
+            if (!play.start(question, isRequired)) openStore()
+        }
     }
 }
 
 @Composable
-private fun UpdateCard(state: UpdateState, onUpdate: () -> Unit, onDismiss: () -> Unit) {
-    Box(
-        modifier = Modifier.fillMaxSize().systemBarsPadding().padding(16.dp),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Card(modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp)) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+internal fun UpdateLine(state: UpdateState, play: PlayUpdateState, onUpdate: () -> Unit, onDismiss: () -> Unit) {
+    val isRecommended = state.requirement == UpdateRequirement.SOFT && !state.isDismissed
+    if (if (play.isUnderway) play.isNoticeClosed else !isRecommended && !play.isOverlooked) return
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                // The server's reason when it gave one, as it wrote it: a copy
+                // of somebody else's sentence drifts.
+                if (play.isUnderway) t("shell.updateComing") else state.policy?.message ?: t("shell.updateReadyTitle"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            )
+            if (!play.isUnderway) SecondaryButton(onClick = onUpdate, compact = true) { Text(t("shell.updateAction")) }
+            IconButton(onClick = onDismiss) {
                 Icon(
-                    Icons.Outlined.Download,
-                    contentDescription = null,
-                    modifier = Modifier.size(IconSize.Large),
+                    Icons.Outlined.Close,
+                    contentDescription = t("shell.updateDismiss"),
+                    modifier = Modifier.size(IconSize.Default),
                 )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        t("shell.updateReadyTitle"),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                        // The server's reason when it gave one, verbatim and
-                        // untranslated here: those words are the API's to write
-                        // and to translate, and a client-side copy of somebody
-                        // else's sentence is a copy that drifts. Never invented
-                        // here either — a demand we cannot explain is one nobody
-                        // should trust.
-                        state.policy?.message ?: t("shell.updateReadyBody"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Button(onClick = onUpdate, modifier = Modifier.padding(top = 8.dp)) {
-                        Text(t("shell.updateAction"))
-                    }
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        Icons.Outlined.Close,
-                        contentDescription = t("shell.updateDismiss"),
-                        modifier = Modifier.size(IconSize.Default),
-                    )
-                }
             }
         }
     }
@@ -142,7 +140,7 @@ private fun UpdateCard(state: UpdateState, onUpdate: () -> Unit, onDismiss: () -
  * settings screen that would tell them.
  */
 @Composable
-private fun UpdateBlock(state: UpdateState, context: Context) {
+private fun UpdateBlock(state: UpdateState, onUpdate: () -> Unit) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.fillMaxSize().systemBarsPadding().padding(24.dp),
@@ -167,7 +165,7 @@ private fun UpdateBlock(state: UpdateState, context: Context) {
                 modifier = Modifier.padding(top = 12.dp),
             )
             Button(
-                onClick = { openUpdate(context, state.policy?.update_url) },
+                onClick = onUpdate,
                 modifier = Modifier.padding(top = 24.dp).fillMaxWidth().widthIn(max = 360.dp),
             ) {
                 Text(t("shell.updateBlockAction"))

@@ -27,6 +27,7 @@
     "io.coil-kt.coil3:coil-network-okhttp": { "r8": "ships-rules", "why": "The network fetcher registers through ServiceLoader. R8 rewrites that services file as it renames; the check confirms the provider exists." },
     "com.github.team-telnyx:telnyx-webrtc-android": { "r8": "own-rules", "why": "Sends its socket messages through Gson by field name, and its native library calls Java by name. Ships no rules. Renamed, calling never registers.", "keepRules": ["-keep class com.telnyx.webrtc.** { *; }"] },
     "com.google.firebase:firebase-messaging": { "r8": "ships-rules", "why": "Component registrars are loaded by class name from manifest metadata; firebase-components keeps them and the check asserts it." },
+    "com.google.android.play:app-update-ktx": { "r8": "no-reflection", "why": "Binds to the Play Store service over AIDL and hands back plain objects; no class or field is looked up by name." },
     "com.posthog:posthog-android": { "r8": "ships-rules", "why": "Serializes its events and remote config with Gson by field name; its consumer rules keep those classes. Reads posthog-meta.properties from assets for the mapping id the release workflow writes." }
   },
   "groups": {
@@ -88,6 +89,7 @@
     "com.google.android.gms": "Play services client stubs; ship rules.",
     "com.google.android.libraries.identity.googleid": "Credential types for passkeys and sign-in; Parcelable and Bundle based.",
     "com.google.android.material": "Transitive via Telnyx. XML views, kept by aapt; app code uses Compose Material.",
+    "com.google.android.play": "In-app updates: a bound Play Store service and plain result objects; no name lookups.",
     "com.google.code.gson": "Reads fields by name. This is why the Telnyx keep exists; Gson 2.12 ships rules for TypeToken and annotated fields only, so unannotated Telnyx models depend on our rule.",
     "com.google.errorprone": "Annotations only.",
     "com.google.firebase": "See direct entry; registrars asserted by name.",
