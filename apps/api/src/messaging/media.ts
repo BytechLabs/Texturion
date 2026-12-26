@@ -267,6 +267,60 @@ export function decodeOutboundMedia(
   });
 }
 
+/** A file waiting with a scheduled text, as `scheduled_messages.media` holds it. */
+export interface ScheduledMediaFile {
+  storage_path: string;
+  content_type: string;
+  size_bytes: number;
+  /** So a retried request with the same key is recognised as the same text. */
+  sha256: string;
+}
+
+/**
+ * Store the files of a text that has not been sent yet. They live in the same
+ * bucket under a folder of their own, and the message takes them over as they
+ * are when it goes. Whatever is left behind is collected by the orphan sweep.
+ */
+export async function storeScheduledMedia(
+  db: SupabaseClient,
+  companyId: string,
+  items: DecodedMediaItem[],
+): Promise<ScheduledMediaFile[]> {
+  const folder = crypto.randomUUID();
+  const stored: ScheduledMediaFile[] = [];
+  for (const [index, item] of items.entries()) {
+    const path = mediaStoragePath(companyId, folder, index);
+    const { buffer } = item.bytes.slice();
+    const { error } = await db.storage
+      .from(MMS_BUCKET)
+      .upload(path, buffer, { contentType: item.contentType });
+    if (error) {
+      await removeScheduledMedia(db, stored);
+      throw new Error(`media upload failed (${path}): ${error.message}`);
+    }
+    const digest = await crypto.subtle.digest("SHA-256", buffer);
+    stored.push({
+      storage_path: path,
+      content_type: item.contentType,
+      size_bytes: item.bytes.byteLength,
+      sha256: Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(""),
+    });
+  }
+  return stored;
+}
+
+/** Best effort: the orphan sweep has the last word. */
+export async function removeScheduledMedia(
+  db: SupabaseClient,
+  files: ScheduledMediaFile[],
+): Promise<void> {
+  if (files.length === 0) return;
+  const { error } = await db.storage.from(MMS_BUCKET).remove(files.map((file) => file.storage_path));
+  if (error) {
+    void reportHandledFailure(workerEnv(), "scheduled-media-storage-cleanup", error);
+  }
+}
+
 /**
  * Outbound media persistence (SPEC §8): record how many items this send carries,
  * upload each validated item to mms-media/{company_id}/{message_id}/{n}, then

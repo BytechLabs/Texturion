@@ -8,7 +8,7 @@ declare
   v_owner uuid := 'b81ec000-0000-4000-8000-000000000002';
   v_existing uuid;
   v_result jsonb;
-  v_function text := 'public.api_create_invite(uuid,uuid,text,public.member_role,text,text,integer,uuid)';
+  v_function text := 'public.api_create_invite(uuid,uuid,text,public.member_role,text,text,integer,uuid,text,text)';
 begin
   insert into auth.users (id, email) values (v_owner, 'invite-capacity-owner@example.test');
   insert into public.companies
@@ -80,8 +80,40 @@ begin
   end if;
   v_result := public.api_create_invite(v_company, v_owner, null, null, null, 'starter', 3, v_existing);
   if v_result->>'outcome' is distinct from 'resend_limit' then
-    raise exception 'Expected a 24-hour per-invite resend limit: %', v_result;
+    raise exception 'Expected a wait between two emails of one invite: %', v_result;
   end if;
+
+  update public.companies set plan = 'pro' where id = v_company;
+  -- A link: no address, only its hash and who it is for, no wait for a new one, and never for an admin.
+  v_result := public.api_create_invite(v_company, v_owner, null, 'member', null, 'pro', 10, null, repeat('a', 64), 'Jake');
+  v_existing := (v_result->'invite'->>'id')::uuid;
+  if v_result->>'outcome' is distinct from 'created' or v_result->'invite'->>'email' is not null
+     or v_result->'invite'->>'name' is distinct from 'Jake'
+     or v_result::text like '%aaaaaaaa%' then
+    raise exception 'Expected an invite with no address that does not hand back its hash: %', v_result;
+  end if;
+  for i in 1..2 loop
+    v_result := public.api_create_invite(v_company, v_owner, null, null, null, 'pro', 10, v_existing, repeat(i::text, 64));
+    if v_result->>'outcome' is distinct from 'created'
+       or (select token_hash from public.invites where id = v_existing) is distinct from repeat(i::text, 64) then
+      raise exception 'Expected a new link at once, in place of the old one: %', v_result;
+    end if;
+  end loop;
+  begin
+    update public.invites set role = 'admin' where id = v_existing;
+    raise exception 'A link must not make an admin';
+  exception when check_violation then null;
+  end;
+  begin
+    perform public.api_create_invite(v_company, v_owner, null, 'member', null, 'pro', 10, null, repeat('b', 64));
+    raise exception 'A link must say who it is for';
+  exception when check_violation then null;
+  end;
+  begin
+    perform public.api_create_invite(v_company, v_owner, null, 'member', null, 'pro', 10, null, null, 'Jake');
+    raise exception 'An invite must reach somebody';
+  exception when check_violation then null;
+  end;
 end $$;
 
 rollback;

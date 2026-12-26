@@ -27,8 +27,8 @@
  * message insert — cleans up after itself rather than leaving a live link for a
  * message that never went.
  */
-import { estimateSegments, formatMoney, isBillingCurrency, PAYMENT_DESCRIPTION_MAX, paymentAmountProblem, paymentAmountProblemCopy, paymentRequestSms, paymentRequestState, payoutReadinessCopy, payoutReadinessKeys, resolveLocale, roleHasCapability, stateMachines } from '@loonext/shared';
-import type { BillingCurrency, MemberRole } from '@loonext/shared';
+import { canRemindAboutPayment, estimateSegments, formatMoney, isBillingCurrency, PAYMENT_DESCRIPTION_MAX, paymentAmountProblem, paymentAmountProblemCopy, paymentRequestSms, paymentRequestState, payoutReadinessCopy, payoutReadinessKeys, resolveLocale, roleHasCapability, stateMachines } from '@loonext/shared';
+import type { BillingCurrency, MemberRole, PaidBy } from '@loonext/shared';
 import { Hono } from "hono";
 import { z } from "zod";
 
@@ -90,17 +90,17 @@ export const publicPaymentRoutes = new Hono<AppEnv>();
  * recognise is how a legitimate charge becomes a chargeback, which lands on the
  * business, not on us. A crew that needs longer sends another.
  */
-const PAYMENT_REQUEST_DAYS = 14;
-const PAYMENT_RECEIPT_DAYS = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const PAYMENT_REQUEST_DAYS = 14;
+export const PAYMENT_RECEIPT_DAYS = 30;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The row shape every response is built from. */
-const REQUEST_COLUMNS =
+export const REQUEST_COLUMNS =
   "id,conversation_id,contact_id,message_id,amount_cents,currency,description," +
-  "status,paid_at,refunded_at,amount_refunded_cents,disputed_at,cancelled_at," +
-  "expires_at,created_at,created_by";
+  "status,paid_at,paid_by,refunded_at,amount_refunded_cents,disputed_at,cancelled_at," +
+  "reminded_at,expires_at,created_at,created_by";
 
-interface PaymentRequestRow {
+export interface PaymentRequestRow {
   id: string;
   conversation_id: string;
   contact_id: string;
@@ -110,10 +110,12 @@ interface PaymentRequestRow {
   description: string;
   status: "requested" | "paid" | "cancelled" | "expired";
   paid_at: string | null;
+  paid_by: PaidBy | null;
   refunded_at: string | null;
   amount_refunded_cents: number | null;
   disputed_at: string | null;
   cancelled_at: string | null;
+  reminded_at: string | null;
   expires_at: string;
   created_at: string;
   created_by: string | null;
@@ -127,17 +129,23 @@ interface PaymentRequestRow {
  * cache, and the API needs it so a consumer that never reads our shared package
  * still gets the right word. Both call the same function.
  */
-function requestJson(row: PaymentRequestRow, role: MemberRole): Record<string, unknown> {
+export function requestJson(row: PaymentRequestRow, role: MemberRole): Record<string, unknown> {
   return {
     ...row,
     state: paymentRequestState(row),
     // #722: what this member may do to it now, from the shared machine.
-    allowed_actions: stateMachines.allowedActions(
-      stateMachines.paymentRequestMachine,
-      row.status,
-      role,
-    ),
+    allowed_actions: stateMachines
+      .allowedActions(stateMachines.paymentRequestMachine, row.status, role)
+      .filter((action) => canStill(action, row)),
   };
+}
+
+/** What the state alone doesn't say: a card payment stays paid, and a customer isn't texted twice in a day. */
+function canStill(action: string, row: PaymentRequestRow): boolean {
+  if (action === "mark_unpaid") {
+    return row.paid_by !== null && row.paid_by !== "card";
+  }
+  return action !== "remind" || canRemindAboutPayment(row);
 }
 
 /**
@@ -613,7 +621,7 @@ paymentRequestRoutes.post(
     const [row] = unwrap<
       (PaymentRequestRow & {
         stripe_payment_link_id: string | null;
-        stripe_account_id: string;
+        stripe_account_id: string | null;
       })[]
     >(
       await db
@@ -644,8 +652,8 @@ paymentRequestRoutes.post(
         "This one is already paid. Refund it from your Stripe dashboard instead.",
       );
     }
-    if (state !== "requested") {
-      // Already cancelled or expired — idempotent, and the honest answer is the
+    if (state === "cancelled") {
+      // Already cancelled — idempotent, and the honest answer is the
       // row as it stands rather than an error about a state that is fine.
       return c.json(requestJson(row, c.get("role")), 200);
     }
@@ -675,7 +683,7 @@ paymentRequestRoutes.post(
         })
         .eq("id", requestId)
         .eq("company_id", companyId)
-        .eq("status", "requested")
+        .in("status", ["requested", "expired"])
         .select(REQUEST_COLUMNS),
       "payment request cancel",
     );
@@ -748,7 +756,7 @@ publicPaymentRoutes.get("/pay/:token", publicLinkGuard(), async (c) => {
     "public payment lookup",
   ) as (PaymentRequestRow & {
     stripe_payment_link_id: string | null;
-    stripe_account_id: string;
+    stripe_account_id: string | null;
     contact: { locale: string | null } | null;
   })[];
   if (!row) return publicLinkNotAvailable(c);
@@ -768,7 +776,7 @@ publicPaymentRoutes.get("/pay/:token", publicLinkGuard(), async (c) => {
   // The pay URL is withheld unless the request is actually payable. A page that
   // renders "Paid" beside a live card form is how somebody pays twice.
   const payUrl =
-    state === "requested" && row.stripe_payment_link_id
+    state === "requested" && row.stripe_payment_link_id && row.stripe_account_id
       ? await stripeLinkUrl(env, row.stripe_account_id, row.stripe_payment_link_id)
       : null;
 
@@ -790,7 +798,7 @@ publicPaymentRoutes.get("/pay/:token", publicLinkGuard(), async (c) => {
 /* Helpers                                                                   */
 /* ------------------------------------------------------------------------ */
 
-interface PaymentSendView {
+export interface PaymentSendView {
   id: string;
   contact_id: string;
   phone_number_id: string;
@@ -801,7 +809,7 @@ interface PaymentSendView {
   contacts: { locale: string | null } | null;
 }
 
-async function loadPaymentView(
+export async function loadPaymentView(
   db: Db,
   companyId: string,
   conversationId: string,
@@ -835,7 +843,7 @@ async function loadPaymentView(
  * Stripe's conversion rate and the business would receive less than the number
  * they typed, which is the one surprise a payments feature cannot have.
  */
-function accountCurrency(account: ConnectAccountRow): BillingCurrency {
+export function accountCurrency(account: ConnectAccountRow): BillingCurrency {
   const declared = account.default_currency?.toLowerCase();
   if (declared && isBillingCurrency(declared)) return declared;
   return account.country.toUpperCase() === "CA" ? "cad" : "usd";
@@ -853,7 +861,7 @@ function accountCurrency(account: ConnectAccountRow): BillingCurrency {
  * decision, expressed as one request option. No `application_fee_amount` and no
  * `transfer_data`: their money never routes through us.
  */
-async function createStripePaymentLink(
+export async function createStripePaymentLink(
   env: Env,
   args: {
     account: string;
@@ -923,18 +931,28 @@ async function stripeLinkUrl(
 /** Stop a link accepting money. Best effort — the row is the record. */
 async function deactivateStripeLink(
   env: Env,
-  account: string,
+  account: string | null,
   linkId: string | null,
 ): Promise<void> {
-  if (!linkId) return;
+  await setStripeLinkActive(env, account, linkId, false);
+}
+
+/** Best effort, like the one above: the row is the record. */
+export async function setStripeLinkActive(
+  env: Env,
+  account: string | null,
+  linkId: string | null,
+  active: boolean,
+): Promise<void> {
+  if (!linkId || !account) return;
   try {
     await getStripe(env).paymentLinks.update(
       linkId,
-      { active: false },
+      { active },
       { stripeAccount: account },
     );
   } catch (error) {
-    void reportHandledFailure(env, "stripe-payment-link-deactivate", error);
+    void reportHandledFailure(env, active ? "stripe-payment-link-activate" : "stripe-payment-link-deactivate", error);
   }
 }
 
@@ -954,7 +972,7 @@ async function cancelQuietly(
   publicLinkId: string | null,
 ): Promise<void> {
   try {
-    const [account] = unwrap<{ stripe_account_id: string }[]>(
+    const [account] = unwrap<{ stripe_account_id: string | null }[]>(
       await db
         .from("payment_requests")
         .select("stripe_account_id")
@@ -986,7 +1004,7 @@ async function cancelQuietly(
   }
 }
 
-async function loadRequest(
+export async function loadRequest(
   db: Db,
   companyId: string,
   id: string,
