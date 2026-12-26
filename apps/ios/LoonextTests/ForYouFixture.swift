@@ -77,7 +77,7 @@ struct ForYouFixture {
     private func moneyOwed() throws -> MoneyOwed {
         func owed(_ id: String, _ who: String, _ what: String, _ cents: Int, days: Double, _ rest: String) -> String {
             """
-            {"id":"\(id)","conversation_id":"c-\(id)","contact":{"name":"\(who)","phone_e164":"+14155560150"},
+            {"id":"\(id)","conversation_id":"c-\(id)","contact_id":"k-\(id)","contact":{"name":"\(who)","phone_e164":"+14155560150"},
              "amount_cents":\(cents),"currency":"usd","description":"\(what)","status":"requested",
              "created_at":"\(ago(days * 24 * 60))",\(rest)}
             """

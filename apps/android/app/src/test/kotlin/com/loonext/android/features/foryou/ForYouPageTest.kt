@@ -41,6 +41,7 @@ import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.ForYou
 import com.loonext.android.core.model.ForYouMissedCall
 import com.loonext.android.core.model.ForYouTotals
+import com.loonext.android.core.model.LeadSourceReport
 import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentsRepository
 import com.loonext.android.features.tasks.TaskTestServer
@@ -207,6 +208,7 @@ class ForYouPageTest {
     @Test
     fun `a line says how much is there and what is late, and opens where it stands`() {
         open()
+        assertShown("Where your customers come from")
         assertGone("Swap the kitchen faucet")
         assertShown("1 overdue")
         press("Unassigned tasks")
@@ -249,6 +251,13 @@ class ForYouPageTest {
         assertShown("No texts or tasks waiting for you")
         assertGone("Unassigned tasks")
         assertGone("Recent calls")
+    }
+
+    @Test
+    fun `a month nobody came from anywhere has no line`() {
+        open(fullDay().copy(leadSources = LeadSourceReport()))
+        assertShown("Recent calls")
+        assertGone("Where your customers come from")
     }
 
     @Test
