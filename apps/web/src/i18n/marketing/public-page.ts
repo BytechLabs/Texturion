@@ -35,7 +35,7 @@ export const publicPageEn = {
   questions: "Questions",
   startQuestion: "How soon can we start?",
   startUs:
-    "Customers can call and text you today. You can text US customers in about a week, once the phone companies approve your business. We send them the paperwork.",
+    "You can text US customers in about a week, once the phone companies approve your business. We send them the paperwork. Customers can call and text you today.",
   startCa:
     "Today. Pick a number, and call and text your Canadian customers right away. There's nothing to register.",
   seeAlso: "See also",
@@ -53,7 +53,7 @@ export const publicPageFr: Translated<typeof publicPageEn> = {
   questions: "Questions",
   startQuestion: "Quand peut-on commencer ?",
   startUs:
-    "Vos clients peuvent vous appeler et vous écrire dès aujourd'hui. Vous pouvez écrire à vos clients américains dans une semaine environ, une fois votre entreprise approuvée par les compagnies de téléphone. On leur envoie les papiers.",
+    "Vous pouvez écrire à vos clients américains dans une semaine environ, une fois votre entreprise approuvée par les compagnies de téléphone. On leur envoie les papiers. Vos clients peuvent vous appeler et vous écrire dès aujourd'hui.",
   startCa:
     "Aujourd'hui. Choisissez un numéro, puis appelez vos clients canadiens et écrivez-leur tout de suite. Il n'y a rien à enregistrer.",
   seeAlso: "Voir aussi",

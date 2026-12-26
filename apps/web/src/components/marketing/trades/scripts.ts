@@ -87,7 +87,7 @@ export const plumbersScript = (
   const copy = keepMarks(plumbersCopy(locale));
   return {
   contact: { name: "Marcus T", number: "(647) 555-0121" },
-  status: "waiting",
+  status: "open",
   assignee: "Dale",
   beats: [
     {
@@ -143,7 +143,7 @@ export const hvacScript = (
   const copy = keepMarks(hvacCopy(locale));
   return {
   contact: { name: "Greg P", number: "(613) 555-0143" },
-  status: "waiting",
+  status: "open",
   assignee: "Tariq",
   beats: [
     {
@@ -247,7 +247,7 @@ export const cleanersScript = (
   const copy = keepMarks(cleanersCopy(locale));
   return {
   contact: { name: "Nadia K", number: "(437) 555-0178" },
-  status: "waiting",
+  status: "open",
   assignee: "Rosa",
   beats: [
     {
@@ -354,13 +354,6 @@ export const contractorsScript = (
       direction: "inbound",
       outcome: "voicemail",
       voicemail: { seconds: 41, transcript: copy.scriptVoicemail },
-      textBack: true,
-    },
-    {
-      id: "co-out-0",
-      kind: "outbound",
-      body: copy.scriptTextBack,
-      time: demoClock("7:59 AM", locale),
     },
     {
       id: "co-in-1",

@@ -36,7 +36,7 @@ export const REMINDERS_WORDS: Record<MarketingLocale, PageWords> = {
       },
       {
         title: "You choose which jobs",
-        body: "Reminders are on for a job that came from a customer's text or call. One switch on the job turns them off.",
+        body: "Reminders are on for a job that came from a customer's text or call. One switch on the task turns them off.",
       },
       {
         title: "Customers hear about changes",

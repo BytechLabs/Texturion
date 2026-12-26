@@ -9,7 +9,6 @@ export const contractorsEn = {
   metaDescription:
     "A business number for the client, the GC and the subs: change orders approved in writing, decisions on the record, and the job off your personal cell. Texts, calls and voicemail, one flat monthly price, {claim}.",
   scriptVoicemail: "Morning, it's Karen at the Fairview house. We've changed our minds about the island counter. Call me before anything gets ordered.",
-  scriptTextBack: "Sorry we missed your call, the crew is on site until 8. Text us right here and the office will answer.",
   scriptInbound: "Morning! We'd like the island in the walnut butcher block after all, not the laminate. Is it too late to change?",
   scriptNote: "That's the Fairview kitchen. The counters get measured Thursday, so there's still time",
   scriptReply: "Hi Karen, not too late. Walnut for the island adds $840 and two days. Reply approved and I'll write up the change order before Thursday.",
@@ -27,7 +26,6 @@ export const contractorsFr: Translated<typeof contractorsEn> = {
   metaDescription:
     "Une seule ligne d'affaires pour le client, l'entrepreneur général et les sous-traitants : des ordres de changement approuvés par écrit, des décisions au dossier, et la job sortie de votre cellulaire personnel. Textos, appels et messagerie vocale, un seul prix mensuel fixe, {claim}.",
   scriptVoicemail: "Bonjour, c'est Karen, de la maison sur Fairview. On a changé d'idée pour le comptoir de l'îlot. Rappelez-moi avant de commander quoi que ce soit.",
-  scriptTextBack: "Désolés d'avoir manqué votre appel, l'équipe est sur le chantier jusqu'à 8 h. Écrivez-nous ici même et le bureau vous répondra.",
   scriptInbound: "Bonjour ! Finalement, on aimerait l'îlot en bloc de boucher en noyer, pas en stratifié. Est-il trop tard pour changer ?",
   scriptNote: "C'est la cuisine sur Fairview. Les comptoirs se mesurent jeudi, alors on a encore le temps",
   scriptReply: "Bonjour Karen, il n'est pas trop tard. Le noyer pour l'îlot ajoute 840 $ et deux jours. Répondez « approuvé » et je rédige l'ordre de changement avant jeudi.",

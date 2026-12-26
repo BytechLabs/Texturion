@@ -23,7 +23,7 @@ export const templatesEn = {
   tagQuoteSent: "Quote sent",
   tagHeater: "You: Here's the quote for the water heater swap",
   tagBathroom: "You: The quote for the upstairs bathroom is ready",
-  tagSink: "Thanks, I'll talk to my husband and let you know",
+  tagSink: "You: Replacing the kitchen sink comes to $240",
   tagTuesday: "Tue",
   tagFriday: "Fri",
 } as const;
@@ -44,7 +44,7 @@ export const templatesFr: Translated<typeof templatesEn> = {
   tagQuoteSent: "Soumission envoyée",
   tagHeater: "Vous : Voici la soumission pour le chauffe-eau",
   tagBathroom: "Vous : La soumission pour la salle de bain est prête",
-  tagSink: "Merci, j'en parle à mon mari et je vous reviens",
+  tagSink: "Vous : Changer l'évier de la cuisine coûterait 240 $",
   tagTuesday: "mar.",
   tagFriday: "ven.",
 };
