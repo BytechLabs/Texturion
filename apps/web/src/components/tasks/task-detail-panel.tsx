@@ -313,9 +313,9 @@ function TaskDetailLoaded({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* The right padding keeps the menu clear of the drawer's close button (#81). */}
+      {/* The right padding keeps the menu clear of the drawer's close button (#81), which its own page hasn't. */}
       <RecordHeader
-        className="pb-2 pl-5 pr-12 pt-2"
+        className={cn("pb-2 pl-5 pt-2", standalone ? "pr-5" : "pr-12")}
         leading={
           noAccess ? (
             <span

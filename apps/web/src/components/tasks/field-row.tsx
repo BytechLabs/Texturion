@@ -25,7 +25,7 @@ export function FieldRow({ icon: Icon, action, late = false, children }: {
   children: ReactNode;
 }) {
   return (
-    <div className={cn("flex items-start gap-3", late && cn(LEAD_TONES.late, "rounded-lg"))}>
+    <div className={cn("flex items-start gap-3", late && cn(LEAD_TONES.late, "-mx-2 rounded-lg px-2"))}>
       <span className="flex h-10 w-5 shrink-0 md:h-9 items-center justify-center">
         <Icon className={cn("size-4", !late && "text-app-muted")} strokeWidth={1.75} aria-hidden />
       </span>

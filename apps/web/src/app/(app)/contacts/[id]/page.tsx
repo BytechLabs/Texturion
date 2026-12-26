@@ -384,6 +384,14 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
               <CopyablePhoneNumber number={contact.phone_e164} className="text-sm text-app-muted tabular-nums" />
             ) : undefined
           }
+          trailing={
+            <RecordOverflowMenu
+              actions={menuActions}
+              label={t("recordMenu.moreActionsFor", {
+                name: contact.name?.trim() || formatPhone(contact.phone_e164),
+              })}
+            />
+          }
           actions={
             <>
               {/* #73/#82: message this contact. Contextual — if a conversation already
@@ -425,12 +433,6 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
                   contactName:
                     contact.name?.trim() || formatPhone(contact.phone_e164),
                 }}
-              />
-              <RecordOverflowMenu
-                actions={menuActions}
-                label={t("recordMenu.moreActionsFor", {
-                  name: contact.name?.trim() || formatPhone(contact.phone_e164),
-                })}
               />
             </>
           }
