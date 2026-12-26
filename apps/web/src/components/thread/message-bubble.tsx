@@ -74,7 +74,7 @@ export function DeliveryState({
       !optedOut && !call && !sendAgain;
     return (
       <span
-        className="px-1 text-[13px] text-destructive dark:text-red-400"
+        className="px-1 text-[13px] text-app-clay"
         role="status"
       >
         {t(sendFailureMessageKey(message.error_code))}
@@ -314,7 +314,7 @@ function MessageBubbleView({
               FILL[message.status === "failed" ? "failed" : direction],
               // Which one the open menu is about.
               "group-data-[state=open]/message:ring-2 group-data-[state=open]/message:ring-app-ink/40",
-              done && "opacity-65",
+              done && "opacity-75",
             )}
           >
             {(note || nameShown && attachments.length === 0) && (

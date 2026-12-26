@@ -200,7 +200,7 @@ it("says everything they owe when that is more than one amount", async () => {
   expect(bar.getByText("Water heater, and 1 more")).toBeInstanceOf(Element);
   // No one button stands for two amounts: each is pressed to say it was paid.
   expect(screen.queryByRole("button", { name: "Mark paid" })).toBeNull();
-  fireEvent.keyDown(panel.getByRole("button", { name: /^More for \$1,200 owed/ }), { key: "Enter" });
+  fireEvent.keyDown(panel.getByRole("button", { name: /^\$1,200 owed/ }), { key: "Enter" });
   expect(screen.getByRole("menuitem", { name: "Paid in cash" })).toBeInstanceOf(Element);
 });
 
@@ -224,7 +224,7 @@ it("has one button to press while a new quote is being written", async () => {
   fireEvent.click(await screen.findByRole("menuitem", { name: "New quote" }));
   await expect(panel.findByLabelText("The work")).resolves.toBeInstanceOf(Element);
   expect(panel.queryByRole("button", { name: "Send again" })).toBeNull();
-  fireEvent.keyDown(panel.getByRole("button", { name: /^More for Quote for/ }), { key: "Enter" });
+  fireEvent.keyDown(panel.getByRole("button", { name: /^Quote for/ }), { key: "Enter" });
   await expect(screen.findByRole("menuitem", { name: "Send again" })).resolves.toBeInstanceOf(Element);
 });
 
@@ -233,14 +233,14 @@ it("leaves sending it again to the text while that is in sight, and keeps it in 
   const { bar, panel } = await show({ quotes: [lost], messages: chat });
   await expect(bar.findByText("Quote for $1,800, not delivered")).resolves.toBeInstanceOf(Element);
   expect(screen.queryByRole("button", { name: "Send again" })).toBeNull();
-  fireEvent.keyDown(panel.getByRole("button", { name: /^More for Quote for \$1,800, not\sdelivered/ }), { key: "Enter" });
+  fireEvent.keyDown(panel.getByRole("button", { name: /^Quote for \$1,800, not\sdelivered/ }), { key: "Enter" });
   expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Send again", "Withdraw"]);
 });
 
 it("says when a request for money never arrived, and still takes that it was paid", async () => {
   const { bar, panel } = await show({ payments: [owed({ failed_text: { message_id: "m1", send_again: false } })], messages: chat });
   await expect(bar.findByText("Request for $450, not delivered")).resolves.toBeInstanceOf(Element);
-  fireEvent.keyDown(panel.getByRole("button", { name: /^More for Request for \$450/ }), { key: "Enter" });
+  fireEvent.keyDown(panel.getByRole("button", { name: /^Request for \$450/ }), { key: "Enter" });
   expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(expect.arrayContaining(["Paid in cash"]));
   expect(screen.queryByRole("menuitem", { name: "Send again" })).toBeNull();
 });
