@@ -24,7 +24,7 @@ export const hvacEn = {
   h1: "One inbox for the whole HVAC crew.",
   heroSubBefore:
     "It's 6:48 in the morning, the house is cold, and the customer used the only number they had. Whether they texted it or rang it, whoever is up answers, the right part rides the van, and the no-heat call is booked before the shop opens. A local business number for texts and calls,",
-  heroSubAfter: "a month for the whole crew.",
+  heroSubAfter: "a month, flat, for up to 3 people.",
   heroTruth:
     "Works on the phones your techs already carry · {chip} · No busy-season contract",
 
@@ -106,9 +106,8 @@ export const hvacEn = {
   featureMechanicalBody:
     "Any phone, one-handed, no app to install. Push notifications for a new no-heat text, and a dark mode for the pre-dawn cold-snap starts.",
 
-  pricingH2After: "a month, flat. Cold snap or slow week.",
   pricingBodyBefore:
-    "Starter covers 3 people, 1 local number, and texting sized for a small service shop on a fair-use basis, not a hard cap. A surge week is fine: past your included texting, extra texts bill at a small per-text rate up to a cap you set, and the composer shows the count before you send. Want to split the service number from the install number? Pro is",
+    "Starter covers 3 people and 1 local number. In a surge week, extra texts bill at a small per-text rate up to a cap you set. Want to split the service number from the install number? Pro is",
   pricingBodyAfter:
     ", covers up to 15 people, and includes a second number for exactly that.",
 
@@ -156,7 +155,7 @@ export const hvacFr: Translated<typeof hvacEn> = {
   h1: "Une seule ligne pour toute l'équipe de CVCA.",
   heroSubBefore:
     "Il est 6 h 48 du matin, la maison est froide, et le client a utilisé le seul numéro qu'il avait. Qu'il ait écrit ou appelé, celui qui est debout répond, la bonne pièce monte dans la camionnette, et l'appel « plus de chauffage » est réservé avant l'ouverture de l'atelier. Un numéro d'entreprise local pour les textos et les appels,",
-  heroSubAfter: "par mois pour toute l'équipe.",
+  heroSubAfter: "par mois, prix fixe, pour un maximum de 3 personnes.",
   heroTruth:
     "Fonctionne sur les téléphones que vos techniciens ont déjà · {chip} · Aucun contrat de haute saison",
 
@@ -239,9 +238,8 @@ export const hvacFr: Translated<typeof hvacEn> = {
   featureMechanicalBody:
     "N'importe quel téléphone, à une main, aucune application à installer. Des notifications pour un nouveau texto « plus de chauffage », et un mode sombre pour les départs d'avant l'aube pendant les grands froids.",
 
-  pricingH2After: "par mois, prix fixe. Grand froid ou semaine tranquille.",
   pricingBodyBefore:
-    "Starter couvre 3 personnes, 1 numéro local, et des textos taillés pour un petit atelier de service sur une base d'utilisation équitable, pas un plafond rigide. Une semaine de pointe ne pose aucun problème : au-delà de vos textos inclus, les textos supplémentaires sont facturés à un petit tarif à l'unité jusqu'à un plafond que vous fixez, et le champ de saisie montre le compte avant l'envoi. Vous voulez séparer la ligne de service de la ligne d'installation ? Pro est à",
+    "Starter couvre 3 personnes et 1 numéro local. Dans une semaine de pointe, les textos supplémentaires sont facturés à un petit tarif à l'unité jusqu'à un plafond que vous fixez. Vous voulez séparer la ligne de service de la ligne d'installation ? Pro est à",
   pricingBodyAfter:
     ", couvre jusqu'à 15 personnes, et comprend un deuxième numéro exactement pour ça.",
 

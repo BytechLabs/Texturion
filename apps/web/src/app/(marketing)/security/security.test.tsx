@@ -57,8 +57,8 @@ describe("/security — the checked-claims page", () => {
     );
     // And the position itself is on the page, so this cannot be satisfied by
     // deleting the section instead.
-    expect(html).toMatch(/we hold none/i);
-    expect(html).toMatch(/No SOC 2/i);
+    expect(html.match(/No SOC 2/g)).toHaveLength(1);
+    expect(html).toContain("none in progress");
   });
 
   it("links resolve to the real trust routes", () => {

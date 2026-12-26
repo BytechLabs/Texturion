@@ -4,19 +4,18 @@
  * (marketing)/layout.tsx supplies <Nav/> + <Footer/> + fonts + the shared
  * RevealActivator, so this file composes ONLY the ordered sections.
  *
- * The eleven-section arc (owner ruling 2026-07-07: S7 merged into S6 cell 9):
+ * The section arc (S2 and S7 are gone):
  *  - Hero         S1  #tonight      9:04 dateline, LCP H1, the Arrival Field
  *                                   (the site's ONLY live canvas, Law 3)
  *                                   docking into the real inbox
- *  - TruthBar     S2                the Starter display figure + three chips
  *  - Pattern      S3  #after-dark   the three pain cards (Frost band)
  *  - FixShown     S4  #see-it-work  the steppable water-heater thread in the
  *                                   product frame (app tokens, Law 2)
  *  - ThreeSteps   S5  #steps        signup-to-texting + first-week timeline
- *  - Bento        S6  #day          nine cells, four real-component anchors
+ *  - Bento        S6  #day          seven cells, four real-component anchors
  *  - DoTheMath    S8  #math         the calculator (the one Flare display)
- *  - TheDeal      S9  #deal         plan cards, Truth Strip, slider, meter
- *  - RulesCanada  S10 #rules        carrier proof points + the Canada card
+ *  - TheDeal      S9  #deal         plan cards, guarantee, the one US fee
+ *  - RulesCanada  S10 #rules        carrier or CASL proof points, by country
  *  - Faq          S11 #faq          native-disclosure fair questions
  *  - FinalCta     S12 #start        the ONE cobalt band, static SVG backdrop
  *
@@ -31,7 +30,7 @@
  */
 
 import { HomePageBody } from "@/components/marketing/home-page";
-import { formatMoney, PLAN_PRICE_CENTS } from "@loonext/shared";
+import { formatMoney, PLAN_PRICE_CENTS, PLAN_SEATS } from "@loonext/shared";
 import type { Metadata } from "next";
 
 import { buildMetadata } from "@/lib/marketing/seo";
@@ -40,7 +39,7 @@ import { absoluteUrl } from "@/lib/marketing/site";
 /**
  * #328 — the ONE price figure on this page that cannot follow the visitor.
  *
- * Everything the page RENDERS (the truth bar, the plan cards, the calculator)
+ * Everything the page RENDERS (the plan cards, the calculator)
  * reads the site-wide country and shows CAD to a Canadian. Metadata cannot:
  * `metadata` is evaluated on the server, once, for one URL, and the country
  * signal is a client-side choice in localStorage. There is nothing to read.
@@ -63,7 +62,7 @@ const STARTER_USD = formatMoney(PLAN_PRICE_CENTS.usd.starter, "usd", "usd", "en"
 const OG_TITLE = "Somebody texted your business at 9:04 last night.";
 const OG_DESCRIPTION =
   "Loonext gives your business a local number and one shared inbox for the texts and calls that reach it, answered by whoever on the crew is free. " +
-  `${STARTER_USD} a month flat for the team, not per user.`;
+  `${STARTER_USD} a month flat for up to ${PLAN_SEATS.starter} people, not per user.`;
 
 export const metadata: Metadata = {
   ...buildMetadata({
@@ -77,7 +76,7 @@ export const metadata: Metadata = {
     title: "Loonext: the shared inbox for service crews",
     description:
       "One business number for texts and calls, in an inbox the whole crew works from any phone. Reply, answer, assign, turn it into a job, close it. " +
-      `${STARTER_USD} a month flat for the team, not per user.`,
+      `${STARTER_USD} a month flat for up to ${PLAN_SEATS.starter} people, not per user.`,
     path: "/",
     absoluteTitle: true,
   }),

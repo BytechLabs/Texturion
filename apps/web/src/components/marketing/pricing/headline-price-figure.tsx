@@ -10,9 +10,8 @@ import { MonoFigure } from "@/components/marketing/fr/mono-figure";
  *
  * # Why a component rather than a string
  *
- * `MonoFigure` takes `value: string`, and the three surfaces that render the
- * headline — the home truth bar, every feature page, every trade page — are
- * server components. A server component cannot read `useCountry()`, so the
+ * `MonoFigure` takes `value: string`, and the surfaces that render the
+ * headline (every feature page, every trade page) are server components. A server component cannot read `useCountry()`, so the
  * currency has to cross that boundary as a client component, not as a value.
  *
  * # Why it also owns the suffix

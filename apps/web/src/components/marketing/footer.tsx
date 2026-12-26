@@ -10,9 +10,8 @@ import { twinOf } from "@/lib/marketing/translated-pages";
 /**
  * FOOTER (COPY-DECK v2 §F, DESIGN-DIRECTION v4 §4): the separate band,
  * "night outside the window", one of the site's two sanctioned dark
- * surfaces. Quiet links in four columns covering every route in the
- * coverage map (Product 7 · Who it's for 6 · Compare 2 · Company and legal
- * 10), the brand line, the conditional identity line, and the sign-off.
+ * surfaces. Quiet links covering every route, the brand line, the conditional
+ * identity line, and the sign-off.
  * Server component, zero JS, shared by every marketing page.
  *
  * #362 phase 8: the band rides `--fr-inverse`, not `--fr-ink`. Ink is TEXT and
@@ -38,7 +37,7 @@ interface FooterLinkItem {
   prefetch?: false;
 }
 
-/* Deck §F column inventories, verbatim order. */
+/* Every page once, in the column its reader would look in. */
 const PRODUCT = (copy: FooterCopy): FooterLinkItem[] => [
   { label: copy.sharedInbox, href: LIVE_ROUTES.featuresSharedInbox },
   { label: copy.calls, href: LIVE_ROUTES.featuresCalls },
@@ -50,19 +49,8 @@ const PRODUCT = (copy: FooterCopy): FooterLinkItem[] => [
   { label: copy.compliance, href: LIVE_ROUTES.featuresCompliance },
   { label: copy.templatesAndTags, href: LIVE_ROUTES.featuresTemplatesAndTags },
   { label: copy.pricing, href: LIVE_ROUTES.pricing },
-  { label: copy.security, href: LIVE_ROUTES.security },
-  // #238/#285: a buyer asking "is it accessible" should not have to ask us.
-  { label: copy.accessibility, href: LIVE_ROUTES.accessibility },
-  // #285: a buyer with a compliance function asks for this by name.
-  { label: copy.dpa, href: LIVE_ROUTES.dpa },
-  // #285: the repository is public, so researchers read this code whether or
-  // not we invite them. The difference between a coordinated report and a
-  // public disclosure is often just having an obvious place to send it, and a
-  // link nobody can find is the same as no link.
-  {
-    label: copy.vulnerability,
-    href: LIVE_ROUTES.vulnerabilityDisclosure,
-  },
+  { label: copy.developers, href: LIVE_ROUTES.developers },
+  { label: copy.whatsNew, href: LIVE_ROUTES.whatsNew },
   { label: copy.canada, href: LIVE_ROUTES.canada },
 ];
 
@@ -76,31 +64,36 @@ const WHO_ITS_FOR = (copy: FooterCopy): FooterLinkItem[] => [
 ];
 
 const COMPARE = (copy: FooterCopy): FooterLinkItem[] => [
-  { label: copy.whatsNew, href: LIVE_ROUTES.whatsNew },
-  { label: copy.developers, href: LIVE_ROUTES.developers },
   { label: copy.compareIndex, href: LIVE_ROUTES.compareIndex },
   { label: copy.compareHeymarket, href: LIVE_ROUTES.compareHeymarket },
   { label: copy.compareQuo, href: LIVE_ROUTES.compareQuo },
 ];
 
-const COMPANY_AND_LEGAL = (copy: FooterCopy): FooterLinkItem[] => [
-  // #127: the blog joins the company column (the deck §F inventory predates
-  // it; the nav bar stays deliberately lean, so the footer carries the link).
+const COMPANY = (copy: FooterCopy): FooterLinkItem[] => [
   { label: copy.blog, href: LIVE_ROUTES.blog },
+  { label: copy.guarantee, href: LIVE_ROUTES.refunds },
+  { label: copy.security, href: LIVE_ROUTES.security },
+  { label: copy.status, href: LIVE_ROUTES.status, prefetch: false },
+  { label: copy.contact, href: LIVE_ROUTES.contact },
+];
+
+const LEGAL = (copy: FooterCopy): FooterLinkItem[] => [
   { label: copy.terms, href: LIVE_ROUTES.terms },
   { label: copy.privacy, href: LIVE_ROUTES.privacy },
   { label: copy.cookies, href: LIVE_ROUTES.cookies },
   { label: copy.aup, href: LIVE_ROUTES.aup },
   { label: copy.fairUse, href: LIVE_ROUTES.fairUse },
   { label: copy.messaging, href: LIVE_ROUTES.messaging },
+  { label: copy.dpa, href: LIVE_ROUTES.dpa },
   { label: copy.subprocessors, href: LIVE_ROUTES.subprocessors },
-  // #227: a store reviewer, and anyone who has lost account access, has to be
-  // able to find this without signing in.
+  // #227: somebody who has lost access has to find this without signing in.
   { label: copy.deleteData, href: LIVE_ROUTES.deleteMyData },
-  { label: copy.guarantee, href: LIVE_ROUTES.refunds },
-  { label: copy.security, href: LIVE_ROUTES.security },
-  { label: copy.status, href: LIVE_ROUTES.status, prefetch: false },
-  { label: copy.contact, href: LIVE_ROUTES.contact },
+  { label: copy.accessibility, href: LIVE_ROUTES.accessibility },
+  // #285: the repository is public, so a researcher needs an obvious place to write.
+  {
+    label: copy.vulnerability,
+    href: LIVE_ROUTES.vulnerabilityDisclosure,
+  },
 ];
 
 /* Footer CSS, prefix "frf-". ONE inert style block, unlayered so the base
@@ -201,19 +194,26 @@ export function Footer({ locale = "en" }: { locale?: MarketingLocale } = {}) {
             <LinkList links={PRODUCT(copy)} locale={locale} />
           </nav>
 
-          <nav aria-label={copy.headingWhoItsFor} className="lg:col-span-2">
-            <ColumnHeading>{copy.headingWhoItsFor}</ColumnHeading>
-            <LinkList links={WHO_ITS_FOR(copy)} locale={locale} />
+          <div className="space-y-12 lg:col-span-2">
+            <nav aria-label={copy.headingWhoItsFor}>
+              <ColumnHeading>{copy.headingWhoItsFor}</ColumnHeading>
+              <LinkList links={WHO_ITS_FOR(copy)} locale={locale} />
+            </nav>
+
+            <nav aria-label={copy.headingCompare}>
+              <ColumnHeading>{copy.headingCompare}</ColumnHeading>
+              <LinkList links={COMPARE(copy)} locale={locale} />
+            </nav>
+          </div>
+
+          <nav aria-label={copy.headingCompany} className="lg:col-span-2">
+            <ColumnHeading>{copy.headingCompany}</ColumnHeading>
+            <LinkList links={COMPANY(copy)} locale={locale} />
           </nav>
 
-          <nav aria-label={copy.headingCompare} className="lg:col-span-2">
-            <ColumnHeading>{copy.headingCompare}</ColumnHeading>
-            <LinkList links={COMPARE(copy)} locale={locale} />
-          </nav>
-
-          <nav aria-label={copy.headingCompanyLegal} className="lg:col-span-2">
-            <ColumnHeading>{copy.headingCompanyLegal}</ColumnHeading>
-            <LinkList links={COMPANY_AND_LEGAL(copy)} locale={locale} />
+          <nav aria-label={copy.headingLegal} className="lg:col-span-2">
+            <ColumnHeading>{copy.headingLegal}</ColumnHeading>
+            <LinkList links={LEGAL(copy)} locale={locale} />
           </nav>
         </div>
 

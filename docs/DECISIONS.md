@@ -11553,6 +11553,17 @@ Both pages explained themselves at length, and what mattered most came last or h
 - Storage isn't shown. It is free on every plan (D34).
 - **Referring another business has one button.** "Share your link" opens the share sheet, which can copy too. A browser without one gets "Copy link" instead.
 
+## D252 - automatic texts read the way they are sent (amends D212, D239)
+
+- **Each text is one card with a switch beside its title.** Off shows only that row. Each reminder has the same switch on its row, and off keeps its words and time.
+- **A box shows the words as they arrive**, with the business's name and [day] in place of codes. The stored text doesn't change. No preview repeats what the box says.
+- A switch saves when pressed. Changed words or times wait for Save, because saving moves reminders that are planned already.
+- Menus show plain values. "More options" opens by itself when one of them was changed.
+- **Business hours and Calling say what an after-hours call really does** under the workspace's setting, with somebody on call and without.
+- On call is one line per shift and one button. Shifts that have not started are under "Coming up".
+- With 25 greetings kept, "Record another" says so and offers to delete one, asking first.
+- An error never shows its number.
+
 ## D253 - blocked numbers, keys, devices and the audit log are rows (amends D190, D213, D215, D239)
 
 - **A row says who or what and when.** Pressing it shows the rest and what can be done: who blocked a number and why, what a key may do, where a device was. There is no count of sign-ins.
@@ -11561,6 +11572,14 @@ Both pages explained themselves at length, and what mattered most came last or h
 - Pressing somebody under "Your team's devices" shows their devices before it offers to sign them out.
 - What's new shows five entries by day, without "New" marks. On the website the whole entry is the link.
 - Help says that we reply by email and what is sent along, and nothing else.
+
+## D254 - every fact once per page on the website (amends COPY-V2)
+
+- **A page says a fact once, where the reader needs it.** That goes for the questions at its foot as well. Where COPY-V2 asks for a repeat, this wins. The visual system stays.
+- The full price list is only on Pricing, the table with competitors only on Compare, and the amounts of texts and minutes only in the fair use policy, which Pricing and Calls link to.
+- Home shows two plans, the guarantee and the one US fee.
+- Nothing is priced that can't be bought, and nobody is criticised for a price we charge too.
+- The timeline of the first week is for US readers only, and closing lines follow the reader's country.
 
 ## D256 - setting up asks one thing per screen (amends D178, D208)
 

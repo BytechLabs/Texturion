@@ -27,7 +27,7 @@ export const salonsEn = {
   h1: "A front desk, even if you don't have one.",
   heroSubBefore:
     "A running-late text only helps if somebody sees it before the chair sits empty, and a booking call only helps if somebody picks it up. Loonext gives the whole floor one inbox, so confirmations, reschedules and waitlist fills get handled by whoever is free, not whoever's phone it landed on.",
-  heroSubAfter: "a month for the whole salon.",
+  heroSubAfter: "a month, flat, for up to 3 people.",
   heroTruth: "One inbox for the whole floor · {chip} · Month to month",
 
   painH2:
@@ -106,9 +106,8 @@ export const salonsEn = {
   featureNoAppBody:
     "It works like texting on the phone your team already carries. Open a link and you're in, with push notifications when a client replies.",
 
-  pricingH2After: "a month for the whole salon.",
   pricingBodyBefore:
-    "Starter covers 3 people, 1 local number, and texting sized for confirming a full book and working a waitlist on a fair-use basis, not a hard cap; a plain confirmation counts as one text, and the composer shows the count before you send. More chairs, or a second location? Pro is",
+    "Starter covers 3 people and 1 local number. More chairs, or a second location? Pro is",
   pricingBodyAfter:
     "for up to 15 people and a second number to keep two shops separate.",
 
@@ -153,7 +152,7 @@ export const salonsFr: Translated<typeof salonsEn> = {
   h1: "Une réception, même si vous n'en avez pas.",
   heroSubBefore:
     "Un texto « je suis en retard » n'aide que si quelqu'un le voit avant que la chaise reste vide, et un appel pour un rendez-vous n'aide que si quelqu'un le prend. Loonext donne à tout le plancher une seule ligne, alors les confirmations, les changements d'horaire et les places de liste d'attente sont pris en charge par qui est libre, pas par celui sur le téléphone de qui c'est tombé.",
-  heroSubAfter: "par mois pour tout le salon.",
+  heroSubAfter: "par mois, prix fixe, pour un maximum de 3 personnes.",
   heroTruth:
     "Une seule boîte pour tout le plancher · {chip} · Au mois",
 
@@ -234,9 +233,8 @@ export const salonsFr: Translated<typeof salonsEn> = {
   featureNoAppBody:
     "Ça fonctionne comme des textos sur le téléphone que votre équipe a déjà. Ouvrez un lien et vous êtes dedans, avec des notifications quand une cliente répond.",
 
-  pricingH2After: "par mois pour tout le salon.",
   pricingBodyBefore:
-    "Starter couvre 3 personnes, 1 numéro local, et des textos taillés pour confirmer un carnet complet et travailler une liste d'attente sur une base d'utilisation équitable, pas un plafond rigide ; une confirmation simple compte pour un texto, et le champ de saisie montre le compte avant l'envoi. Plus de chaises, ou un deuxième emplacement ? Pro est à",
+    "Starter couvre 3 personnes et 1 numéro local. Plus de chaises, ou un deuxième emplacement ? Pro est à",
   pricingBodyAfter:
     "pour un maximum de 15 personnes et un deuxième numéro pour garder deux salons séparés.",
 

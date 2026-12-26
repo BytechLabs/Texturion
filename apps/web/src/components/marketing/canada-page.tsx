@@ -2,10 +2,9 @@
  * /canada, the Canada-first page, on the v4 "FIRST RESPONSE" CANADA template
  * (DESIGN-DIRECTION v4 §6, COPY-DECK v2).
  *
- * Dateline `DAY ONE · NO WAIT` → H1 "In Canada? You can text customers
- * today." → the flipped first-week timeline leads (green Day 0 node only:
- * the waiting segment does not exist; green is allowed to lead this one
- * page) → why there's no registration wait → province availability as an
+ * H1 "In Canada? You can text customers today." → a green "live today" card
+ * (green is allowed to lead this one page). The hero and one question say
+ * there is no registration; nothing else repeats it. → Province availability as an
  * Honesty Ledger, computed from the same NANP table the app picks numbers
  * from (@loonext/shared, nothing invented) → CASL consent records (the real
  * component) → USD Truth Strip → the enable-US-texting-later path → FAQ →
@@ -49,18 +48,18 @@ const PATH = "/canada";
 /* shown is one the app could actually assign (nothing invented, Law 7).     */
 /* -------------------------------------------------------------------------- */
 
-/** Canada Post province/territory code → display name, in ledger order. */
-const PROVINCE_KEYS: [string, keyof CanadaCopy][] = [
-  ["BC", "provinceBc"],
-  ["AB", "provinceAb"],
-  ["SK", "provinceSk"],
-  ["MB", "provinceMb"],
-  ["ON", "provinceOn"],
-  ["QC", "provinceQc"],
-  ["NB", "provinceNb"],
-  ["NS", "provinceNs"],
-  ["PE", "provincePe"],
-  ["NL", "provinceNl"],
+/** Canada Post province/territory codes → display name, in ledger order. */
+const PROVINCE_KEYS: [string[], keyof CanadaCopy][] = [
+  [["BC"], "provinceBc"],
+  [["AB"], "provinceAb"],
+  [["SK"], "provinceSk"],
+  [["MB"], "provinceMb"],
+  [["ON"], "provinceOn"],
+  [["QC"], "provinceQc"],
+  [["NB"], "provinceNb"],
+  // They share their codes, and the table files both under Nova Scotia.
+  [["NS", "PE"], "provinceNsPe"],
+  [["NL"], "provinceNl"],
 ];
 
 /** The territories share one geographic code; shown as a single ledger row. */
@@ -81,9 +80,9 @@ function codesForRegions(regions: string[]): string[] {
 
 function ProvinceLedger({ copy }: { copy: CanadaCopy }) {
   const rows: { label: string; codes: string[] }[] = [
-    ...PROVINCE_KEYS.map(([region, key]) => ({
+    ...PROVINCE_KEYS.map(([regions, key]) => ({
       label: copy[key],
-      codes: codesForRegions([region]),
+      codes: codesForRegions(regions),
     })),
     { label: copy.provinceTerritories, codes: codesForRegions(TERRITORIES) },
   ];
@@ -121,11 +120,10 @@ function ProvinceLedger({ copy }: { copy: CanadaCopy }) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* The flipped first-week timeline: a green Day 0 node, and the waiting       */
-/* segment shown as the thing that does not exist here.                       */
+/* The hero card: your number is live the day you sign up.                    */
 /* -------------------------------------------------------------------------- */
 
-function FlippedTimeline({ copy }: { copy: CanadaCopy }) {
+function LiveCard({ copy }: { copy: CanadaCopy }) {
   return (
     <FrCard className="p-6 sm:p-8">
       <div className="flex gap-4">
@@ -136,24 +134,13 @@ function FlippedTimeline({ copy }: { copy: CanadaCopy }) {
           <Check className="size-5" strokeWidth={2.5} />
         </span>
         <div>
-          <p className="fr-eyebrow text-[color:var(--fr-ink-55)]">
-            {copy.timelineDayZero}
-          </p>
-          <h3 className="fr-h3 mt-2 text-[color:var(--fr-ink)]">
+          <h3 className="fr-h3 text-[color:var(--fr-ink)]">
             {copy.timelineLiveTitle}
           </h3>
           <p className="font-body-mkt mt-2 text-[15px] leading-relaxed text-[color:var(--fr-ink-70)]">
             {copy.timelineLiveBody}
           </p>
         </div>
-      </div>
-      <div className="mt-6 rounded-xl bg-[color:var(--fr-frost)] px-4 py-3.5">
-        <p className="fr-eyebrow text-[color:var(--fr-ink-55)]">
-          {copy.timelineReviewTitle}
-        </p>
-        <p className="font-body-mkt mt-1.5 text-[14px] leading-relaxed text-[color:var(--fr-ink-70)]">
-          {copy.timelineReviewBody}
-        </p>
       </div>
     </FrCard>
   );
@@ -179,21 +166,8 @@ export function CanadaPageBody({ locale = "en" }: { locale?: MarketingLocale }) 
             {copy.heroBody} <PlanPrice plan="starter" /> {copy.heroPriceAfter}
           </>
         }
-        panel={<FlippedTimeline copy={copy} />}
+        panel={<LiveCard copy={copy} />}
       />
-
-      <FeatureSection
-        ground="frost"
-        eyebrow={copy.noWaitEyebrow}
-        heading={copy.noWaitTitle}
-      >
-        <p>
-          {copy.noWaitBodyOne}
-        </p>
-        <p>
-          {copy.noWaitBodyTwo}
-        </p>
-      </FeatureSection>
 
       <FeatureSection
         eyebrow={copy.numbersEyebrow}
@@ -253,10 +227,6 @@ export function CanadaPageBody({ locale = "en" }: { locale?: MarketingLocale }) 
         heading={copy.truthEyebrow}
         items={[
           {
-            text: copy.truthDayOne,
-            good: true,
-          },
-          {
             text: copy.truthBilling,
             good: true,
           },
@@ -273,9 +243,6 @@ export function CanadaPageBody({ locale = "en" }: { locale?: MarketingLocale }) 
           {copy.truthPlansStarterAfter}{" "}
           <PlanPrice plan="pro" />
           {copy.truthPlansProAfter}
-        </p>
-        <p>
-          {copy.truthFeeBefore} <RegistrationFee /> {copy.truthFeeAfter}
         </p>
       </PricingSnippet>
 

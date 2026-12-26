@@ -16,7 +16,6 @@ import { formatMoney } from "@loonext/shared";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { homeCopy } from "@/i18n/marketing/home";
 import { MonoFigure } from "@/components/marketing/fr";
-import { PlanPrice } from "@/components/marketing/pricing/plan-price";
 
 const MISSED = 5;
 const RATE_PCT = 25;
@@ -50,6 +49,7 @@ export function MissedTextCalculatorStatic({
   locale?: MarketingLocale;
 } = {}) {
   const copy = homeCopy(locale);
+  const percent = (RATE_PCT / 100).toLocaleString(locale, { style: "percent" });
   const money = (dollars: number) => formatMoney(dollars * 100, "usd", "usd", locale);
   return (
     <div className="fr-card p-6">
@@ -62,7 +62,7 @@ export function MissedTextCalculatorStatic({
         />
         <StaticField
           label={copy.mathBooked}
-          display={`${RATE_PCT}%`}
+          display={percent}
         />
         <StaticField label={copy.mathJobValue} display={money(JOB_VALUE)} />
       </div>
@@ -79,21 +79,17 @@ export function MissedTextCalculatorStatic({
             tone="flare"
             className="mt-1"
           />
-          <span className="mt-1 block text-[0.9375rem] text-[color:var(--fr-ink)]">
+          <span className="mt-4 block text-[0.9375rem] text-[color:var(--fr-ink)]">
             {copy.mathLost}
           </span>
         </p>
         <p className="fr-mono-data mt-3 text-[0.8125rem] text-[color:var(--fr-ink-55)]">
-          {MISSED} × {RATE_PCT}% × {money(JOB_VALUE)} × {copy.mathWeeks}
+          {MISSED} × {percent} × {money(JOB_VALUE)} × {copy.mathWeeks}
         </p>
       </div>
 
       <p className="mt-4 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink-55)]">
-        {copy.mathNoteBefore}{" "}
-        <span className="fr-mono-data text-[color:var(--fr-ink)]">
-          <PlanPrice plan="starter" />
-        </span>{" "}
-        {copy.mathNoteAfter}
+        {copy.mathNote}
       </p>
     </div>
   );

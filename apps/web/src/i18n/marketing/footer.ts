@@ -37,7 +37,8 @@ export const footerEn = {
   headingProduct: "Product",
   headingWhoItsFor: "Who it's for",
   headingCompare: "Compare",
-  headingCompanyLegal: "Company and legal",
+  headingCompany: "Company",
+  headingLegal: "Legal",
 
   sharedInbox: "Shared inbox",
   calls: "Calls and voicemail",
@@ -92,7 +93,8 @@ export const footerFr: Translated<typeof footerEn> = {
   headingProduct: "Produit",
   headingWhoItsFor: "Pour qui",
   headingCompare: "Comparer",
-  headingCompanyLegal: "L'entreprise et le juridique",
+  headingCompany: "Entreprise",
+  headingLegal: "Juridique",
 
   sharedInbox: "Boîte de réception partagée",
   calls: "Appels et messagerie vocale",

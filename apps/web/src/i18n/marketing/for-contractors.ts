@@ -25,7 +25,7 @@ export const contractorsEn = {
   h1: "One inbox for the whole contracting crew.",
   heroSubBefore:
     "The homeowner's change request is worth real money, if it lands where the crew can see it and gets approved in writing. Loonext gives the client, the GC and the subs one business number to text or call, and the crew one shared inbox, so every decision is on the record and every job that comes out of it has an owner.",
-  heroSubAfter: "a month.",
+  heroSubAfter: "a month, flat, for up to 3 people.",
   heroTruth: "Job texts off your personal cell · {chip} · Month to month",
 
   painH2: "The change order is in a text conversation on your estimator's phone.",
@@ -108,9 +108,8 @@ export const contractorsEn = {
   featureNumberBody:
     "A local number on the estimate that stays with the company. When a crew member moves on, the conversations and contacts don't leave with their phone.",
 
-  pricingH2After: "a month for the whole crew.",
   pricingBodyBefore:
-    "Starter covers 3 people, 1 local number, and texting sized for a small crew running a couple of jobs on a fair-use basis, not a hard cap, and the composer shows the count before you send. Running a bigger crew with subs, or want the office and the field on separate numbers? Pro is",
+    "Starter covers 3 people and 1 local number. Running a bigger crew with subs, or want the office and the field on separate numbers? Pro is",
   pricingBodyAfter: "for up to 15 people and 2 numbers.",
 
   truthSuiteBefore:
@@ -160,7 +159,7 @@ export const contractorsFr: Translated<typeof contractorsEn> = {
   h1: "Une seule ligne pour toute l'équipe de construction.",
   heroSubBefore:
     "La demande de changement du propriétaire vaut de vrais dollars, si elle atterrit là où l'équipe la voit et qu'elle est approuvée par écrit. Loonext donne au client, à l'entrepreneur général et aux sous-traitants un seul numéro d'entreprise pour écrire ou appeler, et à l'équipe une seule boîte partagée, pour que chaque décision soit au dossier et que chaque job qui en sort ait un responsable.",
-  heroSubAfter: "par mois.",
+  heroSubAfter: "par mois, prix fixe, pour un maximum de 3 personnes.",
   heroTruth:
     "Les textos de chantier hors de votre cellulaire personnel · {chip} · Au mois",
 
@@ -247,9 +246,8 @@ export const contractorsFr: Translated<typeof contractorsEn> = {
   featureNumberBody:
     "Un numéro local sur la soumission qui reste avec la compagnie. Quand un membre de l'équipe s'en va, les conversations et les contacts ne partent pas avec son téléphone.",
 
-  pricingH2After: "par mois pour toute l'équipe.",
   pricingBodyBefore:
-    "Starter couvre 3 personnes, 1 numéro local, et des textos taillés pour une petite équipe qui mène quelques chantiers sur une base d'utilisation équitable, pas un plafond rigide, et le champ de saisie montre le compte avant l'envoi. Vous menez une plus grosse équipe avec des sous-traitants, ou vous voulez le bureau et le terrain sur des lignes séparées ? Pro est à",
+    "Starter couvre 3 personnes et 1 numéro local. Vous menez une plus grosse équipe avec des sous-traitants, ou vous voulez le bureau et le terrain sur des lignes séparées ? Pro est à",
   pricingBodyAfter: "pour un maximum de 15 personnes et 2 numéros.",
 
   truthSuiteBefore:

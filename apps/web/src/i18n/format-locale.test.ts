@@ -125,10 +125,6 @@ const FIXED_LOCALE: readonly { file: string; why: string }[] = [
     file: "app/(marketing)/compare/verification.ts",
     why: "Marketing pages carry their own locale in the route (D138), not the app's setting.",
   },
-  {
-    file: "components/marketing/interactive/missed-text-calculator.tsx",
-    why: "Marketing calculator, USD.",
-  },
 ];
 
 const isFixedLocale = (list: string): boolean =>
