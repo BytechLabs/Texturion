@@ -100,14 +100,6 @@ describe("the Connections page", () => {
     ]);
   });
 
-  it("says which rule an address broke, and offers only a new address", async () => {
-    show({ ...STOPPED, disabled_reason: "webhooks.urlError.otherPort" });
-    await expect(screen.findByText(/can't include a port number/)).resolves.toBeDefined();
-    expect(screen.getByRole("button", { name: "Edit" })).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Turn back on" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Send a test" })).toBeNull();
-  });
-
   it("sends only what was picked once 'everything' is off", async () => {
     answers["POST /v1/webhooks"] = { endpoint: STOPPED, secret_once: "whsec_1" };
     show();

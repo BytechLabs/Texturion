@@ -58,8 +58,8 @@ describe(runWebhookDisableEmails, () => {
   });
 
   it.each([
-    ["en", "can't include a port number"],
-    ["fr-CA", "ne peut pas contenir de numéro de port"],
+    ["en", "can't have a number like :8443"],
+    ["fr-CA", "ne peut pas contenir de numéro comme :8443"],
   ])("says which address was refused, and why: %s", async (locale, why) => {
     const db = supabaseStub(env);
     db.on("POST", "/rest/v1/rpc/api_claim_webhook_disable_emails", () => [
