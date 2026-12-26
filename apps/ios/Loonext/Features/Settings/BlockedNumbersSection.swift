@@ -11,6 +11,9 @@ struct BlockedNumbersSectionView: View {
 
     @State private var state: LoadState<BlockedNumbers> = .loading
     @State private var tries = 0
+    @State private var target: BlockedSender?
+    @State private var isUnblocking = false
+    @State private var unblockError: String?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -48,14 +51,60 @@ struct BlockedNumbersSectionView: View {
             VStack(alignment: .leading, spacing: 0) {
                 CallEffectNote(scope: scope, reason: "blocked")
                 ForEach(Array(blocked.senders.enumerated()), id: \.element.id) { index, sender in
-                    if index > 0 { Divider() }
-                    BlockedNumberRow(
-                        scope: scope,
-                        messaging: messaging,
-                        sender: sender,
-                        blockedBy: sender.blocked_by.flatMap { blocked.nameByUserId[$0] }
+                    if index > 0 { RowDivider() }
+                    ItemRow(
+                        title: sender.title,
+                        copyValue: sender.phone_e164,
+                        detail: sender.numberUnderTitle.map { TimedText(visible: $0, spoken: $0) },
+                        onOpen: { target = sender }
                     )
                 }
+            }
+        }
+        .sheet(item: $target, onDismiss: { unblockError = nil }) { sender in
+            ConfirmSheet(
+                title: sender.title,
+                message: detail(sender, blockedBy: sender.blocked_by.flatMap { blocked.nameByUserId[$0] }),
+                confirmLabel: t("settingsMore.blockedNumbersUnblock"),
+                pending: isUnblocking,
+                error: unblockError,
+                onConfirm: { unblock(sender, in: blocked) },
+                onDismiss: { target = nil }
+            )
+        }
+    }
+
+    /// Who blocked it, when and why, under the number when the title is a name.
+    private func detail(_ sender: BlockedSender, blockedBy: String?) -> String {
+        let date = TimestampFormat.longDate(sender.created_at, locale: appLocale)
+        let blocked = date.map { date in
+            guard let blockedBy, !blockedBy.isBlank else {
+                return t("settingsMore.blockedNumbersOn", ["date": date])
+            }
+            return t("settingsMore.blockedNumbersBy", ["name": blockedBy, "date": date])
+        }
+        let reason = sender.reason.map { t("settingsMore.blockedNumbersReason", ["reason": $0]) }
+        return [sender.numberUnderTitle, blocked, reason].compactMap { $0 }.joined(separator: "\n")
+    }
+
+    private func unblock(_ sender: BlockedSender, in blocked: BlockedNumbers) {
+        isUnblocking = true
+        unblockError = nil
+        Task {
+            defer { isUnblocking = false }
+            do {
+                try await messaging.unblockSender(companyId: scope.companyId, id: sender.id)
+                Haptics.confirm()
+                target = nil
+                state = .ready(
+                    BlockedNumbers(
+                        senders: blocked.senders.filter { $0.id != sender.id },
+                        nameByUserId: blocked.nameByUserId
+                    )
+                )
+                scope.showMessage(t("thread.numberUnblocked"))
+            } catch {
+                unblockError = error.userMessage
             }
         }
     }
@@ -82,108 +131,19 @@ struct BlockedNumbersSectionView: View {
         }
     }
 
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
     }
 }
 
-/// Stays after unblocking, with Block in its place, so a wrong tap can be put back.
-@MainActor
-private struct BlockedNumberRow: View {
-    let scope: SettingsScope
-    let messaging: MessagingRepository
-    let sender: BlockedSender
-    let blockedBy: String?
-
-    @State private var blockId: String?
-    @State private var busy = false
-
-    @Environment(\.appLocale) private var appLocale
-
-    init(
-        scope: SettingsScope,
-        messaging: MessagingRepository,
-        sender: BlockedSender,
-        blockedBy: String?
-    ) {
-        self.scope = scope
-        self.messaging = messaging
-        self.sender = sender
-        self.blockedBy = blockedBy
-        _blockId = State(initialValue: sender.id)
+private extension BlockedSender {
+    var title: String {
+        guard let contact_name, !contact_name.isBlank else { return formatPhone(phone_e164) }
+        return contact_name
     }
 
-    private var name: String? {
-        guard let name = sender.contact_name, !name.isBlank else { return nil }
-        return name
-    }
-
-    private var blockedLine: String? {
-        guard blockId != nil,
-              let date = TimestampFormat.longDate(sender.created_at, locale: appLocale)
-        else { return nil }
-        guard let blockedBy, !blockedBy.isBlank else {
-            return t("settingsMore.blockedNumbersOn", ["date": date])
-        }
-        return t("settingsMore.blockedNumbersBy", ["name": blockedBy, "date": date])
-    }
-
-    var body: some View {
-        let action = t(blockId == nil ? "settingsMore.blockedNumbersBlock" : "settingsMore.blockedNumbersUnblock")
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                if let name {
-                    Text(name)
-                        .font(.golos(15))
-                        .foregroundStyle(BrandColor.ink)
-                }
-                CopyablePhoneNumber(number: sender.phone_e164)
-                    .font(.golos(name == nil ? 15 : 13))
-                    .foregroundStyle(BrandColor.ink)
-                if let blockedLine { detail(blockedLine) }
-                if let reason = sender.reason {
-                    detail(t("settingsMore.blockedNumbersReason", ["reason": reason]))
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button(action) { toggle() }
-                .font(.golos(14, weight: .semibold))
-                .foregroundStyle(BrandColor.olive)
-                .buttonStyle(.plain)
-                .frame(minWidth: 44, minHeight: 44)
-                .disabled(busy)
-                .accessibilityLabel("\(action) \(formatPhone(sender.phone_e164))")
-        }
-        .padding(.vertical, 8)
-    }
-
-    private func detail(_ text: String) -> some View {
-        Text(text)
-            .font(.golos(12))
-            .foregroundStyle(BrandColor.muted600)
-    }
-
-    private func toggle() {
-        busy = true
-        Task {
-            do {
-                if let blocked = blockId {
-                    try await messaging.unblockSender(companyId: scope.companyId, id: blocked)
-                    blockId = nil
-                } else {
-                    blockId = try await messaging.blockSender(
-                        companyId: scope.companyId, phoneE164: sender.phone_e164
-                    ).id
-                }
-                Haptics.confirm()
-            } catch {
-                scope.showMessage(error.userMessage)
-            }
-            busy = false
-        }
-    }
-
-    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
-        AppStrings.translate(appLocale, key, vars)
+    var numberUnderTitle: String? {
+        let number = formatPhone(phone_e164)
+        return number == title ? nil : number
     }
 }

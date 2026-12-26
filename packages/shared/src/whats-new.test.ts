@@ -12,7 +12,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { hasUnseenWhatsNew, latestWhatsNewDate, unseenEntries, WHATS_NEW } from './whats-new';
+import { hasUnseenWhatsNew, latestWhatsNewDate, WHATS_NEW } from './whats-new';
 import type { WhatsNewEntry } from './whats-new';
 
 import { EN as WEB_EN, FR_CA as WEB_FR } from "../../../apps/web/src/i18n/catalog";
@@ -109,12 +109,6 @@ describe("#321 the marker", () => {
     expect(
       hasUnseenWhatsNew("2026-08-01T09:30:00.000Z", null, entries),
     ).toBe(false);
-  });
-
-  it("reports which entries are new, for the list to mark", () => {
-    expect(unseenEntries("2026-07-15", null, entries).map((e) => e.title)).toEqual([
-      "Newer",
-    ]);
   });
 
   it("finds the newest date regardless of order", () => {

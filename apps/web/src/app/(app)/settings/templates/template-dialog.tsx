@@ -33,7 +33,7 @@ import { useCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 import { useCreateTemplate, useTemplates, useUpdateTemplate } from "@/lib/api/templates";
 import type { Template } from "@/lib/api/types";
-import { formatTimestamp } from "@/lib/format/time";
+import { timeInWords } from "@/lib/format/time";
 import { previewTemplate, SAMPLE_FIRST_NAME } from "@/lib/settings/away-preview";
 import { cn } from "@/lib/utils";
 
@@ -96,18 +96,9 @@ type FormValues = z.infer<ReturnType<typeof makeSchema>>;
 function lastChange(template: Template, t: Translate): string {
   const by = template.updated_by_name;
   return (
-    t("appShell.templateUpdatedAgo", { when: sinceChange(template.updated_at, t) }) +
+    t("appShell.templateUpdatedAgo", { when: timeInWords(template.updated_at, t, "long") }) +
     (by === null ? "" : t("appShell.templateUpdatedBy", { name: by }))
   );
-}
-
-/** A time inside a sentence: the first hour in words, where a list would say "8m". */
-function sinceChange(iso: string, t: Translate): string {
-  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (minutes >= 60 || minutes < 0) return formatTimestamp(iso, { style: "long", t });
-  if (minutes === 0) return t("thread.agoJustNow");
-  if (minutes === 1) return t("thread.agoOneMinute");
-  return t("thread.agoMinutes", { count: minutes });
 }
 
 /** Create/edit dialog for saved replies (G8 Templates; RHF + zod per G12). */

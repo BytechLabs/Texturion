@@ -36,6 +36,10 @@ struct AuditFilters: Equatable {
     var kind: AuditKind?
     var period = AuditPeriod.anyTime
 
+    var count: Int {
+        [actor != nil, kind != nil, period != .anyTime].count { $0 }
+    }
+
     /// This month and the ones before it that can hold a change, newest first.
     static func months(now: Date = Date(), calendar: Calendar = .current) -> [Date] {
         guard let thisMonth = calendar.dateInterval(of: .month, for: now)?.start else { return [] }
@@ -71,23 +75,31 @@ struct AuditFilters: Equatable {
 struct AuditLogSectionView: View {
     let scope: SettingsScope
 
-    @State private var filters = AuditFilters()
+    @State private var filters: AuditFilters
     @State private var members: [Member] = []
     @State private var state: LoadState<Page<AuditEntry>> = .loading
+    /// Kept while another filter loads, so the buttons do not blink away and back.
+    @State private var hasEntries = false
+    @State private var isFiltering = false
     @State private var loadingOlder = false
     @State private var exporting = false
     @State private var exported: ExportedCsv?
 
     @Environment(\.appLocale) private var appLocale
 
-    private var canExport: Bool {
+    init(scope: SettingsScope, filters: AuditFilters = AuditFilters()) {
+        self.scope = scope
+        _filters = State(initialValue: filters)
+    }
+
+    private var hasRows: Bool {
         guard case .ready(let page) = state else { return false }
-        return !exporting && !page.data.isEmpty
+        return !page.data.isEmpty
     }
 
     var body: some View {
         VStack(spacing: 12) {
-            filterRows
+            header
             switch state {
             case .loading:
                 ListSkeleton(rows: 6, lines: 2, inset: 0)
@@ -117,27 +129,47 @@ struct AuditLogSectionView: View {
         }
     }
 
-    private var filterRows: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
+    /// What the log is, Filter, and Export in the menu. An empty log has neither of the two.
+    private var header: some View {
+        HStack(spacing: 8) {
+            ReadOnlyLine(t("settingsMore.auditIntro"))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if hasEntries || filters.count > 0 {
+                ListFilterButton(count: filters.count) { isFiltering = true }
+                    .sheet(isPresented: $isFiltering) { filterSheet }
+            }
+            if hasRows {
+                Menu {
+                    Button(t(exporting ? "contactsTasks.exporting" : "contactsTasks.exportCsv")) { export() }
+                        .disabled(exporting)
+                } label: {
+                    PaperIconButton.icon(systemImage: "ellipsis", foreground: BrandColor.ink)
+                        .contentShape(Circle())
+                }
+                .accessibilityLabel(t("recordMenu.moreActions"))
+            }
+        }
+    }
+
+    private var filterSheet: some View {
+        SettingSheet(title: t("inbox.filterAction")) {
+            VStack(alignment: .leading, spacing: 12) {
                 SelectField(
                     options: whoOptions, selected: filters.actor, label: t("settingsMore.auditPerson"), fillsWidth: true
                 ) { filters.actor = $0 }
                 SelectField(
                     options: kindOptions, selected: filters.kind, label: t("settingsMore.auditChange"), fillsWidth: true
                 ) { filters.kind = $0 }
-            }
-            HStack(spacing: 8) {
                 SelectField(
                     options: periodOptions, selected: filters.period, label: t("settingsMore.auditWhen"),
                     fillsWidth: true
                 ) { filters.period = $0 }
-                Button { export() } label: {
-                    Text(t(exporting ? "contactsTasks.exporting" : "contactsTasks.exportCsv"))
-                        .frame(maxWidth: .infinity)
+                if filters.count > 0 {
+                    Button { filters = AuditFilters() } label: {
+                        Text(t("contactsTasks.clearFilters")).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.secondary)
                 }
-                .buttonStyle(.secondary)
-                .disabled(!canExport)
             }
         }
     }
@@ -163,7 +195,7 @@ struct AuditLogSectionView: View {
 
     @ViewBuilder
     private var noChanges: some View {
-        if filters == AuditFilters() {
+        if filters.count == 0 {
             EmptyState(
                 title: t("settingsMore.auditEmpty"),
                 description: t("settingsMore.auditEmptyBody"),
@@ -220,6 +252,7 @@ struct AuditLogSectionView: View {
             let page = try await scope.repo.auditLog(scope.companyId, query: filters.query(lang: appLocale))
             guard !Task.isCancelled else { return }
             state = .ready(page)
+            if !page.data.isEmpty { hasEntries = true }
         } catch {
             guard !Task.isCancelled else { return }
             state = .failed(error.userMessage)

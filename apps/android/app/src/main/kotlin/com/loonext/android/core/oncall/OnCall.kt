@@ -114,13 +114,6 @@ object OnCall {
 
     const val DELIVERY_HEADING_KEY = "domain.deliveryHeading"
 
-    /**
-     * THE PROMISE THAT MAKES A QUIETER SETTING PICKABLE. Without it nobody
-     * chooses one, because the fear is missing the call that mattered — and
-     * they go back to turning notifications off entirely.
-     */
-    const val DELIVERY_URGENT_ALWAYS_KEY = "domain.deliveryUrgentAlways"
-
     const val DELIVERY_IMMEDIATE = "immediate"
     const val DELIVERY_BATCHED = "batched"
     const val DELIVERY_SUMMARY = "summary"
