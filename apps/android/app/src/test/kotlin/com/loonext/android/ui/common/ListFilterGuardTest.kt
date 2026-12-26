@@ -26,6 +26,7 @@ class ListFilterGuardTest {
         ),
         roster = listOf(
             GuardException("features/foryou/ForYouTab.kt", icon, 1, "The For you edit-layout button: it arranges cards, it filters nothing."),
+            GuardException("features/lou/LouTab.kt", icon, 1, "The way to Lou's settings: it filters nothing."),
         ),
     )
 

@@ -60,7 +60,9 @@ struct LouTab: View {
             ScreenTitle(text: t("shell.navLou"))
             Spacer(minLength: 0)
             if !talk.turns.isEmpty {
-                LinkButton(t("shell.louAskClear")) { talk.clear() }
+                Button(t("shell.louAskClear")) { talk.clear() }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
             }
             PaperIconButton(systemImage: "slider.horizontal.3", label: t("shell.louSettings")) {
                 AppRouter.shared.openSettingsSection = .ai

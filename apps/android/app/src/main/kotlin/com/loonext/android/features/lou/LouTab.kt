@@ -51,7 +51,6 @@ import com.loonext.android.features.compose.ComposerField
 import com.loonext.android.ui.common.EmptyState
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.ItemRow
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.PaperCard
@@ -108,7 +107,7 @@ internal fun LouTab(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             ScreenTitle(t("shell.navLou"), Modifier.weight(1f))
-            if (turns.isNotEmpty()) LinkButton(onClick = talk::clear) { Text(t("shell.louAskClear")) }
+            if (turns.isNotEmpty()) SecondaryButton(onClick = talk::clear, compact = true) { Text(t("shell.louAskClear")) }
             PaperIconButton(Icons.Outlined.Tune, t("shell.louSettings"), onClick = onOpenSettings)
         }
         when (settings) {
