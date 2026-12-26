@@ -11524,3 +11524,11 @@ Every row of the settings list had a sentence under its name. Most were cut off 
 - **A payment that failed comes first**, for whoever can pay it. It stops every text and takes a minute to fix. After that comes what a number or the US registration waits on.
 - The page the button opens says it in full, so the line isn't there.
 - On a computer the line sits over the page in Settings, so the list of pages never moves.
+
+## D255 - Numbers, Templates and Workspace are rows (amends D211)
+
+- **What is done once a year is a row that opens**: the button for a website, where customers come from, exporting, closing, business identification.
+- **A US registration shows only what it waits on.** Waiting for a code, the code box comes first and nothing else can be pressed but a new code. In review it is one line, with nothing to edit until the carriers answer. Approved it is one line at the foot.
+- Contact fields save one at a time, each in its own window.
+- Templates show [first name] in place of codes. Those without a category have a card of their own.
+- **The phones' settings list starts with plain rows**: who you are, your number, which copies, and handing the phone over. Its groups have the website's names and order.
