@@ -346,8 +346,8 @@ describe("eventSentence, quotes (D223)", () => {
   it("says what happened to a quote, and what it was", () => {
     expect(NARRATED_QUOTE_EVENT_TYPES.map((type) => said(type, "sam"))).toEqual([
       "Sam Ortiz sent a quote: $450, Paint the hall",
-      "They accepted the quote: $450, Paint the hall",
-      "Sam Ortiz marked the quote declined: $450, Paint the hall",
+      "They said yes to the quote: $450, Paint the hall",
+      "Sam Ortiz noted that they said no: $450, Paint the hall",
       "Sam Ortiz withdrew the quote: $450, Paint the hall",
       "Sam Ortiz reopened the quote: $450, Paint the hall",
     ]);

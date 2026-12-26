@@ -143,6 +143,18 @@ it("offers On my way on the day of a visit, and says what the press will send", 
   await waitFor(() => expect(apiFetch.mock.calls.find(([path]) => path === "/v1/messages/send")?.[1].body.body).toContain("about 20 minutes"));
 });
 
+it("shows the crew who is on the way, and doesn't offer to say it again", async () => {
+  const said20 = said("m1", 0, { direction: "outbound", body: "On my way - about 20 minutes.", status: "delivered", sent_by_user_id: "sam" });
+  const visit = task({ scheduled_at: from(1), assignee_ids: ["me"], assigned_user_id: "me" });
+  const { bar } = await show({ tasks: [visit], messages: [said20] });
+  await expect(bar.findByText(/^Sam is on the way, about /)).resolves.toBeInstanceOf(Element);
+  expect(bar.queryByRole("button", { name: "On my way" })).toBeNull();
+  expect(bar.getByRole("button", { name: "Mark done" })).toBeInstanceOf(Element);
+  cleanup();
+  const own = await show({ tasks: [visit], messages: [{ ...said20, sent_by_user_id: "me" }] });
+  await expect(own.bar.findByText(/^You're on the way, about /)).resolves.toBeInstanceOf(Element);
+});
+
 it("asks whether it is done once the visit is under way, or it is somebody else's", async () => {
   const { bar } = await show({ tasks: [task({ scheduled_at: from(-1) })] });
   await expect(bar.findByRole("button", { name: "Mark done" })).resolves.toBeInstanceOf(Element);
@@ -209,11 +221,13 @@ it("keeps the notes folded, with their details first and the finished ones last"
   expect(rows[1]).toContain("Dog is loose");
 });
 
-it("offers the booking with the work they said yes to, not twice", async () => {
+it("offers the booking with the quote they said yes to, in the words of the line", async () => {
   const wanted = task({ id: "t9", title: "Repipe the bath" });
   const { panel } = await show({ quotes: [quote()], tasks: [wanted, task({})] });
   await panel.findByText("Repipe the bath");
-  expect(panel.getByRole("button", { name: "Book the work" }).closest("li")?.textContent).toContain("Repipe the bath");
+  const row = panel.getByRole("button", { name: "Book the work" }).closest("li")?.textContent;
+  expect(row).toContain("Said yes to $1,800");
+  expect(row).not.toContain("Repipe the bath");
   expect(panel.getAllByRole("button", { name: "Book the work" })).toHaveLength(1);
   cleanup();
   const booked = await show({ quotes: [quote({ task: { id: "t9", booked: true } })], tasks: [{ ...wanted, scheduled_at: from(30) }] });

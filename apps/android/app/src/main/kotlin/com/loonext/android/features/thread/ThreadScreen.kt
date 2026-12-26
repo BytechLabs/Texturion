@@ -645,7 +645,8 @@ private fun ThreadLoaded(
         if (controller.newestMessageId == null) return@LaunchedEffect
         // Paging down an anchored window changes the first row too.
         if (controller.awayFromNewest) return@LaunchedEffect
-        if (listState.firstVisibleItemIndex <= 1) {
+        val ours = controller.messages.firstOrNull()?.sent_by_user_id == me.user_id
+        if (ours || listState.firstVisibleItemIndex <= 1) {
             listState.scrollToItem(0)
         } else {
             showNewPill = true

@@ -528,8 +528,8 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
       {
         sent: ({ name }) => `the quote for ${name} was sent`,
         viewed: ({ name }) => `${name} opened the quote`,
-        accepted: ({ name }) => `${name} accepted the quote`,
-        declined: ({ name }) => `${name} declined the quote`,
+        accepted: ({ name }) => `${name} said yes to the quote`,
+        declined: ({ name }) => `${name} said no to the quote`,
         withdrawn: ({ name }) => `the quote for ${name} was withdrawn`,
         expired: ({ name }) => `the quote for ${name} expired`,
       },
@@ -539,8 +539,8 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
       {
         sent: ({ name }) => `le devis pour ${name} a été envoyé`,
         viewed: ({ name }) => `${name} a ouvert le devis`,
-        accepted: ({ name }) => `${name} a accepté le devis`,
-        declined: ({ name }) => `${name} a refusé le devis`,
+        accepted: ({ name }) => `${name} a dit oui au devis`,
+        declined: ({ name }) => `${name} a dit non au devis`,
         withdrawn: ({ name }) => `le devis pour ${name} a été retiré`,
         expired: ({ name }) => `le devis pour ${name} a expiré`,
       },

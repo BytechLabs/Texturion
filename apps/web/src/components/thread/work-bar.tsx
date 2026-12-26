@@ -22,7 +22,9 @@ export function WorkBar({ lead, onOpen }: { lead: LeadLine | null; onOpen: () =>
   return (
     <div
       className={cn(
-        "relative flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-app-line px-4 py-2 transition-colors",
+        "relative flex min-h-12 shrink-0 flex-wrap items-center gap-2 px-4 py-2 transition-colors",
+        // A black text scrolling under a black line would look like one shape.
+        lead.tone === "plain" ? "border-b border-app-line" : "border-b-4 border-app-thread",
         LEAD_TONES[lead.tone],
       )}
     >

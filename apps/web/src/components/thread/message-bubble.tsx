@@ -12,8 +12,6 @@ import {
 
 import { CallButton } from "@/components/calls/call-button";
 import { ReferenceText } from "@/components/tasks/reference-text";
-import { isOverdue } from "@/components/tasks/task-format";
-import { formatWhen, taskWhen } from "@/components/tasks/task-when";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
 import { otherClock } from "@/components/ui/timestamp";
 import type { Elsewhere } from "@/components/ui/timestamp";
@@ -121,23 +119,18 @@ export function DeliveryState({
   );
 }
 
-/** The one line under a text that is a task: when it is, and the way to open it. Gone once it is done. */
-function TaskLine({ task, planned }: { task: MessageTaskLink; planned: ChecklistTask | undefined }) {
+/** The one word under a text that is a task, and the way to open it. Its day is behind the line under the name. Gone once it is done. */
+function TaskLine({ task }: { task: MessageTaskLink }) {
   const t = useT();
   const { openTask } = useTaskDrawer();
-  const now = new Date();
-  const when = planned ? taskWhen(planned, now) : null;
   return (
     <button
       type="button"
       onClick={() => openTask(task.id)}
       aria-label={t("thread.openTaskAria", { title: task.title })}
-      className={cn(
-        "tap-target rounded-sm px-1 text-[13px] text-app-muted hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        planned && isOverdue(planned, now) && "text-warning",
-      )}
+      className="tap-target rounded-sm px-1 text-[13px] text-app-muted hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {when ? t("thread.taskWhen", { when: formatWhen(when, now, t) }) : t("thread.task")}
+      {t("thread.task")}
     </button>
   );
 }
@@ -288,7 +281,7 @@ function MessageBubbleView({
       />
     );
   } else if (madeTask) {
-    line = <TaskLine task={madeTask} planned={task} />;
+    line = <TaskLine task={madeTask} />;
   }
 
   return (

@@ -234,11 +234,7 @@ struct CallDetailView: View {
             Menu {
                 RecordMenuContent(actions: actions) { actionId, _ in perform(actionId, call) }
             } label: {
-                Image(systemName: "ellipsis")
-                    .font(.scaled(IconSize.small, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                    .frame(width: 44, height: 44)
-                    .background(BrandColor.paper, in: Circle())
+                PaperIconButton.icon(systemImage: "ellipsis", foreground: BrandColor.ink)
             }
             .accessibilityLabel(
                 AppStrings.translate(

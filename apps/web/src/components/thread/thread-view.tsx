@@ -427,19 +427,11 @@ function ThreadLoaded({
   const waiting = useScheduledMessages(conversationId).data ?? [];
 
   const threadNotices = (
-    <>
-      {!banner && conversation.viewer_level === "text" && (
-        <TheirTime
-          clock={conversation.destination_clock}
-          contactId={role === "read_only" ? null : conversation.contact.id}
-        />
-      )}
-      <AlertBanner
-        conversationId={conversationId}
-        alert={conversation.open_alert ?? null}
-        viewerId={me.data?.user_id ?? null}
-      />
-    </>
+    <AlertBanner
+      conversationId={conversationId}
+      alert={conversation.open_alert ?? null}
+      viewerId={me.data?.user_id ?? null}
+    />
   );
   const threadActions = (
     <PresenceStrip viewers={presence.viewers} />
@@ -609,6 +601,12 @@ function ThreadLoaded({
               threadActions={threadActions}
               conversationId={conversationId}
               noteOnly={conversation.viewer_level === "note"}
+              theirTime={
+                <TheirTime
+                  clock={conversation.destination_clock}
+                  contactId={role === "read_only" ? null : conversation.contact.id}
+                />
+              }
               onTyping={() => presence.onTyping()}
               moneyActions={money.actions}
               catchUp={{

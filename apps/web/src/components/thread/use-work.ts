@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { billingCurrencyOf, conversationLead, formatMoney, QUIET_LEADS, roleHasCapability } from "@loonext/shared";
+import { billingCurrencyOf, conversationLead, formatMoney, onTheWay, QUIET_LEADS, roleHasCapability } from "@loonext/shared";
 import type { Lead } from "@loonext/shared";
 
 import { assigneeNames, isAssignedTo, taskAssigneeIds } from "@/components/tasks/task-assignees";
-import { formatWhen, groupTasks, taskGroup, taskWhen } from "@/components/tasks/task-when";
+import { formatClock, formatWhen, groupTasks, taskGroup, taskWhen } from "@/components/tasks/task-when";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import type { LeadTone } from "@/components/thread/lead-tone";
 import { useOnMyWay } from "@/components/thread/on-my-way";
@@ -111,7 +111,7 @@ export function useWork({
   const checklist = useConversationTasks(id);
   const everyNote = useConversationNotes(id).notes;
   const newest = useMessages(id).data?.pages[0]?.data ?? [];
-  const onMyWay = useOnMyWay(id, contactLocale);
+  const goingThere = useOnMyWay(id, contactLocale);
   const setDone = useTaskDone(id);
   // What was new when it was opened stays new until it is left.
   const seenUntil = useRef(later(conversation.last_read_at, readCoveredThrough(id, userId))).current;
@@ -119,6 +119,8 @@ export function useWork({
 
   // It changes by itself: a visit gets under way while the screen is open.
   const now = new Date(useNow());
+  // Whoever told them so in a text, which everybody here can see.
+  const coming = onTheWay(newest, now.toISOString());
   const tasks = checklist.data?.data ?? [];
   const open = groupTasks(tasks.filter((task) => !task.done), now)
     .flatMap(({ rows }) => rows.map(({ task }) => task as ChecklistTask));
@@ -199,8 +201,7 @@ export function useWork({
       if (quiet) return { id: about, quiet, tone: "plain", title: t("quotes.lineFor", { amount }), detail: quote.description };
       const title = kind === "to_book" ? "thread.leadSaidYes" : (kind === "draft" ? "thread.leadNotSent" : "thread.leadNoAnswer");
       return {
-        // Booking it is about the work, so the button is with the task.
-        id: (kind === "to_book" && quote.task?.id) || about,
+        id: about,
         tone: kind === "to_book" ? "good" : "plain",
         title: t(title, { amount }),
         detail: quote.description,
@@ -217,6 +218,7 @@ export function useWork({
       if (kind === "overdue") {
         return {
           id: about,
+          visit: when.booked,
           tone: "late",
           title: t(when.booked ? "thread.leadWasBooked" : "thread.leadWasDue", { when: said }),
           detail: task.title,
@@ -226,13 +228,19 @@ export function useWork({
       const crew = who(task);
       const day = when.booked ? upperFirst(said) : t("tasks.dueWhen", { when: said });
       const mine = taskAssigneeIds(task).length === 0 || isAssignedTo(task, userId);
-      const goes = canText && mine && !underWay && !onMyWay.sent;
+      const goes = canText && mine && !underWay && !coming && !goingThere.sent;
       return {
         id: about,
+        visit: when.booked,
         tone: "today",
-        title: crew ? `${day}, ${crew}` : day,
+        title: coming?.driving
+          ? t(coming.by === userId ? "thread.leadYouOnTheWay" : "thread.leadOnTheWay", {
+              name: names.get(coming.by) ?? t("tasks.aTeammate"),
+              time: formatClock(new Date(coming.there_at), t),
+            })
+          : (crew ? `${day}, ${crew}` : day),
         detail: task.title,
-        action: goes ? onMyWay.action : doneStep(task),
+        action: goes ? goingThere.action : doneStep(task),
       };
     }
     const note = notes.find((row) => row.id === about);

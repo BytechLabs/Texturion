@@ -748,6 +748,8 @@ export {
   ON_MY_WAY_TEMPLATE,
   type OnMyWayKey,
 } from "./on-my-way";
+export { onTheWay } from "./on-the-way";
+export type { OnTheWay } from "./on-the-way";
 export type { OnMyWayPreset } from "./on-my-way";
 export {
   CONTACT_FIELDS_CAP,

@@ -1108,7 +1108,7 @@ private struct ThreadBody: View {
                             Task { await controller.jumpToLatest() }
                             return
                         }
-                        if isAtBottom, let first = timeline.first {
+                        if count > 0 || isAtBottom, let first = timeline.first {
                             proxy.scrollTo(first.key, anchor: .bottom)
                         }
                     }

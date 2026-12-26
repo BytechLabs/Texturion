@@ -351,9 +351,9 @@ struct ThreadComposerView: View {
     @ViewBuilder
     private var composerBody: some View {
         VStack(spacing: 0) {
-            // #225: above the box, below any banner. Never for a notes-only
-            // member — an internal note has no recipient to wake up.
-            if !noteOnly, let line = theirTimeLine(destinationClock, locale: appLocale) {
+            // #225: above the box, below any banner, once there is something to send. Never over a
+            // note: it has no recipient to wake up.
+            if !isNote, canSend, let line = theirTimeLine(destinationClock, locale: appLocale) {
                 theirTime(line)
                     .font(.golos(11))
                     .foregroundStyle(BrandColor.muted600)

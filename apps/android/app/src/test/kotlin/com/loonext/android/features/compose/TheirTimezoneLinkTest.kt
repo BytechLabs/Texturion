@@ -28,11 +28,12 @@ class TheirTimezoneLinkTest {
         override suspend fun saveMentions(conversationId: String, mentions: List<PickedMention>) = Unit
     }
 
-    private fun show(source: String, onSetTheirTimezone: () -> Unit) {
+    private fun show(source: String, typed: String = "On it", onSetTheirTimezone: () -> Unit = {}) {
+        val state = ComposerState("timezone", NoDrafts).apply { onTextChange(typed) }
         compose.setContent {
             LoonextTheme {
                 ThreadComposer(
-                    state = ComposerState("timezone", NoDrafts),
+                    state = state,
                     noteOnly = false,
                     banner = null,
                     contactName = "Dana Whitcomb",
@@ -63,7 +64,13 @@ class TheirTimezoneLinkTest {
 
     @Test
     fun `a time somebody set offers no correction`() {
-        show("contact") {}
+        show("contact")
         compose.onNodeWithText("It's about 9pm where they are.").assertExists()
+    }
+
+    @Test
+    fun `nothing is said about their night before there is something to send`() {
+        show("contact", typed = "")
+        compose.onNodeWithText("It's about 9pm where they are.").assertDoesNotExist()
     }
 }

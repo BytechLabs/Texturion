@@ -16,6 +16,7 @@ import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.doneToggleAllowed
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.PaymentState
@@ -234,13 +235,19 @@ internal fun rememberThreadWork(
             LeadNote(note.id, note.created_at, controller.messages.count { it.created_at > note.created_at })
         },
     )
+    // Whoever told them so in a text, which everybody here can see.
+    val coming = OnMyWay.onTheWay(controller.messages, now.toInstant())
     val say = LeadWords(
         money = money,
         tasks = open,
         now = now,
+        coming = coming?.takeIf { it.driving }?.let {
+            val time = "time" to TimestampFormat.shortClock(it.thereAt.atZone(now.zone), locale)
+            if (it.by == meUserId) t("thread.leadYouOnTheWay", time) else t("thread.leadOnTheWay", "name" to (names[it.by] ?: teammate), time)
+        },
         canWrite = canWrite,
         onDone = controller::toggleTaskDone,
-        onMyWay = onMyWayStep(controller, onText).takeIf { canText },
+        onMyWay = onMyWayStep(controller, onText).takeIf { canText && coming == null },
         isMine = { task -> task.assigneeIdList.isEmpty() || meUserId in task.assigneeIdList },
         crewOf = ::crewOf,
     )
@@ -276,6 +283,8 @@ private class LeadWords(
     private val money: ThreadMoney,
     private val tasks: List<TaskRow>,
     private val now: ZonedDateTime,
+    /** Who is on the way there, and about when they said they'd arrive. Null when nobody is. */
+    private val coming: String?,
     private val canWrite: Boolean,
     private val onDone: (Task) -> Unit,
     /** Null once it went out, or when they can't be texted. */
@@ -363,6 +372,7 @@ private class LeadWords(
         if (lead.kind == LeadKind.OVERDUE) {
             return LeadLine(
                 id = task.id,
+                visit = visit,
                 tone = LeadTone.LATE,
                 title = t(if (visit) "thread.leadWasBooked" else "thread.leadWasDue", "when" to said),
                 detail = task.title,
@@ -373,8 +383,9 @@ private class LeadWords(
         val goes = onMyWay?.takeIf { isMine(task) && lead.underWay != true }
         return LeadLine(
             id = task.id,
+            visit = visit,
             tone = LeadTone.TODAY,
-            title = (listOf(day) + listOfNotNull(joinNames(crewOf(task), LocalAppLocale.current))).joinToString(", "),
+            title = coming ?: (listOf(day) + listOfNotNull(joinNames(crewOf(task), LocalAppLocale.current))).joinToString(", "),
             detail = task.title,
             step = goes ?: done,
         )

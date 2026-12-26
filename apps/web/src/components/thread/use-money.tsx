@@ -164,7 +164,7 @@ export function MoneyLines({ lines, pressing }: { lines: MoneyLine[]; pressing: 
     <div>
       <ul>
         {(open ? lines : lines.slice(0, LINES_SHOWN)).map((line) => (
-          <Line key={line.id} line={line} tone={pressing?.id === line.id ? pressing.tone : undefined} />
+          <Line key={line.id} line={line} lead={pressing?.id === line.id ? pressing : undefined} />
         ))}
       </ul>
       {hidden > 0 && (
@@ -177,8 +177,10 @@ export function MoneyLines({ lines, pressing }: { lines: MoneyLine[]; pressing: 
   );
 }
 
-function Line({ line, tone }: { line: MoneyLine; tone?: LeadTone }) {
+function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
   const t = useT();
+  const tone = lead?.tone;
+  const { title, detail } = lead && !lead.quiet ? lead : line;
   const Icon = line.icon;
   // Only what the conversation leads with has its button. Beside a row of amounts one
   // button gets pressed for the wrong amount, so the others keep it in the menu.
@@ -206,10 +208,10 @@ function Line({ line, tone }: { line: MoneyLine; tone?: LeadTone }) {
       />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1 font-medium">
-          <span className={cn("truncate tabular-nums", late)}>{line.title}</span>
+          <span className={cn("truncate tabular-nums", late)}>{title}</span>
           {more.length > 0 && <ChevronDown className="size-3.5 shrink-0 opacity-60" strokeWidth={1.75} aria-hidden />}
         </span>
-        <span className={cn("line-clamp-2 break-words text-[13px]", tone ? "opacity-80" : "text-app-muted")}>{line.detail}</span>
+        <span className={cn("line-clamp-2 break-words text-[13px]", tone ? "opacity-80" : "text-app-muted")}>{detail}</span>
       </span>
     </>
   );
@@ -218,7 +220,7 @@ function Line({ line, tone }: { line: MoneyLine; tone?: LeadTone }) {
       {more.length === 0 ? <div className={look}>{words}</div> : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className={look} aria-label={t("payments.moreFor", { what: `${line.title}, ${line.detail}` })}>
+            <button type="button" className={look} aria-label={t("payments.moreFor", { what: `${title}, ${detail}` })}>
               {words}
             </button>
           </DropdownMenuTrigger>

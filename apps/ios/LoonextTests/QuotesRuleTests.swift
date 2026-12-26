@@ -172,7 +172,7 @@ final class QuotesRuleTests: XCTestCase {
         let agreed = "\(formatMoneyIn(48_000, .usd, audience: .usd)), Replace the water heater"
         XCTAssertEqual(line("quote_sent", by: "u1"), "Dana sent a quote: \(agreed)")
         XCTAssertEqual(line("quote_declined"), "They said no to the quote: \(agreed)")
-        XCTAssertEqual(line("quote_declined", by: "u1"), "Dana marked the quote declined: \(agreed)")
+        XCTAssertEqual(line("quote_declined", by: "u1"), "Dana noted that they said no: \(agreed)")
         XCTAssertEqual(line("quote_acceptance_reverted", by: "u1", figure: false), "Dana reopened the quote")
     }
 }

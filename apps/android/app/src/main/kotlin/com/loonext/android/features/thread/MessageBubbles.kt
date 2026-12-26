@@ -67,9 +67,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.stateDescription
 import com.loonext.android.core.model.MessageTaskLink
-import com.loonext.android.features.tasks.formatWhen
-import com.loonext.android.features.tasks.warningInk
-import java.time.ZonedDateTime
 import coil3.compose.AsyncImage
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -245,7 +242,7 @@ internal fun MessageBubble(
         val unsent = outbound && (message.status == MessageStatus.FAILED || message.status == MessageStatus.QUEUED)
         when {
             unsent || (showsArrival && made == null) -> DeliveryLine(message, onRetry, onSendAgain, onCall)
-            made != null -> TaskWords(made, task, ours = outbound, onOpenTask)
+            made != null -> TaskWords(made, ours = outbound, onOpenTask)
         }
     }
 }
@@ -413,10 +410,9 @@ private fun MessageMedia(
     }
 }
 
-/** The one line under a text that is a task: when it is, and the way to open it. Gone once it is done. */
+/** The one word under a text that is a task, and the way to open it. Its day is behind the line under the name. Gone once it is done. */
 @Composable
-private fun TaskWords(link: MessageTaskLink, planned: TaskRow?, ours: Boolean, onOpenTask: ((taskId: String) -> Unit)?) {
-    val locale = LocalAppLocale.current
+private fun TaskWords(link: MessageTaskLink, ours: Boolean, onOpenTask: ((taskId: String) -> Unit)?) {
     val opens = t("thread.openTaskAria", "title" to link.title)
     // Right under the text it belongs to; the rest of the room a thumb needs is the gap to the next one.
     Box(
@@ -428,9 +424,9 @@ private fun TaskWords(link: MessageTaskLink, planned: TaskRow?, ours: Boolean, o
         contentAlignment = if (ours) Alignment.TopEnd else Alignment.TopStart,
     ) {
         Text(
-            planned?.time?.let { t("thread.taskWhen", "when" to formatWhen(it, ZonedDateTime.now(), locale)) } ?: t("thread.task"),
+            t("thread.task"),
             style = MaterialTheme.typography.bodySmall,
-            color = if (planned?.late == true) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

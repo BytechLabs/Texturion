@@ -66,6 +66,16 @@ it("keeps what a text and a note can carry under one plus, and the text while a 
   await waitFor(() => { expect(document.activeElement).toBe(input); });
 });
 
+it("says how late it is there once there is a text to send, and never over a note", async () => {
+  showComposer({ theirTime: <p>It is 11 PM there</p> });
+  expect(screen.queryByText("It is 11 PM there")).toBeNull();
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "On it" } });
+  expect(screen.getByText("It is 11 PM there")).toBeInstanceOf(Element);
+  await openMenu("Add to message");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Note for the crew" }));
+  expect(screen.queryByText("It is 11 PM there")).toBeNull();
+});
+
 it("provides attachments without a mode switch for a note-only member", () => {
   showComposer({ noteOnly: true });
   expect(screen.queryByRole("button", { name: "Attach files to this note" })).not.toBeNull();

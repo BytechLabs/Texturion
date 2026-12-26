@@ -138,7 +138,7 @@ struct MessageBubble: View {
         if unsent || (showsArrival && made == nil) {
             DeliveryLine(message: message, actions: actions)
         } else if let made {
-            TaskWords(link: made, planned: task, isOurs: outbound, onOpen: actions.onOpenTask)
+            TaskWords(link: made, isOurs: outbound, onOpen: actions.onOpenTask)
         }
     }
 
@@ -409,29 +409,22 @@ func messageDetails(_ message: Message, authorName: String, theirZone: TimeZone?
     return parts.joined(separator: ", ")
 }
 
-/// The one line under a text that is a task: when it is, and the way to open it. Gone once it is done.
+/// The one word under a text that is a task, and the way to open it. Its day is behind the line under the name. Gone once it is done.
 private struct TaskWords: View {
     let link: MessageTaskLink
-    let planned: WorkTask?
     let isOurs: Bool
     let onOpen: @MainActor (String) -> Void
 
     @Environment(\.appLocale) private var appLocale
-
-    private var words: String {
-        guard let when = planned?.when else { return AppStrings.translate(appLocale, "thread.task") }
-        let day = formatWhen(when, now: Date(), underHeading: false, locale: appLocale)
-        return AppStrings.translate(appLocale, "thread.taskWhen", ["when": day])
-    }
 
     var body: some View {
         Button {
             onOpen(link.id)
         } label: {
             // Right under the text it belongs to; the rest of the room a thumb needs is the gap to the next one.
-            Text(words)
+            Text(AppStrings.translate(appLocale, "thread.task"))
                 .font(.golos(13))
-                .foregroundStyle(planned?.isLate == true ? BrandColor.overdueAmber : BrandColor.muted500)
+                .foregroundStyle(BrandColor.muted500)
                 .padding(.horizontal, 4)
                 .frame(minWidth: 48, minHeight: 44, alignment: isOurs ? .topTrailing : .topLeading)
                 .contentShape(Rectangle())

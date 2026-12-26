@@ -309,6 +309,7 @@ private struct LeadWords {
         if lead.kind == .overdue {
             return LeadLine(
                 id: row.id,
+                isVisit: isVisit,
                 tone: .late,
                 title: t(isVisit ? "thread.leadWasBooked" : "thread.leadWasDue", ["when": said]),
                 detail: row.task.title,
@@ -319,14 +320,25 @@ private struct LeadWords {
             ? said.prefix(1).uppercased() + said.dropFirst()
             : t("contactsTasks.dueWhen", ["when": said])
         let isMine = row.task.assigneeIds.isEmpty || row.task.assigneeIds.contains(viewer.userId)
-        let goes = isMine && lead.under_way != true ? onMyWay() : nil
+        // Whoever told them so in a text, which everybody here can see.
+        let coming = OnMyWay.onTheWay(controller.messages, now: state.now)
+        let goes = isMine && coming == nil && lead.under_way != true ? onMyWay() : nil
         return LeadLine(
             id: row.id,
+            isVisit: isVisit,
             tone: .today,
-            title: [day, crew(row.task)].compactMap { $0 }.joined(separator: ", "),
+            title: onTheWay(coming) ?? [day, crew(row.task)].compactMap { $0 }.joined(separator: ", "),
             detail: row.task.title,
             step: goes ?? done(row.task)
         )
+    }
+
+    /// Who is on the way there, and about when they said they'd arrive. Nil when nobody is.
+    private func onTheWay(_ coming: OnTheWay?) -> String? {
+        guard let coming, coming.isDriving else { return nil }
+        let time = TimestampFormat.briefClock(coming.thereAt, locale: locale)
+        if coming.by == viewer.userId { return t("thread.leadYouOnTheWay", ["time": time]) }
+        return t("thread.leadOnTheWay", ["name": name(coming.by), "time": time])
     }
 
     private func done(_ task: TaskItem) -> NextStep? {

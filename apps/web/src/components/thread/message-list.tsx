@@ -32,7 +32,6 @@ import { contactDisplayName } from "@/lib/format/phone";
 import { THREAD_MESSAGE_PARAM } from "@/lib/inbox/thread-href";
 import { reducedMotionScrollBehavior } from "@/lib/motion";
 import { updateSearch } from "@/lib/url/search-state";
-import { useHasPanelBeside } from "@/lib/use-is-xl";
 import { cn } from "@/lib/utils";
 
 import { buildThreadItems } from './clusters';
@@ -142,7 +141,6 @@ export function MessageList({
   waiting?: ReactNode;
 }) {
   const t = useT();
-  const wide = useHasPanelBeside();
   const messagesQuery = useMessages(conversationId);
   // #718: the message this thread was opened at (`?message=`). Its window is the
   // first page; a window that stops short of the newest has `hasPreviousPage`.
@@ -521,7 +519,8 @@ export function MessageList({
     }
     setRecentArrivalId(lastMessageId);
     const timer = setTimeout(() => setRecentArrivalId(null), 400);
-    if (atBottomRef.current) {
+    // What you sent yourself always comes into view.
+    if (atBottomRef.current || lastMessage?.sent_by_user_id === userId) {
       requestAnimationFrame(() => scrollToBottom("smooth"));
     } else if (lastMessage?.direction === "inbound") {
       setNewWhileScrolledUp(true);
@@ -536,7 +535,7 @@ export function MessageList({
       );
     }
     return () => clearTimeout(timer);
-  }, [lastMessageId, lastMessage, contact, scrollToBottom, t]);
+  }, [lastMessageId, lastMessage, contact, scrollToBottom, t, userId]);
 
   // --- Render ----------------------------------------------------------------
 
@@ -560,15 +559,13 @@ export function MessageList({
 
   const virtualItems = virtualizer.getVirtualItems();
   const contactName = contactDisplayName(contact);
-  // A pinned note is first in the notes beside the conversation, where there is room for them.
-  const pinnedAbove = wide ? pinnedMessages.filter((message) => message.direction !== "note") : pinnedMessages;
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-app-thread">
-      {pinnedAbove.length > 0 && (
+      {pinnedMessages.length > 0 && (
         <PinnedStack
           conversationId={conversationId}
-          messages={pinnedAbove}
+          messages={pinnedMessages}
           onJump={scrollToMessage}
         />
       )}

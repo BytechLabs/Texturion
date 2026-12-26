@@ -574,6 +574,7 @@ export function Composer({
   noteOnly = false,
   moneyActions = NO_ACTIONS,
   threadActions,
+  theirTime,
   onTyping,
   catchUp,
 }: {
@@ -582,6 +583,8 @@ export function Composer({
   /** The quote and the payment somebody can start from here. */
   moneyActions?: readonly MoneyAction[];
   threadActions?: ReactNode;
+  /** The hour where the customer is, when it is late there. Only once there is something to send them, so never over a note. */
+  theirTime?: ReactNode;
   /**
    * #302: called on each keystroke so teammates on this thread can see that
    * somebody is replying. Throttled by the caller — the keystroke rate is not
@@ -1466,6 +1469,7 @@ export function Composer({
           {threadActions}
         </div>
       )}
+      {!isNote && (text.trim() !== "" || attachments.length > 0) && theirTime}
       {!isNote && (suggestions.length > 0 || suggestReplies.isPending) && (
         <ReplySuggestionChips
           suggestions={suggestions}

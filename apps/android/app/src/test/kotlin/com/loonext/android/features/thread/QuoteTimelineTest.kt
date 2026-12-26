@@ -35,13 +35,13 @@ class QuoteTimelineTest {
     @Test
     fun `tells the customer's no from one somebody here wrote down`() {
         assertEquals("They said no to the quote: $agreed", line("quote_declined"))
-        assertEquals("Dana marked the quote declined: $agreed", line("quote_declined", "u1"))
+        assertEquals("Dana noted that they said no: $agreed", line("quote_declined", "u1"))
     }
 
     @Test
     fun `stands alone when the row carries no figure`() {
         val bare = buildJsonObject { put("quote_id", "q1") }
         assertEquals("Dana reopened the quote", line("quote_acceptance_reverted", "u1", bare))
-        assertEquals("They accepted the quote", line("quote_accepted", payload = bare))
+        assertEquals("They said yes to the quote", line("quote_accepted", payload = bare))
     }
 }

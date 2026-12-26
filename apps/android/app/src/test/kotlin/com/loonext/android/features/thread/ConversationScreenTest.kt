@@ -11,10 +11,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -285,6 +287,15 @@ class ConversationScreenTest {
         assertTrue(server.sent.toString(), server.sent.any { "about 20 minutes" in it })
     }
 
+    @Test fun `the crew sees who is on the way, and isn't offered to say it again`() {
+        val soon = LocalDate.now().atTime(23, 58).atZone(ZoneId.systemDefault()).toInstant()
+        val coming = ours("m10", from(0.0), "On my way - about 20 minutes.", by = SAM)
+        show(Given(listOf(coming) + firstTexts.drop(2), tasks = listOf(task("t1", "Swap the water heater", ""","scheduled_at":"$soon"""", who = ME))))
+        waitFor("Sam Rivera is on the way, about ")
+        waitFor("Mark done")
+        compose.onNode(hasText("On my way") and hasClickAction()).assertDoesNotExist()
+    }
+
     @Test fun `everything they owe is said once, and each is marked paid where it is listed`() {
         show(Given(firstTexts, payments = listOf(owed(), owed("p2", days = 1, cents = 120_000, about = "Repipe"))))
         waitFor("$1,650 owed")
@@ -377,6 +388,24 @@ class ConversationScreenTest {
         shoot("thread-waiting")
     }
 
+    @Test fun `picture of one somebody follows, muted`() {
+        show(Given(firstTexts, happened, detail = ""","followed":true,"muted":true"""))
+        waitFor("Muted")
+        shoot("thread-muted")
+    }
+
+    @Test fun `picture of one marked as spam`() {
+        show(Given(firstTexts, happened, detail = ""","is_spam":true"""))
+        waitFor("Spam")
+        shoot("thread-spam")
+    }
+
+    @Test fun `picture of a reminder to chase`() {
+        show(full(""","snoozed_until":"${from(50.0)}","snooze_kind":"follow_up""""))
+        waitFor("Chase")
+        shoot("thread-chase")
+    }
+
     @Test fun `picture of the conversation in the dark`() {
         show(full(), dark = true)
         waitFor("owed for")
@@ -439,6 +468,15 @@ class ConversationScreenTest {
         shoot("thread-note")
     }
 
+    @Test fun `picture of writing a text while it is night there`() {
+        val night = ""","destination_clock":{"timezone":"America/Los_Angeles","source":"area_code","local_hour":23,"quiet":true}"""
+        show(full(night))
+        waitFor("owed for")
+        compose.onNode(hasSetTextAction()).performTextInput("Yes, Sam can look at it Thursday.")
+        waitFor("It's about 11pm")
+        shoot("thread-night")
+    }
+
     @Test fun `picture of a visit today, from somebody blocked and urgent`() {
         val soon = LocalDate.now().atTime(23, 58).atZone(ZoneId.systemDefault()).toInstant()
         val urgent = ""","emergency_at":"${at(0, "08:27")}","assigned_user_id":"$SAM""""
@@ -447,6 +485,10 @@ class ConversationScreenTest {
         shoot("thread-today")
         press("On my way")
         shoot("thread-on-my-way")
+        server.answer("POST /v1/messages/send", ours("m20", at(0, "09:41"), "On my way - about 20 minutes."))
+        press("20")
+        waitFor("Mark done")
+        shoot("thread-after-on-my-way")
     }
 
     @Test fun `picture of a text that didn't go, and a voicemail`() {

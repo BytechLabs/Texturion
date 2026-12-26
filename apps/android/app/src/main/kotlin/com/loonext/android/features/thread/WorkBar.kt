@@ -60,7 +60,12 @@ internal fun WorkBar(lead: LeadLine?, onOpen: () -> Unit, modifier: Modifier = M
         contentKey = { it.id },
         transitionSpec = { (slideInVertically(tween(SLIDE_MS)) { -it / 2 } + fadeIn()) togetherWith fadeOut() },
         label = "lead",
-        modifier = modifier.fillMaxWidth().background(fill),
+        // A black text scrolling under a black line would look like one shape.
+        modifier = modifier
+            .fillMaxWidth()
+            .background(talkColor())
+            .padding(bottom = if (lead.tone == LeadTone.PLAIN) 0.dp else 4.dp)
+            .background(fill),
     ) { line ->
         val opens = t("thread.openWorkAria", "line" to listOf(line.title, line.detail).filter { it.isNotEmpty() }.joinToString(", "))
         Row(

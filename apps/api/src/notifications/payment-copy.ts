@@ -130,7 +130,7 @@ export const QUOTE_DECISION_PUSH_COPY: Record<Locale, Record<QuoteDecision, {
 }>> = {
   en: {
     accepted: {
-      title: (contact) => `${contact} accepted the quote`,
+      title: (contact) => `${contact} said yes to the quote`,
       line: "Open it to book the work.",
     },
     declined: {
@@ -140,11 +140,11 @@ export const QUOTE_DECISION_PUSH_COPY: Record<Locale, Record<QuoteDecision, {
   },
   "fr-CA": {
     accepted: {
-      title: (contact) => `${contact} a accepté le devis`,
+      title: (contact) => `${contact} a dit oui au devis`,
       line: "Ouvrez-le pour planifier le travail.",
     },
     declined: {
-      title: (contact) => `${contact} a refusé le devis`,
+      title: (contact) => `${contact} a dit non au devis`,
       line: "Ouvrez-le pour lui écrire ou envoyer un nouveau devis.",
     },
   },

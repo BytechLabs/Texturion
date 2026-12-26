@@ -39,6 +39,9 @@ struct WorkBar: View {
         .background(lead.tone.fill)
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)
+        // A black text scrolling under a black line would look like one shape.
+        .padding(.bottom, lead.tone == .plain ? 0 : 4)
+        .background(BrandColor.talk)
         .id(lead.id)
         .transition(.move(edge: .top).combined(with: .opacity))
     }

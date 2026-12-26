@@ -927,9 +927,9 @@ fun ThreadComposer(
             )
         }
 
-        // #225: above the box, below any banner. Never shown for a notes-only
-        // member — an internal note has no recipient to wake up.
-        if (!noteOnly) {
+        // #225: above the box, below any banner, once there is something to send. Never over a
+        // note: it has no recipient to wake up.
+        if (!isNote && (state.text.isNotBlank() || state.photos.isNotEmpty())) {
             theirTimeLine(destinationClock, locale)?.let { line ->
                 val guessed = destinationClock?.source != "contact"
                 Text(
