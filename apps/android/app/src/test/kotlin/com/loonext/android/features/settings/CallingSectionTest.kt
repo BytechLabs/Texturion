@@ -79,6 +79,7 @@ class CallingSectionTest {
     private var hoursOpened = 0
 
     @Volatile private var isRecorded = false
+    @Volatile private var isFull = false
 
     private lateinit var server: MockWebServer
     private lateinit var repo: SettingsRepository
@@ -87,8 +88,14 @@ class CallingSectionTest {
         val call = "${request.method} ${request.url.encodedPath}"
         calls += call to request.body?.utf8().orEmpty()
         return when (call) {
-            "GET /v1/voicemail-greetings" ->
-                MockResponse(body = """{"data":[${if (isRecorded) GREETING else ""}]}""")
+            "GET /v1/voicemail-greetings" -> {
+                val rows = when {
+                    isFull -> (1..25).joinToString(",") { """{"id":"g$it","name":"Greeting $it","duration_ms":8200}""" }
+                    isRecorded -> GREETING
+                    else -> ""
+                }
+                MockResponse(body = """{"data":[$rows]}""")
+            }
             "GET /v1/company" -> {
                 val playing = if (isRecorded) "g1" else null
                 MockResponse(body = Json.encodeToString(previewCompany().copy(voicemail_greeting_id = playing)))
@@ -174,6 +181,14 @@ class CallingSectionTest {
         waitFor(hasText("Voicemail greeting (0:08)"))
         compose.onNodeWithText("Record another").assertExists()
         assertEquals(false, isShown(hasText(WRITTEN_WORDS, substring = true)))
+    }
+
+    @Test
+    fun `a workspace with all the greetings it can keep records no more`() {
+        isFull = true
+        show()
+        waitFor(hasText("You have 25 greetings", substring = true))
+        assertFalse(isShown(hasText("Record another")))
     }
 
     @Test

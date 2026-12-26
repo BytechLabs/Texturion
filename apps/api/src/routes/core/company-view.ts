@@ -137,7 +137,8 @@ export const COMPANY_COLUMNS =
 // provision_failed number — the field name matches GET /v1/numbers' sanitized
 // shape. The raw last_provision_error + telnyx_* ids are never selected here.
 const NUMBER_COLUMNS =
-  "id,status,source,voice_enabled,country,number_e164,label,requested_area_code," +
+  "id,status,source,voice_enabled,country,number_e164,requested_number_e164," +
+  "label,requested_area_code," +
   "created_at,failure_reason:provision_failure_reason,provision_attempts";
 
 const REGISTRATION_COLUMNS =
@@ -498,14 +499,25 @@ export async function loadCompanyView(
   const mfaProgress = company.mfa_required_at
     ? await db.rpc("workspace_mfa_progress", { p_company_id: companyId, p_user_id: caller.userId })
     : null;
-  const allNumbers = unwrap<unknown[]>(numbersRes, "phone_numbers lookup");
+  // A hosted number still waiting on its carrier shows the number asked for.
+  const allNumbers = (
+    unwrap<unknown[]>(numbersRes, "phone_numbers lookup") as (NumberState & {
+      id: string;
+      requested_number_e164?: string | null;
+    })[]
+  ).map(
+    ({ requested_number_e164: requested, ...number }) => ({
+      ...number,
+      number_e164: number.number_e164 ?? requested ?? null,
+    }),
+  );
   // #106: drop numbers hidden from this member (mirrors GET /v1/numbers). Null
   // hiddenNumberIds = unrestricted (owner/admin, or no access rules) → no-op.
   const hidden = access.hiddenNumberIds;
   const numbers =
     hidden === null
       ? allNumbers
-      : allNumbers.filter((n) => !hidden.includes((n as { id: string }).id));
+      : allNumbers.filter((n) => !hidden.includes(n.id));
   const registrations = unwrap<unknown>(
     registrationsRes,
     "messaging_registrations lookup",
@@ -517,7 +529,7 @@ export async function loadCompanyView(
   const brand = registrations.find((row) => row.kind === "brand");
   const campaign = registrations.find((row) => row.kind === "campaign");
   const needs_you = roleHasCapability(caller.role, "numbers.manage")
-    ? await companyNeedsYou(db, companyId, company, brand, campaign, numbers as NumberState[])
+    ? await companyNeedsYou(db, companyId, company, brand, campaign, numbers)
     : null;
 
   // #515: the money columns leave here only for a caller who holds

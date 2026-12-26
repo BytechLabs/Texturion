@@ -28,6 +28,7 @@ import {
   MARKETING_CONSENT_TEXT,
   MARKETING_CONSENT_TEXT_FR,
   MARKETING_DAILY_CAP,
+  MARKETING_DAILY_CAP_PER_NETWORK,
 } from "../marketing/comparison-email";
 import { supabaseStub } from '../test/routes-harness';
 import type { SupabaseStub } from '../test/routes-harness';
@@ -196,6 +197,8 @@ describe("POST /marketing/comparison", () => {
       p_consent_text: MARKETING_CONSENT_TEXT,
       p_cap: MARKETING_DAILY_CAP,
       p_locale: "en",
+      p_network: IP,
+      p_network_cap: MARKETING_DAILY_CAP_PER_NETWORK,
     });
   });
 
@@ -323,19 +326,22 @@ describe("POST /marketing/comparison", () => {
     expect(world.resend.calls).toHaveLength(0);
   });
 
-  it("reports a previous spam complaint as an ordinary success", async () => {
-    // A complaint is never reversed by a form. Reported as accepted because
-    // saying "that address complained about us" would confirm it to anybody who
-    // typed it in.
+  it.each([
+    ["suppressed", ADDRESS],
+    ["unsubscribed", ADDRESS],
+    ["suppressed", null],
+    ["unsubscribed", null],
+  ])("answers a %s address like any other (postal address: %s)", async (reason, postal) => {
+    addressForTest = postal;
     const env = completeEnv();
-    const world = buildWorld(env, { claim: { ok: false, reason: "suppressed" } });
+    const world = buildWorld(env, { claim: { ok: false, reason } });
     const res = await post(buildApp(), env, "/marketing/comparison", {
       email: "angry@example.com",
       source: "compare_page",
     });
 
     expect(res.status).toBe(201);
-    await expect(res.json()).resolves.toEqual({ ok: true });
+    await expect(res.json()).resolves.toEqual({ ok: true, sent: postal !== null });
     expect(world.resend.calls).toHaveLength(0);
   });
 
@@ -420,6 +426,17 @@ describe("POST /marketing/unsubscribe", () => {
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ ok: true, known: true });
     expect(world.unsubscribeArgs).toEqual([{ p_token: TOKEN }]);
+  });
+
+  it("limits one connection before touching the record", async () => {
+    const limit = vi.fn(async () => ({ success: false }));
+    const env: Env = { ...completeEnv(), UNSUBSCRIBE_RATE_LIMITER: { limit } };
+    const world = buildWorld(env);
+    const res = await post(buildApp(), env, "/marketing/unsubscribe", { token: TOKEN });
+
+    expect(res.status).toBe(429);
+    expect(limit).toHaveBeenCalledExactlyOnceWith({ key: `unsubscribe:${IP}` });
+    expect(world.unsubscribeArgs).toHaveLength(0);
   });
 
   it("refuses a form POST without the RFC 8058 marker", async () => {

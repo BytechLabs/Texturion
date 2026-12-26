@@ -32,9 +32,12 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.SelectField
+import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -97,6 +100,9 @@ internal suspend fun awaitRecording(
     return false
 }
 
+/** The server keeps this many for a workspace and refuses the next. */
+private const val MAX_GREETINGS = 25
+
 /**
  * #309: record a greeting on this phone, or over a call once recording has started or the
  * microphone is blocked. Saving one puts it to work for [use]
@@ -125,6 +131,7 @@ internal fun GreetingRecorderControls(
     var error by remember { mutableStateOf<String?>(null) }
     var micFailed by remember { mutableStateOf(false) }
     var phoneCall by remember { mutableStateOf<PhoneCall?>(null) }
+    var deleting by remember { mutableStateOf<VoicemailGreeting?>(null) }
     var callError by remember { mutableStateOf<String?>(null) }
     // The recording a call will add. Closing the window does not end the call.
     var awaitedName by remember { mutableStateOf<String?>(null) }
@@ -234,6 +241,22 @@ internal fun GreetingRecorderControls(
         }
     }
 
+    fun delete(recordingId: String) {
+        coroutines.launch {
+            pending = true
+            error = null
+            try {
+                scope.repo.deleteGreeting(scope.companyId, recordingId)
+                onRecorded()
+                scope.showMessage(message("settingsMore.deletedToast"))
+            } catch (cause: Exception) {
+                error = cause.userMessage(locale)
+            } finally {
+                pending = false
+            }
+        }
+    }
+
     fun callMe(call: PhoneCall) {
         val wantedName = call.name.trim()
         coroutines.launch {
@@ -314,6 +337,23 @@ internal fun GreetingRecorderControls(
                 }
             }
 
+            recordings.size >= MAX_GREETINGS -> {
+                Text(
+                    t("apiRefusals.greetingLimit", "count" to recordings.size.toString()),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                SelectField<String?>(
+                    options = recordings.map {
+                        SelectOption<String?>(it.id, "${it.name} (${formatGreetingDuration(it.duration_ms)})")
+                    },
+                    selected = null,
+                    onSelect = { id -> deleting = recordings.firstOrNull { it.id == id } },
+                    enabled = !pending,
+                    placeholder = t("settingsMore.greetingPickToDelete"),
+                    fillWidth = true,
+                )
+            }
+
             else -> SecondaryButton(onClick = ::record) {
                 Text(t(if (hasEarlier) "settingsMore.recordAnother" else use.recordKey))
             }
@@ -322,6 +362,20 @@ internal fun GreetingRecorderControls(
         if (recording || micFailed) {
             LinkButton(onClick = ::recordByPhone) { Text(t("settingsMore.recordOnPhone")) }
         }
+    }
+
+    deleting?.let { recording ->
+        ConfirmDialog(
+            title = t("settingsMore.deleteGreetingTitle", "name" to recording.name),
+            body = t("settingsMore.deleteGreetingBody"),
+            confirmLabel = t("common.delete"),
+            onConfirm = {
+                deleting = null
+                delete(recording.id)
+            },
+            onDismiss = { deleting = null },
+            dismissLabel = t("settingsMore.keepIt"),
+        )
     }
 
     phoneCall?.let { call ->

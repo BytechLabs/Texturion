@@ -21,6 +21,8 @@ import { CalendarConnectionsCard } from "./calendar-connections-card";
 const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),
   disconnect: vi.fn(),
+  finish: vi.fn(),
+  finishing: false,
   resolveAttention: vi.fn(),
   refetch: vi.fn(),
   attentionRefetch: vi.fn(),
@@ -52,6 +54,10 @@ vi.mock("@/lib/api/calendar", () => ({
     isPending: false,
     variables: undefined,
     mutate: mocks.disconnect,
+  }),
+  useFinishCalendarConnection: () => ({
+    isPending: mocks.finishing,
+    mutate: mocks.finish,
   }),
   useCalendarAttention: () => ({
     ...mocks.attentionView,
@@ -201,6 +207,8 @@ beforeEach(() => {
   window.history.replaceState({}, "", "/settings/account");
   mocks.authorize.mockReset();
   mocks.disconnect.mockReset();
+  mocks.finish.mockReset();
+  mocks.finishing = false;
   mocks.resolveAttention.mockReset();
   mocks.refetch.mockReset();
   mocks.attentionRefetch.mockReset();
@@ -270,6 +278,68 @@ describe("#245 two-way calendar settings", () => {
     );
     expect(window.location.search).toBe("?tab=personal");
     expect(window.location.hash).toBe("#calendar");
+  });
+
+  describe("coming back from the provider", () => {
+    const RETURN =
+      "/settings/account?calendar=finish&tab=personal#calendar_provider=google&calendar_state=state-1&calendar_code=code%2F1";
+
+    it("finishes as the person signed in here, and clears the address first", () => {
+      window.history.replaceState({}, "", RETURN);
+      mocks.finish.mockImplementation(() => {
+        expect(window.location.href).not.toContain("code");
+      });
+      setView();
+      const { rerender } = renderCard();
+      rerender(
+        <LocaleProvider userLocale="en" deviceLocale="en" companyLocale="en">
+          <CalendarConnectionsCard />
+        </LocaleProvider>,
+      );
+
+      expect(mocks.finish).toHaveBeenCalledExactlyOnceWith(
+        { provider: "google", state: "state-1", code: "code/1" },
+        expect.anything(),
+      );
+      expect(window.location.search).toBe("?tab=personal");
+      expect(window.location.hash).toBe("#calendar");
+      expect(mocks.toastSuccess).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["connected", "success", "Calendar connected."],
+      ["replacement_requires_disconnect", "error", "A different calendar is already connected. Disconnect it before connecting this one."],
+      ["disconnect_in_progress", "error", "Calendar cleanup is still in progress. Wait for it to finish before reconnecting."],
+    ] as const)("says how it went when it is %s", (outcome, kind, words) => {
+      window.history.replaceState({}, "", RETURN);
+      mocks.finish.mockImplementation((_input, options) => options.onSuccess({ outcome }));
+      setView();
+      renderCard();
+      expect(kind === "success" ? mocks.toastSuccess : mocks.toastError).toHaveBeenCalledWith(words);
+    });
+
+    it.each([
+      ["the server refuses it", RETURN],
+      ["the address is incomplete", "/settings/account?calendar=finish"],
+    ])("says to try again when %s", (_why, address) => {
+      window.history.replaceState({}, "", address);
+      mocks.finish.mockImplementation((_input, options) => options.onError());
+      setView();
+      renderCard();
+      expect(mocks.toastError).toHaveBeenCalledExactlyOnceWith(
+        "Calendar sign-in could not be completed. Try again.",
+      );
+    });
+
+    it("shows that it is working and holds the connect buttons", () => {
+      mocks.finishing = true;
+      setView();
+      renderCard("fr-CA");
+      expect(screen.getByText("Connexion de votre calendrier…")).toBeInstanceOf(Element);
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", { name: /Google/ }).disabled,
+      ).toBe(true);
+    });
   });
 
   it("announces a failed OAuth return and removes the one-time result", async () => {

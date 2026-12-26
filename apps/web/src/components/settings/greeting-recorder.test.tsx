@@ -6,12 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freeGreetingName, GreetingRecorder } from "./greeting-recorder";
 import type * as VoicemailGreetings from "@/lib/api/voicemail-greetings";
 
-const { recordMutate, captureMutate, refetchCompany, rows, toastSuccess, toastError } =
+const { recordMutate, captureMutate, deleteMutate, refetchCompany, rows, toastSuccess, toastError } =
   vi.hoisted(() => ({
     recordMutate: vi.fn(),
     captureMutate: vi.fn(),
+    deleteMutate: vi.fn(),
     refetchCompany: vi.fn(),
-    rows: { current: [] as { id: string; name: string }[] },
+    rows: { current: [] as { id: string; name: string; duration_ms?: number }[] },
     toastSuccess: vi.fn(),
     toastError: vi.fn(),
   }));
@@ -23,6 +24,7 @@ vi.mock("@/lib/api/voicemail-greetings", async () => ({
   ...(await vi.importActual<typeof VoicemailGreetings>("@/lib/api/voicemail-greetings")),
   useVoicemailGreetings: () => ({ data: { data: rows.current } }),
   useRecordGreeting: () => ({ isPending: false, mutateAsync: recordMutate }),
+  useDeleteGreeting: () => ({ isPending: false, mutate: deleteMutate }),
   useGreetingCaptureCall: () => ({ isPending: false, mutateAsync: captureMutate }),
 }));
 vi.mock("sonner", () => ({
@@ -111,6 +113,24 @@ describe(GreetingRecorder, () => {
     render(<GreetingRecorder useFor="voicemail" />);
     await recordTake("Record another");
     expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Voicemail greeting 2");
+  });
+
+  it("offers no new recording once the workspace has all it can keep", () => {
+    rows.current = Array.from({ length: 25 }, (_, index) => ({
+      id: `g${index}`,
+      name: `Greeting ${index}`,
+      duration_ms: 5000,
+    }));
+    render(<GreetingRecorder useFor="voicemail" />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText(/You have 25 greetings/)).not.toBeNull();
+
+    // Any of them can go, without callers hearing it first.
+    fireEvent.click(screen.getByRole("combobox", { name: "Choose one to delete" }));
+    fireEvent.click(screen.getByRole("option", { name: /^Greeting 7 / }));
+    expect(deleteMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(deleteMutate).toHaveBeenCalledWith("g7", expect.anything());
   });
 
   it("records an after-hours greeting for after hours only", async () => {

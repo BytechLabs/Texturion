@@ -63,6 +63,7 @@ export const calendarFeedEn = {
   connectGoogle: "Connect Google Calendar",
   connectMicrosoft: "Connect Microsoft 365",
   connecting: "Opening calendar sign-in…",
+  finishing: "Connecting your calendar…",
 
   reauthRequired: "Reconnect required",
   disconnected: "Disconnected",
@@ -218,6 +219,7 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   connectGoogle: "Connecter Google Agenda",
   connectMicrosoft: "Connecter Microsoft 365",
   connecting: "Ouverture de la connexion au calendrier…",
+  finishing: "Connexion de votre calendrier…",
 
   reauthRequired: "Reconnexion requise",
   disconnected: "Déconnecté",

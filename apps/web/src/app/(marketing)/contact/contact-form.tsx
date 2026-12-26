@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { CaptchaCheck } from "@/components/captcha/captcha-check";
+import type { TurnstileHandle } from "@/components/captcha/captcha-check";
+import { captchaCopy } from "@/i18n/marketing/captcha";
 import { contactCopy } from "@/i18n/marketing/contact";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { clientEnv } from "@/public-env";
@@ -42,6 +45,11 @@ export function ContactForm({ locale = "en" }: { locale?: MarketingLocale } = {}
   // each keystroke that clears a field's error.
   const [errorNonce, setErrorNonce] = useState(0);
 
+  const siteKey = clientEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  const captchaRef = useRef<TurnstileHandle>(null);
+  /** Nothing loads from Cloudflare until somebody starts writing. */
+  const started = values.name !== "" || values.email !== "" || values.message !== "";
+
   const errorRef = useRef<HTMLDivElement>(null);
   const confirmationRef = useRef<HTMLDivElement>(null);
 
@@ -76,9 +84,16 @@ export function ContactForm({ locale = "en" }: { locale?: MarketingLocale } = {}
     }
 
     setStatus("submitting");
+    const turnstileToken = await captchaRef.current?.takeToken();
+    if (turnstileToken === null) {
+      // The check says on its own what went wrong.
+      setStatus("idle");
+      return;
+    }
     const result = await submitContact(values, {
       apiBaseUrl: clientEnv.NEXT_PUBLIC_API_URL,
       copy,
+      turnstileToken,
     });
     if (result.ok) {
       // #312: the hand-raise, counted. Fire-and-forget and PII-free — see the
@@ -87,6 +102,7 @@ export function ContactForm({ locale = "en" }: { locale?: MarketingLocale } = {}
       setStatus("success");
       return;
     }
+    captchaRef.current?.reset();
     setStatus("idle");
     setFormError(result.message);
     setErrorNonce((n) => n + 1);
@@ -260,6 +276,15 @@ export function ContactForm({ locale = "en" }: { locale?: MarketingLocale } = {}
           onChange={(e) => update("website", e.target.value)}
         />
       </div>
+
+      {siteKey && started && (
+        <CaptchaCheck
+          ref={captchaRef}
+          siteKey={siteKey}
+          action="contact"
+          labels={captchaCopy(locale)}
+        />
+      )}
 
       <button
         type="submit"

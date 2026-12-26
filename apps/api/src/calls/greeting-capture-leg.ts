@@ -252,6 +252,11 @@ async function storeCapturedGreeting(
         `greeting capture object orphaned (${objectPath}): ${removal.error.message}`,
       );
     }
+    // Full: the route checks before it rings, so another recording got in first.
+    if (error.code === "LX025") {
+      await deleteTelnyxRecording(env, sessionId);
+      return;
+    }
     if (error.code === "23505") {
       // The owner recorded over a name they already have. On a call that has
       // already ended there is nobody to ask, and overwriting a greeting they

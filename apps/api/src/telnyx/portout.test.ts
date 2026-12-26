@@ -108,7 +108,7 @@ describe("reading a port-out notice", () => {
 
 describe("a port-out webhook delivered twice (#722)", () => {
   /** The ledger the claim RPC keeps: the first delivery wins, a replay loses. */
-  function ledgerDb() {
+  function ledgerDb(rowStatus = "active") {
     const seen = new Set<string>();
     const numbers: Record<string, unknown>[] = [];
     return {
@@ -116,9 +116,13 @@ describe("a port-out webhook delivered twice (#722)", () => {
       from: () => ({
         select: () => ({
           eq: () => ({
-            limit: async () => ({
-              data: [{ id: "n-1", company_id: "c-1", status: "active", companies: { name: "Acme" } }],
-              error: null,
+            in: (_column: string, statuses: string[]) => ({
+              limit: async () => ({
+                data: statuses.includes(rowStatus)
+                  ? [{ id: "n-1", company_id: "c-1", status: rowStatus, companies: { name: "Acme" } }]
+                  : [],
+                error: null,
+              }),
             }),
           }),
         }),
@@ -137,6 +141,21 @@ describe("a port-out webhook delivered twice (#722)", () => {
       },
     };
   }
+
+  it.each(["released", "ported_out"])(
+    "tells the team but no former holder when the row is %s",
+    async (status) => {
+      const db = ledgerDb(status);
+      world.db = db;
+      await handlePortOutEvent(
+        completeEnv(),
+        event({ portout_id: "po-old", status: "pending", phone_numbers: ["+16135551001"] }),
+      );
+      expect(world.sendEmail).not.toHaveBeenCalled();
+      expect(world.opsNotice).toHaveBeenCalledOnce();
+      expect(db.numbers).toHaveLength(0);
+    },
+  );
 
   it("marks the number gone, alerts ops and emails the customer once", async () => {
     const db = ledgerDb();

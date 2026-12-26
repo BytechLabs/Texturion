@@ -17,6 +17,7 @@
  */
 import { resolveLocale } from "@loonext/shared";
 import { Hono } from "hono";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { recordAudit, recordAuditFromRequest } from "../audit/log";
@@ -114,6 +115,31 @@ voicemailGreetingsRoutes.get(
   },
 );
 
+/** What the database allows (20261228052500). It raises this code past it. */
+const MAX_GREETINGS = 25;
+const GREETING_LIMIT_CODE = "LX025";
+
+function greetingLimitReached(): ApiError {
+  return new ApiError(
+    "conflict",
+    `You have ${MAX_GREETINGS} greetings, the most a workspace can keep. Delete one to record another.`,
+    { key: "apiRefusals.greetingLimit", vars: { count: String(MAX_GREETINGS) } },
+  );
+}
+
+/** Refuse before the recording is stored or the phone is rung. */
+async function assertRoomForGreeting(
+  db: SupabaseClient,
+  companyId: string,
+): Promise<void> {
+  const { count, error } = await db
+    .from("voicemail_greetings")
+    .select("id", { count: "exact", head: true })
+    .eq("company_id", companyId);
+  if (error) throw new Error(`voicemail_greetings count failed: ${error.message}`);
+  if ((count ?? 0) >= MAX_GREETINGS) throw greetingLimitReached();
+}
+
 const nameSchema = z.string().trim().min(1).max(60);
 const useForSchema = z.enum(GREETING_USES).optional();
 
@@ -125,9 +151,35 @@ voicemailGreetingsRoutes.post(
   "/voicemail-greetings",
   requireCapability("numbers.manage"),
   async (c) => {
-    const db = getDb(getEnv(c.env));
+    const env = getEnv(c.env);
+    const db = getDb(env);
     const companyId = c.get("companyId");
     const userId = c.get("userId");
+
+    if (env.GREETING_RATE_LIMITER) {
+      const { success } = await env.GREETING_RATE_LIMITER.limit({
+        key: `greeting-upload:${companyId}`,
+      });
+      if (!success) {
+        throw new ApiError(
+          "rate_limited",
+          "Too many tries. Wait a minute and try again.",
+          { key: "apiRefusals.tooManyTries" },
+        );
+      }
+    }
+    const { data: companyRows, error: companyError } = await db
+      .from("companies")
+      .select("subscription_status")
+      .eq("id", companyId)
+      .limit(1);
+    if (companyError) {
+      throw new Error(`company lookup failed: ${companyError.message}`);
+    }
+    if (companyRows?.[0]?.subscription_status !== "active") {
+      throw new ApiError("subscription_inactive", "Your subscription isn't active.");
+    }
+    await assertRoomForGreeting(db, companyId);
 
     // Before formData() buffers the whole body, not after.
     assertBodyWithinLimit(c, MAX_GREETING_BYTES + 64 * 1024);
@@ -241,6 +293,7 @@ voicemailGreetingsRoutes.post(
           `You already have a greeting called "${name}".`,
         );
       }
+      if (error.code === GREETING_LIMIT_CODE) throw greetingLimitReached();
       throw new Error(`voicemail_greetings insert failed: ${error.message}`);
     }
 
@@ -330,6 +383,8 @@ voicemailGreetingsRoutes.post(
         "Your subscription isn't active.",
       );
     }
+
+    await assertRoomForGreeting(db, companyId);
 
     // Refused HERE rather than after the call, where the owner has already
     // spoken and there is nobody left on the line to tell. The insert is still

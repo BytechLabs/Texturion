@@ -45,6 +45,7 @@ import { z } from "zod";
 
 import { requireCapability } from "../auth/company";
 import { assertNumberLevel, resolveNumberAccess } from "../auth/number-access";
+import { companyOverDailyCallBudget, hoursUntilBudgetResets } from "../calls/daily-budget";
 import { recordSpendingCapRefusal } from "../billing/usage-alerts";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
@@ -957,6 +958,23 @@ async function authorizeOutboundCall(
     );
   }
 
+  if (
+    company.plan &&
+    (await companyOverDailyCallBudget(getEnv(c.env), db, {
+      companyId,
+      plan: company.plan,
+      liveSeconds: reserveSeconds,
+    }))
+  ) {
+    const hours = String(hoursUntilBudgetResets());
+    return errorResponse(
+      c,
+      "usage_cap_reached",
+      `You've reached today's limit for calling out. It opens again in about ${hours} h. People can still call you.`,
+      { key: "apiRefusals.dailyCallLimit", vars: { hours } },
+    );
+  }
+
   return { phoneNumberId, customer, businessNumber, contactId };
 }
 
@@ -1006,6 +1024,20 @@ callsRoutes.post("/calls/browser", requireCapability("conversations.send"), asyn
       "service_unavailable",
       "Calling is paused while we deal with an issue. Texting still works.",
     );
+  }
+
+  if (env.CALL_RATE_LIMITER) {
+    const { success } = await env.CALL_RATE_LIMITER.limit({
+      key: `call-out:${companyId}`,
+    });
+    if (!success) {
+      return errorResponse(
+        c,
+        "rate_limited",
+        "Too many tries. Wait a minute and try again.",
+        { key: "apiRefusals.tooManyTries" },
+      );
+    }
   }
 
   const auth = await authorizeOutboundCall(c, db, companyId, userId, body);

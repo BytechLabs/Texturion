@@ -11,6 +11,7 @@ import {
   useCalendarAttention,
   useCalendarConnections,
   useDisconnectCalendarConnection,
+  useFinishCalendarConnection,
   useResolveCalendarAttention,
 } from "./calendar";
 
@@ -72,6 +73,28 @@ describe("#245 calendar connection client contract", () => {
       "/v1/calendar/connections/google/authorize",
       { companyId: "company-245", method: "POST" },
     );
+  });
+
+  it("finishes a connection from the signed-in app and reloads what it changed", async () => {
+    apiFetch.mockResolvedValueOnce({ outcome: "connected" });
+    const { client, Wrapper } = harness();
+    const changed = [
+      ["company-245", "calendar-connections"],
+      ["company-245", "calendar-attention"],
+      ["calendar-feed", "company-245"],
+    ];
+    for (const key of changed) client.setQueryData(key, {});
+    const { result } = renderHook(() => useFinishCalendarConnection(), { wrapper: Wrapper });
+
+    await act(() =>
+      result.current.mutateAsync({ provider: "google", state: "state-1", code: "code-1" }),
+    );
+    expect(apiFetch).toHaveBeenCalledWith("/v1/calendar/connections/google/finish", {
+      companyId: "company-245",
+      method: "POST",
+      body: { state: "state-1", code: "code-1" },
+    });
+    for (const key of changed) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
   });
 
   it("disconnects one connection and invalidates the list", async () => {

@@ -39,7 +39,7 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { z } from "zod";
 
-import { assertEgressWithinAllowance } from "../attachments/egress";
+import { companyPlanRow, EGRESS_ALLOWANCE_BYTES, egressPeriodStart } from "../attachments/egress";
 import { recordAuditFromRequest } from "../audit/log";
 import { requireCapability } from "../auth/company";
 import { requireConversationAccess } from "../auth/number-access";
@@ -263,6 +263,15 @@ const MAX_SHARED_NOTES = 500;
 const SHARED_PHOTO_TTL_SECONDS = 60 * 60;
 
 /**
+ * What one link may charge to the workspace's monthly downloads over its life.
+ *
+ * A tenth of the allowance: the largest page this route can build, 200 full
+ * originals of 25 MB, still loads four times, and an ordinary page of previews
+ * hundreds of times. Sharing the job again makes a link with a fresh budget.
+ */
+export const PHOTO_LINK_EGRESS_BYTES = EGRESS_ALLOWANCE_BYTES / 10;
+
+/**
  * GET /photos/:token — what the customer's browser asks for.
  *
  * Outside /v1 and therefore outside every gate that protects it, which is why the
@@ -278,7 +287,7 @@ publicJobPhotoRoutes.get("/photos/:token", publicLinkGuard(), async (c) => {
   );
   // Every failure looks like this one. See D75: a holder who can tell "expired"
   // from "never existed" has been handed an oracle.
-  if (!resolved.ok || !resolved.subject_id || !resolved.company_id) {
+  if (!resolved.ok || !resolved.link_id || !resolved.subject_id || !resolved.company_id) {
     return publicLinkNotAvailable(c);
   }
 
@@ -305,10 +314,8 @@ publicJobPhotoRoutes.get("/photos/:token", publicLinkGuard(), async (c) => {
     conversations: { contact: { locale: string | null } | null } | null;
   };
 
-  let loaded: { photos: SharedPhoto[]; truncated: boolean };
-  try {
-    loaded = await loadSharedPhotos(db, resolved.company_id, resolved.subject_id);
-  } catch (error) {
+  const loaded = await loadSharedPhotos(db, resolved.link_id, resolved.company_id, resolved.subject_id);
+  if (loaded === null) {
     /**
      * THE EGRESS DECISION, and it is a decision rather than an oversight.
      *
@@ -329,14 +336,12 @@ publicJobPhotoRoutes.get("/photos/:token", publicLinkGuard(), async (c) => {
      * this is one more place they have stopped. The crew see the honest 402 on
      * their own screens, where it names a plan they can do something about.
      *
-     * Only the cap is caught. A real accounting failure still throws, because
-     * nothing may be signed when the ledger cannot be trusted — and unlike the cap,
-     * it is not correlated with anything a prober could farm.
+     * The link's own budget ends the same way, and a new link starts a new one.
+     *
+     * Only the caps land here. A real accounting failure throws, because
+     * nothing may be signed when the ledger cannot be trusted.
      */
-    if (error instanceof ApiError && error.code === "usage_cap_reached") {
-      return publicLinkNotAvailable(c);
-    }
-    throw error;
+    return publicLinkNotAvailable(c);
   }
 
   return c.json({
@@ -351,8 +356,36 @@ publicJobPhotoRoutes.get("/photos/:token", publicLinkGuard(), async (c) => {
   });
 });
 
+/** Charges the page to the link's budget and the workspace's, or neither. */
+async function claimLinkEgress(
+  db: ReturnType<typeof getDb>,
+  linkId: string,
+  companyId: string,
+  objects: readonly { path: string; bytes: number | null }[],
+): Promise<boolean> {
+  const { currentPeriodStart } = await companyPlanRow(db, companyId);
+  const { data, error } = await db.rpc("claim_public_link_egress", {
+    p_link_id: linkId,
+    p_company_id: companyId,
+    p_since: egressPeriodStart(currentPeriodStart),
+    p_dedupe_since: new Date(Date.now() - SHARED_PHOTO_TTL_SECONDS * 1000).toISOString(),
+    p_objects: objects.map(({ path, bytes }) => ({
+      key: `attachments/${path}`,
+      bucket: "attachments",
+      bytes: bytes ?? 0,
+    })),
+    p_limit_bytes: EGRESS_ALLOWANCE_BYTES,
+    p_link_limit_bytes: PHOTO_LINK_EGRESS_BYTES,
+  });
+  if (error) throw new Error(`photo link download claim failed: ${error.message}`);
+  const { allowed } = (data ?? {}) as { allowed?: unknown };
+  if (typeof allowed !== "boolean") throw new TypeError("photo link download claim returned no answer");
+  return allowed;
+}
+
 /**
- * The images only, and only the ones on notes.
+ * The images only, and only the ones on notes. Null when the link or the
+ * workspace has no downloads left.
  *
  * IMAGES rather than every attachment: a customer receiving the crew's PDF quote
  * or a supplier invoice because it happened to be filed against the same job is a
@@ -364,9 +397,10 @@ publicJobPhotoRoutes.get("/photos/:token", publicLinkGuard(), async (c) => {
  */
 async function loadSharedPhotos(
   db: ReturnType<typeof getDb>,
+  linkId: string,
   companyId: string,
   taskId: string,
-): Promise<{ photos: SharedPhoto[]; truncated: boolean }> {
+): Promise<{ photos: SharedPhoto[]; truncated: boolean } | null> {
   const { data: noteRows, error: noteError } = await db
     .from("messages")
     .select("id,work_phase,created_at,conversations!inner()")
@@ -453,19 +487,8 @@ async function loadSharedPhotos(
     };
   });
 
-  // ONE claim for the page, before anything is signed — the gallery's shape, and
-  // the reason it exists there applies twice over here. Over the allowance this
-  // throws, and the route turns that into the same answer it gives a bad token.
-  await assertEgressWithinAllowance(
-    db,
-    companyId,
-    served.map((entry) => ({
-      bucket: "attachments",
-      path: entry.path,
-      sizeBytes: entry.bytes,
-    })),
-    SHARED_PHOTO_TTL_SECONDS,
-  );
+  // ONE claim for the page, before anything is signed.
+  if (!(await claimLinkEgress(db, linkId, companyId, served))) return null;
 
   const photos: SharedPhoto[] = [];
   for (const { row, path } of served) {
