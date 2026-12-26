@@ -179,19 +179,21 @@ export function DevelopersPageBody({
           </p>
         </div>
 
-        <ul className="mt-8 max-w-3xl space-y-3">
+        <dl className="mt-8 max-w-3xl space-y-3">
           {WEBHOOK_EVENT_TYPES.map((event) => (
-            <li
+            <div
               key={event}
               className="flex flex-wrap items-baseline justify-between gap-x-6"
             >
-              <Mono>{event}</Mono>
-              <span className="text-[0.8125rem] text-[color:var(--fr-ink-55)]">
+              <dt>
+                <Mono>{event}</Mono>
+              </dt>
+              <dd className="text-[0.8125rem] text-[color:var(--fr-ink-55)]">
                 <Mono>{WEBHOOK_EVENT_SCOPE[event]}</Mono>
-              </span>
-            </li>
+              </dd>
+            </div>
           ))}
-        </ul>
+        </dl>
       </FrSection>
 
       <FrSection ground="white">
