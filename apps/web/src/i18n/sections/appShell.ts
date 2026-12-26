@@ -490,7 +490,7 @@ export const appShellEn = {
   workspaceTitle: "Workspace",
   workspaceLoading: "Loading workspace settings",
   workspaceBusinessTitle: "Your business",
-  workspaceNameTitle: "Company name",
+  workspaceNameTitle: "Business name",
   workspaceNameSaved: "Company name saved.",
   workspaceNameSaveFailed: "Couldn't save the name. Try again.",
   workspaceIdentityTitle: "Business identification",

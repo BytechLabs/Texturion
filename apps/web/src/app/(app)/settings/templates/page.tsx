@@ -1,11 +1,12 @@
 "use client";
 
-import { nameMergeFields } from "@loonext/shared";
+import { MERGE_FIELD_TOKENS, messageInBox } from "@loonext/shared";
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useMessageWords } from "@/components/settings/auto-message-field";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SettingsPage } from "@/components/settings/section";
 import { ItemRow } from "@/components/ui/item-row";
@@ -16,6 +17,7 @@ import { TagManagementCard } from "@/components/settings/tag-management-card";
 import { Button } from "@/components/ui/button";
 import { useActiveCompany } from "@/lib/company/provider";
 import { useT } from "@/i18n/provider";
+import { useCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 import { useDeleteTemplate, useTemplates } from "@/lib/api/templates";
 import type { Template } from "@/lib/api/types";
@@ -37,6 +39,8 @@ export default function TemplatesSettingsPage() {
   const [deleting, setDeleting] = useState<Template | null>(null);
 
   const { role } = useActiveCompany();
+  const company = useCompany();
+  const words = useMessageWords(MERGE_FIELD_TOKENS, company.data?.name ?? "");
   // #461: curating the shared set is admin's — a template is words the whole
   // crew sends in the business's name. Using them is untouched: the composer's
   // "/" picker reads the same list and every member still has it. Without this
@@ -93,7 +97,7 @@ export default function TemplatesSettingsPage() {
                   key={template.id}
                   className="px-4 sm:px-5"
                   title={template.name}
-                  detail={<span className="line-clamp-2">{nameMergeFields(template.body, t)}</span>}
+                  detail={<span className="line-clamp-2">{messageInBox(template.body, words)}</span>}
                   onOpen={canCurate ? () => openEdit(template) : undefined}
                 />
               ))}

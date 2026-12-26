@@ -125,8 +125,8 @@ function WidgetCode({
         <li>{t("settings.widgetStepSave")}</li>
       </ol>
       {/* It wraps at the spaces and scrolls past them, so it can be copied by hand. */}
-      <pre className="overflow-x-auto rounded-app-card border border-app-line bg-app-inset p-3 text-xs leading-relaxed">
-        <code className="whitespace-pre-wrap">{snippet}</code>
+      <pre className="rounded-app-card border border-app-line bg-app-inset p-3 text-xs leading-relaxed">
+        <code className="whitespace-pre-wrap [overflow-wrap:anywhere]">{snippet}</code>
       </pre>
       <div className="flex flex-wrap gap-2 max-sm:[&>button]:px-2">
         <Button size="sm" onClick={() => { void copy(); }}>{t("settings.widgetCopy")}</Button>

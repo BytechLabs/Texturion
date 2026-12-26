@@ -1416,7 +1416,7 @@ private let settingsCoreEn: [String: String] = [
             + "your number.",
     "settingsMore.usedOfCap": "{used} of {cap}",
     "settingsMore.websiteLabel": "Website",
-    "settingsMore.workspaceName": "Company name",
+    "settingsMore.workspaceName": "Business name",
     "settingsMore.workspaceBusinessTitle": "Your business",
     "settingsMore.workspaceNameSaved": "Company name saved.",
 ]

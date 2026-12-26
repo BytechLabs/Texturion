@@ -28,7 +28,7 @@ internal data class SettingsIndexEntry(
 
 internal val SETTINGS_INDEX: List<SettingsIndexEntry> = listOf(
     SettingsIndexEntry("workspace", "workspace-name", null,
-        listOf("Company name", "business name", "workspace name", "rename", "logo", "brand", "branding", "name"),
+        listOf("Business name", "company name", "workspace name", "rename", "logo", "brand", "branding", "name"),
         listOf("Nom de l'entreprise", "nom du commerce", "nom de l'espace", "renommer", "logo", "marque", "image de marque")),
     SettingsIndexEntry("workspace", "business-identification", null,
         listOf("Business identification", "legal name", "ein", "business number", "address", "website", "registration", "brand"),

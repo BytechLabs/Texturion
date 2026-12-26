@@ -76,7 +76,7 @@ describe("the export row", () => {
     expect(screen.getByRole("link", { name: "Download (46 MB)" }).getAttribute("href"))
       .toBe("https://files.test/1");
     expect(screen.queryByText(/One zip file/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Make a new one" }));
+    fireEvent.click(screen.getByRole("button", { name: "Make a new export" }));
     expect(start).toHaveBeenCalledOnce();
   });
 

@@ -194,7 +194,7 @@ private fun TagDialog(
                 if (canMerge) {
                     Spacer(Modifier.height(10.dp))
                     SecondaryButton(compact = true, enabled = !saving, onClick = onMerge) {
-                        Text(t("settingsMore.merge"))
+                        Text(t("settingsMore.mergeInto"))
                     }
                 }
             }

@@ -204,7 +204,7 @@ private struct TagSheet: View {
                     }
                     InlineError(error)
                     if canMerge {
-                        Button(t("settingsMore.merge")) { onMerge() }
+                        Button(t("settingsMore.mergeInto")) { onMerge() }
                             .buttonStyle(.secondary)
                             .controlSize(.small)
                             .disabled(saving)

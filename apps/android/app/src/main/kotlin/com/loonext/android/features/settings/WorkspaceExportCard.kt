@@ -1,6 +1,8 @@
 package com.loonext.android.features.settings
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,6 +14,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.time.TimestampFormat
@@ -101,9 +104,12 @@ internal fun WorkspaceExportRow(scope: SettingsScope) {
             files.forEachIndexed { index, file -> DownloadButton(file, number = index + 1, total = files.size) }
             if (files.isEmpty()) {
                 Button(onClick = ::start, enabled = !starting) { Text(t("settingsMore.exportDataAction")) }
-            } else {
-                SecondaryButton(onClick = ::start, enabled = !starting) { Text(t("settingsMore.exportDataAgain")) }
             }
+        }
+        if (files.isNotEmpty()) {
+            // Not one more download.
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            SecondaryButton(onClick = ::start, enabled = !starting) { Text(t("settingsMore.exportDataAgain")) }
         }
         InlineError(error)
     }

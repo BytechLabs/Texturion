@@ -185,7 +185,7 @@ function TagDialog({
           <DialogFooter>
             {canMerge && (
               <Button type="button" variant="outline" className="sm:mr-auto" onClick={onMerge}>
-                {t("settingsMore.tagMerge")}
+                {t("settingsMore.tagMergeInto")}
               </Button>
             )}
             <Button type="button" variant="outline" onClick={onClose}>

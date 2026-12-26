@@ -1572,6 +1572,7 @@ private let settingsMoreIosTeamFr: [String: String] = [
 
 private let settingsMoreIosTagsEn: [String: String] = [
     "settingsMore.merge": "Merge",
+    "settingsMore.mergeInto": "Merge into another tag",
     "settingsMore.mergeBody":
         "Every conversation tagged \"{tag}\" keeps its place under the tag "
         + "you pick, and this one goes away. Nothing is untagged.",
@@ -1591,6 +1592,7 @@ private let settingsMoreIosTagsEn: [String: String] = [
 
 private let settingsMoreIosTagsFr: [String: String] = [
     "settingsMore.merge": "Fusionner",
+    "settingsMore.mergeInto": "Fusionner avec une autre étiquette",
     "settingsMore.mergeBody":
         "Chaque conversation étiquetée « {tag} » garde sa place sous "
         + "l'étiquette que vous choisissez, et celle-ci disparaît. Rien n'est "
@@ -2107,7 +2109,7 @@ private let settingsMoreIosExportEn: [String: String] = [
     "settingsMore.exportDataDownloadSize": "Download ({size})",
     "settingsMore.exportDataDownloadPart": "Download {number} of {total} ({size})",
     "settingsMore.exportDataKept": "Made on {made}. We delete it on {deleted}.",
-    "settingsMore.exportDataAgain": "Make a new one",
+    "settingsMore.exportDataAgain": "Make a new export",
     "settingsMore.exportDidNotFinish": "It didn't finish. Ask for another one.",
     "settingsMore.exportFrom": "From",
     "settingsMore.exportLinksExpired":
@@ -2140,7 +2142,7 @@ private let settingsMoreIosExportFr: [String: String] = [
     "settingsMore.exportDataDownloadSize": "Télécharger ({size})",
     "settingsMore.exportDataDownloadPart": "Télécharger {number} sur {total} ({size})",
     "settingsMore.exportDataKept": "Créée le {made}. Nous la supprimons le {deleted}.",
-    "settingsMore.exportDataAgain": "En créer une nouvelle",
+    "settingsMore.exportDataAgain": "Créer une nouvelle exportation",
     "settingsMore.exportDidNotFinish": "Elle n'a pas abouti. Demandez-en une autre.",
     "settingsMore.exportFrom": "Du",
     "settingsMore.exportLinksExpired":

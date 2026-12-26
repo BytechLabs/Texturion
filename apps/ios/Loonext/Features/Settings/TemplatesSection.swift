@@ -82,8 +82,8 @@ struct TemplatesSectionView: View {
     private func content(_ templates: [Template]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if templates.isEmpty {
-                SettingsCard(title: nil, anchor: "templates-list") {
-                    ReadOnlyLine(t("settingsMore.noTemplatesYet"))
+                SettingsCard(anchor: "templates-list") {
+                    ReadOnlyLine(t("settingsMore.noTemplatesYet")).padding(.vertical, 10)
                 }
             } else {
                 // #274: a card for each heading the crew has written, and one without a
@@ -208,7 +208,10 @@ private struct TemplateRowView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            let text = MergeFields.nameMergeFields(template.body, locale: appLocale)
+            let text = MergeFields.messageInBox(
+                template.body,
+                words: MergeFields.messageWords(messageTokens, businessName: company.name, locale: appLocale)
+            )
             ItemRow(
                 title: template.name,
                 detail: TimedText(visible: text, spoken: text),

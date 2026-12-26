@@ -51,7 +51,7 @@ export default function WorkspaceSettingsPage() {
           <BusinessCard company={company.data} />
           <NewCustomerCard company={company.data} />
           <ContactFieldsCard />
-          {(brand || canExport || canClose) && (
+          {(canExport || canClose || brand) && (
             <section className="divide-y divide-border-subtle rounded-lg border bg-card px-5 sm:px-6">
               {brand && <BusinessIdentityCard country={company.data.country} brand={brand} />}
               {/* #227: above closing, because a copy is wanted before the end. */}

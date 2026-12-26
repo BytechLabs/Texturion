@@ -104,7 +104,7 @@ describe("#298 the usage list", () => {
   it("says what a tag means from its row, and repeats no button down the list", () => {
     render();
     mount(<TagManagementCard canManage />);
-    expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Merge into another tag" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /^Warranty/ }));
     fireEvent.change(screen.getByLabelText("Meaning"), {
@@ -121,7 +121,7 @@ describe("#298 the usage list", () => {
     render();
     mount(<TagManagementCard canManage />);
     fireEvent.click(screen.getByRole("button", { name: /^Wrnty/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Merge" }));
+    fireEvent.click(screen.getByRole("button", { name: "Merge into another tag" }));
     expect(screen.getByText("Merge “Wrnty” into another tag")).toBeInstanceOf(Element);
     expect(screen.queryByLabelText("Meaning")).toBeNull();
   });
@@ -130,7 +130,7 @@ describe("#298 the usage list", () => {
     render({ rows: [{ tag_id: "t1", name: "Warranty", uses: 3 }] });
     mount(<TagManagementCard canManage />);
     fireEvent.click(screen.getByRole("button", { name: /^Warranty/ }));
-    expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Merge into another tag" })).toBeNull();
   });
 });
 

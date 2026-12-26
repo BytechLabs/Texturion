@@ -27,7 +27,7 @@ struct SettingsIndexEntry: Equatable, Sendable {
 enum SettingsSearchIndex {
     static let entries: [SettingsIndexEntry] = [
         SettingsIndexEntry(section: "workspace", anchor: "workspace-name", page: nil,
-            en: ["Company name", "business name", "workspace name", "rename", "logo", "brand", "branding", "name"],
+            en: ["Business name", "company name", "workspace name", "rename", "logo", "brand", "branding", "name"],
             fr: ["Nom de l'entreprise", "nom du commerce", "nom de l'espace", "renommer", "logo", "marque", "image de marque"]),
         SettingsIndexEntry(section: "workspace", anchor: "business-identification", page: nil,
             en: ["Business identification", "legal name", "ein", "business number", "address", "website", "registration", "brand"],

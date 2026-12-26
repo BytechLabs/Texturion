@@ -111,7 +111,7 @@ class WorkspaceExportCardTest {
         waitFor("Made on Dec 3, 2026. We delete it on Dec 10, 2026.")
         open()
         answer(row("running"))
-        compose.onNodeWithText("Make a new one").performClick()
+        compose.onNodeWithText("Make a new export").performClick()
         waitFor("Putting it together. We'll email you when it's ready.")
         assertEquals(listOf("POST /v1/exports {}"), server.sent.toList())
     }

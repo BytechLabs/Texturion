@@ -231,7 +231,7 @@ export const settingsEn = {
   /* Closing the workspace (#341 / D48). */
   closeWorkspaceTitle: "Close this workspace",
   closeWorkspaceKept:
-    "Your phone numbers and everything else are kept for 30 days. Log in " +
+    "Your phone numbers and everything else are kept for 30 days. Sign in " +
     "before then to reopen it.",
   closeWorkspaceErased:
     "After that, everything is erased and other businesses can get your numbers.",
@@ -244,7 +244,7 @@ export const settingsEn = {
   closeWorkspaceKeep: "Keep it",
   closeWorkspaceClosing: "Closing…",
   closeWorkspaceConfirmAction: "Close workspace",
-  closeWorkspaceDone: "Workspace closed. Log in before {when} to reopen it.",
+  closeWorkspaceDone: "Workspace closed. Sign in before {when} to reopen it.",
   closeWorkspaceReceipt: "We've emailed you the details and the date.",
   closeWorkspaceFailed: "Couldn't close the workspace. Try again in a moment.",
 
@@ -352,7 +352,7 @@ export const settingsEn = {
   exportDataDownloadSize: "Download ({size})",
   exportDataDownloadPart: "Download {number} of {total} ({size})",
   exportDataKept: "Made on {made}. We delete it on {deleted}.",
-  exportDataAgain: "Make a new one",
+  exportDataAgain: "Make a new export",
   closeWorkspaceExportFirst: "Export your data first",
 
   /* A period's metered usage, as a file (#304). */
@@ -877,7 +877,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   exportDataDownloadSize: "Télécharger ({size})",
   exportDataDownloadPart: "Télécharger {number} sur {total} ({size})",
   exportDataKept: "Créée le {made}. Nous la supprimons le {deleted}.",
-  exportDataAgain: "En créer une nouvelle",
+  exportDataAgain: "Créer une nouvelle exportation",
   closeWorkspaceExportFirst: "Exporter d’abord vos données",
 
   exportUsageExpired: "Ce fichier a été supprimé après 7 jours. Demandez-en un nouveau.",

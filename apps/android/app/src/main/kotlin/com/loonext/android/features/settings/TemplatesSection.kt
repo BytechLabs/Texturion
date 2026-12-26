@@ -122,9 +122,10 @@ fun TemplatesSection(
 
             is LoadState.Ready -> {
                 val templates = current.value
+                val words = rememberMessageWords(MESSAGE_TOKENS, company.name)
                 if (templates.isEmpty()) {
-                    SettingsCard(title = null, anchor = "templates-list") {
-                        ReadOnlyLine(t("settingsMore.noTemplatesYet"))
+                    SettingsCard(anchor = "templates-list") {
+                        ReadOnlyLine(t("settingsMore.noTemplatesYet"), Modifier.padding(vertical = 10.dp))
                     }
                 } else {
                     // #274: a card for each heading the crew has written, and one without a
@@ -143,7 +144,7 @@ fun TemplatesSection(
                                         }
                                         ItemRow(
                                             title = template.name,
-                                            detail = plain(MergeFields.nameMergeFields(template.body, locale)),
+                                            detail = plain(MergeFields.messageInBox(template.body, words)),
                                             onOpen = edit.takeIf { canCurate },
                                         )
                                     }

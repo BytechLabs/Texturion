@@ -80,11 +80,14 @@ struct WorkspaceExportRow: View {
                     Button(t("settingsMore.exportDataAction")) { start() }
                         .buttonStyle(.filled)
                         .disabled(isStarting)
-                } else {
-                    Button(t("settingsMore.exportDataAgain")) { start() }
-                        .buttonStyle(.secondary)
-                        .disabled(isStarting)
                 }
+            }
+            if !files.isEmpty {
+                // Not one more download.
+                Divider().padding(.vertical, 12)
+                Button(t("settingsMore.exportDataAgain")) { start() }
+                    .buttonStyle(.secondary)
+                    .disabled(isStarting)
             }
             InlineError(problem)
         }

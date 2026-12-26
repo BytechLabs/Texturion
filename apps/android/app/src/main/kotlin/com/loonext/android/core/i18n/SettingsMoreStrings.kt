@@ -642,6 +642,7 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- Tags ------------------------------------------------------------
         "settingsMore.tagsTitle" to "Tags",
         "settingsMore.merge" to "Merge",
+        "settingsMore.mergeInto" to "Merge into another tag",
         "settingsMore.merging" to "Merging…",
         "settingsMore.tagDescriptionLabel" to "Meaning",
         // "Never used" reads as a verdict; "0 threads" reads as a loading state.
@@ -909,7 +910,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportDataDownloadSize" to "Download ({size})",
         "settingsMore.exportDataDownloadPart" to "Download {number} of {total} ({size})",
         "settingsMore.exportDataKept" to "Made on {made}. We delete it on {deleted}.",
-        "settingsMore.exportDataAgain" to "Make a new one",
+        "settingsMore.exportDataAgain" to "Make a new export",
 
         // -- Usage -----------------------------------------------------------
         "settingsMore.usageWithinFairUse" to "Within fair use",
@@ -1021,7 +1022,7 @@ object SettingsMoreStrings : AppStrings.Section {
         // `{business_name}` in the description below is a MERGE FIELD, not an
         // interpolation: it is what an owner types into a text, so it stays
         // spelled exactly that way in both languages.
-        "settingsMore.workspaceName" to "Company name",
+        "settingsMore.workspaceName" to "Business name",
         "settingsMore.workspaceBusinessTitle" to "Your business",
         "settingsMore.workspaceNameSaved" to "Company name saved.",
         "settingsMore.businessIdCard" to "Business identification",
@@ -1773,6 +1774,7 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- Tags ------------------------------------------------------------
         "settingsMore.tagsTitle" to "Étiquettes",
         "settingsMore.merge" to "Fusionner",
+        "settingsMore.mergeInto" to "Fusionner avec une autre étiquette",
         "settingsMore.merging" to "Fusion…",
         "settingsMore.tagDescriptionLabel" to "Signification",
         "settingsMore.tagNeverUsed" to "Jamais utilisée",
@@ -2055,7 +2057,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportDataDownloadSize" to "Télécharger ({size})",
         "settingsMore.exportDataDownloadPart" to "Télécharger {number} sur {total} ({size})",
         "settingsMore.exportDataKept" to "Créée le {made}. Nous la supprimons le {deleted}.",
-        "settingsMore.exportDataAgain" to "En créer une nouvelle",
+        "settingsMore.exportDataAgain" to "Créer une nouvelle exportation",
 
         // -- Usage -----------------------------------------------------------
         "settingsMore.usageWithinFairUse" to "Dans les limites de l'utilisation équitable",

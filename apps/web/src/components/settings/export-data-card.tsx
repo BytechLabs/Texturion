@@ -20,6 +20,7 @@ import { ApiError } from "@/lib/api/error";
 import { isBuilding, useDataExports, useRequestDataExport } from "@/lib/api/exports";
 import type { DataExport } from "@/lib/api/types";
 import { formatCalendarDate } from "@/lib/format/time";
+import { cn } from "@/lib/utils";
 
 /** Below this a size tells nobody anything, and the spreadsheets are not counted in it. */
 const SIZE_WORTH_SAYING = 1_000_000;
@@ -98,9 +99,12 @@ function ExportDialog({
           </a>
         </Button>
       ))}
-      <Button variant={hasFiles ? "outline" : "default"} disabled={request.isPending} onClick={start}>
-        {t(hasFiles ? "settings.exportDataAgain" : "settings.exportDataAction")}
-      </Button>
+      {/* Under a line, so it doesn't read as one more download. */}
+      <div className={cn("grid", hasFiles && "border-t pt-4")}>
+        <Button variant={hasFiles ? "outline" : "default"} disabled={request.isPending} onClick={start}>
+          {t(hasFiles ? "settings.exportDataAgain" : "settings.exportDataAction")}
+        </Button>
+      </div>
     </DialogContent>
   );
 }
