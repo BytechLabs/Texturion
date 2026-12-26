@@ -415,12 +415,12 @@ function wordMatches(token: string, word: string, allowTypo: boolean): boolean {
   return false;
 }
 
-function phraseMatches(query: string, phrase: string): boolean {
+function phraseMatches(query: string, phrase: string, typos: boolean): boolean {
   const words = phrase.split(" ");
   const tokens = query.split(" ");
   // A typo is forgiven only in a one-word query; across two words it lets
   // "zone" find "one" and the list fills with noise.
-  const allowTypo = tokens.length === 1;
+  const allowTypo = typos && tokens.length === 1;
   if (tokens.every((token) => words.some((word) => wordMatches(token, word, allowTypo)))) {
     return true;
   }
@@ -432,13 +432,15 @@ function phraseMatches(query: string, phrase: string): boolean {
 /**
  * The settings that match `query`, label matches first, then synonyms, each
  * group in index order. Only sections `canSee` allows are searched, and only
- * the settings this client has.
+ * the settings this client has. A search that also looks through customers
+ * passes `typos: false` once it found any: "Dana" is a name before it is "data".
  */
 export function searchSettings(
   query: string,
   locale: SettingsSearchLocale,
   canSee: (section: SettingsSectionId) => boolean,
   client: SettingsClient = "web",
+  { typos = true }: { typos?: boolean } = {},
 ): SettingsSearchResult[] {
   const q = normalizeSettingsQuery(query);
   if (!q) return [];
@@ -448,10 +450,10 @@ export function searchSettings(
     const words = locale === "fr" ? item.fr : item.en;
     const [label] = words;
     if (label === undefined) continue;
-    const labelMatch = phraseMatches(q, normalizeSettingsQuery(label));
+    const labelMatch = phraseMatches(q, normalizeSettingsQuery(label), typos);
     const rank = labelMatch
       ? 0
-      : (words.slice(1).some((word) => phraseMatches(q, normalizeSettingsQuery(word)))
+      : (words.slice(1).some((word) => phraseMatches(q, normalizeSettingsQuery(word), typos))
         ? 1
         : -1);
     if (rank >= 0) results.push({ entry: item, label, rank });

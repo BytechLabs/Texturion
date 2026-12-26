@@ -70,14 +70,8 @@ const styles = {
   wordmarkO: {
     color: "#66801F",
   },
-  eyebrow: {
-    margin: 0,
-    fontSize: "0.8125rem",
-    fontWeight: 600,
-    color: muted,
-  },
   heading: {
-    margin: "0.5rem 0 0",
+    margin: 0,
     fontSize: "clamp(1.75rem, 4vw, 2.375rem)",
     fontWeight: 650,
     letterSpacing: "-0.025em",
@@ -107,13 +101,6 @@ const styles = {
     fontWeight: 600,
     textDecoration: "none",
   },
-  secondary: {
-    color: link,
-    fontSize: "0.9375rem",
-    fontWeight: 600,
-    textDecoration: "underline",
-    textUnderlineOffset: "4px",
-  },
 } satisfies Record<string, CSSProperties>;
 
 export default function NotFound() {
@@ -123,18 +110,12 @@ export default function NotFound() {
         Lo<span style={styles.wordmarkO}>o</span>next
       </Link>
       <div>
-        {/* The one string that is not in the catalogue: 404 is the same
-            three digits in every language this product will ever speak. */}
-        <p style={styles.eyebrow}>404</p>
         <h1 style={styles.heading}>{copy.notFoundHeading}</h1>
         <p style={styles.body}>{copy.notFoundBody}</p>
       </div>
       <div style={styles.actions}>
         <Link href="/" style={styles.primary}>
           {copy.backToHome}
-        </Link>
-        <Link href="/pricing" style={styles.secondary}>
-          {copy.seePricing}
         </Link>
       </div>
     </main>
