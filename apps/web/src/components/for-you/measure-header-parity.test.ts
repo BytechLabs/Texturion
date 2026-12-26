@@ -9,7 +9,7 @@ import { inboxEn } from "@/i18n/sections/inbox";
  * #540 — the four measures share ONE heading, on every client.
  *
  * The founder's word for this screen was "amateur", and this was a concrete
- * piece of why: two of the four cards used `MeasureHeader` and two inlined a
+ * piece of why: two of the four cards used the shared heading and two inlined a
  * copy of its styling. Same intent, separately maintained, on one screen — so
  * the two species only had to drift by a couple of pixels for the list to look
  * wrong in a way nobody can point at. `Measures.kt`'s own comment records that
@@ -70,11 +70,11 @@ describe("#540 every measure card uses the shared heading", () => {
   });
 
   it("reaches for the shared shell rather than restating its styling", () => {
-    // `MeasureHeader` on the phones, `Section` on web: the same decision in
-    // each platform's idiom. Web's owns the frame as well as the heading.
+    // `PanelSection` on the phones, `Section` on web. Both own the frame and the
+    // line the panel is until somebody opens it.
     const missing = Object.entries(CARDS)
       .filter(([name, path]) => {
-        const shell = name.startsWith("web/") ? "<Section" : "MeasureHeader";
+        const shell = name.startsWith("web/") ? "<Section" : "PanelSection(";
         return !source(path).includes(shell);
       })
       .map(([name]) => name);
