@@ -63,22 +63,13 @@ export function robotTag(address: string, mailbox: string | null): string | null
   return /^[a-z0-9._-]+$/.test(tag) ? tag : undefined;
 }
 
-export async function handleResend(ctx: Ctx, request: Request, path: string): Promise<Response> {
-  if (request.method !== "POST" || path !== "/emails") throw new Refusal("resend.path_refused");
-  if (!ctx.config.resendKey) throw new Refusal("resend.key_missing");
-
-  let body: Record<string, unknown>;
-  try {
-    body = await request.json<Record<string, unknown>>();
-  } catch {
-    throw new Refusal("request.body_invalid");
-  }
+/** One message with its recipients reduced to the bare addresses that get checked. */
+function checkedMessage(body: unknown): { outgoing: Record<string, unknown>; recipients: string[] } {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Refusal("request.body_invalid");
-
   const recipients: string[] = [];
-  let outgoing = { ...body };
+  let outgoing: Record<string, unknown> = { ...body };
   for (const field of ["to", "cc", "bcc"]) {
-    const list = addresses(body[field]);
+    const list = addresses(outgoing[field]);
     if (list === null) throw new Refusal("resend.recipient_refused");
     recipients.push(...list);
     if (list.length > 0) {
@@ -89,6 +80,23 @@ export async function handleResend(ctx: Ctx, request: Request, path: string): Pr
     }
   }
   if (recipients.length === 0) throw new Refusal("resend.recipient_refused");
+  return { outgoing, recipients };
+}
+
+export async function handleResend(ctx: Ctx, request: Request, path: string): Promise<Response> {
+  const isBatch = path === "/emails/batch";
+  if (request.method !== "POST" || (path !== "/emails" && !isBatch)) throw new Refusal("resend.path_refused");
+  if (!ctx.config.resendKey) throw new Refusal("resend.key_missing");
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    throw new Refusal("request.body_invalid");
+  }
+  if (isBatch && (!Array.isArray(body) || body.length === 0)) throw new Refusal("request.body_invalid");
+  const messages = (isBatch ? body as unknown[] : [body]).map(checkedMessage);
+  const recipients = messages.flatMap((message) => message.recipients);
 
   let robotRecipient = false;
   for (const address of recipients) {
@@ -104,14 +112,14 @@ export async function handleResend(ctx: Ctx, request: Request, path: string): Pr
   }
 
   const idempotency = request.headers.get("idempotency-key");
-  const response = await ctx.fetch(`${RESEND_ORIGIN}/emails`, {
+  const response = await ctx.fetch(`${RESEND_ORIGIN}${path}`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${ctx.config.resendKey}`,
       "content-type": "application/json",
       ...(idempotency ? { "idempotency-key": idempotency } : {}),
     },
-    body: JSON.stringify(outgoing),
+    body: JSON.stringify(isBatch ? messages.map(({ outgoing }) => outgoing) : messages[0].outgoing),
   });
   const text = await response.text();
   return new Response(text || null, {

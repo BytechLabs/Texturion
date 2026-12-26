@@ -38,7 +38,6 @@ import {
   WEBHOOK_TIMEOUT_MS,
   webhookSignatureHeader,
   webhookSignaturePayload,
-  webhookUrlRejection,
   webhookUrlRejectionKey,
 } from "@loonext/shared";
 import { Hono } from "hono";
@@ -50,8 +49,16 @@ import { requireCapability } from "../auth/company";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
+import type { Env } from "../env";
 import { customerWebhookRefusal } from "../environments/policy";
 import { errorResponse } from "../http/errors";
+import { webhookAddressRejection } from "../webhooks/address";
+import {
+  openSigningSecret,
+  sealSigningSecret,
+  SIGNING_SECRET_COLUMNS
+} from "../webhooks/signing-secret";
+import type { StoredSigningSecret } from "../webhooks/signing-secret";
 import { parseJsonBody, pathUuid, unwrap } from "./core/http";
 
 /** Everything a client may see. `secret` is deliberately absent. */
@@ -138,8 +145,8 @@ function mintSecret(): string {
 }
 
 /** The SSRF gate, as a route answer. */
-function rejectUrl(c: Parameters<typeof errorResponse>[0], url: string) {
-  const rejection = webhookUrlRejection(url);
+function rejectUrl(c: Parameters<typeof errorResponse>[0], env: Env, url: string) {
+  const rejection = webhookAddressRejection(env, url);
   if (!rejection) return null;
   // The catalogue key travels in the message so the three clients can say
   // WHICH rule bit in the reader's own language. "Invalid URL" is not
@@ -164,22 +171,25 @@ webhooksRoutes.get("/webhooks", requireCapability("settings.manage"), async (c) 
 });
 
 webhooksRoutes.post("/webhooks", requireCapability("settings.manage"), async (c) => {
+  const env = getEnv(c.env);
   const body = await parseJsonBody(c, createSchema);
-  const rejected = rejectUrl(c, body.url);
+  const rejected = rejectUrl(c, env, body.url);
   if (rejected) return rejected;
 
-  const db = getDb(getEnv(c.env));
+  const db = getDb(env);
   const companyId = c.get("companyId");
   const secret = mintSecret();
+  const endpointId = crypto.randomUUID();
 
   const { data, error } = await db
     .from("webhook_endpoints")
     .insert({
+      id: endpointId,
       company_id: companyId,
       url: body.url,
       description: body.description ?? null,
       events: body.events,
-      secret,
+      ...(await sealSigningSecret(env, { companyId, endpointId }, secret)),
       created_by: c.get("userId"),
     })
     .select(ENDPOINT_COLUMNS)
@@ -225,13 +235,14 @@ webhooksRoutes.post("/webhooks", requireCapability("settings.manage"), async (c)
 
 webhooksRoutes.patch("/webhooks/:id", requireCapability("settings.manage"), async (c) => {
   const id = pathUuid(c, "id");
+  const env = getEnv(c.env);
   const body = await parseJsonBody(c, patchSchema);
   if (body.url !== undefined) {
-    const rejected = rejectUrl(c, body.url);
+    const rejected = rejectUrl(c, env, body.url);
     if (rejected) return rejected;
   }
 
-  const db = getDb(getEnv(c.env));
+  const db = getDb(env);
   const companyId = c.get("companyId");
 
   const existing = unwrap<unknown>(
@@ -254,6 +265,11 @@ webhooksRoutes.patch("/webhooks/:id", requireCapability("settings.manage"), asyn
   const isRepaired =
     body.url !== undefined && body.url !== before.url && before.disabled_reason !== null;
   const active = body.active ?? (isRepaired ? true : undefined);
+  if (active) {
+    // An address can be older than the rule that refuses it.
+    const rejected = rejectUrl(c, env, body.url ?? before.url);
+    if (rejected) return rejected;
+  }
   if (active !== undefined) {
     patch.active = active;
     if (active) {
@@ -340,14 +356,21 @@ webhooksRoutes.post(
   requireCapability("settings.manage"),
   async (c) => {
     const id = pathUuid(c, "id");
-    const db = getDb(getEnv(c.env));
+    const env = getEnv(c.env);
+    const db = getDb(env);
     const companyId = c.get("companyId");
     const secret = mintSecret();
+    const sealed = await sealSigningSecret(env, { companyId, endpointId: id }, secret);
 
     const updated = unwrap<unknown>(
       await db
         .from("webhook_endpoints")
-        .update({ secret })
+        .update({
+          secret: sealed.secret,
+          secret_ciphertext: sealed.secret_ciphertext,
+          secret_iv: sealed.secret_iv,
+          secret_key_version: sealed.secret_key_version,
+        })
         .eq("company_id", companyId)
         .eq("id", id)
         .select(ENDPOINT_COLUMNS)
@@ -370,32 +393,42 @@ webhooksRoutes.post(
 
 webhooksRoutes.post("/webhooks/:id/test", requireCapability("settings.manage"), async (c) => {
   const id = pathUuid(c, "id");
-  const db = getDb(getEnv(c.env));
+  const env = getEnv(c.env);
+  const db = getDb(env);
   const companyId = c.get("companyId");
+
+  if (env.WEBHOOK_TEST_RATE_LIMITER) {
+    const { success } = await env.WEBHOOK_TEST_RATE_LIMITER.limit({ key: companyId });
+    if (!success) {
+      return errorResponse(c, "rate_limited", "Too many tries. Wait a minute and try again.", {
+        key: "apiRefusals.tooManyTries",
+      });
+    }
+  }
 
   // The secret is selected HERE and nowhere else in this file, because signing
   // is the one thing that cannot be done without it. It never enters a
   // response.
-  const rows = unwrap<{ id: string; url: string; secret: string }[]>(
+  const rows = unwrap<unknown>(
     await db
       .from("webhook_endpoints")
-      .select("id,url,secret")
+      .select(`id,company_id,url,${SIGNING_SECRET_COLUMNS}`)
       .eq("company_id", companyId)
       .eq("id", id)
       .limit(1),
     "webhook endpoint read",
-  );
+  ) as (StoredSigningSecret & { id: string; company_id: string; url: string })[];
   const [endpoint] = rows;
   if (!endpoint) return errorResponse(c, "not_found", "No such webhook endpoint.");
 
   // Re-checked at send time, not trusted from creation. An endpoint stored
   // before a rule tightened is exactly the one worth refusing.
-  const rejected = rejectUrl(c, endpoint.url);
+  const rejected = rejectUrl(c, env, endpoint.url);
   if (rejected) return rejected;
 
   // D142: on the rig a ping goes where a real delivery would, the robot or
   // nowhere. Not sent is a failed test, so the same 200 with `ok: false`.
-  const rigRefusal = customerWebhookRefusal(getEnv(c.env), endpoint.url);
+  const rigRefusal = customerWebhookRefusal(env, endpoint.url);
   if (rigRefusal) return c.json({ ok: false, status: null, error: rigRefusal });
 
   const body = JSON.stringify({
@@ -409,7 +442,7 @@ webhooksRoutes.post("/webhooks/:id/test", requireCapability("settings.manage"), 
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
     "raw",
-    encoder.encode(endpoint.secret),
+    encoder.encode(await openSigningSecret(env, endpoint)),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
