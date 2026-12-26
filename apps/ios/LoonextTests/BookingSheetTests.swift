@@ -86,6 +86,59 @@ final class BookingSheetTests: XCTestCase {
         }
     }
 
+    func testADayOffLooksLikeOneBesideAFreeDay() async throws {
+        let date = "2026-12-29"
+        let open = PlannerDay(off: false, start: "08:00", end: "17:00", free: "08:00")
+        let shut = PlannerDay(off: true, start: "08:00", end: "17:00", free: "08:00")
+        func person(_ name: String, _ day: PlannerDay, off: [TimeOff] = []) -> PlannerPerson {
+            PlannerPerson(id: name, name: name, hours: [:], own_hours: false, days: [date: day], time_off: off)
+        }
+        func task(_ id: String, _ title: String, due: String? = nil, booked: Bool, repeats: Bool = false) -> PlannerTask {
+            PlannerTask(
+                id: id, title: title, due: due, done: false, booked: booked, minutes: nil, assignee_ids: [],
+                customer_text: nil, repeats: repeats
+            )
+        }
+        let week = PlannerWeek(
+            today: "2026-12-28",
+            days: (0 ..< 14).map { PlannerClock.shift("2026-12-28", by: $0) },
+            people: [
+                person("Mia Chen", open),
+                person("Sam Rivera", shut, off: [TimeOff(id: "off-1", from: date, to: "2026-12-30")]),
+                person("Leo Park", open),
+                person("Ana Silva", shut),
+            ],
+            tasks: [
+                task("t1", "Swap the water heater", booked: true, repeats: true),
+                task("t2", "Mend the fence", booked: true),
+                task("t3", "Paint the porch", booked: true),
+                task("t4", "Patch the garage ceiling", due: "2026-12-23", booked: false),
+                task("t5", "Clean the gutters", due: "2027-01-04", booked: false),
+            ],
+            bookings: [
+                PlannerBooking(id: "b1", task_id: "t1", assignee_id: "Mia Chen", date: date, start: "09:00", end: "12:00"),
+                PlannerBooking(
+                    id: "b2", task_id: "t2", assignee_id: "Sam Rivera", date: date, start: "13:00", end: "15:00",
+                    warning: PlannerWarning(reason: "off")
+                ),
+                PlannerBooking(id: "b3", task_id: "t3", assignee_id: nil, date: date, start: "10:00", end: "11:00"),
+            ],
+            more_tasks: false
+        )
+        try await keepPictures("a day in the planner", height: 844) { _ in
+            VStack(spacing: 20) {
+                ToBookLine(week: week, onBookAll: {}, onPick: { _ in })
+                PlannerDayCard(
+                    week: week, date: date, onBook: { _ in }, onMove: { _ in }, canSetOff: { _ in true },
+                    onTimeOff: { _ in }, onOpen: { _ in }
+                )
+                Spacer()
+            }
+            .padding(18)
+            .background(BrandColor.canvas)
+        }
+    }
+
     private static let filledWeek = FilledWeek(
         people: ["Sam"],
         visits: [

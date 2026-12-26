@@ -13,6 +13,9 @@ struct ChoiceChip: View {
     var disabled: Bool = false
     /// Drawn before the label until the chip is chosen: "plus" on one that adds a choice.
     var systemImage: String? = nil
+    /// Said after the label, and shown as `noteSymbol`.
+    var note: String? = nil
+    var noteSymbol: String? = nil
     /// A touch-target floor for rows that sit among larger controls.
     var minHeight: CGFloat? = nil
     let action: @MainActor () -> Void
@@ -27,6 +30,11 @@ struct ChoiceChip: View {
                 }
                 Text(label)
                     .font(.golos(13, weight: .semibold))
+                if note != nil, let noteSymbol {
+                    Image(systemName: noteSymbol)
+                        .font(.scaled(IconSize.small, weight: .medium))
+                        .accessibilityHidden(true)
+                }
             }
             .foregroundStyle(chosen ? BrandColor.paper : BrandColor.ink)
             .padding(.horizontal, 12)
@@ -37,7 +45,7 @@ struct ChoiceChip: View {
         }
         .buttonStyle(.plain)
         .disabled(disabled)
-        .accessibilityLabel(label)
+        .accessibilityLabel([label, note].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(chosen ? [.isSelected] : [])
     }
 }

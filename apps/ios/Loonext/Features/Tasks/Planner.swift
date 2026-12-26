@@ -87,10 +87,10 @@ struct Planner: View {
                         .frame(minHeight: 44)
                 }
                 VStack(spacing: 8) {
-                    weekBar
                     if let shown {
                         ToBookLine(week: shown, onBookAll: canBook ? bookAll : nil, onPick: pick)
                     }
+                    weekBar
                     dayStrip
                 }
                 if let shown {
@@ -147,7 +147,9 @@ struct Planner: View {
     @ViewBuilder
     private func moveDaySheet(_ day: MovingDay) -> some View {
         if let week {
-            MoveDaySheet(week: week, date: day.id, loadWeek: loadWeek, loadMove: loadMove) { change, message in
+            MoveDaySheet(
+                week: week, date: day.id, startWith: day.personId, loadWeek: loadWeek, loadMove: loadMove
+            ) { change, message in
                 moving = nil
                 save(change, in: week.days[0], message: message)
             }
@@ -243,7 +245,7 @@ struct Planner: View {
     private func dayButton(_ day: String) -> some View {
         let chosen = day == date
         let needsLook = shown?.needsLook(on: day) ?? false
-        let isAway = !chosen && isEverybodyAway(on: day)
+        let isOff = !chosen && isEverybodyOff(on: day)
         return Button { date = day } label: {
             VStack(spacing: 3) {
                 Text(TimestampFormat.shortWeekday(PlannerClock.day(day), locale: appLocale, timeZone: .gmt))
@@ -253,7 +255,7 @@ struct Planner: View {
                     .minimumScaleFactor(0.6)
                 Text(PlannerClock.dayNumber(day))
                     .font(.golos(16, weight: .semibold))
-                    .foregroundStyle(chosen ? BrandColor.paper : (isEverybodyOff(on: day) ? BrandColor.muted600 : BrandColor.ink))
+                    .foregroundStyle(chosen ? BrandColor.paper : BrandColor.ink)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -261,9 +263,10 @@ struct Planner: View {
             }
             .frame(maxWidth: .infinity, minHeight: 60)
             .background {
-                if isAway { AwayStripes() } else if chosen { BrandColor.ink }
+                if isOff { AwayStripes() } else if chosen { BrandColor.ink }
             }
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay { if day == today, !chosen { TodayRing() } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -292,10 +295,6 @@ struct Planner: View {
         shown?.people.allSatisfy { $0.days[day]?.off == true } ?? false
     }
 
-    private func isEverybodyAway(on day: String) -> Bool {
-        isEverybodyOff(on: day) && shown?.people.contains { $0.away(on: day) != nil } == true
-    }
-
     private func dayHeading(_ week: PlannerWeek) -> some View {
         HStack {
             Text(dayName(date).capitalizedFirst)
@@ -319,6 +318,7 @@ struct Planner: View {
             week: week,
             date: date,
             onBook: canBook ? bookPerson : nil,
+            onMove: canBook ? moveVisits : nil,
             canSetOff: canSetOff,
             onTimeOff: openTimeOff,
             onOpen: open
@@ -327,6 +327,10 @@ struct Planner: View {
 
     private func bookPerson(_ person: PlannerPerson) {
         form = BookingStart(assigneeId: person.id, date: date)
+    }
+
+    private func moveVisits(of person: PlannerPerson) {
+        moving = MovingDay(id: date, personId: person.id)
     }
 
     private func open(_ booking: PlannerBooking) {
@@ -341,9 +345,7 @@ struct Planner: View {
 
     private func canSetOff(_ person: PlannerPerson) -> Bool { canSetHours || person.id == me.user_id }
 
-    private func openTimeOff(_ person: PlannerPerson?) {
-        offFor = person ?? week?.person(me.user_id) ?? week?.people.first(where: canSetOff)
-    }
+    private func openTimeOff(_ person: PlannerPerson) { offFor = person }
 
     // MARK: - Loading and saving
 

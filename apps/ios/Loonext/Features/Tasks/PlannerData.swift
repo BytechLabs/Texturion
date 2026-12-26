@@ -329,6 +329,8 @@ struct FilledWeek: Decodable, Equatable, Sendable {
 /// The day being moved.
 struct MovingDay: Identifiable, Sendable {
     let id: String
+    /// Whose visits, when it was opened from their name.
+    var personId: String?
 }
 
 /// What the booking sheet opens on.

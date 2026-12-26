@@ -28,6 +28,7 @@ struct MoveDaySheet: View {
     init(
         week: PlannerWeek,
         date: String,
+        startWith personId: String? = nil,
         loadWeek: @escaping @MainActor (String) async throws -> PlannerWeek,
         loadMove: @escaping @MainActor (DayMoveAsk) async throws -> DayMove,
         onMove: @escaping @MainActor (BookingChange, String) -> Void
@@ -43,10 +44,7 @@ struct MoveDaySheet: View {
         self.bookings = bookings
         self.onIt = onIt
         self.isOnePerson = isOnePerson
-        // Somebody who is off that day is why the day is being moved.
-        let away = onIt.filter { $0.days[date]?.off == true }
-        let person = isOnePerson || (onIt.count > 1 && away.count == 1) ? (away.first ?? onIt[0]).id : nil
-        _ask = State(initialValue: DayMoveAsk(from: date, person: person))
+        _ask = State(initialValue: DayMoveAsk(from: date, person: isOnePerson ? onIt[0].id : personId))
     }
 
     private var going: String? { ask.giveTo ?? ask.person }
@@ -221,9 +219,17 @@ struct MoveDaySheet: View {
         return VStack(alignment: .leading, spacing: 2) {
             Text(visit.title)
                 .font(.golos(15, weight: .medium))
-            Text(([time] + who).joined(separator: ", "))
-                .font(.golos(13))
-                .monospacedDigit()
+            HStack(spacing: 5) {
+                Text(([time] + who).joined(separator: ", "))
+                    .font(.golos(13))
+                    .monospacedDigit()
+                if opened.task(visit.task_id)?.repeats == true {
+                    Image(systemName: "repeat")
+                        .font(.scaled(IconSize.small, weight: .medium))
+                        .accessibilityLabel(text("contactsTasks.repeatingTask"))
+                }
+            }
+            if visit.assignee_ids.isEmpty { PlannerWarningRow(text: text("contactsTasks.planNobody")) }
             if let before = timeBefore(visit) {
                 HStack(spacing: 5) {
                     Image(systemName: "clock")

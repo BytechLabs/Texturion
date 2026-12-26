@@ -239,12 +239,19 @@ struct BookingSheet: View {
                 ForEach(week.people) { person in
                     TaskChoiceChip(
                         title: person.shownName(locale: appLocale),
-                        selected: people.contains(person.id)
+                        selected: people.contains(person.id),
+                        note: isOff(person) ? text("contactsTasks.planOff") : nil,
+                        noteSymbol: "calendar.badge.minus"
                     ) { people = adding || hadCrew ? toggled(people, person.id) : [person.id] }
                 }
                 TaskChoiceChip(title: text("contactsTasks.planNobody"), selected: people.isEmpty) { people = [] }
             }
         }
+    }
+
+    /// On every day chosen.
+    private func isOff(_ person: PlannerPerson) -> Bool {
+        !dates.isEmpty && dates.allSatisfy { person.days[$0]?.off == true }
     }
 
     private func toggled(_ list: [String], _ value: String) -> [String] {

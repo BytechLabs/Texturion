@@ -7,9 +7,9 @@ struct PlannerDayCard: View {
     let date: String
     /// Nil for somebody who can look but not book.
     let onBook: (@MainActor (PlannerPerson) -> Void)?
+    let onMove: (@MainActor (PlannerPerson) -> Void)?
     let canSetOff: @MainActor (PlannerPerson) -> Bool
-    /// Without a person, one's own.
-    let onTimeOff: @MainActor (PlannerPerson?) -> Void
+    let onTimeOff: @MainActor (PlannerPerson) -> Void
     let onOpen: @MainActor (PlannerBooking) -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -39,10 +39,6 @@ struct PlannerDayCard: View {
                 if !shown.isEmpty { RowDivider() }
                 notWorking
             }
-            if week.people.contains(where: canSetOff) {
-                RowDivider()
-                timeOffRow
-            }
         }
     }
 
@@ -62,7 +58,7 @@ struct PlannerDayCard: View {
                     .foregroundStyle(BrandColor.ink)
                     .accessibilityAddTraits(.isHeader)
             }
-            cards(nobodyYet)
+            cards(nobodyYet, isUnderOff: false)
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 14)
@@ -78,29 +74,6 @@ struct PlannerDayCard: View {
             .padding(.vertical, 14)
     }
 
-    private var timeOffRow: some View {
-        Button { onTimeOff(nil) } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "calendar.badge.minus")
-                    .font(.scaled(IconSize.standard))
-                    .foregroundStyle(BrandColor.muted600)
-                    .accessibilityHidden(true)
-                Text(text("contactsTasks.planTimeOff"))
-                    .font(.golos(15, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.scaled(IconSize.small, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted600)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, 15)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
     // MARK: - One person
 
     @ViewBuilder
@@ -108,48 +81,63 @@ struct PlannerDayCard: View {
         let bookings = week.bookings(for: person.id, on: date)
         let off = person.away(on: date)
         let isFree = bookings.isEmpty && off == nil
-        if !isAlone || isFree { head(person, isFree: isFree, canBook: off == nil) }
+        let actions = actions(for: person, isOff: off != nil, hasVisits: !bookings.isEmpty)
+        if actions.isEmpty {
+            nameRow(person, isFree: isFree, opens: false)
+                .accessibilityElement(children: .combine)
+        } else {
+            Menu {
+                LineActionButtons(actions: actions)
+            } label: {
+                nameRow(person, isFree: isFree, opens: true)
+            }
+            .accessibilityLabel(nameSpoken(person, isFree: isFree))
+        }
         if !isFree {
             VStack(alignment: .leading, spacing: 8) {
                 if let off { band(person, off) }
-                cards(bookings)
+                cards(bookings, isUnderOff: off != nil)
             }
             .padding(.horizontal, 15)
-            .padding(.top, isAlone ? 15 : 0)
             .padding(.bottom, 15)
         }
     }
 
-    /// A person's name over their day. Pressing it books them that day.
-    @ViewBuilder
-    private func head(_ person: PlannerPerson, isFree: Bool, canBook: Bool) -> some View {
-        if let onBook, canBook {
-            Button { onBook(person) } label: { headRow(person, isFree: isFree, books: true) }
-                .buttonStyle(.plain)
-                .accessibilityLabel(bookLabel(person, isFree: isFree))
-        } else {
-            headRow(person, isFree: isFree, books: false)
-                .accessibilityElement(children: .combine)
+    /// What can be done for somebody, behind their name.
+    private func actions(for person: PlannerPerson, isOff: Bool, hasVisits: Bool) -> [LineAction] {
+        var actions: [LineAction] = []
+        if let onBook, !isOff {
+            actions.append(LineAction(id: "book", label: text("contactsTasks.planBookTask")) { onBook(person) })
         }
+        if let onMove, hasVisits {
+            actions.append(LineAction(id: "move", label: text("contactsTasks.planMoveVisits")) { onMove(person) })
+        }
+        if canSetOff(person) {
+            actions.append(LineAction(id: "off", label: text("contactsTasks.planTimeOff")) { onTimeOff(person) })
+        }
+        return actions
     }
 
-    private func bookLabel(_ person: PlannerPerson, isFree: Bool) -> String {
-        let day = TimestampFormat.weekdayAndDay(PlannerClock.day(date), locale: appLocale, timeZone: .gmt)
-        let book = text("contactsTasks.planBookOn", ["name": person.shownName(locale: appLocale), "day": day])
-        return isFree ? "\(book), \(text("contactsTasks.planNothing"))" : book
+    private func nameSpoken(_ person: PlannerPerson, isFree: Bool) -> String {
+        let name = person.shownName(locale: appLocale)
+        return isFree ? "\(name), \(text("contactsTasks.planNothing"))" : name
     }
 
-    private func headRow(_ person: PlannerPerson, isFree: Bool, books: Bool) -> some View {
+    private func nameRow(_ person: PlannerPerson, isFree: Bool, opens: Bool) -> some View {
         HStack(spacing: 12) {
-            if !isAlone {
-                InitialsAvatar(name: person.name, size: 32, memberId: person.id)
-                    .accessibilityHidden(true)
-            }
+            InitialsAvatar(name: person.name, size: 32, memberId: person.id)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                if !isAlone {
+                HStack(spacing: 6) {
                     Text(person.shownName(locale: appLocale))
                         .font(.golos(15, weight: .semibold))
                         .foregroundStyle(BrandColor.ink)
+                    if opens {
+                        Image(systemName: "chevron.down")
+                            .font(.scaled(IconSize.small, weight: .semibold))
+                            .foregroundStyle(BrandColor.muted600)
+                            .accessibilityHidden(true)
+                    }
                 }
                 if isFree {
                     Text(text("contactsTasks.planNothing"))
@@ -159,12 +147,6 @@ struct PlannerDayCard: View {
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
-            if books {
-                Image(systemName: "plus")
-                    .font(.scaled(IconSize.standard, weight: .medium))
-                    .foregroundStyle(BrandColor.muted600)
-                    .accessibilityHidden(true)
-            }
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 8)
@@ -196,14 +178,16 @@ struct PlannerDayCard: View {
 
     // MARK: - Visits
 
-    private func cards(_ bookings: [PlannerBooking]) -> some View {
+    private func cards(_ bookings: [PlannerBooking], isUnderOff: Bool) -> some View {
         ForEach(bookings) { booking in
-            if let task = week.task(booking.task_id) { card(booking, task) }
+            if let task = week.task(booking.task_id) { card(booking, task, isUnderOff: isUnderOff) }
         }
     }
 
-    private func card(_ booking: PlannerBooking, _ task: PlannerTask) -> some View {
-        Button { onOpen(booking) } label: {
+    /// Under a day off that is said right above, a visit has only the sign.
+    private func card(_ booking: PlannerBooking, _ task: PlannerTask, isUnderOff: Bool) -> some View {
+        let isSaidAbove = isUnderOff && booking.warning?.reason == "off"
+        return Button { onOpen(booking) } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(TimestampFormat.clockRange(
@@ -216,12 +200,18 @@ struct PlannerDayCard: View {
                             .font(.scaled(IconSize.small, weight: .medium))
                             .accessibilityLabel(text("contactsTasks.repeatingTask"))
                     }
+                    if isSaidAbove {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.scaled(IconSize.small))
+                            .foregroundStyle(BrandColor.overdueAmber)
+                            .accessibilityLabel(text("contactsTasks.planNeedsLook"))
+                    }
                 }
                 Text(task.title)
                     .font(.golos(15, weight: .medium))
                     .strikethrough(task.done)
                     .multilineTextAlignment(.leading)
-                if let warning = booking.warning?.text(locale: appLocale) {
+                if !isSaidAbove, let warning = booking.warning?.text(locale: appLocale) {
                     PlannerWarningRow(text: warning)
                 }
             }
@@ -233,6 +223,15 @@ struct PlannerDayCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Today, everywhere the planner shows days. The one chosen is filled instead.
+struct TodayRing: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(BrandColor.ink, lineWidth: 1.5)
+            .accessibilityHidden(true)
     }
 }
 
@@ -366,6 +365,15 @@ struct ToBookLine: View {
         .fixedSize()
     }
 
+    private func dueWords(_ due: String) -> String {
+        let day = TimestampFormat.weekdayDate(
+            PlannerClock.day(due), includeYear: false, locale: appLocale, timeZone: .gmt
+        )
+        return due < week.today
+            ? text("inbox.forYouWhyOverdueSince", ["when": day])
+            : text("contactsTasks.planDue", ["day": day])
+    }
+
     private func row(_ task: PlannerTask) -> some View {
         Button { onPick(task) } label: {
             VStack(alignment: .leading, spacing: 2) {
@@ -374,11 +382,9 @@ struct ToBookLine: View {
                     .foregroundStyle(BrandColor.ink)
                     .multilineTextAlignment(.leading)
                 if let due = task.due {
-                    Text(text("contactsTasks.planDue", ["day": TimestampFormat.weekdayDate(
-                        PlannerClock.day(due), includeYear: false, locale: appLocale, timeZone: .gmt
-                    )]))
-                    .font(.golos(13))
-                    .foregroundStyle(due < week.today ? BrandColor.overdueAmber : BrandColor.muted600)
+                    Text(dueWords(due))
+                        .font(.golos(13))
+                        .foregroundStyle(due < week.today ? BrandColor.overdueAmber : BrandColor.muted600)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
