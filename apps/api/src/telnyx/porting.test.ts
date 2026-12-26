@@ -7,6 +7,9 @@ import type { SentEmailCapture } from './test-support';
 import { dispatchTelnyxEvent } from "../messaging/dispatch";
 import { completeEnv, stubFetch } from "../test/support";
 
+const pushNumberNotice = vi.hoisted(() => vi.fn(async (..._: unknown[]) => undefined));
+vi.mock("../notifications/number-notice", () => ({ pushNumberNotice }));
+
 const COMPANY_ID = "11111111-1111-4111-8111-111111111111";
 const OWNER_ID = "22222222-2222-4222-8222-222222222222";
 const PHONE_ID = "33333333-3333-4333-8333-333333333333";
@@ -536,6 +539,7 @@ describe("handlePortingEvent — §5.1 transitions", () => {
   it("emails once when two deliveries of the same exception overlap", async () => {
     // A webhook and the daily poll both read the row before either writes it.
     // Only the one that changes the status may send.
+    pushNumberNotice.mockClear();
     const { env, emails } = setup({
       telnyx_porting_order_id: ORDER_ID,
       status: "submitted",
@@ -557,6 +561,8 @@ describe("handlePortingEvent — §5.1 transitions", () => {
     await Promise.all([handlePortingEvent(env, event), handlePortingEvent(env, event)]);
 
     expect(emails.filter((e) => e.subject.includes("needs a quick fix"))).toHaveLength(1);
+    expect(pushNumberNotice).toHaveBeenCalledOnce();
+    expect(pushNumberNotice.mock.calls[0][2]).toMatchObject({ kind: "transferRejected" });
   });
 
   it("is a guarded no-op for an unknown order id (out-of-order / foreign)", async () => {

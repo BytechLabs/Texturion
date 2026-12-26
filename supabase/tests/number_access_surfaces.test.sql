@@ -99,6 +99,13 @@ declare
     'api_trash_message',
     'api_trash_object_paths',
     'api_trash_source_tasks_preview',
+    -- The file arms of the four above. No route calls them; NA-7 goes through the
+    -- api_ functions, which hand a file over to these.
+    'purge_trashed_file',
+    'restore_trashed_file',
+    'trashed_file_paths',
+    -- The contact list for a member who cannot see every line. NA-9 asserts it.
+    'api_sorted_contacts_on_visible_lines',
     -- The shared definition behind api_notifications + its badge (#359, the
     -- one-notification-definition refactor). It is not called directly by any
     -- route — both notification surfaces read THROUGH it — which is exactly
@@ -621,6 +628,8 @@ declare
   call_h uuid := '36800000-0000-4000-8000-0000000000c2';
   msg_v  uuid;
   msg_h  uuid;
+  file_v uuid := '36800000-0000-4000-8000-0000000000f1';
+  file_h uuid := '36800000-0000-4000-8000-0000000000f2';
   r      jsonb;
 begin
   select m.id into msg_v from public.messages m where m.conversation_id = vvis limit 1;
@@ -735,6 +744,32 @@ begin
       raise exception 'NA-7 FAILED: a conversation on an allowed number could not be trashed';
     end if;
 
+    -- A deleted file follows its conversation's line: list, restore, paths and purge.
+    update public.conversations set deleted_at = null where id = vvis;
+    insert into public.tasks (id, company_id, conversation_id, title, created_by_user_id)
+    values (file_v, co, vvis, 'Visible files', usr), (file_h, co, vhid, 'Hidden files', usr);
+    insert into public.attachments
+      (id, company_id, owner_type, owner_id, conversation_id, storage_path, file_name,
+       size_bytes, deleted_at, trashed_at)
+    values (file_v, co, 'task', file_v, vvis, 'na7/vis.jpg', 'vis.jpg', 10, now(), now()),
+           (file_h, co, 'task', file_h, vhid, 'na7/hid.jpg', 'hid.jpg', 10, now(), now());
+    if (select array_agg(t ->> 'id') from public.api_list_trash(co, 50, null, null, hidden, true) t
+         where t ->> 'kind' = 'file') is distinct from array[file_v::text] then
+      raise exception 'NA-7 FAILED: the Trash list must show files on allowed numbers only';
+    end if;
+    if exists (select 1 from public.api_trash_object_paths('file', file_h, co, hidden))
+       or not exists (select 1 from public.api_trash_object_paths('file', file_v, co, hidden)) then
+      raise exception 'NA-7 FAILED: file paths must follow number access';
+    end if;
+    if public.api_restore_trash(co, usr, 'file', file_h, hidden) ->> 'outcome' is distinct from 'not_found'
+       or public.api_purge_trash_item('file', file_h, usr, co, hidden) ->> 'outcome' is distinct from 'not_found'
+       or not exists (select 1 from public.attachments where id = file_h and trashed_at is not null) then
+      raise exception 'NA-7 FAILED: a file on a denied number was restored or erased';
+    end if;
+    if public.api_restore_trash(co, usr, 'file', file_v, hidden) ->> 'outcome' is distinct from 'restored' then
+      raise exception 'NA-7 FAILED: a file on an allowed number could not be restored';
+    end if;
+
     raise exception 'NA7-UNDO';
   exception when raise_exception then
     if sqlerrm is distinct from 'NA7-UNDO' then
@@ -775,6 +810,29 @@ begin
      or exists (select 1 from public.api_contact_timeline(co, hidden_contact, p_hidden_number_ids => hidden_line)) then
     raise exception 'NA-8: contact timeline did not omit the denied line';
   end if;
+end $$;
+
+-- NA-9. The contact list for a member who cannot see every line: every contact is
+--       listed, and last activity comes only from lines they can see.
+do $$
+declare
+  co uuid := '36800000-0000-4000-8000-000000000001';
+  visible_contact uuid := '36800000-0000-4000-8000-000000000020';
+  hidden_contact uuid := '36800000-0000-4000-8000-000000000021';
+  hidden_line uuid[] := array['36800000-0000-4000-8000-000000000011'::uuid];
+begin
+  if (select array_agg(c.id order by c.id)
+        from public.api_sorted_contacts_on_visible_lines(co, hidden_line, 'recent', 50) c)
+       is distinct from array[visible_contact, hidden_contact] then
+    raise exception 'NA-9 FAILED: the contact list lost a contact';
+  end if;
+  if (select c.last_activity_at from public.api_sorted_contacts_on_visible_lines(co, hidden_line, 'recent', 50) c
+       where c.id = visible_contact) is null
+     or (select c.last_activity_at from public.api_sorted_contacts_on_visible_lines(co, hidden_line, 'recent', 50) c
+          where c.id = hidden_contact) is not null then
+    raise exception 'NA-9 FAILED: last activity did not follow number access';
+  end if;
+  raise notice 'NA-9 PASSED: last activity comes from visible lines only';
 end $$;
 
 rollback;

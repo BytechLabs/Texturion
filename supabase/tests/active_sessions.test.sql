@@ -282,6 +282,8 @@ insert into auth.users (id, email) values
 do $$
 declare v jsonb;
 begin
+  insert into auth.sessions (id, user_id, created_at, updated_at)
+  values ('a5000000-0000-4000-8000-000000000110','a5000000-0000-4000-8000-00000000000c', now(), now());
   -- The account existed and had been seen once; deleting it cascades the row.
   perform public.api_authorize_request(
     p_user_id    => 'a5000000-0000-4000-8000-00000000000c',
@@ -324,6 +326,48 @@ begin
     p_company_id => 'a5000000-0000-4000-8000-000000000001');
   if v -> 'member' is distinct from 'null'::jsonb then
     raise exception 'a deleted account must resolve to no member: %', v;
+  end if;
+end $$;
+
+-- ===========================================================================
+-- 6b. A session Supabase Auth ended by itself (a password change ends every other
+--     one) is refused on its next request, whether or not we had seen it.
+-- ===========================================================================
+do $$
+declare
+  v_owner uuid := 'a5000000-0000-4000-8000-00000000000a';
+  v_seen uuid := 'a5000000-0000-4000-8000-000000000120';
+  v_unseen uuid := 'a5000000-0000-4000-8000-000000000121';
+  v_company uuid := 'a5000000-0000-4000-8000-000000000001';
+  v jsonb;
+begin
+  insert into auth.sessions (id, user_id, created_at, updated_at) values
+    (v_seen, v_owner, now(), now()), (v_unseen, v_owner, now(), now());
+  v := public.api_authorize_request(v_owner, v_seen, v_company);
+  if v #>> '{member,role}' is distinct from 'owner' then
+    raise exception 'a live session was refused: %', v;
+  end if;
+
+  delete from auth.sessions where id in (v_seen, v_unseen);
+
+  v := public.api_authorize_request(v_owner, v_seen, v_company);
+  if v ->> 'session_revoked' is distinct from 'true' or v -> 'member' is distinct from 'null'::jsonb then
+    raise exception 'an ended session still works: %', v;
+  end if;
+  v := public.api_authorize_request(v_owner, v_unseen, v_company);
+  if v ->> 'session_revoked' is distinct from 'true' or v ->> 'session_new' is distinct from 'false' then
+    raise exception 'an ended session was taken for a new device: %', v;
+  end if;
+  if exists (select 1 from public.user_sessions where session_id = v_unseen) then
+    raise exception 'an ended session got a device row';
+  end if;
+
+  -- Somebody else's live session id does not open this person's workspace.
+  insert into auth.sessions (id, user_id, created_at, updated_at)
+  values (v_unseen, 'a5000000-0000-4000-8000-00000000000b', now(), now());
+  v := public.api_authorize_request(v_owner, v_unseen, v_company);
+  if v ->> 'session_revoked' is distinct from 'true' then
+    raise exception 'a session was accepted for a person it does not belong to: %', v;
   end if;
 end $$;
 

@@ -204,6 +204,12 @@ const envSchema = z.object({
    */
   TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
   /**
+   * A Turnstile widget used only by the website "Text us" button. Both or
+   * neither: with one missing the button shares the sign-in captcha.
+   */
+  TURNSTILE_WIDGET_SITE_KEY: z.string().regex(/^[A-Za-z0-9_-]+$/).optional(),
+  TURNSTILE_WIDGET_SECRET_KEY: z.string().min(1).optional(),
+  /**
    * Web Push VAPID key pair as Worker secrets (SPEC §8). Standard encoding
    * (`npx web-push generate-vapid-keys`): base64url uncompressed P-256 point
    * (65 bytes) and base64url private scalar (32 bytes).
@@ -384,6 +390,13 @@ const envSchema = z.object({
    * → the gate is skipped.
    */
   VERIFY_RATE_LIMITER: rateLimiterSchema.optional(),
+
+  /** New tasks per member, keyed on company + user. Optional, like the others. */
+  TASK_CREATE_RATE_LIMITER: rateLimiterSchema.optional(),
+
+  /** Google and Microsoft calendar notices, keyed on IP. Optional, like the others. */
+  CALENDAR_WEBHOOK_RATE_LIMITER: rateLimiterSchema.optional(),
+
   /**
    * #513: the number picker's own limiter, separate from VERIFY's 3/minute.
    *
@@ -538,6 +551,10 @@ const envSchema = z.object({
    */
   PUBLIC_LINK_RATE_LIMITER: rateLimiterSchema.optional(),
 
+  /** Signed-out calendar feed and unsubscribe requests, per connection. */
+  CALENDAR_FEED_RATE_LIMITER: rateLimiterSchema.optional(),
+  UNSUBSCRIBE_RATE_LIMITER: rateLimiterSchema.optional(),
+
   /**
    * #248: the contact importers (CSV and vCard), keyed on company.
    *
@@ -548,12 +565,25 @@ const envSchema = z.object({
    */
   CONTACT_IMPORT_RATE_LIMITER: rateLimiterSchema.optional(),
 
+  /** Uploads and contact exports, one limit per member and one per workspace. */
+  ATTACHMENT_UPLOAD_MEMBER_RATE_LIMITER: rateLimiterSchema.optional(),
+  ATTACHMENT_UPLOAD_RATE_LIMITER: rateLimiterSchema.optional(),
+  CONTACT_EXPORT_MEMBER_RATE_LIMITER: rateLimiterSchema.optional(),
+  CONTACT_EXPORT_RATE_LIMITER: rateLimiterSchema.optional(),
+
   /**
    * D142: the ring-beacon relay, keyed on company + user. Each beacon becomes a
    * PostHog event, so this bounds what one looping client can send. Optional,
    * like every other limiter here.
    */
   RING_BEACON_RATE_LIMITER: rateLimiterSchema.optional(),
+
+  /** Text-enablement orders, papers and codes, per workspace and action. */
+  TEXT_ENABLEMENT_RATE_LIMITER: rateLimiterSchema.optional(),
+  /** Calls placed from the apps, per workspace. */
+  CALL_RATE_LIMITER: rateLimiterSchema.optional(),
+  /** Voicemail greetings recorded in the app, per workspace. */
+  GREETING_RATE_LIMITER: rateLimiterSchema.optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

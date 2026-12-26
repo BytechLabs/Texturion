@@ -18,6 +18,7 @@ struct TrashDetails: Codable, Sendable {
     var has_voicemail: Bool? = nil
     var voicemail_seconds: Int? = nil
     var linked_tasks: [TrashLinkedTask]? = nil
+    var file_name: String? = nil
 }
 
 struct TrashRow: Codable, Sendable {
@@ -32,6 +33,7 @@ struct TrashRow: Codable, Sendable {
     var call: TrashDetails? = nil
     var voicemail: TrashDetails? = nil
     var contact: TrashDetails? = nil
+    var file: TrashDetails? = nil
 
     /// A call and its voicemail share one id, so the id alone is not a key.
     var rowKey: String { "\(kind):\(id)" }
@@ -44,6 +46,7 @@ struct TrashRow: Codable, Sendable {
         case "call": return call
         case "voicemail": return voicemail
         case "contact": return contact
+        case "file": return file
         default: return nil
         }
     }
@@ -55,7 +58,7 @@ struct TrashRepository: Sendable {
     func list(companyId: String, cursor: String? = nil, limit: Int = 50) async throws -> Page<TrashRow> {
         try await api.get(
             "/v1/trash",
-            query: ["cursor": cursor, "limit": String(limit)],
+            query: ["cursor": cursor, "limit": String(limit), "include": "files"],
             companyId: companyId
         )
     }
@@ -95,6 +98,8 @@ enum TrashText {
         switch row.kind {
         case "contact":
             return AppStrings.translate(locale, "trash.kindContact")
+        case "file":
+            return AppStrings.translate(locale, "trash.kindFile")
         case "conversation":
             return AppStrings.translate(locale, "trash.kindConversation")
         case "message":
@@ -107,8 +112,12 @@ enum TrashText {
         }
     }
 
-    /// The customer, as a name when there is one and a number when there is not.
+    /// The file's name, or the customer: a name when there is one, a number when there is not.
     static func whoLabel(_ row: TrashRow, locale: String?) -> String {
+        if row.kind == "file" {
+            let file = (row.details?.file_name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return file.isEmpty ? AppStrings.translate(locale, "trash.kindFile") : file
+        }
         let name = (row.details?.contact_name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !name.isEmpty { return name }
         if let phone = row.details?.contact_phone, !phone.isEmpty { return formatPhone(phone) }
@@ -124,6 +133,9 @@ enum TrashText {
                 return formatPhone(phone)
             }
             return ""
+        case "file":
+            let name = (details?.contact_name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return name.isEmpty ? details?.contact_phone.map { formatPhone($0) } ?? "" : name
         case "conversation":
             let count = details?.message_count ?? 0
             let key = count == 1 ? "trash.messageCountOne" : "trash.messageCountMany"
@@ -143,7 +155,7 @@ enum TrashText {
             }
             let base = AppStrings.translate(locale, baseKey)
             if details?.has_voicemail == true, outcome != CallOutcome.voicemail {
-                return base + " · " + AppStrings.translate(locale, "trash.callWithVoicemail")
+                return base + ". " + AppStrings.translate(locale, "trash.callWithVoicemail")
             }
             return base
         default:
@@ -175,12 +187,12 @@ enum TrashText {
         } else {
             deleted = AppStrings.translate(locale, "trash.deletedByUnknown", ["when": when])
         }
-        return deleted + " · " + daysLeftLabel(purgeAfter: row.purge_after, locale: locale, now: now)
+        return deleted + ". " + daysLeftLabel(purgeAfter: row.purge_after, locale: locale, now: now)
     }
 
     /// "Conversation · Dana Whitcomb": what a row is, for the confirmation and for VoiceOver.
     static func subject(_ row: TrashRow, locale: String?) -> String {
-        kindLabel(row, locale: locale) + " · " + whoLabel(row, locale: locale)
+        kindLabel(row, locale: locale) + ", " + whoLabel(row, locale: locale)
     }
 
     static func deleteForeverBody(_ row: TrashRow, locale: String?) -> String {

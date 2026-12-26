@@ -155,6 +155,19 @@ describe("#712 conversation", () => {
     expect(listed).not.toContain("opt-in");
   });
 
+  it("offers to allow texts again only to a member who may text from the number", () => {
+    const optedOut = (canOptIn: boolean) =>
+      actionIds(
+        buildConversationActions({
+          ...base,
+          viewer: { canWrite: true, canDelete: false },
+          optOut: { optedOut: true, carrierEnforced: false, canOptIn },
+        }),
+      );
+    expect(optedOut(true)).toContain("opt-in");
+    expect(optedOut(false)).not.toContain("opt-in");
+  });
+
   it("#722: offers Close and Reopen only when the server's list has them", () => {
     const withMoves = (status: "open" | "closed", allowedActions: string[]) =>
       actionIds(
@@ -380,6 +393,17 @@ describe("#712 contact", () => {
     buildContactActions({ ...base, viewer: { canBlock: false, canDelete: false, canExport: false } }),
     ["open", "text", "call", "opt-out"],
   );
+  for (const canOptIn of [true, false]) {
+    expectOneList(
+      canOptIn ? "member who may allow texts again" : "member who may not text this contact",
+      buildContactActions({
+        ...base,
+        optedOut: true,
+        viewer: { canBlock: true, canDelete: false, canExport: false, canOptIn },
+      }),
+      ["open", "text", "call", "block", ...(canOptIn ? ["opt-in"] : [])],
+    );
+  }
   expectOneList(
     "owner on a contact who sent STOP: a note, not a button",
     buildContactActions({

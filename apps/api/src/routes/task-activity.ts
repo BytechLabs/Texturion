@@ -97,6 +97,7 @@ interface FileRef {
   content_type: string | null;
   size_bytes: number | null;
   created_at: string;
+  uploaded_by_user_id: string | null;
 }
 
 interface ActivityRow {
@@ -152,7 +153,7 @@ async function loadFiles(
   const rows = unwrap<(FileRef & { owner_id: string })[]>(
     await db
       .from("attachments")
-      .select("id,owner_id,file_name,content_type,size_bytes,created_at")
+      .select("id,owner_id,file_name,content_type,size_bytes,created_at,uploaded_by_user_id")
       .eq("company_id", companyId)
       .in("owner_type", ["task_comment", "note"])
       .in("owner_id", ownerIds)

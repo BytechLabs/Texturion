@@ -751,6 +751,39 @@ describe("#537 — proving it is you before the business moves", () => {
     expect(sb.find("POST", "/rest/v1/rpc/api_offer_ownership")).toHaveLength(0);
   });
 
+  it.each([
+    { timing: "during", code: undefined, error: "confirmation_code_required" },
+    { timing: "during", code: "424242", error: undefined },
+    { timing: "both", code: undefined, error: "confirmation_code_required" },
+    { timing: "both", code: "424242", error: undefined },
+  ])(
+    "asks for the emailed code when an authenticator is as new as the sign-in: $timing, $code",
+    async ({ timing, code, error }) => {
+      const sb = stub({ enrolled: true });
+      sb.on("POST", "/rest/v1/rpc/second_factor_timing", () => timing);
+      sb.on("POST", "/rest/v1/rpc/api_offer_ownership", () => ({
+        outcome: "ok",
+        transfer_id: "t-1",
+      }));
+      stubFetch(jwksRoute(auth), mailStub().route as never, sb.route);
+
+      const res = await apiRequest(
+        app,
+        env,
+        await auth.token({ aal: "aal2", factorProvedSecondsAgo: 5 }),
+        "/v1/company/ownership/offer",
+        {
+          method: "POST",
+          companyId: COMPANY_ID,
+          body: { member_id: PARTNER_MEMBER_ID, confirmation_code: code },
+        },
+      );
+      const body = await res.json<{ error?: { code: string } }>();
+      expect(body.error?.code).toBe(error);
+      expect(sb.find("POST", "/rest/v1/rpc/api_offer_ownership")).toHaveLength(error ? 0 : 1);
+    },
+  );
+
   it("emails the code to the CALLER and nobody else", async () => {
     // `announce` mails the whole crew, which is right for "a handover is
     // happening" and catastrophic for a code — it would hand every teammate the

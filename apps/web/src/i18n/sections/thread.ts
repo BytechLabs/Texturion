@@ -24,7 +24,7 @@ export const threadEn = {
      keys, never one sentence with an "s" appended: French agrees the
      noun with the count (1 partie, 2 parties). The tooltip pair is
      web-only — the phones have no hover. */
-  mmsSegments: "MMS · sent in {count} parts",
+  mmsSegments: "MMS, sent in {count} parts",
   sentInOnePart: "Sent in 1 part",
   sentInParts: "Sent in {count} parts",
   segmentTipOnePart: "Longer texts are sent in parts. This one's 1 part.",
@@ -130,7 +130,7 @@ export const threadEn = {
   internalNote: "Internal note",
   /** #725: who wrote an automated text, in place of the owner's name. */
   sentAutomatically: "Sent automatically",
-  sentAutomaticallyBy: "Sent automatically · {automation}",
+  sentAutomaticallyBy: "Sent automatically: {automation}",
   automationAwayReply: "Away reply",
   automationHelpReply: "Help reply",
   automationOffRamp: "Moved-number reply",
@@ -161,7 +161,7 @@ export const threadEn = {
   pinnedMessagesAria: "Pinned messages",
   jumpToPinnedAria: "Jump to pinned message: {snippet}",
   /** #716: the count on a collapsed stack of pins. */
-  pinnedCount: "Pinned · {count}",
+  pinnedCount: "Pinned ({count})",
   pinnedJump: "Jump to pinned message",
   jump: "Jump",
 
@@ -241,7 +241,7 @@ export const threadEn = {
   callThemInstead: "Call them instead",
   bannerRegistrationSuspended:
     "The carrier paused your US registration, so US texts won't send. We've " +
-    "been told and we're on it — you'll get an email when it's back. " +
+    "been told and we're on it. You'll get an email when it's back. " +
     "Canadian texts and calls still work.",
   bannerRegistrationPending:
     "US texting activates once your registration is approved. Usually 3 to 7 " +
@@ -341,12 +341,12 @@ export const threadEn = {
   writingWrapUpDownEllipsis: "Writing your wrap-up down…",
   dictateWrapUp: "Dictate a wrap-up",
   dictateWrapUpTooltip:
-    "Say what happened after a call. Your voice, not the call — Lou writes " +
+    "Say what happened after a call. Your voice, not the call. Lou writes " +
     "your words down for you to check.",
   recordingWrapUp: "Recording your wrap-up",
   writingItDown: "Writing it down…",
   yourVoiceAfterCall:
-    "Your voice, after the call has ended — never the call itself.",
+    "Your voice, after the call has ended, never the call itself.",
 
   // --- Before / after on a photo note (work-phase-picker.tsx) ---------------
   whatPhotosShowAria: "What these photos show",
@@ -419,7 +419,7 @@ export const threadEn = {
   create: "Create",
 
   // --- Send later (send-later-menu.tsx) -------------------------------------
-  theirClock: "Their clock — {source}",
+  theirClock: "Their clock: {source}",
   yourWorkspaceTime: "Your workspace's time",
   pickATime: "Pick a time…",
   sendLater: "Send later",
@@ -460,10 +460,10 @@ export const threadEn = {
   remindMeToChaseTitle: "Remind me to chase",
   snoozeUntilTitle: "Snooze until",
   followUpDescription:
-    "It comes back then as something to chase — unless they reply first, in " +
+    "It comes back then as something to chase, unless they reply first, in " +
     "which case there is nothing to chase and the reminder disappears.",
   snoozeDescription:
-    "It comes back to your inbox then — and immediately if the customer " +
+    "It comes back to your inbox then, and immediately if the customer " +
     "replies before that.",
   returnDateAria: "Return date and time",
   whyPlaceholder: "Why? (optional)",
@@ -486,8 +486,8 @@ export const threadEn = {
   snoozeWhenDate: "{date}",
   snoozeLeadBack: "Back {when}",
   snoozeLeadChase: "Chase {when}",
-  snoozeLeadSnoozedToast: "Snoozed — back {when}",
-  snoozeLeadRemindToast: "I'll remind you — back {when}",
+  snoozeLeadSnoozedToast: "Snoozed, back {when}",
+  snoozeLeadRemindToast: "I'll remind you, back {when}",
   /** A stored return time this build cannot read. Never a blank chip. */
   snoozedFallback: "Snoozed",
 
@@ -595,8 +595,8 @@ export const threadEn = {
   doneExcerptMessage: "a message",
   doneMarkedDone: "{by} marked {excerpt} done",
   doneMarkedNotDone: "{by} marked {excerpt} not done",
-  doneBadgeWithName: "Done · {name} · {time}",
-  doneBadge: "Done · {time}",
+  doneBadgeWithName: "Done by {name}, {time}",
+  doneBadge: "Done, {time}",
 
   // --- Timeline system lines (system-line.tsx) ------------------------------
   /*
@@ -667,7 +667,7 @@ export const threadEn = {
    * is one rule for the call lines. Kept as its own key so a language that
    * punctuates an apposition differently can say so.
    */
-  sysPaymentWithDescription: "{line} — {description}",
+  sysPaymentWithDescription: "{line}: {description}",
   // #317: a file we would not store. Every arm ends in what to DO about it,
   // because that is the only part the crew can act on between jobs.
   /*
@@ -684,20 +684,20 @@ export const threadEn = {
    */
   sysMediaDownloadFailed: "An attachment could not be downloaded. Ask the sender to resend it.",
   sysMediaTooLarge:
-    "A file this customer sent was too big to save — ask them to send a smaller one",
+    "A file this customer sent was too big to save. Ask them to send a smaller one",
   sysMediaEmpty:
-    "A file this customer sent arrived empty — ask them to send it again",
+    "A file this customer sent arrived empty. Ask them to send it again",
   sysMediaTypeMismatch:
     "A file this customer sent wasn't the kind of file it claimed to be, so it wasn't saved",
   sysMediaUnsafe:
-    "A file this customer sent had something unsafe inside it, so it wasn't saved — ask them for a photo or a plain PDF",
+    "A file this customer sent had something unsafe inside it, so it wasn't saved. Ask them for a photo or a plain PDF",
   sysMediaUnreadable:
-    "A file this customer sent couldn't be checked, so it wasn't saved — ask them to send it again",
+    "A file this customer sent couldn't be checked, so it wasn't saved. Ask them to send it again",
   sysMediaTooManyKept:
-    "This message came with more files than we can save — the first {kept} were kept",
+    "This message came with more files than we can save. The first {kept} were kept",
   sysMediaTooMany: "This message came with more files than we can save",
   sysMediaUnsupported:
-    "A file this customer sent can't be shown here — ask them to send a photo or a PDF",
+    "A file this customer sent can't be shown here. Ask them to send a photo or a PDF",
   sysMissedCallTextBack:
     "This customer called and no one picked up, so we texted them back",
   sysCalledNoAnswer: "Called, no answer",
@@ -711,17 +711,17 @@ export const threadEn = {
   sysAnsweredBy: "Call answered by {name}",
   sysAnswered: "Call answered",
   /** A call line and how long it lasted, joined. */
-  sysWithDuration: "{line} · {duration}",
+  sysWithDuration: "{line}, {duration}",
   openTheTaskAria: "{sentence}. Open the task",
   goToThatMessageAria: "{sentence}. Go to that message",
 
   // --- Dictating a wrap-up: why the mic did not open (use-wrap-up-recorder) --
   micNotFound:
-    "No microphone found. Connect or enable one, then try again — or type " +
+    "No microphone found. Connect or enable one, then try again, or type " +
     "the note.",
   micBlocked:
     "Microphone access is blocked. Allow it for this site from your browser's " +
-    "address bar, then try again — or type the note.",
+    "address bar, then try again, or type the note.",
   micBusy:
     "Your microphone is busy in another app. Close it and try again, or type " +
     "the note.",
@@ -730,9 +730,9 @@ export const threadEn = {
     "type the note.",
   micNoRecorder:
     "This browser can't record audio. Try a recent Chrome, Edge, Firefox, or " +
-    "Safari — or type the note.",
+    "Safari, or type the note.",
   micStartFailed:
-    "This browser couldn't start recording. Type the note instead — it saves " +
+    "This browser couldn't start recording. Type the note instead. It saves " +
     "the same way.",
   micNothingRecorded:
     "Nothing was recorded. Check your microphone and try again, or type the " +
@@ -765,11 +765,11 @@ export const threadEn = {
     "This conversation is marked as spam, so Lou skips it. Unmark it to get a " +
     "catch-up.",
   catchUpTooShort:
-    "There isn't enough here to catch up on yet — the conversation is quicker to " +
+    "There isn't enough here to catch up on yet. The conversation is quicker to " +
     "read.",
   catchUpRateLimited: "That was a lot of catch-ups at once. Try again in a moment.",
   catchUpOverCap:
-    "This month's catch-ups are used up. They start again next month — the " +
+    "This month's catch-ups are used up. They start again next month. The " +
     "conversation is all still here.",
   catchUpUnusable:
     "Lou couldn't point at the messages behind what it read, so there's " +
@@ -777,7 +777,7 @@ export const threadEn = {
   catchUpNone: "No catch-up this time. Try again.",
   // …and what to say when the REQUEST never landed, which is a different event.
   catchUpOffline:
-    "That didn't get through. Check your connection and try again — the " +
+    "That didn't get through. Check your connection and try again. The " +
     "conversation is all still here.",
   catchUpForbidden:
     "Catch-ups aren't part of what your role can do here. An owner can change " +
@@ -809,7 +809,7 @@ export const threadEn = {
     "Dictation is turned off for this workspace. Type the note, or turn it " +
     "back on in Settings, Lou.",
   wrapUpOverCap:
-    "This month's dictation is used up. It starts again next month — type the " +
+    "This month's dictation is used up. It starts again next month. Type the " +
     "note for now.",
   wrapUpUnreachable: "Couldn't reach Lou just now. Try again, or type the note.",
   wrapUpUnusable:
@@ -850,7 +850,7 @@ export const threadEn = {
 export const threadFr: Translated<typeof threadEn> = {
   dayToday: "Aujourd'hui",
   dayYesterday: "Hier",
-  mmsSegments: "MMS · envoyé en {count} parties",
+  mmsSegments: "MMS, envoyé en {count} parties",
   sentInOnePart: "Envoyé en 1 partie",
   sentInParts: "Envoyé en {count} parties",
   segmentTipOnePart: "Les longs textos sont envoyés en plusieurs parties. Celui-ci en compte 1.",
@@ -944,7 +944,7 @@ export const threadFr: Translated<typeof threadEn> = {
   noteOnTask: "sur : {title}",
   internalNote: "Note interne",
   sentAutomatically: "Envoyé automatiquement",
-  sentAutomaticallyBy: "Envoyé automatiquement · {automation}",
+  sentAutomaticallyBy: "Envoyé automatiquement : {automation}",
   automationAwayReply: "Réponse d’absence",
   automationHelpReply: "Réponse d’aide",
   automationOffRamp: "Réponse de numéro changé",
@@ -973,20 +973,20 @@ export const threadFr: Translated<typeof threadEn> = {
   // --- The pinned strip -----------------------------------------------------
   pinnedMessagesAria: "Messages épinglés",
   jumpToPinnedAria: "Aller au message épinglé : {snippet}",
-  pinnedCount: "Épinglés · {count}",
+  pinnedCount: "Épinglés ({count})",
   pinnedJump: "Aller au message épinglé",
   jump: "Aller",
 
   // --- The catch-up card ----------------------------------------------------
-  catchUp: "Rattrapage",
-  catchMeUp: "Résumez-moi ça",
-  catchMeUpAgain: "Résumez-moi ça de nouveau",
+  catchUp: "Résumé",
+  catchMeUp: "Faites-moi un résumé",
+  catchMeUpAgain: "Faites-moi un nouveau résumé",
   louReadsRecent: "Lou lit les messages récents",
   readingThread: "Lecture de la conversation…",
   readingThreadAria: "Lecture de la conversation",
   dismiss: "Masquer",
   newMessagesSinceCatchUp:
-    "De nouveaux messages sont arrivés depuis ce rattrapage. Lisez les plus " +
+    "De nouveaux messages sont arrivés depuis ce résumé. Lisez les plus " +
     "récents ci-dessous, ou demandez-en un autre.",
   openMessageBehindAria: "Ouvrir le message à l'origine de : {text}",
   threadLongerThanRead:
@@ -1000,16 +1000,16 @@ export const threadFr: Translated<typeof threadEn> = {
     "Cette demande est contraignante, peu importe la formulation.",
 
   // --- The catch-up offer beside the Lou orb ---------------------------------
-  catchUpHint: "Rattraper cette conversation ?",
+  catchUpHint: "Résumer cette conversation ?",
   catchUpRecap: "Résumé",
   notNow: "Pas maintenant",
 
   // --- "This looks like spam" ------------------------------------------------
-  spamTitle: "Ceci ressemble à du pourriel",
+  spamTitle: "Ceci ressemble à un pourriel",
   spamBody:
     "Nous n'avons pas envoyé de notification pour ce message. Rien n'est " +
     "masqué et vous pouvez répondre normalement.",
-  notSpam: "Pas du pourriel",
+  notSpam: "Pas un pourriel",
   spamCleared: "Merci. Nous ne signalerons plus celui-ci.",
   spamClearFailed: "Impossible de retirer le signalement. Réessayez.",
 
@@ -1049,7 +1049,7 @@ export const threadFr: Translated<typeof threadEn> = {
   bannerRegistrationSuspended:
     "Le fournisseur a suspendu votre inscription américaine : les textos vers " +
     "les États-Unis ne partiront pas. Nous avons été avisés et nous nous en " +
-    "occupons — vous recevrez un courriel dès le rétablissement. Les textos " +
+    "occupons. Vous recevrez un courriel dès le rétablissement. Les textos " +
     "canadiens et les appels fonctionnent toujours.",
   bannerRegistrationPending:
     "Les textos vers les États-Unis s'activeront dès l'approbation de votre " +
@@ -1155,12 +1155,12 @@ export const threadFr: Translated<typeof threadEn> = {
   writingWrapUpDownEllipsis: "Transcription de votre compte rendu…",
   dictateWrapUp: "Dicter un compte rendu",
   dictateWrapUpTooltip:
-    "Dites ce qui s'est passé après un appel. Votre voix, pas l'appel — Lou " +
+    "Dites ce qui s'est passé après un appel. Votre voix, pas l'appel. Lou " +
     "transcrit vos mots pour que vous les vérifiiez.",
   recordingWrapUp: "Enregistrement de votre compte rendu",
   writingItDown: "Transcription…",
   yourVoiceAfterCall:
-    "Votre voix, une fois l'appel terminé — jamais l'appel lui-même.",
+    "Votre voix, une fois l'appel terminé, jamais l'appel lui-même.",
 
   // --- Before / after on a photo note ---------------------------------------
   whatPhotosShowAria: "Ce que montrent ces photos",
@@ -1238,7 +1238,7 @@ export const threadFr: Translated<typeof threadEn> = {
   create: "Créer",
 
   // --- Send later -----------------------------------------------------------
-  theirClock: "Leur heure — {source}",
+  theirClock: "Leur heure : {source}",
   yourWorkspaceTime: "L'heure de votre espace de travail",
   pickATime: "Choisir une heure…",
   sendLater: "Envoyer plus tard",
@@ -1280,11 +1280,11 @@ export const threadFr: Translated<typeof threadEn> = {
   remindMeToChaseTitle: "Me rappeler de relancer",
   snoozeUntilTitle: "Reporter jusqu'à",
   followUpDescription:
-    "La conversation revient alors comme une relance à faire — sauf si le " +
+    "La conversation revient alors comme une relance à faire, sauf si le " +
     "client répond avant, auquel cas il n'y a plus rien à relancer et le " +
     "rappel disparaît.",
   snoozeDescription:
-    "La conversation revient alors dans votre boîte de réception — et " +
+    "La conversation revient alors dans votre boîte de réception, et " +
     "immédiatement si le client répond avant.",
   returnDateAria: "Date et heure de retour",
   whyPlaceholder: "Pourquoi ? (facultatif)",
@@ -1297,8 +1297,8 @@ export const threadFr: Translated<typeof threadEn> = {
   snoozeWhenDate: "le {date}",
   snoozeLeadBack: "De retour {when}",
   snoozeLeadChase: "Relancer {when}",
-  snoozeLeadSnoozedToast: "Reportée — de retour {when}",
-  snoozeLeadRemindToast: "Je vous le rappellerai — de retour {when}",
+  snoozeLeadSnoozedToast: "Reportée, de retour {when}",
+  snoozeLeadRemindToast: "Je vous le rappellerai, de retour {when}",
   snoozedFallback: "Reportée",
 
   // --- The thread header and its menus --------------------------------------
@@ -1329,7 +1329,7 @@ export const threadFr: Translated<typeof threadEn> = {
   undoFailed: "Impossible d'annuler.",
   spamUpdateFailed: "Impossible de mettre à jour le pourriel.",
   markedAsSpam: "Marquée comme pourriel",
-  markedAsNotSpam: "Marquée comme non pourriel",
+  markedAsNotSpam: "N'est plus marquée comme pourriel",
   reminderSetFailed: "Impossible de créer ce rappel.",
   snoozeFailed: "Impossible de reporter cette conversation.",
   muteMenu: "Mettre les notifications en sourdine",
@@ -1342,7 +1342,7 @@ export const threadFr: Translated<typeof threadEn> = {
   mutedBadge: "En sourdine",
   mutedUntil: "En sourdine jusqu'à {when}",
   mutedIndefinitely: "En sourdine jusqu'à ce que vous les réactiviez",
-  mutedToast: "En sourdine. Les @mentions et les affectations vous parviennent toujours.",
+  mutedToast: "En sourdine. Les @mentions et les assignations vous parviennent toujours.",
   unmutedToast: "Notifications réactivées pour cette conversation",
   muteFailed: "Impossible de mettre cette conversation en sourdine.",
   unmuteFailed: "Impossible de réactiver les notifications de cette conversation.",
@@ -1402,8 +1402,8 @@ export const threadFr: Translated<typeof threadEn> = {
   doneExcerptMessage: "un message",
   doneMarkedDone: "{by} a marqué {excerpt} comme fait",
   doneMarkedNotDone: "{by} a marqué {excerpt} comme non fait",
-  doneBadgeWithName: "Fait · {name} · {time}",
-  doneBadge: "Fait · {time}",
+  doneBadgeWithName: "Fait par {name}, {time}",
+  doneBadge: "Fait, {time}",
 
   // --- Timeline system lines ------------------------------------------------
   sysClosed: "{by} a fermé cette conversation",
@@ -1443,31 +1443,31 @@ export const threadFr: Translated<typeof threadEn> = {
   sysPaymentRefundedGeneric: "L'argent lui a été remboursé",
   sysPaymentDisputed: "Sa banque a repris {amount}",
   sysPaymentDisputedGeneric: "Sa banque a repris ce paiement",
-  sysPaymentWithDescription: "{line} — {description}",
+  sysPaymentWithDescription: "{line} : {description}",
   sysMediaDownloadFailed: "Impossible de télécharger une pièce jointe. Demandez à la personne de la renvoyer.",
   sysMediaTooLarge:
-    "Un fichier envoyé par ce client était trop gros pour être conservé — " +
-    "demandez-lui d'en envoyer un plus petit",
+    "Un fichier envoyé par ce client était trop gros pour être conservé. " +
+    "Demandez-lui d'en envoyer un plus petit",
   sysMediaEmpty:
-    "Un fichier envoyé par ce client est arrivé vide — demandez-lui de " +
+    "Un fichier envoyé par ce client est arrivé vide. Demandez-lui de " +
     "l'envoyer de nouveau",
   sysMediaTypeMismatch:
     "Un fichier envoyé par ce client n'était pas du type qu'il annonçait, " +
     "alors il n'a pas été conservé",
   sysMediaUnsafe:
     "Un fichier envoyé par ce client contenait quelque chose de dangereux, " +
-    "alors il n'a pas été conservé — demandez-lui une photo ou un PDF ordinaire",
+    "alors il n'a pas été conservé. Demandez-lui une photo ou un PDF ordinaire",
   sysMediaUnreadable:
     "Un fichier envoyé par ce client n'a pas pu être vérifié, alors il n'a " +
-    "pas été conservé — demandez-lui de l'envoyer de nouveau",
+    "pas été conservé. Demandez-lui de l'envoyer de nouveau",
   sysMediaTooManyKept:
-    "Ce message contenait plus de fichiers que nous pouvons conserver — les " +
+    "Ce message contenait plus de fichiers que nous pouvons conserver. Les " +
     "{kept} premiers ont été gardés",
   sysMediaTooMany:
     "Ce message contenait plus de fichiers que nous pouvons conserver",
   sysMediaUnsupported:
-    "Un fichier envoyé par ce client ne peut pas être affiché ici — " +
-    "demandez-lui d'envoyer une photo ou un PDF",
+    "Un fichier envoyé par ce client ne peut pas être affiché ici. " +
+    "Demandez-lui d'envoyer une photo ou un PDF",
   sysMissedCallTextBack:
     "Ce client a appelé et personne n'a répondu, alors nous lui avons texté " +
     "en retour",
@@ -1481,17 +1481,17 @@ export const threadFr: Translated<typeof threadEn> = {
   sysMissedCall: "Appel manqué",
   sysAnsweredBy: "Appel répondu par {name}",
   sysAnswered: "Appel répondu",
-  sysWithDuration: "{line} · {duration}",
+  sysWithDuration: "{line}, {duration}",
   openTheTaskAria: "{sentence}. Ouvrir la tâche",
   goToThatMessageAria: "{sentence}. Aller à ce message",
 
   // --- Dictating a wrap-up: why the mic did not open -------------------------
   micNotFound:
-    "Aucun microphone détecté. Branchez-en un ou activez-le, puis réessayez — " +
+    "Aucun microphone détecté. Branchez-en un ou activez-le, puis réessayez, " +
     "ou tapez la note.",
   micBlocked:
     "L'accès au microphone est bloqué. Autorisez-le pour ce site depuis la " +
-    "barre d'adresse de votre navigateur, puis réessayez — ou tapez la note.",
+    "barre d'adresse de votre navigateur, puis réessayez, ou tapez la note.",
   micBusy:
     "Votre microphone est occupé par une autre application. Fermez-la et " +
     "réessayez, ou tapez la note.",
@@ -1500,10 +1500,10 @@ export const threadFr: Translated<typeof threadEn> = {
     "micro dans votre navigateur, ou tapez la note.",
   micNoRecorder:
     "Ce navigateur ne peut pas enregistrer d'audio. Essayez une version " +
-    "récente de Chrome, Edge, Firefox ou Safari — ou tapez la note.",
+    "récente de Chrome, Edge, Firefox ou Safari, ou tapez la note.",
   micStartFailed:
     "Ce navigateur n'a pas pu démarrer l'enregistrement. Tapez la note à la " +
-    "place — elle s'enregistre de la même façon.",
+    "place. Elle s'enregistre de la même façon.",
   micNothingRecorded:
     "Rien n'a été enregistré. Vérifiez votre microphone et réessayez, ou " +
     "tapez la note.",
@@ -1521,34 +1521,34 @@ export const threadFr: Translated<typeof threadEn> = {
   louUnreachable: "Impossible de joindre Lou pour l'instant. Réessayez.",
 
   catchUpDisabled:
-    "Les rattrapages sont désactivés pour cet espace de travail. Paramètres, " +
+    "Les résumés sont désactivés pour cet espace de travail. Paramètres, " +
     "Lou permet de les réactiver.",
   catchUpSpam:
-    "Cette conversation est marquée comme indésirable, alors Lou la saute. " +
-    "Retirez la marque pour obtenir un rattrapage.",
+    "Cette conversation est marquée comme pourriel, alors Lou la saute. " +
+    "Retirez la marque pour obtenir un résumé.",
   catchUpTooShort:
-    "Il n'y a pas encore assez de contenu à résumer — la conversation se lit " +
+    "Il n'y a pas encore assez de contenu à résumer. La conversation se lit " +
     "plus vite.",
   catchUpRateLimited:
-    "Cela fait beaucoup de rattrapages d'un coup. Réessayez dans un moment.",
+    "Cela fait beaucoup de résumés d'un coup. Réessayez dans un moment.",
   catchUpOverCap:
-    "Les rattrapages de ce mois-ci sont épuisés. Ils reprennent le mois " +
-    "prochain — la conversation est toujours là.",
+    "Les résumés de ce mois-ci sont épuisés. Ils reprennent le mois " +
+    "prochain. La conversation est toujours là.",
   catchUpUnusable:
     "Lou n'a pas pu montrer les messages derrière ce qu'il a lu, alors il n'y " +
     "a rien à afficher. La conversation demeure la référence.",
-  catchUpNone: "Aucun rattrapage cette fois-ci. Réessayez.",
+  catchUpNone: "Aucun résumé cette fois-ci. Réessayez.",
   catchUpOffline:
-    "La demande n'a pas abouti. Vérifiez votre connexion et réessayez — la " +
+    "La demande n'a pas abouti. Vérifiez votre connexion et réessayez. La " +
     "conversation est toujours là.",
   catchUpForbidden:
-    "Les rattrapages ne font pas partie de ce que votre rôle permet ici. Un " +
+    "Les résumés ne font pas partie de ce que votre rôle permet ici. Un " +
     "propriétaire peut changer cela, et la conversation est toujours là à lire.",
   catchUpGone:
     "Lou ne peut plus ouvrir cette conversation. Rechargez la boîte de " +
     "réception pour voir ce qui reste.",
   catchUpPaused:
-    "Les rattrapages sont en pause pour un moment. Réessayez sous peu.",
+    "Les résumés sont en pause pour un moment. Réessayez sous peu.",
   catchUpFailed:
     "Lou n'a pas pu faire cela pour l'instant. La conversation est toujours là.",
 
@@ -1556,7 +1556,7 @@ export const threadFr: Translated<typeof threadEn> = {
     "La rédaction est désactivée pour cet espace de travail. Paramètres, IA " +
     "permet de la réactiver.",
   draftsSpam:
-    "Cette conversation est marquée comme indésirable, alors Lou la saute. " +
+    "Cette conversation est marquée comme pourriel, alors Lou la saute. " +
     "Retirez la marque pour rédiger une réponse.",
   draftsNothingToReply:
     "Rien à quoi répondre pour l'instant. Écrivez quelques mots et réessayez.",
@@ -1576,8 +1576,8 @@ export const threadFr: Translated<typeof threadEn> = {
     "La dictée est désactivée pour cet espace de travail. Tapez la note, ou " +
     "réactivez-la dans Paramètres, Lou.",
   wrapUpOverCap:
-    "La dictée de ce mois-ci est épuisée. Elle reprend le mois prochain — " +
-    "tapez la note pour l'instant.",
+    "La dictée de ce mois-ci est épuisée. Elle reprend le mois prochain. " +
+    "Tapez la note pour l'instant.",
   wrapUpUnreachable:
     "Impossible de joindre Lou pour l'instant. Réessayez, ou tapez la note.",
   wrapUpUnusable:

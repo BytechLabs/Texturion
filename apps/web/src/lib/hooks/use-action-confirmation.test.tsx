@@ -517,6 +517,22 @@ describe("proving a factor again, in the browser", () => {
     expect(retry.mock.calls).toEqual([[undefined]]);
   });
 
+  it("sends the emailed code when that is what the server asks for next", async () => {
+    const retry = vi.fn();
+    const { result } = renderHook(() => useActionConfirmation());
+    act(() => {
+      result.current.demanded(refusal("mfa_reprove_required"), "offer", retry);
+    });
+    expect(requestCode).not.toHaveBeenCalled();
+    act(() => {
+      result.current.demanded(refusal("confirmation_code_required"), "offer", retry);
+    });
+
+    expect(result.current.kind).toBe("email");
+    expect(result.current.rejected).toBe(false);
+    expect(requestCode).toHaveBeenCalledExactlyOnceWith("offer");
+  });
+
   it("reads a wrong six digits the same as a code we refused", async () => {
     challengeAndVerify.mockResolvedValue({
       data: null,

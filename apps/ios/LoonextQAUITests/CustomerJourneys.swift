@@ -89,7 +89,7 @@ final class CustomerJourneys: XCTestCase {
         shot("For You workspace queue \(suffix)")
 
         picker.tap()
-        try waitFor(button("Service · (416) 555-0104")).tap()
+        try waitFor(button("Service, (416) 555-0104")).tap()
         try waitFor(label(text("1 thing needs you", "1 chose demande votre attention")))
         try waitFor(label("Service lead"))
         XCTAssertFalse(label("Office lead").exists)
@@ -147,7 +147,7 @@ final class CustomerJourneys: XCTestCase {
         shot("Settings index \(suffix)")
 
         for section in ["workspace", "team", "ai", "hours", "automaticTexts", "templates", "numbers", "calling",
-                        "usage", "billing", "payments", "notifications", "profile", "devices", "webhooks", "apiKeys",
+                        "usage", "billing", "payments", "notifications", "account", "devices", "webhooks", "apiKeys",
                         "help", "whatsNew"] {
             try reveal(button("settings-section-\(section)")).tap()
             let back = try waitFor(app.navigationBars.buttons.firstMatch)

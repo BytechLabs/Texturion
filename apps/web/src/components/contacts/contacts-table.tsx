@@ -259,6 +259,7 @@ export function ContactsTable({
   const { role } = useActiveCompany();
   const canEdit = roleHasCapability(role, "conversations.note");
   const canMerge = roleHasCapability(role, "settings.manage");
+  const canExport = roleHasCapability(role, "contacts.bulk");
   // #291 / #695: the search, the tag and the one-field answer, from the URL.
   const searchParams = useSearchParams();
   const { query, tagId: tagFilter, field: fieldFilter, sort } =
@@ -332,14 +333,6 @@ export function ContactsTable({
   } else {
     tableBody = (
       <>
-        {selectedRows.length > 0 && (
-          <ContactsBulkBar
-            selected={selectedRows}
-            canEdit={canEdit}
-            canMerge={canMerge}
-            onClear={() => setSelectedIds(new Set())}
-          />
-        )}
         <Table>
           <TableHeader>
             <TableRow>
@@ -399,7 +392,7 @@ export function ContactsTable({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
         <ContactSearch query={query} onSettle={writeQuery} />
         <SimpleSelect
@@ -433,6 +426,15 @@ export function ContactsTable({
         query={query}
         count={contacts.isSuccess && !contacts.isPlaceholderData ? rows.length : null}
       />
+      {!contacts.isError && selectedRows.length > 0 && (
+        <ContactsBulkBar
+          selected={selectedRows}
+          canEdit={canEdit}
+          canMerge={canMerge}
+          canExport={canExport}
+          onClear={() => setSelectedIds(new Set())}
+        />
+      )}
       <div className="rounded-lg border bg-card">
         {tableBody}
       </div>

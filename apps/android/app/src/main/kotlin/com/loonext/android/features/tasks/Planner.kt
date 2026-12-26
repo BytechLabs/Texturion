@@ -108,6 +108,8 @@ internal fun Planner(
     var loadError by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     var booking by remember { mutableStateOf(bookTask?.let { BookingStart(taskId = it) }) }
+    /** The day being moved. */
+    var moving by remember { mutableStateOf<String?>(null) }
     var hoursFor by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var sheetError by remember { mutableStateOf<String?>(null) }
@@ -182,20 +184,18 @@ internal fun Planner(
     suspend fun save(change: BookingChange, message: String) {
         val at = monday
         val saved = send(at, change) ?: return
-        val ids = change.save.map { it.id }.toSet()
-        val warning = saved.week.bookings.firstNotNullOfOrNull { row -> row.warning.takeIf { row.id in ids } }
         // The sheet about the customer's text would cover Undo until its time ran out.
         snapshotFlow { correction }.first { it == null }
         snackbar.currentSnackbarData?.dismiss()
-        val news = listOfNotNull(message, warning?.let { "${warningText(it, locale)}." }, saved.text?.let { textNews(it, locale) })
+        val news = listOfNotNull(message, saved.warning?.let { "${warningText(it, locale)}." }, saved.text?.let { textNews(it, locale) })
         snackbar.showUndo(
             news.joinToString(" "),
             AppStrings.translate(locale, "thread.undo"),
         ) { send(at, saved.undo) }
     }
 
-    fun book(choice: BookingChoice, editing: PlannerBooking?) {
-        val current = week ?: return
+    /** [current] has every day looked at in the sheet. */
+    fun book(choice: BookingChoice, current: PlannerWeek, editing: PlannerBooking?) {
         scope.launch {
             var taskId = choice.taskId
             if (current.task(taskId) == null) {
@@ -214,7 +214,7 @@ internal fun Planner(
                 }
             }
             booking = null
-            save(current.changeFor(choice.copy(taskId = taskId), editing), bookedMessage(choice))
+            save(current.changeFor(choice.copy(taskId = taskId), editing?.let(current::visitOf).orEmpty()), bookedMessage(choice))
         }
     }
 
@@ -278,11 +278,19 @@ internal fun Planner(
                 }
             } else {
                 item(key = "day") {
-                    Text(
-                        TimestampFormat.fullDay(date, locale).replaceFirstChar(Char::titlecase),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = 10.dp).asHeading(),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 10.dp).heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            TimestampFormat.fullDay(date, locale).replaceFirstChar(Char::titlecase),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f).asHeading(),
+                        )
+                        if (canBook && week.movableOn(date.toString()).isNotEmpty()) {
+                            SecondaryButton(onClick = { moving = date.toString() }, compact = true) { Text(t("contactsTasks.planMoveDay")) }
+                        }
+                    }
                 }
                 val nobodyYet = week.bookingsOn(null, date.toString())
                 if (nobodyYet.isNotEmpty()) {
@@ -330,19 +338,36 @@ internal fun Planner(
     val start = booking
     if (start != null && week != null) {
         BookingSheet(
-            week = week,
+            opened = week,
             start = start,
             from = maxOf(date.toString(), week.today),
             busy = busy,
             error = sheetError,
+            loadWeek = planner::week,
             onDismiss = { booking = null },
-            onBook = { book(it, start.booking) },
+            onBook = { choice, days -> book(choice, days, start.booking) },
             onRemove = ::remove,
             onOpenTask = {
                 booking = null
                 onOpenTask(it)
             },
         )
+    }
+    moving?.let { day ->
+        if (week != null) {
+            MoveDaySheet(
+                opened = week,
+                date = day,
+                busy = busy,
+                loadWeek = planner::week,
+                loadMove = planner::dayMove,
+                onDismiss = { moving = null },
+                onMove = { change, message ->
+                    moving = null
+                    scope.launch { save(change, message) }
+                },
+            )
+        }
     }
     correction?.let { BookingCorrectionSheet(it, graph.api, companyId, onClose = { correction = null }) }
     week?.people?.firstOrNull { it.id == hoursFor }?.let { person ->
@@ -485,15 +510,7 @@ private fun BookingCard(booking: PlannerBooking, task: PlannerTask, onOpen: () -
             fontWeight = FontWeight.Medium,
             textDecoration = TextDecoration.LineThrough.takeIf { task.done },
         )
-        booking.warning?.let {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = warningInk(), modifier = Modifier.size(IconSize.Small))
-                Text(warningText(it, locale), style = MaterialTheme.typography.bodySmall)
-            }
-        }
+        booking.warning?.let { WarningRow(it) }
     }
 }
 
@@ -538,6 +555,14 @@ private fun Muted(text: String) = Text(
     style = MaterialTheme.typography.bodyMedium,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
+
+@Composable
+internal fun WarningRow(warning: PlannerWarning) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = warningInk(), modifier = Modifier.size(IconSize.Small))
+        Text(warningText(warning, LocalAppLocale.current), style = MaterialTheme.typography.bodySmall)
+    }
+}
 
 internal fun warningText(warning: PlannerWarning, locale: String): String = when (warning.reason) {
     "overlap" -> AppStrings.translate(locale, "contactsTasks.planWarnOverlap", mapOf("title" to warning.title.orEmpty()))

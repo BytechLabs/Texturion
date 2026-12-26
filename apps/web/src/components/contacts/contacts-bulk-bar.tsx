@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MergeDialog } from "@/components/contacts/duplicate-contacts-card";
 import { Button } from "@/components/ui/button";
+import { SelectionBar } from "@/components/ui/selection-bar";
 import { TagChecklist } from "@/components/ui/tag-checklist";
 import {
   DropdownMenu,
@@ -27,8 +28,7 @@ import { useCanDeleteRecords, useDeletedToast } from "@/lib/hooks/use-records-de
 /**
  * #695 - the selection bar over the customer list.
  *
- * Appears only when something is selected and sits above the rows, so the row
- * just ticked does not jump out from under the pointer (the inbox bar's rule).
+ * Appears only when something is selected, in the shared `SelectionBar`.
  *
  * *Chunking.* Four things are visible: Tag, Untag, Export, and one "More" menu
  * holding the two the crew reaches for least (merge, delete). The brain holds
@@ -45,6 +45,7 @@ export function ContactsBulkBar({
   selected,
   canEdit,
   canMerge,
+  canExport,
   onClear,
 }: {
   selected: ContactListItem[];
@@ -52,6 +53,8 @@ export function ContactsBulkBar({
   canEdit: boolean;
   /** Merging needs `settings.manage`, the same gate as the merge route. */
   canMerge: boolean;
+  /** Exporting needs `contacts.bulk`. */
+  canExport: boolean;
   onClear: () => void;
 }) {
   const t = useT();
@@ -116,11 +119,7 @@ export function ContactsBulkBar({
       : null;
 
   return (
-    <div
-      role="region"
-      aria-label={t("contacts.bulkSelected", { count: selected.length })}
-      className="flex flex-wrap items-center gap-2 border-b border-border-subtle bg-muted/40 px-3 py-2"
-    >
+    <SelectionBar>
       <span className="text-sm font-medium tabular-nums">
         {t("contacts.bulkSelected", { count: selected.length })}
       </span>
@@ -135,27 +134,29 @@ export function ContactsBulkBar({
           changeTag(action === "add" ? "add_tag" : "remove_tag", tag.id, tag.name)
         }
       />
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={exportContacts.isPending}
-        onClick={() =>
-          exportContacts.mutate(
-            { q: "", ids },
-            {
-              onError: (cause) =>
-                toast.error(
-                  cause instanceof ApiError
-                    ? cause.message
-                    : t("contacts.exportFailed"),
-                ),
-            },
-          )
-        }
-      >
-        <Download className="size-3.5" strokeWidth={1.75} aria-hidden />
-        {t("contacts.bulkExport")}
-      </Button>
+      {canExport && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={exportContacts.isPending}
+          onClick={() =>
+            exportContacts.mutate(
+              { q: "", ids },
+              {
+                onError: (cause) =>
+                  toast.error(
+                    cause instanceof ApiError
+                      ? cause.message
+                      : t("contacts.exportFailed"),
+                  ),
+              },
+            )
+          }
+        >
+          <Download className="size-3.5" strokeWidth={1.75} aria-hidden />
+          {t("contacts.bulkExport")}
+        </Button>
+      )}
 
       {/* #713: both items are role-gated; with neither, the menu would open empty. */}
       {(canMerge || canDeleteRecords) && (
@@ -225,6 +226,6 @@ export function ContactsBulkBar({
           })
         }
       />
-    </div>
+    </SelectionBar>
   );
 }

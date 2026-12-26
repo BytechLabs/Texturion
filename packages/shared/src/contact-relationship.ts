@@ -132,16 +132,16 @@ export const CONTACT_RELATIONSHIP_CASES: [
   [0, "2026-03-04T10:00:00Z", null],
   // A first-timer still gets the line: "1 conversation" IS the signal that
   // they are new, which is half of what this feature is for.
-  [1, "2026-03-04T10:00:00Z", "Customer since March 2026 · 1 conversation"],
-  [7, "2026-03-04T10:00:00Z", "Customer since March 2026 · 7 conversations"],
+  [1, "2026-03-04T10:00:00Z", "Customer since March 2026, 1 conversation"],
+  [7, "2026-03-04T10:00:00Z", "Customer since March 2026, 7 conversations"],
   // The repeat customer this exists to make visible at a glance.
-  [23, "2023-11-30T23:59:59Z", "Customer since November 2023 · 23 conversations"],
+  [23, "2023-11-30T23:59:59Z", "Customer since November 2023, 23 conversations"],
   // A count with no readable date still answers the question.
   [4, null, "4 conversations"],
   [4, "not a timestamp", "4 conversations"],
   // Month boundaries, where a Date-based port would drift by a timezone.
-  [2, "2026-01-01T00:00:00Z", "Customer since January 2026 · 2 conversations"],
-  [2, "2026-12-31T23:59:59Z", "Customer since December 2026 · 2 conversations"],
+  [2, "2026-01-01T00:00:00Z", "Customer since January 2026, 2 conversations"],
+  [2, "2026-12-31T23:59:59Z", "Customer since December 2026, 2 conversations"],
 ];
 
 /**

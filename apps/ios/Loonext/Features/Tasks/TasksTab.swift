@@ -103,22 +103,17 @@ struct TasksTab: View {
                     onExport: MemberRole.has(role, Capability.contactsBulk) ? exportCsv : nil,
                     isExporting: exporting
                 )
-                // The bar takes the place of the search, so the list stays put.
-                if selection != nil {
-                    bulkBar
-                } else {
-                    SearchField(
-                        query: $search,
-                        placeholder: text("contactsTasks.searchTasks"),
-                        maxLength: taskSearchMax,
-                        clearLabel: text("contactsTasks.clearSearch")
-                    )
-                    TasksFilterRow(
-                        narrowing: $narrowing,
-                        teammates: people.filter { $0.user_id != me.user_id },
-                        tags: tags
-                    )
-                }
+                SearchField(
+                    query: $search,
+                    placeholder: text("contactsTasks.searchTasks"),
+                    maxLength: taskSearchMax,
+                    clearLabel: text("contactsTasks.clearSearch")
+                )
+                TasksFilterRow(
+                    narrowing: $narrowing,
+                    teammates: people.filter { $0.user_id != me.user_id },
+                    tags: tags
+                )
             }
             .padding(.horizontal, 18)
             .padding(.top, 8)
@@ -135,6 +130,7 @@ struct TasksTab: View {
             newTask = NewTaskContext()
         }
         .overlay(alignment: .bottom) { noticeToast }
+        .selectionBar(isShown: selection != nil) { bulkBar }
         .onChange(of: narrowing) { done = nil }
         .task(id: search) { await applySearch() }
         .task(id: TaskListRequest(narrowing: narrowing, refreshKey: refreshKey)) { await load() }
@@ -381,10 +377,16 @@ struct TasksTab: View {
 
     // MARK: - Selecting
 
+    /// Only what is on screen: a task that a new search or filter hid is not changed.
+    private var picked: Set<String>? {
+        let shown = (loaded?.tasks ?? []) + (donePages > 0 ? done?.data ?? [] : [])
+        return selection?.intersection(shown.map(\.id))
+    }
+
     private var bulkBar: some View {
         TaskBulkBar(
             tasks: loaded?.tasks ?? [],
-            selection: $selection,
+            selection: Binding(get: { picked }, set: { selection = $0 }),
             tags: tags,
             showsPeople: showsPeople,
             canDelete: canDelete,
@@ -401,14 +403,14 @@ struct TasksTab: View {
     }
 
     private func change(_ change: TaskBulkChange) {
-        guard let selection, !savingSelection else { return }
+        guard let picked, !savingSelection else { return }
         savingSelection = true
         Task {
             do {
                 let result = try await graph.tasksApi.bulk(
-                    companyId: companyId, change: change, ids: Array(selection)
+                    companyId: companyId, change: change, ids: Array(picked)
                 )
-                self.selection = nil
+                selection = nil
                 refreshKey += 1
                 say(change.message(for: result, locale: appLocale))
             } catch {
@@ -560,8 +562,7 @@ private struct TasksFilterRow: View {
                     options: whoOptions,
                     selected: narrowing.who,
                     label: text("contactsTasks.assignee"),
-                    showsDetail: false,
-                    usesMenu: true
+                    showsDetail: false
                 ) { who in
                     narrowing.who = who
                 }

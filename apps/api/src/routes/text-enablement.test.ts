@@ -48,6 +48,9 @@ const ORDER_DEFAULTS = {
   attempts: 0,
   verification_requests: 0,
   resubmit_count: 0,
+  ownership_verified_at: null,
+  created_at: new Date().toISOString(),
+  expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
   completed_at: null,
   cancelled_at: null,
 };
@@ -92,8 +95,6 @@ function installSlotRpc(rest: FakeRest) {
     if (nonReleased.length >= effectiveMax) {
       return { outcome: "plan_limit", number: null, order: null, max: effectiveMax };
     }
-    // The phone_numbers unique index is the cross-company arbiter: inserting a
-    // number already in service raises unique_violation → 'number_taken'.
     const taken = rest
       .rows("phone_numbers")
       .some(
@@ -108,7 +109,7 @@ function installSlotRpc(rest: FakeRest) {
       source: "hosted",
       provisioning_key: args.p_provisioning_key,
       country: args.p_country,
-      number_e164: args.p_phone_e164,
+      requested_number_e164: args.p_phone_e164,
     });
     const order = rest.insert("text_enablement_orders", {
       company_id: args.p_company_id,
@@ -120,6 +121,36 @@ function installSlotRpc(rest: FakeRest) {
     });
     return { outcome: "created", number, order };
   });
+}
+
+/** Doubles of the code budgets (SQL covered by text_enablement_claims, TE-5). */
+function installCodeRpcs(rest: FakeRest) {
+  const orders = (args: Record<string, unknown>) => {
+    const mine = rest
+      .rows("text_enablement_orders")
+      .filter((o) => o.company_id === args.p_company_id);
+    const order = mine.find((o) => o.id === args.p_order_id);
+    return { order, sameNumber: mine.filter((o) => o.phone_e164 === order?.phone_e164) };
+  };
+  const sum = (rows: Record<string, unknown>[], column: string) =>
+    rows.reduce((total, row) => total + Number(row[column] ?? 0), 0);
+  for (const [name, column] of [
+    ["claim_text_enablement_code_send", "verification_requests"],
+    ["claim_text_enablement_code_check", "code_checks"],
+  ] as const) {
+    rest.rpc(name, (args) => {
+      const { order, sameNumber } = orders(args);
+      if (
+        !order ||
+        Number(order[column] ?? 0) >= Number(args.p_order_cap) ||
+        sum(sameNumber, column) >= Number(args.p_number_cap)
+      ) {
+        return false;
+      }
+      order[column] = Number(order[column] ?? 0) + 1;
+      return true;
+    });
+  }
 }
 
 /** Faithful double of bump_text_enablement_counter (SQL covered by VW-18). */
@@ -174,6 +205,7 @@ function buildHarness(
   });
   installSlotRpc(rest);
   installBumpRpc(rest);
+  installCodeRpcs(rest);
 
   const telnyx = new TelnyxMock();
   const state = {
@@ -941,7 +973,7 @@ describe("lifetime caps (durable per-order budgets, §10)", () => {
     }>();
     expect(body.error.code).toBe("conflict");
     expect(body.error.message).toContain(
-      "Too many verification attempts for this order",
+      "Too many tries to confirm this number",
     );
     expect(h.telnyx.calls).toHaveLength(0);
     // A capped bump never increments past the cap.
@@ -991,7 +1023,7 @@ describe("lifetime caps (durable per-order budgets, §10)", () => {
     expect(row.resubmit_count).toBe(5);
   });
 
-  it("caps are per ORDER row: cancel/recreate mints a fresh budget while the per-NUMBER rate limiter spans orders", async () => {
+  it("starting again gives a new order its own code budget, up to the number's total", async () => {
     const h = buildHarness();
     const capped = seedOrder(h, { verification_requests: 10 });
     const limiter = {
@@ -1034,11 +1066,23 @@ describe("lifetime caps (durable per-order budgets, §10)", () => {
     expect(rows.find((o) => o.id === capped.id)?.verification_requests).toBe(10);
     expect(rows.find((o) => o.id === freshId)?.verification_requests).toBe(1);
 
+    // The number's total is spent once its orders add up to 20.
+    const fresh = rows.find((o) => o.id === freshId);
+    if (fresh) fresh.verification_requests = 9;
+    for (const status of [200, 409]) {
+      if (status === 409 && fresh) capped.verification_requests = 12;
+      const next = await h.request(
+        `/v1/text-enablements/${freshId}/verification-codes`,
+        jsonInit("POST", { verification_method: "sms" }),
+      );
+      expect(next.status).toBe(status);
+    }
+
     // The cross-order guard is the rate-limit key: both orders' sends hit the
     // SAME key, so recreation never resets the RATE budget. #576 (4) put the
     // workspace in that key alongside the number, which does not weaken this —
     // the order id is still absent, which is the whole property.
-    expect(limiter.limit).toHaveBeenCalledTimes(2);
+    expect(limiter.limit).toHaveBeenCalledTimes(4);
     for (const call of limiter.limit.mock.calls) {
       expect(call[0]).toEqual({
         key: `te-verify-send:${COMPANY_ID}:${NUMBER_E164}`,
@@ -1078,5 +1122,160 @@ describe("allowed actions (#722)", () => {
       jsonInit("POST", undefined),
     );
     expect(res.status).toBe(409);
+  });
+});
+
+describe("who holds a number while its order is open", () => {
+  const OTHER_COMPANY = "99999999-9999-4999-8999-999999999999";
+  const DAY = 24 * 60 * 60 * 1000;
+  const at = (offset: number) => new Date(Date.now() + offset).toISOString();
+
+  function seedOther(h: ReturnType<typeof buildHarness>, order: Record<string, unknown>) {
+    const number = h.rest.insert("phone_numbers", {
+      company_id: OTHER_COMPANY,
+      status: "provisioning",
+      source: "hosted",
+      provisioning_key: "other-key",
+      country: "US",
+      requested_number_e164: NUMBER_E164,
+    });
+    return h.rest.insert("text_enablement_orders", {
+      company_id: OTHER_COMPANY,
+      phone_number_id: number.id,
+      phone_e164: NUMBER_E164,
+      country: "US",
+      provisioning_key: "other-key",
+      telnyx_hosted_order_id: "hosted-order-other",
+      ...order,
+    });
+  }
+
+  const create = (h: ReturnType<typeof buildHarness>) =>
+    h.request("/v1/text-enablements", jsonInit("POST", { phone_e164: NUMBER_E164 }, KEY));
+
+  it("lets a second workspace ask while the first is unconfirmed", async () => {
+    const h = buildHarness();
+    const other = seedOther(h, { created_at: at(-1000), expires_at: at(7 * DAY - 1000) });
+    expect((await create(h)).status).toBe(201);
+    expect(h.rest.rows("text_enablement_orders").find((o) => o.id === other.id)?.status).toBe(
+      "pending",
+    );
+    expect(h.rest.rows("phone_numbers").every((n) => !n.number_e164)).toBe(true);
+  });
+
+  it("ends another workspace's order that nobody followed up", async () => {
+    const h = buildHarness();
+    const other = seedOther(h, { created_at: at(-2 * DAY), expires_at: at(5 * DAY) });
+    expect((await create(h)).status).toBe(201);
+    const row = h.rest.rows("text_enablement_orders").find((o) => o.id === other.id);
+    expect(row?.status).toBe("cancelled");
+    expect(row?.last_error).toContain("wasn't confirmed in time");
+    expect(h.telnyx.callsTo("DELETE", /hosted-order-other$/)).toHaveLength(1);
+  });
+
+  it("leaves a confirmed order alone", async () => {
+    const h = buildHarness();
+    const other = seedOther(h, {
+      created_at: at(-20 * DAY),
+      expires_at: null,
+      ownership_verified_at: at(-19 * DAY),
+    });
+    await create(h);
+    expect(h.rest.rows("text_enablement_orders").find((o) => o.id === other.id)?.status).toBe(
+      "pending",
+    );
+  });
+
+  it("stops the clock once the code matches", async () => {
+    const h = buildHarness();
+    const order = seedOrder(h, { created_at: at(0), expires_at: at(7 * DAY) });
+    h.telnyx.on("POST", /\/validation_codes$/, () => ({
+      data: { phone_numbers: [{ phone_number: NUMBER_E164, status: "verified" }] },
+    }));
+    const res = await h.request(
+      `/v1/text-enablements/${order.id}/verification-codes/verify`,
+      jsonInit("POST", { code: "123456" }),
+    );
+    expect(res.status).toBe(200);
+    const [row] = h.rest.rows("text_enablement_orders");
+    expect(row.ownership_verified_at).toEqual(expect.any(String));
+    expect(row.expires_at).toBeNull();
+  });
+
+  it("gives the carrier 30 days once both papers are in", async () => {
+    const h = buildHarness();
+    const order = seedOrder(h, { created_at: at(0), expires_at: at(7 * DAY) });
+    await h.request(`/v1/text-enablements/${order.id}/documents`, {
+      method: "PUT",
+      body: docForm(["loa"]),
+    });
+    const [row] = h.rest.rows("text_enablement_orders");
+    expect(Date.parse(String(row.expires_at))).toBeLessThan(Date.now() + 8 * DAY);
+    await h.request(`/v1/text-enablements/${order.id}/documents`, {
+      method: "PUT",
+      body: docForm(["bill"]),
+    });
+    const [after] = h.rest.rows("text_enablement_orders");
+    expect(Date.parse(String(after.expires_at))).toBeGreaterThan(Date.now() + 29 * DAY);
+  });
+
+  it("refuses to resubmit a number that is live elsewhere", async () => {
+    const h = buildHarness();
+    const order = seedOrder(h, { status: "failed" });
+    h.rest.insert("phone_numbers", {
+      company_id: OTHER_COMPANY,
+      status: "active",
+      number_e164: NUMBER_E164,
+    });
+    const res = await h.request(
+      `/v1/text-enablements/${order.id}/resubmit`,
+      jsonInit("POST", undefined),
+    );
+    expect(res.status).toBe(409);
+    expect(h.telnyx.calls).toHaveLength(0);
+  });
+
+  it.each([
+    ["daily_limit", 429],
+    ["lifetime_limit", 409],
+  ])("explains %s", async (outcome, status) => {
+    const h = buildHarness();
+    h.rest.rpc("claim_text_enablement_slot", () => ({ outcome, number: null, order: null }));
+    expect((await create(h)).status).toBe(status);
+    expect(h.telnyx.calls).toHaveLength(0);
+  });
+
+  it("limits orders and codes per workspace, whatever the number", async () => {
+    const h = buildHarness();
+    h.state.role = "owner";
+    const order = seedOrder(h);
+    const limit = vi.fn(async (_options: { key: string }) => ({ success: false }));
+    h.env.TEXT_ENABLEMENT_RATE_LIMITER = { limit };
+    const base = `/v1/text-enablements/${order.id}`;
+    const responses = [
+      await create(h),
+      await h.request(`${base}/cancel`, jsonInit("POST", undefined)),
+      await h.request(`${base}/verification-codes`, jsonInit("POST", { verification_method: "sms" })),
+      await h.request(`${base}/verification-codes/verify`, jsonInit("POST", { code: "1" })),
+    ];
+    expect(responses.map((res) => res.status)).toEqual([429, 429, 429, 429]);
+    expect(limit.mock.calls.map(([options]) => options.key)).toEqual([
+      `te-order:${COMPANY_ID}`,
+      `te-order:${COMPANY_ID}`,
+      `te-send:${COMPANY_ID}`,
+      `te-check:${COMPANY_ID}`,
+    ]);
+    expect(h.telnyx.calls).toHaveLength(0);
+  });
+
+  it("stops checking codes after 30 on one order", async () => {
+    const h = buildHarness();
+    const order = seedOrder(h, { code_checks: 30 });
+    const res = await h.request(
+      `/v1/text-enablements/${order.id}/verification-codes/verify`,
+      jsonInit("POST", { code: "123456" }),
+    );
+    expect(res.status).toBe(409);
+    expect(h.telnyx.calls).toHaveLength(0);
   });
 });

@@ -169,6 +169,7 @@ function buildHarness(
     codeAccepted: true,
   };
   rest.rpc("user_has_verified_mfa", () => state.enrolled);
+  rest.rpc("second_factor_timing", () => "before");
   rest.rpc("api_use_ownership_code", () => state.codeAccepted);
 
   const app = new Hono<AppEnv>();
@@ -1650,6 +1651,34 @@ describe("POST /v1/numbers/:id/remediate (no-recharge)", () => {
       ...extra,
     });
   }
+
+  it("limits retries per workspace before anything is searched", async () => {
+    const harness = buildHarness();
+    const row = insertFailed(harness);
+    const limit = vi.fn(async (_options: { key: string }) => ({ success: false }));
+    harness.env.VERIFY_RATE_LIMITER = { limit };
+    const res = await harness.request(`/v1/numbers/${row.id}/remediate`, remediateInit({}));
+    expect(res.status).toBe(429);
+    expect(limit).toHaveBeenCalledExactlyOnceWith({ key: `number-remediate:${COMPANY_ID}` });
+    expect(harness.telnyx.calls).toHaveLength(0);
+    expect(harness.rest.rows("phone_numbers")[0].status).toBe("provision_failed");
+  });
+
+  it("names a hosted number that is still waiting on its carrier", async () => {
+    const harness = buildHarness();
+    harness.rest.insert("phone_numbers", {
+      company_id: COMPANY_ID,
+      status: "provisioning",
+      source: "hosted",
+      provisioning_key: "te",
+      country: "US",
+      number_e164: null,
+      requested_number_e164: "+13035550000",
+    });
+    const res = await harness.request("/v1/numbers");
+    const { data } = await res.json<{ data: { number_e164: string }[] }>();
+    expect(data[0].number_e164).toBe("+13035550000");
+  });
 
   it("orders the chosen number on the EXISTING paid row — no new row, no slot claim", async () => {
     const harness = buildHarness();

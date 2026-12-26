@@ -4,6 +4,7 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.TrashCallDetail
 import com.loonext.android.core.model.TrashConversationDetail
+import com.loonext.android.core.model.TrashFileDetail
 import com.loonext.android.core.model.TrashItem
 import com.loonext.android.core.model.TrashMessageDetail
 import com.loonext.android.core.model.TrashVoicemailDetail
@@ -50,6 +51,19 @@ class TrashLogicTest {
     }
 
     @Test
+    fun `a file is shown by its name, then the customer it belongs to`() {
+        fun file(detail: TrashFileDetail?) = item("file") { it.copy(file = detail) }
+        val named = file(TrashFileDetail(contact_name = "Dana", contact_phone = "+14165550134", file_name = "quote.pdf"))
+        assertEquals("File", trashKindLabel(named, en))
+        assertEquals("quote.pdf", trashWhoLabel(named, en))
+        assertEquals("Dana", trashDetailLabel(named, en))
+        val unnamed = file(TrashFileDetail(contact_phone = "+14165550134"))
+        assertEquals("File", trashWhoLabel(unnamed, en))
+        assertEquals("(416) 555-0134", trashDetailLabel(unnamed, en))
+        assertEquals("", trashDetailLabel(file(null), en))
+    }
+
+    @Test
     fun `who is the name, then the number, then unknown`() {
         val named = item("conversation") { it.copy(conversation = TrashConversationDetail(contact_name = " Dana ", contact_phone = "+14165550134")) }
         val numbered = item("conversation") { it.copy(conversation = TrashConversationDetail(contact_name = "  ", contact_phone = "+14165550134")) }
@@ -67,7 +81,7 @@ class TrashLogicTest {
         assertEquals("No text", trashDetailLabel(item("message") { it.copy(message = TrashMessageDetail(snippet = null)) }, en))
         assertEquals("Missed", trashDetailLabel(item("call") { it.copy(call = TrashCallDetail(outcome = "missed")) }, en))
         assertEquals(
-            "Answered · Includes a voicemail",
+            "Answered. Includes a voicemail",
             trashDetailLabel(item("call") { it.copy(call = TrashCallDetail(outcome = "answered", has_voicemail = true)) }, en),
         )
         assertEquals(

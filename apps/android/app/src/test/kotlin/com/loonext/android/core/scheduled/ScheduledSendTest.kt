@@ -113,6 +113,7 @@ class ScheduledSendTest {
         assertTrue(ScheduledSend.reasonRecovers("service_unavailable"))
         assertTrue(ScheduledSend.reasonRecovers("calendar_unverified"))
         assertTrue(ScheduledSend.reasonRecovers("customer_replied"))
+        assertTrue(ScheduledSend.reasonRecovers("author_lost_access"))
     }
 
     @Test

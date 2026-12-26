@@ -237,7 +237,7 @@ export function heldNumbersCopy(args: {
 
   const routes =
     args.plan === "starter"
-      ? "Move to Pro, or add it as a paid extra number — either brings it straight back:"
+      ? "Move to Pro, or add it as a paid extra number. Either brings it straight back:"
       : "Add it as a paid extra number and it comes straight back:";
 
   const text =
@@ -249,7 +249,7 @@ export function heldNumbersCopy(args: {
     `${plural} on hold: ${list}\n\n` +
     `A number on hold has NOT been given up. We are still holding it for you, ` +
     `texts and calls still reach it, and nothing in its history has been ` +
-    `touched — you just can't send or answer from it while it's on hold.\n\n` +
+    `touched. You just can't send or answer from it while it's on hold.\n\n` +
     `${routes}\n`;
 
   return { subject, text };

@@ -16,6 +16,7 @@ final class SettingsSearchParityTests: XCTestCase {
         let page: String?
         let en: [String]
         let fr: [String]
+        let only: String?
     }
 
     private struct Vector: Decodable {
@@ -53,6 +54,7 @@ final class SettingsSearchParityTests: XCTestCase {
             XCTAssertEqual(shared.page, here.page)
             XCTAssertEqual(shared.en, here.en, "\(shared.id) en")
             XCTAssertEqual(shared.fr, here.fr, "\(shared.id) fr")
+            XCTAssertEqual(shared.only, here.only, "\(shared.id) only")
         }
     }
 
@@ -95,6 +97,18 @@ final class SettingsSearchParityTests: XCTestCase {
         // An owner finds the workspace one.
         let owner = searchPhoneSettings("time zone", locale: "en", visible: visible(for: "owner"))
         XCTAssertTrue(owner.contains { $0.entry.id == "workspace:time-zone" })
+    }
+
+    func testTheLockAndMobileDataAreFoundAndWhatOnlyTheWebsiteHasIsNot() {
+        let member = visible(for: "member")
+        for word in ["lock", "face id", "fingerprint"] {
+            let found = searchPhoneSettings(word, locale: "en", visible: member)
+            XCTAssertTrue(found.contains { $0.entry.anchor == "app-lock" }, word)
+        }
+        let data = searchPhoneSettings("mobile data", locale: "en", visible: member)
+        XCTAssertTrue(data.contains { $0.entry.anchor == "mobile-data" })
+        let owner = visible(for: "owner")
+        XCTAssertTrue(searchPhoneSettings("keyboard shortcuts", locale: "en", visible: owner).isEmpty)
     }
 
     func testAResultCarriesItsGroupAndSectionAndHoursStaysApartFromAutomaticTexts() throws {

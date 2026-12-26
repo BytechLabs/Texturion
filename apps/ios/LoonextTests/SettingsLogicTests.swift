@@ -884,7 +884,7 @@ final class SettingsLogicTests: XCTestCase {
         }
         XCTAssertFalse(body.contains("stay exactly as they are"), body)
         XCTAssertTrue(body.contains("message history comes with you"), body)
-        XCTAssertTrue(body.contains("a second number does not"), body)
+        XCTAssertTrue(body.contains("A second number does not"), body)
         XCTAssertTrue(body.contains("refused until you release it"), body)
         XCTAssertTrue(body.contains("back inside \(starterSeats) seats"), body)
     }
@@ -1146,7 +1146,7 @@ final class SettingsLogicTests: XCTestCase {
         guard let paused = proOffer(reason: "seasonal", paused: true) else {
             return XCTFail("no offer")
         }
-        XCTAssertTrue(paused.body.contains("nothing expires while your plan is paused"))
+        XCTAssertTrue(paused.body.contains("Nothing expires while your plan is paused"))
         XCTAssertFalse(paused.body.contains("outruns the hold"), paused.body)
         XCTAssertNotEqual(proOffer(reason: "seasonal")?.heading, paused.heading)
     }
@@ -2221,7 +2221,7 @@ final class SettingsLogicTests: XCTestCase {
         XCTAssertTrue(needsNumberChoice(stalled))
         XCTAssertEqual(
             failedNumberCopy(stalled),
-            "Setup is taking longer than expected. Choose a number to finish — you "
+            "Setup is taking longer than expected. Choose a number to finish. You "
                 + "won't be charged again."
         )
     }

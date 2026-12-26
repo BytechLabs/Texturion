@@ -183,8 +183,7 @@ export const CANCEL_ADMIN_NOTE = EN("settings.cancelAdminNote");
  * question folds, which brings the exit closer. Deliberate friction belongs on
  * deleting an account, which cannot be undone; a subscription can be restarted
  * in a minute, and the friction there is a regulatory problem rather than a
- * kindness. Do not copy the collapse from DeleteAccountCard into this file:
- * they are opposite cases.
+ * kindness.
  *
  * THE WAY THROUGH IS ALWAYS ONE CLICK. From landing on the billing screen,
  * somebody who answers nothing reaches Stripe with a single press.
@@ -444,7 +443,7 @@ export function CancelSubscriptionCard({
             {selectedReason !== null && (
               // A radio cannot be un-picked, and an answer given by accident
               // would otherwise be recorded as a considered one.
-              <Button variant="ghost" size="sm" onClick={() => setSelectedReason(null)}>
+              <Button variant="outline" size="sm" onClick={() => setSelectedReason(null)}>
                 {t("settings.clearAction")}
               </Button>
             )}

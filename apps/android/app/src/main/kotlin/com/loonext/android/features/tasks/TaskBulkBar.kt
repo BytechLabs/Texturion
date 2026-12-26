@@ -35,7 +35,7 @@ private val BUTTON_PADDING = PaddingValues(horizontal = 16.dp)
 
 private enum class BulkChoice { People, Priority, Tags, Delete }
 
-/** What to do with the [picked] tasks. It takes the place of the filters, so the list stays put. */
+/** What to do with the [picked] tasks. */
 @Composable
 internal fun TaskBulkBar(
     picked: List<Task>,

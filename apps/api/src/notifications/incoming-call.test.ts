@@ -91,6 +91,10 @@ describe("notifyIncomingCall — push_enabled filter (#146)", () => {
     // Only the push-enabled member survives to the subscription query.
     expect(subQueryFilter).toContain(USER_A);
     expect(subQueryFilter).not.toContain(USER_B);
+    // And only a device whose sign-in opens this workspace.
+    expect(
+      sb.find("GET", "/rest/v1/push_subscriptions")[0].url.searchParams.get("push_workspaces"),
+    ).toBe(`cs.{${INPUT.companyId}}`);
   });
 
   it("does not even query subscriptions when everyone disabled push", async () => {

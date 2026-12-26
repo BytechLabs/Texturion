@@ -29,8 +29,12 @@
  * POST /v2/messaging_hosted_number_orders/{id}/verification_codes sends an
  * sms/call code to the number; POST .../validation_codes checks the code(s)).
  * {@link requestHostedVerificationCodes} / {@link submitHostedVerificationCode}
- * wrap them for the owner-facing routes. NO local verification state is kept —
- * the Telnyx order itself is the source of truth.
+ * wrap them for the owner-facing routes. The row keeps one fact from it:
+ * `ownership_verified_at`, which stops the order from expiring.
+ *
+ * The number itself is written to phone_numbers.number_e164 only when the
+ * carrier completes the order (a trigger copies requested_number_e164 as the
+ * row goes active). Until then the workspace holds a plan slot, not the number.
  *
  * The saga (mirrors the §4.3 number-provisioning saga discipline):
  *   S1  ensure the per-company messaging profile (reused: ensureMessagingProfile)
@@ -79,6 +83,7 @@ import {
 } from "./provisioning";
 import { getDb } from "../db";
 import type { Env } from "../env";
+import { pushNumberNotice } from "../notifications/number-notice";
 import { captureException, workerEnv } from "../observability/capture";
 
 export const MAX_ENABLEMENT_ATTEMPTS = 5;
@@ -173,6 +178,10 @@ export interface TextEnablementOrderRow {
   verification_requests: number;
   /** Lifetime count of resubmits for this order (route-capped, never reset). */
   resubmit_count: number;
+  /** When the workspace confirmed the number with a code sent to it. */
+  ownership_verified_at: string | null;
+  /** When an unconfirmed order ends. Null once confirmed or accepted by the carrier. */
+  expires_at: string | null;
   completed_at: string | null;
   cancelled_at: string | null;
   created_at: string;
@@ -183,7 +192,8 @@ export const ORDER_COLUMNS =
   "id,company_id,phone_number_id,phone_e164,country,provisioning_key," +
   "telnyx_hosted_order_id,telnyx_hosted_number_id,telnyx_loa_document_id," +
   "telnyx_bill_document_id,status,last_error,attempts,verification_requests," +
-  "resubmit_count,completed_at,cancelled_at,created_at,updated_at";
+  "resubmit_count,ownership_verified_at,expires_at,completed_at,cancelled_at," +
+  "created_at,updated_at";
 
 // Telnyx hosted-order response shapes (only fields we read).
 interface HostedOrderResponse {
@@ -326,17 +336,21 @@ async function updateOrderUnlessCancelled(
   return current;
 }
 
+const NUMBER_IN_USE_ERROR =
+  "This number is already in service on Loonext, so texting couldn't be added here. Contact support if it's yours.";
+
 /**
  * Flip the linked phone_numbers row to active once messaging is live. Guarded
  * to `status='provisioning'` so a row released by a concurrent cancel can
- * NEVER flip back to 'active'. Returns false when activation was skipped
- * (0 rows and the row is not already active) — the caller must then skip
- * completion and leave the order for the cancel/release path to converge.
+ * NEVER flip back to 'active'. 'skipped' = 0 rows and the row is not already
+ * active: the caller must then skip completion and leave the order for the
+ * cancel/release path to converge. 'number_in_use' = the number went live on
+ * another row first.
  */
 async function activateHostedNumber(
   db: SupabaseClient,
   order: TextEnablementOrderRow,
-): Promise<boolean> {
+): Promise<"active" | "skipped" | "number_in_use"> {
   const { data, error } = await db
     .from("phone_numbers")
     .update({ status: "active", last_provision_error: null })
@@ -344,10 +358,11 @@ async function activateHostedNumber(
     .eq("company_id", order.company_id)
     .eq("status", "provisioning")
     .select("id");
+  if (error?.code === "23505") return "number_in_use";
   if (error) {
     throw new Error(`hosted number activate failed: ${error.message}`);
   }
-  if ((data ?? []).length > 0) return true;
+  if ((data ?? []).length > 0) return "active";
   // 0 rows — the number left 'provisioning' out of band. Only an ALREADY
   // ACTIVE row (an earlier completed pass whose order write failed) may
   // proceed idempotently; a released/suspended row must never flip back.
@@ -359,7 +374,41 @@ async function activateHostedNumber(
   if (rereadError) {
     throw new Error(`phone_numbers lookup failed: ${rereadError.message}`);
   }
-  return (reread?.[0] as { status?: string } | undefined)?.status === "active";
+  return (reread?.[0] as { status?: string } | undefined)?.status === "active"
+    ? "active"
+    : "skipped";
+}
+
+/** Activate the number and say what the order row should record. */
+async function finishHostedOrder(
+  env: Env,
+  db: SupabaseClient,
+  order: TextEnablementOrderRow,
+  patch: Record<string, unknown>,
+): Promise<TextEnablementPassResult> {
+  const activation = await activateHostedNumber(db, order);
+  // The number row left 'provisioning' out of band (released by a concurrent
+  // cancel/release): that path owns convergence of the order row.
+  if (activation === "skipped") return { kind: "reread" };
+  if (activation === "number_in_use") {
+    void captureException(
+      env,
+      `text-enablement order ${order.id} completed for a number that is live on another row`,
+      { source: "api" },
+    );
+    return {
+      kind: "update",
+      patch: { ...patch, status: "failed", last_error: NUMBER_IN_USE_ERROR },
+    };
+  }
+  return {
+    kind: "update",
+    patch: {
+      ...patch,
+      status: "completed",
+      completed_at: new Date().toISOString(),
+    },
+  };
 }
 
 /** Release the linked provisioning row (never leave a dangling slot). */
@@ -615,7 +664,15 @@ export async function resumeTextEnablement(
     const result = await runTextEnablementPass(env, db, leased);
     if (result.kind === "return") return result.order;
     if (result.kind === "reread") return await readOrder(db, leased.id);
-    return await updateOrderUnlessCancelled(env, db, leased.id, result.patch);
+    const updated = await updateOrderUnlessCancelled(env, db, leased.id, result.patch);
+    if (updated.status === "failed" && leased.status !== "failed") {
+      await pushNumberNotice(env, db, {
+        companyId: updated.company_id,
+        kind: "textingFailed",
+        number: updated.phone_e164,
+      });
+    }
+    return updated;
   } finally {
     await releaseTextEnablementLease(db, leased.id);
   }
@@ -665,6 +722,7 @@ async function runTextEnablementPass(
         throw new Error("hosted-number order create returned no id");
       }
       const createdStatus = mapHostedStatus(created.data?.status, order.status);
+      const alreadyComplete = createdStatus === "completed";
       order = await updateOrderUnlessCancelled(
         env,
         db,
@@ -672,7 +730,8 @@ async function runTextEnablementPass(
         {
           telnyx_hosted_order_id: createdId,
           telnyx_hosted_number_id: created.data?.phone_numbers?.[0]?.id ?? null,
-          status: createdStatus,
+          // 'completed' is written only after the number is live.
+          status: alreadyComplete ? "in-progress" : createdStatus,
           // A successful pass returns the attempt budget.
           attempts: 0,
           last_error:
@@ -695,9 +754,8 @@ async function runTextEnablementPass(
         await attachHostedOrderDocuments(env, order);
       }
       // A synchronously-successful create can already be complete.
-      if (order.status === "completed") {
-        if (!(await activateHostedNumber(db, order))) return { kind: "reread" };
-        return { kind: "update", patch: { completed_at: new Date().toISOString() } };
+      if (alreadyComplete) {
+        return await finishHostedOrder(env, db, order, { expires_at: null });
       }
       return { kind: "return", order };
     }
@@ -744,14 +802,12 @@ async function runTextEnablementPass(
     if (!order.telnyx_hosted_number_id && polledNumberId) {
       patch.telnyx_hosted_number_id = polledNumberId;
     }
+    // The carrier accepted the paperwork, so the order no longer runs out.
+    if (status === "in-progress" || status === "completed") {
+      patch.expires_at = null;
+    }
     if (status === "completed") {
-      if (!(await activateHostedNumber(db, order))) {
-        // The number row left 'provisioning' out of band (released by a
-        // concurrent cancel/release) — skip completion; that path owns
-        // convergence of the order row.
-        return { kind: "reread" };
-      }
-      patch.completed_at = new Date().toISOString();
+      return await finishHostedOrder(env, db, order, patch);
     }
     return { kind: "update", patch };
   } catch (error) {
@@ -783,9 +839,9 @@ async function runTextEnablementPass(
  */
 export async function reconcileTextEnablement(
   env: Env,
-): Promise<{ polled: number; completed: number }> {
+): Promise<{ polled: number; completed: number; expired: number }> {
   const db = getDb(env);
-  const summary = { polled: 0, completed: 0 };
+  const summary = { polled: 0, completed: 0, expired: 0 };
   const { data, error } = await db
     .from("text_enablement_orders")
     .select(ORDER_COLUMNS)
@@ -799,7 +855,44 @@ export async function reconcileTextEnablement(
     const result = await resumeTextEnablement(env, order);
     if (result.status === "completed") summary.completed += 1;
   }
+  // After the poll, which clears the date on orders the carrier has accepted.
+  summary.expired = await expireTextEnablementOrders(env);
   return summary;
+}
+
+const EXPIRED_ORDER_MESSAGE =
+  "This request ended because the number wasn't confirmed in time. You can start again whenever you're ready.";
+
+/**
+ * Cancel unconfirmed orders that have run out. With `asking`, also end other
+ * workspaces' orders for that number that are a day old with no papers and no
+ * confirmation, so a request nobody is following up gives way.
+ */
+export async function expireTextEnablementOrders(
+  env: Env,
+  asking?: { phoneE164: string; companyId: string },
+): Promise<number> {
+  const db = getDb(env);
+  const { data: ids, error } = await db.rpc("lapsed_text_enablement_orders", {
+    p_phone_e164: asking?.phoneE164 ?? null,
+    p_company_id: asking?.companyId ?? null,
+  });
+  if (error) {
+    throw new Error(`lapsed_text_enablement_orders failed: ${error.message}`);
+  }
+  let expired = 0;
+  for (const id of (ids ?? []) as string[]) {
+    try {
+      const order = await readOrder(db, id);
+      if (order.ownership_verified_at || order.status === "cancelled") continue;
+      await cancelTextEnablement(env, order, EXPIRED_ORDER_MESSAGE);
+      expired += 1;
+    } catch (error_) {
+      // One order the carrier won't let go of must not hold up the others.
+      void captureException(env, error_, { source: "api" });
+    }
+  }
+  return expired;
 }
 
 /**
@@ -812,6 +905,7 @@ export async function reconcileTextEnablement(
 export async function cancelTextEnablement(
   env: Env,
   order: TextEnablementOrderRow,
+  reason?: string,
 ): Promise<TextEnablementOrderRow> {
   const db = getDb(env);
   if (order.telnyx_hosted_order_id) {
@@ -822,5 +916,6 @@ export async function cancelTextEnablement(
   return updateOrder(db, order.id, {
     status: "cancelled",
     cancelled_at: new Date().toISOString(),
+    ...(reason ? { last_error: reason } : {}),
   });
 }

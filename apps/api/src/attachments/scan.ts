@@ -226,7 +226,7 @@ function scanZip(bytes: Uint8Array): ScanResult {
   );
   const macro = blocked(
     "zip_macro",
-    "This document contains macros — small programs that run when it opens. " +
+    "This document contains macros, small programs that run when it opens. " +
       "We don't pass those on. Ask the sender for a PDF or a plain copy.",
   );
   const entries = readZipEntries(bytes);
@@ -307,7 +307,7 @@ function scanPdf(bytes: Uint8Array): ScanResult {
     return blocked(
       "pdf_launch",
       "This PDF tries to start another program when it opens. We haven't " +
-        "passed it on — ask the sender for a plain PDF.",
+        "passed it on. Ask the sender for a plain PDF.",
     );
   }
 
@@ -318,7 +318,7 @@ function scanPdf(bytes: Uint8Array): ScanResult {
     return blocked(
       "pdf_auto_javascript",
       "This PDF runs a script by itself when it opens. We haven't passed it " +
-        "on — ask the sender for a plain PDF.",
+        "on. Ask the sender for a plain PDF.",
     );
   }
 
@@ -329,7 +329,7 @@ function scanPdf(bytes: Uint8Array): ScanResult {
     return blocked(
       "pdf_embedded_executable",
       "This PDF has a program file packed inside it. We haven't passed " +
-        "it on — ask the sender for a plain PDF.",
+        "it on. Ask the sender for a plain PDF.",
     );
   }
 

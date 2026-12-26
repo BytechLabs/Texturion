@@ -82,7 +82,9 @@ Set each with `wrangler secret put <NAME> --config apps/api/wrangler.jsonc`
 | `VAPID_PUBLIC_KEY` | Req | `npx web-push generate-vapid-keys` (once, forever) — base64url P-256 point |
 | `VAPID_PRIVATE_KEY` | Req | same command — base64url private scalar |
 | `FCM_SERVICE_ACCOUNT_JSON` | Opt | Firebase **service-account key JSON** (the whole downloaded file, pasted as one value) for native Android/iOS device push over FCM HTTP v1 (#151). Unset = native pushes are logged no-ops; Web Push is unaffected. Founder steps in §6 (Firebase row) |
-| `TURNSTILE_SECRET_KEY` | Opt | Cloudflare Turnstile **secret** for `/contact` and `/widget/start`. Deploy the web challenge with the matching site key before setting this binding. |
+| `TURNSTILE_SECRET_KEY` | Opt | Cloudflare Turnstile **secret** for `/contact`, `/marketing/comparison` and `/widget/start`. Deploy the web challenge with the matching site key before setting this binding. |
+| `TURNSTILE_WIDGET_SITE_KEY` | Opt | Site key of a Turnstile widget used only by the website "Text us" button. Takes effect once the secret below is set too. |
+| `TURNSTILE_WIDGET_SECRET_KEY` | Opt | The secret of that same widget. |
 | `POSTHOG_API_KEY` | Req | PostHog Cloud project key. Every exception, ops notice and event goes through it; production refuses to boot without it |
 
 ### Do NOT set in production
@@ -168,8 +170,9 @@ Source of truth: `apps/web/src/env.ts`.
 
 ## 5. GitHub Actions secrets (CI / deploy)
 
-Set under repo → Settings → Secrets and variables → Actions. Consumed by
-`.github/workflows/ship.yml`.
+Set in the repository's `production` environment (Settings → Environments), or as
+a repository secret, which the environment's own value overrides. Consumed by
+`.github/workflows/ship.yml`, whose jobs that ship all run in that environment.
 
 | Secret | Purpose |
 |---|---|

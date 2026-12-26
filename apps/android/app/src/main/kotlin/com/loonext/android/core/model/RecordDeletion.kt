@@ -10,6 +10,7 @@ object TrashKind {
     const val CALL = "call"
     const val VOICEMAIL = "voicemail"
     const val CONTACT = "contact"
+    const val FILE = "file"
 }
 
 /** The 200 body of every DELETE: what went to the Trash. */
@@ -44,6 +45,11 @@ data class RestoredRecord(val scheduled_missed: Int = 0) {
 /** #691: deleting is its own permission, held by owners and admins by default. */
 fun canDeleteRecords(role: String?): Boolean = MemberRole.has(role, Capability.RECORDS_DELETE)
 
+/** Deleting a file: whoever added it, or whoever may delete records. The server checks the same. */
+fun canDeleteFile(role: String?, meUserId: String, uploadedByUserId: String?): Boolean =
+    canDeleteRecords(role) ||
+        (uploadedByUserId == meUserId && MemberRole.has(role, Capability.CONVERSATIONS_NOTE))
+
 /**
  * A text the carrier already took. Deleting it removes it from Loonext only:
  * the customer still has it on their phone, and the confirmation must say so.
@@ -70,6 +76,14 @@ data class TrashItem(
     val call: TrashCallDetail? = null,
     val voicemail: TrashVoicemailDetail? = null,
     val contact: TrashContactDetail? = null,
+    val file: TrashFileDetail? = null,
+)
+
+@Serializable
+data class TrashFileDetail(
+    val contact_name: String? = null,
+    val contact_phone: String? = null,
+    val file_name: String? = null,
 )
 
 @Serializable

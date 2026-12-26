@@ -62,8 +62,7 @@ describe("activityLine (#714)", () => {
       }),
       ctx,
     );
-    expect(line.text).toContain("Incoming call, not answered");
-    expect(line.text.split(" · ")).toHaveLength(2);
+    expect(line.text).toBe("Incoming call, not answered. Nobody answered in time");
   });
 
   it("says an edit with the field, before and after", () => {

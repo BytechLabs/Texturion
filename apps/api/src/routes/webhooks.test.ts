@@ -289,6 +289,55 @@ describe("PATCH /v1/webhooks/:id", () => {
     expect(sb.find("PATCH", "/rest/v1/webhook_endpoints")).toHaveLength(0);
   });
 
+  it("tells the owner when messages start going somewhere new", async () => {
+    const sb = stubWithRole("admin");
+    sb.on("GET", "/rest/v1/webhook_endpoints", () => [endpointRow()]);
+    sb.on("PATCH", "/rest/v1/webhook_endpoints", () => [endpointRow()]);
+    sb.on("GET", "/rest/v1/companies", () => [
+      { name: "Founder Plumbing", owner_user_id: auth.subject },
+    ]);
+    sb.on("GET", /^\/auth\/v1\/admin\/users\//, () => ({
+      id: auth.subject,
+      email: "owner@crew.test",
+    }));
+    const sent: { to: string[]; subject: string; text: string }[] = [];
+    stubFetch(jwksRoute(auth), sb.route, async (url, request) => {
+      if (url.href !== "https://api.resend.com/emails") return undefined;
+      sent.push(await request.json<{ to: string[]; subject: string; text: string }>());
+      return Response.json({ id: "email_1" });
+    });
+
+    const res = await apiRequest(app, env, await token(), `/v1/webhooks/${ENDPOINT_ID}`, {
+      companyId: COMPANY_ID,
+      method: "PATCH",
+      body: { url: "https://new.example.com/in?key=sample" },
+    });
+    expect(res.status).toBe(200);
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].to).toEqual(["owner@crew.test"]);
+    expect(sent[0].text).toContain("new.example.com");
+    // The rest of the address can hold that app's own password.
+    expect(sent[0].text).not.toContain("sample");
+  });
+
+  it.each([{ url: "https://hooks.example.com/loonext" }, { active: false }])(
+    "writes to nobody when messages go where they did: %o",
+    async (edit) => {
+      const sb = stubWithRole("admin");
+      sb.on("GET", "/rest/v1/webhook_endpoints", () => [endpointRow()]);
+      sb.on("PATCH", "/rest/v1/webhook_endpoints", () => [endpointRow()]);
+      stubFetch(jwksRoute(auth), sb.route);
+
+      const res = await apiRequest(app, env, await token(), `/v1/webhooks/${ENDPOINT_ID}`, {
+        companyId: COMPANY_ID,
+        method: "PATCH",
+        body: edit,
+      });
+      expect(res.status).toBe(200);
+      expect(sb.find("GET", "/rest/v1/companies")).toHaveLength(0);
+    },
+  );
+
   it("stores an emptied name as no name", async () => {
     const sb = stubWithRole("owner");
     sb.on("GET", "/rest/v1/webhook_endpoints", () => [endpointRow()]);

@@ -277,7 +277,7 @@ registrationRoutes.post("/submit", requireCapability("numbers.manage"), async (c
     return errorResponse(
       c,
       "conflict",
-      "The US registration fee has not been paid yet — complete checkout first.",
+      "The US registration fee has not been paid yet. Complete checkout first.",
     );
   }
 
@@ -481,7 +481,7 @@ registrationRoutes.post("/enable-us", requireCapability("workspace.own"), async 
     return errorResponse(
       c,
       "conflict",
-      "US companies are registered automatically — enable-us is for Canadian companies.",
+      "US companies are registered automatically. This step is for Canadian companies.",
     );
   }
   if (company.us_texting_enabled) {

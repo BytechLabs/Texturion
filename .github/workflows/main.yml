@@ -34,7 +34,8 @@ on:
   push:
     branches: [main]
   # The manual door. A run of chore/docs/ci commits produces no release PR at
-  # all, so without this such a change could never reach production.
+  # all, so without this such a change could never reach production. It opens
+  # from main only, and it runs the same gate a release does.
   workflow_dispatch:
     inputs:
       reason:
@@ -84,9 +85,7 @@ jobs:
   # ---------------------------------------------------------------------------
   gate:
     name: Gate
-    if: github.event_name == 'push'
     uses: ./.github/workflows/checks.yml
-    secrets: inherit
 
   # ---------------------------------------------------------------------------
   # The iOS app's Swift packages, resolved the way Xcode resolves them for the
@@ -96,7 +95,6 @@ jobs:
   # ---------------------------------------------------------------------------
   swift-lockfile:
     name: iOS package lockfile
-    if: github.event_name == 'push'
     runs-on: macos-latest
     permissions:
       contents: read
@@ -105,6 +103,8 @@ jobs:
         working-directory: apps/ios
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Select Xcode 26
         run: |
@@ -118,7 +118,7 @@ jobs:
           xcodebuild -version
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: bash ../../.github/scripts/install-tool.sh xcodegen
 
       - name: Generate project
         run: xcodegen generate
@@ -215,14 +215,18 @@ jobs:
   # Production. api and web deploy themselves; the phone apps are built as
   # release artifacts and attached to the GitHub Release.
   #
-  # `always()` so a manual dispatch (which skips gate and release entirely)
-  # still reaches this job.
+  # `always()` so a manual dispatch (which skips Version & changelog) still
+  # reaches this job. It also lets the job start after a failed one, so the gate's
+  # results are named here rather than left to `needs`.
   # ---------------------------------------------------------------------------
   ship:
     name: Ship to production
-    needs: release
+    needs: [gate, swift-lockfile, release]
     if: >-
       always() &&
+      github.ref == 'refs/heads/main' &&
+      needs.gate.result == 'success' &&
+      needs.swift-lockfile.result == 'success' &&
       (github.event_name == 'workflow_dispatch' ||
        needs.release.outputs.released == 'true')
     # #532: the serialisation the run-level `main` group was really protecting,

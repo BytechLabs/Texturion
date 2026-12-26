@@ -38,7 +38,7 @@ import Foundation
 ///
 /// Two vocabulary decisions that recur, taken from the other two clients:
 ///
-/// - **Indésirable**, not "spam", for a thread the crew has marked. It is the
+/// - **Pourriel**, not "spam", for a thread the crew has marked. It is the
 ///   word every French mailbox on this continent uses for the same action.
 /// - **Mise en veille / en veille** for a snoozed conversation: it is deferred,
 ///   not archived, and "reportée" would read as a rescheduled appointment.
@@ -104,7 +104,7 @@ enum InboxStrings {
             "inbox.sectionConversations": "Conversations",
             "inbox.assigneeYou": "You",
             "inbox.teammateFallback": "Teammate",
-            "inbox.rowPreviewNote": "Note · {body}",
+            "inbox.rowPreviewNote": "Note, {body}",
             "inbox.rowPreviewYou": "You: {body}",
             "inbox.rowNotDelivered": "Not delivered",
             "inbox.rowAssignedToTitle": "Assigned to {name}",
@@ -135,7 +135,7 @@ enum InboxStrings {
 
             // --- Global search ----------------------------------------------------
             "inbox.searchNoMatches": "Nothing matches \"{query}\".",
-            "inbox.searchNotePrefix": "Note · ",
+            "inbox.searchNotePrefix": "Note, ",
             "inbox.searchLoadingMore": "Loading…",
             "inbox.searchMoreResults": "More results",
             "inbox.searchHeadingConversations": "Conversations",
@@ -249,7 +249,7 @@ enum InboxStrings {
                 "Open a conversation and reply. It goes out from the business number, and the whole crew can see it.",
             "inbox.startedMemberNoteLabel": "Leave a note for the crew",
             "inbox.startedMemberNoteHint":
-                "Switch the composer to Note. Notes stay inside the app — the customer never sees them.",
+                "Switch the composer to Note. Notes stay inside the app. The customer never sees them.",
             "inbox.startedMemberDoneLabel": "Mark something done",
             "inbox.startedMemberDoneHint":
                 "Tick a message off when it is handled, so the rest of the crew knows nobody needs to chase it.",
@@ -323,7 +323,7 @@ enum InboxStrings {
             "inbox.forYouHiddenQueue": "{panel}: {count} waiting, not on your page",
             "inbox.forYouShowPanel": "Put it back",
             "inbox.forYouLayoutSaveFailed":
-                "We couldn't save that — it's back the way it was. Try again in a moment.",
+                "We couldn't save that. It's back the way it was. Try again in a moment.",
             "inbox.forYouPanelNoteFollowUps":
                 "Quotes and conversations you asked to be reminded about.",
             "inbox.forYouPanelNoteUnassigned":
@@ -335,21 +335,21 @@ enum InboxStrings {
 
             // --- Where customers come from (#301 LeadSourcesCard.swift) -----------------------
             "inbox.leadSourcesTitle": "Where your customers come from",
-            "inbox.leadSourcesBreakdown": "New customers {new} · Returning customers {returning} · Your outreach {outreach}",
+            "inbox.leadSourcesBreakdown": "New customers: {new}. Returning customers: {returning}. Your outreach: {outreach}.",
             "inbox.leadSourcesNoneSetUp":
                 "Add the places you advertise to see how many customers each one brings.",
             // #540: the door out of the paragraph above. Web has always had it;
             // both phones printed the instruction and offered no way to follow it.
             "inbox.leadSourcesSetOneUp": "Set one up",
             "inbox.leadSourcesLeading":
-                "Most of the work you can account for came from {name} — "
+                "Most of the work you can account for came from {name}, "
                 + "{count} of {total}.",
             "inbox.leadSourcesMore": "{count} more",
             "inbox.leadSourcesWebsite": "Your website",
             "inbox.leadSourcesWebsiteInline": "your website",
             "inbox.leadSourcesUnknown": "Don't know",
-            "inbox.leadSourcesFooterOne": "Last 30 days · {count} conversation",
-            "inbox.leadSourcesFooterMany": "Last 30 days · {count} conversations",
+            "inbox.leadSourcesFooterOne": "Last 30 days, {count} conversation",
+            "inbox.leadSourcesFooterMany": "Last 30 days, {count} conversations",
 
             // --- Quotes (#354 PipelineCard.swift) ----------------------------------------------
             "inbox.pipelineTitle": "Quotes",
@@ -397,7 +397,7 @@ enum InboxStrings {
             "inbox.responseArcDown": "Down from {previous} when you started",
             "inbox.responseArcUp": "Up from {previous} when you started",
             "inbox.responseBaselineCollecting": "Gathering a baseline. {answered} of {required} leads answered.",
-            "inbox.responseMissedCallers": "Missed callers {total} · Reached {reached} · Waiting for a reply {unreached}",
+            "inbox.responseMissedCallers": "Missed callers: {total}. Reached: {reached}. Waiting for a reply: {unreached}.",
             "inbox.responseNoArcTooNew":
                 "Your starting point lands once you have been here a fortnight",
             "inbox.responseNoArcNoLeads":
@@ -408,8 +408,8 @@ enum InboxStrings {
             "inbox.responseSlowest": "Slowest 10% of answers",
             "inbox.responseDuringHours": "During hours ({count})",
             "inbox.responseAfterHours": "After hours ({count})",
-            "inbox.responseByNumber": "{number} · {count} unanswered",
-            "inbox.responseByMember": "{name} · {count} answered",
+            "inbox.responseByNumber": "{number}, {count} unanswered",
+            "inbox.responseByMember": "{name}, {count} answered",
             "inbox.responseMemberFallback": "Member",
             "inbox.responseUnansweredHint":
                 "Opens the inbox filtered to conversations nobody has answered",
@@ -433,7 +433,7 @@ enum InboxStrings {
                 "Nobody has answered yet. Most people do not, which is why one answer "
                 + "is worth reading rather than counting.",
             "inbox.satisfactionGapTooFew":
-                "Too few answers to average yet — {answered} of {minimum}",
+                "Too few answers to average yet, {answered} of {minimum}",
             "inbox.satisfactionRingAria": "{score} out of 5, from {count} answers",
             "inbox.satisfactionOutOfFive": "out of 5, from {count} answers",
             "inbox.satisfactionArcUp": "Up from {previous} in the prior {days} days",
@@ -448,12 +448,12 @@ enum InboxStrings {
             "inbox.satisfactionByMemberOff":
                 "Per-person scores are off. In a small crew a bad week is "
                 + "noise, so this stays a coaching signal rather than a "
-                + "scoreboard — turn it on in Settings.",
+                + "scoreboard. Turn it on in Settings.",
             "inbox.satisfactionMemberFallback": "Member",
             "inbox.satisfactionPoorOne": "1 task needed a call back",
             "inbox.satisfactionPoorMany": "{count} tasks needed a call back",
             "inbox.satisfactionOpenJob": "Open task",
-            "inbox.satisfactionByMember": "{name} · {count} answered",
+            "inbox.satisfactionByMember": "{name}, {count} answered",
             "inbox.satisfactionMemberTooFew": "Too few answers to average yet",
             "inbox.satisfactionPoorHint":
                 "Opens the inbox to follow up with unhappy customers",
@@ -476,7 +476,7 @@ enum InboxStrings {
             "inbox.notifLoadingOlder": "Loading older…",
             "inbox.notifShowOlder": "Show older",
             "inbox.notifMirrorHint":
-                "Push and email mirror these · Settings › Notifications",
+                "You can get these by push and email too. Choose in Settings, Notifications.",
             "inbox.notifStateUnread": "Unread",
             "inbox.notifMarkOneFailed": "Couldn't mark that read.",
             "inbox.notifMarkAllFailed": "Couldn't mark all read.",
@@ -486,21 +486,21 @@ enum InboxStrings {
             "inbox.notifAssigned": "Conversation assigned to you",
             "inbox.notifAssignedFrom": "{who} assigned to you",
             "inbox.notifTaskAssigned": "Task assigned to you",
-            "inbox.notifTaskAssignedFrom": "Task assigned · {who}",
+            "inbox.notifTaskAssignedFrom": "Task assigned for {who}",
             "inbox.notifMissedCall": "Missed call",
             "inbox.notifMissedCallFrom": "Missed call from {who}",
             "inbox.notifMention": "You were mentioned",
             "inbox.notifWebhookDisabled": "Loonext paused a webhook",
-            "inbox.notifMentionFrom": "You were mentioned · {who}",
+            "inbox.notifMentionFrom": "You were mentioned about {who}",
             "inbox.notifUpdate": "Update",
-            "inbox.notifUpdateFrom": "Update · {who}",
+            "inbox.notifUpdateFrom": "Update about {who}",
             "inbox.notifPausedBoth": "Notifications are paused",
             "inbox.notifPausedEmail": "Email alerts are paused",
             "inbox.notifPausedPush": "Push alerts are paused",
             "inbox.notifPausedStillPush": " You're still getting push.",
             "inbox.notifPausedResumes": " They resume {when}.",
             "inbox.notifPausedBody":
-                "{what} for today — this workspace hit its daily limit."
+                "{what} for today. This workspace hit its daily limit."
                 + "{still}{resumes} Your messages are all still here.",
 
             // --- Notification settings (NotificationPrefsCards / PushTimingCard) ------------------------
@@ -550,7 +550,7 @@ enum InboxStrings {
             "inbox.chipTagNamed": "Étiquette : {name}",
             "inbox.chipUnanswered": "Sans réponse",
             "inbox.chipUnread": "Non lues",
-            "inbox.chipSpam": "Indésirables",
+            "inbox.chipSpam": "Pourriels",
             "inbox.chipSnoozed": "En veille",
             "inbox.chipClearFilters": "Effacer les filtres",
             "inbox.filterAction": "Filtrer",
@@ -580,13 +580,13 @@ enum InboxStrings {
             "inbox.sectionConversations": "Conversations",
             "inbox.assigneeYou": "Vous",
             "inbox.teammateFallback": "Coéquipier",
-            "inbox.rowPreviewNote": "Note · {body}",
+            "inbox.rowPreviewNote": "Note, {body}",
             "inbox.rowPreviewYou": "Vous : {body}",
             "inbox.rowNotDelivered": "Non livré",
             "inbox.rowAssignedToTitle": "Assignée à {name}",
             "inbox.rowStateUnread": "Non lue",
             "inbox.tagOverflow": "+{count}",
-            "inbox.spamLabel": "Indésirable",
+            "inbox.spamLabel": "Pourriel",
             "inbox.swipeRead": "Lue",
             "inbox.swipeUnread": "Non lue",
             "inbox.swipeReopen": "Rouvrir",
@@ -608,7 +608,7 @@ enum InboxStrings {
 
             // --- Global search ----------------------------------------------------
             "inbox.searchNoMatches": "Aucun résultat pour « {query} ».",
-            "inbox.searchNotePrefix": "Note · ",
+            "inbox.searchNotePrefix": "Note, ",
             "inbox.searchLoadingMore": "Chargement…",
             "inbox.searchMoreResults": "Plus de résultats",
             "inbox.searchHeadingConversations": "Conversations",
@@ -629,13 +629,13 @@ enum InboxStrings {
                 "Sélectionner tout ce qui correspond à ce filtre",
             "inbox.bulkMarkRead": "Marquer comme lues",
             "inbox.bulkClose": "Fermer",
-            "inbox.bulkSpam": "Indésirable",
+            "inbox.bulkSpam": "Pourriel",
             "inbox.bulkMarkedReadOne": "{count} conversation marquée comme lue",
             "inbox.bulkMarkedReadMany": "{count} conversations marquées comme lues",
             "inbox.bulkClosedOne": "{count} conversation fermée",
             "inbox.bulkClosedMany": "{count} conversations fermées",
-            "inbox.bulkMarkedSpamOne": "{count} conversation marquée comme indésirable",
-            "inbox.bulkMarkedSpamMany": "{count} conversations marquées comme indésirables",
+            "inbox.bulkMarkedSpamOne": "{count} conversation marquée comme pourriel",
+            "inbox.bulkMarkedSpamMany": "{count} conversations marquées comme pourriel",
             "inbox.bulkAssignedOne": "{count} conversation assignée",
             "inbox.bulkAssignedMany": "{count} conversations assignées",
             "inbox.bulkUnassignedOne": "{count} conversation désassignée",
@@ -713,7 +713,7 @@ enum InboxStrings {
             "inbox.startedMemberNoteLabel": "Laisser une note à l'équipe",
             "inbox.startedMemberNoteHint":
                 "Basculez le champ de rédaction en mode Note. Les notes restent dans "
-                + "l'application — le client ne les voit jamais.",
+                + "l'application. Le client ne les voit jamais.",
             "inbox.startedMemberDoneLabel": "Marquer quelque chose comme fait",
             "inbox.startedMemberDoneHint":
                 "Cochez un message une fois qu'il est réglé, pour que le reste de "
@@ -739,7 +739,7 @@ enum InboxStrings {
             "inbox.forYouAllCaughtUp": "Vous êtes à jour.",
             "inbox.forYouWorkOne": "1 chose demande votre attention",
             "inbox.forYouWorkMany": "{count} choses demandent votre attention",
-            "inbox.forYouSectionSpamReview": "Marquées indésirables, textent encore",
+            "inbox.forYouSectionSpamReview": "Marquées comme pourriel, textent encore",
             "inbox.forYouSectionUnassigned": "Non assignées",
             "inbox.forYouSectionChaseThese": "À relancer",
             "inbox.forYouTextAlerts": "Alertes de textos",
@@ -750,8 +750,8 @@ enum InboxStrings {
             "inbox.forYouRecentCalls": "Appels récents",
             "inbox.forYouViewAllCalls": "Voir tout",
             "inbox.forYouCallsLoadFailed": "Impossible de charger les appels récents.",
-            "inbox.forYouNotSpam": "Pas indésirable",
-            "inbox.forYouStillSpam": "Toujours indésirable",
+            "inbox.forYouNotSpam": "Pas un pourriel",
+            "inbox.forYouStillSpam": "Toujours un pourriel",
             "inbox.forYouUnknownCaller": "Inconnu",
             "inbox.forYouWhyNoReply": "Aucune réponse depuis {when}",
             "inbox.forYouWhyOverdueTask": "Tâche en retard",
@@ -788,7 +788,7 @@ enum InboxStrings {
             "inbox.forYouHiddenQueue": "{panel} : {count} en attente, absent de votre page",
             "inbox.forYouShowPanel": "Le remettre",
             "inbox.forYouLayoutSaveFailed":
-                "Impossible d'enregistrer — tout est revenu comme avant. "
+                "Impossible d'enregistrer. Tout est revenu comme avant. "
                 + "Réessayez dans un moment.",
             "inbox.forYouPanelNoteFollowUps":
                 "Les soumissions et conversations à relancer que vous avez demandées.",
@@ -801,19 +801,19 @@ enum InboxStrings {
 
             // --- Where customers come from (#301 LeadSourcesCard.swift) -----------------------
             "inbox.leadSourcesTitle": "D'où viennent vos clients",
-            "inbox.leadSourcesBreakdown": "Nouveaux clients {new} · Clients de retour {returning} · Vos prises de contact {outreach}",
+            "inbox.leadSourcesBreakdown": "Nouveaux clients : {new}. Clients de retour : {returning}. Vos prises de contact : {outreach}.",
             "inbox.leadSourcesNoneSetUp":
                 "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
             "inbox.leadSourcesSetOneUp": "En configurer une",
             "inbox.leadSourcesLeading":
-                "La majorité du travail que vous pouvez attribuer vient de {name} — "
+                "La majorité du travail que vous pouvez attribuer vient de {name}, "
                 + "{count} sur {total}.",
             "inbox.leadSourcesMore": "{count} de plus",
             "inbox.leadSourcesWebsite": "Votre site web",
             "inbox.leadSourcesWebsiteInline": "votre site web",
             "inbox.leadSourcesUnknown": "Inconnue",
-            "inbox.leadSourcesFooterOne": "30 derniers jours · {count} conversation",
-            "inbox.leadSourcesFooterMany": "30 derniers jours · {count} conversations",
+            "inbox.leadSourcesFooterOne": "30 derniers jours, {count} conversation",
+            "inbox.leadSourcesFooterMany": "30 derniers jours, {count} conversations",
 
             // --- Quotes (#354 PipelineCard.swift) ----------------------------------------------
             "inbox.pipelineTitle": "Devis",
@@ -852,7 +852,7 @@ enum InboxStrings {
             "inbox.responseArcDown": "En baisse depuis {previous} à vos débuts",
             "inbox.responseArcUp": "En hausse depuis {previous} à vos débuts",
             "inbox.responseBaselineCollecting": "Collecte des données de référence. {answered} demandes sur {required} ont reçu une réponse.",
-            "inbox.responseMissedCallers": "Appels manqués de {total} personnes · {reached} jointes · {unreached} sans réponse",
+            "inbox.responseMissedCallers": "Appels manqués de {total} personnes, {reached} jointes, {unreached} sans réponse",
             "inbox.responseNoArcTooNew":
                 "Votre point de départ sera établi après deux semaines ici",
             "inbox.responseNoArcNoLeads":
@@ -864,8 +864,8 @@ enum InboxStrings {
             "inbox.responseSlowest": "Les 10 % de réponses les plus lentes",
             "inbox.responseDuringHours": "Pendant les heures ({count})",
             "inbox.responseAfterHours": "Hors des heures ({count})",
-            "inbox.responseByNumber": "{number} · {count} sans réponse",
-            "inbox.responseByMember": "{name} · {count} avec réponse",
+            "inbox.responseByNumber": "{number}, {count} sans réponse",
+            "inbox.responseByMember": "{name}, {count} avec réponse",
             "inbox.responseMemberFallback": "Membre",
             "inbox.responseUnansweredHint":
                 "Ouvre la boîte de réception filtrée sur les conversations sans "
@@ -886,7 +886,7 @@ enum InboxStrings {
                 + "c'est pourquoi une seule réponse vaut la peine d'être lue plutôt "
                 + "que comptée.",
             "inbox.satisfactionGapTooFew":
-                "Trop peu de réponses pour faire une moyenne — {answered} sur {minimum}",
+                "Trop peu de réponses pour faire une moyenne, {answered} sur {minimum}",
             "inbox.satisfactionRingAria": "{score} sur 5, à partir de {count} réponses",
             "inbox.satisfactionOutOfFive": "sur 5, à partir de {count} réponses",
             "inbox.satisfactionArcUp": "En hausse par rapport à {previous} au cours des {days} jours précédents",
@@ -901,13 +901,13 @@ enum InboxStrings {
             "inbox.satisfactionByMemberOff":
                 "Les scores par personne sont désactivés. Dans une petite équipe, une "
                 + "mauvaise semaine n'est que du bruit ; cela reste donc un signal "
-                + "d'accompagnement plutôt qu'un tableau de classement — activez-les "
+                + "d'accompagnement plutôt qu'un tableau de classement. Activez-les "
                 + "dans les paramètres.",
             "inbox.satisfactionMemberFallback": "Membre",
             "inbox.satisfactionPoorOne": "1 tâche a nécessité un rappel",
             "inbox.satisfactionPoorMany": "{count} tâches ont nécessité un rappel",
             "inbox.satisfactionOpenJob": "Ouvrir la tâche",
-            "inbox.satisfactionByMember": "{name} · {count} avec réponse",
+            "inbox.satisfactionByMember": "{name}, {count} avec réponse",
             "inbox.satisfactionMemberTooFew":
                 "Trop peu de réponses pour faire une moyenne",
             "inbox.satisfactionPoorHint":
@@ -934,8 +934,8 @@ enum InboxStrings {
             "inbox.notifLoadingOlder": "Chargement des précédentes…",
             "inbox.notifShowOlder": "Voir les précédentes",
             "inbox.notifMirrorHint":
-                "Les notifications poussées et les courriels reprennent ceci · "
-                + "Paramètres › Notifications",
+                "Vous pouvez aussi les recevoir par notification et par courriel. "
+                + "Choisissez dans Paramètres, Notifications.",
             "inbox.notifStateUnread": "Non lu",
             "inbox.notifMarkOneFailed": "Impossible de marquer comme lu.",
             "inbox.notifMarkAllFailed": "Impossible de tout marquer comme lu.",
@@ -946,14 +946,14 @@ enum InboxStrings {
             "inbox.notifAssigned": "Conversation qui vous est assignée",
             "inbox.notifAssignedFrom": "{who} vous est assigné",
             "inbox.notifTaskAssigned": "Tâche qui vous est assignée",
-            "inbox.notifTaskAssignedFrom": "Tâche assignée · {who}",
+            "inbox.notifTaskAssignedFrom": "Tâche assignée pour {who}",
             "inbox.notifMissedCall": "Appel manqué",
             "inbox.notifMissedCallFrom": "Appel manqué de {who}",
             "inbox.notifMention": "Vous avez été mentionné",
             "inbox.notifWebhookDisabled": "Loonext a mis un webhook en pause",
-            "inbox.notifMentionFrom": "Vous avez été mentionné · {who}",
+            "inbox.notifMentionFrom": "Vous avez été mentionné au sujet de {who}",
             "inbox.notifUpdate": "Mise à jour",
-            "inbox.notifUpdateFrom": "Mise à jour · {who}",
+            "inbox.notifUpdateFrom": "Nouveauté au sujet de {who}",
             "inbox.notifPausedBoth": "Les notifications sont en pause",
             "inbox.notifPausedEmail": "Les alertes par courriel sont en pause",
             "inbox.notifPausedPush": "Les alertes poussées sont en pause",
@@ -961,7 +961,7 @@ enum InboxStrings {
                 " Vous recevez toujours les notifications poussées.",
             "inbox.notifPausedResumes": " Elles reprennent {when}.",
             "inbox.notifPausedBody":
-                "{what} pour aujourd'hui — cet espace de travail a atteint sa "
+                "{what} pour aujourd'hui. Cet espace de travail a atteint sa "
                 + "limite quotidienne.{still}{resumes} Vos messages sont tous "
                 + "encore là.",
 

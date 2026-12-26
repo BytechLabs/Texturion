@@ -23,7 +23,7 @@ import kotlinx.serialization.json.put
 internal const val WEEK_DAYS = 7
 
 /** Two weeks are loaded, so a booking can run into the next one. */
-private const val LOADED_DAYS = 14
+internal const val LOADED_DAYS = 14
 
 /** How long a task is booked for when nobody has said. */
 private const val USUAL_MINUTES = 120
@@ -109,6 +109,8 @@ internal data class VisitText(val recipient: String? = null, val send_at: String
 internal data class SavedBookings(
     val week: PlannerWeek,
     val undo: BookingChange,
+    /** The first problem with what was saved, on whichever day it is. */
+    val warning: PlannerWarning? = null,
     /** The text a customer will get because their visit changed. */
     val correction: BookingCorrection? = null,
     val text: VisitText? = null,
@@ -125,6 +127,39 @@ private data class SaveBookings(
     val reminders: List<TaskReminder>?,
     val texts: List<String>?,
 )
+
+/** One visit of a day being moved, where it lands. */
+@Serializable
+internal data class MovedVisit(
+    val task_id: String,
+    val title: String,
+    val date: String,
+    val start: String,
+    val end: String,
+    val assignee_ids: List<String> = emptyList(),
+    val warning: PlannerWarning? = null,
+)
+
+/** Where a day's visits land when the day is moved, worked out by the server. */
+@Serializable
+internal data class DayMove(
+    val to: String,
+    val visits: List<MovedVisit> = emptyList(),
+    val save: List<PlannerBooking> = emptyList(),
+    val remove: List<String> = emptyList(),
+    /** Tasks whose customer is told about the change. */
+    val texts: List<String> = emptyList(),
+) {
+    fun change(textCustomers: Boolean) = BookingChange(
+        save,
+        remove,
+        reminders = texts.map { TaskReminder(it, on = false) }.takeUnless { textCustomers },
+        texts = texts.takeIf { textCustomers },
+    )
+}
+
+/** What the sheet asks for. Without [to], the server picks the day. */
+internal data class DayMoveAsk(val from: String, val to: String? = null, val person: String? = null, val giveTo: String? = null)
 
 /** What was pressed to open the booking sheet. */
 internal data class BookingStart(
@@ -166,6 +201,12 @@ internal class PlannerApi(private val api: ApiClient, private val companyId: Str
         companyId,
     )
 
+    suspend fun dayMove(ask: DayMoveAsk): DayMove = api.get(
+        "/v1/planner/move",
+        mapOf("from" to ask.from, "to" to ask.to, "person" to ask.person, "give_to" to ask.giveTo),
+        companyId,
+    )
+
     /** Null [hours] goes back to the company's. */
     suspend fun saveHours(monday: LocalDate, assigneeId: String, hours: Map<String, DayHours>?): PlannerWeek = api.put(
         "/v1/planner/hours",
@@ -191,6 +232,10 @@ internal fun PlannerWeek.task(id: String): PlannerTask? = tasks.firstOrNull { it
 internal fun PlannerWeek.bookingsOn(personId: String?, date: String): List<PlannerBooking> =
     bookings.filter { it.assignee_id == personId && it.date == date }
 
+/** Visits that can still move off this day. */
+internal fun PlannerWeek.movableOn(date: String): List<PlannerBooking> =
+    if (date < today) emptyList() else bookings.filter { it.date == date && task(it.task_id)?.done == false }
+
 /** Open tasks nobody is booked on, the ones due first at the top. */
 internal fun PlannerWeek.toBook(): List<PlannerTask> =
     tasks.filter { !it.done && !it.booked }.sortedWith(compareBy(nullsLast()) { it.due })
@@ -198,7 +243,7 @@ internal fun PlannerWeek.toBook(): List<PlannerTask> =
 /** Who a booking starts with: the only person there is, else whoever it was made for, else the people on the task. */
 internal fun PlannerWeek.likelyPeople(start: BookingStart): List<String> {
     people.singleOrNull()?.let { return listOf(it.id) }
-    if (start.booking != null) return listOfNotNull(start.booking.assignee_id)
+    if (start.booking != null) return visitOf(start.booking).mapNotNull { it.assignee_id }
     if (start.assigneeId != null) return listOf(start.assigneeId)
     val known = people.map { it.id }.toSet()
     return start.taskId?.let(::task)?.assignee_ids.orEmpty().filter { it in known }
@@ -253,27 +298,50 @@ internal fun addMinutes(time: String, minutes: Long): String = LocalTime.parse(t
 internal fun minutesBetween(start: String, end: String): Long =
     Math.floorMod(ChronoUnit.MINUTES.between(LocalTime.parse(start), LocalTime.parse(end)), DAY_MINUTES)
 
+/** Everybody booked on the same task at the same time: one visit, which is moved and changed together. */
+internal fun PlannerWeek.visitOf(booking: PlannerBooking): List<PlannerBooking> {
+    if (booking.assignee_id == null) return listOf(booking)
+    return bookings.filter {
+        it.id == booking.id || it.assignee_id != null && it.task_id == booking.task_id &&
+            it.date == booking.date && it.start == booking.start && it.end == booking.end
+    }
+}
+
+/** This week with the days of [more] added, so a booking can be made in any of them. */
+internal fun PlannerWeek.withDaysOf(more: Collection<PlannerWeek>): PlannerWeek = more.fold(this) { all, next ->
+    val known = all.bookings.map { it.id }.toSet()
+    all.copy(
+        days = (all.days + next.days).distinct(),
+        people = all.people.map { person ->
+            person.copy(days = next.people.firstOrNull { it.id == person.id }?.days.orEmpty() + person.days)
+        },
+        bookings = all.bookings + next.bookings.filter { it.id !in known },
+    )
+}
+
 /**
  * One booking per person per day. A booking already there is changed rather
  * than doubled, and one with nobody on it is filled first.
  */
-internal fun PlannerWeek.changeFor(choice: BookingChoice, editing: PlannerBooking? = null): BookingChange {
+internal fun PlannerWeek.changeFor(choice: BookingChoice, editing: List<PlannerBooking> = emptyList()): BookingChange {
     val going: List<String?> = choice.assigneeIds.ifEmpty { listOf(null) }
-    val stays = editing != null && editing.assignee_id in going && editing.date in choice.dates
-    var spareId = editing?.id?.takeIf { !stays }
+    val edited = editing.map { it.id }.toSet()
+    // Bookings no longer needed where they were. A person's own is used again first.
+    val spare = editing.filter { it.assignee_id !in going || it.date !in choice.dates }.toMutableList()
     val save = choice.dates.flatMap { date ->
         val sameDay = bookings.filter { it.task_id == choice.taskId && it.date == date }
-        val open = sameDay.filter { it.assignee_id == null && it.id != editing?.id }.toMutableList()
+        val open = sameDay.filter { it.assignee_id == null && it.id !in edited }.toMutableList()
         going.map { person ->
             fun isHere(booking: PlannerBooking) = booking.assignee_id == person && booking.date == date
-            val known = (editing?.takeIf(::isHere) ?: sameDay.firstOrNull(::isHere) ?: open.removeFirstOrNull())?.id
-            val id = known ?: spareId?.also { spareId = null } ?: UUID.randomUUID().toString()
+            val known = editing.firstOrNull(::isHere) ?: sameDay.firstOrNull(::isHere) ?: open.removeFirstOrNull()
+                ?: (spare.firstOrNull { it.assignee_id == person } ?: spare.firstOrNull())?.also { spare.remove(it) }
+            val id = known?.id ?: UUID.randomUUID().toString()
             PlannerBooking(id, choice.taskId, person, date, choice.start, choice.end)
         }
     }
     return BookingChange(
         save,
-        listOfNotNull(spareId),
+        spare.map { it.id },
         reminders = choice.text?.let { listOf(TaskReminder(choice.taskId, it)) },
         texts = choice.text?.let { on -> if (on) listOf(choice.taskId) else emptyList() },
     )

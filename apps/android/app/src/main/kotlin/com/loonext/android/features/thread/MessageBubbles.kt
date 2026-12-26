@@ -163,6 +163,7 @@ fun MessageBubble(
     mintOriginalAttachmentUrl: suspend (String) -> String = mintAttachmentUrl,
     /** Only a note's files can be deleted. What a customer sent or was sent stays. */
     onDeleteFile: ((AttachmentSummary) -> Unit)? = null,
+    canDeleteFile: (AttachmentSummary) -> Boolean = { true },
     gettingFiles: Boolean = false,
 ) {
     val outbound = message.direction == MessageDirection.OUTBOUND
@@ -248,6 +249,7 @@ fun MessageBubble(
                         onLongPress = onLongPress,
                         onOpenAttachment = onOpenAttachment,
                         onDeleteFile = onDeleteFile.takeIf { note },
+                        canDeleteFile = canDeleteFile,
                     )
                 }
                 if (!note) media()
@@ -357,8 +359,10 @@ private fun MessageMedia(
     onLongPress: () -> Unit,
     onOpenAttachment: (AttachmentSummary) -> Unit,
     onDeleteFile: ((AttachmentSummary) -> Unit)?,
+    canDeleteFile: (AttachmentSummary) -> Boolean,
 ) {
-    fun deleteAction(file: AttachmentSummary): (() -> Unit)? = onDeleteFile?.let { delete -> { delete(file) } }
+    fun deleteAction(file: AttachmentSummary): (() -> Unit)? =
+        onDeleteFile?.takeIf { canDeleteFile(file) }?.let { delete -> { delete(file) } }
     val spacing = Modifier.padding(bottom = 4.dp)
     val byKind = message.attachments.groupBy { mmsKindOf(it.content_type) }
     byKind[MmsKind.Image].orEmpty().forEach { attachment ->
@@ -484,7 +488,7 @@ private fun MessageMetaLine(
         // Delivery-state swaps (Sending… → Sent → Delivered) fade instead of
         // snapping; the initial cached paint renders without animation.
         AnimatedContent(
-            targetState = quiet.joinToString(" · "),
+            targetState = quiet.joinToString(", "),
             transitionSpec = {
                 fadeIn(tween(durationMillis = 180)) togetherWith
                     fadeOut(tween(durationMillis = 120))
@@ -542,7 +546,7 @@ private fun MessageMetaLine(
         }
         if (message.done_at != null) {
             Text(
-                t("thread.done") + (doneByName?.let { " · $it" } ?: ""),
+                doneByName?.let { t("thread.doneBy", "name" to it) } ?: t("thread.done"),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -726,7 +730,7 @@ fun EventLine(
         Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f, fill = false).padding(top = 2.dp)) {
             Text(
-                "$text · ${bubbleTime(timeIso)}",
+                "$text, ${bubbleTime(timeIso)}",
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontSize = 12.sp,
                     lineHeight = 18.sp,

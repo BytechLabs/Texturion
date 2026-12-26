@@ -4,12 +4,11 @@ import { useEffect, useRef } from "react";
 
 import { Input } from "@/components/ui/input";
 
-export const CODE_LENGTH = 6;
-
-/** Six digits from an email or an authenticator app. The sixth one submits them. */
+/** The digits of a code from an email or an authenticator app. The last one submits them. */
 export function CodeInput({
   id,
   label,
+  length,
   value,
   onValueChange,
   onComplete,
@@ -19,6 +18,7 @@ export function CodeInput({
   id?: string;
   /** Read by a screen reader when no visible label points at `id`. */
   label?: string;
+  length: number;
   value: string;
   onValueChange: (digits: string) => void;
   onComplete: (digits: string) => void;
@@ -39,14 +39,14 @@ export function CodeInput({
       aria-label={label}
       value={value}
       onChange={(event) => {
-        const digits = event.target.value.replaceAll(/\D/g, "").slice(0, CODE_LENGTH);
+        const digits = event.target.value.replaceAll(/\D/g, "").slice(0, length);
         onValueChange(digits);
-        if (digits.length === CODE_LENGTH && digits !== value) onComplete(digits);
+        if (digits.length === length && digits !== value) onComplete(digits);
       }}
       // The browser offers the code from the notification or keychain with this.
       autoComplete="one-time-code"
       inputMode="numeric"
-      placeholder="123456"
+      placeholder={"12345678".slice(0, length)}
       aria-invalid={invalid || undefined}
       disabled={disabled}
       className="text-center text-lg tracking-[0.4em]"

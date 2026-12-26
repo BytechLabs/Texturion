@@ -20,11 +20,11 @@ const SRC = join(import.meta.dirname, "..", "..");
 
 /** Posix path under src/ -> why this dialog is not a simple confirm. */
 const EXCEPTIONS: Record<string, string> = {
-  "components/settings/delete-account-card.tsx":
+  "components/settings/delete-account-row.tsx":
     "typed confirmation: the owner types a word before the button unlocks",
   "components/settings/text-enable-card.tsx":
     "code entry: the footer belongs to a verification-code form",
-  "components/settings/two-factor-card.tsx":
+  "components/settings/two-factor-row.tsx":
     "code entry and recovery-code steps of the 2FA enrolment wizard",
 };
 
@@ -57,7 +57,7 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "components/settings/number-identity-dialog.tsx": "form: a number's name",
   "components/settings/provision-number-dialog.tsx": "form: area code and number search",
   "components/settings/tag-management-card.tsx": "merge picker: the tag to fold into",
-  "components/settings/two-factor-card.tsx": "enrolment wizard steps",
+  "components/settings/two-factor-row.tsx": "enrolment wizard steps",
   "components/tasks/booking-form.tsx": "form: who, which days and what time",
   "components/tasks/task-planning-ui.tsx": "form: a repeat rule",
   "components/tasks/working-hours-form.tsx": "form: a person's hours",

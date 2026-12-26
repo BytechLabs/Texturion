@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/error";
@@ -22,6 +23,14 @@ vi.mock("@/lib/auth/use-session-ready", () => ({ useSession: () => ({ userId: "u
 vi.mock("@/lib/company/cookie", () => ({ writeCompanyCookie: writeCookie }));
 vi.mock("@/lib/company/provider", () => ({ useCompanyId: () => "unused" }));
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
+vi.mock("@/components/auth/mfa-challenge", () => ({
+  MfaChallenge: ({ onVerified, footer }: { onVerified: () => void; footer?: ReactNode }) => (
+    <>
+      <button type="button" onClick={onVerified}>Enter the code</button>
+      {footer}
+    </>
+  ),
+}));
 
 const HARBOUR: ClosedWorkspace = {
   company_id: "c-harbour",
@@ -115,6 +124,35 @@ describe("a closed workspace", () => {
     expect(
       screen.getByRole<HTMLButtonElement>("button", { name: "Reopen Harbour Painting" }).disabled,
     ).toBe(false);
+  });
+
+  it("asks for the second sign-in step, then reopens without another press", async () => {
+    let verified = false;
+    apiFetch.mockImplementation(async (path: string) => {
+      if (path !== "/v1/company/reopen") return answer(path);
+      if (!verified) throw new ApiError("mfa_challenge_required", "Enter the code.", 403);
+      return { plan_running: true };
+    });
+    mount([HARBOUR]);
+    fireEvent.click(await screen.findByRole("button", { name: "Reopen Harbour Painting" }));
+
+    const code = await screen.findByRole("button", { name: "Enter the code" });
+    verified = true;
+    fireEvent.click(code);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/for-you"));
+  });
+
+  it("goes back to the closed workspace without a code", async () => {
+    apiFetch.mockImplementation(async (path: string) => {
+      if (path !== "/v1/company/reopen") return answer(path);
+      throw new ApiError("mfa_challenge_required", "Enter the code.", 403);
+    });
+    mount([HARBOUR]);
+    fireEvent.click(await screen.findByRole("button", { name: "Reopen Harbour Painting" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Back" }));
+    await screen.findByRole("button", { name: "Reopen Harbour Painting" });
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("tells the crew who can reopen it, without a button that would be refused", async () => {

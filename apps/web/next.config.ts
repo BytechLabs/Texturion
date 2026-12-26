@@ -45,7 +45,7 @@ if (auditWebrtc && !/^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/?$/.test(pro
 // or a homeowner meets a card form for money they already sent.
 // #287 adds "q": a quote link opens a page with a price on it, and a shared
 // machine must not keep it after the link stops opening.
-const UNCACHEABLE_TOKEN_PREFIXES = ["photos", "invite", "pay", "q"] as const;
+const UNCACHEABLE_TOKEN_PREFIXES = ["photos", "invite", "pay", "q", "calendar"] as const;
 /**
  * The alternation is wrapped, and that is load-bearing: `(?!photos|invite/)`
  * binds the slash to the LAST alternative only, so it would exclude every path
@@ -251,6 +251,13 @@ const nextConfig: NextConfig = {
       {
         source: "/conversations/:id",
         destination: "/inbox/:id",
+        permanent: false,
+      },
+      {
+        // Profile and Account are one page. Redirected here because this keeps
+        // the calendar sign-in's answer, which arrives in the query.
+        source: "/settings/profile",
+        destination: "/settings/account",
         permanent: false,
       },
     ];

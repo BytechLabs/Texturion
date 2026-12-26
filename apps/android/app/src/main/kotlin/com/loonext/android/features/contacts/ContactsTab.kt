@@ -5,6 +5,7 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
 import com.loonext.android.ui.common.SelectField
+import com.loonext.android.ui.common.SelectionBar
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.ActiveFilterChip
 import androidx.compose.material.icons.outlined.People
@@ -244,6 +245,7 @@ fun ContactsTab(
         canImport = canImport,
         canTag = MemberRole.has(role, Capability.CONVERSATIONS_NOTE),
         canDelete = canDeleteRecords(role),
+        canExport = MemberRole.has(role, Capability.CONTACTS_BULK),
         callerIdName = resolvedMe?.display_name.orEmpty(),
         refreshKey = listRefresh,
         onRefresh = { listRefresh++ },
@@ -262,6 +264,7 @@ private fun ContactListScreen(
     canImport: Boolean,
     canTag: Boolean,
     canDelete: Boolean,
+    canExport: Boolean,
     callerIdName: String,
     refreshKey: Int,
     onRefresh: () -> Unit,
@@ -709,6 +712,7 @@ private fun ContactListScreen(
         )
     }
 
+    var barHeight by remember { mutableStateOf(0.dp) }
     Box(modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -790,45 +794,6 @@ private fun ContactListScreen(
                 modifier = Modifier.padding(top = 8.dp),
             )
             Spacer(Modifier.height(14.dp))
-            if (selecting) {
-                ContactSelectionBar(
-                    selection = selection,
-                    picked = picked,
-                    shown = rows,
-                    tags = workspaceTags,
-                    canTag = canTag,
-                    canMerge = canImport,
-                    canDelete = canDelete,
-                    exporting = csv.isSaving,
-                    onExport = {
-                        exportingIds = picked.map { it.id }
-                        csv.start("contacts.csv")
-                    },
-                    onMerge = { mergingPicked = it },
-                    menuForOne = { contact, expanded, onDismiss ->
-                        ContactRecordMenu(
-                            contact = contact,
-                            expanded = expanded,
-                            onDismiss = onDismiss,
-                            graph = graph,
-                            mutations = mutations,
-                            companyId = companyId,
-                            canDelete = canDelete,
-                            callerIdName = callerIdName,
-                            onOpen = onOpenContact,
-                            onText = onComposeTo,
-                            onChanged = onRefresh,
-                            onMessage = { scope.launch { snackbar.showSnackbar(it) } },
-                            onDeleted = {
-                                selection.clear()
-                                scope.launch {
-                                    snackbar.showContactTrashUndo(graph, companyId, contact.id, locale, onRefresh)
-                                }
-                            },
-                        )
-                    },
-                )
-            }
 
             when (val current = state) {
                 is LoadState.Loading ->
@@ -885,7 +850,7 @@ private fun ContactListScreen(
                         ) {
                             LazyColumn(
                                 Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(bottom = 24.dp),
+                                contentPadding = PaddingValues(bottom = maxOf(24.dp, barHeight)),
                             ) {
                                 // #246: above the list, and only when there is
                                 // something to act on. Somebody who does not
@@ -1074,9 +1039,13 @@ private fun ContactListScreen(
                                             importMenuOpen = importMenuOpen,
                                             onImportMenuOpenChange = { importMenuOpen = it },
                                             onImport = { attestingImport = it },
-                                            onExport = {
-                                                exportingIds = emptyList()
-                                                csv.start("contacts.csv")
+                                            onExport = if (canExport) {
+                                                {
+                                                    exportingIds = emptyList()
+                                                    csv.start("contacts.csv")
+                                                }
+                                            } else {
+                                                null
                                             },
                                         )
                                     }
@@ -1088,15 +1057,58 @@ private fun ContactListScreen(
             }
         }
         // #732: New contact is the tab's one main action, the shared button.
-        MainActionButton(
-            icon = Icons.Outlined.PersonAdd,
-            contentDescription = t("contactsTasks.newContact"),
-            onClick = { createOpen = true },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 18.dp, bottom = 10.dp),
-        )
-        AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        if (!selecting) {
+            MainActionButton(
+                icon = Icons.Outlined.PersonAdd,
+                contentDescription = t("contactsTasks.newContact"),
+                onClick = { createOpen = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 18.dp, bottom = 10.dp),
+            )
+        } else {
+            SelectionBar(onHeight = { barHeight = it }, Modifier.padding(horizontal = 18.dp)) {
+                ContactSelectionBar(
+                    selection = selection,
+                    picked = picked,
+                    shown = rows,
+                    tags = workspaceTags,
+                    canTag = canTag,
+                    canMerge = canImport,
+                    canDelete = canDelete,
+                    canExport = canExport,
+                    exporting = csv.isSaving,
+                    onExport = {
+                        exportingIds = picked.map { it.id }
+                        csv.start("contacts.csv")
+                    },
+                    onMerge = { mergingPicked = it },
+                    menuForOne = { contact, expanded, onDismiss ->
+                        ContactRecordMenu(
+                            contact = contact,
+                            expanded = expanded,
+                            onDismiss = onDismiss,
+                            graph = graph,
+                            mutations = mutations,
+                            companyId = companyId,
+                            canDelete = canDelete,
+                            callerIdName = callerIdName,
+                            onOpen = onOpenContact,
+                            onText = onComposeTo,
+                            onChanged = onRefresh,
+                            onMessage = { scope.launch { snackbar.showSnackbar(it) } },
+                            onDeleted = {
+                                selection.clear()
+                                scope.launch {
+                                    snackbar.showContactTrashUndo(graph, companyId, contact.id, locale, onRefresh)
+                                }
+                            },
+                        )
+                    },
+                )
+            }
+        }
+        AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = barHeight))
     }
 
     if (createOpen) {
@@ -1359,7 +1371,7 @@ internal fun ContactRow(
                     contact.business_name,
                     formatPhone(contact.phone_e164),
                     contact.last_activity_at?.let { time(it) },
-                ).joinToString(" · ")
+                ).joinToString(", ")
             }
             Text(
                 meta.visible,
@@ -2310,7 +2322,7 @@ private fun ImportReportSheet(report: ImportReport, onDismiss: () -> Unit) {
                     t("contactsTasks.importImported", "count" to "${result.imported}"),
                     t("contactsTasks.importUpdated", "count" to "${result.updated}"),
                     t("contactsTasks.importSkipped", "count" to "${result.skipped}"),
-                ).joinToString(" · "),
+                ).joinToString(", "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
