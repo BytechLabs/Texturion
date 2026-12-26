@@ -53,7 +53,7 @@ final class ConversationPicturesTests: XCTestCase {
         let name = who == "u2" ? "Sam Rivera" : "Jordan Lee"
         return """
         {"id":"\(id)","company_id":"co1","number":1,"conversation_id":"c1","title":"\(title)","description":"",
-         "done":\(done),"created_by_user_id":"u1","viewer_level":"text","created_at":"\(at(4, 9, 0))",
+         "done":\(done),"status":"\(done ? "done" : "open")","created_by_user_id":"u1","viewer_level":"text","created_at":"\(at(4, 9, 0))",
          "updated_at":"\(at(4, 9, 0))","assignee_ids":["\(who)"],
          "assignees":[{"user_id":"\(who)","display_name":"\(name)"}]\(extra)}
         """

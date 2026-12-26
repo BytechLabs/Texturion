@@ -752,6 +752,7 @@ func threadTimelineFixture() -> some View {
             bubble(fixtureMessage("m3", MessageDirection.outbound, "On my way.", status: MessageStatus.failed), author: "Dana")
             bubble(fixtureMessage("m4", MessageDirection.note, "Gate code is 4411."), author: "Dana")
             CallPill(sentence: "Missed call", time: nil, kind: .missed) {}
+                .padding(.horizontal, 16)
             PendingBubble(
                 pending: PendingSend(
                     localId: "p1",

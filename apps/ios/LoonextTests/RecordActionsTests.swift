@@ -206,30 +206,31 @@ final class RecordActionsTests: XCTestCase {
         )
     }
 
-    func testAMessageOffersCopyDoneMakeATaskAndPinWithDeleteLastForOwnersOnly() {
+    func testAMessageOffersATaskFirstAndDeleteLastForOwnersOnly() {
         XCTAssertEqual(
             messageActions(message(), viewer: viewer(MemberRole.owner)).visibleIds,
-            ["copy-text", "select-text", "done", "make-task", "pin", "delete"]
+            ["make-task", "done", "copy-text", "select-text", "pin", "delete"]
         )
         for role in [MemberRole.member, MemberRole.readOnly] {
             XCTAssertEqual(
                 messageActions(message(), viewer: viewer(role)).visibleIds,
-                ["copy-text", "select-text", "done", "make-task", "pin"],
+                ["make-task", "done", "copy-text", "select-text", "pin"],
                 role
             )
         }
     }
 
-    func testAFailedSendOffersRetryANoteCannotBePromotedAndABlankBodyHasNothingToCopy() {
+    func testWhatNeverArrivedCanOnlyBeSentAgainAndABlankBodyHasNothingToCopy() {
         let failed = message(
             status: MessageStatus.failed, telnyxId: nil, errorCode: "internal"
         )
         XCTAssertEqual(
-            messageActions(failed, viewer: viewer(MemberRole.owner)).visibleIds[1], "retry"
+            messageActions(failed, viewer: viewer(MemberRole.owner)).visibleIds,
+            ["retry", "copy-text", "select-text", "pin", "delete"]
         )
         let note = message(direction: MessageDirection.note, status: nil)
         let ids = messageActions(note, viewer: viewer(MemberRole.owner)).visibleIds
-        XCTAssertFalse(ids.contains("make-task"))
+        XCTAssertEqual(ids.first, "make-task", "a note can be a task too")
         XCTAssertEqual(
             messageActions(note, viewer: viewer(MemberRole.owner)).last?.labelKey,
             "recordMenu.deleteNote"
@@ -251,7 +252,7 @@ final class RecordActionsTests: XCTestCase {
     func testWhoeverWroteANoteCanChangeItAndDeleteIt() {
         let note = message(direction: MessageDirection.note, status: nil)
         let own = messageActions(note, viewer: RecordViewer(canWrite: true, canDelete: true), canEdit: true)
-        XCTAssertEqual(Array(own.visibleIds.prefix(2)), ["copy-text", "edit"])
+        XCTAssertTrue(own.visibleIds.contains("edit"))
         XCTAssertEqual(own.visibleIds.last, "delete")
         XCTAssertFalse(messageActions(note, viewer: viewer(MemberRole.owner)).visibleIds.contains("edit"))
     }

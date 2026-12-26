@@ -91,7 +91,7 @@ final class OutboxWorkTests: XCTestCase {
             store: store,
             repository: MessagingRepository(api: api),
             tasks: TaskMutations(api: api),
-            files: MultipartClient(api: api, sessionStore: session),
+            files: MultipartClient(api: api, sessionStore: session, transport: server),
             sessionStore: session
         )
     }

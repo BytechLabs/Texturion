@@ -2,7 +2,7 @@ import Foundation
 
 /// multipart/form-data POST for the /v1 upload endpoints (contact CSV/vCard
 /// import, note file attachments). `ApiClient` only speaks JSON bodies, so
-/// this helper drives URLSession directly, borrowing the client's session
+/// this helper sends its own requests, borrowing the client's session
 /// (via `SessionStore`) and its single-flight refresh (by poking a cheap
 /// authorized GET when the token is stale). Lives here because both upload
 /// doors (contacts import, task-note files) belong to this feature pair —
@@ -11,6 +11,7 @@ struct MultipartClient: Sendable {
     let api: ApiClient
     let sessionStore: SessionStore
     var baseURL: URL = AppConfig.apiURL
+    var transport: HTTPClient = URLSessionHTTPClient()
 
     /// POST `path` with string `fields` plus one file part. Returns the raw
     /// response body on 2xx; throws `ApiError` with the decoded envelope code
@@ -108,7 +109,7 @@ struct MultipartClient: Sendable {
         )
         request.httpBody = body
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await transport.data(for: request)
             return Raw(status: (response as? HTTPURLResponse)?.statusCode ?? 0, data: data)
         } catch {
             throw ApiError(
