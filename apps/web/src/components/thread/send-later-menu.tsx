@@ -34,7 +34,7 @@ import { makeTranslate, useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import type { DestinationClock } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
-import { formatCompactWallHour, formatTimestamp } from "@/lib/format/time";
+import { formatCompactWallHour } from "@/lib/format/time";
 
 /**
  * #233 — "send this Monday at 8", from the composer.
@@ -101,7 +101,7 @@ export function SendLaterMenuItems({
             onSelect={() => onSchedule((preset.at!).toISOString())}
           >
             <Clock className="size-4" strokeWidth={1.75} />
-            <span>{preset.label}</span>
+            <span className="whitespace-nowrap">{preset.label}</span>
             {yourTime(preset.at, zone, t)}
           </DropdownMenuItem>
         ) : null,
@@ -320,14 +320,14 @@ export function QuietHoursConfirm({
   );
 }
 
-/** "Tue 8:00 AM" in the DESTINATION's zone — enough to know what you picked. */
+/** "3:00 PM for you", beside a time on the customer's clock. Nothing when both read the same. */
 function yourTime(at: Date, timeZone: string, t: Translate) {
   const here = deviceZone();
-  const mine = clockAt(at, here, "en-US");
-  if (sameClock(mine, clockAt(at, timeZone, "en-US"))) return null;
+  if (sameClock(clockAt(at, here, "en-US"), clockAt(at, timeZone, "en-US"))) return null;
+  const time = at.toLocaleTimeString(t.locale, { timeZone: here, hour: "numeric", minute: "2-digit" });
   return (
-    <span className="ml-auto pl-4 text-xs tabular-nums text-muted-foreground">
-      {t("thread.sendLaterYours", { time: clockAt(at, here, t.locale) })}
+    <span className="ml-auto whitespace-nowrap pl-4 text-xs tabular-nums text-muted-foreground">
+      {t("thread.sendLaterYours", { time })}
     </span>
   );
 }

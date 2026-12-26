@@ -411,7 +411,7 @@ export const threadEn = {
   create: "Create",
 
   // --- Send later (send-later-menu.tsx) -------------------------------------
-  theirClock: "Their clock: {source}",
+  theirClock: "Send later, {source}",
   yourWorkspaceTime: "Your workspace's time",
   pickATime: "Pick a time…",
   sendLaterYours: "{time} for you",
@@ -1247,7 +1247,7 @@ export const threadFr: Translated<typeof threadEn> = {
   create: "Créer",
 
   // --- Send later -----------------------------------------------------------
-  theirClock: "Leur heure : {source}",
+  theirClock: "Envoyer plus tard, {source}",
   yourWorkspaceTime: "L'heure de votre espace de travail",
   pickATime: "Choisir une heure…",
   sendLaterYours: "{time} pour vous",

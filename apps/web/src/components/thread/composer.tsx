@@ -1787,7 +1787,7 @@ export function Composer({
                   <ChevronDown className="size-4" aria-hidden />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuContent align="end" className="w-72">
                 <SendLaterMenuItems
                   clock={conversation.data?.destination_clock ?? null}
                   onSchedule={(sendAt) => void scheduleFor(sendAt)}

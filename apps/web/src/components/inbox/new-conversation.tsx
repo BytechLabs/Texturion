@@ -849,7 +849,7 @@ export function NewConversation() {
                 {t("inbox.composeSendLater")}
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuContent align="end" className="w-72">
               <SendLaterMenuItems
                 clock={sendLaterClock}
                 onSchedule={(sendAt) => void submit(false, sendAt)}
