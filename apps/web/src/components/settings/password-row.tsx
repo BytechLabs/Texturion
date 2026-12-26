@@ -7,8 +7,14 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { SettingRow } from "@/components/settings/setting-row";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -19,6 +25,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { ItemRow } from "@/components/ui/item-row";
 import { PasswordInput } from "@/components/ui/password-input";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
@@ -52,31 +59,26 @@ export function PasswordRow({
   const accounts = linkedAccountsName(linkedAccounts, t);
 
   return (
-    <SettingRow
-      id="change-password"
-      label={t("account.password")}
-      hint={
-        accounts === null
-          ? undefined
-          : t(hasPassword ? "account.alsoSignsInWith" : "account.signsInWith", { accounts })
-      }
-      control={
-        !editing && (
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={t(hasPassword ? "account.changePassword" : "account.addPassword")}
-            onClick={() => setEditing(true)}
-          >
-            {t(hasPassword ? "account.change" : "account.add")}
-          </Button>
-        )
-      }
-    >
-      {editing && (
-        <PasswordForm email={email} hasPassword={hasPassword} onClose={() => setEditing(false)} />
-      )}
-    </SettingRow>
+    <div id="change-password">
+      <ItemRow
+        title={t("account.password")}
+        detail={
+          accounts !== null &&
+          t(hasPassword ? "account.alsoSignsInWith" : "account.signsInWith", { accounts })
+        }
+        onOpen={() => setEditing(true)}
+      />
+      <Dialog open={editing} onOpenChange={setEditing}>
+        <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>
+              {t(hasPassword ? "account.changePassword" : "account.addPassword")}
+            </DialogTitle>
+          </DialogHeader>
+          <PasswordForm email={email} hasPassword={hasPassword} onClose={() => setEditing(false)} />
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 
@@ -169,7 +171,7 @@ function PasswordForm({
         // before the page's script has loaded.
         method="post"
         onSubmit={(event) => { void form.handleSubmit(submit)(event); }}
-        className="space-y-3 sm:max-w-md"
+        className="space-y-4"
         noValidate
       >
         {/* Password managers save the new password under this address. */}
@@ -181,7 +183,7 @@ function PasswordForm({
             <FormItem>
               <FormLabel>{t("settings.passwordNewLabel")}</FormLabel>
               <FormControl>
-                {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- Change was just pressed, and this field is what it opens. */}
+                {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- The row was just pressed, and this field is what it opens. */}
                 <PasswordInput autoComplete="new-password" autoFocus {...field} />
               </FormControl>
               <FormMessage />
@@ -215,11 +217,9 @@ function PasswordForm({
             {form.formState.errors.root.message}
           </p>
         )}
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={form.formState.isSubmitting || sendingCode}>
-            {form.formState.isSubmitting
-              ? t("common.saving")
-              : t(hasPassword ? "account.changePassword" : "account.addPassword")}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t("common.cancel")}
           </Button>
           {codeRequested && (
             <Button
@@ -231,10 +231,12 @@ function PasswordForm({
               {t(sendingCode ? "onboarding.sending" : "onboarding.codeResend")}
             </Button>
           )}
-          <Button type="button" variant="outline" onClick={onClose}>
-            {t("common.cancel")}
+          <Button type="submit" disabled={form.formState.isSubmitting || sendingCode}>
+            {form.formState.isSubmitting
+              ? t("common.saving")
+              : t(hasPassword ? "account.changePassword" : "account.addPassword")}
           </Button>
-        </div>
+        </DialogFooter>
       </form>
     </Form>
   );

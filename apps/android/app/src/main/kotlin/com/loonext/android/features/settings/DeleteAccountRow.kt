@@ -23,7 +23,8 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.ui.common.ConfirmDialog
-import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.ItemRow
+import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.userMessage
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -36,51 +37,49 @@ internal fun DeleteAccountRow(
     onOpenSetting: (SettingsSection, String) -> Unit,
 ) {
     val owned = scope.me.memberships.filter { it.role == MemberRole.OWNER }.map { it.name }
-    if (owned.isNotEmpty()) {
-        OwnerCannotDelete(owned, ownsThisWorkspace = scope.role == MemberRole.OWNER, onOpenSetting)
-        return
-    }
+    var open by remember { mutableStateOf(false) }
 
-    var confirming by remember { mutableStateOf(false) }
-    SettingRow(
-        label = t("account.yourAccount"),
-        hint = t("account.deleteHint"),
-        control = {
-            SecondaryButton(
-                onClick = { confirming = true },
-                color = MaterialTheme.colorScheme.error,
-                compact = true,
-            ) { Text(t("account.deleteAccount")) }
-        },
-    )
-    if (confirming) DeleteAccountDialog(scope, onDismiss = { confirming = false }, onDeleted)
+    ItemRow(title = t("account.deleteAccount"), onOpen = { open = true })
+    when {
+        !open -> Unit
+        owned.isEmpty() -> DeleteAccountDialog(scope, onDismiss = { open = false }, onDeleted)
+        else -> OwnerFirstSheet(
+            owned,
+            ownsThisWorkspace = scope.role == MemberRole.OWNER,
+            onDismiss = { open = false },
+            onOpenSetting,
+        )
+    }
 }
 
+/** What an owner does before their account can be deleted. */
 @Composable
-private fun OwnerCannotDelete(
+private fun OwnerFirstSheet(
     owned: List<String>,
     ownsThisWorkspace: Boolean,
+    onDismiss: () -> Unit,
     onOpenSetting: (SettingsSection, String) -> Unit,
 ) {
     val locale = LocalAppLocale.current
-    SettingRow(
-        label = t("account.yourAccount"),
-        hint = t(
-            if (owned.size == 1) "account.ownsOne" else "account.ownsMany",
-            "workspaces" to ListFormatter.getInstance(Locale.forLanguageTag(locale)).format(owned),
-        ),
-    ) {
+    val what = t(
+        if (owned.size == 1) "account.ownsOne" else "account.ownsMany",
+        "workspaces" to ListFormatter.getInstance(Locale.forLanguageTag(locale)).format(owned),
+    )
+
+    fun leaveFor(section: SettingsSection, anchor: String) {
+        onDismiss()
+        onOpenSetting(section, anchor)
+    }
+
+    SettingSheet(t("account.deleteAccount"), plain(what), onDismiss) {
+        // Both screens are about the workspace that is open now.
         if (ownsThisWorkspace) {
-            ButtonFlow(Modifier.padding(top = 4.dp)) {
-                SecondaryButton(
-                    onClick = { onOpenSetting(SettingsSection.Team, "ownership") },
-                    compact = true,
-                ) { Text(t("account.changeOwner")) }
-                SecondaryButton(
-                    onClick = { onOpenSetting(SettingsSection.Workspace, "close-workspace") },
-                    compact = true,
-                ) { Text(t("account.closeWorkspace")) }
-            }
+            ItemRow(t("account.changeOwner"), onOpen = { leaveFor(SettingsSection.Team, "ownership") })
+            RowDivider()
+            ItemRow(
+                t("account.closeWorkspace"),
+                onOpen = { leaveFor(SettingsSection.Workspace, "close-workspace") },
+            )
         }
     }
 }

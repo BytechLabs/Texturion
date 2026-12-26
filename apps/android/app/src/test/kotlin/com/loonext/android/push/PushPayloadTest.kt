@@ -94,15 +94,27 @@ class PushPayloadTest {
                 "kind" to "call",
                 "title" to "Incoming call",
                 "body" to "(415) 555-0134",
-                "url" to "/calls?call=sess-abc-123",
+                "url" to "/calls?call=50000000-0000-4000-8000-000000000004",
             ),
         )
 
         assertTrue(content.isCall)
         assertEquals(ChannelIds.INCOMING_CALLS, content.channelId)
-        assertEquals("call:sess-abc-123", content.tag)
-        assertEquals("sess-abc-123", content.callSessionId)
-        assertEquals("$APP_ORIGIN/calls?call=sess-abc-123", content.url)
+        assertEquals("call:50000000-0000-4000-8000-000000000004", content.tag)
+        assertEquals("50000000-0000-4000-8000-000000000004", content.callSessionId)
+        assertEquals("$APP_ORIGIN/calls?call=50000000-0000-4000-8000-000000000004", content.url)
+    }
+
+    @Test
+    fun `a call rings under whatever name the server gave it`() {
+        for (session in listOf("v3:leg-1_a", "sess.2")) {
+            val link = "/calls?call=${java.net.URLEncoder.encode(session, "UTF-8")}"
+            for (kind in listOf(PushKind.CALL, PushKind.CALL_END)) {
+                val content = parsePush(mapOf("kind" to kind, "url" to link))
+                assertEquals(session, content.callSessionId)
+                assertEquals("call:$session", content.tag)
+            }
+        }
     }
 
     @Test
@@ -111,11 +123,11 @@ class PushPayloadTest {
         val content = parsePush(mapOf(
             "kind" to "call",
             "title" to "Transfer from Sam",
-            "url" to "/calls?call=sess-abc-123&transfer=$transferId",
+            "url" to "/calls?call=50000000-0000-4000-8000-000000000004&transfer=$transferId",
         ))
 
-        assertEquals("call:sess-abc-123", content.tag)
-        assertEquals("sess-abc-123", content.callSessionId)
+        assertEquals("call:50000000-0000-4000-8000-000000000004", content.tag)
+        assertEquals("50000000-0000-4000-8000-000000000004", content.callSessionId)
         assertEquals(transferId, content.transferId)
     }
 
@@ -124,7 +136,7 @@ class PushPayloadTest {
         val content = parsePush(
             mapOf(
                 "kind" to "call_end",
-                "url" to "/calls?call=sess-abc-123",
+                "url" to "/calls?call=50000000-0000-4000-8000-000000000004",
             ),
         )
 
@@ -132,9 +144,9 @@ class PushPayloadTest {
         // the `call:<session>` tray entry by matching this exact tag.
         assertTrue(content.isCallEnd)
         assertFalse(content.isCall)
-        assertEquals("call:sess-abc-123", content.tag)
+        assertEquals("call:50000000-0000-4000-8000-000000000004", content.tag)
         assertEquals(ChannelIds.INCOMING_CALLS, content.channelId)
-        assertEquals("sess-abc-123", content.callSessionId)
+        assertEquals("50000000-0000-4000-8000-000000000004", content.callSessionId)
     }
 
     @Test

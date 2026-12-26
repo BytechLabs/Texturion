@@ -49,6 +49,7 @@ import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { formatTimestamp } from "@/lib/format/time";
 import { inboxHref } from "@/lib/inbox/thread-href";
 import { cn } from "@/lib/utils";
+import { uuidOrNull } from "@/lib/uuid";
 
 import {
   destinationCountry,
@@ -131,7 +132,7 @@ export function NewConversation() {
 
   // ?contact={id} prefill (search results, contact pages) — resolved by the
   // PrefillContact child so the hook only mounts with a real id.
-  const prefillId = searchParams.get("contact");
+  const prefillId = uuidOrNull(searchParams.get("contact"));
   const prefillNumber = searchParams.get("number");
   const prefillContactApplied = useRef(false);
 

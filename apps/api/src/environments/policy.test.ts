@@ -235,6 +235,9 @@ const INERT_OUTSIDE_RIG: Record<string, ((env: Env) => void) | "constant"> = {
   customerWebhookRefusal: (env) => {
     expect(customerWebhookRefusal(env, "https://hooks.example.com/x")).toBeNull();
   },
+  isRigRobotWebhook: (env) => {
+    expect(policy.isRigRobotWebhook(env, "https://hooks.example.com/x")).toBe(false);
+  },
   restrictTelnyxBody: (env) => {
     const body = { name: "c", whitelisted_destinations: ["US", "CA", "GB"] };
     expect(restrictTelnyxBody(env, { method: "POST", path: "/v2/messaging_profiles" }, body)).toBe(

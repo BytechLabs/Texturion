@@ -151,6 +151,44 @@ begin
 end $$;
 
 -- ===========================================================================
+-- SA-3b. Every kind is named: media received and sent, voicemails, and what
+--        storage holds beyond those. A preview counts with its photo.
+-- ===========================================================================
+savepoint every_kind;
+do $$
+declare
+  a constant text := 'd3d3d3d3-d3d3-4d3d-8d3d-d3d300000001';
+  b constant text := 'd3d3d3d3-d3d3-4d3d-8d3d-d3d300000002';
+  sent constant uuid := 'd3d3d3d3-d3d3-4d3d-8d3d-d3d3000000a6';
+  result jsonb;
+  want constant jsonb := jsonb_build_object(
+    'attachments_bytes', 3600, 'mms_bytes', 950,
+    'received_media_bytes', 750, 'sent_media_bytes', 200,
+    'voicemail_bytes', 6000, 'other_bytes', 40, 'total_bytes', 10590);
+begin
+  insert into public.messages (id, company_id, conversation_id, direction, body, status, sent_by_user_id)
+  values (sent, a::uuid, 'd3d3d3d3-d3d3-4d3d-8d3d-d3d300000005', 'outbound', 'the quote', 'delivered',
+          'd3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d3');
+  insert into public.message_attachments (message_id, company_id, storage_path, content_type, size_bytes)
+  values (sent, a::uuid, 'd3.../sent', 'image/jpeg', 200);
+  update public.attachments set preview_path = 'a/live-1-preview', preview_bytes = 100
+   where storage_path = 'a/live-1';
+  insert into storage.objects (bucket_id, name, metadata) values
+    ('attachments', a || '/files', jsonb_build_object('size', 3600)),
+    ('mms-media', a || '/media', jsonb_build_object('size', 950)),
+    ('voicemails', a || '/call', jsonb_build_object('size', 6000)),
+    ('voicemails', b || '/call', jsonb_build_object('size', 111)),
+    ('attachments', a || '/in-the-trash', jsonb_build_object('size', 40));
+
+  result := public.api_storage_usage(a::uuid);
+  if result is distinct from want then
+    raise exception 'SA-3b FAILED: % (want %)', result, want;
+  end if;
+  raise notice 'SA-3b PASSED: every kind of stored file is named';
+end $$;
+rollback to savepoint every_kind;
+
+-- ===========================================================================
 -- SA-4. message_attachments(company_id) index exists — the per-company MMS
 --       sum must not seq-scan a table that grows with every tenant's media.
 -- ===========================================================================

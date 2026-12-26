@@ -13,7 +13,8 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
-import { portVoiceExceptionCopy } from "@/components/porting/copy";
+import { NEEDS_YOU_ANCHOR, REGISTRATION_ANCHOR } from "@/components/registration/needs-you";
+import { RejectionReason } from "@/components/settings/rejection-notice";
 import {
   provisioningWaitCopy,
   REGISTRATION_COPY,
@@ -218,7 +219,6 @@ function OtpRow({
               }
               inputMode="numeric"
               autoComplete="one-time-code"
-              placeholder="123456"
               aria-label={t("onboarding.otpAria")}
               className="w-32 tabular-nums"
             />
@@ -303,7 +303,7 @@ function PortRow({
         </p>
         {canAct ? (
           <Button asChild>
-            <Link href="/settings/numbers">
+            <Link href={`/settings/numbers#${NEEDS_YOU_ANCHOR}`}>
               {phase === "needs_documents"
                 ? copy.needsDocumentsCta
                 : copy.needsSubmitCta}
@@ -317,12 +317,10 @@ function PortRow({
   if (phase === "needs_fix") {
     return (
       <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">
-          {portVoiceExceptionCopy(port.rejection_reason, t)}
-        </p>
+        <RejectionReason domain="port" reason={port.rejection_reason} />
         {canAct ? (
           <Button asChild variant="outline" size="sm">
-            <Link href="/settings/numbers">
+            <Link href={`/settings/numbers#${NEEDS_YOU_ANCHOR}`}>
               {t("onboarding.fixAndResubmit")}
             </Link>
           </Button>
@@ -522,7 +520,7 @@ function SettingUp() {
   const rejectionReason =
     (campaign?.status === "rejected"
       ? campaign.rejection_reason
-      : brand?.rejection_reason) ?? t("onboarding.rejectionFallback");
+      : brand?.rejection_reason) ?? null;
   const otpPending =
     brand?.sole_proprietor === true &&
     (brand.status === "submitted" || brand.status === "pending");
@@ -597,12 +595,10 @@ function SettingUp() {
     } else if (registrationRejected) {
       setupAction = (
         <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">
-            {REGISTRATION_COPY.rejected(rejectionReason, t)}
-          </p>
+          <RejectionReason domain="registration" reason={rejectionReason} />
           {canActOnRegistration ? (
             <Button asChild variant="outline" size="sm">
-              <Link href="/settings/numbers">
+              <Link href={`/settings/numbers#${REGISTRATION_ANCHOR}`}>
                 {t("onboarding.fixAndResubmit")}
               </Link>
             </Button>

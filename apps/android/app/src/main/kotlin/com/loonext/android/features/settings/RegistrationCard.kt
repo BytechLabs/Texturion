@@ -32,6 +32,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.RejectionDomain
+import com.loonext.android.core.model.readRejection
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
@@ -127,20 +128,20 @@ internal fun RegistrationSteps(
         .firstOrNull { it.status == RegistrationStatus.REJECTED }
     if (rejected != null) {
         Spacer(Modifier.height(8.dp))
-        // #352: the carrier's token, translated into what happened and the
-        // one thing to change, with a jump to the field it concerns. G7 has
-        // required "rejection reason in plain language" since before launch;
-        // what shipped was the reason, raw.
         RejectionNotice(
-            domain = RejectionDomain.REGISTRATION,
+            scope = scope,
             reason = rejected.rejection_reason,
             submissionCount = rejected.submission_count,
             onGoToField = { focusField = it },
-            helpScope = scope,
         )
     } else if (campaign?.status == RegistrationStatus.SUSPENDED) {
         ReadOnlyLine(t("settingsMore.regSuspendedDetail"), Modifier.padding(top = 8.dp))
-        campaign.rejection_reason?.let {
+        val (known, said) = readRejection(
+            RejectionDomain.REGISTRATION,
+            campaign.rejection_reason,
+            LocalAppLocale.current,
+        )
+        (known.joinToString(" ") { it.what }.ifEmpty { said })?.let {
             ReadOnlyLine(t("settingsMore.regSuspendedReason", "reason" to it), Modifier.padding(top = 6.dp))
         }
     } else if (campaign?.deactivated_at != null) {

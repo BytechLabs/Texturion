@@ -50,6 +50,9 @@ export function kindLabel(row: TrashRow, t: Translate): string {
     case "voicemail": {
       return t("trash.kindVoicemail");
     }
+    case "file": {
+      return t("trash.kindFile");
+    }
   }
 }
 
@@ -70,11 +73,15 @@ export function detailsOf(row: TrashRow) {
     case "voicemail": {
       return row.voicemail;
     }
+    case "file": {
+      return row.file;
+    }
   }
 }
 
-/** The customer, as a name when there is one and a number when there is not. */
+/** The file's name, or the customer: a name when there is one, a number when there is not. */
 export function whoLabel(row: TrashRow, t: Translate): string {
+  if (row.kind === "file") return row.file.file_name?.trim() || t("trash.kindFile");
   const details = detailsOf(row);
   const name = details.contact_name?.trim();
   if (name) return name;
@@ -116,6 +123,10 @@ export function detailLabel(row: TrashRow, t: Translate): string {
       return row.voicemail.voicemail_seconds
         ? t("trash.voicemailLength", { seconds: row.voicemail.voicemail_seconds })
         : t("trash.kindVoicemail");
+    }
+    case "file": {
+      const { contact_name, contact_phone } = row.file;
+      return contact_name?.trim() || (contact_phone ? formatPhone(contact_phone) : "");
     }
   }
 }

@@ -348,74 +348,82 @@ struct SettingsHome: View {
     }
 
     private func indexList(_ company: CompanyView) -> some View {
-        ScrollView {
+        VStack(spacing: 0) {
+            // #719: finds a setting by what it does ("time zone"), not by
+            // guessing which section holds it. It stays in place while the list
+            // scrolls, and results replace the list while there is a query.
             VStack(alignment: .leading, spacing: 13) {
                 ScreenTitle(text: t("shell.settings"))
-                identityCard(company)
-                // Directly under the identity card and tight against it, because it
-                // belongs to "you are signed in as this person" — which is the
-                // thought somebody is having when they hand the phone on.
-                handOverRow
-                workspacePicker
-                // #515: a handover addressed to the reader, above the section
-                // list they may not be able to use. The index is the one
-                // surface every role reaches — it is the whole app for a
-                // bookkeeper — and the named backup owner is routinely a plain
-                // member with no Team row. Draws nothing when nothing is
-                // theirs.
-                OwnershipPrompt(scope: scope) { refreshKey += 1 }
-                // #719: finds a setting by what it does ("time zone"), not by
-                // guessing which section holds it. Results replace the list
-                // while there is a query.
                 SearchField(
                     query: $query,
                     placeholder: AppStrings.translate(appLocale, "settingsMore.searchPlaceholder"),
                     clearLabel: AppStrings.translate(appLocale, "settingsMore.searchClear")
                 )
-                if !query.trimmingCharacters(in: .whitespaces).isEmpty {
-                    SettingsSearchResults(
-                        query: query,
-                        visible: visibleSections,
-                        onOpen: { section, anchor in
-                            settingAnchor = anchor
-                            path.append(section)
-                        }
-                    )
-                } else {
-                // #727: under group headings; a group with nothing this role
-                // can open is left out.
-                let showWhatsNewMarker = hasUnseenWhatsNew(
-                    lastSeen: readWhatsNewSeen(),
-                    joinedAt: company.created_at
-                )
-                ForEach(groupSettingsSections(visibleSections)) { entry in
-                    VStack(alignment: .leading, spacing: 0) {
-                        SectionHeader(label: t(entry.group.titleKey))
-                            .accessibilityAddTraits(.isHeader)
-                        PaperCard {
-                            ForEach(Array(entry.sections.enumerated()), id: \.element.id) { index, section in
-                                if index > 0 { RowDivider() }
-                                NavigationLink(value: section) {
-                                    SettingsSectionRow(
-                                        section: section,
-                                        showMarker: section == .whatsNew && showWhatsNewMarker
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("settings-section-\(section.id)")
-                            }
-                        }
-                    }
-                }
-                VersionFooter()
-                }
             }
             .padding(.horizontal, 18)
             .padding(.top, 8)
-            .padding(.bottom, 24)
-            // Cap + center the index on a regular-width (iPad) window so it
-            // doesn't stretch edge-to-edge (#180).
+            .padding(.bottom, 6)
             .contentMaxWidth()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 13) {
+                    if !query.trimmingCharacters(in: .whitespaces).isEmpty {
+                        SettingsSearchResults(
+                            query: query,
+                            visible: visibleSections,
+                            onOpen: { section, anchor in
+                                settingAnchor = anchor
+                                path.append(section)
+                            }
+                        )
+                    } else {
+                        identityCard(company)
+                        // Directly under the identity card and tight against it, because it
+                        // belongs to "you are signed in as this person" — which is the
+                        // thought somebody is having when they hand the phone on.
+                        handOverRow
+                        workspacePicker
+                        // #515: a handover addressed to the reader, above the section
+                        // list they may not be able to use. The index is the one
+                        // surface every role reaches — it is the whole app for a
+                        // bookkeeper — and the named backup owner is routinely a plain
+                        // member with no Team row. Draws nothing when nothing is
+                        // theirs.
+                        OwnershipPrompt(scope: scope) { refreshKey += 1 }
+                        // #727: under group headings; a group with nothing this role
+                        // can open is left out.
+                        let showWhatsNewMarker = hasUnseenWhatsNew(
+                            lastSeen: readWhatsNewSeen(),
+                            joinedAt: company.created_at
+                        )
+                        ForEach(groupSettingsSections(visibleSections)) { entry in
+                            VStack(alignment: .leading, spacing: 0) {
+                                SectionHeader(label: t(entry.group.titleKey))
+                                    .accessibilityAddTraits(.isHeader)
+                                PaperCard {
+                                    ForEach(Array(entry.sections.enumerated()), id: \.element.id) { index, section in
+                                        if index > 0 { RowDivider() }
+                                        NavigationLink(value: section) {
+                                            SettingsSectionRow(
+                                                section: section,
+                                                showMarker: section == .whatsNew && showWhatsNewMarker
+                                            )
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityIdentifier("settings-section-\(section.id)")
+                                    }
+                                }
+                            }
+                        }
+                        VersionFooter()
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 6)
+                .padding(.bottom, 24)
+                // Cap + center the index on a regular-width (iPad) window so it
+                // doesn't stretch edge-to-edge (#180).
+                .contentMaxWidth()
+            }
         }
         .background(BrandColor.canvas)
         .toolbar(.hidden, for: .navigationBar)

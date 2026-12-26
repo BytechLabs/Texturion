@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.planTheWeekTitle" to "Plan the whole week from your phone",
+        "whatsNew.planTheWeekBody" to "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free.",
         "whatsNew.tasksOneListTitle" to "One simple Tasks list",
         "whatsNew.tasksOneListBody" to "Your tasks are in one list, soonest first. Search by customer or address, add one by typing “Fix Maria’s sink tomorrow 9am”, and give it a checklist. It replaces the board, calendar, map and saved views.",
         "whatsNew.plannerOneWeekTitle" to "A simpler Planner",
@@ -10,7 +12,7 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.bookedVisitsReachCustomersTitle" to "Customers hear about booked visits",
         "whatsNew.bookedVisitsReachCustomersBody" to "When you book a visit, choose “Text Maria about this visit” and Loonext sends the day and time. Your reminders follow if you use them, and if the visit moves the customer gets a text you can edit or stop.",
         "whatsNew.leadSourcesCardTitle" to "See where your customers come from",
-        "whatsNew.leadSourcesCardBody" to "In Settings, Numbers, say which number is on the truck or in the ad, on the website or your phone. Its calls and texts are counted for you, and For you shows which source brings the most customers.",
+        "whatsNew.leadSourcesCardBody" to "In Settings, Numbers, press a number and say whether it's on the truck, in the ad or somewhere else. Its calls and texts are counted for you, and For you shows which source brings the most customers.",
         "whatsNew.setupInTheAppTitle" to "Set up a business from your phone",
         "whatsNew.setupInTheAppBody" to "Set up a business in the Android and iPhone apps: its name, a number, the plan and US registration. If the carriers ever need something from you, your phone says so and opens the page to fix it.",
         "whatsNew.moreOnThePhoneTitle" to "Do more from your phone",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.emailCodesBody" to "Forgot your password? We email you a code instead of a link, on the website and in both apps. Owners can now require two-factor for everyone from their phone too.",
         "whatsNew.auditLogEverywhereTitle" to "See who changed what, on any app",
         "whatsNew.auditLogEverywhereBody" to "Settings, Audit log now says each change in one sentence: who did it, to whom, and what it is now. It's on your phone too. Pick a person, a kind of change or a month to narrow it down.",
-        "whatsNew.whatTheyNeedFirstTitle" to "See what a customer needs first",
-        "whatsNew.whatTheyNeedFirstBody" to "A line under the customer’s name says it: money owed, a quote to answer, a visit today. Press it for their tasks, notes and files. The texts below are only what was said. For you lists everyone who owes you.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.planTheWeekTitle" to "Planifiez toute la semaine sur votre téléphone",
+        "whatsNew.planTheWeekBody" to "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre.",
         "whatsNew.tasksOneListTitle" to "Une seule liste de tâches",
         "whatsNew.tasksOneListBody" to "Vos tâches sont dans une seule liste, la plus proche en premier, qui remplace le tableau, le calendrier, la carte et les vues enregistrées. Cherchez par client ou adresse. Chaque tâche peut avoir sa liste de contrôle.",
         "whatsNew.plannerOneWeekTitle" to "Un planificateur plus simple",
@@ -37,7 +39,7 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.bookedVisitsReachCustomersTitle" to "Vos clients sont avisés des visites",
         "whatsNew.bookedVisitsReachCustomersBody" to "Une visite planifiée peut être annoncée au client par texto, avec la date et l’heure. Vos rappels suivent si vous en utilisez, et si elle change, il reçoit un texto que vous pouvez modifier ou arrêter.",
         "whatsNew.leadSourcesCardTitle" to "Sachez d’où viennent vos clients",
-        "whatsNew.leadSourcesCardBody" to "Dans Paramètres, Numéros, dites quel numéro est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients.",
+        "whatsNew.leadSourcesCardBody" to "Dans Paramètres, Numéros, choisissez un numéro et dites s’il est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients.",
         "whatsNew.setupInTheAppTitle" to "Configurez une entreprise sur votre téléphone",
         "whatsNew.setupInTheAppBody" to "Configurez une entreprise dans les apps Android et iPhone : nom, numéro, forfait et inscription américaine. Si les opérateurs ont besoin de vous, votre téléphone vous le dit et ouvre la bonne page.",
         "whatsNew.moreOnThePhoneTitle" to "Faites-en plus sur votre téléphone",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.emailCodesBody" to "Mot de passe oublié? Nous vous envoyons un code au lieu d’un lien, sur le site et dans les apps. Le propriétaire peut aussi exiger la double authentification depuis son téléphone.",
         "whatsNew.auditLogEverywhereTitle" to "Voyez qui a changé quoi, sur toutes les applis",
         "whatsNew.auditLogEverywhereBody" to "Paramètres, Journal d’audit décrit chaque changement en une phrase : qui l’a fait, à qui, et le résultat. Il est aussi sur votre téléphone. Choisissez une personne, un type de changement ou un mois.",
-        "whatsNew.whatTheyNeedFirstTitle" to "Voyez d’abord ce qu’il faut au client",
-        "whatsNew.whatTheyNeedFirstBody" to "Une ligne sous son nom le dit : argent dû, devis sans réponse, visite du jour. Touchez-la pour ses tâches, notes et fichiers. Les textos restent entre vous deux. Pour vous montre tous ceux qui vous doivent.",
     )
 }

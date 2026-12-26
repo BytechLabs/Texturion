@@ -51,10 +51,10 @@ function number(overrides: Partial<PhoneNumberSummary> = {}): PhoneNumberSummary
 }
 
 describe("deriveTextEnableUiState — one honest status per state", () => {
-  it("pending without documents: quiet waiting line, upload form open", () => {
+  it("pending without documents: asks for them, upload form open", () => {
     const ui = deriveTextEnableUiState(order({ status: "pending" }));
-    expect(ui.statusLine).toBe(t("settingsMore.hostedStatePending"));
-    expect(ui.tone).toBe("muted");
+    expect(ui.statusLine).toBe(t("settingsMore.hostedStateActionRequired"));
+    expect(ui.tone).toBe("warning");
     expect(ui.documentsPending).toBe(true);
     expect(ui.showDocumentsForm).toBe(true);
     expect(ui.canResubmit).toBe(false);
@@ -64,6 +64,8 @@ describe("deriveTextEnableUiState — one honest status per state", () => {
     const ui = deriveTextEnableUiState(
       order({ status: "pending", has_loa: true, has_bill: true }),
     );
+    expect(ui.statusLine).toBe(t("settingsMore.hostedStatePending"));
+    expect(ui.tone).toBe("muted");
     expect(ui.documentsPending).toBe(false);
     expect(ui.showDocumentsForm).toBe(false);
   });
@@ -94,7 +96,7 @@ describe("deriveTextEnableUiState — one honest status per state", () => {
     expect(ui.canResubmit).toBe(false);
   });
 
-  it("failed: the carrier's reason verbatim + resubmit + re-upload window", () => {
+  it("failed: plain words + resubmit + re-upload window", () => {
     const ui = deriveTextEnableUiState(
       order({
         status: "failed",
@@ -103,7 +105,7 @@ describe("deriveTextEnableUiState — one honest status per state", () => {
         last_error: "The bill on file is older than 30 days.",
       }),
     );
-    expect(ui.statusLine).toBe("The bill on file is older than 30 days.");
+    expect(ui.statusLine).toBe(t("settingsMore.hostedStateFailedFallback"));
     expect(ui.tone).toBe("warning");
     expect(ui.canResubmit).toBe(true);
     expect(ui.showDocumentsForm).toBe(true);
@@ -137,13 +139,12 @@ describe("deriveTextEnableUiState — one honest status per state", () => {
     );
   });
 
-  it("failed keeps the raw carrier reason visible verbatim (API last_error contract)", () => {
-    // The API persists the owner-facing copy WITH the raw Telnyx status —
-    // rendered untouched, never summarized away.
+  it("failed says what the carrier's status means, never the status", () => {
     const lastError =
       "Carrier rejected the hosted-messaging order (Telnyx status: carrier_rejected)";
     const ui = deriveTextEnableUiState(order({ status: "failed", last_error: lastError }));
-    expect(ui.statusLine).toBe(lastError);
+    expect(ui.statusLine).toContain(t("domain.rejectTextingDocumentsFix"));
+    expect(ui.statusLine).not.toContain("carrier_rejected");
     expect(ui.tone).toBe("warning");
   });
 });

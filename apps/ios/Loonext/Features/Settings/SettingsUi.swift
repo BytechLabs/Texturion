@@ -263,6 +263,7 @@ enum PillTone {
 struct StatusPill: View {
     let label: String
     let tone: PillTone
+    var systemImage: String?
 
     private var background: Color {
         switch tone {
@@ -283,13 +284,33 @@ struct StatusPill: View {
     }
 
     var body: some View {
-        Text(label)
-            .font(.golos(10, weight: .bold))
-            .lineLimit(1)
-            .foregroundStyle(foreground)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(background, in: Capsule())
+        HStack(spacing: 4) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.scaled(IconSize.small, weight: .bold))
+                    .accessibilityHidden(true)
+            }
+            Text(label)
+                .font(.golos(10, weight: .bold))
+                .lineLimit(1)
+        }
+        .foregroundStyle(foreground)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(background, in: Capsule())
+    }
+}
+
+/// On whatever waits for somebody here to do something.
+struct ActionNeededPill: View {
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        StatusPill(
+            label: AppStrings.translate(appLocale, "settingsMore.statusActionNeeded"),
+            tone: .warn,
+            systemImage: "exclamationmark.triangle"
+        )
     }
 }
 

@@ -151,7 +151,6 @@ enum InboxStrings {
 
             // --- The multi-select bar (#275) ----------------------------------------
             "inbox.bulkClearSelectionAria": "Clear selection",
-            "inbox.bulkMoreAria": "More bulk actions",
             "inbox.bulkSelectAllLoaded": "Select all {count} loaded",
             "inbox.bulkSelectAllMatching": "Select all matching this filter",
             "inbox.bulkMarkRead": "Mark read",
@@ -605,7 +604,6 @@ enum InboxStrings {
 
             // --- The multi-select bar (#275) ----------------------------------------
             "inbox.bulkClearSelectionAria": "Effacer la sélection",
-            "inbox.bulkMoreAria": "Plus d'actions groupées",
             "inbox.bulkSelectAllLoaded": "Sélectionner les {count} chargées",
             "inbox.bulkSelectAllMatching":
                 "Sélectionner tout ce qui correspond à ce filtre",

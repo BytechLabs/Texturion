@@ -117,7 +117,7 @@ final class OfflineReadCacheTests: XCTestCase {
         ))
         let transport = ReadTransport()
         let api = ApiClient(sessionStore: sessions, auth: SupabaseAuth(), transport: transport, offlineReads: cache)
-        let path = "/v1/for-you"
+        let path: ApiPath = "/v1/for-you"
         let live: WireValue = try await api.get(path, companyId: "workspace")
         XCTAssertEqual(live.value, "saved")
 
@@ -149,7 +149,7 @@ final class OfflineReadCacheTests: XCTestCase {
         ))
         let transport = ReadTransport()
         let api = ApiClient(sessionStore: sessions, auth: SupabaseAuth(), transport: transport, offlineReads: cache)
-        let path = "/v1/company"
+        let path: ApiPath = "/v1/company"
 
         let _: WireValue = try await api.get(path, companyId: "workspace", cacheInMemory: true)
         let cached: WireValue? = await api.cachedGet(path, companyId: "workspace")

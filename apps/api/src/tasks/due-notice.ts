@@ -56,6 +56,9 @@ import { TASK_DUE_COPY } from "./due-notice-copy";
  */
 export const TASK_DUE_BATCH = 100;
 
+/** The most of one run a single workspace can take. The rest wait for the next run. */
+export const TASK_NOTICES_PER_COMPANY = 25;
+
 /** Keep the body to a notification-shade line rather than a wall of text. */
 const TITLE_LENGTH = 80;
 
@@ -69,12 +72,9 @@ export const TASK_DUE_LEAD_MINUTES = 30;
 /**
  * How late a deadline can be and still be worth a push.
  *
- * The scan has no lower bound by design: work that came due during an outage
- * still deserves its reminder once the job runs again. But a deadline from last
- * month does not, and without a ceiling the first run after ANY gap (a new
- * column with no history stamped, a restored backup, a bulk import of dated
- * work) fires one alert per historical task. Anything older is claimed and
- * passed over, which also keeps it out of the pending index for good.
+ * Work that came due during an outage still deserves its reminder once the job
+ * runs again. A deadline from last month does not, so the scan starts here and
+ * never reads anything older.
  */
 export const TASK_DUE_MAX_LATE_MINUTES = 24 * 60;
 
@@ -106,13 +106,35 @@ export function dueNoticeBody(dueAt: Date, now: Date, locale: Locale): string {
   return copy.daysOverdue(days);
 }
 
-interface DueTaskRow {
+export interface DueTaskRow {
   id: string;
   company_id: string;
   conversation_id: string | null;
   title: string | null;
   due_at: string;
   assigned_user_id: string;
+}
+
+/**
+ * One run's tasks, taken from every workspace in turn (`api_due_task_notices`).
+ * Completion there is `task_done_at`: the promoted message's done_at, or the
+ * task's own when it came from a call (D64).
+ */
+export async function scanTaskNotices(
+  db: SupabaseClient,
+  kind: "due" | "overdue",
+  window: { from: Date; to: Date },
+  limit: number,
+): Promise<DueTaskRow[]> {
+  const { data, error } = await db.rpc("api_due_task_notices", {
+    p_kind: kind,
+    p_due_from: window.from.toISOString(),
+    p_due_to: window.to.toISOString(),
+    p_per_company: TASK_NOTICES_PER_COMPANY,
+    p_limit: limit,
+  });
+  if (error) throw new Error(`${kind} task scan failed: ${error.message}`);
+  return (data ?? []) as DueTaskRow[];
 }
 
 interface PrefsRow {
@@ -144,23 +166,15 @@ export async function notifyDueTasksJob(
 ): Promise<void> {
   const db: SupabaseClient = getDb(env);
 
-  // Completion is the `task_done_at` computed column: the promoted message's
-  // done_at, or the task's own when it came from a call (D64). It is not an
-  // inner embed of messages, which would silently drop every call-anchored job
-  // from this scan and never remind anyone of it.
-  const { data, error } = await db
-    .from("tasks")
-    .select("id,company_id,conversation_id,title,due_at,assigned_user_id")
-    .lte("due_at", new Date(now.getTime() + TASK_DUE_LEAD_MINUTES * 60_000).toISOString())
-    .is("due_notified_at", null)
-    .is("deleted_at", null)
-    .not("assigned_user_id", "is", null)
-    .is("task_done_at", null)
-    .order("due_at", { ascending: true })
-    .limit(TASK_DUE_BATCH);
-  if (error) throw new Error(`due task scan failed: ${error.message}`);
-
-  const tasks = (data ?? []) as unknown as DueTaskRow[];
+  const tasks = await scanTaskNotices(
+    db,
+    "due",
+    {
+      from: new Date(now.getTime() - TASK_DUE_MAX_LATE_MINUTES * 60_000),
+      to: new Date(now.getTime() + TASK_DUE_LEAD_MINUTES * 60_000),
+    },
+    TASK_DUE_BATCH,
+  );
   if (tasks.length === 0) return;
 
   const crews = await loadAssigneeIdsAcrossTenants(
@@ -228,11 +242,6 @@ export async function notifyDueTasksJob(
     );
     const audience = listeners.filter((userId) => !silenced.has(userId));
     if (audience.length === 0) continue;
-
-    // Claimed above, so it leaves the queue either way. Whether it is still
-    // worth waking someone for is a separate question.
-    const lateMinutes = (now.getTime() - new Date(task.due_at).getTime()) / 60_000;
-    if (lateMinutes > TASK_DUE_MAX_LATE_MINUTES) continue;
 
     // A MEMBER wrote this, so it goes out as they typed it. Only the stand-in
     // for a task with no title at all has a language (#228).

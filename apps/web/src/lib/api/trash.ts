@@ -18,7 +18,7 @@ import { keys } from "./keys";
 import { nextCursorParam } from "./pagination";
 import type { Page } from "./types";
 
-export type TrashKind = "conversation" | "message" | "call" | "voicemail" | "contact";
+export type TrashKind = "conversation" | "message" | "call" | "voicemail" | "contact" | "file";
 export type TrashSourceKind = "message" | "call";
 
 export interface TrashLinkedTask {
@@ -80,6 +80,16 @@ export type TrashRow =
         contact_phone: string | null;
         started_at: string;
         voicemail_seconds: number | null;
+      };
+    })
+  | (TrashRowBase & {
+      kind: "file";
+      file: {
+        contact_name: string | null;
+        contact_phone: string | null;
+        file_name: string | null;
+        content_type: string | null;
+        size_bytes: number | null;
       };
     });
 
@@ -220,7 +230,7 @@ export function useTrash() {
     queryFn: ({ pageParam }) =>
       apiFetch<Page<TrashRow>>("/v1/trash", {
         companyId,
-        searchParams: { cursor: pageParam, limit: 50 },
+        searchParams: { cursor: pageParam, limit: 50, include: "files" },
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextCursorParam,

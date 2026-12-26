@@ -20,7 +20,7 @@ struct SharedAttachments: Identifiable, Sendable {
             throw CocoaError(.fileWriteNoPermission)
         }
         let inbox = container.appendingPathComponent("SharedAttachments", isDirectory: true)
-        try manager.createDirectory(at: inbox, withIntermediateDirectories: true)
+        try manager.createPrivateDirectory(at: inbox)
         return inbox
     }
 
@@ -55,6 +55,12 @@ struct SharedAttachments: Identifiable, Sendable {
             }
         }
         return nil
+    }
+
+    /// Everything shared to the app and not sent yet, when the session ends.
+    static func discardAll() {
+        guard let inbox = try? directory() else { return }
+        try? FileManager.default.removeItem(at: inbox)
     }
 
     func discard() {

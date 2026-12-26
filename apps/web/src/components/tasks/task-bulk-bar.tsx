@@ -1,22 +1,28 @@
 "use client";
 
-import { Check, Flag, Trash2, Undo2, UserPlus } from "lucide-react";
+import { Check, CheckCheck, Flag, Trash2, Undo2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { MemberAvatar, useMemberNames } from "@/components/inbox/member-avatar";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { SelectionBar } from "@/components/ui/selection-bar";
 import { TagChecklist } from "@/components/ui/tag-checklist";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/i18n/provider";
 import { useTags } from "@/lib/api/tags";
 import { useBulkTasks } from "@/lib/api/tasks";
@@ -44,34 +50,27 @@ const BULK_DONE: Record<BulkTasksBody["action"], BulkDone> = {
  * Pick people, then add them. Assigning here ADDS to each task's crew and takes
  * nobody off, so a batch of jobs that already have different crews keeps them.
  */
-function BulkAssign({
-  pending,
+function BulkAssignDialog({
+  onClose,
   onAssign,
 }: {
-  pending: boolean;
+  onClose: () => void;
   onAssign: (userIds: string[]) => void;
 }) {
   const t = useT();
   const roster = useMemberNames();
-  const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const atMax = picked.length >= MAX_ASSIGNEES;
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) setPicked([]);
-      }}
-    >
-      <PopoverTrigger asChild>
-        <Button size="sm" variant="outline" disabled={pending}>
-          <UserPlus className="size-3.5" aria-hidden />
-          {t("tasks.assign")}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-1">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{t("tasks.assign")}</DialogTitle>
+          <DialogDescription>
+            {atMax ? t("tasks.assigneesMax", { max: MAX_ASSIGNEES }) : t("tasks.bulkAssignHint")}
+          </DialogDescription>
+        </DialogHeader>
         <div role="listbox" aria-multiselectable aria-label={t("tasks.assign")} className="max-h-64 overflow-y-auto">
           {[...roster].map(([userId, name]) => {
             const selected = picked.includes(userId);
@@ -83,7 +82,7 @@ function BulkAssign({
                   aria-selected={selected}
                   disabled={!selected && atMax}
                   onClick={() => setPicked((ids) => toggleAssignee(ids, userId))}
-                  className="tap-target flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-app-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  className="tap-target flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-app-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 >
                   <MemberAvatar name={name} memberId={userId} />
                   <span className="flex-1 truncate">{name}</span>
@@ -93,28 +92,17 @@ function BulkAssign({
             );
           })}
         </div>
-        <p className="px-2 pb-2 pt-2 text-xs text-muted-foreground">
-          {atMax
-            ? t("tasks.assigneesMax", { max: MAX_ASSIGNEES })
-            : t("tasks.bulkAssignHint")}
-        </p>
-        <Button
-          size="sm"
-          className="w-full"
-          disabled={picked.length === 0}
-          onClick={() => {
-            onAssign(picked);
-            setOpen(false);
-          }}
-        >
-          {t("tasks.bulkAssignApply")}
-        </Button>
-      </PopoverContent>
-    </Popover>
+        <DialogFooter>
+          <Button disabled={picked.length === 0} onClick={() => onAssign(picked)}>
+            {t("tasks.bulkAssignApply")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-/** Shown while selecting tasks. An action ends the selection, and so does Cancel. */
+/** Shown while selecting tasks. An action ends the selection, and so does leaving. */
 export function TaskBulkBar({
   tasks,
   selection,
@@ -130,8 +118,10 @@ export function TaskBulkBar({
   const tags = useTags().data?.data ?? [];
   const people = useActiveMembers();
   const bulk = useBulkTasks();
-  const disabled = bulk.isPending || selection.size === 0;
+  const [assigning, setAssigning] = useState(false);
   const allSelected = tasks.every((task) => selection.has(task.id));
+  const openIds = new Set(tasks.map((task) => task.id));
+  const hasDone = [...selection].some((id) => !openIds.has(id));
 
   function run(body: Omit<BulkTasksBody, "ids" | "filter">) {
     bulk.mutate({ ...body, ids: [...selection] }, {
@@ -143,74 +133,95 @@ export function TaskBulkBar({
     });
   }
 
-  return (
-    <SelectionBar>
-      <span className="text-[13px] font-medium tabular-nums">
-        {t("tasks.selectedCount", { count: selection.size })}
-      </span>
-      {!allSelected && (
-        <Button size="sm" variant="ghost" onClick={() => onSelectionChange(new Set(tasks.map((task) => task.id)))}>
-          {t("tasks.selectAll", { count: tasks.length })}
-        </Button>
+  const selectAll = !allSelected && (
+    <DropdownMenuItem onSelect={() => onSelectionChange(new Set(tasks.map((task) => task.id)))}>
+      <CheckCheck strokeWidth={1.75} aria-hidden />
+      {t("tasks.selectAll", { count: tasks.length })}
+    </DropdownMenuItem>
+  );
+  const changes = selection.size > 0 && (
+    <>
+      {selectAll && <DropdownMenuSeparator />}
+      {people.length > 1 && (
+        <DropdownMenuItem onSelect={() => setAssigning(true)}>
+          <UserPlus strokeWidth={1.75} aria-hidden />
+          {t("tasks.assign")}
+        </DropdownMenuItem>
       )}
-      <Button size="sm" variant="ghost" className="ml-auto sm:order-last sm:ml-0" onClick={() => onSelectionChange(null)}>
-        {t("common.cancel")}
-      </Button>
-      <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
-        <Button size="sm" onClick={() => run({ action: "mark_done" })} disabled={disabled}>
-          <Check className="size-3.5" aria-hidden />
-          {t("tasks.markDone")}
-        </Button>
-        {people.length > 1 && (
-          <BulkAssign pending={disabled} onAssign={(ids) => run({ action: "assign", assignee_ids: ids })} />
-        )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="ghost" disabled={disabled}>
-              {t("tasks.bulkMore")}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => run({ action: "mark_undone" })}>
-              <Undo2 className="size-3.5" aria-hidden />
-              {t("tasks.markNotDone")}
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger>
+          <Flag strokeWidth={1.75} aria-hidden />
+          {t("tasks.bulkSetPriority")}
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent>
+          {PRIORITY_CHOICES.map((priority) => (
+            <DropdownMenuItem key={priority} onSelect={() => run({ action: "set_priority", priority })}>
+              {t(priorityLabelKey(priority))}
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel className="flex items-center gap-1.5">
-              <Flag className="size-3.5" aria-hidden />
-              {t("tasks.bulkSetPriority")}
-            </DropdownMenuLabel>
-            {PRIORITY_CHOICES.map((priority) => (
-              <DropdownMenuItem key={priority} onSelect={() => run({ action: "set_priority", priority })}>
-                {t(priorityLabelKey(priority))}
-              </DropdownMenuItem>
-            ))}
-            {tags.length > 0 && (
-              <>
-                <DropdownMenuSeparator />
-                <TagChecklist
-                  asSubmenu
-                  label={t("tasks.labels")}
-                  tags={tags}
-                  itemTagIds={tasks
-                    .filter((task) => selection.has(task.id))
-                    .map((task) => (task.labels ?? []).map((label) => label.id))}
-                  selectionKey={[...selection].toSorted().join(",")}
-                  onToggle={(tag, action) =>
-                    run({ action: action === "add" ? "add_label" : "remove_label", tag_id: tag.id })
-                  }
-                />
-              </>
-            )}
-            {canDelete && (
-              <DropdownMenuItem variant="destructive" onSelect={() => run({ action: "delete" })}>
-                <Trash2 className="size-3.5" aria-hidden />
-                {t("common.delete")}
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </SelectionBar>
+          ))}
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+      {tags.length > 0 && (
+        <TagChecklist
+          submenuLabel={t("tasks.labels")}
+          tags={tags}
+          itemTagIds={tasks
+            .filter((task) => selection.has(task.id))
+            .map((task) => (task.labels ?? []).map((label) => label.id))}
+          selectionKey={[...selection].toSorted().join(",")}
+          onToggle={(tag, action) =>
+            run({ action: action === "add" ? "add_label" : "remove_label", tag_id: tag.id })
+          }
+        />
+      )}
+      {hasDone && (
+        <DropdownMenuItem onSelect={() => run({ action: "mark_undone" })}>
+          <Undo2 strokeWidth={1.75} aria-hidden />
+          {t("tasks.markNotDone")}
+        </DropdownMenuItem>
+      )}
+      {canDelete && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={() => run({ action: "delete" })}>
+            <Trash2 strokeWidth={1.75} aria-hidden />
+            {t("common.delete")}
+          </DropdownMenuItem>
+        </>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <SelectionBar
+        count={selection.size}
+        onLeave={() => onSelectionChange(null)}
+        pending={bulk.isPending}
+        main={{
+          label: t("tasks.bulkMarkDone"),
+          icon: <Check className="size-3.5" strokeWidth={1.75} aria-hidden />,
+          disabled: selection.size === 0,
+          onPress: () => run({ action: "mark_done" }),
+        }}
+        menu={
+          (selectAll || changes) && (
+            <>
+              {selectAll}
+              {changes}
+            </>
+          )
+        }
+      />
+      {assigning && (
+        <BulkAssignDialog
+          onClose={() => setAssigning(false)}
+          onAssign={(ids) => {
+            setAssigning(false);
+            run({ action: "assign", assignee_ids: ids });
+          }}
+        />
+      )}
+    </>
   );
 }

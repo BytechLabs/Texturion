@@ -43,6 +43,14 @@ describe(useTaskDrawer, () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it("opens only a real task id", () => {
+    const id = "25e4f67a-8a48-4e7f-a549-f0547ee4989e";
+    window.history.replaceState(null, "", `/tasks?task=${id}`);
+    expect(renderHook(() => useTaskDrawer()).result.current.openTaskId).toBe(id);
+    window.history.replaceState(null, "", "/tasks?task=..%2Fbilling");
+    expect(renderHook(() => useTaskDrawer()).result.current.openTaskId).toBeNull();
+  });
+
   it("builds the task href on the current URL", () => {
     const { result } = renderHook(() => useTaskDrawer());
     expect(result.current.hrefForTask("t-9")).toBe("/tasks?assignee=me&task=t-9");

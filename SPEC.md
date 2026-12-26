@@ -1305,8 +1305,9 @@ Plus Stripe percentages on revenue (below) and per-tenant Telnyx COGS.
 
 MMS shifts the mix ($0.015/part out + $0.005–0.01 carrier; $0.005/part in) — outbound MMS metering at 3 segments preserves margin. Canadian tenants: no campaign fee unless US texting enabled; CA carrier passthrough ~CAD $0.006–0.011/msg.
 
-**Storage (D34, supersedes D30's enforcement):** storage is FREE — unmetered and unenforced.
-Uploads never 409 and inbound MMS media is never dropped for space. Cost exposure (~$0.021/GB-month
+**Storage (D34, supersedes D30's enforcement):** storage is FREE and unmetered. A crew's own uploads
+stop at 100 GB on Starter and 400 GB on Pro (402 `usage_cap_reached`); inbound MMS media never counts
+toward that and is never dropped for space. Cost exposure (~$0.021/GB-month
 marginal on Supabase Pro) is managed by the usage-alerts cron's `storage_abuse` arm: absolute tiers
 (25/50/100/200/400 GB total stored) email the customer and alert ops (D139) once per tier per
 period, and a human follows up under the fair-use policy. Per-message inbound item caps (≤10 items ×

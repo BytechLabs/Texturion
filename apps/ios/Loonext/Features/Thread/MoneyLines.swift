@@ -1,15 +1,5 @@
 import SwiftUI
 
-/// Something to do about a payment or a quote.
-struct LineAction: Identifiable {
-    let id: String
-    let label: String
-    /// What it says under a button that already says the rest, such as "Cash".
-    var short: String?
-    var isDestructive = false
-    let onSelect: @MainActor () -> Void
-}
-
 /// The one thing to do next, or the ways to do it.
 struct NextStep {
     let label: String
@@ -186,21 +176,5 @@ struct NextStepButton: View {
 
     private var choices: some View {
         LineActionButtons(actions: step.actions, isShort: true)
-    }
-}
-
-/// The actions of one line or one row, inside a menu.
-struct LineActionButtons: View {
-    let actions: [LineAction]
-    var isShort = false
-
-    var body: some View {
-        ForEach(actions) { action in
-            Button(role: action.isDestructive ? .destructive : nil) {
-                action.onSelect()
-            } label: {
-                Text(isShort ? action.short ?? action.label : action.label)
-            }
-        }
     }
 }

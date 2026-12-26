@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -28,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -49,6 +51,7 @@ class AccountSectionTest {
     @get:Rule(order = 2)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private val window by lazy { WindowReader(compose) }
     private var said = ""
     private var reloads = 0
     private var signedOut = 0
@@ -101,7 +104,7 @@ class AccountSectionTest {
                 }
             }
         }
-        waitFor("the two-factor row") { count("A second step after your password", substring = true) == 1 }
+        waitFor("the two-factor row") { count("Two-factor authentication") == 1 && count("Off") > 0 }
     }
 
     private fun waitFor(what: String, isTrue: () -> Boolean) {
@@ -119,8 +122,10 @@ class AccountSectionTest {
 
     private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
-    private fun pressSpoken(name: String) =
-        compose.onNodeWithContentDescription(name).performScrollTo().performClick()
+    private fun openForm(row: String, titled: String) {
+        press(row)
+        window.waitUntil("the form") { window.shows(titled) }
+    }
 
     private fun nameField() = compose.onNode(hasSetTextAction() and hasText("Name"))
 
@@ -182,12 +187,11 @@ class AccountSectionTest {
     fun `after a new email is sent the row says both addresses must confirm`() {
         open()
         compose.onNodeWithText("jordan@example.com").assertExists()
-        pressSpoken("Change email")
-        field("New email").performTextReplacement("jo@example.com")
-        press("Change email")
+        openForm("Email", titled = "Change email")
+        window.type("jo@example.com")
+        window.press("Change email")
         waitFor("the sentence") { count("Check both inboxes.", substring = true) == 1 }
-        assertEquals(0, buttons("New email"))
-        assertEquals(1, buttons("Change email"))
+        assertEquals(0, count("Change email"))
     }
 
     @Test
@@ -199,20 +203,20 @@ class AccountSectionTest {
         }
         open(linkedAccounts = listOf("apple"))
         waitFor("the note") { count("Apple made this address", substring = true) == 1 }
-        assertEquals(0, buttons("Change email"))
+        compose.onNodeWithText("Email").assertHasNoClickAction()
     }
 
     @Test
     fun `somebody who only signs in with Google can add a password`() {
         open(hasPassword = false, linkedAccounts = listOf("google"))
-        compose.onNodeWithText("You sign in with Google.").assertExists()
-        pressSpoken("Add a password")
-        field("New password").performTextReplacement("ladder-paint-9")
-        press("Add a password")
-        waitFor("the save") { reloads == 1 }
+        compose.onNodeWithText("You sign in with Google.", substring = true).assertExists()
+        openForm("Password", titled = "Add a password")
+        window.type("ladder-paint-9")
+        window.press("Add a password")
+        window.waitUntil("the save") { reloads == 1 }
         assertEquals(listOf("""PUT /gotrue/auth/v1/user {"password":"ladder-paint-9"}"""), server.sent.toList())
         assertEquals("Password set.", said)
-        assertEquals(0, buttons("New password"))
+        waitFor("the dialog to close") { count("Add a password") == 0 }
     }
 
     private fun refuseChange(code: String) {
@@ -220,34 +224,36 @@ class AccountSectionTest {
             MockResponse(code = 422, body = """{"error_code":"$code","msg":"Refused"}""")
     }
 
-    /** Opens the form, types a password and presses its button, which is named like the one that opened it. */
     private fun changePassword(to: String) {
-        pressSpoken("Change password")
-        field("New password").performTextReplacement(to)
-        press("Change password")
+        openForm("Password", titled = "Change password")
+        window.type(to)
+        window.press("Change password")
     }
 
     @Test
     fun `an older session is asked for an emailed code, and can have another`() {
+        val codeField = "Code from the email"
         server.answer("GET /gotrue/auth/v1/reauthenticate", "{}")
         open()
         refuseChange("reauthentication_needed")
         changePassword("ladder-paint-9")
-        waitFor("the code field") { buttons("Code from the email") == 1 }
+        window.waitUntil("the code") { window.shows("we emailed you a one-time code", partly = true) }
+        assertFalse(window.canPress("Change password"))
 
         refuseChange("reauthentication_not_valid")
-        field("Code from the email").performTextReplacement("11111111")
-        press("Change password")
-        waitFor("the refusal") { count("That code isn't right or has expired", substring = true) == 1 }
-        press("Send a new code")
-        waitFor("a second code") {
-            server.asked.count { it == "GET /gotrue/auth/v1/reauthenticate" } == 2 && count("isn't right", substring = true) == 0
+        window.type("11111111", codeField)
+        window.press("Change password")
+        window.waitUntil("the refusal") { window.shows("That code isn't right or has expired", partly = true) }
+        window.press("Send a new code")
+        window.waitUntil("a second code") {
+            server.asked.count { it == "GET /gotrue/auth/v1/reauthenticate" } == 2 &&
+                !window.shows("isn't right", partly = true)
         }
 
         server.answer("PUT /gotrue/auth/v1/user", "{}")
-        field("Code from the email").performTextReplacement("12345678")
-        press("Change password")
-        waitFor("the save") { reloads == 1 }
+        window.type("12345678", codeField)
+        window.press("Change password")
+        window.waitUntil("the save") { reloads == 1 }
         assertEquals(
             """PUT /gotrue/auth/v1/user {"password":"ladder-paint-9","nonce":"12345678"}""",
             server.sent.last(),
@@ -259,23 +265,13 @@ class AccountSectionTest {
         open()
         refuseChange("weak_password")
         changePassword("password123")
-        waitFor("the reason") { count("has leaked online", substring = true) == 1 }
+        window.waitUntil("the reason") { window.shows("has leaked online", partly = true) }
     }
 
     @Test
     fun `somebody with a password is told the other ways in`() {
         open(linkedAccounts = listOf("google", "apple"))
         compose.onNodeWithText("You can also sign in with Google or Apple.").assertExists()
-        assertEquals(1, buttons("Change password"))
-    }
-
-    @Test
-    fun `opening one form closes the other`() {
-        open()
-        pressSpoken("Change email")
-        pressSpoken("Change password")
-        assertEquals(0, buttons("New email"))
-        assertEquals(1, buttons("New password"))
     }
 
     @Test
@@ -288,17 +284,21 @@ class AccountSectionTest {
     }
 
     @Test
-    fun `an owner sees why the account can't be deleted and where to go`() {
+    fun `an owner who presses Delete account is told what comes first, with the way there`() {
         open(role = MemberRole.OWNER, owns = listOf("Harbour Painting"))
-        compose.onNodeWithText(
-            "You own Northside Plumbing and Harbour Painting. " +
-                "To delete your account, first give them to a teammate or close them.",
-        ).performScrollTo().assertIsDisplayed()
-        assertEquals(0, count("Delete account"))
         assertEquals(0, count("Leave workspace"))
+        assertEquals(0, count("Change owner"))
+        val why = "You own Northside Plumbing and Harbour Painting. " +
+            "To delete your account, first give them to a teammate or close them."
 
-        press("Change owner")
-        press("Close workspace")
+        press("Delete account")
+        waitFor("the reason") { count(why) == 1 }
+        compose.onNodeWithText("Change owner").performClick()
+        waitFor("the sheet to close") { count(why) == 0 }
+
+        press("Delete account")
+        waitFor("the reason") { count(why) == 1 }
+        compose.onNodeWithText("Close workspace").performClick()
         assertEquals(
             listOf(SettingsSection.Team to "ownership", SettingsSection.Workspace to "close-workspace"),
             opened,
@@ -306,10 +306,10 @@ class AccountSectionTest {
     }
 
     @Test
-    fun `an owner of another workspace is told, without buttons for this one`() {
+    fun `an owner of another workspace is told, without the way to this one`() {
         open(owns = listOf("Harbour Painting"))
-        compose.onNodeWithText("You own Harbour Painting.", substring = true).assertExists()
-        assertEquals(0, count("Delete account"))
+        press("Delete account")
+        waitFor("the reason") { count("You own Harbour Painting.", substring = true) == 1 }
         assertEquals(0, count("Change owner"))
         assertEquals(0, count("Close workspace"))
     }

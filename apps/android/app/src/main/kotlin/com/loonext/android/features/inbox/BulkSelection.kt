@@ -80,30 +80,9 @@ fun BulkSelection.canEscalate(loadedIds: List<String>, hasMore: Boolean): Boolea
     return loadedIds.all { it in selected }
 }
 
-/**
- * The bar's label. NEVER invents a total.
- *
- * Filter mode deliberately carries no number: the server counts the set when it
- * runs the action, and until then the honest phrasing is the one that does not
- * commit to a figure.
- *
- * #228: the two sentences live in `CommonStrings` rather than the inbox's own
- * section because the TASK list reads them through this same function, and one
- * sentence kept in two places is how two surfaces come to disagree about the
- * same number. [locale] is defaulted to English so a caller that has no reader
- * to hand still compiles; the bulk bars pass `LocalAppLocale.current`.
- */
-fun BulkSelection.label(locale: String = MessageLocale.EN): String = when (this) {
-    is BulkSelection.Filter ->
-        AppStrings.translate(locale, "common.bulkSelectedAllMatching")
-
-    is BulkSelection.Ids ->
-        AppStrings.translate(
-            locale,
-            "common.bulkSelectedCount",
-            mapOf("count" to "${ids.size}"),
-        )
-}
+/** How many are picked, or null for a whole filter: the server counts that when it acts. */
+val BulkSelection.count: Int?
+    get() = (this as? BulkSelection.Ids)?.ids?.size
 
 /** The ids to send, or null when the server should resolve the filter itself. */
 fun BulkSelection.idsOrNull(): List<String>? = when (this) {

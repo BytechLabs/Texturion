@@ -6,61 +6,44 @@ private let templateBodyMax = 2000
 /// Mirrors templates_category_len: a label, not a sentence.
 private let templateCategoryMax = 40
 
-/// The merge variables the editor offers come from the shared port (#274).
-///
-/// They resolve server-side at send time (apps/api merge.ts →
-/// applyMergeFields), so a saved body keeps the raw {token} and the preview
-/// below the field shows what actually ships. The list was duplicated in three
-/// editors before; a token offered here and not on the laptop meant a template
-/// somebody could write on a phone and then not maintain.
-private let templateVariables = MergeFields.variables
-
 /// Append a {token}, keeping one space between it and whatever came before.
 private func appendToken(_ body: String, _ token: String) -> String {
     let separator = body.isEmpty || body.hasSuffix(" ") ? "" : " "
     return "\(body)\(separator){\(token)}"
 }
 
-/// The drawn time speaks two dialects — durations ("now", "5m", "3h", "2d") and
-/// calendar dates ("Jul 8") — and only a duration reads right before "ago". The words are
-/// chosen from the drawn label; the spoken line swaps only the time in.
-private func updatedLine(
-    _ iso: String,
-    editor: String? = nil,
-    locale: String? = nil
-) -> TimedText {
+/// "Updated 8 minutes ago by Dana".
+private func updatedLine(_ iso: String, editor: String?, locale: String?) -> TimedText {
     let stamp = timedText(locale: locale) { time in time(iso) }
-    let relative = stamp.visible
-    // Whether there IS an edit to attribute, tracked as a flag rather than
-    // recovered by comparing the rendered sentence to "Saved reply" — which is
-    // what this did, and which stops being true the moment the sentence has a
-    // second language.
-    let neverEdited = relative.isEmpty
+    let inWords = parseWireTimestamp(iso).flatMap { minutesAgoInWords(since: $0, locale: locale) }
     func say(_ time: String) -> String {
-        let base: String
-        if neverEdited {
-            base = AppStrings.translate(locale, "settingsMore.savedReply")
-        } else if relative == "now" {
-            base = AppStrings.translate(locale, "settingsMore.updatedJustNow")
-        } else if let last = relative.last, "mhd".contains(last) {
-            base = AppStrings.translate(locale, "settingsMore.updatedAgo", ["ago": time])
-        } else {
-            base = AppStrings.translate(
-                locale, "settingsMore.updatedOn", ["when": time]
-            )
-        }
-        // #419: not a permission — visibility. A template is the only object here
-        // where one person's edit changes what everyone else says to customers,
-        // and in a crew of ten "Sam changed this on Tuesday" settles the question
-        // before it becomes a dispute. "Saved reply" takes no byline: there is no
-        // edit to attribute.
-        guard let editor, !editor.trimmingCharacters(in: .whitespaces).isEmpty, !neverEdited
-        else { return base }
+        let line = AppStrings.translate(locale, "settingsMore.updatedOn", ["when": time])
+        // Who changed it: one person's edit changes what everyone else says to customers.
+        guard let editor, !editor.trimmingCharacters(in: .whitespaces).isEmpty else { return line }
         return AppStrings.translate(
-            locale, "settingsMore.updatedBy", ["line": base, "editor": editor]
+            locale, "settingsMore.updatedBy", ["line": line, "editor": editor]
         )
     }
-    return TimedText(visible: say(stamp.visible), spoken: say(stamp.spoken))
+    return TimedText(visible: say(inWords ?? stamp.visible), spoken: say(inWords ?? stamp.spoken))
+}
+
+/// "just now" or "8 minutes ago", where a list would say "8m"; nil past the first hour.
+func minutesAgoInWords(since date: Date, locale: String?, now: Date = Date()) -> String? {
+    let shape = timestampShape(
+        atMs: Int64(date.timeIntervalSince1970 * 1000),
+        nowMs: Int64(now.timeIntervalSince1970 * 1000),
+        timeZone: .current
+    )
+    switch shape.bucket {
+    case .now:
+        return AppStrings.translate(locale, "thread.agoJustNow")
+    case .minutesAgo where shape.minutes == 1:
+        return AppStrings.translate(locale, "thread.agoOneMinute")
+    case .minutesAgo:
+        return AppStrings.translate(locale, "thread.agoMinutes", ["count": String(shape.minutes)])
+    default:
+        return nil
+    }
 }
 
 /// Templates (parity with apps/web settings/templates): saved replies the crew
@@ -87,6 +70,7 @@ struct TemplatesSectionView: View {
     @State private var creating = false
 
     private var repo: MessagingRepository { MessagingRepository(api: scope.graph.api) }
+    private var canCurate: Bool { MemberRole.has(scope.role, Capability.settingsManage) }
 
     @Environment(\.appLocale) private var appLocale
 
@@ -120,6 +104,7 @@ struct TemplatesSectionView: View {
                     creating = false
                     refreshKey += 1
                 },
+                onDelete: {},
                 onDismiss: { creating = false }
             )
         }
@@ -157,22 +142,17 @@ struct TemplatesSectionView: View {
                                     scope: scope,
                                     company: company,
                                     template: template,
+                                    canEdit: canCurate,
                                     existingCategories: knownCategories
                                 ) { refreshKey += 1 }
                             }
                         }
                     }
-                    Spacer().frame(height: 10)
-                    Button(
-                        t(
-                            templates.isEmpty
-                                ? "settingsMore.createFirstTemplate"
-                                : "settingsMore.newTemplate"
-                        )
-                    ) {
-                        creating = true
+                    if canCurate {
+                        Button(t("settingsMore.newTemplate")) { creating = true }
+                            .buttonStyle(.filled)
+                            .padding(.top, 10)
                     }
-                    .buttonStyle(.filled)
                 }
             }
 
@@ -229,18 +209,21 @@ struct TemplatesSectionView: View {
 
 // MARK: - Row
 
-/// Name, the first lines of the body, and when it last changed. Each row owns
-/// its own edit and delete surfaces (the MemberRow idiom), so a pending delete
-/// and its error belong to one template rather than the whole list.
+/// A template's name and the first lines of its text. Each row owns the editor it
+/// opens and the question about deleting, so a pending delete and its error belong
+/// to one template rather than the whole list.
 private struct TemplateRowView: View {
     let scope: SettingsScope
     let company: CompanyView
     let template: Template
+    let canEdit: Bool
     /// #274: passed down so the edit sheet can offer them as chips.
     var existingCategories: [String] = []
     let onChanged: @MainActor () -> Void
 
     @State private var editing = false
+    /// The question waits for the editor to close: one sheet is never over another.
+    @State private var asksToDelete = false
     @State private var confirmingDelete = false
     @State private var deleting = false
     @State private var deleteError: String?
@@ -251,65 +234,56 @@ private struct TemplateRowView: View {
         AppStrings.translate(appLocale, key, vars)
     }
 
+    private var onOpen: (@MainActor () -> Void)? {
+        guard canEdit else { return nil }
+        return { editing = true }
+    }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(template.name)
-                    .font(.golos(13.5, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                Text(template.body)
-                    .font(.golos(12))
-                    .foregroundStyle(BrandColor.muted600)
-                    .lineLimit(2)
-                let updated = updatedLine(
-                    template.updated_at,
-                    editor: template.updated_by_name,
-                    locale: appLocale
+        VStack(spacing: 0) {
+            let text = MergeFields.nameMergeFields(template.body, locale: appLocale)
+            ItemRow(
+                title: template.name,
+                detail: TimedText(visible: text, spoken: text),
+                onOpen: onOpen
+            )
+            .sheet(isPresented: $editing, onDismiss: askToDelete) {
+                TemplateEditorSheet(
+                    scope: scope,
+                    company: company,
+                    template: template,
+                    existingCategories: existingCategories,
+                    onSaved: {
+                        editing = false
+                        onChanged()
+                    },
+                    onDelete: {
+                        asksToDelete = true
+                        editing = false
+                    },
+                    onDismiss: { editing = false }
                 )
-                Text(updated.visible)
-                    .spokenAs(updated)
-                    .font(.golos(11))
-                    .foregroundStyle(BrandColor.muted400)
             }
-            Spacer(minLength: 8)
-            // One presentation per view: each sheet hangs off the button that
-            // raises it rather than stacking two modifiers on the row.
-            Button(t("settingsMore.edit")) { editing = true }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .sheet(isPresented: $editing) {
-                    TemplateEditorSheet(
-                        scope: scope,
-                        company: company,
-                        template: template,
-                        existingCategories: existingCategories,
-                        onSaved: {
-                            editing = false
-                            onChanged()
-                        },
-                        onDismiss: { editing = false }
-                    )
-                }
-            Button(t("common.delete")) { confirmingDelete = true }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .sheet(isPresented: $confirmingDelete) {
-                    ConfirmSheet(
-                        title: t(
-                            "settingsMore.deleteTemplateTitle", ["name": template.name]
-                        ),
-                        message: t("settingsMore.deleteTemplateBody"),
-                        confirmLabel: t("common.delete"),
-                        destructive: true,
-                        pending: deleting,
-                        error: deleteError,
-                        dismissLabel: t("settingsMore.keepIt"),
-                        onConfirm: { delete() },
-                        onDismiss: { confirmingDelete = false }
-                    )
-                }
         }
-        .padding(.vertical, 10)
+        .sheet(isPresented: $confirmingDelete, onDismiss: { deleteError = nil }) {
+            ConfirmSheet(
+                title: t("settingsMore.deleteTemplateTitle", ["name": template.name]),
+                message: t("settingsMore.deleteTemplateBody"),
+                confirmLabel: t("common.delete"),
+                destructive: true,
+                pending: deleting,
+                error: deleteError,
+                dismissLabel: t("settingsMore.keepIt"),
+                onConfirm: { delete() },
+                onDismiss: { confirmingDelete = false }
+            )
+        }
+    }
+
+    private func askToDelete() {
+        guard asksToDelete else { return }
+        asksToDelete = false
+        confirmingDelete = true
     }
 
     private func delete() {
@@ -345,6 +319,8 @@ private struct TemplateEditorSheet: View {
     /// become separate groups — the sprawl #298 fixed for tags, one level up.
     let existingCategories: [String]
     let onSaved: @MainActor () -> Void
+    /// Closes this editor and asks about deleting its template.
+    let onDelete: @MainActor () -> Void
     let onDismiss: @MainActor () -> Void
 
     @State private var name: String
@@ -368,6 +344,7 @@ private struct TemplateEditorSheet: View {
         template: Template?,
         existingCategories: [String] = [],
         onSaved: @escaping @MainActor () -> Void,
+        onDelete: @escaping @MainActor () -> Void,
         onDismiss: @escaping @MainActor () -> Void
     ) {
         self.scope = scope
@@ -375,6 +352,7 @@ private struct TemplateEditorSheet: View {
         self.template = template
         self.existingCategories = existingCategories
         self.onSaved = onSaved
+        self.onDelete = onDelete
         self.onDismiss = onDismiss
         _name = State(initialValue: template?.name ?? "")
         _draft = State(initialValue: template?.body ?? "")
@@ -389,31 +367,15 @@ private struct TemplateEditorSheet: View {
         draft.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var segmentLine: String {
-        // #415: count the string the preview below already builds, not the
-        // raw template. A saved reply is WHERE merge fields are used, so this
-        // surface had the largest version of the composer's bug — and it
-        // asserted "per send", which the raw body cannot support.
-        //
-        // Nothing is invented: the sample first name and the real company name
-        // are the same pair the preview has always shown.
-        let estimate = estimateSegments(
-            applyMergeFields(
-                trimmedBody,
-                contactName: sampleFirstName,
-                businessName: company.name
-            )
+    /// Exactly the send-time substitution, so what you see is what ships. #274: every
+    /// token resolved, because an unresolved {address} renders as nothing, which is
+    /// exactly what a broken token looks like.
+    private var preview: String {
+        MergeFields.previewTemplate(
+            trimmedBody,
+            businessName: company.name,
+            ourNumberE164: company.numbers.first { $0.status == "active" }?.number_e164
         )
-        // Two whole sentences for the tail rather than a "segment"/"segments"
-        // switch glued to a number: French agrees with the count differently,
-        // and Android already splits it the same way.
-        let tail = estimate.segments == 1
-            ? t("settingsMore.oneSegmentPerSend")
-            : t("settingsMore.segmentsPerSend", ["count": String(estimate.segments)])
-        return t(
-            "settingsMore.templateCounter",
-            ["used": String(draft.count), "max": String(templateBodyMax)]
-        ) + tail
     }
 
     var body: some View {
@@ -421,6 +383,17 @@ private struct TemplateEditorSheet: View {
             Text(t(template == nil ? "settingsMore.newTemplate" : "settingsMore.editTemplate"))
                 .font(.golos(17, weight: .semibold))
                 .foregroundStyle(BrandColor.ink)
+            if let template {
+                let updated = updatedLine(
+                    template.updated_at, editor: template.updated_by_name, locale: appLocale
+                )
+                Text(updated.visible)
+                    .spokenAs(updated)
+                    .font(.golos(12))
+                    .foregroundStyle(BrandColor.muted600)
+                    .padding(.top, 2)
+                    .padding(.bottom, 12)
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     nameField
@@ -431,23 +404,19 @@ private struct TemplateEditorSheet: View {
                     Spacer().frame(height: 14)
                     variablesRow
                     if !trimmedBody.isEmpty {
-                        // Exactly the send-time substitution (sample first name
-                        // + the real company name), so what you see is what
-                        // ships.
-                        // #274: every token resolved, because an unresolved
-                        // {address} renders as nothing — which is exactly what
-                        // a broken token looks like.
                         PreviewBubble(
                             label: t("settingsMore.previewFor", ["name": sampleFirstName]),
-                            text: MergeFields.previewTemplate(
-                                trimmedBody,
-                                businessName: company.name,
-                                ourNumberE164: company.numbers
-                                    .first { $0.status == "active" }?.number_e164
-                            )
+                            text: preview
                         )
                     }
                     InlineError(error)
+                    if template != nil {
+                        Button(t("common.delete")) { onDelete() }
+                            .buttonStyle(.secondary(BrandColor.destructive))
+                            .controlSize(.small)
+                            .disabled(saving)
+                            .padding(.top, 14)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -494,9 +463,14 @@ private struct TemplateEditorSheet: View {
             .textFieldStyle(.roundedBorder)
             .lineLimit(3 ... 8)
             .disabled(saving)
-            Text(segmentLine)
-                .font(.golos(12))
-                .foregroundStyle(.secondary)
+            // Counted on the words that go out: an accent in the business's name more than
+            // halves what fits in one part.
+            let meter = segmentMeter(preview, locale: appLocale)
+            if meter.visible {
+                Text(meter.label)
+                    .font(.golos(12))
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -506,7 +480,7 @@ private struct TemplateEditorSheet: View {
     private var categoryField: some View {
         VStack(alignment: .leading, spacing: 6) {
             FieldLabel(t("settingsMore.templateCategory"))
-            TextField(t("settingsMore.templateCategorySample"), text: $category)
+            TextField(t("settingsMore.templateCategory"), text: $category, prompt: Text(verbatim: ""))
                 .textFieldStyle(.roundedBorder)
                 .disabled(saving)
                 .onChange(of: category) { _, next in
@@ -514,13 +488,16 @@ private struct TemplateEditorSheet: View {
                         category = String(next.prefix(templateCategoryMax))
                     }
                 }
-            if !existingCategories.isEmpty {
+            // The one already in the field is not offered again under it.
+            let chosen = category.trimmingCharacters(in: .whitespacesAndNewlines)
+            let offered = existingCategories.filter { $0 != chosen }
+            if !offered.isEmpty {
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: 104), spacing: 8, alignment: .leading)],
                     alignment: .leading,
                     spacing: 8
                 ) {
-                    ForEach(existingCategories, id: \.self) { existing in
+                    ForEach(offered, id: \.self) { existing in
                         Button(existing) { category = existing }
                             .buttonStyle(.secondary)
                             .controlSize(.small)
@@ -545,12 +522,11 @@ private struct TemplateEditorSheet: View {
                 alignment: .leading,
                 spacing: 8
             ) {
-                ForEach(templateVariables) { variable in
-                    Button(variable.label) { draft = appendToken(draft, variable.token) }
+                ForEach(MergeFields.variables) { variable in
+                    Button(t(variable.nameKey)) { draft = appendToken(draft, variable.token) }
                         .buttonStyle(.secondary)
                         .controlSize(.small)
                         .disabled(saving)
-                        .accessibilityHint(variable.hint)
                 }
             }
             Text(t("settingsMore.templateVariablesHint"))

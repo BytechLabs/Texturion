@@ -14,8 +14,9 @@ import { useT } from "@/i18n/provider";
 import { formatScheduleDay, formatWallDay, formatWallDays, formatWallTimes } from "@/lib/format/time";
 
 import { BookingDaysGrid } from "./booking-days-grid";
-import { areAllOff, bookedOn, useBookingDays, useDayMove, warningText } from "./planner-data";
-import type { BookingChange, PlannerWeek } from "./planner-data";
+import { areAllOff, bookedOn, useBookingDays, useDayMove } from "./planner-data";
+import type { BookingChange, DayMove, PlannerWeek } from "./planner-data";
+import { WarningLine } from "./planner-views";
 
 const EVERYBODY = "everybody";
 
@@ -42,15 +43,21 @@ export function MoveDayForm({ week: opened, date, personId, saving, onMove }: {
 
   const nameOf = (id: string | undefined) => week.people.find((candidate) => candidate.id === id)?.name ?? t("tasks.teammate");
   const going = giveTo ?? person;
+  /** Nobody is named on a visit when the one person chosen above goes to it. */
+  const namesOn = (ids: string[]) => (week.people.length === 1 || ids.every((id) => id === going) ? [] : ids.map(nameOf));
   const working = week.people.filter(({ id }) => (going ? id === going : busy.some((candidate) => candidate.id === id)));
-  /** The time a visit has now, when it has to change. Those come first: they are the ones to look at. */
+  /** The time a visit has now, when it has to change. */
   const timeBefore = (visit: { task_id: string; start: string; end: string }) => {
     const before = bookings.filter((booking) => booking.task_id === visit.task_id);
     if (before.length === 0 || before.some((booking) => booking.start === visit.start && booking.end === visit.end)) return null;
     return formatWallTimes(before[0].start, before[0].end, t.locale);
   };
-  const visits = (move?.visits ?? []).toSorted((a, b) =>
-    a.date.localeCompare(b.date) || Number(timeBefore(a) === null) - Number(timeBefore(b) === null));
+  /** The ones to look at come first: another time, then something wrong or nobody going. */
+  const rank = (visit: DayMove["visits"][number]) => {
+    if (timeBefore(visit)) return 0;
+    return visit.warning || visit.assignee_ids.length === 0 ? 1 : 2;
+  };
+  const visits = (move?.visits ?? []).toSorted((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b));
   /** One day is the one chosen in the grid, and doesn't need saying again. */
   const isOverDays = new Set(visits.map((visit) => visit.date)).size > 1;
   const isReady = move !== undefined && !isPlaceholderData && move.save.length + move.remove.length > 0;
@@ -112,7 +119,7 @@ export function MoveDayForm({ week: opened, date, personId, saving, onMove }: {
                 <div className="rounded-md bg-app-tint px-3 py-2.5 text-app-ink">
                   <p className="break-words text-sm font-medium">{visit.title}</p>
                   <p className="text-[13px] text-app-muted tabular-nums">
-                    {[formatWallTimes(visit.start, visit.end, t.locale), ...(week.people.length > 1 ? visit.assignee_ids.map(nameOf) : [])].join(", ")}
+                    {[formatWallTimes(visit.start, visit.end, t.locale), ...namesOn(visit.assignee_ids)].join(", ")}
                     {week.tasks.find((task) => task.id === visit.task_id)?.repeats &&
                       <Repeat className="ml-1 inline size-3 align-[-1px]" strokeWidth={2} role="img" aria-label={t("tasks.repeats")} />}
                   </p>
@@ -128,12 +135,7 @@ export function MoveDayForm({ week: opened, date, personId, saving, onMove }: {
                       {t("tasks.planWas", { time: timeBefore(visit) ?? "" })}
                     </p>
                   )}
-                  {visit.warning && (
-                    <p className="mt-0.5 flex items-start gap-1 text-[13px]">
-                      <TriangleAlert className="mt-0.5 size-3 shrink-0 text-warning" strokeWidth={2} aria-hidden />
-                      {warningText(visit.warning, t)}
-                    </p>
-                  )}
+                  {visit.warning && <WarningLine warning={visit.warning} />}
                 </div>
               </li>
             ))}

@@ -1,9 +1,11 @@
 package com.loonext.android.features.compose
 
 import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.loonext.android.LoonextApp
 import com.loonext.android.features.thread.PickedMention
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
@@ -33,6 +35,7 @@ interface ComposerDrafts {
         saveMode(conversationId, mode)
     }
     suspend fun clear(conversationId: String)
+    suspend fun clearAll() = Unit
     suspend fun loadMentions(conversationId: String): List<PickedMention>
     suspend fun saveMentions(conversationId: String, mentions: List<PickedMention>)
 
@@ -45,9 +48,20 @@ interface ComposerDrafts {
 
 /** The real thing, backed by the `composer-drafts` DataStore. */
 @Suppress("FunctionName")
-fun ComposerDrafts(context: Context): ComposerDrafts = DataStoreComposerDrafts(context)
+fun ComposerDrafts(context: Context): ComposerDrafts = DataStoreComposerDrafts(context) {
+    val app = context.applicationContext as? LoonextApp
+    app == null || app.graph.sessionStore.current() != null
+}
 
-private class DataStoreComposerDrafts(private val context: Context) : ComposerDrafts {
+internal class DataStoreComposerDrafts(
+    private val context: Context,
+    private val signedIn: suspend () -> Boolean,
+) : ComposerDrafts {
+
+    /** A composer saves as it closes, which can be after the session ended and [clearAll] ran. */
+    private suspend fun write(change: (MutablePreferences) -> Unit) {
+        context.composerDraftStore.edit { prefs -> if (signedIn()) change(prefs) }
+    }
 
     private fun key(conversationId: String) = stringPreferencesKey("draft:$conversationId")
     private fun modeKey(conversationId: String) =
@@ -57,7 +71,7 @@ private class DataStoreComposerDrafts(private val context: Context) : ComposerDr
         context.composerDraftStore.data.first()[key(conversationId)].orEmpty()
 
     override suspend fun save(conversationId: String, text: String) {
-        context.composerDraftStore.edit { prefs ->
+        write { prefs ->
             if (text.isBlank()) prefs.remove(key(conversationId))
             else prefs[key(conversationId)] = text
         }
@@ -70,7 +84,7 @@ private class DataStoreComposerDrafts(private val context: Context) : ComposerDr
     }
 
     override suspend fun saveWithMode(conversationId: String, text: String, mode: ComposerMode) {
-        context.composerDraftStore.edit { prefs ->
+        write { prefs ->
             prefs[key(conversationId)] = text
             prefs[modeKey(conversationId)] = if (mode == ComposerMode.Note) "note" else "sms"
         }
@@ -82,6 +96,10 @@ private class DataStoreComposerDrafts(private val context: Context) : ComposerDr
             it.remove(modeKey(conversationId))
             it.remove(mentionKey(conversationId))
         }
+    }
+
+    override suspend fun clearAll() {
+        context.composerDraftStore.edit { it.clear() }
     }
 
     // --- Note mentions ------------------------------------------------------
@@ -105,7 +123,7 @@ private class DataStoreComposerDrafts(private val context: Context) : ComposerDr
     }
 
     override suspend fun saveMentions(conversationId: String, mentions: List<PickedMention>) {
-        context.composerDraftStore.edit { prefs ->
+        write { prefs ->
             if (mentions.isEmpty()) {
                 prefs.remove(mentionKey(conversationId))
             } else {

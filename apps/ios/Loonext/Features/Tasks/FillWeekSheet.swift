@@ -126,13 +126,16 @@ struct FillWeekSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 PlannerSheetHeading(title: text("contactsTasks.planNoRoom"))
                 ForEach(left) { task in
-                    Text(task.title)
-                        .font(.golos(15))
-                        .foregroundStyle(BrandColor.muted600)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(BrandColor.insetDeep, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(task.title)
+                            .font(.golos(15, weight: .medium))
+                            .foregroundStyle(BrandColor.ink)
+                        TaskDueLine(task: task, today: week.today)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(BrandColor.insetDeep, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
             }
         }

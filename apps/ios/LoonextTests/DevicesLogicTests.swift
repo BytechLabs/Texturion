@@ -11,13 +11,15 @@ final class DevicesLogicTests: XCTestCase {
         _ id: String,
         client: String = SessionClient.ios,
         current: Bool = false,
-        lastActive: String = "2026-07-28T10:00:00Z"
+        lastActive: String = "2026-07-28T10:00:00Z",
+        place: String? = nil,
+        agent: String? = nil
     ) -> DeviceSession {
         DeviceSession(
             id: id,
             client: client,
-            user_agent: nil,
-            location: nil,
+            user_agent: agent,
+            location: place,
             signed_in_at: "2026-07-01T10:00:00Z",
             last_active_at: lastActive,
             current: current
@@ -87,22 +89,33 @@ final class DevicesLogicTests: XCTestCase {
         ])
     }
 
-    func testPutsThePhoneInYourHandFirstWhateverItsActivitySays() {
-        let ordered = orderMyDevices([
-            session("busy-laptop", lastActive: "2026-07-28T18:00:00Z"),
-            session("this-phone", current: true, lastActive: "2026-07-20T09:00:00Z"),
-            session("old-tablet", lastActive: "2026-07-25T09:00:00Z"),
+    func testPutsSignInsOfTheSameNameAndPlaceOnOneLineWithTheLatestTime() {
+        let chrome = "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/140.0 Safari/537.36"
+        let web = SessionClient.web
+        let devices = foldDevices([
+            session("old", client: web, lastActive: "2026-07-20T10:00:00Z", place: "Toronto", agent: chrome),
+            session("new", client: web, lastActive: "2026-07-28T10:00:00Z", place: "Toronto", agent: chrome + " x"),
+            session("elsewhere", client: web, lastActive: "2026-07-19T10:00:00Z", place: "Hamilton", agent: chrome),
+            session("no place", client: web, lastActive: "2026-07-18T10:00:00Z", agent: chrome),
+            session("the app", lastActive: "2026-07-17T10:00:00Z", place: "Toronto"),
         ])
-        // The device being read on comes first even though it is the LEAST
-        // recently active — the reader has to identify and dismiss it before
-        // any other row means anything.
-        XCTAssertEqual(ordered.first?.id, "this-phone")
-        // Everything else falls back to most recently active.
-        XCTAssertEqual(ordered.dropFirst().map(\.id), ["busy-laptop", "old-tablet"])
+        XCTAssertEqual(devices.map(\.sessionIds), [["new", "old"], ["elsewhere"], ["no place"], ["the app"]])
+        XCTAssertEqual(devices.first?.name, "Chrome on Windows")
+        XCTAssertEqual(devices.first?.lastActiveAt, "2026-07-28T10:00:00Z")
+    }
+
+    func testKeepsThePhoneInYourHandFirstAndAloneWhateverItsActivitySays() {
+        let devices = foldDevices([
+            session("twin", lastActive: "2026-07-28T18:00:00Z"),
+            session("this-phone", current: true, lastActive: "2026-07-20T09:00:00Z"),
+            session("second-twin", lastActive: "2026-07-25T09:00:00Z"),
+        ])
+        XCTAssertEqual(devices.map(\.sessionIds), [["this-phone"], ["twin", "second-twin"]])
+        XCTAssertEqual(devices.first?.isCurrent, true)
     }
 
     func testLeavesAnEmptyListEmptyRatherThanInventingARow() {
-        XCTAssertTrue(orderMyDevices([]).isEmpty)
+        XCTAssertTrue(foldDevices([]).isEmpty)
     }
 
     func testEveryClientKindHasASymbol() {

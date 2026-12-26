@@ -118,7 +118,7 @@ describe("GET /v1/contacts with a tag", () => {
 
 describe("GET /v1/contacts/export with tags and a selection", () => {
   it("puts a contact's own tags in the tags column, beside its conversation tags", async () => {
-    const sb = stubWithRole("member");
+    const sb = stubWithRole("admin");
     sb.on("GET", "/rest/v1/opt_outs", () => []);
     sb.on("GET", "/rest/v1/contacts", () => [
       {
@@ -154,7 +154,7 @@ describe("GET /v1/contacts/export with tags and a selection", () => {
   });
 
   it("refuses a selection that is not a list of ids", async () => {
-    const sb = stubWithRole("member");
+    const sb = stubWithRole("admin");
     stubFetch(jwksRoute(auth), sb.route);
     const res = await apiRequest(
       app,
@@ -444,6 +444,7 @@ describe("POST /v1/contacts/bulk", () => {
 
   it("soft-deletes the selection, reporting only the rows it touched", async () => {
     const sb = stubWithRole("admin");
+    sb.on("POST", "/rest/v1/audit_log", () => []);
     sb.on("GET", "/rest/v1/contacts", () => [{ id: CONTACT_A }]);
     sb.on("PATCH", "/rest/v1/contacts", () => [{ id: CONTACT_A }]);
     stubFetch(jwksRoute(auth), sb.route);
@@ -465,6 +466,9 @@ describe("POST /v1/contacts/bulk", () => {
     expect(patch.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
     // Only the live ones are named: a stranger's id never reaches the write.
     expect(patch.url.searchParams.get("id")).toBe(`in.(${CONTACT_A})`);
+    // One audit row for the selection, by count and never by name.
+    const [audit] = sb.find("POST", "/rest/v1/audit_log");
+    expect(audit.body).toMatchObject({ action: "contacts.bulk_deleted", after: { count: 1 } });
   });
 
   it("lets a member tag but not delete, because deleting needs records.delete", async () => {

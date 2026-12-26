@@ -75,8 +75,24 @@ class TelecomTransferRingTest {
         assertFalse(registry.hasActiveCalls())
     }
 
+    @Test
+    fun `every ring and call ends together`() = runTest {
+        val bridge = IncomingRings(acceptsLeg = true)
+        val registry = TelecomCallRegistry(ApplicationProvider.getApplicationContext(), backgroundScope, bridge)
+        registry.ensureIncomingCall("answered", "Caller", "")
+        registry.onLegBound("answered", "leg")
+        assertTrue(registry.answerFromNotification("answered"))
+        registry.ensureIncomingCall("ringing", "Other caller", "")
+
+        registry.disconnectAll()
+
+        assertFalse(registry.hasActiveCalls())
+        assertTrue("ringing" in bridge.cancelled)
+    }
+
     private class IncomingRings(private val acceptsLeg: Boolean = false) : TelecomCallRegistry.Bridge {
         val posted = mutableListOf<String>()
+        val cancelled = mutableListOf<String>()
 
         override fun showIncomingCall(session: String, callerName: String, callerNumber: String) {
             posted += callerName
@@ -92,6 +108,8 @@ class TelecomTransferRingTest {
         override fun mirrorRouteToTelnyx(route: AudioRoute) = Unit
         override fun onCallRegistered(session: String, callerName: String, callerNumber: String) = Unit
         override fun onCallUnregistered(session: String) = Unit
-        override fun cancelIncomingCall(session: String) = Unit
+        override fun cancelIncomingCall(session: String) {
+            cancelled += session
+        }
     }
 }

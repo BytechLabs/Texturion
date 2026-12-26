@@ -150,7 +150,7 @@ final class RegistrationTests: XCTestCase {
         let need = try XCTUnwrap(company.needs_you)
         XCTAssertEqual(
             numberNeedWords(need, locale: "en")?.message,
-            "(415) 555-0123 can't move yet. Your old provider needs a change"
+            "(415) 555-0123 can't move yet"
         )
         XCTAssertEqual(numberNeedWords(need, locale: "fr-CA")?.action, "Corriger")
         XCTAssertNil(numberNeedWords(NumberNeed(kind: "something_new"), locale: "en"))

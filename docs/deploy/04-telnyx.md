@@ -61,10 +61,33 @@ member** on a single shared **credential connection**:
 `POST /v2/credential_connections` with `connection_name`, a random
 `user_name`/`password` (never used by clients — members get their own
 credentials), `webhook_event_url` = the SAME `/webhooks/telnyx` endpoint,
-`webhook_api_version: "2"`, `outbound.outbound_voice_profile_id` = the §1
-profile, `inbound.codecs: ["OPUS","G722","G711U"]`. Copy the id → the
+`webhook_api_version: "2"`, **no outbound voice profile** (see below),
+`inbound.codecs: ["OPUS","G722","G711U"]`. Copy the id → the
 `TELNYX_WEBRTC_CONNECTION_ID` Worker secret. Done for prod on 2026-07-11
 (connection "loonext-webrtc").
+
+> **No outbound voice profile on this connection.** The apps only answer calls
+> on it: the API dials the customer and every ring leg from the VOICE
+> connection, which keeps its profile. Without a profile Telnyx refuses a call
+> to a phone number from this connection with `403` / `D38` ("No outbound voice
+> profile assigned to connection"), and still delivers calls to its SIP
+> usernames. The rig's `nonprod-webrtc` connection is set up the same way.
+>
+> To change a connection that has one:
+> 1. `GET /v2/credential_connections/{id}` with the `TELNYX_WEBRTC_CONNECTION_ID`
+>    value, and keep `outbound.outbound_voice_profile_id` in case you revert.
+> 2. In the portal, open that credential connection's outbound settings and
+>    clear its Outbound Voice Profile. By API:
+>    `PATCH /v2/credential_connections/{id}` with
+>    `{"outbound": {"outbound_voice_profile_id": null}}`. Telnyx does not
+>    document `null` here, so step 3 decides whether it worked.
+> 3. `GET` it again: the profile must be empty, and
+>    `sip_uri_calling_preference` must still be `"internal"`.
+> 4. Place one call from the app and answer one in it. If either fails, put the
+>    old profile id back with the same `PATCH`.
+>
+> Do not remove the profile from the Call-Control application, and do not
+> disable or delete the profile itself: both carry every real call.
 
 > **REQUIRED for INBOUND ringing (#135, learned the hard way in prod):** this
 > connection MUST have `sip_uri_calling_preference: "internal"` —
@@ -285,6 +308,13 @@ code `40333` to a send on a messaging profile (and fires
 `messaging-profile.spend-limit-reached`, which the API acknowledges and does
 nothing with; the first refused text raises an ops notice, see "Who hears
 about it").
+
+One workspace cannot use up that shared limit: each has its own daily budget for
+outbound calls (`DAILY_CALL_BUDGET_CENTS` in `apps/api/src/billing/plans.ts`),
+at most half of the USD 25, checked before a call is dialed. The team gets an ops
+notice when all outbound calls together pass 50% and 80%
+(`apps/api/src/calls/daily-budget.ts`). If you raise the limit on the profile,
+raise `TELNYX_DAILY_SPEND_LIMIT_USD` in `apps/api/src/telnyx/spend-limits.ts` too.
 
 ### Sizing, from evidence
 

@@ -58,7 +58,7 @@ final class DestinationClockCopyTests: XCTestCase {
         // Our own clock must not read as the customer's.
         XCTAssertEqual(
             theirTimeLine(clock(source: "company")),
-            "It's about 9pm at your business. We don't know their timezone."
+            "It's about 9pm at your business. We don't know their time zone."
         )
     }
 

@@ -28,6 +28,22 @@ func isLandlineOrderOpen(_ order: TextEnablementOrder) -> Bool {
     order.status != TextEnablementStatus.completed && order.status != TextEnablementStatus.cancelled
 }
 
+/// A transfer that only moves again once somebody here does something.
+func portNeedsSomebody(_ port: PortRequest) -> Bool {
+    port.status == PortStatus.exception || port.status == PortStatus.draft || port.assignment_blocked
+}
+
+/// The same for texting being added to a landline.
+func landlineNeedsSomebody(_ order: TextEnablementOrder) -> Bool {
+    order.status == TextEnablementStatus.failed || needsDocuments(order)
+}
+
+/// The number the app's banner names goes first; the rest keep their order.
+func bannerNumberFirst<T>(_ items: [T], _ need: NumberNeed?, e164: (T) -> String?) -> [T] {
+    guard let number = need?.number else { return items }
+    return items.filter { e164($0) == number } + items.filter { e164($0) != number }
+}
+
 /// Whether US texting is still being registered. False where nobody asked for it yet.
 func isRegistrationUnfinished(
     country: String, usTextingEnabled: Bool, registration: RegistrationDetailPair

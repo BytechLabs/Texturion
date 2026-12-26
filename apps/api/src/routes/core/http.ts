@@ -3,7 +3,7 @@
  * conventions). Everything here throws ApiError so the app-level onError hook
  * renders the stable `{ error: { code, message } }` envelope.
  */
-import type { Context } from "hono";
+import type { Context, Next } from "hono";
 import { z } from "zod";
 
 import { ApiError } from "../../http/errors";
@@ -22,15 +22,25 @@ export function optionalIdempotencyKey(c: Context): string | null {
   return key;
 }
 
+/**
+ * The most a JSON body may hold. A route that takes more, such as one with a photo in
+ * the body, calls `assertBodyWithinLimit` with its own size first.
+ */
+export const MAX_JSON_BODY_BYTES = 1024 * 1024;
+
+const requestsWithOwnLimit = new WeakSet<Request>();
+
 /** Parse and zod-validate a JSON body; any failure is 422 `validation_failed`. */
 export async function parseJsonBody<S extends z.ZodType>(
   c: Context,
   schema: S,
 ): Promise<z.output<S>> {
+  assertJsonBodyWithinLimit(c);
   let raw: unknown;
   try {
     raw = await c.req.json();
-  } catch {
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
     throw new ApiError("validation_failed", "Request body must be valid JSON.");
   }
   const result = schema.safeParse(raw);
@@ -56,6 +66,7 @@ export async function parseOptionalJsonBody<S extends z.ZodType>(
   c: Context,
   schema: S,
 ): Promise<z.output<S>> {
+  assertJsonBodyWithinLimit(c);
   const text = (await c.req.text()).trim();
   let raw: unknown = {};
   if (text.length > 0) {
@@ -91,23 +102,49 @@ function summarizeIssues(error: z.ZodError): string {
 }
 
 /**
- * Cheap DoS guard for multipart routes (SPEC §10): reject an oversized upload
- * from its declared Content-Length BEFORE `formData()` buffers the whole body
- * into Worker memory. Best-effort by design — a chunked request carries no
- * Content-Length and falls through to the per-file size checks that run after
- * parsing — but a declared length over the cap is refused without reading a
- * single body byte.
+ * Keep a request body under `maxBytes`. Call it before anything reads the body.
+ *
+ * A declared Content-Length over the limit is refused without reading a byte. When
+ * no length is declared, the body is counted as it is read, and reading stops with
+ * the same refusal once it passes the limit.
  */
 export function assertBodyWithinLimit(c: Context, maxBytes: number): void {
-  const header = c.req.header("Content-Length");
-  if (header === undefined) return;
-  const declared = Number(header);
-  if (Number.isFinite(declared) && declared > maxBytes) {
-    throw new ApiError(
-      "validation_failed",
-      `Request body exceeds the ${Math.ceil(maxBytes / (1024 * 1024))} MB upload limit.`,
+  const declared = Number(c.req.header("Content-Length") ?? Number.NaN);
+  if (declared > maxBytes) throw bodyTooLarge(maxBytes);
+
+  const request = c.req.raw;
+  if (Number.isNaN(declared) && request.body && !request.bodyUsed) {
+    let received = 0;
+    const counted = request.body.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          received += chunk.byteLength;
+          if (received > maxBytes) controller.error(bodyTooLarge(maxBytes));
+          else controller.enqueue(chunk);
+        },
+      }),
     );
+    // Node needs `duplex` for a streamed body; the Workers types leave it out.
+    c.req.raw = new Request(request, { body: counted, duplex: "half" } as RequestInit);
   }
+  requestsWithOwnLimit.add(c.req.raw);
+}
+
+export function assertJsonBodyWithinLimit(c: Context): void {
+  if (!requestsWithOwnLimit.has(c.req.raw)) assertBodyWithinLimit(c, MAX_JSON_BODY_BYTES);
+}
+
+/** `assertJsonBodyWithinLimit` for every route under a path. */
+export async function limitJsonBody(c: Context, next: Next): Promise<void> {
+  assertJsonBodyWithinLimit(c);
+  await next();
+}
+
+function bodyTooLarge(maxBytes: number): ApiError {
+  return new ApiError(
+    "validation_failed",
+    `Request body exceeds the ${Math.ceil(maxBytes / (1024 * 1024))} MB upload limit.`,
+  );
 }
 
 /**

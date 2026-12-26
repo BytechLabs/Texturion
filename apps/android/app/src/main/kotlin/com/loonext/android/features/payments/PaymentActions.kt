@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.size
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.net.ApiDecodeException
-import com.loonext.android.features.thread.ActionMenu
-import com.loonext.android.features.thread.LineAction
+import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
@@ -55,7 +55,7 @@ fun paidWays(onPick: (String) -> Unit): List<LineAction> = PAID_BY_HAND.map { wa
     ) { onPick(way) }
 }
 
-/** What can be done about money a customer owes, the same in a thread and on For you (D230). */
+/** What can be done about money a customer owes, the same in a thread and on For you (D248). */
 class PaymentChanger(
     private val repo: PaymentsRepository,
     private val companyId: String,

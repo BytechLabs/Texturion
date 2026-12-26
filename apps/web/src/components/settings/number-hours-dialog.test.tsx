@@ -10,7 +10,7 @@
  * would look wrong until somebody changed the workspace hours and one number
  * ignored them.
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NumberHoursDialog, patchFrom } from "./number-hours-dialog";
 import { toFormState } from "@/lib/settings/business-hours-form";
@@ -55,6 +55,8 @@ describe("#307 when this line is open", () => {
     // Never an empty week. A blank grid cannot tell an owner when the line is
     // open today, and showing that before it changes is this dialog's job.
     open();
+    expect(screen.queryByLabelText("Monday open time")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Monday, 8\sAM/ }));
     expect(
       screen.getByLabelText<HTMLInputElement>("Monday open time").value,
     ).toBe("08:00");

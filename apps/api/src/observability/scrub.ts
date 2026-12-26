@@ -55,7 +55,7 @@ export function redactEmails(text: string): string {
  * Enumerated, not sniffed: a heuristic that misjudged a token would send it in
  * full, which is the wrong direction to be wrong in.
  */
-export const TOKEN_PATH_PREFIXES = ["photos", "invite", "pay", "q"] as const;
+export const TOKEN_PATH_PREFIXES = ["photos", "invite", "pay", "q", "calendar"] as const;
 const TOKEN_REDACTED = "[token]";
 const TOKEN_SEGMENT_PATTERN = new RegExp(
   `/(${TOKEN_PATH_PREFIXES.join("|")})/[^/?#]+`,
@@ -119,6 +119,11 @@ function stripQueryAndHash(url: string): string {
  */
 export function scrubUrl(url: string): string {
   return redactPhones(redactTokenPaths(stripQueryAndHash(url)));
+}
+
+/** A request's path as a log line may hold it. */
+export function loggedPath(url: string): string {
+  return scrubUrl(new URL(url).pathname);
 }
 
 /** Keys that carry a person's name: `name`, `*_name`, `*-name`, `*Name`. */

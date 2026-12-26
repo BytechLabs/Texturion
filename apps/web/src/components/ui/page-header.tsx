@@ -14,6 +14,7 @@ export function PageHeader({
   views,
   secondary,
   primary,
+  picking = false,
   className,
 }: {
   title: string;
@@ -27,6 +28,8 @@ export function PageHeader({
   secondary?: React.ReactNode;
   /** The one main action. Pass a default (filled) Button. */
   primary?: React.ReactNode;
+  /** Rows are being picked, so their bar has the main action. The buttons keep their space. */
+  picking?: boolean;
   className?: string;
 }) {
   return (
@@ -41,8 +44,10 @@ export function PageHeader({
         {description && <p className="mt-1 text-sm text-app-muted">{description}</p>}
       </div>
       {views && <div className="order-last w-full md:order-none md:w-auto">{views}</div>}
-      {secondary && <div className="flex flex-wrap items-center gap-2">{secondary}</div>}
-      {primary}
+      <div className="contents" style={picking ? { visibility: "hidden" } : undefined}>
+        {secondary && <div className="flex flex-wrap items-center gap-2">{secondary}</div>}
+        {primary}
+      </div>
     </header>
   );
 }

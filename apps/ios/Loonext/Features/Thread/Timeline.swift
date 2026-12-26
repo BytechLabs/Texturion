@@ -644,7 +644,7 @@ func paymentEventLine(
 
     let head: String
     switch event.type {
-    // D230: written down by the crew, so it was never asked for.
+    // D248: written down by the crew, so it was never asked for.
     case "payment_requested" where money(cents) != nil && event.payload["reopened"]?.boolValue == true:
         head = say("thread.sysPaymentReopened", ["by": actor, "amount": money(cents) ?? ""])
 

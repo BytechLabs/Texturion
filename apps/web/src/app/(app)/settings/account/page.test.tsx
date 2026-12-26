@@ -17,17 +17,18 @@ interface Request {
   body?: unknown;
 }
 
-const { state, apiFetch, getUser, endSession, push } = vi.hoisted(() => ({
+const { state, apiFetch, getUser, updateUser, endSession, push } = vi.hoisted(() => ({
   state: { role: "member" },
   apiFetch: vi.fn<(path: string, request?: Request) => Promise<unknown>>(),
   getUser: vi.fn(),
+  updateUser: vi.fn(),
   endSession: vi.fn(),
   push: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push }) }));
 vi.mock("@/lib/supabase/browser", () => ({
-  getSupabaseBrowser: () => ({ auth: { getUser } }),
+  getSupabaseBrowser: () => ({ auth: { getUser, updateUser } }),
 }));
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
 vi.mock("@/lib/auth/end-session", () => ({ endSessionOnThisDevice: endSession }));
@@ -100,6 +101,7 @@ beforeEach(() => {
   ownedNames = [];
   apiFetch.mockReset().mockImplementation(async (path, request) => answer(path, request));
   getUser.mockReset().mockResolvedValue({ data: { user: { email: "sam@example.test" } }, error: null });
+  updateUser.mockReset().mockResolvedValue({ error: null });
   endSession.mockReset().mockResolvedValue(undefined);
   push.mockReset();
 });
@@ -147,13 +149,60 @@ describe("your profile", () => {
   });
 });
 
+describe("keyboard shortcuts", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("can be turned off on a computer, and aren't mentioned on a phone", () => {
+    const width = (matches: boolean) =>
+      vi.stubGlobal("matchMedia", () => ({
+        matches,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+    width(true);
+    open();
+    expect(screen.queryByRole("switch", { name: "Keyboard shortcuts" })).not.toBeNull();
+    cleanup();
+    width(false);
+    open();
+    expect(screen.queryByRole("switch", { name: "Keyboard shortcuts" })).toBeNull();
+  });
+});
+
 describe("signing in", () => {
   it("shows the address, the password and the second step", async () => {
     open();
     await appears(() => screen.queryByText("sam@example.test"));
-    expect(button("Change email")).not.toBeNull();
-    expect(button("Change password")).not.toBeNull();
-    await appears(() => button("Use an authenticator app"));
+    expect(button("Password")).not.toBeNull();
+    await appears(() => button("Two-factor authentication Off"));
+  });
+
+  it("changes the address in a form the row opens, and says to confirm from both", async () => {
+    open();
+    await appears(() => button("Email sam@example.test"));
+    fireEvent.click(screen.getByRole("button", { name: "Email sam@example.test" }));
+    fireEvent.change(dialog().getByLabelText("New email"), {
+      target: { value: "sam.reed@example.test" },
+    });
+    fireEvent.click(dialog().getByRole("button", { name: "Change email" }));
+    await waitFor(() =>
+      expect(updateUser).toHaveBeenCalledWith({
+        email: "sam.reed@example.test",
+        data: { locale: "en" },
+      }),
+    );
+    await appears(() => screen.queryByText(/We've emailed both your old and new address/));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("doesn't open a form for an address Apple made", async () => {
+    getUser.mockResolvedValue({
+      data: { user: { email: "x7@privaterelay.appleid.com" } },
+      error: null,
+    });
+    open();
+    await appears(() => screen.queryByText("x7@privaterelay.appleid.com"));
+    expect(screen.queryByRole("button", { name: /^Email/ })).toBeNull();
   });
 
   it("can be tried again without reloading the page", async () => {
@@ -223,17 +272,23 @@ describe("deleting your account", () => {
   it("tells an owner what comes first, with the way there", async () => {
     ownedNames = ["Reed Roofing"];
     open("owner");
-    await appears(() => screen.queryByText(/^You own Reed Roofing\. .* give it to a teammate/));
-    expect(button("Delete account")).toBeNull();
-    const href = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
-    expect(href("Change owner")).toBe("/settings/team#ownership");
-    expect(href("Close workspace")).toBe("/settings/workspace#close-workspace");
+    await appears(() => button("Delete account"));
+    expect(button("Change owner")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    expect(dialog().queryByText(/^You own Reed Roofing\. .* give it to a teammate/)).not.toBeNull();
+    expect(dialog().queryByRole("button", { name: "Delete account" })).toBeNull();
+    fireEvent.click(dialog().getByRole("button", { name: "Change owner" }));
+    expect(push).toHaveBeenLastCalledWith("/settings/team#ownership");
+    fireEvent.click(dialog().getByRole("button", { name: "Close workspace" }));
+    expect(push).toHaveBeenLastCalledWith("/settings/workspace#close-workspace");
   });
 
-  it("names what a member owns elsewhere, without links to this workspace", async () => {
+  it("names what a member owns elsewhere, without the way to this one", async () => {
     ownedNames = ["Harbour Painting", "Reed Siding"];
     open("member");
-    await appears(() => screen.queryByText(/^You own Harbour Painting and Reed Siding\./));
-    expect(screen.queryByRole("link", { name: "Change owner" })).toBeNull();
+    await appears(() => button("Delete account"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    expect(dialog().queryByText(/^You own Harbour Painting and Reed Siding\./)).not.toBeNull();
+    expect(button("Change owner")).toBeNull();
   });
 });

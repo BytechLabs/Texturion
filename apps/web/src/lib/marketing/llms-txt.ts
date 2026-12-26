@@ -285,7 +285,7 @@ Website: https://loonext.com
 - A plain text up to 160 characters counts as one text; longer or emoji texts count as more; the composer shows the count before you send.
 - One-time $${US_REGISTRATION_FEE_DOLLARS} fee to register with the phone companies, for US businesses (and Canadian businesses that enable US texting). Charged once, ever, never again after a cancel/return. So a US shop pays $${PLAN_PRICING.starter.monthlyDollars + US_REGISTRATION_FEE_DOLLARS} the first month, then $${PLAN_PRICING.starter.monthlyDollars} every month after. Canadian businesses that don't text US numbers never pay it.
 - Spending cap you control, with email alerts at 80% and 100% of your included texting; hit the cap and sending pauses until you raise it (one click for account owners). No surprise bills.
-- Storage is free on every plan: files on notes and saved picture messages are kept with no caps, no meter, and no storage add-on. Uploads never pause and inbound pictures never stop being saved because of space.
+- Storage is free on every plan: files on notes and saved picture messages are kept with no storage add-on. Files a crew uploads can fill up to 100 GB on Starter and 400 GB on Pro; pictures customers send never count and never stop being saved because of space.
 
 - Picture messages (MMS) are included on every plan, both directions, nothing to turn on: receiving photos is free, and sending photos draws on the same fair-use texting and overage rules as everything else you send (counting mechanics at https://loonext.com/legal/fair-use).
 

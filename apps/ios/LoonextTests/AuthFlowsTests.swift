@@ -336,6 +336,12 @@ final class SignOutClearsLocalStateTests: XCTestCase {
             "the session ending must drop the per-company unread bookkeeping, or the "
                 + "next person holding this phone inherits the last member's counts"
         )
+        for step in [
+            "CallsManager.peek()?.endSession()", "outbox?.clear()", "ComposerDrafts.forgetAll()",
+            "SharedAttachments.discardAll()", "PushCoordinator.endSession()", "realtime.endSession()",
+        ] {
+            XCTAssertTrue(body.contains(step), "\(step) must run however the session ended")
+        }
 
         // And the store actually fires it. Registering a listener nobody calls is the
         // same bug in a different place.

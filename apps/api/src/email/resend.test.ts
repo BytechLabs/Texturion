@@ -57,17 +57,16 @@ describe(sendEmail, () => {
     });
   });
 
-  it("sends one email_sent event per send, under the system id and with nothing else", async () => {
+  it("sends one email_sent event per message, under the system id and with nothing else", async () => {
     const harness = makeHarness([
-      endpoint("POST", /api\.resend\.com\/emails/, () => ({ id: "em_1" })),
+      endpoint("POST", /api\.resend\.com\/emails\/batch$/, () => ({ data: [{ id: "em_1" }, { id: "em_2" }] })),
     ]);
     stubFetch(harness.route);
 
     await sendEmail(env, { to: ["a@example.com", "b@example.com"], subject: "s", html: "h", text: "t" });
 
-    expect(eventsCaptured("email_sent")).toEqual([
-      { event: "email_sent", distinctId: "loonext-api", properties: {} },
-    ]);
+    const event = { event: "email_sent", distinctId: "loonext-api", properties: {} };
+    expect(eventsCaptured("email_sent")).toEqual([event, event]);
   });
 
   it("sends no email_sent for a send Resend refused", async () => {
@@ -82,20 +81,45 @@ describe(sendEmail, () => {
     expect(eventsCaptured("email_sent")).toEqual([]);
   });
 
-  it("passes multiple recipients through as-is", async () => {
+  it("writes to each recipient separately, in one request", async () => {
     const harness = makeHarness([
-      endpoint("POST", /api\.resend\.com\/emails/, () => ({ id: "em_1" })),
+      endpoint("POST", /api\.resend\.com\/emails\/batch$/, () => ({ data: [{ id: "em_1" }, { id: "em_2" }] })),
     ]);
     stubFetch(harness.route);
-    await sendEmail(env, {
+    const result = await sendEmail(env, {
       to: ["a@example.com", "b@example.com"],
       subject: "s",
       html: "<p>h</p>",
       text: "t",
+      idempotencyKey: "notice-1",
     });
-    expect(
-      (harness.callsTo("POST", /emails/)[0].json() as { to: string[] }).to,
-    ).toEqual(["a@example.com", "b@example.com"]);
+    expect(result).toEqual({ id: "em_1" });
+    const calls = harness.callsTo("POST", /emails/);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].headers.get("idempotency-key")).toBe("notice-1");
+    expect((calls[0].json() as { to: string[]; subject: string }[]).map(({ to, subject }) => ({ to, subject }))).toEqual([
+      { to: ["a@example.com"], subject: "s" },
+      { to: ["b@example.com"], subject: "s" },
+    ]);
+  });
+
+  it("splits a long list into requests Resend takes, each with its own key", async () => {
+    const harness = makeHarness([
+      endpoint("POST", /api\.resend\.com\/emails\/batch$/, () => ({ data: [{ id: "em_1" }] })),
+      endpoint("POST", /api\.resend\.com\/emails$/, () => ({ id: "em_last" })),
+    ]);
+    stubFetch(harness.route);
+    const to = Array.from({ length: 201 }, (_, index) => `person${index}@example.com`);
+    await expect(
+      sendEmail(env, { to, subject: "s", html: "h", text: "t", idempotencyKey: "notice-1" }),
+    ).resolves.toEqual({ id: "em_1" });
+
+    const calls = harness.callsTo("POST", /emails/);
+    expect(calls.map((call) => call.headers.get("idempotency-key"))).toEqual([
+      "notice-1", "notice-1:100", "notice-1:200",
+    ]);
+    const sent = calls.flatMap((call) => call.json() as { to: string[] } | { to: string[] }[]);
+    expect(sent.map((message) => message.to)).toEqual(to.map((address) => [address]));
   });
 
   it("throws on a non-2xx response, surfacing the status", async () => {

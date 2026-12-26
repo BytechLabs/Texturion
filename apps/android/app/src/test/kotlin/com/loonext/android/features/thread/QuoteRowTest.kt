@@ -11,6 +11,7 @@ import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuoteContact
 import com.loonext.android.features.quotes.QuoteStatus
 import com.loonext.android.features.quotes.QuoteTask
+import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.theme.LoonextTheme
 import java.time.Instant
 import org.junit.Assert.assertEquals

@@ -6,12 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freeGreetingName, GreetingRecorder } from "./greeting-recorder";
 import type * as VoicemailGreetings from "@/lib/api/voicemail-greetings";
 
-const { recordMutate, captureMutate, refetchCompany, rows, toastSuccess, toastError } =
+const { recordMutate, captureMutate, deleteMutate, refetchCompany, rows, toastSuccess, toastError } =
   vi.hoisted(() => ({
     recordMutate: vi.fn(),
     captureMutate: vi.fn(),
+    deleteMutate: vi.fn(),
     refetchCompany: vi.fn(),
-    rows: { current: [] as { id: string; name: string }[] },
+    rows: { current: [] as { id: string; name: string; duration_ms?: number }[] },
     toastSuccess: vi.fn(),
     toastError: vi.fn(),
   }));
@@ -23,6 +24,7 @@ vi.mock("@/lib/api/voicemail-greetings", async () => ({
   ...(await vi.importActual<typeof VoicemailGreetings>("@/lib/api/voicemail-greetings")),
   useVoicemailGreetings: () => ({ data: { data: rows.current } }),
   useRecordGreeting: () => ({ isPending: false, mutateAsync: recordMutate }),
+  useDeleteGreeting: () => ({ isPending: false, mutate: deleteMutate }),
   useGreetingCaptureCall: () => ({ isPending: false, mutateAsync: captureMutate }),
 }));
 vi.mock("sonner", () => ({
@@ -32,6 +34,7 @@ vi.mock("sonner", () => ({
 /** Records whatever it is given and stops when told to, like a browser that allowed the mic. */
 class FakeRecorder {
   mimeType = "audio/webm";
+  stream = { getTracks: () => [] };
   ondataavailable: ((event: { data: Blob }) => void) | null = null;
   onstop: (() => void) | null = null;
   start() {
@@ -56,6 +59,11 @@ async function recordTake(button = "Record your own voice") {
   fireEvent.click(screen.getByRole("button", { name: button }));
   fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
   await screen.findByRole("button", { name: "Use this recording" });
+}
+
+async function openPhoneForm() {
+  fireEvent.click(screen.getByRole("button", { name: "Record your own voice" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Record by phone" }));
 }
 
 beforeEach(() => {
@@ -107,6 +115,24 @@ describe(GreetingRecorder, () => {
     expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Voicemail greeting 2");
   });
 
+  it("offers no new recording once the workspace has all it can keep", () => {
+    rows.current = Array.from({ length: 25 }, (_, index) => ({
+      id: `g${index}`,
+      name: `Greeting ${index}`,
+      duration_ms: 5000,
+    }));
+    render(<GreetingRecorder useFor="voicemail" />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText(/You have 25 greetings/)).not.toBeNull();
+
+    // Any of them can go, without callers hearing it first.
+    fireEvent.click(screen.getByRole("combobox", { name: "Choose one to delete" }));
+    fireEvent.click(screen.getByRole("option", { name: /^Greeting 7 / }));
+    expect(deleteMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(deleteMutate).toHaveBeenCalledWith("g7", expect.anything());
+  });
+
   it("records an after-hours greeting for after hours only", async () => {
     render(<GreetingRecorder useFor="after_hours" />);
     await recordTake("Record an after-hours greeting");
@@ -118,18 +144,26 @@ describe(GreetingRecorder, () => {
     );
   });
 
+  it("is one button, and offers the phone once it is pressed", async () => {
+    render(<GreetingRecorder useFor="voicemail" />);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    await openPhoneForm();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Use this recording" })).toBeNull();
+  });
+
   it("says where to allow a blocked microphone", async () => {
     setMicrophone(false);
     render(<GreetingRecorder useFor="voicemail" />);
     fireEvent.click(screen.getByRole("button", { name: "Record your own voice" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/address bar/i);
-    expect(alert.textContent).toMatch(/record by phone/i);
+    expect(screen.getByRole("button", { name: "Record by phone" })).toBeInstanceOf(Element);
   });
 
   it("records by phone with nothing to fill in but the number", async () => {
     const view = render(<GreetingRecorder useFor="voicemail" />);
-    fireEvent.click(screen.getByRole("button", { name: "Record by phone" }));
+    await openPhoneForm();
     const to = await screen.findByLabelText<HTMLInputElement>("Your number");
     expect(to.type).toBe("tel");
     expect(screen.queryByLabelText("Name")).toBeNull();
@@ -157,7 +191,7 @@ describe(GreetingRecorder, () => {
 
   it("still reports the recording when the calling window was closed", async () => {
     const view = render(<GreetingRecorder useFor="voicemail" />);
-    fireEvent.click(screen.getByRole("button", { name: "Record by phone" }));
+    await openPhoneForm();
     fireEvent.change(await screen.findByLabelText("Your number"), {
       target: { value: "613 555 0199" },
     });
@@ -174,7 +208,7 @@ describe(GreetingRecorder, () => {
   it("keeps the phone form when the call could not be placed", async () => {
     captureMutate.mockRejectedValueOnce(new Error("nope"));
     render(<GreetingRecorder useFor="voicemail" />);
-    fireEvent.click(screen.getByRole("button", { name: "Record by phone" }));
+    await openPhoneForm();
     fireEvent.change(await screen.findByLabelText("Your number"), {
       target: { value: "+16135550199" },
     });

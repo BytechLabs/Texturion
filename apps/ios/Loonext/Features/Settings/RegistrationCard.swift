@@ -119,21 +119,16 @@ struct RegistrationSteps: View {
 
             if let rejected {
                 Spacer().frame(height: 8)
-                // #352: the carrier's token translated into what happened and
-                // the one thing to change, with a jump to the field it concerns.
-                // G7 has required plain language here since before launch; the
-                // raw reason shipped.
                 RejectionNotice(
-                    domain: .registration,
+                    scope: scope,
                     reason: rejected.rejection_reason,
                     submissionCount: rejected.submission_count,
-                    onGoToField: { focusField = $0 },
-                    helpScope: scope
+                    onGoToField: { focusField = $0 }
                 )
             } else if let campaign = registration.campaign, campaign.status == RegistrationStatus.suspended {
                 ReadOnlyLine(text("settingsMore.regSuspendedDetail"))
                     .padding(.top, 8)
-                if let reason = campaign.rejection_reason {
+                if let reason = suspendedReason(campaign.rejection_reason) {
                     ReadOnlyLine(AppStrings.translate(appLocale, "settingsMore.regSuspendedReason", ["reason": reason]))
                         .padding(.top, 6)
                 }
@@ -183,6 +178,12 @@ struct RegistrationSteps: View {
 
     private func text(_ key: String) -> String {
         AppStrings.translate(appLocale, key)
+    }
+
+    /// Why the carriers stopped it, or nil when all they sent is a code.
+    private func suspendedReason(_ raw: String?) -> String? {
+        let reading = readRejection(.registration, raw, locale: appLocale)
+        return reading.known.isEmpty ? reading.said : reading.known.map(\.what).joined(separator: " ")
     }
 
     private func resubmit() {

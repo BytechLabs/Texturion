@@ -1,6 +1,7 @@
 package com.loonext.android.features.settings
 
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.NumberNeed
 import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.PhoneNumberSummary
 
@@ -37,6 +38,18 @@ internal fun isTransferOpen(port: PortRequest, numbers: List<PhoneNumberSummary>
 
 internal fun isLandlineOrderOpen(order: TextEnablementOrder): Boolean =
     order.status != TextEnablementStatus.COMPLETED && order.status != TextEnablementStatus.CANCELLED
+
+/** A transfer that only moves again once somebody here does something. */
+internal fun portNeedsSomebody(port: PortRequest): Boolean =
+    port.status == PortStatus.EXCEPTION || port.status == PortStatus.DRAFT || port.assignment_blocked
+
+/** The same for texting being added to a landline. */
+internal fun landlineNeedsSomebody(order: TextEnablementOrder): Boolean =
+    order.status == TextEnablementStatus.FAILED || needsDocuments(order)
+
+/** The number the app's banner names goes first; the rest keep their order. */
+internal fun <T> bannerNumberFirst(items: List<T>, need: NumberNeed?, e164: (T) -> String?): List<T> =
+    items.sortedByDescending { need?.number != null && e164(it) == need.number }
 
 /** Whether US texting is still being registered. False where nobody asked for it yet. */
 internal fun isRegistrationUnfinished(

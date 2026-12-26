@@ -105,7 +105,8 @@ export interface ConversationActionsInput {
   blocked: boolean;
   unblocking: boolean;
   /** Absent where the surface does not know the contact's opt-out state. */
-  optOut?: { optedOut: boolean; carrierEnforced: boolean };
+  /** `canOptIn` is false for a member who may not text from this conversation's number. */
+  optOut?: { optedOut: boolean; carrierEnforced: boolean; canOptIn?: boolean };
   /** What this surface can offer at all. */
   surface: {
     openHref?: string;
@@ -407,7 +408,9 @@ export function buildConversationActions(
       label: t("thread.markOptedInAgain"),
       icon: Undo2,
       group: "danger",
-      allowed: Boolean(input.optOut?.optedOut && !input.optOut.carrierEnforced),
+      allowed: Boolean(
+        input.optOut?.optedOut && !input.optOut.carrierEnforced && input.optOut.canOptIn !== false,
+      ),
       onSelect: run.optIn,
     },
     {
@@ -465,7 +468,7 @@ export function useConversationActions({
 }: {
   conversation: ConversationLike;
   /** Absent on surfaces that do not know the contact's opt-out state. */
-  optOut?: { optedOut: boolean; source: OptOutSource | null };
+  optOut?: { optedOut: boolean; source: OptOutSource | null; canOptIn?: boolean };
   openHref?: string;
   onCatchUp?: () => void;
   onDeleted?: () => void;
@@ -648,6 +651,7 @@ export function useConversationActions({
     optOut: optOut && {
       optedOut: optOut.optedOut,
       carrierEnforced: isCarrierEnforcedOptOut(optOut.source),
+      canOptIn: optOut.canOptIn,
     },
     surface: {
       openHref,

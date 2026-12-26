@@ -251,6 +251,7 @@ describe("PATCH /v1/scheduled-messages/:id follows the machine (#722)", () => {
     sb.on("GET", "/rest/v1/scheduled_messages", () => ({
       status: "held",
       conversation_id: CONVERSATION_ID,
+      created_by: auth.subject,
       conversations: null,
     }));
     sb.on("GET", "/rest/v1/messages", () => [{ created_at: lastInbound }]);
@@ -274,6 +275,34 @@ describe("PATCH /v1/scheduled-messages/:id follows the machine (#722)", () => {
       held_reason_key: null,
       next_attempt_at: null,
     });
+  });
+
+  it("hands a rescheduled text to the person who picked the time only when its author can no longer text", async () => {
+    const author = "77777777-8888-4999-8aaa-bbbbbbbbbbbb";
+    for (const authorMayText of [true, false]) {
+      const sb = supabaseStub(env);
+      sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+      sb.on("GET", "/rest/v1/scheduled_messages", () => ({
+        status: "held",
+        conversation_id: CONVERSATION_ID,
+        created_by: author,
+        conversations: null,
+      }));
+      sb.on("GET", "/rest/v1/messages", () => []);
+      sb.on("GET", "/rest/v1/companies", () => [{ id: COMPANY_ID }]);
+      sb.on("POST", "/rest/v1/rpc/member_may_text_from", () => authorMayText);
+      sb.on("PATCH", "/rest/v1/scheduled_messages", () => [{ id: SCHEDULED_ID, status: "pending" }]);
+      stubFetch(jwksRoute(auth), sb.route);
+      const res = await apiRequest(app, env, await auth.token(), `/v1/scheduled-messages/${SCHEDULED_ID}`, {
+        method: "PATCH",
+        companyId: COMPANY_ID,
+        body: { send_at: new Date(Date.now() + 3_600_000).toISOString() },
+      });
+      expect(res.status).toBe(200);
+      expect(sb.find("POST", "/rest/v1/rpc/member_may_text_from")[0].body).toMatchObject({ p_user_id: author });
+      const patch = sb.find("PATCH", "/rest/v1/scheduled_messages")[0].body as Record<string, unknown>;
+      expect(patch.created_by).toBe(authorMayText ? undefined : auth.subject);
+    }
   });
 
   it("refuses an edit on a text the machine allows no edit on", async () => {

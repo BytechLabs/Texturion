@@ -42,7 +42,7 @@ already do (D8). Alerts only read `environment = 'production'`.
 | `call_outcome_revised` | call Durable Object | `direction`, `call_session_id`, `outcome`, `previous_outcome` | an ended call's outcome changed: a voicemail ends `missed` at the hangup and becomes `voicemail` when its recording is saved, and a hangup that proves an answer upgrades `missed` to `answered` |
 | `aup_signals` | API Worker, daily cron | the counts and ratios `api_aup_signals` returns, never content or names | once a day for each workspace that sent texts that day |
 | `usage_threshold_crossed`, `overage_projected` | API Worker crons | `threshold` on the first | the existing customer warnings fired |
-| `$csp_violation` | browsers, to PostHog's CSP endpoint | PostHog's own CSP fields | dormant: no CSP header is sent, in any environment, until `CSP_STAGING=report-only` is set; then sampled at 10% |
+| `$csp_violation` | browsers, to PostHog's CSP endpoint | PostHog's own CSP fields | a script the page policy refused on the product, or would refuse on the marketing site; sampled at 10% |
 
 The funnel events from D8 (`checkout_completed`, `first_outbound_sent`,
 `registration_submitted`, `registration_approved`) are otherwise unchanged,
@@ -455,9 +455,8 @@ answered and became Operations tiles (insights 13815253, 13815255 to 13815259).
   dashboard shows domain authentication.
 - A path that answers 200 and does nothing is caught only by the outcome
   events or a customer.
-- CSP violation reporting is off. No CSP header is sent until the founder sets
-  `CSP_STAGING=report-only`, so a policy break produces no event today. Once on,
-  PostHog's endpoint samples it at 10%.
+- A script the page policy refused reaches PostHog as `$csp_violation`, sampled
+  at 10%, and nothing alerts on it.
 
 Muting a problem is suppressing its issue in PostHog error tracking. Resolving
 it there makes the next occurrence reopen it, which PostHog shows on the issue

@@ -29,6 +29,11 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+const levels = vi.hoisted(() => ({ hidden: null as string[] | null }));
+vi.mock("../auth/number-access", () => ({
+  resolveNumberAccess: async () => ({ hiddenNumberIds: levels.hidden }),
+}));
+
 function buildHarness(sources: Record<string, unknown>[] = [], numbers: Record<string, unknown>[] = []) {
   const env = completeEnv();
   const rest = new FakeRest(env);
@@ -97,6 +102,20 @@ describe("#301 lead sources", () => {
       ["Truck", ["n-1"]],
       ["Yard sign", []],
     ]);
+  });
+
+  it("leaves out a number the caller cannot see", async () => {
+    levels.hidden = ["n-2"];
+    const harness = buildHarness(
+      [{ id: TRUCK, company_id: COMPANY_ID, name: "Truck", archived_at: null, created_at: "2026-12-01T00:00:00Z" }],
+      [
+        { id: "n-1", company_id: COMPANY_ID, lead_source_id: TRUCK },
+        { id: "n-2", company_id: COMPANY_ID, lead_source_id: TRUCK },
+      ],
+    );
+    const res = await harness.request("/v1/lead-sources");
+    levels.hidden = null;
+    await expect(res.json()).resolves.toMatchObject({ data: [{ number_ids: ["n-1"] }] });
   });
 
   it("takes an archived source off its number", async () => {

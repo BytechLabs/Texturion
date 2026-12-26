@@ -18,8 +18,9 @@ import { formatScheduleDay } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
 import { BookingDaysGrid } from "./booking-days-grid";
-import { addMinutes, areAllOff, customerToText, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf } from "./planner-data";
+import { addMinutes, areAllOff, clashOf, customerToText, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
+import { DueLine, WarningLine } from "./planner-views";
 import { repeatSummary, USUAL_REPEATS } from "./task-planning";
 
 const NEVER = "never";
@@ -76,7 +77,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
     const next = candidate.booked && week.bookings.find((booking) => booking.task_id === candidate.id && booking.date >= week.today);
     return {
       value: candidate.id, label: candidate.title, isOnlyFound: candidate.booked,
-      description: next ? t("tasks.bookedWhen", { when: formatScheduleDay(next.date, t.locale) }) : undefined,
+      description: next ? t("tasks.bookedWhen", { when: formatScheduleDay(next.date, t.locale) }) : <DueLine task={candidate} today={week.today} />,
     };
   });
   const task = week.tasks.find((candidate) => candidate.id === taskId);
@@ -87,6 +88,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   /** How a task that already repeats does it is changed on its own page. */
   const repeat = task?.repeats ? undefined : USUAL_REPEATS.find(({ label }) => label === repeatKey);
   const visit = editing ? visitOf(week, editing) : [];
+  const clash = clashOf(week, { taskId, assigneeIds: people, dates, ...times }, visit);
   const loaded = dates.every((date) => week.days.includes(date));
   const ready = loaded && taskId !== "" && dates.length > 0 && times.start !== "" && times.end !== "" &&
     times.start !== times.end;
@@ -156,6 +158,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
             <Input id="booking-end" type="time" required value={times.end}
               onChange={(event) => setTypedTimes({ start: times.start, end: event.target.value })} />
           </div>
+          <div role="status" className="empty:hidden min-[360px]:col-span-2">{clash && <WarningLine warning={clash} className="mt-0" />}</div>
         </div>
         {task?.repeats
           ? <button type="button" onClick={() => onOpenTask(task.id)}

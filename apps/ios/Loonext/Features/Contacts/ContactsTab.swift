@@ -147,7 +147,9 @@ struct ContactsTab: View {
         (me ?? resolvedMe)?.memberships.first { $0.company_id == companyId }?.role
     }
 
-    /// The contact's one action list, as the long-press menu draws it. The list row does
+    private var canExport: Bool { MemberRole.has(listRole, Capability.contactsBulk) }
+
+    /// The contact's one action list, without Open: pressing the row does that. The list row does
     /// not know whether the number is blocked, so Block is not offered here rather than
     /// offered on a guess; the contact's own screen has it.
     private func listActions(for contact: Contact) -> [RecordAction] {
@@ -162,13 +164,11 @@ struct ContactsTab: View {
                 canExport: false
             )
         )
+        .filter { $0.id != ContactActionId.open }
     }
 
     private func performListAction(_ actionId: String, for contact: Contact) {
         switch actionId {
-        case ContactActionId.open:
-            Haptics.tap()
-            AppRouter.shared.openContactId = contact.id
         case ContactActionId.text:
             Haptics.tap()
             AppRouter.shared.composeTo = contact.phone_e164
@@ -285,7 +285,7 @@ struct ContactsTab: View {
                 .padding(.top, 2)
             }
             content
-            if !isSelecting { actionsRow }
+            if !isSelecting, canImport || canExport { actionsRow }
         }
         .selectionBar(isShown: isSelecting) { selectionBar }
         .background(BrandColor.canvas.ignoresSafeArea())
@@ -487,20 +487,22 @@ struct ContactsTab: View {
     /// spec 27's footer hint made functional. New contact moved to the header.
     private var actionsRow: some View {
         HStack(spacing: 10) {
-            Button(
-                exporting
-                    ? t("contactsTasks.exporting")
-                    : t("contactsTasks.exportCsv")
-            ) {
-                exportCsv()
+            if canExport {
+                Button(
+                    exporting
+                        ? t("contactsTasks.exporting")
+                        : t("contactsTasks.exportCsv")
+                ) {
+                    exportCsv()
+                }
+                .buttonStyle(.plain)
+                .font(.golos(11, weight: .semibold))
+                .foregroundStyle(BrandColor.muted700)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(BrandColor.insetDeep, in: Capsule())
+                .disabled(exporting)
             }
-            .buttonStyle(.plain)
-            .font(.golos(11, weight: .semibold))
-            .foregroundStyle(BrandColor.muted700)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(BrandColor.insetDeep, in: Capsule())
-            .disabled(exporting)
             if canImport {
                 Menu {
                     Button(t("contactsTasks.csvFile")) {
@@ -722,7 +724,10 @@ struct ContactsTab: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .onTapGesture { AppRouter.shared.composeTo = row.number }
+            .onTapGesture {
+                // Only the crew's own contacts can be picked.
+                if !isSelecting { AppRouter.shared.composeTo = row.number }
+            }
 
             Button {
                 addFromDevice = row
@@ -733,6 +738,7 @@ struct ContactsTab: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(t("contactsTasks.addToContacts", ["name": row.name]))
+            .stepsAside(isPicking: isSelecting)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
@@ -799,8 +805,8 @@ struct ContactsTab: View {
 
     private func listRow(_ contact: Contact) -> some View {
         let isPicked = pickedIds.contains(contact.id)
-        return ContactRow(contact: contact)
-            .background(isPicked ? BrandColor.olive.opacity(0.12) : Color.clear)
+        return ContactRow(contact: contact, isPicked: isSelecting ? isPicked : nil)
+            .background(isPicked ? PickedMark.rowTint : Color.clear)
             .contentShape(Rectangle())
             .onTapGesture {
                 if isSelecting {
@@ -1069,6 +1075,8 @@ struct ContactSquareAvatar: View {
 
 private struct ContactRow: View {
     let contact: Contact
+    /// Nil outside of picking, when the row opens the contact.
+    var isPicked: Bool?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -1086,7 +1094,11 @@ private struct ContactRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 11) {
-            ContactSquareAvatar(name: name)
+            if let isPicked {
+                PickedMark(isPicked: isPicked, size: 40)
+            } else {
+                ContactSquareAvatar(name: name)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 7) {
                     Text(name)
@@ -1111,12 +1123,14 @@ private struct ContactRow: View {
                     .phoneNumberCopyOnHold(contact.phone_e164)
             }
             Spacer(minLength: 8)
-            // Decorative doorway glyph — the whole row opens the contact.
-            Image(systemName: "message")
-                .font(.scaled(IconSize.standard, weight: .medium))
-                .foregroundStyle(BrandColor.muted900)
-                .frame(width: 34, height: 34)
-                .background(BrandColor.inset, in: Circle())
+            if isPicked == nil {
+                // Decorative doorway glyph — the whole row opens the contact.
+                Image(systemName: "message")
+                    .font(.scaled(IconSize.standard, weight: .medium))
+                    .foregroundStyle(BrandColor.muted900)
+                    .frame(width: 34, height: 34)
+                    .background(BrandColor.inset, in: Circle())
+            }
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 15)

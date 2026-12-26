@@ -29,6 +29,7 @@ import com.loonext.android.core.model.TaskAddressInput
 import com.loonext.android.core.model.TaskEnrichment
 import com.loonext.android.core.model.UnreadCount
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.net.pathSegment
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.json.JsonNull
@@ -159,7 +160,7 @@ class ForYouRepository(private val api: ApiClient) {
         api.get("/v1/calendar/attention", companyId = companyId)
 
     suspend fun resolveScheduleDecision(companyId: String, id: String, request: ScheduleDecisionRequest): ScheduleDecisionResult =
-        api.post("/v1/calendar/attention/$id/resolve", request, companyId = companyId)
+        api.post("/v1/calendar/attention/${pathSegment(id)}/resolve", request, companyId = companyId)
 
     /**
      * #239: the response-time report. Its own call rather than a section of
@@ -168,7 +169,7 @@ class ForYouRepository(private val api: ApiClient) {
      * the queue refetch every time somebody switched 7/30/90 days.
      */
     suspend fun responseTime(companyId: String, days: Int): ResponseTimeReport =
-        api.get("/v1/reports/response-time?days=$days", companyId = companyId)
+        api.get("/v1/reports/response-time", mapOf("days" to "$days"), companyId)
 
     /**
      * #354: quoted, won, still out. Its own read for the same reason the
@@ -180,10 +181,10 @@ class ForYouRepository(private val api: ApiClient) {
      * read separately for the same reason.
      */
     suspend fun satisfaction(companyId: String, days: Int = 30): SatisfactionReport =
-        api.get("/v1/reports/satisfaction?days=$days", companyId = companyId)
+        api.get("/v1/reports/satisfaction", mapOf("days" to "$days"), companyId)
 
     suspend fun pipeline(companyId: String, days: Int = 30): PipelineReportResponse =
-        api.get("/v1/reports/pipeline?days=$days", companyId = companyId)
+        api.get("/v1/reports/pipeline", mapOf("days" to "$days"), companyId)
 
     /**
      * #301: where these customers came from. Fixed at 30 days like the
@@ -191,7 +192,7 @@ class ForYouRepository(private val api: ApiClient) {
      * question, not a window somebody tunes.
      */
     suspend fun leadSources(companyId: String, days: Int = 30): LeadSourceReport =
-        api.get("/v1/reports/lead-sources?days=$days", companyId = companyId)
+        api.get("/v1/reports/lead-sources", mapOf("days" to "$days"), companyId)
 
     /**
      * #342: spam marks that do not look like spam. Its own call rather than a
@@ -241,7 +242,7 @@ class ForYouRepository(private val api: ApiClient) {
         notSpam: Boolean,
     ) {
         api.patch<JsonObject, JsonObject>(
-            "/v1/conversations/$conversationId",
+            "/v1/conversations/${pathSegment(conversationId)}",
             if (notSpam) {
                 buildJsonObject { put("is_spam", false) }
             } else {
@@ -484,7 +485,7 @@ class AiRepository(private val api: ApiClient) {
         draft: String,
     ): ReplySuggestions = try {
         api.post<ReplySuggestions, JsonObject>(
-            "/v1/conversations/$conversationId/reply-suggestions",
+            "/v1/conversations/${pathSegment(conversationId)}/reply-suggestions",
             buildJsonObject {
                 if (draft.isNotBlank()) put("draft", draft)
             },

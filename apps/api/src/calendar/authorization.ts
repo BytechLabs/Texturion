@@ -5,6 +5,7 @@ import type { SealedCalendarCredential } from './crypto';
 import {
   GoogleCalendarProvider,
   refreshGoogleAccessToken,
+  revokeGoogleGrant,
 } from "./providers/google";
 import {
   MicrosoftCalendarProvider,
@@ -113,6 +114,38 @@ function providerFor(
   return name === "google"
     ? new GoogleCalendarProvider(fetcher)
     : new MicrosoftCalendarProvider(fetcher);
+}
+
+/** Give a disconnected calendar's access back, using its stored credential. */
+export async function revokeCalendarGrant(
+  env: Env,
+  grant: {
+    company_id: string;
+    user_id: string;
+    provider: CalendarProviderName;
+    credential_ciphertext: string;
+    credential_iv: string;
+    credential_key_version: string;
+  },
+  fetcher: CalendarFetch = fetch,
+): Promise<void> {
+  // Microsoft has no request that ends one app's access for one person.
+  if (grant.provider !== "google") return;
+  const refreshToken = await openCalendarCredential(
+    {
+      ciphertext: grant.credential_ciphertext,
+      iv: grant.credential_iv,
+      keyVersion: grant.credential_key_version,
+    },
+    {
+      companyId: grant.company_id,
+      userId: grant.user_id,
+      provider: grant.provider,
+      purpose: "refresh_token",
+    },
+    getCalendarProviderConfiguration(env, grant.provider).keyring,
+  );
+  await revokeGoogleGrant(fetcher, refreshToken);
 }
 
 /**

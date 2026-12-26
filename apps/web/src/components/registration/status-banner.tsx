@@ -3,20 +3,17 @@
 import { useCanOpenSettings } from "@/components/settings/settings-link-guard";
 import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
-import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { useT } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
-import { useRegistration } from "@/lib/api/registration";
 import { useActiveCompany } from "@/lib/company/provider";
-import { formatPhone } from "@/lib/format/phone";
-
 import { useNow } from "@/lib/use-now";
 
-import { needsYouWords } from "./needs-you";
-import { provisioningWaitCopy, REGISTRATION_COPY } from "./copy";
+import { needsYouWords, REGISTRATION_ANCHOR } from "./needs-you";
+import { provisioningWaitCopy } from "./copy";
 import { deriveRegistrationUiState } from './registration-ui-state';
 import type { RegistrationUiState } from './registration-ui-state';
 
@@ -37,6 +34,7 @@ export function WorkspaceStatusBanner() {
   // different renders.
   const t = useT();
   const canOpen = useCanOpenSettings();
+  const pathname = usePathname();
   const company = useCompany();
   const { role } = useActiveCompany();
   const now = useNow(); // ticks the progressive provisioning copy
@@ -53,8 +51,6 @@ export function WorkspaceStatusBanner() {
         campaign: company.data.registration.campaign,
       })
     : null;
-  // Only the code prompt reads the wizard data, for the phone it names.
-  const registration = useRegistration(state?.kind === "otp_pending");
 
   // G7: approval swaps the banner for the green toast — fired only on an
   // observed transition (a session that loads already-approved never toasts;
@@ -77,9 +73,8 @@ export function WorkspaceStatusBanner() {
     // it to this one.
   }, [kind, previousKind, t]);
 
-  // The server's own answer for somebody who can act on it. The code prompt keeps
-  // its fuller line, which names the phone the code went to.
-  const needsYou = company.data?.needs_you && !completionStep && kind !== "otp_pending"
+  // The server's own answer for somebody who can act on it.
+  const needsYou = company.data?.needs_you && !completionStep
     ? needsYouWords(company.data.needs_you, t)
     : null;
 
@@ -88,11 +83,6 @@ export function WorkspaceStatusBanner() {
   if (!state || (!needsYou && (state.kind === "none" || state.kind === "approved"))) {
     return null;
   }
-
-  // OTP target phone: wizard data rides GET /v1/registration for owner/admin
-  // (the only roles that can enter the code); members get a neutral label.
-  const brandData = registration.data?.brand?.data;
-  const otpPhone = typeof brandData?.mobilePhone === "string" ? brandData.mobilePhone : null;
 
   let message;
   if (needsYou) {
@@ -110,16 +100,13 @@ export function WorkspaceStatusBanner() {
   } else if (state.kind === "number_delayed") {
     message = t("shell.regNumberDelayed");
   } else if (state.kind === "number_action_needed") {
-    message = REGISTRATION_COPY.numberActionNeeded(state.areaCode, t);
+    message = t("shell.needsYouChooseNumber");
   } else if (state.kind === "number_hosted_review") {
     message = t("shell.regHostedReview");
   } else if (state.kind === "otp_pending") {
-    message = REGISTRATION_COPY.otpPending(otpPhone ? formatPhone(otpPhone) : t("shell.regBannerYourMobile"), t);
+    message = t("shell.needsYouRegistrationCode");
   } else if (state.kind === "rejected") {
-    message = REGISTRATION_COPY.rejected(
-      state.reason ?? t("shell.regBannerReasonUnknown"),
-      t,
-    );
+    message = t("shell.needsYouRegistrationRejected");
   } else if (state.kind === "suspended") {
     message = t("shell.needsYouRegistrationSuspended");
   } else {
@@ -136,7 +123,7 @@ export function WorkspaceStatusBanner() {
   const numbers = "/settings/numbers";
   let rawAction: { href: string; label: string } | null;
   if (needsYou) {
-    rawAction = { href: numbers, label: needsYou.action };
+    rawAction = { href: needsYou.href, label: needsYou.action };
   } else if (completionStep) {
     rawAction = canOpen("numbers")
       ? { href: `/onboarding/${completionStep}`, label: t("shell.regFinishRegistration") }
@@ -150,15 +137,18 @@ export function WorkspaceStatusBanner() {
   } else if (state.kind === "otp_pending") {
     rawAction = {
         href: "/onboarding/setting-up",
-        label: t("shell.regBannerEnterCode"),
+        label: t("shell.needsYouEnterCode"),
       };
   } else if (state.kind === "rejected") {
-    rawAction = { href: numbers, label: t("shell.regBannerFixResubmit") };
+    rawAction = { href: `${numbers}#${REGISTRATION_ANCHOR}`, label: t("shell.needsYouFix") };
   } else if (state.kind === "number_action_needed") {
     rawAction = { href: numbers, label: t("shell.regBannerChooseNumber") };
   } else {
     rawAction = { href: numbers, label: t("shell.regBannerDetails") };
   }
+
+  // The page it leads to says the same thing, in full.
+  if (rawAction?.href.split("#")[0] === pathname) return null;
 
   // Both destinations are Settings sections with a capability behind them.
   // Anything outside Settings (the onboarding code entry) is everybody's.
@@ -186,7 +176,6 @@ export function WorkspaceStatusBanner() {
       <p className="min-w-0 flex-1 line-clamp-2 text-[13px] leading-snug text-foreground/80">
         {message}
       </p>
-      {state.kind === "otp_pending" && otpPhone && <CopyablePhoneNumber number={otpPhone} iconOnly />}
       {action && (
         <Link
           href={action.href}

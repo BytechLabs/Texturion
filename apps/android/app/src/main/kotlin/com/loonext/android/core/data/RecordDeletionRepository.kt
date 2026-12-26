@@ -7,6 +7,7 @@ import com.loonext.android.core.model.TrashKind
 import com.loonext.android.core.model.TrashLinkedTask
 import com.loonext.android.core.model.TrashSourceTasks
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.net.pathSegment
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -25,10 +26,10 @@ private const val DELETE_LIMIT = 100
  */
 class RecordDeletionRepository(private val api: ApiClient) {
     suspend fun deleteMessage(companyId: String, messageId: String, includeTasks: Boolean = false): DeletedRecord =
-        deleteSource(companyId, "/v1/messages/$messageId", includeTasks)
+        deleteSource(companyId, "/v1/messages/${pathSegment(messageId)}", includeTasks)
 
     suspend fun deleteConversation(companyId: String, conversationId: String): DeletedRecord =
-        api.deleteReturning("/v1/conversations/$conversationId", companyId = companyId)
+        api.deleteReturning("/v1/conversations/${pathSegment(conversationId)}", companyId = companyId)
 
     /** The ids that went: one on a hidden number, or already gone, is left out. */
     suspend fun deleteConversations(companyId: String, ids: List<String>): List<String> =
@@ -42,10 +43,10 @@ class RecordDeletionRepository(private val api: ApiClient) {
 
     /** [callId] is the call LIST row's `id`, not its `call_session_id`. */
     suspend fun deleteCall(companyId: String, callId: String, includeTasks: Boolean = false): DeletedRecord =
-        deleteSource(companyId, "/v1/calls/$callId", includeTasks)
+        deleteSource(companyId, "/v1/calls/${pathSegment(callId)}", includeTasks)
 
     suspend fun sourceTasks(companyId: String, kind: String, id: String): List<TrashLinkedTask> =
-        api.get<TrashSourceTasks>("/v1/trash/source-tasks/$kind/$id", companyId = companyId).linked_tasks
+        api.get<TrashSourceTasks>("/v1/trash/source-tasks/${pathSegment(kind)}/${pathSegment(id)}", companyId = companyId).linked_tasks
 
     private suspend fun deleteSource(companyId: String, path: String, includeTasks: Boolean): DeletedRecord =
         api.deleteReturning(
@@ -56,7 +57,7 @@ class RecordDeletionRepository(private val api: ApiClient) {
 
     /** The recording and transcript only; the call row stays in the log. */
     suspend fun deleteVoicemail(companyId: String, callId: String): DeletedRecord =
-        api.deleteReturning("/v1/calls/$callId/voicemail", companyId = companyId)
+        api.deleteReturning("/v1/calls/${pathSegment(callId)}/voicemail", companyId = companyId)
 
     /** 409 when the record's conversation is itself still in the Trash. */
     suspend fun restore(companyId: String, kind: String, id: String): RestoredRecord =

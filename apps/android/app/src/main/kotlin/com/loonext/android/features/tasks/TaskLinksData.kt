@@ -4,6 +4,7 @@ import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.SearchResult
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.net.pathSegment
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -115,7 +116,7 @@ private val referenceCache = ConcurrentHashMap<String, Cached>()
 /** Reads and writes for references, links and linked tasks (#690). */
 class ReferenceRepository(private val api: ApiClient) {
     suspend fun links(companyId: String, taskId: String): List<TaskLink> =
-        api.get<Page<TaskLink>>("/v1/tasks/$taskId/links", companyId = companyId).data
+        api.get<Page<TaskLink>>("/v1/tasks/${pathSegment(taskId)}/links", companyId = companyId).data
 
     suspend fun addLink(
         companyId: String,
@@ -123,7 +124,7 @@ class ReferenceRepository(private val api: ApiClient) {
         relation: String,
         otherTaskId: String,
     ): List<TaskLink> = api.post<Page<TaskLink>, kotlinx.serialization.json.JsonObject>(
-        "/v1/tasks/$taskId/links",
+        "/v1/tasks/${pathSegment(taskId)}/links",
         buildJsonObject {
             put("relation", relation)
             put("task_id", otherTaskId)
@@ -137,16 +138,16 @@ class ReferenceRepository(private val api: ApiClient) {
         otherTaskId: String,
         relation: String,
     ): List<TaskLink> {
-        val path = "/v1/tasks/$taskId/links/$otherTaskId"
+        val path = "/v1/tasks/${pathSegment(taskId)}/links/${pathSegment(otherTaskId)}"
         val body = api.raw("DELETE", path, query = mapOf("relation" to relation), companyId = companyId)
         return api.decodeBody<Page<TaskLink>>(path, body).data
     }
 
     suspend fun linkedTasksOfConversation(companyId: String, conversationId: String): List<LinkedTask> =
-        api.get<Page<LinkedTask>>("/v1/conversations/$conversationId/linked-tasks", companyId = companyId).data
+        api.get<Page<LinkedTask>>("/v1/conversations/${pathSegment(conversationId)}/linked-tasks", companyId = companyId).data
 
     suspend fun linkedTasksOfContact(companyId: String, contactId: String): List<LinkedTask> =
-        api.get<Page<LinkedTask>>("/v1/contacts/$contactId/linked-tasks", companyId = companyId).data
+        api.get<Page<LinkedTask>>("/v1/contacts/${pathSegment(contactId)}/linked-tasks", companyId = companyId).data
 
     /** Tasks by number, title or customer. `status` is left out on purpose: done tasks are found too. */
     suspend fun searchTasks(companyId: String, q: String, limit: Int = PICKER_LIMIT): List<Task> =

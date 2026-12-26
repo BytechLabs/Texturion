@@ -6,8 +6,9 @@ struct TaskFilesSection: View {
     let task: TaskDetail
     let model: TaskDetailModel
     let nameOf: (String?) -> String?
-    /// Whether this member may label and delete files.
+    /// Whether this member may label photos.
     let canWrite: Bool
+    let canDelete: (TaskAttachmentItem) -> Bool
 
     @Environment(\.appLocale) private var appLocale
 
@@ -64,7 +65,7 @@ struct TaskFilesSection: View {
 
     /// What a customer texted stays, as part of the conversation.
     private func deleteAction(for file: TaskAttachmentItem) -> (@MainActor () -> Void)? {
-        guard canWrite, file.source != "mms" else { return nil }
+        guard file.source != "mms", canDelete(file) else { return nil }
         return { Task { await model.deleteFile(file.id) } }
     }
 

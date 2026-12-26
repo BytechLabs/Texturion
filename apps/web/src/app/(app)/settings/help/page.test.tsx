@@ -79,14 +79,12 @@ describe(ReportProblemButton, () => {
     expect(apiFetch.mock.calls[0][1].body).toMatchObject({ message: "", about: "usage_cap" });
   });
 
-  it("tells a stuck transfer from a stuck registration", async () => {
-    show(
-      <RejectionNotice domain="port" reason={null} submissionCount={2} formRef={{ current: null }} />,
-    );
+  it("says it is a stuck registration", async () => {
+    show(<RejectionNotice reason={null} submissionCount={2} formRef={{ current: null }} />);
     fireEvent.click(screen.getByRole("button", { name: "Get help from us" }));
     fireEvent.click(send());
     await waitFor(() => {
-      expect(apiFetch.mock.calls[0]?.[1].body).toMatchObject({ about: "port_rejected" });
+      expect(apiFetch.mock.calls[0]?.[1].body).toMatchObject({ about: "registration_rejected" });
     });
   });
 });

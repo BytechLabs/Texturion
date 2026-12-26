@@ -21,6 +21,7 @@ import { Hono } from "hono";
 import { requireCapability } from "../auth/company";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { getEnv } from '../env';
 import type { Env } from '../env';
 import { isKilled } from "../flags/evaluate";
@@ -34,6 +35,28 @@ const RETRYABLE_TOKEN_STATUSES = new Set([502, 503, 504]);
 interface CredentialRow {
   telnyx_credential_id: string;
   sip_username: string;
+}
+
+export const UNREGISTERED_CALL_ACTION = "call.unregistered_placed";
+/** This many in a day and the member gets no new calling sign-in. */
+const UNREGISTERED_CALLS_PER_DAY = 3;
+
+/** True when this member has had too many of these calls ended in the last day. */
+async function callingSignInPaused(
+  db: SupabaseClient,
+  companyId: string,
+  userId: string,
+): Promise<boolean> {
+  const { data, error } = await db
+    .from("audit_log")
+    .select("id")
+    .eq("company_id", companyId)
+    .eq("actor_user_id", userId)
+    .eq("action", UNREGISTERED_CALL_ACTION)
+    .gte("occurred_at", new Date(Date.now() - 24 * 60 * 60_000).toISOString())
+    .limit(UNREGISTERED_CALLS_PER_DAY);
+  if (error) throw new Error(`calling sign-in check failed: ${error.message}`);
+  return (data ?? []).length >= UNREGISTERED_CALLS_PER_DAY;
 }
 
 export const webrtcRoutes = new Hono<AppEnv>();
@@ -64,7 +87,7 @@ webrtcRoutes.post("/webrtc/token", requireCapability("conversations.send"), asyn
     }
   }
 
-  const [killed, companiesRes, credentialRes] = await Promise.all([
+  const [killed, companiesRes, credentialRes, signInPaused] = await Promise.all([
     // #283: the calls kill switch. Refusing the TOKEN is the right choke point:
     // it stops new calls from being placed or accepted, and touches nothing
     // about a call already in progress. The customer on the other end of a live
@@ -85,6 +108,7 @@ webrtcRoutes.post("/webrtc/token", requireCapability("conversations.send"), asyn
       .eq("company_id", companyId)
       .eq("user_id", userId)
       .limit(1),
+    callingSignInPaused(db, companyId, userId),
   ]);
   // Checked before unwrapping, so a failed read cannot turn the switch's 503 into a 500.
   if (killed) {
@@ -104,6 +128,15 @@ webrtcRoutes.post("/webrtc/token", requireCapability("conversations.send"), asyn
       c,
       "subscription_inactive",
       "Your subscription isn't active.",
+    );
+  }
+
+  if (signInPaused) {
+    return errorResponse(
+      c,
+      "rate_limited",
+      "Calling is off for you for now, because calls were placed from outside Loonext. Try again tomorrow, or contact support.",
+      { key: "apiRefusals.callingSignInPaused" },
     );
   }
 

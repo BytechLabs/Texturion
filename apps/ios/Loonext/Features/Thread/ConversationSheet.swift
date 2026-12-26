@@ -107,7 +107,8 @@ struct ConversationSheet: View {
                 optOut: controller.threadOptedOut.map {
                     OptOutState(
                         optedOut: $0,
-                        carrierEnforced: isCarrierEnforcedOptOut(controller.threadOptOutSource)
+                        carrierEnforced: isCarrierEnforcedOptOut(controller.threadOptOutSource),
+                        canOptIn: detail.viewer_level == "text"
                     )
                 },
                 viewer: RecordViewer(canWrite: canWrite, canDelete: onDeleteConversation != nil),

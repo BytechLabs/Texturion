@@ -4,20 +4,15 @@ import { Monitor, MonitorSmartphone, Smartphone, Tablet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 import { Badge } from "@/components/ui/badge";
+import { ItemRow } from "@/components/ui/item-row";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
-import type { SessionClient } from "@/lib/api/sessions";
+import type { DeviceSession, SessionClient } from "@/lib/api/sessions";
 import { browserAndSystem } from "@/lib/format/browser-name";
 import { formatTimestamp } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
-/**
- * #236 — one signed-in device, in the shape somebody scans a security list in.
- *
- * The person reads down the list looking for the one that is not theirs, so
- * which app and roughly where come first. A browser is named from its user agent
- * ("Chrome on Windows"); the string itself tells nobody anything and never shows.
- */
+import type { FoldedDevice } from "./fold-devices";
 
 const CLIENT_ICON: Record<SessionClient, LucideIcon> = {
   web: Monitor,
@@ -35,61 +30,57 @@ const CLIENT_LABEL = {
   unknown: "deviceUnknown",
 } as const satisfies Record<SessionClient, string>;
 
-function deviceLabel(client: SessionClient, t: Translate): string {
-  return t(`settings.${CLIENT_LABEL[client] ?? CLIENT_LABEL.unknown}`);
+/** "Chrome on Windows" or "Android app". The user agent itself tells nobody anything and never shows. */
+export function deviceName(session: DeviceSession, t: Translate): string {
+  const browser =
+    session.client === "web" && session.user_agent ? browserAndSystem(session.user_agent) : null;
+  return browser
+    ? t("settings.deviceBrowserOn", browser)
+    : t(`settings.${CLIENT_LABEL[session.client] ?? CLIENT_LABEL.unknown}`);
 }
 
-export function DeviceRow({
-  client,
-  location,
-  lastActiveAt,
-  userAgent,
-  current = false,
-  action,
-}: {
-  client: SessionClient;
-  location: string | null;
-  lastActiveAt: string;
-  userAgent?: string | null;
-  current?: boolean;
-  action?: React.ReactNode;
-}) {
+/** Where a device was, and when. This one is in use now, so only where. */
+export function DeviceDetail({ device }: { device: FoldedDevice }) {
   const t = useT();
-  const Icon = CLIENT_ICON[client] ?? CLIENT_ICON.unknown;
-  const browser = client === "web" && userAgent ? browserAndSystem(userAgent) : null;
+  const when = formatTimestamp(device.lastActiveAt, { style: "long", t });
+  const count = device.sessionIds.length;
   return (
-    <div className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-      <Icon
-        className={cn(
-          "size-5 shrink-0",
-          current ? "text-primary" : "text-muted-foreground",
-        )}
-        strokeWidth={1.75}
-        aria-hidden
-      />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-sm font-medium">
-            {browser ? t("settings.deviceBrowserOn", browser) : deviceLabel(client, t)}
-          </span>
-          {current && (
-            // The one row nobody should worry about, said before they read
-            // any further.
-            <Badge variant="secondary" className="font-normal">
-              {t("settings.deviceThisOne")}
-            </Badge>
-          )}
-        </div>
-        {location && <p className="truncate text-sm text-muted-foreground">{location}</p>}
-        {!current && (
-          <p className="text-sm text-muted-foreground">
-            {t("settings.deviceLastActive", {
-              when: formatTimestamp(lastActiveAt, { style: "long", t }),
-            })}
-          </p>
-        )}
-      </div>
-      {action && <div className="shrink-0 pl-2">{action}</div>}
-    </div>
+    <>
+      {device.location && <span className="block">{device.location}</span>}
+      {!device.current && (
+        <span className="block">
+          {count === 1
+            ? t("settings.deviceLastActive", { when })
+            : t("settings.deviceSignIns", { count, when })}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** One device. Which app and roughly where come first: the reader is looking for the one that isn't theirs. */
+export function DeviceRow({ device, onOpen }: { device: FoldedDevice; onOpen?: () => void }) {
+  const t = useT();
+  const Icon = CLIENT_ICON[device.client] ?? CLIENT_ICON.unknown;
+  return (
+    <ItemRow
+      leading={
+        <Icon
+          className={cn("size-5 shrink-0", device.current ? "text-primary" : "text-muted-foreground")}
+          strokeWidth={1.75}
+          aria-hidden
+        />
+      }
+      title={device.name}
+      state={
+        device.current && (
+          <Badge variant="secondary" className="font-normal">
+            {t("settings.deviceThisOne")}
+          </Badge>
+        )
+      }
+      detail={<DeviceDetail device={device} />}
+      onOpen={onOpen}
+    />
   );
 }

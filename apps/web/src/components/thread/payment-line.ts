@@ -203,7 +203,7 @@ export function paymentEventLine(
     : line;
 }
 
-/** D230: what somebody wrote down themselves, which names them and not the customer. */
+/** D248: what somebody wrote down themselves, which names them and not the customer. */
 function byHandLine(
   { payload }: ConversationEvent,
   type: NarratedPaymentEventType,

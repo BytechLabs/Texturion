@@ -293,6 +293,47 @@ describe("calendar connection management", () => {
     expect(write).not.toHaveProperty("p_verifier");
   });
 
+  describe("finishing a connection", () => {
+    const STATE = "S".repeat(43);
+    async function finish(role: "member" | "read_only", take: object, body?: object) {
+      const env = configuredEnv();
+      const sb = supabaseStub(env);
+      sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, role));
+      sb.on("POST", "/rest/v1/rpc/api_take_calendar_oauth_state", () => take);
+      stubFetch(jwksRoute(auth), sb.route);
+      const response = await apiRequest(
+        app,
+        env,
+        await auth.token(),
+        "/v1/calendar/connections/google/finish",
+        { method: "POST", companyId: COMPANY_ID, body: body ?? { state: STATE, code: "provider-code" } },
+      );
+      return { response, taken: sb.find("POST", "/rest/v1/rpc/api_take_calendar_oauth_state") };
+    }
+
+    it("only ever asks for a connection the signed-in member started", async () => {
+      const { response, taken } = await finish("member", { outcome: "invalid" });
+      expect(taken).toHaveLength(1);
+      expect(taken[0].body).toEqual({
+        p_company_id: COMPANY_ID,
+        p_user_id: auth.subject,
+        p_provider: "google",
+        p_state_hash: await hashToken(STATE),
+      });
+      expect(response.status).toBe(409);
+      await expect(response.json()).resolves.toMatchObject({ error: { code: "conflict" } });
+    });
+
+    it("refuses a member who may not edit tasks, and a malformed state", async () => {
+      const readOnly = await finish("read_only", { outcome: "invalid" });
+      expect(readOnly.response.status).toBe(403);
+      expect(readOnly.taken).toHaveLength(0);
+      const malformed = await finish("member", { outcome: "invalid" }, { state: "short", code: "c" });
+      expect(malformed.response.status).toBe(422);
+      expect(malformed.taken).toHaveLength(0);
+    });
+  });
+
   it("cannot revoke another member's connection id", async () => {
     const env = configuredEnv();
     const sb = supabaseStub(env);

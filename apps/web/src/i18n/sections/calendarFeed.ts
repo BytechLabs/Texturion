@@ -43,7 +43,7 @@ export const calendarFeedEn = {
   lastRead: "Your calendar last checked {when}",
   neverRead: "Your calendar hasn't picked it up yet. That can take a few minutes.",
 
-  useLink: "Use a calendar link instead",
+  linkTitle: "Calendar link",
   addToGoogle: "Add to Google Calendar",
   addToApple: "Add to Apple Calendar",
   linkLabel: "Link for other calendar apps",
@@ -63,6 +63,7 @@ export const calendarFeedEn = {
   connectGoogle: "Connect Google Calendar",
   connectMicrosoft: "Connect Microsoft 365",
   connecting: "Opening calendar sign-in…",
+  finishing: "Connecting your calendar…",
 
   reauthRequired: "Reconnect required",
   disconnected: "Disconnected",
@@ -196,7 +197,7 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   lastRead: "Votre calendrier a vérifié pour la dernière fois {when}",
   neverRead: "Votre calendrier ne l'a pas encore lu. Cela peut prendre quelques minutes.",
 
-  useLink: "Utiliser plutôt un lien de calendrier",
+  linkTitle: "Lien de calendrier",
   addToGoogle: "Ajouter à Google Agenda",
   addToApple: "Ajouter au calendrier Apple",
   linkLabel: "Lien pour les autres applications de calendrier",
@@ -218,6 +219,7 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   connectGoogle: "Connecter Google Agenda",
   connectMicrosoft: "Connecter Microsoft 365",
   connecting: "Ouverture de la connexion au calendrier…",
+  finishing: "Connexion de votre calendrier…",
 
   reauthRequired: "Reconnexion requise",
   disconnected: "Déconnecté",

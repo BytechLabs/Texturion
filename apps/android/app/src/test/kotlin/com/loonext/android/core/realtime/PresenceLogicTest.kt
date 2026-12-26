@@ -97,6 +97,42 @@ class PresenceLogicTest {
     }
 
     @Test
+    fun `an entry with a field of the wrong type is dropped and the rest stay`() {
+        val good = mapOf(
+            "user_id" to "\"sam\"", "conversation_id" to "\"$CONV\"", "display_name" to "\"Sam\"",
+            "at" to "$NOW", "typing" to "true",
+        )
+        fun meta(fields: Map<String, String>) = fields.entries.joinToString(",", "{", "}") { (k, v) -> "\"$k\":$v" }
+        val bad = listOf(
+            good + ("user_id" to "5"), good + ("user_id" to "{}"), good + ("conversation_id" to "[]"),
+            good + ("display_name" to "{\"a\":1}"), good + ("display_name" to "7"), good + ("at" to "\"$NOW\""),
+            good + ("at" to "null"), good + ("typing" to "\"true\""), good + ("typing" to "1"),
+        )
+        val metas = (bad + listOf(good)).joinToString(",") { meta(it) }
+
+        val entries = presenceEntries(applyPresenceState(obj("""{"sam":{"metas":[$metas]}}""")))
+
+        assertEquals(listOf(PresenceEntry("sam", "Sam", CONV, NOW, true)), entries)
+    }
+
+    @Test
+    fun `an entry counts only for the person whose connection it came from`() {
+        val map = applyPresenceDiff(emptyMap(), obj(
+            """{"joins":{"sam":{"metas":[
+              {"user_id":"dale","conversation_id":"$CONV","display_name":"Dale","at":$NOW,"typing":true},
+              {"user_id":"sam","conversation_id":"$CONV","display_name":"Sam","at":$NOW,"typing":false}]}}}""",
+        ))
+        assertEquals(listOf("sam"), presenceEntries(map).map { it.userId })
+    }
+
+    @Test
+    fun `only teammates show, under the name the workspace knows`() {
+        val entries = listOf(entry(user = "sam", name = "Somebody else"), entry(user = "gone", name = "Gone"))
+        assertEquals(listOf(entry(user = "sam", name = "Sam")), teammateEntries(entries, mapOf("sam" to "Sam", "dale" to "Dale")))
+        assertTrue(teammateEntries(entries, emptyMap()).isEmpty())
+    }
+
+    @Test
     fun `a malformed meta never takes the whole frame down`() {
         // The socket layer cannot afford to throw on a payload it did not
         // expect: one bad frame would kill presence for the session.

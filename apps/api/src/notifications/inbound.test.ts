@@ -15,6 +15,7 @@ import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
 import { notificationSnippet, notifyInboundMessage } from "./inbound";
 import { deliverSavedInboundAlert } from "./pending-inbound";
+import { resendAnswer, sentTogether } from "../test/resend-support";
 
 const env = completeEnv();
 const COMPANY_ID = "cccccccc-0000-4000-8000-00000000000c";
@@ -122,9 +123,10 @@ function buildWorld(options: {
 
   const resendCalls: unknown[] = [];
   const resendRoute: FetchRoute = async (url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
-    resendCalls.push(await request.clone().json());
-    return Response.json({ id: "email_1" });
+    if (!url.href.startsWith("https://api.resend.com/emails")) return undefined;
+    const body = await request.clone().json<{ to: string[] } | { to: string[] }[]>();
+    resendCalls.push(sentTogether(body));
+    return Response.json(resendAnswer(body));
   };
 
   const pushCalls: { url: string; status: number }[] = [];

@@ -19,7 +19,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -152,11 +151,13 @@ class ApiClient(
         companyId: String? = null,
         idempotencyKey: String? = null,
         expectedUserId: String? = null,
+        query: Map<String, String?> = emptyMap(),
     ): T = decodeBody(
         path,
         raw(
             "POST",
             path,
+            query = query,
             body = json.encodeToString(body),
             companyId = companyId,
             idempotencyKey = idempotencyKey,
@@ -168,9 +169,10 @@ class ApiClient(
         path: String,
         companyId: String? = null,
         expectedUserId: String? = null,
+        query: Map<String, String?> = emptyMap(),
     ): T = decodeBody(
         path,
-        raw("POST", path, body = "{}", companyId = companyId, expectedUserId = expectedUserId),
+        raw("POST", path, query, body = "{}", companyId = companyId, expectedUserId = expectedUserId),
     )
 
     suspend inline fun <reified T, reified B> patch(
@@ -273,9 +275,18 @@ class ApiClient(
         val second =
             execute(method, path, query, body, refreshed.requireUser(expectedUserId), companyId, idempotencyKey)
         if (second.status == 401) {
-            _signedOut.tryEmit(Unit)
+            // A freshly issued token was refused, so the server has ended this session.
+            if (endSession(refreshed)) _signedOut.tryEmit(Unit)
         }
         return second.expectSuccess(json)
+    }
+
+    /** Clears [refused]. False when somebody has signed in again since it was used, and stays signed in. */
+    private suspend fun endSession(refused: Session): Boolean = refreshMutex.withLock {
+        val current = sessionStore.current() ?: return@withLock true
+        if (current.accessToken != refused.accessToken) return@withLock false
+        withContext(NonCancellable) { sessionStore.clear() }
+        true
     }
 
     private fun Session.requireUser(expectedUserId: String?): String {
@@ -386,9 +397,7 @@ class ApiClient(
         companyId: String?,
         idempotencyKey: String?,
     ): RawResponse {
-        val url = (baseUrl + path).toHttpUrl().newBuilder().apply {
-            query.forEach { (k, v) -> if (v != null) addQueryParameter(k, v) }
-        }.build()
+        val url = apiUrl(baseUrl, path, query)
         val requestBody: RequestBody? = body?.toRequestBody(JSON_MEDIA)
         val request = Request.Builder()
             .url(url)

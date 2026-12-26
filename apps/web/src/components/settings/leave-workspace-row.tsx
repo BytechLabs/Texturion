@@ -4,9 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { SettingRow } from "@/components/settings/setting-row";
-import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ItemRow } from "@/components/ui/item-row";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useLeaveWorkspace } from "@/lib/api/team";
@@ -14,7 +13,7 @@ import { endSessionOnThisDevice } from "@/lib/auth/end-session";
 import { useActiveCompany } from "@/lib/company/provider";
 
 /**
- * Leaving a workspace yourself (#406). The button isn't red: nothing is deleted,
+ * Leaving a workspace yourself (#406). It isn't red: nothing is deleted,
  * and what the person sent keeps their name.
  */
 export function LeaveWorkspaceRow() {
@@ -49,16 +48,8 @@ export function LeaveWorkspaceRow() {
   if (role === "owner") return null;
 
   return (
-    <SettingRow
-      id="leave-workspace"
-      label={membership.name}
-      hint={t("account.leaveHint")}
-      control={
-        <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-          {t("account.leaveWorkspace")}
-        </Button>
-      }
-    >
+    <div id="leave-workspace">
+      <ItemRow title={t("account.leaveWorkspace")} onOpen={() => setOpen(true)} />
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
@@ -71,6 +62,6 @@ export function LeaveWorkspaceRow() {
         pending={leave.isPending}
         onConfirm={() => { void confirm(); }}
       />
-    </SettingRow>
+    </div>
   );
 }

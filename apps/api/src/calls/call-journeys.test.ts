@@ -206,6 +206,7 @@ const tables = {
   phone_numbers: [] as Row[],
   opt_outs: [] as Row[],
   member_telephony_credentials: [] as Row[],
+  audit_log: [] as Row[],
   profiles: [] as Row[],
   notification_prefs: [] as Row[],
   push_subscriptions: [] as Row[],
@@ -295,6 +296,9 @@ const rpcs: Record<string, Rpc> = {
     })),
   api_period_forward_seconds: () => 0,
   api_period_forwarded_calls: () => 0,
+  api_outbound_calls_since: () => [
+    { company_calls: 0, company_seconds: 0, all_calls: 0, all_seconds: 0 },
+  ],
   api_claim_inbound_line(args) {
     const busy = lineBusy(args.p_phone_number_id, String(args.p_window_start), args.p_call_session_id);
     const existing = sessionRow(String(args.p_call_session_id));

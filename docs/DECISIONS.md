@@ -988,6 +988,10 @@ deliberately *parallel to but separate from* the existing `message_attachments` 
   (Worker-mediated, `sb_secret_` key, membership check, RLS defense-in-depth); D17/D19 shared by tasks.
   No metering (D5 meters outbound SMS only). Deleting a note/task soft-deletes its attachment rows and
   best-effort removes the objects on a sweep cron (never blocks the user action).
+- **Deleting one file:** the member who uploaded it, or anybody with `records.delete`. The file waits
+  in the Trash for 30 days, where it can be restored or deleted forever, and the deletion is in the
+  audit log. `GET /v1/trash` lists files only for `include=files`, so an older app never sees a kind
+  it cannot show.
 
 ## D20. Contacts — CSV export, vCard import, Web Contacts Picker progressive enhancement
 
@@ -999,7 +1003,7 @@ already exist, UNIQUE(company_id, phone_e164), D7).
 - **CSV export — `GET /v1/contacts/export`.** Streams a UTF-8 CSV (BOM for Excel) of the company's contacts
   with name, phone, tags, consent source and date, creation date, email, business name, address,
   notes, other phone numbers, primary phone opt-out, and custom fields. It respects the *current filter/search*
-  so "export what I'm looking at" works. Owner/admin or any member (read-only, same visibility as the list).
+  so "export what I'm looking at" works. It needs `contacts.bulk` (owner/admin), like import, and is rate limited.
   Round-trips with the import columns so export→edit→import is lossless. Excludes soft-deleted contacts.
   Exports page through contacts in creation order, up to 50,000 rows. A final notice identifies a capped export.
   CSV imports preserve stored details by default and report how many contacts kept existing values.
@@ -1160,6 +1164,9 @@ after-hours reply, merge fields, auto-send guard, and review link (Steps 0a/0b/1
   hosted-messaging order lifecycle (`pending → action-required → in-progress → completed`, plus local
   `failed`/`cancelled`); the `phone_numbers` row is `source='hosted'`, `status='provisioning'` until the
   carrier completes — the product copy is honest about the multi-day carrier review (LOA + recent bill).
+  Until then the row's `number_e164` is empty and `requested_number_e164` holds what was asked for, as an
+  open port does, so two workspaces may ask for one number and the one the carrier confirms gets it. An
+  order whose number nobody confirmed with a code ends after 7 days, or 30 once both papers are in.
   Slot accounting is identical to provision/port (`claim_text_enablement_slot`: company lock,
   count-vs-plan, §4.2 sole-prop cap, Idempotency-Key replay). Releasing a hosted number cleans up the
   Telnyx hosted side and closes the order row.
@@ -1395,16 +1402,18 @@ cost-protection mandate (cap-and-drop, alert BEFORE the cap, fail closed) govern
 
 Founder ruling (supersedes D30's enforcement posture and the #12 extra_storage module):
 
-- **Storage is free.** No storage caps, no storage meter, no extra-storage add-on. Uploads never
-  409, inbound MMS media is never dropped for space, and the usage page has no storage card. The
-  `claim_attachment_storage` RPC keeps its atomic row-insert/accounting role (the Worker passes an
-  unbounded budget); a later migration may drop its gate parameter.
-- **The backstop is alerting, not blocking.** The hourly usage-alerts cron's `storage_abuse` arm
+- **Storage is free.** No storage meter, no extra-storage add-on. Inbound MMS media is never dropped
+  for space, and the usage page has no storage card.
+- **A crew's own uploads have a ceiling by plan** (`PLAN_FILE_STORAGE_GB`): 100 GB on Starter and
+  400 GB on Pro, with files in the Trash included and one stored file counted once. It is far above
+  what an ordinary workspace keeps. `claim_attachment_storage` checks it as it inserts the row, and an
+  upload past it is refused with 402 `usage_cap_reached` and what to do about it.
+- **Below the ceiling, the backstop is alerting, not blocking.** The hourly usage-alerts cron's `storage_abuse` arm
   emails the customer (friendly, explicitly non-blocking copy) and alerts ops (Sentry, plus
   `OPS_ALERT_EMAIL` where one is configured — D139) when a company's total stored bytes crosses
   absolute tiers
   (25/50/100/200/400 GB), once per tier per period via the existing ledger. Human follow-up under
-  the fair-use policy replaces the old 409/cap-and-drop.
+  the fair-use policy comes well before the ceiling.
 - **`extra_storage` retired exactly like `mms` (D-#103 recipe):** removed from the catalog and
   every sales surface; its Stripe price joins `retiredModulePrices()` so the daily reconcile strips
   live line items with a prorated credit (KEEP `STRIPE_MODULE_EXTRA_STORAGE_PRICE_ID` set in prod);
@@ -4459,12 +4468,12 @@ delete an unsubscribed row without any risk of resurrecting them. Bounces and
 complaints still stop commercial mail for free, because every send goes through the
 same transport that already filters the global list.
 
-The two lists meet at exactly one point: **a complaint blocks a new capture.**
-Somebody who reported us as spam has not asked to hear from us again because a
-checkbox got ticked. A hard bounce does not block — that is usually a typo, and the
-person retyping their address is the fix. Same principle as an SMS opt-out only the
-customer can lift, applied where the customer's act is unambiguous and withheld
-where it is not.
+The two lists meet at exactly one point: **an address on the global list blocks a
+new capture**, whether it got there by a complaint or a hard bounce. Whoever fills
+in the form has not shown that the address is theirs, so the form lifts neither,
+and it does not lift an unsubscribe. Same principle as an SMS opt-out only the
+customer can lift. The answer is the one every other address gets, and somebody who
+wants the emails back writes to us. (Changed 2026-12-25.)
 
 ### Three smaller decisions worth keeping
 
@@ -4490,11 +4499,13 @@ refuses to send; set the other and the email carries an address the pages say we
 not have. Both are silent inconsistencies on a compliance-adjacent surface, which is
 the class of bug worth designing out rather than commenting about.
 
-**Until ops fills it in, the send is off and says so.** The capture, the consent
-record and the unsubscribe all work; `POST /marketing/comparison` reports
-`sent: false` and the form says "we are not sending marketing email yet" rather than
-promising an inbox arrival. Inventing an address would put a false statement in a
-compliance footer, where a missing one is a feature switched off.
+**Until ops fills it in, the offer is not on the page.** The capture, the consent
+record and the unsubscribe all work, and `POST /marketing/comparison` reports
+`sent: false`. The compare page used to show the form anyway and then say that no
+email was coming, which asks for an address and gives nothing back. It shows the form
+as soon as `MAILING_ADDRESS` is set. If a send is still refused then, the form says the
+email wasn't sent. Inventing an address would put a false statement in a compliance
+footer, where a missing one is a feature switched off. (Changed 2026-12-26.)
 
 ### What is still a founder decision, honestly
 
@@ -5992,7 +6003,10 @@ protects nobody. Both signals together (`/JS` **and** `/OpenAction`), or
 neither.
 
 **Unscannable is held, never waved through.** "Too big to check", a corrupt
-container, a Zip64 archive — all resolve to refused-with-a-reason. Resolving
+container, a Zip64 archive, a PDF that asks for a password — all resolve to
+refused-with-a-reason. A PDF that is only restricted, and opens without a
+password, is opened and read like any other, because plenty of quotes and
+statements are saved that way. Resolving
 them to delivered would wave through exactly the files nobody looked at.
 
 **Refused at ingest rather than quarantined after.** For an upload the person is
@@ -7640,12 +7654,14 @@ does not need. Nothing about the widget ships before all five are in place:
 
 1. **Honeypot** — a field humans never see. A bot that fills it gets the ordinary
    success response and nothing happens, so it never learns it was dropped.
-2. **Per-IP rate limit** on the `CF-Connecting-IP` the edge stamps, absent-binding
-   → skipped exactly as the existing limiter uses do.
-3. **Turnstile**, verified server-side against siteverify. Already configured.
+2. **Per-connection rate limit** (one IPv4 address, or one IPv6 /64) on the
+   `CF-Connecting-IP` the edge stamps, absent-binding → skipped exactly as the
+   existing limiter uses do.
+3. **Turnstile**, verified server-side against siteverify, for the page and form
+   the token was made on. The button has its own keys once they are set.
 4. **A guarded-claim daily cap** — advisory-lock re-count plus insert in one RPC,
    the `api_claim_contact_message` idiom, because a read-check-insert in the
-   Worker races and a raced cap is not a cap.
+   Worker races and a raced cap is not a cap. One connection gets a share of it.
 5. **Phone verification before anything is created.** New, and the reason this
    decision exists.
 
@@ -11311,6 +11327,13 @@ Lou does six things, and they were described in four places under different name
 - **A member sees the same list with the switches locked** and one line that says who can change them.
 - **Lou's mark is a ring of dots** in every menu and button.
 
+## D230 - each workspace has a daily budget for calling out (amends D42)
+
+The carrier allows us a fixed amount of outbound calling a day, and every workspace shares it.
+
+- **Each workspace has a daily budget for outbound calls, at most half the carrier's shared daily limit** (`DAILY_CALL_BUDGET_CENTS`). It is far above what a busy crew dials in a day.
+- **It is checked before dialing and never ends a call.** If the count itself fails, the call goes through. People can still call in.
+
 ## D215 - writing to us happens inside the app (amends #253, #382)
 
 Help opened the person's mail app with a block of workspace details already in it. A phone or a shared tablet without a mail account got a box of ids to copy instead, and "Report this" beside a stuck conversation did nothing there at all. The page also had one card for problems, one for ideas and one about what to expect.
@@ -11396,6 +11419,94 @@ A connected calendar showed a task's due date and nothing of the days somebody w
 **People.** Everybody named with `@` gets the task. "Send Mike and Jose to ..." gives it to them without the `@`, when both are teammates and the words after them say they are going somewhere. "Send Mike the invoice" does not. A name anywhere else stays a word, since it is often the customer's.
 
 **What it will not guess.** "2h" on its own is how long something takes, so it is a time only after "à" or beside a date. "At 12 Oak St" is an address. A shortened French weekday is left alone: "sam" is a person and "mar" is March. "12/11" is two different days depending on who wrote it.
+
+## D238 - a screen is judged whole and full before it merges (extends D207)
+
+Each new feature was drawn well by itself and pictured with one or two items. Put together, with a normal week in them, screens had the same buttons on every row, the same thing in two places and a line for every step of its history. Checks on parts could not see that, because every part passed.
+
+- **The nine rules in docs/DESIGN.md, G1.1, are what "not cluttered" means**, on all three apps.
+- **Whoever built a screen doesn't judge it.** A reviewer who has only the pictures and one sentence about the change answers ten questions, and a "no" is fixed before the merge.
+- **Pictures are whole screens with full data**, from the first press to the result, on the website, Android and iPhone.
+- **The answers go in the pull request under "Design review".** A check fails when screen files changed and they are missing or one is "no". It can see that a review was written down, not that it was a good one.
+- **The review is ours and in the repository (`.claude/skills/design-review`).** Its last question is about deslop-ui, a public skill with rules for sparse, literal screens. Ours win where the two differ.
+- **deslop-ui is fetched, never committed.** It has no licence and this repository is public. `scripts/fetch-deslop-ui.mjs` gets the one version that was read, when a session starts or by hand.
+
+## D239 - a row has no buttons, and pressing it opens what it can do (amends D96, D211)
+
+Settings filled up one button at a time. Each feature put its action on the row or card it was about, so a list of nine devices had nine "Sign out" buttons and a stuck transfer took the whole screen above the numbers.
+
+- **One shared row on every app, `ItemRow`, with no place for a button.** It has an icon, a title, a line about it, one figure and one state sign. Pressing it opens the actions. A row with nothing to open has no arrow.
+- **Numbers are one list.** Bought, transferred, on their way, and landlines waiting for texting, the stuck ones first with "Action needed". A transfer's steps, reasons and papers open from its row, and so do a landline's. This replaces one card each (D211).
+- **Where a number's customers come from is set on the number**, with everything else about it. The page keeps one row for the list of places itself, and no longer shows the numbers twice.
+- **A carrier's code is never shown.** A reason we know is said in our words, a sentence from the carrier is shown as it came, and a bare code we don't know gets one plain sentence and a way to ask us. D96 showed the code, and nobody outside a phone company could act on it.
+- **Sign-ins that read the same are one row**, with how many there are. Signing that row out ends all of them.
+- **The form for a refused transfer shows only what was refused.** The rest is behind one line, and is sent as it was.
+- **The bar for picked rows is always one row**: leave, how many, one main action, and a menu with the rest. Delete is always in the menu. While somebody picks, the header's own buttons step aside.
+
+## D227 - days off go in the Planner, and the visits stay until somebody moves them
+
+A person had weekly hours and nothing else. Being away next Thursday meant changing every Thursday and remembering to change it back, and only the owner or an admin could do it. The crew had no way to say they were away.
+
+- **Anyone can put in their own days off, and the owner or an admin can do it for anybody.** It is not a request, so nothing waits to be approved. Whoever plans the work hears about it, or the person does when somebody else put it in.
+- Press one day, or the first and the last. Only whole days, and no reason is asked: planning needs to know that somebody is away, not why.
+- Days off win over weekly hours. The Planner shows "Day off", a new booking skips those days, and booking on one says so without refusing.
+- **Visits already booked stay where they are.** The app says how many there are and goes to the first of them. "Move day" starts with the person who is off, so giving their day to somebody else is two presses. Moving visits by ourselves would text customers about a change nobody has looked at.
+- Weekly hours are still there, one press further in, for the owner and admins.
+- Undo takes it back before anybody is told.
+
+## D231 - a repeating task books itself (extends D153, amends D217)
+
+A task that repeats made its next occurrence with a due date and no visit. Somebody who cleans the same kitchen every Tuesday booked it again every week, and a week nobody did showed an empty day.
+
+- **Booking one books the ones after it**, with the same people, at the same time, as far from the day it falls on as this one is. The message that says "Booked" adds "Same every time it repeats." and one Undo takes all of them back. There is no setting and nothing to press.
+- Every occurrence made later comes booked the same way. A task that was already booked when it was made to repeat carries its visit along too. When the next one waits for this one to be done, its visit is on the day it falls due.
+- **Moving, changing or removing a visit is about that visit.** One week is different more often than all of them. "Change the later visits too" is in the form of a repeating task, off, and covers whatever is done there. Removing with it on stops the booking for good.
+- **Somebody who can't go is left out, and the visit stays.** That is a person who is off, already booked, outside their hours or gone, or anybody on a day the workspace is closed. When nobody is left, the visit keeps its time under "Nobody yet". A visit somebody booked outside those hours on purpose repeats there.
+- Whoever is going hears about it when it is booked, once. An occurrence made later tells nobody that day, because the alert before a visit (D219) and the daily summary do.
+- Customers hear about later visits only from the reminders the task already sends.
+- Giving this one and the later ones to somebody else (D153) gives them the later visits as well.
+
+## D241 - everything that waits is booked in one go
+
+A task that waits for a day took a sheet of its own: open it, look at the day and the people, book. Ten tasks on a Sunday evening was ten rounds of that, and most of the choices were the ones the Planner already offered.
+
+- **"Book all" beside "4 tasks to book"** shows a day, a time and somebody for every task that waits. One press books them, and one Undo takes them all back. The button is there from two tasks up.
+- **Nothing is booked before it is seen.** Each visit can be unticked, so an old task nobody means to do stays where it is.
+- Whoever is on a task goes. Tasks nobody is on are shared between the people who went on visits in the last or next two weeks, whoever has the least first. Who those are can be changed in the sheet.
+- A task goes on the day it is due, at its time when the crew is free. Failing that, on the closest day before, then after. Late tasks and those without a day go as early as there is room.
+- It keeps to hours, days off, closed days and the drive between visits. A workspace that never set hours gets 8 to 5, and a visit without a length two hours.
+- What has no room in the two weeks shown is named, not squeezed in.
+- Customers whose texts are on are told, as when one visit is booked, and that can be switched off for all of them.
+
+## D242 - a task is made to repeat where it is booked
+
+Repeat was only on the task itself. Somebody booking a weekly clean looks for it in the booking, found nothing, and booked every week by hand.
+
+- **The booking has "Repeat"**, with Never and the five usual ones. Every visit after it is booked too, as D231 says. Anything rarer is still set on the task.
+- It isn't shown for a task that already repeats. There the choice is whether the later visits change too.
+- The repeat counts from the visit when the task has no due day, or one that has passed by then.
+- Undo takes back the visits, the repeat and the due day together.
+
+## D246 - the Planner says who is off, who is free and what waits before anything is pressed (amends D180, D227, D241)
+
+A day off and an empty day looked the same: two grey words. Every name had its own "Time off" button, every free person a row that said so, and the tasks that wait sat under the whole crew, where a phone doesn't reach.
+
+- **A day off is striped, with a crossed-out calendar and the days it covers**, "Off Dec 26 – 28". "Until Monday" could mean back on Monday or gone that day too. The same stripes mark a day in every grid of days when everybody asked about is off or not working, and only then. "Nothing booked" is a few quiet words under the name. The two never differ by shade alone.
+- **What waits is one line at the top**: "4 tasks to book", with "Book all" beside it. Pressing it opens the list. It isn't there when nothing waits. When one of them is late the line has the warning triangle, and so does the task under it. It is the same on a computer, where a task can also be dragged from the list to a day: a list at the side left the seven days too narrow for a time to fit on one line.
+- **The week shows where to look.** A dot is a day with something booked. A triangle is a day with a visit nobody is going to, or one with a problem. A visit before or after somebody's hours isn't one: whoever booked it saw that and meant it.
+- **Everybody's day is one card**: visits nobody is going to first, then each person. People who never work that weekday are one line, "Not working: Ada, Tom". Pressing it opens to them, so their week can still be planned from there.
+- **What can be done for somebody is behind their name**: book a task, move their visits, time off. There is no plus on every row and no "Time off" button on the page. Pressing somebody's day off opens theirs.
+- **Booking a task starts with what still needs a day.** A task that has one comes up when it is searched for, with the day it is booked for.
+- **A visit says how often it repeats** in the place where a one-off is made to repeat. Pressing it opens the task, where that is changed or stopped.
+- **Today has a ring and the day being looked at is filled**, in every grid of days. A day nobody works is striped like a day off, and the words are kept for time off.
+- Under a day off, a visit still booked has the triangle and nothing more, because the day off is said right above it.
+- A visit that repeats carries the repeat sign.
+- **What else can be done with a visit is behind one menu** beside its title: add a day or a person, open the task, remove this visit, or this and the later ones.
+- **Moving a day starts with everybody**, or with the person whose name it was opened from. The visits whose time changes come first, each with the time it had, then those with a problem or nobody going.
+- **A booking says what is wrong with it while it is made**: the person is busy then, off that day, or it is outside their hours. It is one line under the times, on a visit that is there already too. It never stops anybody. The drive there and the customer's own hours are only known once it is booked.
+- **Hours are one line a day**, "Mon, 8 AM – 5 PM". Pressing them opens the two times for that day alone. Fourteen time buttons stood in a column before.
+- Once something is booked, the Planner goes to that day.
+
 ## D223 - a quote is followed through to booked and paid (amends D75)
 
 A sent quote could only be withdrawn. Nobody could remind the customer or send a new price, a "no" told nobody, and a "yes" led nowhere. The list of open quotes showed six amounts without names, and "Chase" only hid the row.
@@ -11444,17 +11555,6 @@ Only texts to customers waited for a signal. Ticking off a task, writing a priva
 - When the server says no later on, a notification leads to the task or the conversation.
 - The website is unchanged. It says it couldn't save and keeps what was typed (D118).
 
-## D227 - days off go in the Planner, and the visits stay until somebody moves them
-
-A person had weekly hours and nothing else. Being away next Thursday meant changing every Thursday and remembering to change it back, and only the owner or an admin could do it. The crew had no way to say they were away.
-
-- **Anyone can put in their own days off, and the owner or an admin can do it for anybody.** It is not a request, so nothing waits to be approved. Whoever plans the work hears about it, or the person does when somebody else put it in.
-- Press one day, or the first and the last. Only whole days, and no reason is asked: planning needs to know that somebody is away, not why.
-- Days off win over weekly hours. The Planner shows "Day off", a new booking skips those days, and booking on one says so without refusing.
-- **Visits already booked stay where they are.** The app says how many there are and goes to the first of them. "Move day" starts with the person who is off, so giving their day to somebody else is two presses. Moving visits by ourselves would text customers about a change nobody has looked at.
-- Weekly hours are still there, one press further in, for the owner and admins.
-- Undo takes it back before anybody is told.
-
 ## D228 - whoever wrote a note can fix it or delete it (amends D150)
 
 A note could never be changed, and only the owner or an admin could delete one. A crew member who typed the wrong gate code had to write a second note and hope everybody read both.
@@ -11478,7 +11578,7 @@ Opening a call showed what happened and stopped there. Ringing back meant going 
 - **Call back rings at once on Android**, as on the iPhone. It used to open the dialer with the number typed in, one press short of a call.
 - Deleting the call closes its page and offers Undo.
 
-## D230 - see who owes money, and write down money that didn't come by card
+## D248 - see who owes money, and write down money that didn't come by card
 
 A payment request was only ever a card link. With cash in hand, somebody called it off or let it run out, and a business that hadn't set up Stripe couldn't record a payment at all. Nobody could see who still owed what without opening every conversation.
 
@@ -11490,18 +11590,6 @@ A payment request was only ever a card link. With cash in hand, somebody called 
 - **"Send a reminder" texts the customer again**, at most once a day, with a link that works. A business without cards sends the same text without a link.
 - **The payment form has a second way out: "Already paid".** Nothing is texted. A business without Stripe gets the same form as "Record a payment", with "They still owe it" beside "Paid".
 - Whoever can text customers can do all of this. The conversation keeps a line saying who did it.
-
-## D231 - a repeating task books itself (extends D153, amends D217)
-
-A task that repeats made its next occurrence with a due date and no visit. Somebody who cleans the same kitchen every Tuesday booked it again every week, and a week nobody did showed an empty day.
-
-- **Booking one books the ones after it**, with the same people, at the same time, as far from the day it falls on as this one is. The message that says "Booked" adds "Same every time it repeats." and one Undo takes all of them back. There is no setting and nothing to press.
-- Every occurrence made later comes booked the same way. A task that was already booked when it was made to repeat carries its visit along too. When the next one waits for this one to be done, its visit is on the day it falls due.
-- **Moving, changing or removing a visit is about that visit.** One week is different more often than all of them. "Change the later visits too" is in the form of a repeating task, off, and covers whatever is done there. Removing with it on stops the booking for good.
-- **Somebody who can't go is left out, and the visit stays.** That is a person who is off, already booked, outside their hours or gone, or anybody on a day the workspace is closed. When nobody is left, the visit keeps its time under "Nobody yet". A visit somebody booked outside those hours on purpose repeats there.
-- Whoever is going hears about it when it is booked, once. An occurrence made later tells nobody that day, because the alert before a visit (D219) and the daily summary do.
-- Customers hear about later visits only from the reminders the task already sends.
-- Giving this one and the later ones to somebody else (D153) gives them the later visits as well.
 
 ## D232 - any text can wait, the first one and its photos included
 
@@ -11561,7 +11649,7 @@ Who can use a number was only set on the number. To keep a new hire off the emer
 - The number's own page says who it is different for. Saving that page unchanged leaves them alone; choosing another rule there replaces every choice made on that number.
 - Owners and admins use every number, and a bookkeeper uses none, so neither has a choice. Somebody who can only look is offered "Can read" or "Hidden".
 
-## D240 - the money-back guarantee is a button
+## D249 - the money-back guarantee is a button
 
 The first 30 days can be refunded in full, and we say so when somebody picks a plan. To use it, they had to remember that, find the page and write an email. The Billing page said nothing about it, so somebody who cancelled there could leave without the money they were owed.
 
@@ -11572,34 +11660,13 @@ The first 30 days can be refunded in full, and we say so when somebody picks a p
 - Only the owner sees it, because it ends the plan.
 - The days count from the first paid subscription and don't start again.
 
-## D241 - everything that waits is booked in one go
-
-A task that waits for a day took a sheet of its own: open it, look at the day and the people, book. Ten tasks on a Sunday evening was ten rounds of that, and most of the choices were the ones the Planner already offered.
-
-- **"Book all" beside "4 tasks to book"** shows a day, a time and somebody for every task that waits. One press books them, and one Undo takes them all back. The button is there from two tasks up.
-- **Nothing is booked before it is seen.** Each visit can be unticked, so an old task nobody means to do stays where it is.
-- Whoever is on a task goes. Tasks nobody is on are shared between the people who went on visits in the last or next two weeks, whoever has the least first. Who those are can be changed in the sheet.
-- A task goes on the day it is due, at its time when the crew is free. Failing that, on the closest day before, then after. Late tasks and those without a day go as early as there is room.
-- It keeps to hours, days off, closed days and the drive between visits. A workspace that never set hours gets 8 to 5, and a visit without a length two hours.
-- What has no room in the two weeks shown is named, not squeezed in.
-- Customers whose texts are on are told, as when one visit is booked, and that can be switched off for all of them.
-
-## D242 - a task is made to repeat where it is booked
-
-Repeat was only on the task itself. Somebody booking a weekly clean looks for it in the booking, found nothing, and booked every week by hand.
-
-- **The booking has "Repeat"**, with Never and the five usual ones. Every visit after it is booked too, as D231 says. Anything rarer is still set on the task.
-- It isn't shown for a task that already repeats. There the choice is whether the later visits change too.
-- The repeat counts from the visit when the task has no due day, or one that has passed by then.
-- Undo takes back the visits, the repeat and the due day together.
-
 ## D243 - money is one line with one next step
 
-Payments (D230) and quotes (D223) each grew a row of buttons, on For you and above the message box, and each change added a line to the conversation. One $450 payment could fill half a phone.
+Payments (D248) and quotes (D223) each grew a row of buttons, on For you and above the message box, and each change added a line to the conversation. One $450 payment could fill half a phone.
 
 - **In a conversation each payment and each quote is one line behind the line under the name** (D245), with one button on the first for its next step: book the work, mark it paid, send the draft, send a reminder. Pressing a line offers the rest.
 - **On For you a row is who, what for and how much.** Pressing it offers what can be done. Three of each show, oldest first. With nothing to do but look, it opens the conversation.
-- **What happened to each is one line of history**, with the latest thing. Marking something paid and undoing it leaves no line behind. This changes D223 and D230, which gave every change its own.
+- **What happened to each is one line of history**, with the latest thing. Marking something paid and undoing it leaves no line behind. This changes D223 and D248, which gave every change its own.
 - Asking for a payment and writing a quote are both in the plus menu.
 - The words say the state: "owed", "not opened yet", "opened, no answer", "accepted and booked". Each has its own icon, so colour is never the only difference.
 
@@ -11632,25 +11699,7 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **A new task is started from the plus beside Tasks**, not from a second place in the menu.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
 
-## D246 - the Planner says who is off, who is free and what waits before anything is pressed (amends D180, D227, D241)
-
-A day off and an empty day looked the same: two grey words. Every name had its own "Time off" button, every free person a row that said so, and the tasks that wait sat under the whole crew, where a phone doesn't reach.
-
-- **A day off is striped, with a crossed-out calendar and how long it lasts.** The same stripes mark the day in every grid of days, and in the week when nobody works. "Nothing booked" is a few quiet words under the name. The two never differ by shade alone.
-- **What waits is one line at the top**: "4 tasks to book", with "Book all" beside it. Pressing it opens the list. It isn't there when nothing waits. When one of them is late the line has the warning triangle, and so does the task under it. It is the same on a computer, where a task can also be dragged from the list to a day: a list at the side left the seven days too narrow for a time to fit on one line.
-- **The week shows where to look.** A dot is a day with something booked. A triangle is a day with a visit nobody is going to, or one with a problem.
-- **Everybody's day is one card**: visits nobody is going to first, then each person. People who never work that weekday are one line, "Not working: Ada, Tom".
-- **What can be done for somebody is behind their name**: book a task, move their visits, time off. There is no plus on every row and no "Time off" button on the page. Pressing somebody's day off opens theirs.
-- **Booking a task starts with what still needs a day.** A task that has one comes up when it is searched for, with the day it is booked for.
-- **A visit says how often it repeats** in the place where a one-off is made to repeat. Pressing it opens the task, where that is changed or stopped.
-- **Today has a ring and the day being looked at is filled**, in every grid of days. A day nobody works is striped like a day off, and the words are kept for time off.
-- Under a day off, a visit still booked has the triangle and nothing more, because the day off is said right above it.
-- A visit that repeats carries the repeat sign.
-- **What else can be done with a visit is behind one menu** beside its title: add a day or a person, open the task, remove this visit, or this and the later ones.
-- **Moving a day starts with everybody**, or with the person whose name it was opened from. The visits whose time changes come first, each with the time it had.
-- Once something is booked, the Planner goes to that day.
-
-## D247 - For you is one short list, and everything else is a line (amends D23, D183, D209, D230, D243)
+## D247 - For you is one short list, and everything else is a line (amends D23, D183, D209, D248, D243)
 
 For you had nine headings, each with its own count and its own list, and a sentence at the top counting them all again. The one customer who had been waiting since morning was wherever the page had put them.
 

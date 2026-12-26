@@ -90,6 +90,9 @@ internal fun MoveDaySheet(
 
     val move = answer?.second
     val going = ask.giveTo ?: ask.person
+    // Nobody is named on a visit when the one person chosen above goes to it.
+    fun namesOn(visit: MovedVisit): List<String> =
+        if (opened.people.size == 1 || visit.assignee_ids.all { it == going }) emptyList() else visit.assignee_ids.map(::nameOf)
     val isReady = move != null && error == null && answer?.first == ask && move.save.size + move.remove.size > 0
 
     fun message(of: DayMove): String {
@@ -160,10 +163,10 @@ internal fun MoveDaySheet(
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         // One day is the one chosen above.
                         if (byDay.size > 1) SheetHeading(TimestampFormat.weekdayDate(LocalDate.parse(day), false, locale).replaceFirstChar(Char::titlecase))
-                        // The ones whose time changes come first: they are the ones to look at.
-                        for (visit in visits.sortedBy { timeBefore(it) == null }) {
+                        // The ones to look at come first: another time, then something wrong or nobody going.
+                        for (visit in visits.sortedWith(compareBy({ timeBefore(it) == null }, { it.warning == null && it.assignee_ids.isNotEmpty() }))) {
                             val repeats = opened.task(visit.task_id)?.repeats == true
-                            MovedVisitCard(visit, repeats, timeBefore(visit), visit.assignee_ids.map(::nameOf).takeIf { opened.people.size > 1 }.orEmpty())
+                            MovedVisitCard(visit, repeats, timeBefore(visit), namesOn(visit))
                         }
                     }
                 }

@@ -389,7 +389,8 @@ begin
   ord_id := (res->'order'->>'id')::uuid;
 
   perform 1 from public.phone_numbers
-   where id=num_id and source='hosted' and status='provisioning' and number_e164='+14165558000';
+   where id=num_id and source='hosted' and status='provisioning'
+     and number_e164 is null and requested_number_e164='+14165558000';
   if not found then raise exception 'VW-11 FAILED: hosted phone_numbers row wrong'; end if;
 
   perform 1 from public.text_enablement_orders

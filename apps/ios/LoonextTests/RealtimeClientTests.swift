@@ -71,6 +71,23 @@ final class RealtimeClientTests: XCTestCase {
         )
     }
 
+    func testSigningOutForgetsWhoWasHere() async {
+        let client = RealtimeClient()
+        await client.receivePresence(topic: "t", state: .object([
+            "sam": .object(["metas": .array([.object([
+                "user_id": .string("sam"), "conversation_id": .string("c"), "at": .number(1),
+            ])])]),
+        ]))
+        var pictures = await client.presence().makeAsyncIterator()
+        let before = await pictures.next()
+        XCTAssertEqual(before?.count, 1)
+
+        await client.endSession()
+
+        let after = await pictures.next()
+        XCTAssertEqual(after?.count, 0)
+    }
+
     /// A second stream opened off the same client is independent and equally
     /// lossless — the multicast fan-out yields to every observer in order.
     func testEachObserverGetsEveryFrameInOrder() async {

@@ -223,6 +223,15 @@ class NumberListTest {
         val port = transfer(PortStatus.FOC_DATE_CONFIRMED, null, switchDate = "2026-12-24T15:00:00+00:00")
         assertTrue(portStateLine(port, zone = ZoneOffset.UTC)!!.contains("Thursday, December 24"))
         assertTrue(portStateLine(port, "fr-CA", ZoneOffset.UTC)!!.contains("jeudi 24 décembre"))
+        assertEquals("Thursday, December 24", portRowLine(port, zone = ZoneOffset.UTC))
+        assertEquals("Le jeudi 24 décembre", portRowLine(port, "fr-CA", ZoneOffset.UTC))
+    }
+
+    @Test
+    fun `before and after that day the row says what it waits for`() {
+        assertEquals("Waiting for your current carrier", portRowLine(transfer(PortStatus.SUBMITTED, null)))
+        assertEquals("Turning on texting", portRowLine(transfer(messaging = "activating")))
+        assertEquals("Activation des textos", portRowLine(transfer(messaging = "activating"), "fr-CA"))
     }
 
     @Test

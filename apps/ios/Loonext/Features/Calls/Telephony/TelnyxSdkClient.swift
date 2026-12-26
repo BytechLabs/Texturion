@@ -45,6 +45,13 @@ final class TelnyxSdkClient: NSObject, SoftphoneSdk {
         handles.removeAll()
     }
 
+    /// Signed out: the carrier stops waking this phone for the workspace's
+    /// calls. Asked over the open connection, so before `disconnect`. A phone
+    /// that is offline still gets those pushes; `CallsManager` takes them down.
+    func stopCallPushes() {
+        client?.disablePushNotifications()
+    }
+
     func newCall(
         callerIdName: String,
         callerIdNumber: String,

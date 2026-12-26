@@ -207,7 +207,7 @@ struct MoveDaySheet: View {
     private func days(of move: DayMove) -> [String] { Set(move.visits.map(\.date)).sorted() }
 
     private func dayVisits(_ day: String, in move: DayMove) -> some View {
-        let visits = changedFirst(move.visits.filter { $0.date == day })
+        let visits = lookFirst(move.visits.filter { $0.date == day })
         return VStack(alignment: .leading, spacing: 8) {
             // One day is the one chosen above.
             if days(of: move).count > 1 { PlannerSheetHeading(title: shortDay(day).capitalizedFirst) }
@@ -215,16 +215,22 @@ struct MoveDaySheet: View {
         }
     }
 
-    /// The ones whose time changes come first: they are the ones to look at.
-    private func changedFirst(_ visits: [MovedVisit]) -> [MovedVisit] {
-        visits.filter { timeBefore($0) != nil } + visits.filter { timeBefore($0) == nil }
+    /// The ones to look at come first: another time, then something wrong or nobody going.
+    private func lookFirst(_ visits: [MovedVisit]) -> [MovedVisit] {
+        let changed = visits.filter { timeBefore($0) != nil }
+        let others = visits.filter { timeBefore($0) == nil }
+        return changed + others.filter(needsLook) + others.filter { !needsLook($0) }
     }
+
+    private func needsLook(_ visit: MovedVisit) -> Bool { visit.warning != nil || visit.assignee_ids.isEmpty }
 
     private func card(_ visit: MovedVisit) -> some View {
         let time = TimestampFormat.clockRange(
             wallClockDate(visit.start), wallClockDate(visit.end), locale: appLocale, timeZone: .gmt
         )
-        let who = opened.people.count > 1 ? visit.assignee_ids.map(name) : []
+        // Nobody is named on a visit when the one person chosen above goes to it.
+        let isPlain = opened.people.count == 1 || visit.assignee_ids.allSatisfy { $0 == going }
+        let who = isPlain ? [] : visit.assignee_ids.map(name)
         return VStack(alignment: .leading, spacing: 2) {
             Text(visit.title)
                 .font(.golos(15, weight: .medium))

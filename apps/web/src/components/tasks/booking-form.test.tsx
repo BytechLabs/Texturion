@@ -55,6 +55,13 @@ function pick(name: string) {
 afterEach(cleanup);
 
 describe("booking a task", () => {
+  it("says right away that somebody is busy then", () => {
+    open({ taskId: "order", assigneeId: "sam", date: "2026-12-23" }, null, false, [{ ...week.tasks[0], id: "order", title: "Order paint" }]);
+    expect(screen.getByRole("status").textContent).toBe("Overlaps Paint the hall");
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "12:00" } });
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
   it("is ready to book as soon as it opens", () => {
     const { onBook } = open({ taskId: "paint" });
     press("Book");

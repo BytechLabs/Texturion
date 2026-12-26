@@ -927,6 +927,20 @@ class IssueEvidenceScreenshotTest {
     @Test fun `planner dark`() = planner("planner", dark = true)
     @Test fun `planner day off light`() = planner("planner-day-off", dark = false, sheet = false) { showDayOff() }
     @Test fun `planner day off dark`() = planner("planner-day-off", dark = true, sheet = false) { showDayOff() }
+    @Test fun `planner free name light`() = planner("planner-free-name", dark = false, sheet = false) {
+        compose.onNode(hasText("Priya Nair") and hasClickAction()).performScrollTo().performClick()
+        waitForText("Time off")
+    }
+    @Test fun `planner another day light`() = planner("planner-another-day", dark = false, sheet = false) {
+        val next = java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(1)
+        compose.onNodeWithContentDescription(TimestampFormat.fullDay(next, "en"), substring = true).performClick()
+        waitForText("Call back about the permit")
+    }
+    @Test fun `planner not working light`() = planner("planner-not-working", dark = false, sheet = false) {
+        compose.onNodeWithText("Not working: Ada Moss").performScrollTo().performClick()
+        compose.onNodeWithText("Ada Moss").performScrollTo().performClick()
+        waitForText("Time off")
+    }
     @Test fun `planner to book light`() = planner("planner-to-book", dark = false, sheet = false) { openToBook() }
     @Test fun `planner booking light`() = planner("planner-booking", dark = false) { openBooking() }
     @Test fun `planner booking dark`() = planner("planner-booking", dark = true) { openBooking() }
@@ -1025,8 +1039,8 @@ class IssueEvidenceScreenshotTest {
             val day = it.name.take(3).lowercase()
             if (it == shut || it in closed) "\"$day\":null" else "\"$day\":{\"open\":\"08:00\",\"close\":\"17:00\"}"
         }
-        fun week(off: (java.time.LocalDate) -> Boolean) = days.joinToString(",", "{", "}") {
-            "\"$it\":{\"off\":${off(it)},\"start\":\"08:00\",\"end\":\"17:00\",\"free\":\"08:00\"}"
+        fun week(free: String = "08:00", off: (java.time.LocalDate) -> Boolean) = days.joinToString(",", "{", "}") {
+            "\"$it\":{\"off\":${off(it)},\"start\":\"08:00\",\"end\":\"17:00\",\"free\":\"${if (it == today) free else "08:00"}\"}"
         }
         val open = week { it.dayOfWeek == shut }
         val lee = week { it.dayOfWeek == shut || it in today..today.plusDays(2) }
@@ -1034,7 +1048,7 @@ class IssueEvidenceScreenshotTest {
             {"today":"$today","days":[${days.joinToString(",") { "\"$it\"" }}],"more_tasks":false,
               "people":[
                 {"id":"usr_1","name":"Dana Brightside","hours":${hours()},"own_hours":false,"days":$open},
-                {"id":"usr_2","name":"Sam Rivera","hours":${hours()},"own_hours":false,"days":$open},
+                {"id":"usr_2","name":"Sam Rivera","hours":${hours()},"own_hours":false,"days":${week("10:00") { it.dayOfWeek == shut }}},
                 {"id":"usr_3","name":"Priya Nair","hours":${hours()},"own_hours":false,"days":$open},
                 {"id":"usr_4","name":"Lee Brennan","hours":${hours()},"own_hours":true,"days":$lee,
                   "time_off":[{"id":"o1","from":"$today","to":"${today.plusDays(2)}"},{"id":"o2","from":"${today.plusDays(20)}","to":"${today.plusDays(20)}"}]},
@@ -1047,13 +1061,19 @@ class IssueEvidenceScreenshotTest {
                 {"id":"t4","title":"Paint the Harris house, exterior","due":"${today.plusDays(5)}","done":false,"booked":false,"minutes":null,"assignee_ids":[]},
                 {"id":"t5","title":"Clean the café kitchen","done":false,"booked":true,"repeats":true,"repeat":{"kind":"schedule","unit":"week","every":1},"assignee_ids":["usr_2"]},
                 {"id":"t6","title":"Hang the gutters at Cypress Ave","done":false,"booked":true,"assignee_ids":[]},
-                {"id":"t7","title":"Quote the Alvarez deck","done":false,"booked":false,"assignee_ids":[]}
+                {"id":"t7","title":"Quote the Alvarez deck","done":false,"booked":false,"assignee_ids":[]},
+                {"id":"t8","title":"Fix the laundry drain","done":false,"booked":true,"assignee_ids":["usr_4"]},
+                {"id":"t9","title":"Swap the kitchen faucet","done":true,"booked":true,"assignee_ids":["usr_2"]}
               ],
               "bookings":[
-                {"id":"b1","task_id":"t2","assignee_id":"usr_1","date":"$today","start":"09:00","end":"11:00"},
+                {"id":"b7","task_id":"t9","assignee_id":"usr_2","date":"$today","start":"08:00","end":"10:00"},
+                {"id":"b1","task_id":"t2","assignee_id":"usr_1","date":"$today","start":"09:00","end":"11:00","warning":{"reason":"overlap","title":"Call back about the permit"}},
                 {"id":"b2","task_id":"t3","assignee_id":"usr_1","date":"$today","start":"10:30","end":"11:00","warning":{"reason":"overlap","title":"Inspect sink leak"}},
                 {"id":"b4","task_id":"t5","assignee_id":"usr_2","date":"$today","start":"13:00","end":"16:00"},
                 {"id":"b5","task_id":"t6","date":"$today","start":"08:00","end":"12:00"},
+                {"id":"b6","task_id":"t8","assignee_id":"usr_4","date":"$today","start":"13:00","end":"15:00","warning":{"reason":"off"}},
+                {"id":"b8","task_id":"t2","assignee_id":"usr_1","date":"${today.minusDays(1)}","start":"09:00","end":"11:00"},
+                {"id":"b9","task_id":"t3","assignee_id":"usr_2","date":"${today.plusDays(1)}","start":"09:00","end":"11:00"},
                 {"id":"b3","task_id":"t2","assignee_id":"usr_1","date":"${days[7]}","start":"09:00","end":"11:00"}
               ]}
         """.trimIndent()
@@ -1066,6 +1086,7 @@ class IssueEvidenceScreenshotTest {
             "usr_1" to """{"task_id":"t2","title":"Inspect sink leak","date":"$to","start":"09:00","end":"11:00","assignee_ids":["usr_1"]}""",
             "usr_1" to """{"task_id":"t3","title":"Call back about the permit","date":"$to","start":"11:00","end":"11:30","assignee_ids":["usr_1"]}""",
             "usr_2" to """{"task_id":"t5","title":"Clean the café kitchen","date":"$to","start":"13:00","end":"16:00","assignee_ids":["usr_2"]}""",
+            "usr_4" to """{"task_id":"t8","title":"Fix the laundry drain","date":"$to","start":"13:00","end":"15:00","assignee_ids":["usr_4"],"warning":{"reason":"off"}}""",
         ).filter { (whose, _) -> person == null || whose == person }.joinToString(",") { it.second }
         return """
             {"to":"$to","visits":[$visits],

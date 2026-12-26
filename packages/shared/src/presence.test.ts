@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PRESENCE_TTL_MS, presenceFor, presenceLabel, TYPING_TTL_MS } from './presence';
+import { PRESENCE_TTL_MS, presenceFor, presenceLabel, readPresenceState, TYPING_TTL_MS } from './presence';
 import type { PresenceEntry } from './presence';
 
 /**
@@ -168,5 +168,35 @@ describe("#302 presenceLabel — the one line the crew reads", () => {
       .toBe("Sam et Dale rédigent une réponse…");
     expect(presenceLabel([sam, dale, ann].map((person) => ({ ...person, typing: true })), "fr-CA"))
       .toBe("3 personnes rédigent une réponse…");
+  });
+});
+
+describe(readPresenceState, () => {
+  const tracked = { user_id: "u-1", display_name: "Sam", conversation_id: "c-1", at: 1000, typing: true };
+
+  it("reads every device of every person", () => {
+    const other = { ...tracked, user_id: "u-2", typing: undefined };
+    expect(readPresenceState({ "u-1": [tracked, { ...tracked, at: 2000 }], "u-2": [other] })).toEqual([
+      tracked,
+      { ...tracked, at: 2000 },
+      { ...other, typing: false },
+    ]);
+  });
+
+  it.each([
+    ["a name that is not text", { ...tracked, display_name: 7 }],
+    ["a missing name", { ...tracked, display_name: undefined }],
+    ["a conversation that is not text", { ...tracked, conversation_id: {} }],
+    ["a time that is not a number", { ...tracked, at: "1000" }],
+    ["a time that is not finite", { ...tracked, at: Number.NaN }],
+    ["a different person from its key", { ...tracked, user_id: "u-2" }],
+    ["nothing", null],
+    ["text", "entry"],
+  ])("drops an entry with %s and keeps the rest", (_name, bad) => {
+    expect(readPresenceState({ "u-1": [bad, tracked] })).toEqual([tracked]);
+  });
+
+  it.each([null, undefined, "x", 3, { "u-1": null }, { "u-1": tracked }])("reads nothing from %j", (state) => {
+    expect(readPresenceState(state)).toEqual([]);
   });
 });

@@ -53,6 +53,14 @@ The connector never reads an event it did not create (D143). The provider
 delta call returns content-free notices and Loonext only fetches the ones that
 map to a job.
 
+**How a connection finishes.** The provider sends the browser to the callback,
+which only passes the result on to Settings on the web app. The web app then
+finishes the connection as the person signed in there, so it works only for the
+member who started it, in the same workspace, within ten minutes and once. The
+screen recording for step 8 looks the same as before, with a short "Connecting
+your calendar" line at the end. The phone apps do not connect Google or
+Microsoft calendars; they say it is set up on the web.
+
 Callback and webhook URLs (replace `API_ORIGIN` with the API's public origin,
 `https://api.loonext.com` in production):
 
@@ -178,3 +186,18 @@ Nothing to configure; this is what to expect on a member's calendar.
   Loonext, only when it cannot be deleted safely (it has guests or an online
   meeting, the connected account is not its organiser) or the provider refuses
   the delete.
+
+## F. When a connection ends
+
+- A member disconnects in Settings, or their role changes to one that cannot
+  edit tasks (read-only or bookkeeper). Loonext stops reading the calendar at
+  once, stops the notices and cleans up its events.
+- Google: once that is done, Loonext calls Google's revoke address with the
+  stored credential and then deletes it. If Google does not answer, the calendar
+  job tries again for about three days, then deletes the credential and reports
+  it (`calendar-grant-revocation`). The disconnect never waits for this.
+- Google keeps one approval per account. While the same Google account is
+  connected in another workspace, the approval stays until that one ends too.
+- Microsoft has no request that ends one app's access for one person. The stored
+  credential is deleted, and the member can remove Loonext in their Microsoft
+  account.

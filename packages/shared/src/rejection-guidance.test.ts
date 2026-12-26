@@ -4,7 +4,9 @@ import { EN as WEB_EN, FR_CA as WEB_FR } from "../../../apps/web/src/i18n/catalo
 
 import {
   explainRejection,
+  explainTextingFailure,
   needsHumanHelp,
+  readRejection,
   REJECTIONS_BEFORE_HELP,
   RESUBMISSION_WAIT_KEY,
 } from "./rejection-guidance";
@@ -97,6 +99,13 @@ describe("explainRejection — port", () => {
   it("explains a PIN, including that it expires", () => {
     const guidance = explainRejection("port", "Invalid port-out PIN supplied");
     expect(say(guidance!.fixKey)).toContain("expires");
+    expect(guidance?.field).toBe("pin_passcode");
+  });
+
+  it("sends a refused document to the document, and a detail written on it to the detail", () => {
+    expect(explainRejection("port", "LOA_SIGNATURE_INVALID")?.field).toBe("loa");
+    expect(explainRejection("port", "INVOICE_ILLEGIBLE")?.field).toBe("invoice");
+    expect(explainRejection("port", "Service address does not match the bill")?.field).toBe("service_street");
   });
 
   it("does not claim a field for a number that is not portable", () => {
@@ -105,12 +114,45 @@ describe("explainRejection — port", () => {
   });
 });
 
+describe("readRejection, what a screen shows", () => {
+  it("explains every code the transfers are known to send", () => {
+    for (const code of [
+      "ACCOUNT_NUMBER_MISMATCH",
+      "AUTH_PERSON_MISMATCH",
+      "ENTITY_NAME_MISMATCH",
+      "LOCATION_MISMATCH",
+      "PASSCODE_PIN_INVALID",
+      "FOC_REJECTED",
+    ]) {
+      expect(readRejection("port", code).known, code).toHaveLength(1);
+    }
+  });
+
+  it("explains each objection once", () => {
+    const { known, said } = readRejection("port", "ACCOUNT_NUMBER_MISMATCH; LOCATION_MISMATCH; ACCT_NO_BAD");
+    expect(known.map(({ field }) => field)).toEqual(["account_number", "service_street"]);
+    expect(said).toBeNull();
+  });
+
+  it("keeps the carrier's words and drops its codes", () => {
+    expect(readRejection("port", "Call us about this line; SPI_REJECT_47").said).toBe("Call us about this line");
+    for (const code of ["SPI_REJECT_47", "REF:88213", '{"code":"X9", "detail": 3}', "", null]) {
+      expect(readRejection("port", code), String(code)).toEqual({ known: [], said: null });
+    }
+  });
+
+  it("explains a landline order that failed", () => {
+    const failure = (status: string) => explainTextingFailure(`It failed (Telnyx status: ${status})`);
+    expect(say(failure("ineligible_carrier")!.whatKey)).toContain("doesn't let texting");
+    expect(failure("compliance_review_failed")).toEqual(failure("carrier_rejected"));
+    expect(failure("failed")).toBeNull();
+  });
+});
+
 describe("the honest fall-through", () => {
   it("returns null for a reason it does not recognise", () => {
-    // #352: "showing the raw reason with an offer to get help is better than a
-    // generic message that hides it." A catalogue that pretends to understand
-    // everything is worse than one that says which it does, because the reader
-    // cannot tell the two answers apart.
+    // A catalogue that pretends to understand everything is worse than one that
+    // says which it does.
     expect(explainRejection("registration", "TCR-9911 anomaly, see portal")).toBeNull();
     expect(explainRejection("port", "SPI_REJECT_47")).toBeNull();
   });
@@ -168,10 +210,13 @@ describe("every entry obeys G10", () => {
       "ACCOUNT_NUMBER_MISMATCH",
       "PIN_INVALID",
       "LOA_SIGNATURE_INVALID",
+      "AUTH_PERSON_MISMATCH",
+      "INVOICE_ILLEGIBLE",
       "ENTITY_NAME_MISMATCH",
       "SERVICE_ADDRESS_MISMATCH",
       "PENDING_ORDER_EXISTS",
       "NUMBER_NOT_ACTIVE",
+      "FOC_REJECTED",
     ];
     // Per domain, so this also proves every catalogue entry is reachable from a
     // realistically-shaped reason. Counting across both would hide a dead entry
@@ -204,6 +249,6 @@ describe("every entry obeys G10", () => {
     // A loop that matched nothing would pass silently, and a catalogue entry no
     // realistic reason reaches is dead code pretending to be coverage.
     expect(reached.registration.size).toBe(10);
-    expect(reached.port.size).toBe(7);
+    expect(reached.port.size).toBe(10);
   });
 });

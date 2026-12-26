@@ -35,9 +35,15 @@ import type { HeldNumbersView } from "@/lib/api/billing";
  */
 export type NumberHoldState =
   /** Server-confirmed: the plan covers fewer numbers than the workspace holds. */
-  | { kind: "over_allowance"; allowance: number | null }
+  | {
+      kind: "over_allowance";
+      /** What bringing this one back costs, when the server would sell it now. */
+      buyBack?: { cents: number; currency: HeldNumbersView["extra_number_currency"] };
+      /** Whether a bigger plan would bring it back too. */
+      canUpgrade?: boolean;
+    }
   /** The subscription is not live — a lapsed card, or the grace window. */
-  | { kind: "subscription_inactive" }
+  | { kind: "subscription_inactive"; isCanceled?: boolean }
   /** Suspended, and we were not in a position to ask why. */
   | { kind: "unknown" };
 
@@ -46,7 +52,7 @@ export function numberHoldState(args: {
   status: string;
   numberId: string;
   /** From the company view — a plain fact every role can read. */
-  subscriptionActive: boolean;
+  subscriptionStatus: string | null;
   /** The billing answer, when the reader could ask for it. */
   held: HeldNumbersView | undefined;
 }): NumberHoldState | null {
@@ -60,13 +66,22 @@ export function numberHoldState(args: {
     args.held?.reason === "over_plan_allowance" &&
     args.held.held.some((row) => row.id === args.numberId)
   ) {
-    return { kind: "over_allowance", allowance: args.held.allowance };
+    const { can_reinstate, extra_number_cents, extra_number_currency, can_upgrade } = args.held;
+    return {
+      kind: "over_allowance",
+      ...(can_reinstate && extra_number_cents !== null
+        ? { buyBack: { cents: extra_number_cents, currency: extra_number_currency } }
+        : {}),
+      canUpgrade: can_upgrade,
+    };
   }
 
   // No server answer. A dead subscription is a fact this client legitimately
   // has — it is on the company view for every role — and it is not the server's
   // `reason` being re-derived, it is the plain state of the account.
-  if (!args.subscriptionActive) return { kind: "subscription_inactive" };
+  if (args.subscriptionStatus !== "active") {
+    return { kind: "subscription_inactive", isCanceled: args.subscriptionStatus === "canceled" };
+  }
 
   return { kind: "unknown" };
 }

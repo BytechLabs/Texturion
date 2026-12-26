@@ -17,13 +17,60 @@ const DRAFT_RESTORED = "loonext:composer-draft-restored";
 const SEND_AGAIN = "loonext:composer-send-again";
 const STARTED_AT_PREFIX = "loonext:composer-draft-started-at:";
 export const MODE_PREFIX = "loonext:composer-draft-mode:";
+const MENTION_PREFIX = "loonext:composer-draft-mentions:";
+const FAILED_SEND_PREFIX = "loonext:composer-failed-send:";
+const STORED_PREFIXES = [
+  PREFIX, MODE_PREFIX, STARTED_AT_PREFIX, MENTION_PREFIX, FAILED_SEND_PREFIX, SEND_ATTEMPT_PREFIX,
+];
 
 export type ComposerDraftMode = "sms" | "note";
 
 /** The new-conversation screen's draft rides a fixed slot. */
 export const NEW_CONVERSATION_DRAFT = "new";
 
+/** Whose drafts are open. Null while signed out, when nothing is read or kept. */
+let owner: string | null = null;
+
+/**
+ * Opens one person's drafts and removes anyone else's left on this browser.
+ * Drafts from before they were kept per person name nobody, so they go too.
+ */
+export function openComposerDraftsFor(userId: string): void {
+  if (owner === userId) return;
+  owner = userId;
+  removeStored((key) => !STORED_PREFIXES.some((prefix) => key.startsWith(`${prefix}${userId}:`)));
+}
+
+/** Signing out: remove every draft and unfinished send, and keep no more. */
+export function closeComposerDrafts(): void {
+  owner = null;
+  removeStored(() => true);
+}
+
+function removeStored(matches: (key: string) => boolean): void {
+  try {
+    const store = browserStorage();
+    if (!store) return;
+    const keys = Array.from({ length: store.length }, (_, index) => store.key(index) ?? "");
+    for (const key of keys) {
+      if (STORED_PREFIXES.some((prefix) => key.startsWith(prefix)) && matches(key)) {
+        store.removeItem(key);
+      }
+    }
+  } catch {
+    // Blocked storage holds no drafts either.
+  }
+}
+
+function draftKey(prefix: string, conversationId: string): string {
+  return `${prefix}${owner}:${conversationId}`;
+}
+
 function storage(): Storage | null {
+  return owner === null ? null : browserStorage();
+}
+
+function browserStorage(): Storage | null {
   // Server render, private-mode quota refusals, and disabled storage all end
   // up here. A draft is a convenience; losing it must never break the composer.
   try {
@@ -35,7 +82,7 @@ function storage(): Storage | null {
 
 export function loadDraft(conversationId: string): string {
   try {
-    return storage()?.getItem(PREFIX + conversationId) ?? "";
+    return storage()?.getItem(draftKey(PREFIX, conversationId)) ?? "";
   } catch {
     return "";
   }
@@ -43,7 +90,7 @@ export function loadDraft(conversationId: string): string {
 
 export function loadDraftMode(conversationId: string): ComposerDraftMode {
   try {
-    return storage()?.getItem(MODE_PREFIX + conversationId) === "note"
+    return storage()?.getItem(draftKey(MODE_PREFIX, conversationId)) === "note"
       ? "note"
       : "sms";
   } catch {
@@ -53,7 +100,7 @@ export function loadDraftMode(conversationId: string): ComposerDraftMode {
 
 export function loadDraftStartedAt(conversationId: string): string | null {
   try {
-    return storage()?.getItem(STARTED_AT_PREFIX + conversationId) ?? null;
+    return storage()?.getItem(draftKey(STARTED_AT_PREFIX, conversationId)) ?? null;
   } catch {
     return null;
   }
@@ -69,13 +116,13 @@ export function saveDraft(
     const store = storage();
     if (!store) return;
     if (text.trim() === "") {
-      store.removeItem(PREFIX + conversationId);
-      store.removeItem(MODE_PREFIX + conversationId);
-      store.removeItem(STARTED_AT_PREFIX + conversationId);
+      store.removeItem(draftKey(PREFIX, conversationId));
+      store.removeItem(draftKey(MODE_PREFIX, conversationId));
+      store.removeItem(draftKey(STARTED_AT_PREFIX, conversationId));
     } else {
-      if (mode !== undefined) store.setItem(MODE_PREFIX + conversationId, mode);
-      if (startedAt) store.setItem(STARTED_AT_PREFIX + conversationId, startedAt);
-      store.setItem(PREFIX + conversationId, text);
+      if (mode !== undefined) store.setItem(draftKey(MODE_PREFIX, conversationId), mode);
+      if (startedAt) store.setItem(draftKey(STARTED_AT_PREFIX, conversationId), startedAt);
+      store.setItem(draftKey(PREFIX, conversationId), text);
     }
   } catch {
     // Full or blocked storage: the draft simply is not kept.
@@ -132,8 +179,6 @@ export function onSendAgain(conversationId: string, listener: (body: string) => 
  * still read correctly, and so a parse failure costs the picks rather than the
  * draft.
  */
-const MENTION_PREFIX = "loonext:composer-draft-mentions:";
-
 export interface StoredMention {
   userId: string;
   name: string;
@@ -141,7 +186,7 @@ export interface StoredMention {
 
 export function loadDraftMentions(conversationId: string): StoredMention[] {
   try {
-    const raw = storage()?.getItem(MENTION_PREFIX + conversationId);
+    const raw = storage()?.getItem(draftKey(MENTION_PREFIX, conversationId));
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -167,9 +212,9 @@ export function saveDraftMentions(
     const store = storage();
     if (!store) return;
     if (mentions.length === 0) {
-      store.removeItem(MENTION_PREFIX + conversationId);
+      store.removeItem(draftKey(MENTION_PREFIX, conversationId));
     } else {
-      store.setItem(MENTION_PREFIX + conversationId, JSON.stringify(mentions));
+      store.setItem(draftKey(MENTION_PREFIX, conversationId), JSON.stringify(mentions));
     }
   } catch {
     // As above: losing the picks is survivable, and the text-presence check
@@ -179,7 +224,7 @@ export function saveDraftMentions(
 
 export function clearDraftMentions(conversationId: string): void {
   try {
-    storage()?.removeItem(MENTION_PREFIX + conversationId);
+    storage()?.removeItem(draftKey(MENTION_PREFIX, conversationId));
   } catch {
     // As above.
   }
@@ -212,8 +257,6 @@ export function clearDraftMentions(conversationId: string): void {
  * Stored per conversation and under its own key, so a parse failure costs the
  * safety marker rather than the words.
  */
-const FAILED_SEND_PREFIX = "loonext:composer-failed-send:";
-
 /** The last attempt that failed on this thread, as it survives a reload. */
 export interface StoredFailedSend {
   /** Everything that makes the message what it is — text plus staged files. */
@@ -223,7 +266,7 @@ export interface StoredFailedSend {
 
 export function loadFailedSend(conversationId: string): StoredFailedSend | null {
   try {
-    const raw = storage()?.getItem(FAILED_SEND_PREFIX + conversationId);
+    const raw = storage()?.getItem(draftKey(FAILED_SEND_PREFIX, conversationId));
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) return null;
@@ -246,7 +289,7 @@ export function saveFailedSend(
 ): void {
   try {
     storage()?.setItem(
-      FAILED_SEND_PREFIX + conversationId,
+      draftKey(FAILED_SEND_PREFIX, conversationId),
       JSON.stringify(attempt),
     );
   } catch {
@@ -257,7 +300,7 @@ export function saveFailedSend(
 
 export function clearFailedSend(conversationId: string): void {
   try {
-    storage()?.removeItem(FAILED_SEND_PREFIX + conversationId);
+    storage()?.removeItem(draftKey(FAILED_SEND_PREFIX, conversationId));
   } catch {
     // As above.
   }
@@ -361,7 +404,10 @@ export function flushDraftOnExit(
 ): () => void {
   if (typeof window === "undefined") return () => {};
 
+  const writer = owner;
   const flush = () => {
+    // Somebody else has signed in since these words were typed.
+    if (owner !== writer) return;
     const { conversationId, text, mode, startedAt, mentions } = read();
     saveDraft(conversationId, text, mode, startedAt);
     saveDraftMentions(conversationId, mentions);

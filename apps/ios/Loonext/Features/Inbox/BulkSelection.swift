@@ -71,30 +71,11 @@ enum BulkSelection: Equatable {
         return loadedIds.allSatisfy { ids.contains($0) }
     }
 
-    /// The bar's label, in the reader's language. NEVER invents a total.
-    ///
-    /// Filter mode deliberately carries no number: the server counts the set when it
-    /// runs the action, and until then the honest phrasing is the one that does not
-    /// commit to a figure.
-    ///
-    /// #228: a METHOD beside the property below rather than a locale parameter on
-    /// `label` itself — Swift will not let a property and a method share a name,
-    /// and `BulkSelectionTests` calls the property.
-    func labelText(_ locale: String?) -> String {
-        switch self {
-        case .filter:
-            return AppStrings.translate(locale, "common.bulkSelectedAllMatching")
-        case let .ids(ids):
-            return AppStrings.translate(
-                locale,
-                "common.bulkSelectedCount",
-                ["count": String(ids.count)]
-            )
-        }
+    /// How many are picked, or nil for a whole filter: the server counts that when it acts.
+    var count: Int? {
+        guard case let .ids(ids) = self else { return nil }
+        return ids.count
     }
-
-    /// The English label, for callers with no locale to hand (the tests).
-    var label: String { labelText(nil) }
 
     /// The ids to send, or nil when the server should resolve the filter itself.
     var idsOrNil: [String]? {

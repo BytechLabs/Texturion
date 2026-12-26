@@ -3,144 +3,288 @@
     "domain": "registration",
     "reason": "BRAND_LEGAL_NAME_MISMATCH",
     "recognised": true,
-    "field": "companyName"
+    "field": "companyName",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "registration",
     "reason": "EIN_MISMATCH",
     "recognised": true,
-    "field": "ein"
+    "field": "ein",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "registration",
     "reason": "The Tax ID provided does not match IRS records.",
     "recognised": true,
-    "field": "ein"
+    "field": "ein",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "registration",
     "reason": "Rejected (ref 88213): federal tax id could not be verified",
     "recognised": true,
-    "field": "ein"
+    "field": "ein",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "registration",
     "reason": "CAMPAIGN_OPT_IN_INSUFFICIENT",
     "recognised": true,
-    "field": "messageFlow"
+    "field": "messageFlow",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "registration",
     "reason": "WEBSITE_UNVERIFIED",
     "recognised": true,
-    "field": "website"
+    "field": "website",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "registration",
     "reason": "SAMPLE_MESSAGE_CONTENT_MISMATCH",
     "recognised": true,
-    "field": "sample1"
+    "field": "sample1",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "registration",
     "reason": "USE_CASE_MISMATCH",
     "recognised": true,
-    "field": "vertical"
+    "field": "vertical",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "registration",
     "reason": "ADDRESS_MISMATCH",
     "recognised": true,
-    "field": "street"
+    "field": "street",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "registration",
     "reason": "ENTITY_TYPE_MISMATCH",
     "recognised": true,
-    "field": "companyName"
+    "field": "companyName",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "registration",
     "reason": "CONTACT_UNREACHABLE",
     "recognised": true,
-    "field": "email"
+    "field": "email",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "registration",
     "reason": "DUPLICATE_BRAND",
     "recognised": true,
-    "field": null
+    "field": null,
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "registration",
     "reason": "TCR-9911 anomaly, see portal",
     "recognised": false,
-    "field": null
+    "field": null,
+    "explained": 0,
+    "said": "TCR-9911 anomaly, see portal"
   },
   {
     "domain": "port",
     "reason": "ACCOUNT_NUMBER_MISMATCH",
     "recognised": true,
-    "field": "account_number"
+    "field": "account_number",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "port",
     "reason": "Invalid port-out PIN supplied",
     "recognised": true,
-    "field": "account_number"
+    "field": "pin_passcode",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "port",
     "reason": "LOA_SIGNATURE_INVALID",
     "recognised": true,
-    "field": "auth_person_name"
+    "field": "loa",
+    "explained": 1,
+    "said": null
+  },
+  {
+    "domain": "port",
+    "reason": "INVOICE_ILLEGIBLE",
+    "recognised": true,
+    "field": "invoice",
+    "explained": 1,
+    "said": null
+  },
+  {
+    "domain": "port",
+    "reason": "Service address does not match the bill",
+    "recognised": true,
+    "field": "service_street",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "port",
     "reason": "ENTITY_NAME_MISMATCH",
     "recognised": true,
-    "field": "entity_name"
+    "field": "entity_name",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "port",
     "reason": "SERVICE_ADDRESS_MISMATCH",
     "recognised": true,
-    "field": "service_street"
+    "field": "service_street",
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "port",
     "reason": "PENDING_ORDER_EXISTS",
     "recognised": true,
-    "field": null
+    "field": null,
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "port",
     "reason": "NUMBER_NOT_ACTIVE",
     "recognised": true,
-    "field": null
+    "field": null,
+    "explained": 1,
+    "said": null
+  },
+  {
+    "domain": "port",
+    "reason": "AUTH_PERSON_MISMATCH",
+    "recognised": true,
+    "field": "auth_person_name",
+    "explained": 1,
+    "said": null
+  },
+  {
+    "domain": "port",
+    "reason": "LOCATION_MISMATCH",
+    "recognised": true,
+    "field": "service_street",
+    "explained": 1,
+    "said": null
+  },
+  {
+    "domain": "port",
+    "reason": "PASSCODE_PIN_INVALID",
+    "recognised": true,
+    "field": "pin_passcode",
+    "explained": 1,
+    "said": null
+  },
+  {
+    "domain": "port",
+    "reason": "FOC_REJECTED",
+    "recognised": true,
+    "field": null,
+    "explained": 1,
+    "said": null
   },
   {
     "domain": "port",
     "reason": "SPI_REJECT_47",
     "recognised": false,
-    "field": null
+    "field": null,
+    "explained": 0,
+    "said": null
+  },
+  {
+    "domain": "port",
+    "reason": "ACCOUNT_NUMBER_MISMATCH; LOCATION_MISMATCH; ACCT_NO_INVALID",
+    "recognised": true,
+    "field": "account_number",
+    "explained": 2,
+    "said": null
+  },
+  {
+    "domain": "port",
+    "reason": "ENTITY_NAME_MISMATCH; SPI_REJECT_47; Call us about this line",
+    "recognised": true,
+    "field": "entity_name",
+    "explained": 1,
+    "said": "Call us about this line"
+  },
+  {
+    "domain": "port",
+    "reason": "{\"code\":\"X9\", \"detail\": 3}",
+    "recognised": false,
+    "field": null,
+    "explained": 0,
+    "said": null
+  },
+  {
+    "domain": "texting",
+    "reason": "This number's carrier doesn't support hosted messaging (Telnyx status: ineligible_carrier)",
+    "recognised": true,
+    "field": null,
+    "explained": null,
+    "said": null
+  },
+  {
+    "domain": "texting",
+    "reason": "Carrier rejected the hosted-messaging order (Telnyx status: carrier_rejected)",
+    "recognised": true,
+    "field": null,
+    "explained": null,
+    "said": null
+  },
+  {
+    "domain": "texting",
+    "reason": "The hosted-messaging order failed (Telnyx status: failed)",
+    "recognised": false,
+    "field": null,
+    "explained": null,
+    "said": null
   },
   {
     "domain": "registration",
     "reason": "ACCOUNT_NUMBER_MISMATCH",
     "recognised": false,
-    "field": null
+    "field": null,
+    "explained": 0,
+    "said": null
   },
   {
     "domain": "port",
     "reason": "CAMPAIGN_OPT_IN_INSUFFICIENT",
     "recognised": false,
-    "field": null
+    "field": null,
+    "explained": 0,
+    "said": null
   },
   {
     "domain": "registration",
     "reason": "",
     "recognised": false,
-    "field": null
+    "field": null,
+    "explained": 0,
+    "said": null
   }
 ]

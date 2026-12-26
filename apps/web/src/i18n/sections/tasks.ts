@@ -35,7 +35,6 @@ export const tasksEn = {
   planNoRoom: "No room in these two weeks",
   planTextBooked: "Text the customers about their visit",
   planBookAllAria: "Check the days, times and people, then book them all.",
-  planBookAllVisits: "Visits to book",
   planBookOn: "Book {name} on {day}",
   planFormAria: "Choose who, which days and what time.",
   planTaskPlaceholder: "Choose or add a task",
@@ -82,7 +81,7 @@ export const tasksEn = {
   planDayCount: "{count} days",
   planRemoved: "Booking removed.",
   planOff: "Day off",
-  planOffUntil: "Day off until {day}",
+  planOffDays: "Off {days}",
   planNotWorking: "Not working: {names}",
   planNeverWorks: "Not working",
   planNeedsLook: "Needs a look",
@@ -104,7 +103,7 @@ export const tasksEn = {
   planNextWeek: "Next week",
   planLoadFailed: "Planner couldn't load.",
   planWarnOverlap: "Overlaps {title}",
-  planWarnOff: "Day off",
+  planWarnOff: "Not working that day",
   planWarnHours: "Outside working hours",
   planWarnTravel: "Needs {minutes} more min to drive there",
   planWarnWindow: "Outside the customer's hours",
@@ -177,9 +176,8 @@ export const tasksEn = {
   // -------------------------------------------------------------------------
   // The selection bar over the list (#478).
   // -------------------------------------------------------------------------
-  bulkMore: "More",
   selectTasks: "Select tasks",
-  selectedCount: "{count} selected",
+  bulkMarkDone: "Mark done",
   selectAll: "Select all {count}",
   bulkMarkedDoneOne: "Marked {count} task done",
   bulkMarkedDoneMany: "Marked {count} tasks done",
@@ -586,7 +584,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   planNoRoom: "Pas de place dans ces deux semaines",
   planTextBooked: "Aviser les clients de leur visite par texto",
   planBookAllAria: "Vérifiez les jours, les heures et les personnes, puis planifiez tout.",
-  planBookAllVisits: "Visites à planifier",
   planBookOn: "Planifier {name} le {day}",
   planFormAria: "Choisissez qui, quels jours et à quelle heure.",
   planTaskPlaceholder: "Choisir ou ajouter une tâche",
@@ -633,7 +630,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   planDayCount: "{count} jours",
   planRemoved: "Réservation retirée.",
   planOff: "Jour de congé",
-  planOffUntil: "En congé jusqu'au {day}",
+  planOffDays: "En congé : {days}",
   planNotWorking: "Pas au travail : {names}",
   planNeverWorks: "Ne travaille pas",
   planNeedsLook: "À vérifier",
@@ -655,7 +652,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   planNextWeek: "Semaine suivante",
   planLoadFailed: "Le planificateur n'a pas pu se charger.",
   planWarnOverlap: "Chevauche {title}",
-  planWarnOff: "Jour de congé",
+  planWarnOff: "Ne travaille pas ce jour-là",
   planWarnHours: "Hors des heures de travail",
   planWarnTravel: "Il manque {minutes} min pour s'y rendre",
   planWarnWindow: "Hors des disponibilités du client",
@@ -726,9 +723,8 @@ export const tasksFr: Translated<typeof tasksEn> = {
   // -------------------------------------------------------------------------
   // La barre de sélection.
   // -------------------------------------------------------------------------
-  bulkMore: "Plus",
   selectTasks: "Sélectionner des tâches",
-  selectedCount: "Sélection : {count}",
+  bulkMarkDone: "Terminer",
   selectAll: "Tout sélectionner ({count})",
   bulkMarkedDoneOne: "{count} tâche terminée",
   bulkMarkedDoneMany: "{count} tâches terminées",

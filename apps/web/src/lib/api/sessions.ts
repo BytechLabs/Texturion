@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCompanyId } from "@/lib/company/provider";
 
 import { apiFetch } from "./client";
+import { ApiError } from "./error";
 import { keys } from "./keys";
 import type { Page } from "./types";
 
@@ -55,24 +56,45 @@ export function useMySessions() {
   });
 }
 
+/** Signs out one sign-in. One that is already gone is what was asked for. */
+async function revokeSession(sessionId: string): Promise<RevokeResult> {
+  try {
+    return await apiFetch<RevokeResult>("/v1/sessions/revoke", {
+      method: "POST",
+      body: { session_id: sessionId },
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "not_found") return { sessions: 0, devices: 0 };
+    throw error;
+  }
+}
+
 /**
- * POST /v1/sessions/revoke — sign out one device, or everywhere else.
+ * POST /v1/sessions/revoke — sign out the sign-ins behind one device, or everywhere else.
  *
- * Both invalidate the workspace list too: an owner clearing their own devices
- * from the crew screen must not have to reload to see it happen.
+ * Both refresh the workspace list too: an owner clearing their own devices
+ * from the crew screen must not have to reload to see it happen. A failure
+ * refreshes as well, because some of a device's sign-ins may already be out.
  */
 export function useRevokeMySession() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { sessionId: string } | { others: true }) =>
-      apiFetch<RevokeResult>("/v1/sessions/revoke", {
-        method: "POST",
-        body:
-          "sessionId" in input
-            ? { session_id: input.sessionId }
-            : { others: true },
-      }),
-    onSuccess: () => {
+    mutationFn: async (
+      input: { sessionIds: readonly string[] } | { others: true },
+    ): Promise<RevokeResult> => {
+      if ("others" in input) {
+        return apiFetch<RevokeResult>("/v1/sessions/revoke", {
+          method: "POST",
+          body: { others: true },
+        });
+      }
+      const results = await Promise.all(input.sessionIds.map(revokeSession));
+      return {
+        sessions: results.reduce((sum, result) => sum + result.sessions, 0),
+        devices: results.reduce((sum, result) => sum + result.devices, 0),
+      };
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: keys.mySessions });
       void queryClient.invalidateQueries({ queryKey: ["workspace-sessions"] });
     },

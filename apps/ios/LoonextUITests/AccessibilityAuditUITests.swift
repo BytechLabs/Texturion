@@ -236,28 +236,66 @@ final class AccessibilityAuditUITests: XCTestCase {
         attach(app, name + " more", theme)
     }
 
+    /// The planner's day, then each thing that opens from it.
     private func evidencePlanner(_ theme: String) {
+        evidencePlannerBooking(theme)
+        evidencePlannerDay(theme)
+    }
+
+    private func openPlanner(_ theme: String) -> XCUIApplication {
         let app = launchEvidence("planner", theme)
+        XCTAssertTrue(plannerButton(app, "Time off for Lee Brennan").waitForExistence(timeout: 30))
+        return app
+    }
+
+    private func plannerButton(_ app: XCUIApplication, _ words: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
+    private func press(_ app: XCUIApplication, _ words: String, expecting next: String) {
+        plannerButton(app, words).tap()
+        XCTAssertTrue(
+            element(app, labelContains: next).waitForExistence(timeout: 15), "\(next) never came after \(words)"
+        )
+        sleep(1)
+    }
+
+    private func evidencePlannerBooking(_ theme: String) {
+        let app = openPlanner(theme)
         defer { app.terminate() }
-        let timeOff = app.buttons["Time off"].firstMatch
-        XCTAssertTrue(timeOff.waitForExistence(timeout: 30))
         attach(app, "planner day", theme)
-        app.buttons["2 tasks to book"].firstMatch.tap()
-        attach(app, "planner to book", theme)
-        app.buttons["2 tasks to book"].firstMatch.tap()
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Install sink'")).firstMatch.tap()
-        let more = app.buttons["More actions"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10))
-        attach(app, "planner visit", theme)
+        press(app, "Book a task", expecting: "Clean vent")
+        attach(app, "planner book a task", theme)
+        press(app, "Clean vent", expecting: "Repeat")
+        attach(app, "planner booking", theme)
         app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertTrue(timeOff.waitForExistence(timeout: 10))
-        timeOff.tap()
-        let weekly = app.buttons["Weekly hours"].firstMatch
-        XCTAssertTrue(weekly.waitForExistence(timeout: 10))
+        press(app, "2 tasks to book", expecting: "Repair gate")
+        attach(app, "planner to book", theme)
+        press(app, "Book all", expecting: "Clean vent")
+        attach(app, "planner book all", theme)
+        app.buttons["Cancel"].firstMatch.tap()
+        press(app, "Sam Rivera", expecting: "Move visits")
+        attach(app, "planner name", theme)
+    }
+
+    private func evidencePlannerDay(_ theme: String) {
+        let app = openPlanner(theme)
+        defer { app.terminate() }
+        press(app, "Move day", expecting: "Was ")
+        attach(app, "planner move day", theme)
+        app.buttons["Cancel"].firstMatch.tap()
+        press(app, "Time off for Lee Brennan", expecting: "Weekly hours")
         attach(app, "planner time off", theme)
-        weekly.tap()
-        XCTAssertTrue(app.buttons["Use company hours"].firstMatch.waitForExistence(timeout: 10))
+        press(app, "Weekly hours", expecting: "Use company hours")
         attach(app, "planner hours", theme)
+        app.terminate()
+
+        let again = openPlanner(theme)
+        defer { again.terminate() }
+        press(again, "Install sink", expecting: "Repeats every week")
+        attach(again, "planner visit", theme)
+        press(again, "More actions", expecting: "Remove")
+        attach(again, "planner visit menu", theme)
     }
 
     /// #756: the last settings group, with the What's new marker lit for an entry not yet opened.
@@ -297,8 +335,10 @@ final class AccessibilityAuditUITests: XCTestCase {
         let row = app.buttons["Select Fix boiler"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
+        // The row fades while it is pressed, so the picture waits for it to settle.
+        sleep(1)
         attach(app, "tasks select", theme)
-        app.buttons["Cancel"].firstMatch.tap()
+        app.buttons["Clear selection"].firstMatch.tap()
 
         app.buttons["Filter"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["Urgent"].firstMatch.waitForExistence(timeout: 10))

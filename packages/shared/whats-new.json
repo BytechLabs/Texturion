@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "planTheWeek",
+      "date": "2026-12-26",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "Plan the whole week from your phone",
+        "body": "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free."
+      },
+      "fr": {
+        "title": "Planifiez toute la semaine sur votre téléphone",
+        "body": "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre."
+      }
+    },
+    {
       "id": "tasksOneList",
       "date": "2026-12-24",
       "href": "/tasks",
@@ -54,11 +67,11 @@
       "href": "/settings/numbers",
       "en": {
         "title": "See where your customers come from",
-        "body": "In Settings, Numbers, say which number is on the truck or in the ad, on the website or your phone. Its calls and texts are counted for you, and For you shows which source brings the most customers."
+        "body": "In Settings, Numbers, press a number and say whether it's on the truck, in the ad or somewhere else. Its calls and texts are counted for you, and For you shows which source brings the most customers."
       },
       "fr": {
         "title": "Sachez d’où viennent vos clients",
-        "body": "Dans Paramètres, Numéros, dites quel numéro est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients."
+        "body": "Dans Paramètres, Numéros, choisissez un numéro et dites s’il est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients."
       }
     },
     {

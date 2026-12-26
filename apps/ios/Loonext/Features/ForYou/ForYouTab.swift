@@ -27,7 +27,7 @@ struct ForYouTab: View {
     @State private var invites: [Invite] = []
     @State private var decisions: ScheduleDecisions?
     @State private var recentCalls: [Call] = []
-    /// D230: who still owes money, and what can be done about it.
+    /// D248: who still owes money, and what can be done about it.
     @State private var moneyOwed: MoneyOwed?
     @State private var paymentChanger: PaymentChanger?
     @State private var quotes: [Quote] = []
@@ -389,7 +389,7 @@ struct ForYouTab: View {
                         id: AppRouter.newNoticeId(),
                         text: AppStrings.translate(appLocale, said),
                         locale: appLocale,
-                        undo
+                        undo: undo
                     )
                 }
             } catch {

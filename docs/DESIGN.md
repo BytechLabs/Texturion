@@ -31,6 +31,32 @@ in-app accent token, not the brand mark; the old loon-on-petrol tile is retired.
 6. **Fast by feel.** Optimistic UI on send (the queued row IS the optimism), realtime
    everywhere, skeletons over spinners, 150–200ms ease-out transitions, no bounce.
 
+### G1.1 Nothing cluttered
+
+Every screen on the website, iPhone and Android keeps these. They are about the whole
+screen with a busy week's data on it, not about the part that was just added. A change
+people can see is checked against them before it merges (`.claude/skills/design-review`).
+
+1. **One main action in view.** The rest are behind a tap or in the menu. Two or three
+   ways to do nearly the same thing are one button that opens them.
+2. **Everything appears once.** The same photo, amount, name or number isn't in two
+   sections of one screen, and a value isn't repeated under a heading that already says it.
+3. **Rows are plain.** Who, what, and one figure or time. Pressing the row opens what can
+   be done with it. The same button is never repeated down a list, for a list of people too.
+4. **History is one line per thing, in its latest state.** The steps in between open from
+   that line. Something done and taken back leaves nothing behind.
+5. **Only what the person needs to do the work.** No file names, sizes, ids or technical
+   words. Empty fields share a line instead of taking one each. A section with nothing in it
+   isn't shown, and neither is a filter over a handful of lines.
+6. **Different states look different at a glance**, by shape, icon or position, and never
+   by colour or by a few grey words alone. Away and free are not the same grey line.
+7. **A state somebody can set has a sign**, wherever that person, number or thing is shown,
+   and the same sign everywhere. A menu that offers "Undo it" is not a sign.
+8. **An action is where people look for it**, on the thing it changes. What it causes later
+   is said where it is chosen.
+9. **Adding means taking away.** Something new on a busy screen replaces, folds or removes
+   something that was there.
+
 ## G2. Design tokens
 
 Implemented as CSS variables in `globals.css` (shadcn/ui convention, light + dark).

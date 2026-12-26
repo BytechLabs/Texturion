@@ -25,7 +25,7 @@ import type { Env } from "../env";
 import { deliverPush } from "../notifications/deliver";
 import { assigneeMayHear } from "./assignee-access";
 import { loadAssigneeIdsAcrossTenants } from "./assignees";
-import { dueNoticeBody, dueNoticeLink } from "./due-notice";
+import { dueNoticeBody, dueNoticeLink, scanTaskNotices } from "./due-notice";
 import { TASK_DUE_COPY } from "./due-notice-copy";
 import { TASK_NOTIFY_COPY } from "./notify-copy";
 
@@ -40,15 +40,6 @@ export const TASK_OVERDUE_MAX_LATE_MINUTES = 120;
 
 const TITLE_LENGTH = 80;
 
-interface OverdueTaskRow {
-  id: string;
-  company_id: string;
-  conversation_id: string | null;
-  title: string | null;
-  due_at: string;
-  assigned_user_id: string;
-}
-
 export async function notifyOverdueTasksJob(
   env: Env,
   now: Date = new Date(),
@@ -57,20 +48,12 @@ export async function notifyOverdueTasksJob(
   const graceEdge = new Date(now.getTime() - TASK_OVERDUE_GRACE_MINUTES * 60_000);
   const staleEdge = new Date(now.getTime() - TASK_OVERDUE_MAX_LATE_MINUTES * 60_000);
 
-  const { data, error } = await db
-    .from("tasks")
-    .select("id,company_id,conversation_id,title,due_at,assigned_user_id")
-    .lte("due_at", graceEdge.toISOString())
-    .gte("due_at", staleEdge.toISOString())
-    .is("overdue_notified_at", null)
-    .is("deleted_at", null)
-    .not("assigned_user_id", "is", null)
-    .is("task_done_at", null)
-    .order("due_at", { ascending: true })
-    .limit(TASK_OVERDUE_BATCH);
-  if (error) throw new Error(`overdue task scan failed: ${error.message}`);
-
-  const tasks = (data ?? []) as unknown as OverdueTaskRow[];
+  const tasks = await scanTaskNotices(
+    db,
+    "overdue",
+    { from: staleEdge, to: graceEdge },
+    TASK_OVERDUE_BATCH,
+  );
   const crews = await loadAssigneeIdsAcrossTenants(
     db,
     tasks.map((task) => task.id),

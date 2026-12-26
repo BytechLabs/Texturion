@@ -1,6 +1,5 @@
 package com.loonext.android.features.settings
 
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,7 +9,7 @@ import androidx.compose.runtime.setValue
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.ConfirmDialog
-import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 
@@ -27,17 +26,11 @@ internal fun LeaveWorkspaceRow(
     val coroutines = rememberCoroutineScope()
     val locale = LocalAppLocale.current
 
-    SettingRow(
-        label = workspaceName,
-        hint = t("account.leaveHint"),
-        control = {
-            SecondaryButton(
-                onClick = {
-                    error = null
-                    confirming = true
-                },
-                compact = true,
-            ) { Text(t("account.leaveWorkspace")) }
+    ItemRow(
+        title = t("account.leaveWorkspace"),
+        onOpen = {
+            error = null
+            confirming = true
         },
     )
 

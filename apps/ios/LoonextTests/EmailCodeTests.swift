@@ -136,7 +136,7 @@ final class EmailCodeTests: XCTestCase {
         let refused = await saveNewPassword("password")
         XCTAssertEqual(
             refused,
-            .refused("That password is easy to guess or has leaked online. Choose a different one with at least 8 characters.")
+            .refused("Choose another password: this one has leaked online.")
         )
     }
 
@@ -145,7 +145,7 @@ final class EmailCodeTests: XCTestCase {
             supabaseURL: URL(string: "https://auth.invalid")!, publishableKey: "test-key", transport: server
         )
         for (code, sentence) in [
-            ("weak_password", "That password is easy to guess or has leaked online. Choose a different one with at least 8 characters."),
+            ("weak_password", "Choose another password: this one has leaked online."),
             ("reauthentication_not_valid", "That code isn't right or has expired. Check it, or send a new one."),
         ] {
             await refuse("PUT /auth/v1/user", 422, code)

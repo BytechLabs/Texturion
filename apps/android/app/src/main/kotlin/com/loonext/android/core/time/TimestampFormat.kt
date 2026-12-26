@@ -1,5 +1,8 @@
 package com.loonext.android.core.time
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.MessageLocale
 import java.time.DayOfWeek
@@ -35,10 +38,10 @@ object TimestampFormat {
 
     /**
      * The reader's language for callers that have no composition to read it
-     * from. MainActivity keeps it in step with `LocalAppLocale`.
+     * from. MainActivity keeps it in step with `LocalAppLocale`. Compose state, so a time
+     * already on screen is drawn again when the language changes.
      */
-    @Volatile
-    var readerLocale: String = MessageLocale.DEFAULT
+    var readerLocale: String by mutableStateOf(MessageLocale.DEFAULT)
 
     private fun tagOf(locale: String?): Locale =
         Locale.forLanguageTag(locale ?: readerLocale)

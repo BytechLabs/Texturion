@@ -303,10 +303,10 @@ describe("runUsageAlertsJob (SPEC §9 usage-alert check)", () => {
     await done;
     const emails = sentEmails(harness);
     expect(emails).toHaveLength(1);
-    // Customer copy: friendly and explicitly non-blocking, to owner/admins.
+    // Customer copy: friendly, and it names the plan's ceiling, to owner/admins.
     expect(emails[0].subject).toBe("A note about Acme Plumbing's storage");
     expect(emails[0].to).toEqual(["owner@example.com"]);
-    expect(emails[0].text).toContain("free and nothing is paused");
+    expect(emails[0].text).toContain("nothing is ever deleted automatically");
     // The event rides the SAME ledger claim, under the workspace.
     expect(crossings("storage_abuse")).toEqual([
       [25, { metric: "storage_abuse", threshold: 25, stored_gb: 25 }],

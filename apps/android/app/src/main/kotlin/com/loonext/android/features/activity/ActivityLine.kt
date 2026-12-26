@@ -2,6 +2,7 @@ package com.loonext.android.features.activity
 
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.TaskAddressInput
+import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.calls.callEndReason
@@ -37,10 +38,10 @@ enum class ActivityRecordType {
 
     /** A task's activity is at `/record-activity`: `/activity` is the #689 feed with comments. */
     fun path(recordId: String): String = when (this) {
-        CONTACT -> "/v1/contacts/$recordId/activity"
-        CONVERSATION -> "/v1/conversations/$recordId/activity"
-        CALL -> "/v1/calls/$recordId/activity"
-        TASK -> "/v1/tasks/$recordId/record-activity"
+        CONTACT -> "/v1/contacts/${pathSegment(recordId)}/activity"
+        CONVERSATION -> "/v1/conversations/${pathSegment(recordId)}/activity"
+        CALL -> "/v1/calls/${pathSegment(recordId)}/activity"
+        TASK -> "/v1/tasks/${pathSegment(recordId)}/record-activity"
     }
 }
 

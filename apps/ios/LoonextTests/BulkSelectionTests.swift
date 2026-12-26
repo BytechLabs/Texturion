@@ -61,13 +61,10 @@ final class BulkSelectionTests: XCTestCase {
         XCTAssertFalse(some.isRowSelected("b"))
     }
 
-    func testTheLabelNeverInventsATotal() {
-        XCTAssertEqual(selectLoaded(["a"]).label, "1 selected")
-        XCTAssertEqual(selectLoaded(loaded).label, "3 selected")
-        // The honest phrasing: no digits at all, because we do not know the number.
-        let filterLabel = BulkSelection.filter.label
-        XCTAssertEqual(filterLabel, "All matching this filter")
-        XCTAssertFalse(filterLabel.contains { $0.isNumber })
+    func testAWholeFilterHasNoCountBecauseNobodyKnowsIt() {
+        XCTAssertEqual(selectLoaded(["a"]).count, 1)
+        XCTAssertEqual(selectLoaded(loaded).count, 3)
+        XCTAssertNil(BulkSelection.filter.count)
     }
 
     func testUntickingInFilterModeCollapsesToTheLoadedRowsMinusThatOne() {

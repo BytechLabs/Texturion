@@ -327,7 +327,8 @@ struct ContactDetailView: View {
                 blocked: blockedSender != nil,
                 canBlock: canBlock,
                 canDelete: canDelete,
-                canExport: MemberRole.has(role, Capability.contactsBulk)
+                canExport: MemberRole.has(role, Capability.contactsBulk),
+                canOptIn: contact.can_opt_in != false
             )
         )
     }
@@ -756,7 +757,7 @@ struct ContactDetailView: View {
                 Text(t("contactsTasks.optedOutByCarrier"))
                     .font(.golos(10.5))
                     .foregroundStyle(BrandColor.muted500)
-            } else {
+            } else if contact.can_opt_in != false {
                 Button(
                     working
                         ? t("contactsTasks.working")

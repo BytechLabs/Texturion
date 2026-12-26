@@ -12,10 +12,15 @@
   revoke — a full company inbox (read every customer SMS, send messages, place
   billable calls) cloned during an ordinary phone upgrade.
 
+  filesDir/outbox-media/ holds photos waiting to be sent to customers, and
+  loonext_push.xml holds this phone's own push registration.
+
   The whole DIRECTORY is excluded, not the individual files: DataStore's edit{}
   writes a transient .tmp sibling that a file-exact rule would miss. The only
   other store in there is composer-drafts, which is device-local by nature.
 -->
 <full-backup-content>
     <exclude domain="file" path="datastore" />
+    <exclude domain="file" path="outbox-media" />
+    <exclude domain="sharedpref" path="loonext_push.xml" />
 </full-backup-content>

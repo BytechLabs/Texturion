@@ -5,6 +5,7 @@ import { useCallback } from 'react';
 import type { MouseEvent } from 'react';
 
 import { updateSearch } from "@/lib/url/search-state";
+import { uuidOrNull } from "@/lib/uuid";
 
 /**
  * The task detail drawer is URL-driven (TASKS-V2 D-A): a `?task=<id>` search
@@ -61,7 +62,7 @@ export function useTaskDrawer() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const openTaskId = searchParams.get(TASK_DRAWER_PARAM);
+  const openTaskId = uuidOrNull(searchParams.get(TASK_DRAWER_PARAM));
 
   /** Build an href that opens `taskId` while preserving the current URL. */
   const hrefForTask = useCallback(

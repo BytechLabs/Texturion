@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { closeComposerDrafts, openComposerDraftsFor } from "@/lib/messaging/composer-drafts";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
 /**
@@ -19,6 +20,10 @@ export interface SessionStatus {
 const PENDING: SessionStatus = { state: "pending", userId: null };
 
 let endingSessionHere = false;
+
+export function isEndingSessionHere(): boolean {
+  return endingSessionHere;
+}
 
 /**
  * Runs this tab's own sign-out. Its SIGNED_OUT is not reported as `signed-out`:
@@ -73,12 +78,15 @@ export function useSession(): SessionStatus {
 
     // Keeps the same object when nothing moved, so an hourly TOKEN_REFRESHED
     // does not re-render every gate.
-    const settle = (state: SessionState, userId: string | null) =>
+    const settle = (state: SessionState, userId: string | null) => {
+      if (userId === null) closeComposerDrafts();
+      else openComposerDraftsFor(userId);
       setStatus((current) =>
         current.state === state && current.userId === userId
           ? current
           : { state, userId },
       );
+    };
 
     void supabase.auth.getSession().then(({ data }) => {
       if (!active) return;

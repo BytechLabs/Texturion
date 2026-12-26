@@ -2903,16 +2903,14 @@ begin
     company_id, phone_number_id, principal_kind, principal, level
   ) values (
     pg_temp.company_id(), 'ca000000-0000-4000-8000-0000000000f1',
-    'role', 'member', 'text'
+    'user', 'ca000000-0000-4000-8000-00000000000a', 'text'
   );
-  update public.company_members set role = 'bookkeeper'
-   where company_id = pg_temp.company_id() and user_id = v_user_id;
   if not exists (
     select 1 from public.calendar_outbox
      where connection_id = v_connection_id and action = 'scrub'
        and state = 'queued'
   ) then
-    raise exception 'CS-15 FAILED: role access loss did not queue scrub';
+    raise exception 'CS-15 FAILED: a second access loss did not queue scrub';
   end if;
 
   -- The scrub DELETE was accepted but its response was lost.  A webhook
@@ -2964,12 +2962,13 @@ begin
     raise exception 'CS-15 FAILED: scrub recovery pull commit %', v;
   end if;
 
-  update public.company_members set role = 'member'
-   where company_id = pg_temp.company_id() and user_id = v_user_id;
+  delete from public.number_access
+   where company_id = pg_temp.company_id()
+     and phone_number_id = 'ca000000-0000-4000-8000-0000000000f1';
   select * into v_create
     from public.api_claim_calendar_outbox('access-restore-create', 1, 120);
   if v_create.action is distinct from 'create' then
-    raise exception 'CS-15 FAILED: role restore did not queue fresh create';
+    raise exception 'CS-15 FAILED: access restore did not queue fresh create';
   end if;
   select * into v_task from public.tasks
    where id = 'ca000000-0000-4000-8000-00000000b002';
@@ -3471,7 +3470,7 @@ begin
      ) then
     raise exception 'CS-15 FAILED: member deactivation did not preserve remote cleanup';
   end if;
-  raise notice 'CS-15 PASSED: number/role/deactivation access changes drive durable security scrub';
+  raise notice 'CS-15 PASSED: number and deactivation access changes drive durable security scrub';
 end $$;
 
 -- CS-16..CS-20 (#692): a finished or reassigned job leaves the calendar, and

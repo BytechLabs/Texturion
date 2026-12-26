@@ -7,7 +7,7 @@
  *      that fills it gets the normal 201 and NOTHING happens (no store, no
  *      email), so it never learns it was dropped.
  *   2. RATE — VERIFY_RATE_LIMITER (3/60s, the SPEC §10 idiom) keyed
- *      `contact:<ip>` on the CF-Connecting-IP the edge stamps. Absent binding
+ *      `contact:<network>` on the CF-Connecting-IP the edge stamps. Absent binding
  *      (local dev/tests) → gate skipped, exactly like the other limiter uses.
  *   3. CAPTCHA — when TURNSTILE_SECRET_KEY is configured, the body must carry
  *      a `turnstileToken`, verified server-side against Cloudflare siteverify.
@@ -15,7 +15,8 @@
  *   4. DAILY CAP — api_claim_contact_message (guarded-claim: advisory-lock
  *      re-count + insert in one RPC) stores the submission append-only in
  *      contact_messages and enforces a GLOBAL 20/day backstop, so a bot army
- *      can never run up the Resend bill (cost-protection mandate).
+ *      can never run up the Resend bill (cost-protection mandate). One
+ *      connection gets only a share of that day.
  *
  * A claimed submission is forwarded to the support inbox with
  * Reply-To = submitter (support replies land straight in their thread) and
@@ -36,6 +37,7 @@ import { getEnv } from "../env";
 import { errorResponse } from "../http/errors";
 import { verifyTurnstile } from "../http/turnstile";
 import { reportHandledFailure } from "../observability/capture";
+import { callerIp, callerNetwork } from "../public-links/guard";
 
 /**
  * Destination inbox for contact submissions. A product constant, not config:
@@ -65,6 +67,10 @@ export const CONTACT_DAILY_CAP = 20;
  * sending pool.
  */
 export const ABUSE_DAILY_CAP = 100;
+
+/** One connection's share of each daily budget. */
+export const CONTACT_DAILY_CAP_PER_NETWORK = 4;
+export const ABUSE_DAILY_CAP_PER_NETWORK = 10;
 
 const contactBodySchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -140,13 +146,14 @@ contactRoutes.post("/contact", async (c) => {
     return c.json({ ok: true }, 201);
   }
 
-  // 2. RATE: per-IP, 3/60s (the VERIFY_RATE_LIMITER binding's configured
+  // 2. RATE: per connection, 3/60s (the VERIFY_RATE_LIMITER binding's configured
   // period). CF-Connecting-IP is stamped by the Cloudflare edge on every
   // production request; its absence only happens off-platform (local dev).
-  const ip = c.req.header("CF-Connecting-IP") ?? "unknown";
+  const ip = callerIp(c);
+  const network = callerNetwork(c);
   if (env.VERIFY_RATE_LIMITER) {
     const { success } = await env.VERIFY_RATE_LIMITER.limit({
-      key: `contact:${ip}`,
+      key: `contact:${network}`,
     });
     if (!success) {
       return errorResponse(
@@ -166,11 +173,13 @@ contactRoutes.post("/contact", async (c) => {
         "Captcha token is required.",
       );
     }
-    const human = await verifyTurnstile(
-      env.TURNSTILE_SECRET_KEY,
-      body.turnstileToken,
+    const human = await verifyTurnstile({
+      secret: env.TURNSTILE_SECRET_KEY,
+      token: body.turnstileToken,
       ip,
-    );
+      action: "contact",
+      origins: [env.SITE_ORIGIN, env.APP_ORIGIN],
+    });
     if (!human) {
       return errorResponse(c, "forbidden", "Captcha verification failed.");
     }
@@ -183,9 +192,10 @@ contactRoutes.post("/contact", async (c) => {
     p_email: body.email,
     p_company: body.company ?? null,
     p_message: body.message,
-    p_ip: ip,
+    p_ip: network === "unknown" ? null : network,
     p_cap: body.kind === "abuse" ? ABUSE_DAILY_CAP : CONTACT_DAILY_CAP,
     p_kind: body.kind,
+    p_ip_cap: body.kind === "abuse" ? ABUSE_DAILY_CAP_PER_NETWORK : CONTACT_DAILY_CAP_PER_NETWORK,
   });
   if (error) {
     throw new Error(`api_claim_contact_message failed: ${error.message}`);
@@ -233,7 +243,6 @@ contactRoutes.post("/contact", async (c) => {
   return c.json({ ok: true }, 201);
 });
 
-/** Server-side Turnstile check; any network/HTTP failure counts as not-human. */
 function supportText(body: ContactBody, ip: string): string {
   return (
     `New contact form submission on loonext.com\n\n` +

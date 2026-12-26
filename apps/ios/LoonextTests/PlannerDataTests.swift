@@ -115,6 +115,48 @@ final class PlannerDataTests: XCTestCase {
         )
     }
 
+    // MARK: What is wrong
+
+    func testABookingSaysWhoIsBusyOffOrOutsideTheirHours() {
+        let made = makeWeek()
+        let open = ["mon": DayHours(open: "08:00", close: "17:00")]
+        let ana = PlannerPerson(id: "ana", name: "ana", hours: open, own_hours: false, days: made.people[0].days)
+        var week = PlannerWeek(
+            today: made.today, days: made.days, people: [ana, made.people[1]], tasks: made.tasks,
+            bookings: made.bookings, more_tasks: false
+        )
+        func clash(_ start: String, _ end: String, _ people: [String] = ["ana"], _ dates: [String] = ["2026-12-24"]) -> PlannerWarning? {
+            week.clash(of: BookingChoice(
+                taskId: "sink", assigneeIds: people, dates: dates, times: BookingTimes(start: start, end: end)
+            ))
+        }
+        XCTAssertEqual(clash("12:00", "14:00", ["ben", "ana"]), PlannerWarning(reason: "overlap", title: "roof"))
+        XCTAssertEqual(clash("13:00", "14:00", ["ana"], ["2026-12-26", "2026-12-24"]), PlannerWarning(reason: "off"))
+        XCTAssertEqual(clash("07:30", "08:00"), PlannerWarning(reason: "hours"))
+        XCTAssertEqual(clash("22:00", "02:00"), PlannerWarning(reason: "hours"))
+        XCTAssertNil(clash("13:00", "14:00"))
+        XCTAssertNil(clash("08:00", "13:00", []))
+        // Nobody set hours, and a day that has passed is nobody's problem.
+        XCTAssertNil(clash("06:00", "07:00", ["ben"]))
+        XCTAssertNil(clash("08:00", "13:00", ["ana"], ["2026-12-23"]))
+        // What is done is in nobody's way.
+        week.tasks[0] = PlannerTask(
+            id: "roof", title: "roof", due: nil, done: true, booked: true, minutes: nil, assignee_ids: []
+        )
+        XCTAssertNil(clash("12:00", "14:00"))
+    }
+
+    func testAVisitShowsWhatTheServerFoundUntilItIsChanged() {
+        let week = makeWeek()
+        var visit = week.bookings[0]
+        visit.warning = PlannerWarning(reason: "travel", minutes: 20)
+        let same = BookingChoice(
+            taskId: "roof", assigneeIds: ["ana"], dates: ["2026-12-24"], times: BookingTimes(start: "08:00", end: "13:00")
+        )
+        XCTAssertEqual(week.clash(of: same, editing: [visit]), visit.warning)
+        XCTAssertNil(week.clash(of: choice("roof", ["ana"], ["2026-12-24"]), editing: [visit]))
+    }
+
     // MARK: What is saved
 
     func testACrewOverSeveralDaysIsOneBookingEach() {

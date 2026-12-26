@@ -1,43 +1,43 @@
 package com.loonext.android.features.tasks
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.loonext.android.core.i18n.AppStrings
+import androidx.compose.ui.unit.Dp
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.BulkTasksResult
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.Tag
 import com.loonext.android.core.model.Task
 import com.loonext.android.features.inbox.bulkResultMessage
+import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.ConfirmDialog
-import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.announcesChanges
-
-private val BUTTON_PADDING = PaddingValues(horizontal = 16.dp)
+import com.loonext.android.ui.common.RecordAction
+import com.loonext.android.ui.common.RecordMenu
+import com.loonext.android.ui.common.SelectionBar
+import com.loonext.android.ui.common.SelectionMainAction
 
 private enum class BulkChoice { People, Priority, Tags, Delete }
 
+private object BulkTaskMenu {
+    const val SELECT_ALL = "select-all"
+    const val ASSIGN = "assign"
+    const val UNASSIGN = "unassign"
+    const val PRIORITY = "priority"
+    const val TAGS = "tags"
+    const val NOT_DONE = "not-done"
+    const val DELETE = "delete"
+}
+
 /** What to do with the [picked] tasks. */
 @Composable
-internal fun TaskBulkBar(
+internal fun BoxScope.TaskBulkBar(
     picked: List<Task>,
     openTasks: List<Task>,
     /** Null in a one-person workspace, where nothing is assigned. */
@@ -47,78 +47,60 @@ internal fun TaskBulkBar(
     saving: Boolean,
     loadTags: suspend () -> List<Tag>,
     onSelectAll: () -> Unit,
-    onCancel: () -> Unit,
+    onLeave: () -> Unit,
     onChange: (BulkTaskChange) -> Unit,
+    onHeight: (Dp) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf<BulkChoice?>(null) }
     val pickedIds = picked.map { it.id }.toSet()
-    val canAct = picked.isNotEmpty() && !saving
+    val hasPicked = picked.isNotEmpty()
 
     fun send(change: BulkTaskChange) {
         choosing = null
         onChange(change)
     }
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    t("contactsTasks.selectedCount", "count" to "${picked.size}"),
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.announcesChanges(),
-                )
-                if (openTasks.any { it.id !in pickedIds }) {
-                    SecondaryButton(onClick = onSelectAll, compact = true) {
-                        Text(t("contactsTasks.selectAll", "count" to "${openTasks.size}"))
-                    }
+    SelectionBar(
+        count = picked.size,
+        onLeave = onLeave,
+        onHeight = onHeight,
+        modifier = modifier,
+        main = SelectionMainAction(t("contactsTasks.bulkMarkDone"), Icons.Outlined.Check, hasPicked) { send(BulkTaskChange("mark_done")) },
+        isBusy = saving,
+    ) { isOpen, onDismiss ->
+        fun action(id: String, labelKey: String, allowed: Boolean = true) =
+            RecordAction(id, labelKey, ActionGroup.STATE, allowed = hasPicked && allowed)
+        RecordMenu(
+            expanded = isOpen,
+            onDismiss = onDismiss,
+            actions = listOf(
+                RecordAction(
+                    BulkTaskMenu.SELECT_ALL, "contactsTasks.selectAll", ActionGroup.PRIMARY,
+                    allowed = openTasks.any { it.id !in pickedIds }, count = openTasks.size,
+                ),
+                action(BulkTaskMenu.ASSIGN, "contactsTasks.assign", allowed = people != null),
+                action(BulkTaskMenu.UNASSIGN, "contactsTasks.unassign", allowed = people != null),
+                action(BulkTaskMenu.PRIORITY, "contactsTasks.bulkSetPriority"),
+                action(BulkTaskMenu.TAGS, "contactsTasks.labels"),
+                action(BulkTaskMenu.NOT_DONE, "contactsTasks.markNotDone", allowed = picked.any { it.done }),
+                RecordAction(
+                    BulkTaskMenu.DELETE, "common.delete", ActionGroup.DANGER,
+                    allowed = hasPicked && canDelete, destructive = true,
+                ),
+            ),
+            onSelect = { actionId, _ ->
+                when (actionId) {
+                    BulkTaskMenu.SELECT_ALL -> onSelectAll()
+                    BulkTaskMenu.ASSIGN -> choosing = BulkChoice.People
+                    BulkTaskMenu.UNASSIGN -> send(BulkTaskChange("assign", unassign = true))
+                    BulkTaskMenu.PRIORITY -> choosing = BulkChoice.Priority
+                    BulkTaskMenu.TAGS -> choosing = BulkChoice.Tags
+                    BulkTaskMenu.NOT_DONE -> send(BulkTaskChange("mark_undone"))
+                    BulkTaskMenu.DELETE -> choosing = BulkChoice.Delete
                 }
-            }
-            SecondaryButton(onClick = onCancel, compact = true) { Text(t("common.cancel")) }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = { send(BulkTaskChange("mark_done")) },
-                enabled = canAct,
-                contentPadding = BUTTON_PADDING,
-            ) { Text(t("contactsTasks.bulkMarkDone")) }
-            if (people != null) {
-                SecondaryButton(
-                    onClick = { choosing = BulkChoice.People },
-                    enabled = canAct,
-                    contentPadding = BUTTON_PADDING,
-                ) { Text(t("contactsTasks.assign")) }
-            }
-            Box {
-                SecondaryButton(
-                    onClick = { menuOpen = true },
-                    enabled = canAct,
-                    contentPadding = BUTTON_PADDING,
-                ) { Text(t("thread.more")) }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    @Composable
-                    fun Item(label: String, onClick: () -> Unit) = DropdownMenuItem(
-                        text = { Text(label) },
-                        onClick = {
-                            menuOpen = false
-                            onClick()
-                        },
-                    )
-                    Item(t("contactsTasks.markNotDone")) { send(BulkTaskChange("mark_undone")) }
-                    if (people != null) {
-                        Item(t("contactsTasks.unassign")) { send(BulkTaskChange("assign", unassign = true)) }
-                    }
-                    Item(t("contactsTasks.bulkSetPriority")) { choosing = BulkChoice.Priority }
-                    Item(t("contactsTasks.labels")) { choosing = BulkChoice.Tags }
-                    if (canDelete) Item(t("common.delete")) { choosing = BulkChoice.Delete }
-                }
-            }
-        }
+            },
+        )
     }
 
     when (choosing) {

@@ -21,6 +21,14 @@ export function useCanDeleteRecords(): boolean {
   return roleHasCapability(useActiveCompany().role, "records.delete");
 }
 
+/** May this member delete a file: the one who added it, or whoever may delete records. */
+export function useCanDeleteFile(): (file: { uploaded_by_user_id?: string | null }) => boolean {
+  const { role, userId } = useActiveCompany();
+  const canWrite = roleHasCapability(role, "conversations.note");
+  const canDelete = roleHasCapability(role, "records.delete");
+  return (file) => canDelete || (canWrite && file.uploaded_by_user_id === userId);
+}
+
 export function restoreNotice(t: Translate, count: number): string {
   if (count === 0) return t("trash.restored");
   return t(count === 1 ? "trash.restoredOneMissed" : "trash.restoredManyMissed", { count });

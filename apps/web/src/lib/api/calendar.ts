@@ -157,6 +157,42 @@ export function useAuthorizeCalendarConnection() {
   });
 }
 
+/** The ways a connection that was finished can come out. A failure throws. */
+export type CalendarConnectionOutcome =
+  | "connected"
+  | "replacement_requires_disconnect"
+  | "disconnect_in_progress";
+
+/** What the provider sent this browser back with. */
+export interface CalendarHandover {
+  provider: CalendarProvider;
+  state: string;
+  code: string;
+}
+
+/** The second half of connecting, as the person signed in here. */
+export function useFinishCalendarConnection() {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ provider, state, code }: CalendarHandover) =>
+      apiFetch<{ outcome: CalendarConnectionOutcome }>(
+        `/v1/calendar/connections/${provider}/finish`,
+        { companyId, method: "POST", body: { state, code } },
+      ),
+    onSuccess: () => {
+      // Connecting also turns the read-only link off.
+      for (const queryKey of [
+        calendarConnectionsKey(companyId),
+        calendarAttentionKey(companyId),
+        ["calendar-feed", companyId],
+      ]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    },
+  });
+}
+
 export function useDisconnectCalendarConnection() {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();

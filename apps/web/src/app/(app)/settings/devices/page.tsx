@@ -5,9 +5,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DeviceRow } from "@/components/settings/device-row";
+import { DeviceDetail, deviceName, DeviceRow } from "@/components/settings/device-row";
+import { foldDevices } from "@/components/settings/fold-devices";
+import type { FoldedDevice } from "@/components/settings/fold-devices";
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ItemRow } from "@/components/ui/item-row";
 import { LoadError } from "@/components/ui/load-error";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -62,21 +65,20 @@ function MyDevices() {
   const revoke = useRevokeMySession();
   const [confirmAll, setConfirmAll] = useState(false);
   const [showsAll, setShowsAll] = useState(false);
+  const [target, setTarget] = useState<FoldedDevice | null>(null);
 
-  const rows = sessions.data?.data ?? [];
-  // "This device" first, always. It is the row the reader needs to identify
-  // and dismiss before any of the others mean anything.
-  const ordered = rows.toSorted(
-    (a, b) => Number(b.current) - Number(a.current),
-  );
-  const shown = showsAll ? ordered : ordered.slice(0, DEVICES_SHOWN);
-  const others = rows.filter((row) => !row.current).length;
+  const devices = foldDevices(sessions.data?.data ?? [], (session) => deviceName(session, t));
+  const shown = showsAll ? devices : devices.slice(0, DEVICES_SHOWN);
+  const others = devices.filter((device) => !device.current).length;
 
-  function signOut(sessionId: string) {
+  function signOut(device: FoldedDevice) {
     revoke.mutate(
-      { sessionId },
+      { sessionIds: device.sessionIds },
       {
-        onSuccess: () => toast.success(t("appShell.devicesSignedOutOne")),
+        onSuccess: () => {
+          setTarget(null);
+          toast.success(t("appShell.devicesSignedOutOne"));
+        },
         onError: (error) =>
           toast.error(
             error instanceof ApiError
@@ -97,9 +99,10 @@ function MyDevices() {
             result.sessions === 0
               ? t("appShell.devicesNothingElseSignedIn")
               : t("appShell.devicesSignedOutOthers", {
-                  count: result.sessions,
+                  // The lines on the list, not the sign-ins folded into them.
+                  count: others,
                   devices:
-                    result.sessions === 1
+                    others === 1
                       ? t("appShell.deviceSingular")
                       : t("appShell.devicePlural"),
                 }),
@@ -126,55 +129,46 @@ function MyDevices() {
 
       {sessions.isError && <LoadError onRetry={() => void sessions.refetch()} />}
 
-      {sessions.isSuccess && ordered.length === 0 && (
+      {sessions.isSuccess && devices.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {t("appShell.devicesNoneSignedIn")}
         </p>
       )}
 
-      {sessions.isSuccess && ordered.length > 0 && (
+      {sessions.isSuccess && devices.length > 0 && (
         <div className="divide-y divide-border-subtle">
-          {shown.map((row) => (
+          {shown.map((device) => (
             <DeviceRow
-              key={row.id}
-              client={row.client}
-              location={row.location}
-              lastActiveAt={row.last_active_at}
-              userAgent={row.user_agent}
-              current={row.current}
-              action={
-                row.current ? undefined : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={revoke.isPending}
-                    onClick={() => signOut(row.id)}
-                  >
-                    {t("appShell.devicesSignOut")}
-                  </Button>
-                )
-              }
+              key={device.sessionIds[0]}
+              device={device}
+              onOpen={device.current ? undefined : () => setTarget(device)}
             />
           ))}
+          {devices.length > shown.length && (
+            <ItemRow
+              title={t("appShell.devicesShowAll", { count: devices.length })}
+              onOpen={() => setShowsAll(true)}
+            />
+          )}
         </div>
       )}
 
       {others > 0 && (
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-border-subtle pt-4">
-          {ordered.length > shown.length && (
-            <Button type="button" variant="outline" onClick={() => setShowsAll(true)}>
-              {t("appShell.devicesShowAll", { count: ordered.length })}
-            </Button>
-          )}
-          <Button type="button" variant="outline" onClick={() => setConfirmAll(true)}>
-            {t("appShell.devicesSignOutEverywhereElse")}
-          </Button>
-        </div>
+        <Button type="button" variant="outline" className="mt-4" onClick={() => setConfirmAll(true)}>
+          {t("appShell.devicesSignOutEverywhereElse")}
+        </Button>
       )}
 
-      {/* One device is a small, reversible act (they sign back in). Everything
-          at once is not, so it asks first. */}
+      <ConfirmDialog
+        open={target !== null}
+        onOpenChange={() => setTarget(null)}
+        title={target?.name ?? ""}
+        description={target && <DeviceDetail device={target} />}
+        confirmLabel={t("appShell.devicesSignOut")}
+        pending={revoke.isPending}
+        onConfirm={() => target && signOut(target)}
+      />
+
       <ConfirmDialog
         open={confirmAll}
         onOpenChange={setConfirmAll}
@@ -247,7 +241,7 @@ function TeamDevices() {
   const isLoading = sessions.isPending || members.isPending;
   const isFailed = sessions.isError || members.isError;
 
-  if (!isLoading && !isFailed && teammates.length === 0) return null;
+  if (!isLoading && !isFailed && rows.length === 0) return null;
 
   function signOutMember() {
     if (!target) return;
@@ -295,41 +289,25 @@ function TeamDevices() {
         </div>
       )}
 
-      {!isLoading && !isFailed && rows.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          {t("appShell.devicesCrewNoneSignedIn")}
-        </p>
-      )}
-
-      {!isLoading && !isFailed && rows.length > 0 && (
+      {!isLoading && !isFailed && (
         <div className="divide-y divide-border-subtle">
           {rows.map((row) => (
-            <div key={row.memberId} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-              <Avatar className="size-8">
-                <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
-                  {avatarInitials(row.name)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium break-words">{row.name}</p>
-                <p className="text-sm text-muted-foreground">
-                  {t(row.count === 1 ? "appShell.devicesCrewCountOne" : "appShell.devicesCrewCount", {
-                    count: row.count,
-                    when: formatTimestamp(row.lastActiveAt, { style: "long", t }),
-                  })}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={revoke.isPending}
-                aria-label={t("appShell.devicesSignMemberOutAria", { name: row.name })}
-                onClick={() => setTarget(row)}
-              >
-                {t("appShell.devicesSignOut")}
-              </Button>
-            </div>
+            <ItemRow
+              key={row.memberId}
+              leading={
+                <Avatar className="size-8">
+                  <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
+                    {avatarInitials(row.name)}
+                  </AvatarFallback>
+                </Avatar>
+              }
+              title={row.name}
+              detail={t(row.count === 1 ? "appShell.devicesCrewCountOne" : "appShell.devicesCrewCount", {
+                count: row.count,
+                when: formatTimestamp(row.lastActiveAt, { style: "long", t }),
+              })}
+              onOpen={() => setTarget(row)}
+            />
           ))}
         </div>
       )}

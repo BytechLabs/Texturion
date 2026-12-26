@@ -33,10 +33,20 @@ internal class WindowReader(private val compose: AndroidComposeTestRule<*, out C
 
     fun canPress(words: String) = SemanticsProperties.Disabled !in button(words).config
 
+    /** Whether the cursor is in the field that [words] are about. */
+    fun hasFocus(words: String) =
+        dialog(isMerged = false).any { node ->
+            node.config.getOrNull(SemanticsProperties.Focused) == true && node.children.any { it.words() == words }
+        }
+
     fun press(words: String) = button(words).press()
 
-    fun type(words: String) {
-        val field = dialog().single { SemanticsActions.SetText in it.config }
+    /** Types in the dialog's field, or in the one that [label] names where it has several. */
+    fun type(words: String, label: String? = null) {
+        val field = dialog().single {
+            SemanticsActions.SetText in it.config &&
+                (label == null || label in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty())
+        }
         field.config[SemanticsActions.SetText].action!!.invoke(AnnotatedString(words))
         settle()
     }
@@ -50,7 +60,8 @@ internal class WindowReader(private val compose: AndroidComposeTestRule<*, out C
         }
     }
 
-    private fun dialog() = nodes(ShadowDialog.getLatestDialog().window!!.decorView)
+    private fun dialog(isMerged: Boolean = true) =
+        ShadowDialog.getLatestDialog()?.window?.let { nodes(it.decorView, isMerged) }.orEmpty()
 
     private fun button(words: String) = dialog().single { it.words() == words && it.isButton() }
 
@@ -63,7 +74,8 @@ internal class WindowReader(private val compose: AndroidComposeTestRule<*, out C
 
     private fun SemanticsNode.isButton() = SemanticsActions.OnClick in config
 
-    private fun nodes(view: View) = roots(view).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }
+    private fun nodes(view: View, isMerged: Boolean = true) =
+        roots(view).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = isMerged) }
 
     private fun roots(view: View): List<RootForTest> {
         val own = listOfNotNull(view as? RootForTest)

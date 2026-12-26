@@ -148,7 +148,9 @@ final class TaskReferencesTests: XCTestCase {
         let suite = "task-references-tests"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
-        let state = ComposerState(draftKey: "refs-test", drafts: ComposerDrafts(defaults: defaults))
+        let state = ComposerState(draftKey: "refs-test", drafts: ComposerDrafts(
+            directory: FileManager.default.temporaryDirectory.appendingPathComponent(suite), defaults: defaults
+        ))
         XCTAssertEqual(state.mode, .text)
         state.onTextChange("#")
         XCTAssertEqual(state.text, "#")

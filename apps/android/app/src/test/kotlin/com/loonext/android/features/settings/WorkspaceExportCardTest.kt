@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.loonext.android.core.auth.SessionPreferencesRule
@@ -93,12 +94,28 @@ class WorkspaceExportCardTest {
     }
 
     @Test
-    fun `a workspace too big for one zip gets a button for each`() {
+    fun `a workspace too big for one zip gets a menu of its parts`() {
         answer(row("ready", listOf(file(1, 1_000_000_000), file(2, 400)).joinToString(",")))
         show()
-        waitFor("Download 1 of 2 (954 MB)")
-        compose.onNodeWithText("Download 2 of 2 (400 B)").assertIsDisplayed()
-        compose.onNodeWithText("Make a new one").assertIsDisplayed()
+        waitFor("Download")
+        compose.onNodeWithText("Download").performClick()
+        compose.onNodeWithText("Download 1 of 2 (954 MB)").assertIsDisplayed()
+        compose.onNodeWithText("Download 2 of 2 (400 B)").performClick()
+        assertEquals("https://files.test/2", shadowOf(compose.activity.application).nextStartedActivity.dataString)
+    }
+
+    @Test
+    fun `a new one is made from the menu beside a finished one`() {
+        answer(row("ready", file(1, 48_000_000)))
+        server.answer("POST /v1/exports", """{"export_id":"e2","already_building":false}""")
+        show()
+        waitFor("Download (46 MB)")
+        compose.onNodeWithText("Make a new one").assertDoesNotExist()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        answer(row("running"))
+        compose.onNodeWithText("Make a new one").performClick()
+        waitFor("Putting it together. We'll email you when it's ready.")
+        assertEquals(listOf("POST /v1/exports {}"), server.sent.toList())
     }
 
     @Test

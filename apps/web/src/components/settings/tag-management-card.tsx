@@ -1,10 +1,11 @@
 "use client";
 
-import { Merge, Pencil } from "lucide-react";
 import { useState } from "react";
 
+import { ItemRow } from "@/components/ui/item-row";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { SettingsCard } from "@/components/settings/section";
+import { SettingRow } from "@/components/settings/setting-row";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,8 +39,8 @@ import { formatTimestamp } from "@/lib/format/time";
  * counts, and the dead ones are all at the bottom with zero.
  *
  * *Applying: Meaningful Highlights & Context — the count IS the insight here,
- * so it is the thing the eye lands on. Zen of Clarity — one row per tag, one
- * action, and the merge picker only appears once somebody asks for it.*
+ * so it is the thing the eye lands on. Zen of Clarity — one plain row per tag,
+ * and what can be done with it opens when the row is pressed.*
  *
  * # Ethical Friction, and why merge earns it
  *
@@ -51,6 +52,7 @@ import { formatTimestamp } from "@/lib/format/time";
 export function TagManagementCard({ canManage }: { canManage: boolean }) {
   const t = useT();
   const usage = useTagUsage();
+  const [editing, setEditing] = useState<TagUsage | null>(null);
   const [merging, setMerging] = useState<TagUsage | null>(null);
 
   if (usage.isPending) {
@@ -61,23 +63,32 @@ export function TagManagementCard({ canManage }: { canManage: boolean }) {
 
   return (
     <>
-      {canManage && <TagLockCard />}
       <SettingsCard id="tags"
         title={t("settingsMore.tagsTitle")}
         description={t("settingsMore.tagsDescription")}
       >
-        <ul className="divide-y divide-border">
+        <div className="divide-y divide-border-subtle">
           {rows.map((row) => (
-            <TagUsageRow
+            <ItemRow
               key={row.tag_id}
-              row={row}
-              canManage={canManage}
-              canMerge={canManage && rows.length > 1}
-              onMerge={() => setMerging(row)}
+              title={row.name}
+              detail={<TagDetail row={row} />}
+              onOpen={canManage ? () => setEditing(row) : undefined}
             />
           ))}
-        </ul>
+          {canManage && <TagLockRow />}
+        </div>
       </SettingsCard>
+
+      <TagDialog
+        tag={editing}
+        canMerge={rows.length > 1}
+        onClose={() => setEditing(null)}
+        onMerge={() => {
+          setEditing(null);
+          setMerging(editing);
+        }}
+      />
 
       <MergeDialog
         from={merging}
@@ -88,43 +99,61 @@ export function TagManagementCard({ canManage }: { canManage: boolean }) {
   );
 }
 
-/**
- * One tag: what it is called, what it means, and how much it is used.
- *
- * # Why the description is editable from HERE and nowhere else
- *
- * A description answers "does this mean the same thing as that one?", and this
- * list is the only screen where somebody asks that question. Putting the editor
- * behind a separate tag-detail page would mean the answer is written somewhere
- * other than where it is needed.
- *
- * *Applying: Zen of Clarity — the editor is a pencil that appears on the row,
- * not a permanent field per tag; forty always-open inputs would bury the counts
- * that are the point of the list.*
- */
-function TagUsageRow({
-  row,
-  canManage,
+/** How much a tag is used, and what it means when somebody has said. */
+function TagDetail({ row }: { row: TagUsage }) {
+  const t = useT();
+  return (
+    <>
+      <span className="block tabular-nums">
+        {row.uses === 0
+          ? t("settingsMore.tagNeverUsed")
+          : (row.uses === 1
+            ? t("settingsMore.tagUsesOne", { count: row.uses })
+            : t("settingsMore.tagUsesMany", { count: row.uses }))}
+        {/* Last used, beside the count: a tag with forty uses and nothing
+            since March is a category the crew has stopped believing in, and
+            the count alone cannot say that. */}
+        {row.last_used !== null &&
+          t("settingsMore.tagLastUsed", {
+            when: formatTimestamp(row.last_used, { style: "long", t }),
+          })}
+      </span>
+      {row.description && <span className="block">{row.description}</span>}
+    </>
+  );
+}
+
+/** What can be done with one tag: say what it means, or fold it into another. */
+function TagDialog({
+  tag,
   canMerge,
+  onClose,
   onMerge,
 }: {
-  row: TagUsage;
-  canManage: boolean;
+  tag: TagUsage | null;
   canMerge: boolean;
+  onClose: () => void;
   onMerge: () => void;
 }) {
   const t = useT();
   const update = useUpdateTag();
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(row.description ?? "");
+  const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [lastTag, setLastTag] = useState<TagUsage | null>(null);
+
+  if (tag !== lastTag) {
+    setLastTag(tag);
+    setDraft(tag?.description ?? "");
+    setError(null);
+  }
 
   function save() {
+    if (!tag) return;
     setError(null);
     update.mutate(
-      { tagId: row.tag_id, patch: { description: draft.trim() || null } },
+      { tagId: tag.tag_id, patch: { description: draft.trim() || null } },
       {
-        onSuccess: () => setEditing(false),
+        onSuccess: onClose,
         onError: (cause) =>
           setError(
             cause instanceof ApiError
@@ -136,89 +165,48 @@ function TagUsageRow({
   }
 
   return (
-    <li className="py-2 first:pt-0 last:pb-0">
-      <div className="flex items-center gap-3">
-        <span className="min-w-0 flex-1 truncate text-sm">{row.name}</span>
-        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-          {row.uses === 0
-            ? t("settingsMore.tagNeverUsed")
-            : (row.uses === 1
-              ? t("settingsMore.tagUsesOne", { count: row.uses })
-              : t("settingsMore.tagUsesMany", { count: row.uses }))}
-          {/* Last used, beside the count: a tag with forty uses and nothing
-              since March is a category the crew has stopped believing in, and
-              the count alone cannot say that. */}
-          {row.last_used !== null &&
-            t("settingsMore.tagLastUsed", {
-              when: formatTimestamp(row.last_used, { style: "long", t }),
-            })}
-        </span>
-        {canManage && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 shrink-0 px-2 text-xs"
-            // A pencil is the same glyph either way, so the label carries the
-            // difference: a screen reader user needs to know whether they are
-            // about to write the first description or change an existing one.
-            aria-label={
-              row.description === null || row.description === ""
-                ? t("settingsMore.tagDescribeAria", { name: row.name })
-                : t("settingsMore.tagEditDescriptionAria", { name: row.name })
-            }
-            onClick={() => {
-              setDraft(row.description ?? "");
-              setEditing((open) => !open);
-            }}
-          >
-            <Pencil className="size-3.5" strokeWidth={1.75} aria-hidden />
-          </Button>
-        )}
-        {canMerge && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 shrink-0 px-2 text-xs"
-            onClick={onMerge}
-          >
-            <Merge className="size-3.5" strokeWidth={1.75} aria-hidden />
-            {t("settingsMore.tagMerge")}
-          </Button>
-        )}
-      </div>
-
-      {editing ? (
-        <div className="mt-1.5 flex items-center gap-2">
-          <Input
-            value={draft}
-            maxLength={200}
-            // oxlint-disable-next-line jsx-a11y/no-autofocus -- The rename button opens this field.
-            autoFocus
-            placeholder={t("settingsMore.tagDescriptionPlaceholder")}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") save();
-              if (event.key === "Escape") setEditing(false);
-            }}
-            className="h-8 text-sm"
-          />
-          <Button size="sm" className="h-8" disabled={update.isPending} onClick={save}>
-            {t("common.save")}
-          </Button>
-        </div>
-      ) : (
-        row.description !== null && (
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
-            {row.description}
-          </p>
-        )
-      )}
-      {error !== null && (
-        <p role="alert" className="mt-1 text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </li>
+    <Dialog open={tag !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{tag?.name}</DialogTitle>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save();
+          }}
+        >
+          <div className="space-y-2">
+            <Label htmlFor="tag-description">{t("settingsMore.tagDescriptionLabel")}</Label>
+            <Input
+              id="tag-description"
+              value={draft}
+              maxLength={200}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+            {error !== null && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            {canMerge && (
+              <Button type="button" variant="outline" className="sm:mr-auto" onClick={onMerge}>
+                {t("settingsMore.tagMerge")}
+              </Button>
+            )}
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={update.isPending}>
+              {update.isPending ? t("common.saving") : t("common.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -337,39 +325,26 @@ function MergeDialog({
  * A tech who cannot categorise a thread does not categorise it in the notes
  * instead — they leave it uncategorised, and the workspace loses the data it
  * turned this on to protect. So every existing tag stays one tap away for
- * everybody, and the switch copy says so before the toggle is touched rather
- * than after.
- *
- * *Applying: Loss Aversion, inverted — the consequence line names what the
- * crew loses (the ability to name something new mid-job), because that is the
- * cost an admin is deciding to pay and it is invisible from this screen.*
+ * everybody, and the switch says so.
  */
-function TagLockCard() {
+function TagLockRow() {
   const t = useT();
   const company = useCompany();
   const update = useUpdateCompany();
-  const locked = company.data?.tags_locked ?? false;
   const [error, setError] = useState<string | null>(null);
 
   if (company.data === undefined) return null;
 
   return (
-    <SettingsCard id="tag-lock"
-      title={t("settingsMore.tagLockTitle")}
-      description={t("settingsMore.tagLockDescription")}
-    >
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-0.5">
-          <Label htmlFor="tags-locked" className="text-sm font-medium">
-            {t("settingsMore.tagLockLabel")}
-          </Label>
-          <p className="text-sm text-muted-foreground">
-            {t("settingsMore.tagLockHint")}
-          </p>
-        </div>
+    <SettingRow
+      id="tag-lock"
+      htmlFor="tags-locked"
+      label={t("settingsMore.tagLockLabel")}
+      hint={t("settingsMore.tagLockHint")}
+      control={
         <Switch
           id="tags-locked"
-          checked={locked}
+          checked={company.data.tags_locked}
           disabled={update.isPending}
           onCheckedChange={(next) => {
             setError(null);
@@ -387,17 +362,13 @@ function TagLockCard() {
             );
           }}
         />
-      </div>
-      {locked && (
-        <p className="mt-3 text-[13px] text-muted-foreground">
-          {t("settingsMore.tagLockedNote")}
-        </p>
-      )}
+      }
+    >
       {error !== null && (
-        <p role="alert" className="mt-2 text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
-    </SettingsCard>
+    </SettingRow>
   );
 }

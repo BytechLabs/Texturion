@@ -183,7 +183,7 @@ the existing CSV-import surface. **None of these send** — import populates con
 ### 3.1 CSV export — `GET /v1/contacts/export`
 - Streams UTF-8 CSV (BOM for Excel): name, phone_e164, tags, consent_source, consent_at, created_at.
 - Respects the **current filter/search** ("export what I'm looking at"). Excludes soft-deleted.
-- Columns round-trip with the importer → export→edit→import is lossless. Any member (read-only visibility).
+- Columns round-trip with the importer → export→edit→import is lossless. Needs `contacts.bulk` (owner/admin).
 
 ### 3.2 vCard import — `POST /v1/contacts/import-vcard`
 - Accepts one `.vcf` with one-or-many `VCARD` blocks (phone/Google/Apple export format).

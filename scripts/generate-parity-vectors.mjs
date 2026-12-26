@@ -82,7 +82,7 @@ import { join } from "node:path";
 import { estimateSegments } from "../packages/shared/src/segments.ts";
 import { formatMoney } from "../packages/shared/src/billing-currency.ts";
 import { emergencyOrServiceCode, isUsCaDestination, lookupAreaCode, messagePhones, NANP_AREA_CODES, normalizeNanpInput } from "../packages/shared/src/nanp.ts";
-import { explainRejection } from "../packages/shared/src/rejection-guidance.ts";
+import { explainRejection, explainTextingFailure, readRejection } from "../packages/shared/src/rejection-guidance.ts";
 import { avatarInitials } from "../packages/shared/src/avatar-initials.ts";
 import { prepaidConversionCopy } from "../packages/shared/src/prepaid-conversion-copy.ts";
 /*
@@ -313,11 +313,25 @@ const REJECTION_INPUTS = [
   ["port", "ACCOUNT_NUMBER_MISMATCH"],
   ["port", "Invalid port-out PIN supplied"],
   ["port", "LOA_SIGNATURE_INVALID"],
+  ["port", "INVOICE_ILLEGIBLE"],
+  // A document named beside the detail that is wrong on it is about the detail.
+  ["port", "Service address does not match the bill"],
   ["port", "ENTITY_NAME_MISMATCH"],
   ["port", "SERVICE_ADDRESS_MISMATCH"],
   ["port", "PENDING_ORDER_EXISTS"],
   ["port", "NUMBER_NOT_ACTIVE"],
+  ["port", "AUTH_PERSON_MISMATCH"],
+  ["port", "LOCATION_MISMATCH"],
+  ["port", "PASSCODE_PIN_INVALID"],
+  ["port", "FOC_REJECTED"],
   ["port", "SPI_REJECT_47"],
+  // Several objections in one refusal, with and without words of the carrier's own.
+  ["port", "ACCOUNT_NUMBER_MISMATCH; LOCATION_MISMATCH; ACCT_NO_INVALID"],
+  ["port", "ENTITY_NAME_MISMATCH; SPI_REJECT_47; Call us about this line"],
+  ["port", '{"code":"X9", "detail": 3}'],
+  ["texting", "This number's carrier doesn't support hosted messaging (Telnyx status: ineligible_carrier)"],
+  ["texting", "Carrier rejected the hosted-messaging order (Telnyx status: carrier_rejected)"],
+  ["texting", "The hosted-messaging order failed (Telnyx status: failed)"],
   // A port reason read against the registration catalogue must NOT resolve.
   // Being told to check a phone bill would send somebody hunting the wrong
   // document entirely.
@@ -328,15 +342,21 @@ const REJECTION_INPUTS = [
 
 function rejectionVectors() {
   return REJECTION_INPUTS.map(([domain, reason]) => {
-    const guidance = explainRejection(domain, reason);
+    const guidance = domain === "texting"
+      ? explainTextingFailure(reason)
+      : explainRejection(domain, reason);
+    const reading = domain === "texting" ? null : readRejection(domain, reason);
     return {
       domain,
       reason,
-      // Whether we claim to understand it. The clients branch on this to decide
-      // between translated guidance and the carrier's own words.
+      // Whether we claim to understand it.
       recognised: guidance !== null,
       // WHERE it sends them. Null is a real answer and is pinned as one.
       field: guidance?.field ?? null,
+      // How many different things there are to fix, and which words of the
+      // carrier's own are left to show. A code is never among them.
+      explained: reading?.known.length ?? null,
+      said: reading?.said ?? null,
     };
   });
 }

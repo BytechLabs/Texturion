@@ -80,11 +80,15 @@ beforeAll(async () => {
   h.env.TURNSTILE_SECRET_KEY = CAPTCHA_SECRET;
   h.env.VERIFY_RATE_LIMITER = { limit: async () => ({ success: true }) };
   vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "widget-e2e-site-key");
+  vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.loonext.com");
   const fetchNetwork = globalThis.fetch;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     if (input === "https://challenges.cloudflare.com/turnstile/v0/siteverify") {
       const fields = init?.body as URLSearchParams;
-      return Response.json({ success: fields.get("response") === CAPTCHA_TOKEN && fields.get("secret") === CAPTCHA_SECRET });
+      return Response.json({ action: "widget", hostname: new URL(String(h.env.APP_ORIGIN)).hostname, success: fields.get("response") === CAPTCHA_TOKEN && fields.get("secret") === CAPTCHA_SECRET });
+    }
+    if (input === "https://api.loonext.com/widget/challenge-key") {
+      return h.fetch(new Request(input, init));
     }
     return fetchNetwork(input, init);
   });
@@ -120,7 +124,7 @@ beforeAll(async () => {
       return;
     }
     if (req.url?.startsWith("/widget-challenge?")) {
-      const response = widgetChallenge(new Request(`${loonextOrigin}${req.url}`));
+      const response = await widgetChallenge(new Request(`${loonextOrigin}${req.url}`));
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(await response.text());
       return;

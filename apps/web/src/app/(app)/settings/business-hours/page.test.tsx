@@ -75,7 +75,7 @@ describe("business hours once saved", () => {
     state.company = company({ sat: { open: "10:00", close: "14:00" } });
     render(<BusinessHoursSettingsPage />);
     expect(screen.queryByText(NOT_SET)).toBeNull();
-    expect(screen.getByLabelText<HTMLInputElement>("Saturday open time").value).toBe("10:00");
+    expect(screen.getByRole("button", { name: /^Saturday, 10\sAM/ })).toBeInstanceOf(Element);
     expect(screen.getByRole("switch", { name: "Monday" }).getAttribute("aria-checked")).toBe("false");
     expect(screen.queryByRole("button", SAVE_HOURS)).toBeNull();
   });

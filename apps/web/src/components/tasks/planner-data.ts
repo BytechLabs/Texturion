@@ -110,7 +110,7 @@ interface SavedBookings {
 }
 
 /** Where a day's visits land when the day is moved, worked out by the server. */
-interface DayMove {
+export interface DayMove {
   to: string;
   visits: {
     task_id: string;
@@ -198,6 +198,48 @@ export function visitOf(week: PlannerWeek, booking: PlannerBooking): PlannerBook
   if (booking.assignee_id === null) return [booking];
   return week.bookings.filter((other) => other.id === booking.id || (other.assignee_id !== null &&
     other.task_id === booking.task_id && other.date === booking.date && other.start === booking.start && other.end === booking.end));
+}
+
+/** From midnight, and past it when the end is the next morning. */
+function spanOf({ start, end }: { start: string; end: string }): { from: number; until: number } {
+  const from = minutesOf(start);
+  return { from, until: from + minutesBetween(start, end) };
+}
+
+/**
+ * What is wrong with a booking while it is being made. The drive there and the
+ * customer's own hours are only known to the server, so for a visit nobody has
+ * changed yet its own warning counts.
+ */
+export function clashOf(
+  week: PlannerWeek,
+  choice: Pick<BookingChoice, "taskId" | "assigneeIds" | "dates" | "start" | "end">,
+  editing: PlannerBooking[] = [],
+): PlannerWarning | null {
+  const { taskId, assigneeIds, dates, start, end } = choice;
+  if (!start || !end) return null;
+  const isAsBooked = editing.length > 0 && editing.length === Math.max(assigneeIds.length, 1) && dates.length === 1 &&
+    editing.every((visit) => visit.date === dates[0] && visit.start === start && visit.end === end &&
+      (visit.assignee_id === null ? assigneeIds.length === 0 : assigneeIds.includes(visit.assignee_id)));
+  if (isAsBooked) return editing.find(({ warning }) => warning)?.warning ?? null;
+  const { from, until } = spanOf({ start, end });
+  const going = week.people.filter(({ id }) => assigneeIds.includes(id));
+  const taskOf = (booking: PlannerBooking) => week.tasks.find(({ id }) => id === booking.task_id);
+  for (const date of dates.filter((day) => day >= week.today).toSorted()) {
+    for (const { id, hours, days } of going) {
+      const other = week.bookings.find((booking) => {
+        const its = spanOf(booking);
+        return booking.assignee_id === id && booking.date === date && booking.task_id !== taskId && its.from < until &&
+          its.until > from && !taskOf(booking)?.done;
+      });
+      if (other) return { reason: "overlap", title: taskOf(other)?.title };
+      const day = days[date];
+      if (day?.off) return { reason: "off" };
+      const open = day && Object.values(hours).some(Boolean) ? spanOf(day) : null;
+      if (open && (from < open.from || until > open.until)) return { reason: "hours" };
+    }
+  }
+  return null;
 }
 
 /** One booking per person per day. A booking already there is changed rather than doubled, and one with nobody on it is filled first. */

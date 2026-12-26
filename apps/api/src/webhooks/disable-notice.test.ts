@@ -27,6 +27,7 @@ describe(runWebhookDisableEmails, () => {
     ]);
     db.on("GET", "/rest/v1/companies", () => [{ owner_user_id: owner, locale: "fr-CA" }]);
     db.on("GET", `/auth/v1/admin/users/${owner}`, () => ({ id: owner, email: "owner@example.invalid" }));
+    db.on("GET", "/rest/v1/audit_log", () => [{ after: { active: false, consecutive_failures: 20 } }]);
     let completion = 0;
     db.on("DELETE", "/rest/v1/webhook_disable_emails", ({ url }) => {
       if (url.searchParams.get("audit_id") === `eq.${auditId}`) {
@@ -54,5 +55,30 @@ describe(runWebhookDisableEmails, () => {
       });
       expect(mail.text).toContain("/settings/webhooks");
     }
+  });
+
+  it.each([
+    ["en", "can't have a number like :8443"],
+    ["fr-CA", "ne peut pas contenir de numéro comme :8443"],
+  ])("says which address was refused, and why: %s", async (locale, why) => {
+    const db = supabaseStub(env);
+    db.on("POST", "/rest/v1/rpc/api_claim_webhook_disable_emails", () => [
+      { audit_id: auditId, company_id: companyId },
+    ]);
+    db.on("GET", "/rest/v1/companies", () => [{ owner_user_id: owner, locale }]);
+    db.on("GET", `/auth/v1/admin/users/${owner}`, () => ({ id: owner, email: "owner@example.invalid" }));
+    db.on("GET", "/rest/v1/audit_log", () => [
+      { after: { url: "https://hooks.example.com:8443/in?key=1", reason: "webhooks.urlError.otherPort" } },
+    ]);
+    db.on("DELETE", "/rest/v1/webhook_disable_emails", () =>
+      new Response(null, { status: 204, headers: { "Content-Range": "*/0" } }));
+    vi.mocked(sendEmail).mockResolvedValue({ id: "resend-id" });
+    stubFetch(db.route);
+
+    await runWebhookDisableEmails(getEnv(env), now);
+    const [[, mail]] = vi.mocked(sendEmail).mock.calls;
+    expect(mail.text).toContain("hooks.example.com:8443");
+    expect(mail.text).not.toContain("key=1");
+    expect(mail.text).toContain(why);
   });
 });

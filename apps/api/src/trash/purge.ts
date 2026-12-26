@@ -26,6 +26,7 @@ export const TRASH_KINDS = [
   "call",
   "voicemail",
   "contact",
+  "file",
 ] as const;
 
 export type TrashKind = (typeof TRASH_KINDS)[number];

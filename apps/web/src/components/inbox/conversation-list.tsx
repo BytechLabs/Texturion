@@ -1,7 +1,7 @@
 "use client";
 
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useT } from "@/i18n/provider";
 import {
@@ -16,13 +16,14 @@ import { prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { Checkbox } from "@/components/ui/checkbox";
-import { bulkConversationsDone, bulkResultMessage, EMPTY_SELECTION, isEmpty, isRowSelected, selectAllMatching, selectionIds, selectLoaded, toggleRow, undoBulkCalls } from '@/lib/inbox/bulk-selection';
+import { bulkConversationsDone, bulkResultMessage, EMPTY_SELECTION, isRowSelected, selectAllMatching, selectionIds, selectLoaded, toggleRow, undoBulkCalls } from '@/lib/inbox/bulk-selection';
 import type { BulkConversationsBody, BulkSelection } from '@/lib/inbox/bulk-selection';
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { toast } from "sonner";
 
 import { DeleteConversationsDialog } from "@/components/thread/delete-conversations-dialog";
 import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
+import { useReportPicking } from "@/components/ui/selection-bar";
 import { LoadError } from "@/components/ui/load-error";
 
 import { BulkBar } from "./bulk-bar";
@@ -93,12 +94,23 @@ export function ConversationList({
   hasUrlFilters,
   activeConversationId,
   listQuery = "",
+  selection,
+  onSelectionChange,
+  onCanPickChange,
+  onPickingChange,
 }: {
   compact: boolean;
   filters: ConversationFilters;
   hasUrlFilters: boolean;
   activeConversationId: string | null;
   listQuery?: string;
+  /** Null outside of picking. */
+  selection: BulkSelection | null;
+  onSelectionChange: React.Dispatch<React.SetStateAction<BulkSelection | null>>;
+  /** Whether there are rows to pick. */
+  onCanPickChange?: (canPick: boolean) => void;
+  /** Whether the bar for the picked rows is showing. */
+  onPickingChange?: (picking: boolean) => void;
 }) {
   const t = useT();
   const query = useConversations(filters);
@@ -121,14 +133,23 @@ export function ConversationList({
   // #275 multi-select. `loadedIds` is what the client can name; anything wider
   // than that is filter mode, which the SERVER resolves — see
   // lib/inbox/bulk-selection.ts for why those are different things.
-  const loadedIds = rows.map((row) => row.id);
-  const [selection, setSelection] = useState<BulkSelection>(EMPTY_SELECTION);
+  const loadedIds = useMemo(() => rows.map((row) => row.id), [rows]);
+  const toggle = useCallback(
+    (id: string) =>
+      onSelectionChange((current) => toggleRow(current ?? EMPTY_SELECTION, id, loadedIds)),
+    [loadedIds, onSelectionChange],
+  );
   const bulk = useBulkConversations();
   // #691: delete takes named ids, so it is offered for a pointed-at selection
   // only, and only to members who hold records.delete.
   const canDelete = useCanDeleteRecords();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const selectedIds = selectionIds(selection);
+  const selectedIds = selection && selectionIds(selection);
+  const loading = query.isPending || pinnedQuery.isLoading;
+  const canPick = rows.length > 0 && !loading;
+  const picking = selection !== null && canPick;
+  useReportPicking(canPick, onCanPickChange);
+  useReportPicking(picking, onPickingChange);
 
   /**
    * Run one bulk action, then offer ONE undo for the batch.
@@ -143,7 +164,7 @@ export function ConversationList({
   const runBulkRequest = (request: BulkConversationsBody) => {
     bulk.mutate(request, {
       onSuccess: (result) => {
-        setSelection(EMPTY_SELECTION);
+        onSelectionChange(null);
         const message = bulkResultMessage(bulkConversationsDone(request), result, t);
         const undoCalls = undoBulkCalls(result, request);
         if (undoCalls.length === 0) {
@@ -162,7 +183,7 @@ export function ConversationList({
     });
   };
   const runBulk = (body: Omit<BulkConversationsBody, "ids" | "filter">) => {
-    const ids = selectionIds(selection);
+    const ids = selectedIds;
     runBulkRequest({ ...body, ...(ids ? { ids } : { filter: filters }) });
   };
   /** #694: a keyboard shortcut acting on one named row. */
@@ -206,6 +227,7 @@ export function ConversationList({
     listQuery,
     scrollToIndex: (index) => virtualizer.scrollToIndex(index),
     runBulkOn,
+    onPick: picking ? toggle : undefined,
   });
 
   // Infinite scroll: fetch the next cursor page as the end approaches.
@@ -223,7 +245,7 @@ export function ConversationList({
 
   // Skeleton on FIRST load only (G4) — realtime updates never skeleton. The pinned
   // rows go on top, so showing the others first would move them.
-  if (query.isPending || pinnedQuery.isLoading) return <InboxListSkeleton />;
+  if (loading) return <InboxListSkeleton />;
 
   // #299: DATA OUTRANKS THE ERROR CARD. React Query keeps the last successful
   // pages when a refetch fails, and this branch threw them away — so a network
@@ -261,16 +283,16 @@ export function ConversationList({
       <p role="status" aria-live="polite" className="sr-only">
         {shortcuts.announcement}
       </p>
-      {/* #275: only while something is selected. */}
-      {!isEmpty(selection) && (
+      {/* #275: only while picking. */}
+      {picking && (
         <BulkBar
           selection={selection}
           loadedIds={loadedIds}
           hasMore={query.hasNextPage}
           pending={bulk.isPending}
-          onSelectLoaded={() => setSelection(selectLoaded(loadedIds))}
-          onSelectAllMatching={() => setSelection(selectAllMatching())}
-          onClear={() => setSelection(EMPTY_SELECTION)}
+          onSelectLoaded={() => onSelectionChange(selectLoaded(loadedIds))}
+          onSelectAllMatching={() => onSelectionChange(selectAllMatching())}
+          onClear={() => onSelectionChange(null)}
           onMarkRead={() => runBulk({ action: "mark_read" })}
           onClose={() => runBulk({ action: "set_status", target_status: "closed" })}
           onSpam={() => runBulk({ action: "set_spam", target_spam: true })}
@@ -297,7 +319,7 @@ export function ConversationList({
           ids={selectedIds}
           open={confirmingDelete}
           onOpenChange={setConfirmingDelete}
-          onDeleted={() => setSelection(EMPTY_SELECTION)}
+          onDeleted={() => onSelectionChange(null)}
         />
       )}
     <div
@@ -328,40 +350,40 @@ export function ConversationList({
                 if (el) rowElements.current.set(row.id, el);
                 else rowElements.current.delete(row.id);
               }}
-              className="absolute inset-x-0 top-0"
+              data-picking={picking}
+              className="group/list absolute inset-x-0 top-0"
               style={{ transform: `translateY(${item.start}px)` }}
             >
               <ConversationRow
                 compact={compact}
                 conversation={row}
                 active={row.id === activeConversationId}
+                picked={picking && isRowSelected(selection, row.id)}
+                onPick={picking ? toggle : undefined}
                 cursor={row.id === shortcuts.cursorId}
                 spamView={filters.is_spam === true}
                 listQuery={listQuery}
               />
-              {/* #275: a SIBLING of the row's <Link>, positioned over its avatar
-                  — never a descendant. An interactive control inside an anchor is
-                  invalid HTML and every click on it would also navigate. Shown on
-                  hover/focus, and kept visible once anything is selected so the
-                  selection is legible without hovering each row. */}
+              {/* #275: a sibling of the row's <Link>, never inside it: a control in
+                  an anchor is invalid HTML and every click on it would also
+                  navigate. It takes the avatar's place on hover, on focus and
+                  while picking. */}
               <div
                 className={cn(
-                  "absolute left-[13px] top-[13px] z-10 transition-opacity",
-                  isEmpty(selection)
-                    ? "opacity-0 focus-within:opacity-100 hover:opacity-100 group-hover/list:opacity-100"
-                    : "opacity-100",
+                  "pointer-events-none absolute left-[13px] z-10 grid place-items-center transition-opacity",
+                  compact ? "top-[9px] size-8" : "top-[13px] size-10",
+                  picking
+                    ? "opacity-100"
+                    : "opacity-0 focus-within:opacity-100 group-hover/list:opacity-100",
                 )}
               >
                 <Checkbox
-                  checked={isRowSelected(selection, row.id)}
+                  className="pointer-events-auto relative after:absolute after:-inset-2.5"
+                  checked={picking && isRowSelected(selection, row.id)}
                   aria-label={t("inbox.listSelectRowAria", {
                     name: row.contact.name ?? row.contact.phone_e164,
                   })}
-                  onCheckedChange={() =>
-                    setSelection((current) =>
-                      toggleRow(current, row.id, loadedIds),
-                    )
-                  }
+                  onCheckedChange={() => toggle(row.id)}
                 />
               </div>
             </div>

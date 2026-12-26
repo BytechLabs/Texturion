@@ -1,11 +1,13 @@
 package com.loonext.android.push
 
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
@@ -14,6 +16,7 @@ import com.loonext.android.LoonextApp
 import com.loonext.android.MainActivity
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.core.net.asRecordId
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.features.thread.QueuedSend
 import java.time.Instant
@@ -26,7 +29,6 @@ private const val REPLY = "reply"
 private const val MARK_READ = "mark_read"
 private const val PUSH_MESSAGE_ID = "com.loonext.android.push.MESSAGE_ID"
 private const val ACTION_TIMEOUT_MS = 7_000L
-private val UUID_PATTERN = Regex("(?i)[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 internal val CALLBACK_PATTERN = Regex("[+][1-9][0-9]{6,14}")
 
 data class ThreadPushScope(val companyId: String, val userId: String, val conversationId: String)
@@ -52,7 +54,7 @@ sealed interface ThreadPushActions {
 
 private fun scopeOf(company: String?, user: String?, conversation: String?): ThreadPushScope? {
     if (company == null || user == null || conversation == null) return null
-    if (!listOf(company, user, conversation).all(UUID_PATTERN::matches)) return null
+    if (listOf(company, user, conversation).any { it.asRecordId() == null }) return null
     return ThreadPushScope(company, user, conversation)
 }
 
@@ -62,7 +64,7 @@ fun parseThreadPushActions(data: Map<String, String>): ThreadPushActions? {
     val locale = data["action_locale"] ?: MessageLocale.DEFAULT
     return when (data["thread_action"]) {
         "message" -> {
-            val id = data["action_message_id"]?.takeIf(UUID_PATTERN::matches) ?: return null
+            val id = data["action_message_id"].asRecordId() ?: return null
             val sender = data["action_sender"]?.takeIf { it.isNotBlank() } ?: return null
             ThreadPushActions.Message(scope, locale, id, sender, data["can_reply"] == "true")
         }
@@ -93,12 +95,14 @@ internal fun ThreadPushActions.addTo(
                     .addRemoteInput(RemoteInput.Builder(REPLY_TEXT).setLabel(label).build())
                     .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
                     .setShowsUserInterface(false)
+                    .setAuthenticationRequired(true)
                     .build())
             }
             val readLabel = AppStrings.translate(locale, "recordMenu.markRead")
             builder.addAction(NotificationCompat.Action.Builder(0, readLabel, actionIntent(context, MARK_READ))
                 .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
                 .setShowsUserInterface(false)
+                .setAuthenticationRequired(true)
                 .build())
         }
         is ThreadPushActions.MissedCall -> {
@@ -131,6 +135,25 @@ private fun ThreadPushActions.MissedCall.dialIntent(context: Context): PendingIn
     return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 }
 
+/**
+ * On a locked phone older than Android 12, opens [link] in the app, which asks for the
+ * unlock, and returns true. Later versions ask by themselves, before the action runs.
+ */
+internal fun Context.opensAppToUnlock(link: String, sdk: Int = Build.VERSION.SDK_INT): Boolean {
+    if (sdk >= Build.VERSION_CODES.S) return false
+    if (!getSystemService(KeyguardManager::class.java).isDeviceLocked) return false
+    runCatching {
+        startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(link), this, MainActivity::class.java)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                ),
+        )
+    }
+    return true
+}
+
 class ThreadPushActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val path = intent.data?.pathSegments ?: return
@@ -138,9 +161,11 @@ class ThreadPushActionReceiver : BroadcastReceiver() {
         val action = path[0]
         if (action != REPLY && action != MARK_READ) return
         val scope = scopeOf(path[1], path[2], path[3]) ?: return
-        val messageId = path[4].takeIf(UUID_PATTERN::matches) ?: return
+        val messageId = path[4].asRecordId() ?: return
         val reply = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(REPLY_TEXT)?.toString()?.trim()
         if (action == REPLY && reply.isNullOrEmpty()) return
+        // Before Android 12 the system unlocks the phone before it takes a reply, but not for a plain button.
+        if (action == MARK_READ && context.opensAppToUnlock("$APP_ORIGIN/inbox/${scope.conversationId}")) return
         val graph = (context.applicationContext as? LoonextApp)?.graph ?: return
         val pending = goAsync()
         graph.appScope.launch {

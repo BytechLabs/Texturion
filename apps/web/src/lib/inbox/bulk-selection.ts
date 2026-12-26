@@ -1,6 +1,3 @@
-import { DEFAULT_LOCALE } from "@loonext/shared";
-
-import { makeTranslate } from '@/i18n/translate';
 import type { MessageKey } from "@/i18n/provider";
 import type { Translate } from '@/i18n/translate';
 // Type-only imports: erased at compile time, so this module stays free of the
@@ -29,15 +26,15 @@ import type { ConversationStatus } from "@/lib/api/types";
  *              response as `matched`.
  *
  * That second mode is why the UI never renders a total it has not been told. A
- * confident "340 selected" that turns out to be 25 is worse than "all matching
- * this filter", which is vague and true.
+ * confident "340 selected" that turns out to be 25 is worse than "all matching",
+ * which is vague and true.
  */
 
 export type BulkSelection =
   | { readonly mode: "ids"; readonly ids: ReadonlySet<string> }
   | { readonly mode: "filter" };
 
-/** Nothing selected — the state the bar is hidden in. */
+/** Picking has started and no row is picked yet. */
 export const EMPTY_SELECTION: BulkSelection = {
   mode: "ids",
   ids: new Set<string>(),
@@ -112,18 +109,11 @@ export function canEscalate(
 }
 
 /**
- * The bar's label. Never invents a total.
- *
- * Filter mode deliberately has no number in it. The server counts the set when it
- * runs the action and reports `matched`; until then the honest phrasing is the
- * one that does not commit to a figure.
+ * How many are picked, or null when nobody knows yet. The server counts a filter
+ * when it runs the action, so until then the bar says no figure.
  */
-export function selectionLabel(
-  selection: BulkSelection,
-  t: Translate = makeTranslate(DEFAULT_LOCALE),
-): string {
-  if (selection.mode === "filter") return t("inbox.bulkSelectedAllMatching");
-  return t("inbox.bulkSelectedCount", { count: selection.ids.size });
+export function selectionCount(selection: BulkSelection): number | null {
+  return selection.mode === "filter" ? null : selection.ids.size;
 }
 
 /** The ids to send, or null when the server should resolve the filter itself. */

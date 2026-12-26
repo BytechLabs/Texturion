@@ -85,8 +85,7 @@ struct PaymentsSectionView: View {
     @ViewBuilder
     private func accountCard(_ account: PayoutAccount) -> some View {
         SettingsCard(
-            title: AppStrings.translate(appLocale, "payments.settingsTitle"), anchor: "payments-setup",
-            description: readinessWords(account.title_key, account.title)
+            title: readinessWords(account.title_key, account.title), anchor: "payments-setup"
         ) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(readinessWords(account.detail_key, account.detail))

@@ -44,7 +44,6 @@ import {
   PUBLIC_API_BASE,
   WEBHOOK_ENDPOINT_CAP,
   WEBHOOK_EVENT_TYPES,
-  webhookUrlRejection,
 } from "@loonext/shared";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -64,6 +63,8 @@ import { sendTextToConversation } from "../messaging/send-text";
 import { requestedAssignees } from "../tasks/assignees";
 import { afterTaskCreated } from "../tasks/follow-ups";
 import { prioritySchema, repeatSchema, withLabelsAndRepeat } from "../tasks/repeat";
+import { webhookAddressRejection } from "../webhooks/address";
+import { sealSigningSecret } from "../webhooks/signing-secret";
 import { keysetFilter, optionalIdempotencyKey, parseCursor, parseJsonBody, pathUuid, unwrap } from "./core/http";
 import { composeConversation } from "./compose";
 import { normalizeNanpPhone } from "./core/phone";
@@ -106,6 +107,7 @@ function publicTask(row: Record<string, unknown>): Record<string, unknown> {
   // #689 C: `assigned_user_id` is the FIRST assignee, kept for v1 callers, and
   // `assignee_ids` is everyone. The display names stay internal.
   delete rest.assignees;
+  delete rest.hidden_line;
   return { ...rest, source };
 }
 
@@ -497,28 +499,34 @@ publicApiRoutes.get(
     if (contactId !== undefined && !z.uuid().safeParse(contactId).success) {
       return errorResponse(c, "validation_failed", "contact_id: not a valid id.");
     }
+    const hiddenNumbers = (await resolveNumberAccess(db, {
+      companyId,
+      userId: c.get("userId"),
+      role: c.get("role"),
+    })).hiddenNumberIds ?? [];
+    // Matches only a conversation on a number the key's maker cannot see.
+    const lineAccess = hiddenNumbers.length > 0
+      ? ",hidden_line:conversations!conversation_id()" : "";
     const taskColumns = contactId === undefined
-      ? PUBLIC_TASK_COLUMNS
-      : `${PUBLIC_TASK_COLUMNS},conversations!conversation_id()`;
+      ? `${PUBLIC_TASK_COLUMNS}${lineAccess}`
+      : `${PUBLIC_TASK_COLUMNS},conversations!conversation_id()${lineAccess}`;
     let query = db
       .from("tasks")
       .select(taskColumns)
       .eq("company_id", companyId)
       .is("deleted_at", null);
+    if (lineAccess) {
+      query = query.in("hidden_line.phone_number_id", hiddenNumbers).is("hidden_line", null);
+    }
     if (contactId !== undefined) {
-      const access = await resolveNumberAccess(db, {
-        companyId,
-        userId: c.get("userId"),
-        role: c.get("role"),
-      });
       query = query
         .eq("conversations.company_id", companyId)
         .eq("conversations.contact_id", contactId)
         .is("conversations.deleted_at", null)
         .or(`contact_id.eq.${contactId},conversations.not.is.null`);
-      if (access.hiddenNumberIds?.length) {
+      if (hiddenNumbers.length > 0) {
         query = query.or(
-          `phone_number_id.is.null,phone_number_id.not.in.(${access.hiddenNumberIds.join(",")})`,
+          `phone_number_id.is.null,phone_number_id.not.in.(${hiddenNumbers.join(",")})`,
           { referencedTable: "conversations" },
         );
       }
@@ -717,7 +725,7 @@ publicApiRoutes.post(
  *
  * Bounded twice, and both bounds matter:
  *
- * - The address goes through `webhookUrlRejection`, the same SSRF gate the
+ * - The address goes through `webhookAddressRejection`, the same SSRF gate the
  *   settings screen uses. A connector is not more trusted than a person.
  * - The endpoint records WHICH KEY made it, and a key may only remove its own.
  *   Scoping to the key's creator instead would let a Zap tear down a webhook
@@ -762,7 +770,8 @@ publicApiRoutes.post(
       );
     }
 
-    const rejection = webhookUrlRejection(body.url);
+    const env = getEnv(c.env);
+    const rejection = webhookAddressRejection(env, body.url);
     if (rejection) {
       // The catalogue key would be noise to a machine, so the public surface
       // says the rule in words. The clients get the key; a connector gets a
@@ -774,7 +783,9 @@ publicApiRoutes.post(
       );
     }
 
-    const db = getDb(getEnv(c.env));
+    const db = getDb(env);
+    const companyId = c.get("companyId");
+    const endpointId = crypto.randomUUID();
     const secret = `whsec_${[...crypto.getRandomValues(new Uint8Array(32))]
       .map((byte) => byte.toString(16).padStart(2, "0"))
       .join("")}`;
@@ -782,11 +793,12 @@ publicApiRoutes.post(
     const { data, error } = await db
       .from("webhook_endpoints")
       .insert({
-        company_id: c.get("companyId"),
+        id: endpointId,
+        company_id: companyId,
         url: body.url,
         description: body.description ?? null,
         events: body.events,
-        secret,
+        ...(await sealSigningSecret(env, { companyId, endpointId }, secret)),
         created_by: c.get("userId"),
         created_by_api_key_id: c.get("apiKeyId") ?? null,
       })

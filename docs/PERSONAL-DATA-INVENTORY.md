@@ -84,7 +84,7 @@ The most sensitive category, because the person never chose us.
 | `contact_addresses` | **where a customer lives or has property** (#291), one row per address. The most sensitive field in the record after the phone number, and now plural — a property manager's forty buildings are forty addresses | Deleted with the contact (FK cascade), so erasure and export reach them through the contact they belong to |
 | `job_ratings` | **a customer's rating of a finished job** (#313), and which member it was attributed to. No free text — the answer is a digit | Same as `messages`: it is a statement by the customer about a visit to their home, so an export and an erasure both have to carry it |
 | `appointment_reminder_rules` | the workspace's own reminder wording and how far before a job it goes (#237). No customer data — the body is a template written by a member | Same as `templates`: it must be purged with the workspace, because a rule that outlives closure is the wording for a text from a business that no longer exists |
-| `attachments`, `message_attachments` | file names, and the objects in R2 | Same; soft-deleted objects reclaimed by sweep |
+| `attachments`, `message_attachments` | file names, and the objects in Storage | Same. A deleted file waits in the Trash for 30 days, then the row and the object are erased; other soft-deleted objects are reclaimed by sweep |
 | `calls` | **caller name (CNAM)**, voicemail audio path, **voicemail transcript** | Same |
 | `call_member_legs` | which member took which leg | Same |
 | `conversation_unread_basis` | two timestamps and one sender id per conversation: when the newest undeleted message arrived and who sent it, and the newest one by somebody else (#698). References and times only. No message text, no number, no name | Life of the conversation (FK cascade); purged with the workspace |
@@ -124,7 +124,8 @@ Web and Android request map tiles from the OpenStreetMap Foundation. The map use
 | `user_sessions` | **IP-derived city/region/country**, user agent, app version | Pruned 90 days after the session ends (#236) |
 | `push_subscriptions`, `device_push_tokens` | endpoint, **user agent**, token, **device language** (#228) | Removed with the session; dead rows pruned on send |
 | `calendar_feed_tokens` | a **hash** of the subscription credential — never the token — plus who it belongs to and when it was last polled (#245) | Lives until the member rotates or revokes it, which is the point: a calendar subscription that expired on a schedule would silently stop updating somebody's week. Rotation revokes the old row rather than editing it, so the audit of what was live when survives. Goes with the workspace in the teardown |
-| `calendar_connections` | which member connected which provider account/calendar, provider cursor/liveness, the refresh credential as AES-GCM **ciphertext + IV + key version** — never plaintext — bounded content-free timestamps/count/window for true conflicts in the preceding 7 days, and content-free one-time owner-disclosure lease/retry metadata (#245/D137) | One live connection per member/workspace. In-place reauthorization retains the row; final revocation wipes encrypted credential fields immediately. A cleanup-failure tombstone remains long enough to deliver its owner disclosure; all tombstone/sync/rate evidence goes with workspace teardown |
+| `calendar_connections` | which member connected which provider account/calendar, provider cursor/liveness, the refresh credential as AES-GCM **ciphertext + IV + key version** — never plaintext — bounded content-free timestamps/count/window for true conflicts in the preceding 7 days, and content-free one-time owner-disclosure lease/retry metadata (#245/D137) | One live connection per member/workspace. In-place reauthorization retains the row; final revocation wipes encrypted credential fields immediately; for Google a copy waits in `calendar_grant_revocations` until the access is given back. A cleanup-failure tombstone remains long enough to deliver its owner disclosure; all tombstone/sync/rate evidence goes with workspace teardown |
+| `calendar_grant_revocations` | the encrypted Google refresh credential (AES-GCM ciphertext, IV, key version) of a calendar that was disconnected, with retry times. Nothing else (#245) | Until Google confirms the access has ended, or about three days of tries. Deleted at once if the same account is connected again. Goes with its connection |
 | `oauth_states` | member/provider, a one-use state **hash**, and the PKCE verifier as AES-GCM ciphertext (#245) | Minutes: consumed once or expired. Also purged with the workspace so an abandoned flow cannot outlive it |
 | `member_telephony_credentials` | SIP username | Life of the membership |
 | `notification_prefs`, `notification_reads`, `notification_read_items` | per-user settings and read state | Life of the membership |
@@ -162,6 +163,7 @@ Web and Android request map tiles from the OpenStreetMap Foundation. The map use
 | `contact_messages` | name, **email**, company, message, **IP** | **IP at 30 days**, whole row at **1 year** (#340). Erasure: `scripts/ops/erase-contact.mjs` — no account required |
 | `widget_verifications` | **the visitor's mobile number**, **IP**, and a code **hash** — never the code (#232/D124) | **Whole row at 30 days**, `api_prune_widget_verifications`. Deliberately far shorter than `contact_messages`' year: a contact submission is a message somebody meant to send and may reference later, while this is a machine artifact nobody will ever ask about, kept only for a few days of abuse forensics. Goes with the workspace in the teardown |
 | `marketing_contacts` | **email**, the consent timestamp, the surface and language it was given in, and **the exact words agreed to** | **Unsubscribed rows at 30 days**; a consent that never produced a send at **1 year**. A LIVE consent is kept while it is the basis for sends — deleting it while still mailing somebody is worse than never recording it (#312) |
+| `marketing_claim_days` | the **network** a comparison-form request came from (an IPv4 address, or the /64 of an IPv6 one) and how many it made that day | **The day.** The next request deletes earlier days |
 
 **One asymmetry in §4 worth stating out loud, because it looks like an oversight
 and is not.** An unsubscribed `marketing_contacts` row loses its plaintext at 30
@@ -185,10 +187,11 @@ gets overlooked.
 | `webhook_deliveries` | the payloads we send OUT, which **contain message bodies, numbers and contact names** — the same class as `webhook_events`, copied into a second table (#243) | **30 days**, `api_prune_webhook_deliveries`, swept daily. The payload is kept rather than rebuilt so a redelivery re-sends the event as it was; that is a real requirement and it is also why this row needed a retention answer rather than inheriting one. Goes with the workspace in the teardown |
 | `webhook_disable_emails` | workspace and audit IDs, creation time and delivery lease | Deleted after delivery, at 23 hours, or when the audit row is purged during workspace erasure |
 | `state_transition_outbox` | Workspace and record IDs, machine, states, cause, event time and delivery lease | Deleted after delivery, after one day, or during workspace erasure |
-| `webhook_endpoints` | a **URL** the business chose, its **signing secret**, and the **user id** who added it. No contact data | Life of the endpoint; deleted with the workspace. The secret is readable by `service_role` alone — no policy and no grant reaches it from a client key, because anything that can read it can forge our signature |
+| `webhook_endpoints` | a **URL** the business chose, its **signing secret** (encrypted by the Worker when `CALENDAR_TOKEN_ENCRYPTION_KEYS` is set), and the **user id** who added it. No contact data | Life of the endpoint; deleted with the workspace. The secret is readable by `service_role` alone — no policy and no grant reaches it from a client key, because anything that can read it can forge our signature |
 | `webhook_subscriptions` | opaque Google/Graph subscription and resource ids plus a client-state **hash**; no event body or customer content (#245) | Renewed for the live connection, revoked on disconnect/replacement, and purged with the workspace |
 | `api_keys` | a **name** the owner typed, a **token hash**, the **user id** who created it and the one who revoked it. No contact data, and the token itself is never stored (#243) | Life of the key. A revocation is a STAMP, not a delete: "when was that turned off, and by whom" is the first question after an incident and a deleted row cannot answer it. Rows go with the workspace in the teardown — a workspace that has been erased must not leave a live token that still resolves to its id |
 | `data_exports` | a notify-email id and copies of the records listed in [Workspace export coverage](#workspace-export-coverage) | Expired exports deleted at 7 days (#378). Customer erasure revokes current copies of workspace, conversation and task data, and removes those files before the erasure receipt is completed. |
+| `bulk_contact_notices` | which member exported or deleted many contacts since the last owner email, as counts and times; no names or numbers | Life of the membership; purged with the workspace |
 | `usage_events`, `usage_alerts`, `egress_events`, `company_ai_usage`, `call_records`, `provider_costs`, `billing_disputes`, `prepayments`, `referrals` | volumes and Stripe ids; no names or bodies | Billing record |
 
 Push and ring evidence (D142) is not kept in the database. The API sends it to
@@ -273,11 +276,12 @@ workspace's egress allowance before issuing a short-lived link.
 | Contact fields include the source and time of consent. Compliance evidence is retained separately. | `contact_consent_events` |
 | Task relationship and external calendar synchronization state | `task_tags`, `record_references`, `task_links`, `task_calendar_links`, `calendar_outbox`, `calendar_reminder_replans`, `calendar_attention_notices`, `calendar_visit_events`, `calendar_visit_syncs` |
 | Carrier provisioning records can contain identity proofs. | `number_port_outs`, `text_enablement_orders`, `messaging_registrations`, `port_requests` |
-| Sessions, credentials, tokens, recovery and security controls | `user_sessions`, `push_subscriptions`, `device_push_tokens`, `calendar_feed_tokens`, `calendar_connections`, `oauth_states`, `member_telephony_credentials`, `mfa_recovery_codes`, `mfa_recovery_attempts`, `second_factor_notices`, `public_links`, `webhook_endpoints`, `webhook_subscriptions`, `api_keys` |
+| Sessions, credentials, tokens, recovery and security controls | `user_sessions`, `push_subscriptions`, `device_push_tokens`, `calendar_feed_tokens`, `calendar_connections`, `calendar_grant_revocations`, `oauth_states`, `member_telephony_credentials`, `mfa_recovery_codes`, `mfa_recovery_attempts`, `second_factor_notices`, `public_links`, `webhook_endpoints`, `webhook_subscriptions`, `api_keys` |
 | Private feedback sent to Loonext | `cancellation_reasons` |
-| Prospect records, member email routing and delivery diagnostics | `contact_messages`, `widget_verifications`, `marketing_contacts`, `email_events`, `email_suppressions`, `email_ledger` |
+| Prospect records, member email routing and delivery diagnostics | `contact_messages`, `widget_verifications`, `marketing_contacts`, `marketing_claim_days`, `email_events`, `email_suppressions`, `email_ledger` |
 | Short-lived access, carrier and outgoing delivery logs | `public_link_access`, `webhook_events`, `webhook_deliveries`, `webhook_disable_emails`, `state_transition_outbox` |
 | Audit metadata about downloads | `data_exports` |
+| Counts behind an email to the owner about large contact exports and deletions | `bulk_contact_notices` |
 | Provider account, billing and metering records. Usage has a separate export. | `stripe_connect_accounts`, `usage_events`, `usage_alerts`, `egress_events`, `company_ai_usage`, `call_records`, `provider_costs`, `billing_disputes`, `prepayments`, `referrals` |
 
 ## What this tells the three issues that depend on it
@@ -296,8 +300,9 @@ no natural expiry are the ones to argue about: `contacts`, `messages` and
 **#318 — the per-data-class location map.** The section headings name each
 class. The D203 migration clears stored SSN/SIN fragments from
 `messaging_registrations` and `port_requests`.
-**IP addresses** appear in three places (`audit_log.actor_ip`, `contact_messages.ip`,
-`widget_verifications.ip`) —
+**IP addresses** appear in four places (`audit_log.actor_ip`, `contact_messages.ip`,
+`widget_verifications.ip`, `marketing_claim_days.network`; the last three hold the
+/64 of an IPv6 address) —
 `user_sessions` and `public_link_access` store derived geography rather than the
 address, on purpose.
 

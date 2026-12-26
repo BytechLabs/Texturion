@@ -16,7 +16,7 @@ struct PlannerWarning: Decodable, Equatable, Sendable {
     func text(locale: String?) -> String? {
         switch reason {
         case "overlap": return AppStrings.translate(locale, "contactsTasks.planWarnOverlap", ["title": title ?? ""])
-        case "off": return AppStrings.translate(locale, "contactsTasks.planOff")
+        case "off": return AppStrings.translate(locale, "contactsTasks.planWarnOff")
         case "hours": return AppStrings.translate(locale, "contactsTasks.planWarnHours")
         case "travel":
             let short = String(Int((minutes ?? 0).rounded(.up)))
@@ -394,6 +394,12 @@ enum PlannerClock {
         wallClockHhmm(wallClockDate(time).addingTimeInterval(Double(minutes % dayMinutes) * 60))
     }
 
+    /// Minutes from midnight, and past it when the end is the next morning.
+    static func span(_ start: String, _ end: String) -> Range<Int> {
+        let from = minutes(from: "00:00", to: start)
+        return from ..< from + minutes(from: start, to: end)
+    }
+
     static func minutes(from start: String, to end: String) -> Int {
         let between = Int(wallClockDate(end).timeIntervalSince(wallClockDate(start))) / 60
         return (between + dayMinutes) % dayMinutes
@@ -514,6 +520,39 @@ extension PlannerWeek {
         }
         if dates.count > 1 { return BookingTimes(start: day.start, end: day.end) }
         return BookingTimes(start: day.free, end: PlannerClock.time(day.free, plus: task?.minutes ?? usualMinutes))
+    }
+
+    /// What is wrong with a booking while it is being made. The drive there and the customer's
+    /// own hours are only known to the server, so for a visit nobody has changed yet its own
+    /// warning counts.
+    func clash(of choice: BookingChoice, editing: [PlannerBooking] = []) -> PlannerWarning? {
+        let times = choice.times
+        let isAsBooked = !editing.isEmpty && choice.dates.count == 1
+            && Set(editing.compactMap(\.assignee_id)) == Set(choice.assigneeIds)
+            && editing.allSatisfy { $0.date == choice.dates[0] && $0.start == times.start && $0.end == times.end }
+        if isAsBooked { return editing.compactMap(\.warning).first }
+        let going = people.filter { choice.assigneeIds.contains($0.id) }
+        for date in choice.dates.sorted() where date >= today {
+            for person in going {
+                if let found = clash(of: person, on: date, times, taskId: choice.taskId) { return found }
+            }
+        }
+        return nil
+    }
+
+    private func clash(of person: PlannerPerson, on date: String, _ times: BookingTimes, taskId: String) -> PlannerWarning? {
+        let span = PlannerClock.span(times.start, times.end)
+        for other in bookings where other.assignee_id == person.id && other.date == date && other.task_id != taskId {
+            let theirs = task(other.task_id)
+            if theirs?.done != true, PlannerClock.span(other.start, other.end).overlaps(span) {
+                return PlannerWarning(reason: "overlap", title: theirs?.title)
+            }
+        }
+        guard let day = person.days[date] else { return nil }
+        if day.off { return PlannerWarning(reason: "off") }
+        let hours = PlannerClock.span(day.start, day.end)
+        let isOutside = span.lowerBound < hours.lowerBound || span.upperBound > hours.upperBound
+        return isOutside && hasBusinessHours(person.hours) ? PlannerWarning(reason: "hours") : nil
     }
 
     /// One booking per person per day. A booking already there is changed rather than doubled,

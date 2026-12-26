@@ -10,7 +10,6 @@ enum PaymentsStrings {
     static let section = AppStrings.Section(
         name: "PaymentsStrings",
         en: [
-            "payments.settingsTitle": "Getting paid",
             "payments.askAction": "Ask for payment",
             "payments.recordAction": "Money owed or paid",
             "payments.workDone": "Work done",
@@ -143,7 +142,6 @@ enum PaymentsStrings {
              */
         ],
         frCA: [
-            "payments.settingsTitle": "Encaisser les paiements",
             "payments.askAction": "Demander un paiement",
             "payments.recordAction": "Montant dû ou payé",
             "payments.workDone": "Travaux effectués",

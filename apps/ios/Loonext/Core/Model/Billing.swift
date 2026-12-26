@@ -45,7 +45,7 @@ struct UsageStorage: Codable, Sendable {
         total_bytes > 0 ? total_bytes : attachments_bytes + mms_bytes
     }
 
-    // The storage budgets went away with #121 (storage is free and capless), so
+    // The storage budgets went away with #121 (storage is free), so
     // the fields went with them rather than lingering as zeros nothing reads.
     init(
         attachments_bytes: Int = 0,

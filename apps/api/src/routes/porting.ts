@@ -11,6 +11,7 @@ import type { PlanId } from '../billing/plans';
 import type { AppEnv, MemberRole } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
+import type { Env } from "../env";
 import { ApiError, errorResponse } from "../http/errors";
 import {
   assertBodyWithinLimit,
@@ -19,6 +20,7 @@ import {
   pathUuid,
 } from "./core/http";
 import { cancelPortRequest, checkPortability, hasRequiredDocuments, PortDocumentsMissingError, startPortSaga, submitPortRequest, uploadPortDocument } from '../telnyx/porting';
+import { PORT_CREDENTIAL_FIELDS, sealPortCredential } from "../telnyx/port-credentials";
 import type { PortabilityResult, PortRequestRow } from '../telnyx/porting';
 import { fetchRegistrationRows } from "../telnyx/registration";
 import { numberAssignmentBlocked } from "../telnyx/registration-ledger";
@@ -240,6 +242,50 @@ function classifyNumber(e164: string):
   return { ok: true, country: entry.country };
 }
 
+/**
+ * 409 when the number is in service on Loonext, in this workspace or another.
+ * Another workspace's open transfer request does not count: only the carrier
+ * can say whose number it is.
+ */
+async function refuseNumberInService(
+  c: Context<AppEnv>,
+  db: SupabaseClient,
+  phoneE164: string,
+): Promise<Response | null> {
+  const { data, error } = await db
+    .from("phone_numbers")
+    .select("id")
+    .eq("number_e164", phoneE164)
+    .in("status", ["active", "suspended"])
+    .limit(1);
+  if (error) throw new Error(`phone_numbers lookup failed: ${error.message}`);
+  if ((data ?? []).length === 0) return null;
+  return errorResponse(
+    c,
+    "conflict",
+    "This number is already in service on Loonext, so it can't be transferred in. Contact support if it's yours.",
+    { key: "apiRefusals.portNumberInUse" },
+  );
+}
+
+/** Every portability check is a live carrier call; both routes share 3 a minute. */
+async function portabilityRateLimit(
+  c: Context<AppEnv>,
+  env: Env,
+  companyId: string,
+): Promise<Response | null> {
+  if (!env.VERIFY_RATE_LIMITER) return null;
+  const { success } = await env.VERIFY_RATE_LIMITER.limit({
+    key: `port-check:${companyId}`,
+  });
+  if (success) return null;
+  return errorResponse(
+    c,
+    "rate_limited",
+    "Too many portability checks. Wait a minute and try again.",
+  );
+}
+
 const checkBodySchema = z.strictObject({ phone_e164: e164Schema });
 
 /**
@@ -304,18 +350,8 @@ portingRoutes.post("/check", requireCapability("numbers.manage"), async (c) => {
 
   // #32 gate 2: per-company rate limit (binding absent in local dev/tests →
   // skipped, like every other VERIFY_RATE_LIMITER call site).
-  if (env.VERIFY_RATE_LIMITER) {
-    const { success } = await env.VERIFY_RATE_LIMITER.limit({
-      key: `port-check:${companyId}`,
-    });
-    if (!success) {
-      return errorResponse(
-        c,
-        "rate_limited",
-        "Too many portability checks. Wait a minute and try again.",
-      );
-    }
-  }
+  const limited = await portabilityRateLimit(c, env, companyId);
+  if (limited) return limited;
 
   const result = await checkPortability(env, body.phone_e164);
   const { portable, isWireless } = interpretPortability(result);
@@ -468,6 +504,11 @@ portingRoutes.post("/", requireCapability("numbers.manage"), async (c) => {
     );
   }
 
+  const blocked = await refuseNumberInService(c, db, body.phone_e164);
+  if (blocked) return blocked;
+  const limited = await portabilityRateLimit(c, env, companyId);
+  if (limited) return limited;
+
   // §3.1 portability check (part of create, §6 gate order "US/CA local &
   // portable"): run the Telnyx check to (a) reject a number Telnyx reports as
   // not portable with its not_portable_reason, and (b) learn whether the number
@@ -563,9 +604,13 @@ portingRoutes.post("/", requireCapability("numbers.manage"), async (c) => {
   const phoneId = (slot.number as { id?: string }).id;
   if (!phoneId) throw new Error("claim_port_slot row has no id");
 
+  const portRequestId = crypto.randomUUID();
+  const seal = (field: (typeof PORT_CREDENTIAL_FIELDS)[number], value: string) =>
+    sealPortCredential(env, field, value, { companyId, portRequestId });
   const { data: insertedPort, error: portInsertError } = await db
     .from("port_requests")
     .insert({
+      id: portRequestId,
       company_id: companyId,
       phone_number_id: phoneId,
       phone_e164: body.phone_e164,
@@ -573,8 +618,10 @@ portingRoutes.post("/", requireCapability("numbers.manage"), async (c) => {
       entity_name: body.entity_name,
       auth_person_name: body.auth_person_name,
       billing_phone_number: body.billing_phone_number ?? null,
-      account_number: body.account_number,
-      pin_passcode: body.pin_passcode ?? null,
+      account_number: await seal("account_number", body.account_number),
+      pin_passcode: body.pin_passcode
+        ? await seal("pin_passcode", body.pin_passcode)
+        : null,
       is_wireless: isWireless,
       service_street: body.service_street,
       service_extended: body.service_extended ?? null,
@@ -706,6 +753,14 @@ portingRoutes.put("/:id", requireCapability("numbers.manage"), async (c) => {
   const patch: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(body)) {
     if (value !== undefined) patch[key] = value;
+  }
+  for (const field of PORT_CREDENTIAL_FIELDS) {
+    const value = body[field];
+    if (value === undefined) continue;
+    patch[field] = await sealPortCredential(env, field, value, {
+      companyId: port.company_id,
+      portRequestId: port.id,
+    });
   }
   if (Object.keys(patch).length === 0) {
     return c.json(sanitizePort(port, c.get("role")));
@@ -895,6 +950,8 @@ portingRoutes.post("/:id/submit", requireCapability("numbers.manage"), async (c)
       { key: "apiRefusals.portDocumentsRequired" },
     );
   }
+  const blocked = await refuseNumberInService(c, db, port.phone_e164);
+  if (blocked) return blocked;
 
   const updated = await submitPortRequest(env, {
     companyId: c.get("companyId"),
@@ -935,6 +992,8 @@ portingRoutes.post("/:id/resubmit", requireCapability("numbers.manage"), async (
       { key: "apiRefusals.portResubmitDocumentsRequired" },
     );
   }
+  const blocked = await refuseNumberInService(c, db, port.phone_e164);
+  if (blocked) return blocked;
 
   // submitPortRequest re-issues the declarative PATCH (re-sending messaging
   // enablement — exception is in-window) and re-confirms; it moves the row

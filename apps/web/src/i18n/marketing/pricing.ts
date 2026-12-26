@@ -196,9 +196,9 @@ export const pricingEn = {
   ledgerExtraDetail:
     "Texting and pictures are included under our automated fair-use policy, and almost every crew stays well inside it. If a month runs hot, extra texts bill at a small per-text rate, only up to the spending cap you control, and we email you at 80% and 100% of your included texting first. The exact rates live in our fair use policy.",
   ledgerStorageTerm: "Storage",
-  ledgerStorageFigure: "$0, no caps",
+  ledgerStorageFigure: "$0",
   ledgerStorageDetail:
-    "Files you attach and photos customers send are stored free, on every plan. No storage pools, no meter, no storage add-on to buy, and nothing pauses when you save a lot.",
+    "Files you attach and photos customers send are stored free, on every plan. No storage pools and no storage add-on to buy. The limits are generous, and our fair use policy lists them.",
   ledgerExtraNumbersTerm: "Extra business numbers",
   ledgerExtraNumbersFigure: "Starter {starter}/mo · Pro {pro}/mo",
   ledgerExtraNumbersDetail:
@@ -227,7 +227,7 @@ export const pricingEn = {
   planStarterCta: "Start with Starter",
   planProCta: "Start with Pro",
   planFairUseNote:
-    "* Texting, pictures, and calling are included under fair use, not a hard wall: almost every crew stays well inside it, a busy month now and then is fine, and we reach out early if usage ever paces past what your plan covers. Extra texts, if a month runs hot, bill at a small per-text rate up to a spending cap you control. Storage is free on every plan, with no caps.",
+    "* Texting, pictures, and calling are included under fair use, not a hard wall: almost every crew stays well inside it, a busy month now and then is fine, and we reach out early if usage ever paces past what your plan covers. Extra texts, if a month runs hot, bill at a small per-text rate up to a spending cap you control. Storage is free on every plan.",
 
   datelineUs: "{firstMonth} FIRST MONTH (US) · {starter} AFTER",
   datelineCa: "{starter}/MO · NO REGISTRATION FEE",
@@ -252,7 +252,7 @@ export const pricingEn = {
     "No. Receiving texts is free and unlimited on every plan, and receiving photos is free too. Only what you send counts.",
   faqPhotosQ: "How do photo messages work?",
   faqPhotosA:
-    "Photos work both ways on every plan, nothing to turn on. Receiving them is free, and every photo is saved for you; storage is free, with no caps. Sending photos is included too, under the same fair-use policy and overage rules as everything else you send. The exact counting mechanics live in our fair use policy.",
+    "Photos work both ways on every plan, nothing to turn on. Receiving them is free, and every photo is saved for you; storage is free. Sending photos is included too, under the same fair-use policy and overage rules as everything else you send. The exact counting mechanics live in our fair use policy.",
   faqOverageQ: "What happens if we send more than usual?",
   faqOverageA:
     "We email you at 80% and again at 100% of your included texting, so nothing starts quietly. Past that, extra texts bill at a small per-text rate up to a spending cap you control. Hit the cap and sending pauses until you raise it; account owners can do that in one click. You'll never get a surprise bill. The exact rates live in our fair use policy.",
@@ -446,9 +446,9 @@ export const pricingFr: Translated<typeof pricingEn> = {
   ledgerExtraDetail:
     "Les textos et les photos sont inclus sous notre politique d'utilisation équitable automatisée, et presque toutes les équipes restent bien à l'intérieur. Si un mois chauffe, les textos supplémentaires sont facturés à un petit tarif à l'unité, seulement jusqu'au plafond de dépenses que vous contrôlez, et on vous écrit à 80 % puis à 100 % de vos textos inclus avant. Les tarifs exacts vivent dans notre politique d'utilisation équitable.",
   ledgerStorageTerm: "Stockage",
-  ledgerStorageFigure: "0 $, sans plafond",
+  ledgerStorageFigure: "0 $",
   ledgerStorageDetail:
-    "Les fichiers que vous joignez et les photos que les clients envoient sont stockés gratuitement, sur tous les forfaits. Aucun bassin de stockage, aucun compteur, aucun supplément de stockage à acheter, et rien ne s'arrête quand vous en gardez beaucoup.",
+    "Les fichiers que vous joignez et les photos que les clients envoient sont stockés gratuitement, sur tous les forfaits. Aucun bassin de stockage, aucun supplément de stockage à acheter. Les limites sont généreuses, et notre politique d'utilisation équitable les énumère.",
   ledgerExtraNumbersTerm: "Numéros d’entreprise supplémentaires",
   ledgerExtraNumbersFigure: "Starter {starter}/mois · Pro {pro}/mois",
   ledgerExtraNumbersDetail:
@@ -478,7 +478,7 @@ export const pricingFr: Translated<typeof pricingEn> = {
   planStarterCta: "Commencer avec Starter",
   planProCta: "Commencer avec Pro",
   planFairUseNote:
-    "* Les textos, les photos et les appels sont inclus sous l'utilisation équitable, pas un mur rigide : presque toutes les équipes restent bien à l'intérieur, un mois occupé de temps en temps est correct, et on vous contacte d'avance si l'utilisation dépasse ce que votre forfait couvre. Les textos supplémentaires, si un mois chauffe, sont facturés à un petit tarif à l'unité jusqu'à un plafond de dépenses que vous contrôlez. Le stockage est gratuit sur tous les forfaits, sans plafond.",
+    "* Les textos, les photos et les appels sont inclus sous l'utilisation équitable, pas un mur rigide : presque toutes les équipes restent bien à l'intérieur, un mois occupé de temps en temps est correct, et on vous contacte d'avance si l'utilisation dépasse ce que votre forfait couvre. Les textos supplémentaires, si un mois chauffe, sont facturés à un petit tarif à l'unité jusqu'à un plafond de dépenses que vous contrôlez. Le stockage est gratuit sur tous les forfaits.",
 
   datelineUs: "{firstMonth} PREMIER MOIS (É.-U.) · {starter} ENSUITE",
   datelineCa: "{starter}/MOIS · AUCUNS FRAIS D'ENREGISTREMENT",
@@ -504,7 +504,7 @@ export const pricingFr: Translated<typeof pricingEn> = {
     "Non. La réception des textos est gratuite et illimitée sur tous les forfaits, et la réception des photos est gratuite aussi. Seul ce que vous envoyez compte.",
   faqPhotosQ: "Comment fonctionnent les messages photo ?",
   faqPhotosA:
-    "Les photos fonctionnent dans les deux sens sur tous les forfaits, rien à activer. Les recevoir est gratuit, et chaque photo est conservée pour vous ; le stockage est gratuit, sans plafond. Envoyer des photos est inclus aussi, sous la même politique d'utilisation équitable et les mêmes règles de dépassement que tout ce que vous envoyez. Les mécaniques exactes de calcul vivent dans notre politique d'utilisation équitable.",
+    "Les photos fonctionnent dans les deux sens sur tous les forfaits, rien à activer. Les recevoir est gratuit, et chaque photo est conservée pour vous ; le stockage est gratuit. Envoyer des photos est inclus aussi, sous la même politique d'utilisation équitable et les mêmes règles de dépassement que tout ce que vous envoyez. Les mécaniques exactes de calcul vivent dans notre politique d'utilisation équitable.",
   faqOverageQ: "Que se passe-t-il si on envoie plus que d'habitude ?",
   faqOverageA:
     "On vous écrit à 80 % puis à 100 % de vos textos inclus, alors rien ne commence en silence. Au-delà, les textos supplémentaires sont facturés à un petit tarif à l'unité jusqu'à un plafond de dépenses que vous contrôlez. Atteignez le plafond et l'envoi s'arrête jusqu'à ce que vous le releviez ; les propriétaires du compte peuvent le faire en un clic. Vous n'aurez jamais de facture surprise. Les tarifs exacts vivent dans notre politique d'utilisation équitable.",

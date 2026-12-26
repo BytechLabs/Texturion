@@ -15,6 +15,7 @@ import {
   MAX_ATTACHMENTS_PER_OWNER,
   partitionAttachmentFiles,
 } from "@/lib/attachments/validate";
+import { useCanDeleteFile } from "@/lib/hooks/use-records-delete";
 
 import { AttachmentItem } from "./attachment-item";
 import { DeleteFileDialog } from "./delete-file-dialog";
@@ -25,6 +26,7 @@ export function NoteFilesDialog({ noteId, onClose }: { noteId: string; onClose: 
   const t = useT();
   const list = useOwnerAttachments("note", noteId);
   const upload = useUploadAttachment(noteId);
+  const canDelete = useCanDeleteFile();
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Attachment | null>(null);
@@ -76,7 +78,7 @@ export function NoteFilesDialog({ noteId, onClose }: { noteId: string; onClose: 
             <ul className="space-y-1.5">
               {files.map((file) => (
                 <li key={file.id}>
-                  <AttachmentItem attachment={file} onRemove={() => setDeleting(file)} />
+                  <AttachmentItem attachment={file} onRemove={canDelete(file) ? () => setDeleting(file) : undefined} />
                 </li>
               ))}
             </ul>

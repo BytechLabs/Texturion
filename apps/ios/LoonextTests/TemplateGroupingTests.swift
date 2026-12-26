@@ -70,4 +70,12 @@ final class TemplateGroupingTests: XCTestCase {
         let total = groupTemplates(rows).reduce(0) { $0 + $1.rows.count }
         XCTAssertEqual(total, rows.count)
     }
+
+    func testTheFirstHourSinceAChangeIsInWords() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(minutesAgoInWords(since: now - 20, locale: "en", now: now), "just now")
+        XCTAssertEqual(minutesAgoInWords(since: now - 60, locale: "en", now: now), "1 minute ago")
+        XCTAssertEqual(minutesAgoInWords(since: now - 490, locale: "fr-CA", now: now), "il y a 8 minutes")
+        XCTAssertNil(minutesAgoInWords(since: now - 5_400, locale: "en", now: now))
+    }
 }

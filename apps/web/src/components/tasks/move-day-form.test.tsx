@@ -61,6 +61,16 @@ describe("moving a day", () => {
     expect(screen.getAllByRole("listitem").map((row) => row.querySelector("p")?.textContent)).toEqual(["Fix the sink", "Paint the hall", "Paint again"]);
   });
 
+  it("puts a visit with something wrong, or with nobody going, before the rest", async () => {
+    apiFetch.mockResolvedValue({
+      to: "2026-12-09", save, remove: [], texts: [],
+      visits: [visit, { ...visit, task_id: "gate", title: "Hang the gate", assignee_ids: [] }, { ...visit, task_id: "roof", title: "Patch the roof", warning: { reason: "off" } }],
+    });
+    open();
+    await screen.findByText("Patch the roof");
+    expect(screen.getAllByRole("listitem").map((row) => row.querySelector("p")?.textContent)).toEqual(["Hang the gate", "Patch the roof", "Paint the hall"]);
+  });
+
   it("shows where the visits go, then moves them in one press", async () => {
     const onMove = open();
     await expect(screen.findByText("9 – 11 AM, Sam")).resolves.toBeDefined();
@@ -74,6 +84,8 @@ describe("moving a day", () => {
     await waitFor(() => expect(asked()).toMatchObject({ from: "2026-12-08", person: "sam" }));
     expect(screen.getByRole("heading", { name: "Move Sam's visits" }).nextElementSibling?.textContent).toBe("Tuesday, December 8");
     expect(screen.queryByLabelText("Whose visits")).toBeNull();
+    // The name chosen above isn't said again on each visit.
+    await expect(screen.findByText("9 – 11 AM")).resolves.toBeDefined();
   });
 
   it("asks again for another day, and can leave the customers alone", async () => {

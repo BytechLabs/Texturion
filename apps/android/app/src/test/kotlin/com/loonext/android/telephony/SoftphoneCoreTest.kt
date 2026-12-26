@@ -73,6 +73,7 @@ class SoftphoneCoreTest {
     )
 
     private val tokenMints = AtomicInteger(0)
+    private var beforeMintReturns: () -> Unit = {}
     private val byLegHits = AtomicInteger(0)
 
     /** #211: the server-minted call_session_id (S) POST /calls/browser returns.
@@ -125,6 +126,7 @@ class SoftphoneCoreTest {
     private inner class FakeCallsApi : CallsApi {
         override suspend fun mintToken(companyId: String): WebRtcToken {
             tokenMints.incrementAndGet()
+            beforeMintReturns()
             return WebRtcToken(token = "telnyx-jwt", sip_username = "sip-u1", expires_in_hours = 24)
         }
 
@@ -873,6 +875,83 @@ class SoftphoneCoreTest {
         h.core.onIncomingCallPush("sess-done")
 
         assertTrue(ringMeNoLocalLeg.isEmpty())
+        h.scope.cancel()
+    }
+
+    @Test
+    fun `a tapped call rings only once the server agrees to ring it`() = runTest {
+        val h = harness()
+        h.core.start("company-1")
+        h.core.awaitReady()
+        var confirmed = 0
+
+        sessionStateBehavior = { LiveSessionState(call_session_id = it, state = "ended_answered") }
+        h.core.onIncomingCallPush("sess-over") { confirmed++ }
+        sessionStateBehavior = { throw ApiException(ApiErrorCode.NOT_FOUND, "No route.", 404) }
+        h.core.onIncomingCallPush("sess-unknown") { confirmed++ }
+        ringMeBehavior = { RingAck(ok = true, rang = false, state = "answered", reason = "not_ringing") }
+        h.core.onIncomingCallPush("sess-transfer", transferId = "transfer-one") { confirmed++ }
+        assertEquals(0, confirmed)
+        assertTrue(h.core.state.value.calls.isEmpty())
+
+        ringMeBehavior = { RingAck(ok = true, rang = true, state = CallWakePolicy.STATE_RINGING) }
+        h.core.onIncomingCallPush("sess-transfer", transferId = "transfer-one") { confirmed++ }
+        assertEquals(1, confirmed)
+        h.scope.cancel()
+    }
+
+    @Test
+    fun `stopping hangs up, goes quiet and stays off the line until started again`() = runTest {
+        val h = harness()
+        h.core.start("company-1")
+        h.core.awaitReady()
+        val live = FakeHandle("live")
+        h.sdk.ring(live, headerSession = "sess-live")
+        runCurrent()
+        h.core.answer(live.id)
+        live.phaseFlow.value = CallPhase.ACTIVE
+        runCurrent()
+        val waiting = FakeHandle("waiting")
+        h.sdk.ring(waiting, number = "+15551112222", headerSession = "sess-waiting")
+        runCurrent()
+
+        h.core.stop()
+        runCurrent()
+
+        assertTrue("the live call is hung up", live.ended)
+        assertFalse("a ring is left for the member's other devices", waiting.ended)
+        assertEquals(1, h.sdk.disconnects)
+        assertEquals(SoftphoneSnapshot(), h.core.state.value)
+        assertNull(h.core.companyId)
+
+        h.sdk.drop()
+        h.core.scheduleRecover()
+        h.core.retryNow()
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals("nothing reconnects by itself", 1, h.sdk.connects)
+
+        h.core.start("company-2")
+        h.core.awaitReady()
+        assertEquals(2, h.sdk.connects)
+        h.scope.cancel()
+    }
+
+    @Test
+    fun `stopping while a connection is being made leaves it unmade`() = runTest {
+        val h = harness()
+        beforeMintReturns = { h.core.stop() }
+        h.core.start("company-1")
+        runCurrent()
+
+        assertEquals(1, tokenMints.get())
+        assertEquals(0, h.sdk.connects)
+        assertEquals(SoftphoneStatus.DISCONNECTED, h.core.state.value.status)
+
+        beforeMintReturns = {}
+        h.core.start("company-1")
+        h.core.awaitReady()
+        assertEquals(1, h.sdk.connects)
         h.scope.cancel()
     }
 

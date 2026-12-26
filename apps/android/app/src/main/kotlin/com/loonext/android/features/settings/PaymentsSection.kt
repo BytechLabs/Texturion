@@ -156,8 +156,7 @@ private fun PayoutCard(
 
     SettingsCard(
         anchor = "payments-setup",
-        title = t("payments.settingsTitle"),
-        description = readinessWords(account.title_key, account.title, locale),
+        title = readinessWords(account.title_key, account.title, locale),
     ) {
         Text(
             readinessWords(account.detail_key, account.detail, locale),

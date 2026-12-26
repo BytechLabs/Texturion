@@ -113,6 +113,9 @@ describe("the Planner week", () => {
       block("two", "a", "2026-12-21T17:00:00Z", "2026-12-21T19:00:00Z"),
     ];
     expect(plannerWeek(plan([task("a", { done: true })], blocks), MORNING).bookings.every(({ warning }) => warning === null)).toBe(true);
+    // Nor is it in the way of what is still to come.
+    const next = [blocks[0], { ...blocks[1], task_id: "b" }];
+    expect(plannerWeek(plan([task("a", { done: true }), task("b")], next), MORNING).bookings.every(({ warning }) => warning === null)).toBe(true);
     expect(plannerWeek(plan([task("a")], blocks), Date.parse("2026-12-22T09:00:00Z")).bookings
       .every(({ warning }) => warning === null)).toBe(true);
   });

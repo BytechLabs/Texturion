@@ -166,14 +166,15 @@ export function loosePlan(plan: DispatchPlan): DispatchPlan {
 
 function warnings(plan: DispatchPlan, now: number): Map<string, PlannerWarning> {
   const tasks = new Map(plan.tasks.map((task) => [task.id, task]));
-  const loose = loosePlan(plan);
-  const upcoming = new Set(plan.blocks.flatMap((block) =>
-    ms(block.ends_at) > now && !tasks.get(block.task_id)?.done ? [block.id] : []));
+  // What is done is in nobody's way, and needs no look itself.
+  const blocks = plan.blocks.filter((block) => !tasks.get(block.task_id)?.done);
+  const loose = loosePlan({ ...plan, blocks });
+  const upcoming = new Set(blocks.flatMap((block) => ms(block.ends_at) > now ? [block.id] : []));
   const found = new Map<string, PlannerWarning>();
   for (const { id, reason, minutes } of dispatchConflicts(loose, upcoming)) {
-    const block = plan.blocks.find((candidate) => candidate.id === id);
+    const block = blocks.find((candidate) => candidate.id === id);
     if (!block || reason === "address") continue;
-    const overlapping = plan.blocks.find((other) => other.id !== id && other.assignee_id === block.assignee_id &&
+    const overlapping = blocks.find((other) => other.id !== id && other.assignee_id === block.assignee_id &&
       ms(other.starts_at) < ms(block.ends_at) && ms(other.ends_at) > ms(block.starts_at));
     const day = plan.days.find((value) => ms(value.start) <= ms(block.starts_at) && ms(block.starts_at) < ms(value.end));
     if (overlapping) found.set(id, { reason: "overlap", title: tasks.get(overlapping.task_id)?.title });

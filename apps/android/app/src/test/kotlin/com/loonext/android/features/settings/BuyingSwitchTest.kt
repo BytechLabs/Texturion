@@ -142,10 +142,13 @@ class BuyingSwitchTest {
 
     @Test
     fun `a held number points at us instead of at a price`() {
-        show { scope ->
-            HeldNumberActions(scope, company(canBuy = false), number, overAllowance, onChanged = {})
+        show {
+            HeldNumberActions(
+                company(canBuy = false), number, overAllowance,
+                onBringBack = {}, onOpenPlans = {}, onOpenHelp = {},
+            )
         }
-        compose.onNodeWithText("Get in touch and we'll bring it back.").assertExists()
+        compose.onNodeWithText("Get in touch").assertExists()
         compose.onNodeWithText("Bring it back", substring = true).assertDoesNotExist()
     }
 }

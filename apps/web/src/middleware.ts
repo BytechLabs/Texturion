@@ -9,15 +9,9 @@ import {
   isAuthPage,
   isTransientAuthBlip,
 } from "@/lib/auth/redirects";
+import { SWITCH_ACCOUNT_PATH } from "@/lib/auth/email-link";
 import { AUTH_LOCALE_COOKIE, AUTH_LOCALE_HEADER, authLocale } from "@/i18n/auth-locale";
 import { decideBlogRoute, decideHostRedirect } from "@/lib/hosts";
-import {
-  createNonce,
-  CSP_HEADER,
-  cspStagingEnabled,
-  nonceContentSecurityPolicy,
-  reportingEndpointsHeader,
-} from "@/lib/observability/csp";
 import { SUPABASE_COOKIE_OPTIONS } from "@/lib/supabase/cookie-options";
 
 /**
@@ -71,6 +65,7 @@ export async function middleware(request: NextRequest) {
   const localizedAuth =
     isAuthPage(pathname) ||
     pathname === "/update-password" ||
+    pathname === SWITCH_ACCOUNT_PATH ||
     pathname.startsWith("/invite/") ||
     pathname === "/onboarding" ||
     pathname.startsWith("/onboarding/");
@@ -83,23 +78,6 @@ export async function middleware(request: NextRequest) {
       authLocale(explicitLocale ?? stored, request.headers.get("accept-language")),
     );
   }
-
-  // #577 step 2: one nonce per response, minted here because here is the only
-  // place a response is made. It rides on the REQUEST headers as well, which is
-  // how Next marks its own inline bootstrap scripts — `app-render.js` reads the
-  // policy off the request and pulls the nonce out of it.
-  //
-  // Set after the two redirects above: a 308 to another host carries no
-  // document, so a policy on it would protect nothing.
-  //
-  // OFF unless a staging window is open (`CSP_STAGING=report-only`), and
-  // `csp.ts` carries the measurement behind that: this app is prerendered, so a
-  // nonce cannot reach the inline scripts in 93 static HTML files, and staging
-  // it live would have every visitor POST a report about a fault already
-  // counted on the build.
-  const nonce = cspStagingEnabled() ? createNonce() : null;
-  const policy = nonce === null ? null : nonceContentSecurityPolicy(nonce);
-  if (policy !== null) request.headers.set(CSP_HEADER, policy);
 
   let response = NextResponse.next({ request });
 
@@ -172,15 +150,6 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // LAST, because `response` is replaced whenever the Supabase client writes a
-  // cookie — headers set on an earlier object would be silently thrown away
-  // with it, and the symptom would be a policy that is present locally and
-  // absent for exactly the signed-in users it exists to protect.
-  if (policy !== null) {
-    response.headers.set(CSP_HEADER, policy);
-    const endpoints = reportingEndpointsHeader();
-    if (endpoints !== null) response.headers.set("Reporting-Endpoints", endpoints);
-  }
   if (explicitLocale) {
     response.cookies.set(AUTH_LOCALE_COOKIE, explicitLocale, {
       httpOnly: true,

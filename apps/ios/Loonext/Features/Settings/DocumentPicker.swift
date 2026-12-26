@@ -27,6 +27,8 @@ enum DocumentRules: Sendable {
 /// fits `accepts` (the server enforces the same), bytes read off the main thread.
 struct DocumentPickButton: View {
     let label: String
+    /// Says which file it is for, where a form has two buttons that read the same.
+    var spokenLabel: String?
     let fieldName: String
     let accepts: DocumentRules
     var disabled: Bool = false
@@ -52,6 +54,7 @@ struct DocumentPickButton: View {
             .buttonStyle(.secondary)
             .controlSize(.small)
             .disabled(disabled)
+            .accessibilityLabel(spokenLabel ?? label)
             .fileImporter(
                 isPresented: $importing,
                 allowedContentTypes: accepts.contentTypes

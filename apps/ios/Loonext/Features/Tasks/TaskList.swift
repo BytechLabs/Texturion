@@ -211,10 +211,7 @@ private struct TaskListRow: View {
             layout {
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                     onTitleLine(
-                        Image(systemName: chosen ? "checkmark.square.fill" : "square")
-                            .font(.scaled(IconSize.large))
-                            .foregroundStyle(chosen ? BrandColor.olive : BrandColor.muted500)
-                            .frame(width: 44, height: 44)
+                        PickedMark(isPicked: chosen)
                     )
                     details
                 }
@@ -224,6 +221,7 @@ private struct TaskListRow: View {
                 }
             }
             .padding(edges)
+            .background(chosen ? PickedMark.rowTint : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

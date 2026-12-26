@@ -1,5 +1,7 @@
 "use client";
 
+import { nameMergeFields } from "@loonext/shared";
+
 import { SettingsLink } from "@/components/settings/settings-link-guard";
 import Link from "next/link";
 
@@ -129,7 +131,7 @@ export function TemplatePicker({
                     {template.name}
                   </span>
                   <span className="truncate text-xs text-muted-foreground">
-                    {template.body}
+                    {nameMergeFields(template.body, t)}
                   </span>
                 </span>
               </CommandItem>

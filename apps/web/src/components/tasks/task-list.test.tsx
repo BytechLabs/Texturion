@@ -140,7 +140,8 @@ describe("selecting", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Task a" }));
     expect(openTask).not.toHaveBeenCalled();
     expect(screen.getByText("1 selected")).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Select all 2" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+    fireEvent.click(screen.getByText("Select all 2"));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Task b" }));
     fireEvent.click(screen.getByRole("button", { name: "Mark done" }));
     await waitFor(() => expect(screen.queryByText("1 selected")).toBeNull());

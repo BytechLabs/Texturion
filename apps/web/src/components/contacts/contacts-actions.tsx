@@ -39,8 +39,7 @@ export type ImportSource = "csv" | "vcard" | "phone" | null;
 
 /**
  * Contacts toolbar actions (D20). Two regions:
- *   • Export — any member (read-only visibility) → GET /v1/contacts/export,
- *     honoring the current search `q` ("export what I'm looking at").
+ *   • Export — `contacts.bulk` → GET /v1/contacts/export, honoring the current search `q` ("export what I'm looking at").
  *   • Import — owner/admin only → one menu (CSV · vCard · Pick from phone). The
  *     phone item is a progressive enhancement: it appears only where the Web
  *     Contacts Picker is supported (Chrome for Android), never as a fake button.
@@ -51,6 +50,7 @@ export type ImportSource = "csv" | "vcard" | "phone" | null;
  */
 export function ContactsActions({
   canImport,
+  canExport,
   /** The live search query, so export mirrors what the user is looking at. */
   query,
   tagId,
@@ -58,6 +58,8 @@ export function ContactsActions({
   onImportSourceChange,
 }: {
   canImport: boolean;
+  /** `contacts.bulk`: an export is every customer at once. */
+  canExport: boolean;
   query: string;
   /** #695: the tag the list is narrowed to, so export mirrors it too. */
   tagId?: string;
@@ -89,6 +91,8 @@ export function ContactsActions({
     });
   }
 
+  if (!canExport && !canImport) return null;
+
   const importItems = (
     <>
       <DropdownMenuItem onSelect={() => setImportSource("csv")}>
@@ -119,15 +123,17 @@ export function ContactsActions({
             <Link href="/settings/blocked-numbers">{t("blockedNumbers.title")}</Link>
           </Button>
         )}
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={runExport}
-          disabled={exportContacts.isPending}
-        >
-          <Download strokeWidth={1.75} aria-hidden />
-          {exportLabel}
-        </Button>
+        {canExport && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={runExport}
+            disabled={exportContacts.isPending}
+          >
+            <Download strokeWidth={1.75} aria-hidden />
+            {exportLabel}
+          </Button>
+        )}
 
         {canImport && (
           <DropdownMenu>
@@ -146,10 +152,12 @@ export function ContactsActions({
       </div>
 
       <HeaderMoreMenu className="md:hidden">
-        <DropdownMenuItem onSelect={runExport} disabled={exportContacts.isPending}>
-          <Download strokeWidth={1.75} aria-hidden />
-          {exportLabel}
-        </DropdownMenuItem>
+        {canExport && (
+          <DropdownMenuItem onSelect={runExport} disabled={exportContacts.isPending}>
+            <Download strokeWidth={1.75} aria-hidden />
+            {exportLabel}
+          </DropdownMenuItem>
+        )}
         {canImport && (
           <>
             <DropdownMenuSeparator />

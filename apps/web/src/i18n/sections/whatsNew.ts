@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  planTheWeekTitle: "Plan the whole week from your phone",
+  planTheWeekBody: "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free.",
   tasksOneListTitle: "One simple Tasks list",
   tasksOneListBody: "Your tasks are in one list, soonest first. Search by customer or address, add one by typing “Fix Maria’s sink tomorrow 9am”, and give it a checklist. It replaces the board, calendar, map and saved views.",
   plannerOneWeekTitle: "A simpler Planner",
@@ -9,7 +11,7 @@ export const whatsNewEn = {
   bookedVisitsReachCustomersTitle: "Customers hear about booked visits",
   bookedVisitsReachCustomersBody: "When you book a visit, choose “Text Maria about this visit” and Loonext sends the day and time. Your reminders follow if you use them, and if the visit moves the customer gets a text you can edit or stop.",
   leadSourcesCardTitle: "See where your customers come from",
-  leadSourcesCardBody: "In Settings, Numbers, say which number is on the truck or in the ad, on the website or your phone. Its calls and texts are counted for you, and For you shows which source brings the most customers.",
+  leadSourcesCardBody: "In Settings, Numbers, press a number and say whether it's on the truck, in the ad or somewhere else. Its calls and texts are counted for you, and For you shows which source brings the most customers.",
   setupInTheAppTitle: "Set up a business from your phone",
   setupInTheAppBody: "Set up a business in the Android and iPhone apps: its name, a number, the plan and US registration. If the carriers ever need something from you, your phone says so and opens the page to fix it.",
   moreOnThePhoneTitle: "Do more from your phone",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   emailCodesBody: "Forgot your password? We email you a code instead of a link, on the website and in both apps. Owners can now require two-factor for everyone from their phone too.",
   auditLogEverywhereTitle: "See who changed what, on any app",
   auditLogEverywhereBody: "Settings, Audit log now says each change in one sentence: who did it, to whom, and what it is now. It's on your phone too. Pick a person, a kind of change or a month to narrow it down.",
-  whatTheyNeedFirstTitle: "See what a customer needs first",
-  whatTheyNeedFirstBody: "A line under the customer’s name says it: money owed, a quote to answer, a visit today. Press it for their tasks, notes and files. The texts below are only what was said. For you lists everyone who owes you.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  planTheWeekTitle: "Planifiez toute la semaine sur votre téléphone",
+  planTheWeekBody: "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre.",
   tasksOneListTitle: "Une seule liste de tâches",
   tasksOneListBody: "Vos tâches sont dans une seule liste, la plus proche en premier, qui remplace le tableau, le calendrier, la carte et les vues enregistrées. Cherchez par client ou adresse. Chaque tâche peut avoir sa liste de contrôle.",
   plannerOneWeekTitle: "Un planificateur plus simple",
@@ -36,7 +38,7 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   bookedVisitsReachCustomersTitle: "Vos clients sont avisés des visites",
   bookedVisitsReachCustomersBody: "Une visite planifiée peut être annoncée au client par texto, avec la date et l’heure. Vos rappels suivent si vous en utilisez, et si elle change, il reçoit un texto que vous pouvez modifier ou arrêter.",
   leadSourcesCardTitle: "Sachez d’où viennent vos clients",
-  leadSourcesCardBody: "Dans Paramètres, Numéros, dites quel numéro est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients.",
+  leadSourcesCardBody: "Dans Paramètres, Numéros, choisissez un numéro et dites s’il est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients.",
   setupInTheAppTitle: "Configurez une entreprise sur votre téléphone",
   setupInTheAppBody: "Configurez une entreprise dans les apps Android et iPhone : nom, numéro, forfait et inscription américaine. Si les opérateurs ont besoin de vous, votre téléphone vous le dit et ouvre la bonne page.",
   moreOnThePhoneTitle: "Faites-en plus sur votre téléphone",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   emailCodesBody: "Mot de passe oublié? Nous vous envoyons un code au lieu d’un lien, sur le site et dans les apps. Le propriétaire peut aussi exiger la double authentification depuis son téléphone.",
   auditLogEverywhereTitle: "Voyez qui a changé quoi, sur toutes les applis",
   auditLogEverywhereBody: "Paramètres, Journal d’audit décrit chaque changement en une phrase : qui l’a fait, à qui, et le résultat. Il est aussi sur votre téléphone. Choisissez une personne, un type de changement ou un mois.",
-  whatTheyNeedFirstTitle: "Voyez d’abord ce qu’il faut au client",
-  whatTheyNeedFirstBody: "Une ligne sous son nom le dit : argent dû, devis sans réponse, visite du jour. Touchez-la pour ses tâches, notes et fichiers. Les textos restent entre vous deux. Pour vous montre tous ceux qui vous doivent.",
 };

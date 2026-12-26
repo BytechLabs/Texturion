@@ -5,6 +5,7 @@ import {
   hasMergeFields,
   MERGE_FIELD_TOKENS,
   mergeFieldsNeeded,
+  nameMergeFields,
 } from "./merge-fields";
 
 describe("applyMergeFields — substitution", () => {
@@ -203,5 +204,24 @@ describe("#274 mergeFieldsNeeded — pay only for what a message asks for", () =
     expect(hasMergeFields(text)).toBe(true);
     mergeFieldsNeeded(text);
     expect(hasMergeFields(text)).toBe(true);
+  });
+});
+
+describe("nameMergeFields, for a list of templates", () => {
+  const names: Record<string, string> = {
+    "thread.mergeFirstName": "First name",
+    "thread.mergeMyName": "My name",
+    "thread.mergeJobDay": "Day",
+  };
+
+  it("names each blank in the reader's words", () => {
+    expect(
+      nameMergeFields("Hi {First_Name}, {my_name} here. We're booked for {job_day}.", (key) => names[key]),
+    ).toBe("Hi [first name], [my name] here. We're booked for [day].");
+    expect(nameMergeFields("Bonjour {first_name},", () => "Prénom")).toBe("Bonjour [prénom],");
+  });
+
+  it("leaves a token nobody supports as it was typed, since it needs fixing", () => {
+    expect(nameMergeFields("Hi {frist_name}", () => "")).toBe("Hi {frist_name}");
   });
 });

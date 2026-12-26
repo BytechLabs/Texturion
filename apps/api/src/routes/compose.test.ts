@@ -73,6 +73,8 @@ function contactRow(overrides: Partial<{
   consent_source: string | null;
   name: string | null;
   first_identification_sent_at: string | null;
+  deleted_at: string | null;
+  purged_at: string | null;
 }> = {}) {
   return {
     id: CONTACT_ID,
@@ -82,6 +84,8 @@ function contactRow(overrides: Partial<{
     // #393: null = never identified to, so a first message would carry the
     // suffix (when the company setting is on).
     first_identification_sent_at: overrides.first_identification_sent_at ?? null,
+    deleted_at: overrides.deleted_at ?? null,
+    purged_at: overrides.purged_at ?? null,
   };
 }
 
@@ -542,6 +546,34 @@ describe("POST /v1/conversations — consent attestation (§5, D4)", () => {
     expect(stubs.contactPatch.calls[0].body).toEqual({ deleted_at: null });
     const events = stubs.events.calls[0].body as Record<string, unknown>[];
     expect(events[0]).toMatchObject({ type: "consent_attested" });
+  });
+});
+
+describe("POST /v1/conversations to a contact in the Trash", () => {
+  it("is refused for a member, before anything is written", async () => {
+    const stubs = composeStubs({
+      existingContact: contactRow({ deleted_at: DAYTIME.toISOString() }),
+    });
+    stubFetch(...stubs.all);
+
+    const response = await postCompose(VALID_BODY);
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: "forbidden", message_key: "apiRefusals.contactInTrash" },
+    });
+    expect(stubs.contactPatch.calls).toHaveLength(0);
+    expect(stubs.telnyx.calls).toHaveLength(0);
+  });
+
+  it("starts fresh when only the number of a contact deleted forever is left", async () => {
+    const stubs = composeStubs({
+      existingContact: contactRow({
+        deleted_at: DAYTIME.toISOString(),
+        purged_at: DAYTIME.toISOString(),
+      }),
+    });
+    stubFetch(...stubs.all);
+    expect((await postCompose(VALID_BODY)).status).toBe(201);
   });
 });
 

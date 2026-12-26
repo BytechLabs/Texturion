@@ -126,7 +126,7 @@ function tail(
 describe("GET /v1/tasks: priority, labels, repeat", () => {
   it("filters by a priority list and by tag, and says which to the database", async () => {
     const list = stubRoute(restMatch(env, "GET", "tasks"), () => []);
-    stubFetch(jwksRoute(auth), members(), list.route, ...tail());
+    stubFetch(jwksRoute(auth), members(), noAccessRules(), list.route, ...tail());
     const response = await request(
       "GET",
       `/v1/tasks?priority=high,urgent&tag_id=${TAG_ID}&status=open`,
@@ -141,7 +141,7 @@ describe("GET /v1/tasks: priority, labels, repeat", () => {
   it("refuses an unknown priority, a bad tag id and a bad sort before reading", async () => {
     for (const q of ["priority=asap", "tag_id=nope", "sort=random"]) {
       const list = stubRoute(restMatch(env, "GET", "tasks"), () => []);
-      stubFetch(jwksRoute(auth), members(), list.route);
+      stubFetch(jwksRoute(auth), members(), noAccessRules(), list.route);
       const response = await request("GET", `/v1/tasks?${q}`);
       expect(response.status).toBe(422);
       expect(list.calls).toHaveLength(0);
@@ -154,7 +154,7 @@ describe("GET /v1/tasks: priority, labels, repeat", () => {
       taskRow({ id: "77777777-0000-4000-8000-000000000002", priority: "high" }),
     ];
     const list = stubRoute(restMatch(env, "GET", "tasks"), () => rows);
-    stubFetch(jwksRoute(auth), members(), list.route, ...tail());
+    stubFetch(jwksRoute(auth), members(), noAccessRules(), list.route, ...tail());
     const first = await request("GET", "/v1/tasks?sort=priority&status=open&limit=1");
     const body = await first.json<{ data: { id: string }[]; next_cursor: string | null }>();
     expect(list.calls[0].url.searchParams.get("order")).toBe(
@@ -164,7 +164,7 @@ describe("GET /v1/tasks: priority, labels, repeat", () => {
     expect(body.next_cursor).not.toBeNull();
 
     const next = stubRoute(restMatch(env, "GET", "tasks"), () => []);
-    stubFetch(jwksRoute(auth), members(), next.route, ...tail());
+    stubFetch(jwksRoute(auth), members(), noAccessRules(), next.route, ...tail());
     await request("GET", `/v1/tasks?sort=priority&status=open&cursor=${body.next_cursor}`);
     const filter = next.calls[0].url.searchParams.get("or") ?? "";
     expect(filter).toContain("priority_rank.lt.4");
@@ -172,7 +172,7 @@ describe("GET /v1/tasks: priority, labels, repeat", () => {
   });
 
   it("a created-sorted cursor is refused on the priority sort", async () => {
-    stubFetch(jwksRoute(auth), members(), ...tail());
+    stubFetch(jwksRoute(auth), members(), noAccessRules(), ...tail());
     const response = await request("GET", "/v1/tasks?sort=priority&cursor=garbage");
     expect(response.status).toBe(422);
   });
@@ -185,6 +185,7 @@ describe("GET /v1/tasks: priority, labels, repeat", () => {
     stubFetch(
       jwksRoute(auth),
       members(),
+      noAccessRules(),
       list.route,
       ...tail({
         labels: [

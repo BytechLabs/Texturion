@@ -357,7 +357,7 @@ describe("/settings/usage details content", () => {
         },
       }),
     );
-    expect(html).toContain("Free on every plan, no caps");
+    expect(html).toContain("Free on every plan");
     // Every kind is named, including the two that were invisible before.
     expect(html).toContain("Attachments received");
     expect(html).toContain("Attachments sent");

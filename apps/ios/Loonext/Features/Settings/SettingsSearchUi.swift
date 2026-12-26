@@ -1,6 +1,11 @@
 import SwiftUI
 
-/// What the search found: each setting with where it lives, "Group › Section".
+/// The section a setting is in, or that section's group when the setting has the section's own name.
+func settingPlace(_ label: String, section: String, group: String) -> String? {
+    [section, group].first { $0.caseInsensitiveCompare(label) != .orderedSame }
+}
+
+/// What the search found: each setting with where it lives.
 /// A tap opens the section scrolled to the setting.
 struct SettingsSearchResults: View {
     let query: String
@@ -24,32 +29,16 @@ struct SettingsSearchResults: View {
             PaperCard {
                 ForEach(Array(results.enumerated()), id: \.element.id) { index, result in
                     if index > 0 { RowDivider() }
-                    Button {
-                        onOpen(result.section, result.entry.anchor)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(result.label)
-                                .font(.golos(13.5, weight: .semibold))
-                                .foregroundStyle(BrandColor.ink)
-                            Text(
-                                AppStrings.translate(
-                                    appLocale,
-                                    "settingsMore.searchPath",
-                                    [
-                                        "group": AppStrings.translate(appLocale, result.group.titleKey),
-                                        "section": AppStrings.translate(appLocale, result.section.titleKey),
-                                    ]
-                                )
-                            )
-                            .font(.golos(11))
-                            .foregroundStyle(BrandColor.muted600)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 11)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                    ItemRow(
+                        title: result.label,
+                        detail: settingPlace(
+                            result.label,
+                            section: AppStrings.translate(appLocale, result.section.titleKey),
+                            group: AppStrings.translate(appLocale, result.group.titleKey)
+                        ).map { TimedText(visible: $0, spoken: $0) },
+                        onOpen: { onOpen(result.section, result.entry.anchor) }
+                    )
+                    .padding(.horizontal, 15)
                 }
             }
         }

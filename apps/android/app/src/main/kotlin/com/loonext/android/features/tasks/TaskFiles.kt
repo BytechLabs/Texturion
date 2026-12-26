@@ -73,13 +73,14 @@ internal fun TaskFiles(
     /** Whether this member may label and delete files. */
     canWrite: Boolean,
     onDeleted: () -> Unit,
+    canDeleteFile: (TaskAttachmentItem) -> Boolean,
     modifier: Modifier = Modifier,
 ) {
     if (task.attachments.isEmpty()) return
     var deleting by remember { mutableStateOf<AttachmentSummary?>(null) }
     // What a customer texted stays, as part of the conversation.
     fun askToDelete(item: TaskAttachmentItem): (() -> Unit)? =
-        if (canWrite && item.source != "mms") ({ deleting = item.summary() }) else null
+        if (item.source != "mms" && canDeleteFile(item)) ({ deleting = item.summary() }) else null
 
     Column(modifier.fillMaxWidth()) {
         TaskSectionHeading(t("contactsTasks.attachments"), Modifier.padding(horizontal = TASK_SIDE))

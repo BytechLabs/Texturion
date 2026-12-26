@@ -45,7 +45,7 @@ export interface StorageSlice {
  *                              bucket total exceeds the named kinds by, so the
  *                              breakdown can never quietly under-report)
  *
- * This is deliberately NOT a meter. Storage is free and capless (#121/D34), so
+ * This is deliberately NOT a meter. Storage is free (#121/D34) and its ceiling is far above ordinary use, so
  * the bar has no maximum, no remaining, and no warning colour: it fills its
  * width always and only shows PROPORTION between the kinds. That keeps #178's
  * rule — usage is never a wall — while answering "what is actually in there".

@@ -210,9 +210,21 @@ class MergeFieldsTest {
             MergeFields.VARIABLES.map { it.first },
         )
         // And every one of them actually resolves.
-        for ((token, _, _) in MergeFields.VARIABLES) {
+        for ((token, _) in MergeFields.VARIABLES) {
             assertTrue("$token is offered but not supported", token in MergeFields.TOKENS)
         }
+    }
+
+    @Test
+    fun `a list names the blanks of a template in the reader's words`() {
+        val template = "Hi {First_Name}, {my_name} here. We're booked for {job_day}."
+        assertEquals(
+            "Hi [first name], [my name] here. We're booked for [day].",
+            MergeFields.nameMergeFields(template, "en"),
+        )
+        assertEquals("Bonjour [prénom],", MergeFields.nameMergeFields("Bonjour {first_name},", "fr-CA"))
+        // Not one of ours, so it needs fixing and shows as it was typed.
+        assertEquals("Hi {frist_name}", MergeFields.nameMergeFields("Hi {frist_name}", "en"))
     }
 
     @Test

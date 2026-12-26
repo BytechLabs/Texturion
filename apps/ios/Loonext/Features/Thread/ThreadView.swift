@@ -1321,6 +1321,13 @@ private struct ThreadBody: View {
             }
             actions.onAddFiles = { addFiles(to: message, from: $0) }
             actions.onDeleteFile = { file in Task { await controller.deleteFile(file.id) } }
+            let role = me.memberships.first { $0.company_id == companyId }?.role
+            let meUserId = me.user_id
+            actions.canDeleteFile = {
+                RecordDeletion.canDeleteFile(
+                    role: role, meUserId: meUserId, uploadedBy: $0.uploaded_by_user_id
+                )
+            }
         }
         if allowFailureActions {
             actions.onSendAgain = { draftFailedText(message.body) }
@@ -1425,7 +1432,9 @@ private struct ThreadBody: View {
     private func presenceStrip(detail: ConversationDetail) -> some View {
         let topic = RealtimeClient.presenceTopic(detail.company_id, detail.phone_number_id)
         let viewers = viewersOf(
-            entries: presenceEntries(presenceByTopic[topic] ?? [:]),
+            entries: teammateEntries(
+                presenceEntries(presenceByTopic[topic] ?? [:]), members: controller.members
+            ),
             conversationId: detail.id,
             selfUserId: me.user_id,
             now: Int(presenceNow * 1000),

@@ -18,10 +18,12 @@ export const clientEnv: Pick<
   | "NEXT_PUBLIC_POSTHOG_KEY"
   | "NEXT_PUBLIC_GTM_ID"
   | "NEXT_PUBLIC_DEPLOY_ENV"
+  | "NEXT_PUBLIC_TURNSTILE_SITE_KEY"
 > = {
   NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL ?? "",
   NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY || undefined,
   NEXT_PUBLIC_GTM_ID: process.env.NEXT_PUBLIC_GTM_ID || undefined,
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined,
   NEXT_PUBLIC_DEPLOY_ENV:
     (process.env.NEXT_PUBLIC_DEPLOY_ENV as PublicEnv["NEXT_PUBLIC_DEPLOY_ENV"]) || undefined,
 };

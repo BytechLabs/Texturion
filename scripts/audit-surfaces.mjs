@@ -13,7 +13,7 @@ const SEEDED = {
   "[conversationId]": THREAD_ID,
   "[id]@contacts": "a0000000-0000-4000-8000-000000000001",
   "[id]@tasks": TASK_ID,
-  "[sessionId]": "seed-call-1",
+  "[sessionId]": "70000000-0000-4000-8000-000000000001",
 };
 const MIN_APP_ROUTES = 38;
 const MIN_AUDIT_SURFACES = 65;

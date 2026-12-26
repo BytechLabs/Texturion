@@ -47,10 +47,11 @@ function normalizeNotificationUrl(rawUrl, origin) {
   } catch {
     return "/inbox";
   }
-  if (url.origin !== origin) return "/inbox";
+  // Resolving `.` and `..` can leave a path that starts with two slashes, which
+  // a browser reads as another site.
+  if (url.origin !== origin || /^\/(?:\/|%2f|%5c)/i.test(url.pathname)) return "/inbox";
   const thread = /^\/conversations\/([^/]+)\/?$/.exec(url.pathname);
   const path = thread ? `/inbox/${thread[1]}` : url.pathname;
-  if (!path.startsWith("/")) return "/inbox";
   // Preserve the query for non-thread links — the incoming-call push carries
   // `/calls?call=<session>`, which the app needs to re-ring the right call.
   return thread ? path : path + url.search;

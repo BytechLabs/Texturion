@@ -364,7 +364,9 @@ class PlannerTest {
     fun `a day moves in two presses, showing where its visits go`() {
         show()
         compose.onNodeWithText("Move day").performClick()
-        waitFor("PM, Sam")
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Inspect sink leak")).fetchSemanticsNodes().size == 2 }
+        // Only Sam has visits, and is chosen above. Their name isn't said again on each.
+        compose.onNodeWithText("PM, Sam", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Move").performClick()
         waitFor("Moved to")
         assertEquals(move.save, change(0).save)
@@ -616,6 +618,13 @@ class PlannerTest {
         shoot("planner-day", compose.onRoot())
         compose.onNodeWithContentDescription("Time off for Sam, Day off").assertExists()
         compose.onNodeWithText("Nothing booked").assertExists()
+        compose.onNodeWithText("Not working: Ada").performScrollTo().performClick()
+        compose.onNodeWithText("Not working").assertExists()
+        compose.onNodeWithText("Ada").performScrollTo().performClick()
+        compose.onNodeWithText("Time off").performClick()
+        waitFor("Weekly hours")
+        closeSheet()
+        compose.onNodeWithText("Not working").performScrollTo().performClick()
         compose.onNodeWithText("Not working: Ada").assertExists()
         compose.onNodeWithText("Nobody yet").assertExists()
         // The day off is said once, over the visit it is about.

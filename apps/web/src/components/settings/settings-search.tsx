@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -9,8 +8,8 @@ import type { SettingsSearchResult } from '@loonext/shared';
 
 import { GROUP_LABELS, settingsSectionOf } from "@/components/settings/settings-nav";
 import { useT } from '@/i18n/provider';
-import type { MessageKey } from '@/i18n/provider';
 import { useActiveCompany } from "@/lib/company/provider";
+import { ItemRow } from "@/components/ui/item-row";
 import { SearchField } from "@/components/ui/search-field";
 
 /** #719: tells the settings shell to scroll to a setting and mark it. */
@@ -20,10 +19,15 @@ export const SETTINGS_ANCHOR_EVENT = "loonext:settings-anchor";
 export interface SettingsHit {
   id: string;
   label: string;
-  groupLabel: MessageKey;
-  sectionLabel: MessageKey;
+  /** Where it lives, in a word the label doesn't already say. */
+  place: string | null;
   href: string;
   anchor: string;
+}
+
+/** The page a setting is on, or that page's group when the setting has the page's own name. */
+export function settingPlace(label: string, page: string, group: string): string | null {
+  return [page, group].find((place) => place.toLowerCase() !== label.toLowerCase()) ?? null;
 }
 
 /**
@@ -45,14 +49,13 @@ export function useSettingsHits(query: string): SettingsHit[] {
           {
             id: result.entry.id,
             label: result.label,
-            groupLabel: GROUP_LABELS[settingsGroupOf(result.entry.section)],
-            sectionLabel: section.label,
+            place: settingPlace(result.label, t(section.label), t(GROUP_LABELS[settingsGroupOf(result.entry.section)])),
             href: section.href ?? `/settings/${section.slug}`,
             anchor: result.entry.anchor,
           },
         ];
       }),
-    [query, locale, role],
+    [query, locale, role, t],
   );
 }
 
@@ -96,7 +99,9 @@ export function focusSettingsAnchor(anchor: string): () => void {
     const el = anchor ? document.querySelector<HTMLElement>(`#${CSS.escape(anchor)}`) : null;
     if (!el) return false;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+    // Centring something taller than the screen would scroll past its name.
+    const block = el.offsetHeight > window.innerHeight * 0.6 ? "start" : "center";
+    el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block });
     el.classList.add(...MARK);
     marked = el;
     timers.push(setTimeout(() => el.classList.remove(...MARK), MARK_MS));
@@ -216,26 +221,17 @@ export function SettingsSearchPanel({ children }: { children: React.ReactNode })
         >
           {hits.map((hit, index) => (
             <li key={hit.id}>
-              <Link
+              <ItemRow
+                title={hit.label}
+                detail={hit.place}
                 href={`${hit.href}#${hit.anchor}`}
-                onClick={() => {
+                onOpen={() => {
                   setQuery("");
                   announceSettingsAnchor(hit.anchor);
                 }}
-                aria-current={index === active ? "true" : undefined}
-                className={
-                  `block min-h-[44px] px-3 py-2 transition-colors duration-150 ease-out hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ 
-                  index === active ? "bg-accent/60" : ""}`
-                }
-              >
-                <span className="block text-sm font-medium">{hit.label}</span>
-                <span className="block text-xs text-muted-foreground">
-                  {t("settingsMore.settingsSearchPath", {
-                    group: t(hit.groupLabel),
-                    section: t(hit.sectionLabel),
-                  })}
-                </span>
-              </Link>
+                isCurrent={index === active}
+                className="px-3"
+              />
             </li>
           ))}
         </ul>

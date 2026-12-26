@@ -25,16 +25,12 @@
  * bother.
  *
  * ---------------------------------------------------------------------------
- * AN UNKNOWN REASON FALLS THROUGH HONESTLY, AND THAT IS A FEATURE.
+ * AN UNKNOWN REASON FALLS THROUGH HONESTLY.
  *
- * `explainRejection` returns null rather than a generic sentence when it does
- * not recognise a reason. The clients then show the carrier's own words. #352 is
- * explicit that this is the better failure: *"showing the raw reason with an
- * offer to get help is better than a generic message that hides it."*
- *
- * A catalogue that pretends to understand everything is worse than one that
- * covers the common cases and says so, because the customer cannot tell which
- * kind of answer they are reading.
+ * `explainRejection` returns null when it does not recognise a reason. The
+ * clients then say it was turned down without a clear reason, and add the
+ * carrier's own words when they are words. A code such as `SPI_REJECT_47` is
+ * never shown: nobody outside a carrier can act on it.
  *
  * ---------------------------------------------------------------------------
  * ONE MECHANISM, TWO CATALOGUES, WHICH #352 ASKED FOR BY NAME.
@@ -120,6 +116,8 @@ export type RejectionMessageKey =
   | (typeof REGISTRATION)[number]["fixKey"]
   | (typeof PORT)[number]["whatKey"]
   | (typeof PORT)[number]["fixKey"]
+  | (typeof TEXTING)[number]["whatKey"]
+  | (typeof TEXTING)[number]["fixKey"]
   | (typeof RESUBMISSION_WAIT_KEY)[keyof typeof RESUBMISSION_WAIT_KEY];
 
 /**
@@ -226,10 +224,10 @@ const PORT = [
     match: ["pin", "passcode", "password", "security code"],
     whatKey: "domain.rejectPortPinWhat",
     fixKey: "domain.rejectPortPinFix",
-    field: "account_number",
+    field: "pin_passcode",
   },
   {
-    match: ["authorized person", "auth person", "signature", "loa", "letter of auth"],
+    match: ["authorized person", "auth person"],
     whatKey: "domain.rejectPortAuthWhat",
     fixKey: "domain.rejectPortAuthFix",
     field: "auth_person_name",
@@ -241,15 +239,35 @@ const PORT = [
     field: "entity_name",
   },
   {
-    match: ["address", "service address", "street", "zip", "postal", "locality"],
+    match: ["address", "service address", "street", "zip", "postal", "locality", "location"],
     whatKey: "domain.rejectPortAddressWhat",
     fixKey: "domain.rejectPortAddressFix",
     field: "service_street",
   },
   {
+    // The two documents come after the details written on them: "address does not match
+    // the bill" is about the address.
+    match: ["loa", "letter of auth", "letter of authorization", "signature"],
+    whatKey: "domain.rejectPortLoaWhat",
+    fixKey: "domain.rejectPortLoaFix",
+    field: "loa",
+  },
+  {
+    match: ["invoice", "bill"],
+    whatKey: "domain.rejectPortBillWhat",
+    fixKey: "domain.rejectPortBillFix",
+    field: "invoice",
+  },
+  {
     match: ["pending order", "in progress", "another port"],
     whatKey: "domain.rejectPortPendingWhat",
     fixKey: "domain.rejectPortPendingFix",
+    field: null,
+  },
+  {
+    match: ["foc"],
+    whatKey: "domain.rejectPortDateWhat",
+    fixKey: "domain.rejectPortDateFix",
     field: null,
   },
   {
@@ -260,32 +278,89 @@ const PORT = [
   },
 ] as const satisfies readonly CatalogueEntry[];
 
+/** Why texting could not be added to a landline that stays with its own carrier. */
+const TEXTING = [
+  {
+    match: ["ineligible carrier"],
+    whatKey: "domain.rejectTextingCarrierWhat",
+    fixKey: "domain.rejectTextingCarrierFix",
+    field: null,
+  },
+  {
+    match: ["compliance review", "carrier rejected"],
+    whatKey: "domain.rejectTextingDocumentsWhat",
+    fixKey: "domain.rejectTextingDocumentsFix",
+    field: null,
+  },
+] as const satisfies readonly CatalogueEntry[];
+
 const CATALOGUES = { registration: REGISTRATION, port: PORT } as const;
 
 /** Which set of reasons to read the string against. */
 export type RejectionDomain = keyof typeof CATALOGUES;
 
-/**
- * Translate a carrier rejection, or return null when we do not recognise it.
- *
- * Null is the honest answer and the clients depend on it: they show the
- * carrier's own words plus an offer of help, rather than a generic sentence
- * that hides the only concrete thing the customer was given.
- */
+function guidanceFor(
+  catalogue: readonly CatalogueEntry[],
+  reason: string | null | undefined,
+): RejectionGuidance | null {
+  const normalised = normalise(reason ?? "");
+  const entry = catalogue.find(({ match }) =>
+    match.some((phrase) => normalised.includes(` ${phrase} `)),
+  );
+  if (!entry) return null;
+  return {
+    whatKey: entry.whatKey as RejectionMessageKey,
+    fixKey: entry.fixKey as RejectionMessageKey,
+    field: entry.field,
+  };
+}
+
+/** Translate one carrier objection, or return null when we do not recognise it. */
 export function explainRejection(
   domain: RejectionDomain,
   reason: string | null | undefined,
 ): RejectionGuidance | null {
-  if (typeof reason !== "string") return null;
-  const text = reason.trim();
-  if (text.length === 0) return null;
-  const normalised = normalise(text);
-  for (const entry of CATALOGUES[domain]) {
-    if (entry.match.some((phrase) => normalised.includes(` ${phrase} `))) {
-      return { whatKey: entry.whatKey, fixKey: entry.fixKey, field: entry.field };
+  return guidanceFor(CATALOGUES[domain], reason);
+}
+
+/** The same for a landline order that failed. Null leaves the caller its own plain line. */
+export function explainTextingFailure(
+  reason: string | null | undefined,
+): RejectionGuidance | null {
+  return guidanceFor(TEXTING, reason);
+}
+
+export interface RejectionReading {
+  /** Everything we can explain. The first one with a field is where to send them. */
+  known: RejectionGuidance[];
+  /** What is left of the carrier's own words, or null when that is only codes. */
+  said: string | null;
+}
+
+/** A code has no spaces in it, or gives itself away with an underscore or a bracket. */
+function readsAsWords(part: string): boolean {
+  return part.includes(" ") && !/[_{}[\]]/.test(part);
+}
+
+/**
+ * Everything a rejection says, ready to show. The API joins several objections
+ * with a semicolon, and fixing only the first one buys another refusal.
+ */
+export function readRejection(
+  domain: RejectionDomain,
+  reason: string | null | undefined,
+): RejectionReading {
+  const known: RejectionGuidance[] = [];
+  const said: string[] = [];
+  for (const part of (reason ?? "").split(";").map((piece) => piece.trim())) {
+    const guidance = explainRejection(domain, part);
+    if (guidance === null) {
+      if (readsAsWords(part)) said.push(part);
+    } else if (!known.some(({ whatKey }) => whatKey === guidance.whatKey)) {
+      known.push(guidance);
     }
   }
-  return null;
+  return { known, said: said.length > 0 ? said.join("; ") : null };
 }
 
 /**

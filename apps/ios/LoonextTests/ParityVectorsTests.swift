@@ -71,6 +71,10 @@ final class ParityVectorsTests: XCTestCase {
         let reason: String
         let recognised: Bool
         let field: String?
+        /// How many objections it holds that we can explain. Nil for a landline's.
+        let explained: Int?
+        /// What is left of the carrier's own words.
+        let said: String?
     }
 
     private struct AvatarInitialsVector: Decodable {
@@ -127,16 +131,26 @@ final class ParityVectorsTests: XCTestCase {
         let cases = try vectors("rejections.json", as: [RejectionVector].self)
         XCTAssertFalse(cases.isEmpty, "no rejection vectors")
         for testCase in cases {
-            let domain: RejectionDomain
+            let domain: RejectionDomain?
             switch testCase.domain {
             case "registration": domain = .registration
             case "port": domain = .port
+            case "texting": domain = nil
             default:
                 XCTFail("unknown domain \(testCase.domain)")
                 continue
             }
-            let guidance = explainRejection(domain, testCase.reason)
+            let guidance = if let domain {
+                explainRejection(domain, testCase.reason)
+            } else {
+                explainTextingFailure(testCase.reason)
+            }
             let label = "\(testCase.domain)/\(testCase.reason.prefix(40))"
+            if let domain {
+                let reading = readRejection(domain, testCase.reason)
+                XCTAssertEqual(reading.known.count, testCase.explained, "explained for \(label)")
+                XCTAssertEqual(reading.said, testCase.said, "said for \(label)")
+            }
             XCTAssertEqual(guidance != nil, testCase.recognised, "recognised for \(label)")
             XCTAssertEqual(guidance?.field, testCase.field, "field for \(label)")
             if let guidance {

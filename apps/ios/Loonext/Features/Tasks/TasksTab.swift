@@ -105,6 +105,7 @@ struct TasksTab: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 TasksHeader(
+                    isPicking: selection != nil,
                     onPlanner: { plannerOpen = true },
                     onSelect: { selection = selection ?? [] },
                     onExport: MemberRole.has(role, Capability.contactsBulk) ? exportCsv : nil,
@@ -499,6 +500,7 @@ private struct OpenTasks {
 }
 
 private struct TasksHeader: View {
+    let isPicking: Bool
     let onPlanner: @MainActor () -> Void
     let onSelect: @MainActor () -> Void
     /// Nil for someone who may not export.
@@ -544,6 +546,7 @@ private struct TasksHeader: View {
                 }
                 .accessibilityLabel(AppStrings.translate(appLocale, "recordMenu.moreActions"))
             }
+            .stepsAside(isPicking: isPicking)
         }
     }
 }

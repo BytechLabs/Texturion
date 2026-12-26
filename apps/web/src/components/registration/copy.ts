@@ -50,9 +50,6 @@ export const REGISTRATION_COPY = {
   /** §4.4 "Sole-prop OTP outstanding" — {phone} interpolated. */
   otpPending: (phone: string, t: Translate = EN) =>
     t("shell.regOtpPending", { phone }),
-  /** §4.4 "Rejected" — {rejection_reason} interpolated. */
-  rejected: (reason: string, t: Translate = EN) =>
-    t("shell.regRejected", { reason }),
   /** §4.4 "Approved". */
   approved: EN("shell.regApproved"),
   /** G7: the green toast fired on the approval realtime event. */

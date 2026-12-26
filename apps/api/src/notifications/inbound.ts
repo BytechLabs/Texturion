@@ -14,7 +14,7 @@
  * per notification_prefs: a missing row reads as the §6 defaults (true/true).
  * Spam threads never reach here (the RPC reports notify=false for them).
  *
- * CHANNELS: Resend emails grouped by recipient language, and one Web
+ * CHANNELS: one Resend email per recipient, written in their language, and one Web
  * Push per stored subscription of every push-enabled recipient (payload:
  * contact display name + 80-char snippet + deep link, §8). 404/410 from a
  * push service deletes the dead subscription row.

@@ -1,4 +1,5 @@
 import type {
+  NeedsYou,
   PhoneNumberSummary,
   PortRequest,
   TextEnablement,
@@ -48,4 +49,27 @@ export function isTransferOpen(
 
 export function isLandlineOrderOpen({ status }: TextEnablement): boolean {
   return status !== "completed" && status !== "cancelled";
+}
+
+/** A transfer that only moves again once somebody here does something. */
+export function portNeedsSomebody(port: PortRequest): boolean {
+  return port.status === "exception" || port.status === "draft" || port.assignment_blocked;
+}
+
+/** The same for texting being added to a landline. */
+export function landlineNeedsSomebody(order: TextEnablement): boolean {
+  return (
+    order.status === "failed" ||
+    order.status === "action-required" ||
+    (order.status === "pending" && (!order.has_loa || !order.has_bill))
+  );
+}
+
+/** The number the app's banner names goes first; the rest keep their order. */
+export function bannerNumberFirst<T extends { phone_e164: string }>(
+  items: readonly T[],
+  needs: NeedsYou | null | undefined,
+): T[] {
+  const rank = (item: T) => (item.phone_e164 === needs?.number ? 0 : 1);
+  return items.toSorted((a, b) => rank(a) - rank(b));
 }

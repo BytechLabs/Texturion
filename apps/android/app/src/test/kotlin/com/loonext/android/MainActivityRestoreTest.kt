@@ -14,6 +14,7 @@ import com.loonext.android.core.model.Membership
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.features.settings.MfaState
+import com.loonext.android.push.APP_HOST
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
@@ -35,6 +36,11 @@ import org.robolectric.util.ReflectionHelpers
 @Config(sdk = [34], application = LoonextApp::class, qualifiers = "w390dp-h844dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MainActivityRestoreTest {
+    private companion object {
+        const val FIRST = "70000000-0000-4000-8000-000000000001"
+        const val SECOND = "70000000-0000-4000-8000-000000000002"
+    }
+
     private val viewer = Me(
         user_id = "member",
         display_name = "Sam Rivera",
@@ -60,8 +66,8 @@ class MainActivityRestoreTest {
                     when (request.url.encodedPath) {
                         "/v1/me" -> MockResponse(body = Json.encodeToString(viewer))
                         "/v1/mfa" -> MockResponse(body = Json.encodeToString(MfaState()))
-                        "/v1/tasks/first" -> MockResponse(body = taskBody("first", "Check the service panel"))
-                        "/v1/tasks/second" -> MockResponse(body = taskBody("second", "Confirm the site visit"))
+                        "/v1/tasks/$FIRST" -> MockResponse(body = taskBody(FIRST, "Check the service panel"))
+                        "/v1/tasks/$SECOND" -> MockResponse(body = taskBody(SECOND, "Confirm the site visit"))
                         else -> MockResponse(code = 404, body = """{"error":"not in this test"}""")
                     }
             }
@@ -83,13 +89,13 @@ class MainActivityRestoreTest {
                         email = "sam@example.com",
                     ))
                 }
-                ActivityScenario.launch<MainActivity>(taskIntent(app, "first")).use { scenario ->
+                ActivityScenario.launch<MainActivity>(taskIntent(app, FIRST)).use { scenario ->
                     awaitTask("Check the service panel")
                     scenario.onActivity { activity ->
                         ReflectionHelpers.callInstanceMethod<Any?>(
                             activity,
                             "onNewIntent",
-                            ReflectionHelpers.ClassParameter.from(Intent::class.java, taskIntent(app, "second")),
+                            ReflectionHelpers.ClassParameter.from(Intent::class.java, taskIntent(app, SECOND)),
                         )
                     }
                     awaitTask("Confirm the site visit")
@@ -111,7 +117,7 @@ class MainActivityRestoreTest {
     }
 
     private fun taskIntent(app: LoonextApp, id: String): Intent =
-        Intent(Intent.ACTION_VIEW, Uri.parse("https://app.loonext.com/tasks/$id"), app, MainActivity::class.java)
+        Intent(Intent.ACTION_VIEW, Uri.parse("https://$APP_HOST/tasks/$id"), app, MainActivity::class.java)
 
     private fun taskBody(id: String, title: String): String = Json.encodeToString(TaskDetail(
         id = id,

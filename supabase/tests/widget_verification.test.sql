@@ -581,6 +581,76 @@ begin
 end $$;
 
 -- ===========================================================================
+-- WV-18. One connection gets a share of a workspace's day.
+-- WV-19. The claim that takes the last code says whether anybody finished,
+--        once, so the owner can be told.
+-- ===========================================================================
+insert into public.companies
+  (id, name, owner_user_id, country, requested_area_code, aup_accepted_at)
+values
+  ('dd000000-0000-4000-8000-0000000000c3'::uuid, 'Quiet Co',
+   'dd000000-0000-4000-8000-00000000000a'::uuid, 'US', '415', now()),
+  ('dd000000-0000-4000-8000-0000000000c4'::uuid, 'Busy Co',
+   'dd000000-0000-4000-8000-00000000000a'::uuid, 'US', '415', now());
+
+do $$
+declare
+  v jsonb;
+  i int;
+begin
+  for i in 1..2 loop
+    v := public.api_claim_widget_verification(
+      'dd000000-0000-4000-8000-0000000000c3', '+1555030' || i, 'hash-llllllllllllllll',
+      '198.51.100.7', 600, 4, 5, 0, 2);
+    if (v->>'allowed')::boolean is not true
+       or (v->>'spent_unverified')::boolean is not false then
+      raise exception 'WV-18 FAILED: claim % inside the share answered %', i, v;
+    end if;
+  end loop;
+
+  v := public.api_claim_widget_verification(
+    'dd000000-0000-4000-8000-0000000000c3', '+15550303', 'hash-llllllllllllllll',
+    '198.51.100.7', 600, 4, 5, 0, 2);
+  if v->>'reason' is distinct from 'ip_cap' then
+    raise exception 'WV-18 FAILED: one connection went past its share, got %', v;
+  end if;
+
+  v := public.api_claim_widget_verification(
+    'dd000000-0000-4000-8000-0000000000c3', '+15550304', 'hash-llllllllllllllll',
+    '198.51.100.8', 600, 4, 5, 0, 2);
+  if (v->>'allowed')::boolean is not true then
+    raise exception 'WV-18 FAILED: another connection was refused, got %', v;
+  end if;
+  raise notice 'WV-18 PASSED: one connection cannot use up the day';
+
+  v := public.api_claim_widget_verification(
+    'dd000000-0000-4000-8000-0000000000c3', '+15550305', 'hash-llllllllllllllll',
+    '198.51.100.8', 600, 4, 5, 0, 2);
+  if (v->>'spent_unverified')::boolean is not true then
+    raise exception 'WV-19 FAILED: the last code of an unfinished day answered %', v;
+  end if;
+  v := public.api_claim_widget_verification(
+    'dd000000-0000-4000-8000-0000000000c3', '+15550306', 'hash-llllllllllllllll',
+    '198.51.100.9', 600, 4, 5, 0, 2);
+  if v ? 'spent_unverified' then
+    raise exception 'WV-19 FAILED: the owner would be told twice, got %', v;
+  end if;
+
+  insert into public.widget_verifications
+    (company_id, phone_e164, code_hash, expires_at, verified_at)
+  values
+    ('dd000000-0000-4000-8000-0000000000c4', '+15550401', 'hash-mmmmmmmmmmmmmmmm',
+     now() + interval '10 min', now());
+  v := public.api_claim_widget_verification(
+    'dd000000-0000-4000-8000-0000000000c4', '+15550402', 'hash-mmmmmmmmmmmmmmmm',
+    null, 600, 2, 5, 0, 2);
+  if (v->>'spent_unverified')::boolean is not false then
+    raise exception 'WV-19 FAILED: a day with a finished message answered %', v;
+  end if;
+  raise notice 'WV-19 PASSED: an unfinished day is reported once';
+end $$;
+
+-- ===========================================================================
 -- WV-10. Nobody but the service role can reach any of it.
 -- ===========================================================================
 do $$
@@ -596,7 +666,7 @@ begin
   end if;
 
   if has_function_privilege('anon', 'public.api_company_for_widget_key(uuid)', 'execute')
-     or has_function_privilege('anon', 'public.api_claim_widget_verification(uuid, text, text, text, int, int, int, int)', 'execute')
+     or has_function_privilege('anon', 'public.api_claim_widget_verification(uuid, text, text, text, int, int, int, int, int)', 'execute')
      or has_function_privilege('authenticated', 'public.api_answer_widget_verification(uuid, text, int)', 'execute')
      or has_function_privilege('anon', 'public.api_prune_widget_verifications(int)', 'execute') then
     raise exception

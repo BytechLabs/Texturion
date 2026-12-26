@@ -14,15 +14,18 @@ import androidx.compose.ui.test.junit4.AndroidComposeTestRule
  * activity's window for those too, so they are drawn from their own views.
  */
 fun AndroidComposeTestRule<*, out ComponentActivity>.pictureOfAllWindows(): Bitmap {
-    val windowOf = onAllNodes(isRoot()).fetchSemanticsNodes().map { (it.root as? View)?.rootView }
+    val roots = onAllNodes(isRoot()).fetchSemanticsNodes().map { it.root as? View }
+    val windowOf = roots.map { it?.rootView }
     val screen = activity.window.decorView
     val image = onAllNodes(isRoot())[windowOf.indexOf(screen)].captureToImage().asAndroidBitmap()
     val over = windowOf.filterNotNull().distinct().filter { it != screen }
     if (over.isEmpty()) return image
-    // A sheet's window also covers the system bars, which the activity's picture leaves out.
-    val base = Bitmap.createBitmap(image.width, maxOf(image.height, over.maxOf { it.height }), Bitmap.Config.ARGB_8888)
+    // The other windows count from the top of the screen, which the activity's picture leaves out.
+    val top = IntArray(2).also { roots[windowOf.indexOf(screen)]?.getLocationOnScreen(it) }[1]
+    val page = image.copy(Bitmap.Config.ARGB_8888, false)
+    val base = Bitmap.createBitmap(page.width, maxOf(page.height + top, over.maxOf { it.height }), Bitmap.Config.ARGB_8888)
     val canvas = Canvas(base)
-    canvas.drawBitmap(image.copy(Bitmap.Config.ARGB_8888, false), 0f, 0f, null)
+    canvas.drawBitmap(page, 0f, top.toFloat(), null)
     runOnUiThread {
         over.forEach { window ->
             val at = IntArray(2).also(window::getLocationOnScreen)
@@ -32,5 +35,5 @@ fun AndroidComposeTestRule<*, out ComponentActivity>.pictureOfAllWindows(): Bitm
             canvas.restore()
         }
     }
-    return base
+    return Bitmap.createBitmap(base, 0, top, base.width, base.height - top)
 }

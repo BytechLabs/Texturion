@@ -5,6 +5,7 @@ import { Mic, PhoneOutgoing, Square } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SimpleSelect } from "@/components/ui/simple-select";
 import { useT } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
@@ -22,11 +24,12 @@ import { ApiError } from "@/lib/api/error";
 import {
   formatDuration,
   MAX_GREETING_MS,
+  useDeleteGreeting,
   useGreetingCaptureCall,
   useRecordGreeting,
   useVoicemailGreetings,
 } from "@/lib/api/voicemail-greetings";
-import type { GreetingUse } from "@/lib/api/voicemail-greetings";
+import type { GreetingUse, VoicemailGreeting } from "@/lib/api/voicemail-greetings";
 
 const WORDS: Record<GreetingUse, { record: MessageKey; name: MessageKey; saved: MessageKey }> = {
   voicemail: {
@@ -40,6 +43,9 @@ const WORDS: Record<GreetingUse, { record: MessageKey; name: MessageKey; saved: 
     saved: "settingsMore.greetingSavedAfterHours",
   },
 };
+
+/** The server keeps this many for a workspace and refuses the next. */
+const MAX_GREETINGS = 25;
 
 /** Long enough to ring for 45 seconds, record two minutes and store the result. */
 const CALL_WAIT_MS = 180_000;
@@ -58,8 +64,57 @@ export function freeGreetingName(base: string, recordings: { name: string }[]): 
   return name;
 }
 
+/** Nothing can be recorded until one goes. Any of them can, without being put to use first. */
+function FullGreetings({ recordings }: { recordings: VoicemailGreeting[] }) {
+  const t = useT();
+  const remove = useDeleteGreeting();
+  const [deleting, setDeleting] = useState<VoicemailGreeting | null>(null);
+
+  function deleteRecording(id: string) {
+    setDeleting(null);
+    remove.mutate(id, {
+      onSuccess: () => toast.success(t("settingsMore.greetingDeleted")),
+      onError: (cause) =>
+        toast.error(
+          cause instanceof ApiError ? cause.message : t("settingsMore.greetingDeleteFailed"),
+        ),
+    });
+  }
+
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-app-muted">
+        {t("apiRefusals.greetingLimit", { count: recordings.length })}
+      </p>
+      <SimpleSelect
+        className="w-full sm:w-80"
+        ariaLabel={t("settingsMore.greetingPickToDelete")}
+        placeholder={t("settingsMore.greetingPickToDelete")}
+        disabled={remove.isPending}
+        value=""
+        onValueChange={(id) => setDeleting(recordings.find((row) => row.id === id) ?? null)}
+        options={recordings.map((row) => ({
+          value: row.id,
+          label: `${row.name} (${formatDuration(row.duration_ms)})`,
+        }))}
+      />
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={t("settingsMore.greetingDeleteTitle", { name: deleting?.name ?? "" })}
+        description={t("settingsMore.greetingDeleteBody")}
+        cancelLabel={t("settingsMore.greetingKeepIt")}
+        confirmLabel={t("common.delete")}
+        pending={remove.isPending}
+        onConfirm={() => deleting && deleteRecording(deleting.id)}
+      />
+    </div>
+  );
+}
+
 /**
- * #309: record a greeting in the browser or over the phone. Saving one puts it to
+ * #309: record a greeting in the browser, or over the phone once recording has started
+ * or the microphone is blocked. Saving one puts it to
  * work for `useFor` straight away, and only a take that can be played back can be saved.
  */
 export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
@@ -183,21 +238,28 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
     setPhoneCall((current) => current && { ...current, ...change });
   }
 
+  /** Drops what the microphone has so far. */
+  function recordByPhone() {
+    const rec = recorder.current;
+    if (recording && rec) {
+      rec.onstop = null;
+      rec.stop();
+      for (const track of rec.stream.getTracks()) track.stop();
+      setRecording(false);
+    }
+    setMicDenied(false);
+    setPhoneCall({ phase: "form", name: suggestedName, to: "" });
+  }
+
   let controls = (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button variant="outline" onClick={() => void start()}>
-        <Mic className="size-4" aria-hidden />
-        {t(hasEarlier ? "settingsMore.greetingRecordAnother" : words.record)}
-      </Button>
-      <Button
-        variant="outline"
-        onClick={() => setPhoneCall({ phase: "form", name: suggestedName, to: "" })}
-      >
-        {t("settingsMore.greetingRecordByPhone")}
-      </Button>
-    </div>
+    <Button variant="outline" onClick={() => void start()}>
+      <Mic className="size-4" aria-hidden />
+      {t(hasEarlier ? "settingsMore.greetingRecordAnother" : words.record)}
+    </Button>
   );
-  if (recording) {
+  if (recordings && recordings.length >= MAX_GREETINGS && !take && !recording) {
+    controls = <FullGreetings recordings={recordings} />;
+  } else if (recording) {
     controls = (
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="destructive" onClick={() => recorder.current?.stop()}>
@@ -253,6 +315,11 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
         <p role="alert" className="text-sm text-destructive">
           {t("settingsMore.greetingMicDenied")}
         </p>
+      )}
+      {(recording || micDenied) && (
+        <Button variant="link" className="h-auto p-0" onClick={recordByPhone}>
+          {t("settingsMore.greetingRecordByPhone")}
+        </Button>
       )}
 
       <Dialog open={phoneCall !== null} onOpenChange={(open) => !open && setPhoneCall(null)}>

@@ -42,6 +42,8 @@ import { isDefiniteRefusal, TelnyxApiError, telnyxRequest } from "../telnyx/clie
 
 import type { CallStep } from "./call-steps";
 import { speechVoice } from "./speech";
+import { endUnauthorizedLeg } from "./unauthorized-leg";
+import type { UnauthorizedLeg } from "./unauthorized-leg";
 import type { SpeechLanguage } from "./speech";
 import type {
   AnswerIntent,
@@ -170,6 +172,8 @@ export interface SessionRuntime {
     shaken_stir_attestation?: string;
     caller_id_name?: string;
   }): Promise<InitiatedContext | "drop" | "replay-ended">;
+  /** End a leg nobody was authorized to place (calls/unauthorized-leg.ts). */
+  endUnauthorizedLeg(leg: UnauthorizedLeg): Promise<void>;
   /** #211 T-O1: the pre-reduce I/O for a 4-part oc call.initiated — consume the
    *  nonce (deriving the calls-row PK from the STORED S), enforce the part-4==S
    *  identity check (S1/M3), the #136 NANP re-validation, and the lapsed-sub /
@@ -619,7 +623,7 @@ export function createSessionRuntime(env: Env, waitUntil?: WaitUntil): SessionRu
             "after_hours_greeting_id,ring_strategy,ring_seconds",
         )
         .eq("number_e164", payload.to)
-        .neq("status", "released")
+        .in("status", ["active", "suspended"])
         .limit(1);
       if (numberError) {
         throw new Error(`phone_numbers lookup failed: ${numberError.message}`);
@@ -936,6 +940,8 @@ export function createSessionRuntime(env: Env, waitUntil?: WaitUntil): SessionRu
         pushAudience: routedAudience,
       };
     },
+
+    endUnauthorizedLeg: (leg) => endUnauthorizedLeg(env, db, leg),
 
     async loadOutboundInitiatedContext(payload) {
       // (1) The tag's part-4 (S) MUST be a well-formed UUID and its part-3 the

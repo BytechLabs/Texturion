@@ -38,12 +38,12 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.QueuedTask
 import com.loonext.android.features.tasks.DoneCircle
 import com.loonext.android.features.tasks.warningInk
-import com.loonext.android.features.thread.ActionMenu
-import com.loonext.android.features.thread.LineAction
+import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
 import com.loonext.android.ui.common.DsChip
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InitialsAvatar
+import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.TimedText
 import com.loonext.android.ui.common.Timestamp

@@ -25,6 +25,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -46,6 +47,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
@@ -313,7 +315,7 @@ enum class PillTone { Positive, Warn, Bad, Neutral }
 
 /** Flat status pill: tinted background, no elevation (hairline system). */
 @Composable
-fun StatusPill(label: String, tone: PillTone, modifier: Modifier = Modifier) {
+fun StatusPill(label: String, tone: PillTone, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     val (bg, fg) = when (tone) {
         PillTone.Positive ->
             MaterialTheme.colorScheme.primaryContainer to
@@ -334,15 +336,22 @@ fun StatusPill(label: String, tone: PillTone, modifier: Modifier = Modifier) {
             MaterialTheme.colorScheme.surfaceContainerHigh to
                 MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Text(
-        label,
-        style = MaterialTheme.typography.labelSmall,
-        color = fg,
-        modifier = modifier
+    Row(
+        modifier
             .background(bg, RoundedCornerShape(percent = 50))
             .padding(horizontal = 8.dp, vertical = 3.dp),
-    )
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(IconSize.Small))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = fg)
+    }
 }
+
+/** On whatever waits for somebody here to do something. */
+@Composable
+internal fun ActionNeededPill() =
+    StatusPill(t("settingsMore.statusActionNeeded"), PillTone.Warn, icon = Icons.Outlined.WarningAmber)
 
 fun copyToClipboard(context: Context, label: String, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

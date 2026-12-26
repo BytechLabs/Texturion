@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { DropdownMenu, DropdownMenuContent } from "./dropdown-menu";
 import { TagChecklist } from "./tag-checklist";
 
 afterEach(cleanup);
@@ -17,16 +18,12 @@ const TAGS = [
 
 function open(itemTagIds: string[][] | null, onToggle = vi.fn()) {
   render(
-    <TagChecklist
-      label="Tags"
-      tags={TAGS}
-      itemTagIds={itemTagIds}
-      selectionKey="a,b"
-      emptyLabel="No tags yet."
-      onToggle={onToggle}
-    />,
+    <DropdownMenu open>
+      <DropdownMenuContent>
+        <TagChecklist tags={TAGS} itemTagIds={itemTagIds} selectionKey="a,b" onToggle={onToggle} />
+      </DropdownMenuContent>
+    </DropdownMenu>,
   );
-  fireEvent.keyDown(screen.getByRole("button", { name: "Tags" }), { key: "Enter" });
   return onToggle;
 }
 
@@ -60,16 +57,12 @@ describe(TagChecklist, () => {
 
   it("says so when there are no tags", () => {
     render(
-      <TagChecklist
-        label="Tags"
-        tags={[]}
-        itemTagIds={[[]]}
-        selectionKey="a"
-        emptyLabel="No tags yet."
-        onToggle={vi.fn()}
-      />,
+      <DropdownMenu open>
+        <DropdownMenuContent>
+          <TagChecklist tags={[]} itemTagIds={[[]]} selectionKey="a" emptyLabel="No tags yet." onToggle={vi.fn()} />
+        </DropdownMenuContent>
+      </DropdownMenu>,
     );
-    fireEvent.keyDown(screen.getByRole("button", { name: "Tags" }), { key: "Enter" });
     expect(screen.getByText("No tags yet.")).toBeInstanceOf(Element);
   });
 });

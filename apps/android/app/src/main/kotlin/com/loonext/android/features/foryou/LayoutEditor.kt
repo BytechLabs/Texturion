@@ -50,10 +50,10 @@ import com.loonext.android.core.dashboard.LayoutEntry
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.features.thread.ActionMenu
-import com.loonext.android.features.thread.LineAction
+import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField

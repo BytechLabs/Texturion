@@ -36,8 +36,6 @@ export const contactEn = {
   intro:
     "No sales team, no runaround. You'll get a reply from one of the people who built Loonext.",
 
-  supportHeading: "Support",
-  supportBody: "Questions, billing, anything about your account.",
   securityHeading: "Security and responsible disclosure",
   securityBodyBefore: "Found a vulnerability? See our",
   securityPageLink: "security page",
@@ -48,8 +46,7 @@ export const contactEn = {
   addressHeading: "Mailing address",
 
   sentHeading: "Thanks, your message was sent.",
-  sentBody:
-    "We'll reply to the email address you provided. You can also reach us at",
+  sentBody: "We'll reply to the email address you provided.",
 
   nameLabel: "Your name",
   emailLabel: "Your email",
@@ -61,23 +58,23 @@ export const contactEn = {
   submit: "Send message",
   submitting: "Sending...",
 
-  mailtoBefore: "Prefer your own email app?",
-  mailtoLink: "Write to {email}",
-  mailtoAfter: "instead.",
+  emailAlso: "You can also email",
 
-  formError: "Please fix the highlighted fields and try again.",
+  formError: "Your message wasn't sent. Fix the marked fields and try again.",
   nameRequired: "Please enter your name.",
   emailRequired: "Please enter your email address.",
   emailInvalid: "Please enter a valid email address.",
   messageTooShort: "Please write at least {count} characters so we can help.",
+  checkFailed:
+    "Your message wasn't sent. The security check didn't finish. Try again.",
   networkError:
-    "Your message did not send. Please check your connection and try again.",
+    "Your message wasn't sent. Check your connection and try again.",
   rateLimited:
-    "We have received a lot of messages recently. Please try again in a little while.",
+    "Your message wasn't sent. We're getting a lot of messages. Try again in a little while.",
   validationFailed:
-    "Some of the details need another look. Please check the fields and try again.",
+    "Your message wasn't sent. Check the fields and try again.",
   serverError:
-    "Something went wrong on our end and your message did not send. Please try again, or email us at {email}.",
+    "Your message wasn't sent. Something went wrong on our end. Try again.",
 } as const;
 
 export const contactFr: Translated<typeof contactEn> = {
@@ -88,8 +85,6 @@ export const contactFr: Translated<typeof contactEn> = {
   intro:
     "Pas d'équipe de vente, pas de détour. Vous aurez une réponse de l'une des personnes qui ont bâti Loonext.",
 
-  supportHeading: "Soutien",
-  supportBody: "Questions, facturation, tout ce qui touche votre compte.",
   securityHeading: "Sécurité et divulgation responsable",
   securityBodyBefore: "Vous avez trouvé une vulnérabilité ? Consultez notre",
   securityPageLink: "page sur la sécurité",
@@ -100,8 +95,7 @@ export const contactFr: Translated<typeof contactEn> = {
   addressHeading: "Adresse postale",
 
   sentHeading: "Merci, votre message est parti.",
-  sentBody:
-    "Nous répondrons à l'adresse courriel que vous avez indiquée. Vous pouvez aussi nous écrire à",
+  sentBody: "Nous répondrons à l'adresse courriel que vous avez indiquée.",
 
   nameLabel: "Votre nom",
   emailLabel: "Votre courriel",
@@ -113,23 +107,23 @@ export const contactFr: Translated<typeof contactEn> = {
   submit: "Envoyer le message",
   submitting: "Envoi en cours...",
 
-  mailtoBefore: "Vous préférez votre propre application de courriel ?",
-  mailtoLink: "Écrivez à {email}",
-  mailtoAfter: "plutôt.",
+  emailAlso: "Vous pouvez aussi écrire à",
 
-  formError: "Corrigez les champs indiqués et réessayez.",
+  formError: "Votre message n'est pas parti. Corrigez les champs marqués et réessayez.",
   nameRequired: "Entrez votre nom.",
   emailRequired: "Entrez votre adresse courriel.",
   emailInvalid: "Entrez une adresse courriel valide.",
   messageTooShort: "Écrivez au moins {count} caractères pour que nous puissions aider.",
+  checkFailed:
+    "Votre message n'est pas parti. La vérification de sécurité n'a pas abouti. Réessayez.",
   networkError:
     "Votre message n'est pas parti. Vérifiez votre connexion et réessayez.",
   rateLimited:
-    "Nous avons reçu beaucoup de messages récemment. Réessayez dans un moment.",
+    "Votre message n'est pas parti. Nous recevons beaucoup de messages. Réessayez dans un moment.",
   validationFailed:
-    "Certains détails sont à revoir. Vérifiez les champs et réessayez.",
+    "Votre message n'est pas parti. Vérifiez les champs et réessayez.",
   serverError:
-    "Une erreur s'est produite de notre côté et votre message n'est pas parti. Réessayez, ou écrivez-nous à {email}.",
+    "Votre message n'est pas parti. Une erreur s'est produite de notre côté. Réessayez.",
 };
 
 const CONTACT_COPY = {

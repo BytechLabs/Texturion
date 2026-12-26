@@ -10,10 +10,10 @@ const ts = createRequire(import.meta.url)("typescript") as typeof TypeScript;
 const sourceRoot = fileURLToPath(new URL("../", import.meta.url));
 const rawFetchAllowlist: Record<string, number> = {
   "billing/stripe.ts": 1, // Stripe controls the timeout through its client.
+  "calendar/finish-connection.ts": 1,
   "calls/greeting-capture-leg.ts": 1, // Recording download.
   "http/turnstile.ts": 1,
   "messaging/inbound.ts": 1, // Attachment size checks use the original headers.
-  "routes/calendar-oauth.ts": 1,
   "routes/webhooks.ts": 1,
   "routes/webrtc.ts": 1,
   "telnyx/text-enablement.ts": 2,

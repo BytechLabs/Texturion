@@ -33,3 +33,25 @@ export async function getAccessToken(): Promise<string | null> {
   if (!data.session && error && isAuthRetryableFetchError(error)) throw error;
   return data.session?.access_token ?? null;
 }
+
+let renewal: Promise<string | null> | undefined;
+
+/**
+ * A token to replace one the API refused, or null when Supabase says the
+ * session is over. Requests refused together share one renewal. Throws, like
+ * getAccessToken, when the refresh was lost to the network.
+ */
+export function renewAccessToken(refused: string): Promise<string | null> {
+  renewal ??= renew(refused).finally(() => {
+    renewal = undefined;
+  });
+  return renewal;
+}
+
+async function renew(refused: string): Promise<string | null> {
+  const current = await getAccessToken();
+  if (current !== refused) return current;
+  const { data, error } = await getSupabaseBrowser().auth.refreshSession();
+  if (error && isAuthRetryableFetchError(error)) throw error;
+  return data.session?.access_token ?? null;
+}

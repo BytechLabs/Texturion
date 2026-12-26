@@ -168,7 +168,7 @@ fun ForYouTab(
         refreshKey = refreshKey,
     ) { QuotesRepository(graph.api).outstanding(companyId) }
 
-    // D230: who still owes money, with what to do about it.
+    // D248: who still owes money, with what to do about it.
     val moneyOwed = rememberCacheFirst(
         cache = graph.storeCache,
         key = CacheKeys.moneyOwed(companyId),

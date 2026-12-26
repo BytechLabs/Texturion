@@ -61,14 +61,19 @@ struct WorkspaceExportCard: View {
 
     private func ready(_ row: DataExport) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(row.files.enumerated()), id: \.element.id) { index, file in
-                Button { openExternal(file.url) } label: {
-                    Label(
-                        downloadLabel(file, number: index + 1, of: row.files.count),
-                        systemImage: "arrow.down.circle"
-                    )
+            HStack(spacing: 4) {
+                download(row.files)
+                Menu {
+                    Button(t("settingsMore.exportDataAgain")) { start() }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.scaled(IconSize.standard, weight: .semibold))
+                        .foregroundStyle(BrandColor.ink)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.secondary)
+                .disabled(isStarting)
+                .accessibilityLabel(t("recordMenu.moreActions"))
             }
             Text(
                 t(
@@ -81,11 +86,27 @@ struct WorkspaceExportCard: View {
             )
             .font(.golos(12))
             .foregroundStyle(BrandColor.muted600)
-            Button(t("settingsMore.exportDataAgain")) { start() }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .frame(minHeight: 44)
-                .disabled(isStarting)
+        }
+    }
+
+    /// One button. A workspace too big for one zip opens a menu of its parts.
+    @ViewBuilder
+    private func download(_ files: [DataExportFile]) -> some View {
+        if files.count == 1, let file = files.first {
+            Button { openExternal(file.url) } label: {
+                Label(downloadLabel(file, number: 1, of: 1), systemImage: "arrow.down.circle")
+            }
+            .buttonStyle(.secondary)
+        } else {
+            Menu {
+                ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
+                    Button(downloadLabel(file, number: index + 1, of: files.count)) { openExternal(file.url) }
+                }
+            } label: {
+                Label(t("settingsMore.exportDataDownload"), systemImage: "arrow.down.circle")
+            }
+            .menuStyle(.button)
+            .buttonStyle(.secondary)
         }
     }
 

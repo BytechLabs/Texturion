@@ -107,6 +107,7 @@ import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
+import com.loonext.android.core.model.canDeleteFile
 import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.model.customerStillHasCopy
 import com.loonext.android.core.model.shouldOfferThreadSummaryFor
@@ -129,6 +130,7 @@ import com.loonext.android.core.realtime.TYPING_THROTTLE_MS
 import com.loonext.android.core.realtime.TYPING_TTL_MS
 import com.loonext.android.core.realtime.presenceEntries
 import com.loonext.android.core.realtime.presenceLabel
+import com.loonext.android.core.realtime.teammateEntries
 import com.loonext.android.core.realtime.viewersOf
 import com.loonext.android.features.compose.ComposerDrafts
 import com.loonext.android.features.compose.ComposerMode
@@ -714,9 +716,7 @@ private fun ThreadLoaded(
     // #691: a sent text is the one message whose delete needs a sentence first.
     var deletingMessage by remember { mutableStateOf<Message?>(null) }
     var editingNote by remember { mutableStateOf<Message?>(null) }
-    val canDelete = canDeleteRecords(
-        me.memberships.firstOrNull { it.company_id == companyId }?.role,
-    )
+    val canDelete = canDeleteRecords(role)
     val canWrite = MemberRole.has(
         me.memberships.firstOrNull { it.company_id == companyId }?.role,
         Capability.CONVERSATIONS_NOTE,
@@ -1024,7 +1024,8 @@ private fun ThreadLoaded(
                                                     repo.attachmentUrl(companyId, id, "original").url
                                                 },
                                                 onOpenAttachment = onOpenAttachment,
-                                                onDeleteFile = if (canWrite) ({ deletingFile = it }) else null,
+                                                onDeleteFile = { deletingFile = it },
+                                                canDeleteFile = { canDeleteFile(role, me.user_id, it.uploaded_by_user_id) },
                                                 gettingFiles = message.id in controller.notesGettingFiles,
                                                 onOpenTask = onOpenTask,
                                             )
@@ -1185,10 +1186,16 @@ private fun ThreadLoaded(
                 // stale-presence failure the `healthy` gate exists to prevent.
                 val realtimeState by graph.realtime.state.collectAsState()
 
+                val teammates = remember(controller.members, teammateName) {
+                    memberNames(controller.members.filter { it.deactivated_at == null }, teammateName)
+                }
                 val viewers = viewersOf(
-                    entries = presenceEntries(
-                        presenceByTopic["realtime:company:$companyId:number:$numberId:presence"]
-                            ?: emptyMap(),
+                    entries = teammateEntries(
+                        presenceEntries(
+                            presenceByTopic["realtime:company:$companyId:number:$numberId:presence"]
+                                ?: emptyMap(),
+                        ),
+                        teammates,
                     ),
                     conversationId = controller.conversationId,
                     selfUserId = me.user_id,

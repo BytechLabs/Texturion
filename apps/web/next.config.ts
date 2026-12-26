@@ -4,7 +4,7 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import createMDX from "@next/mdx";
 import type { NextConfig } from "next";
 
-import { SECURITY_HEADERS } from "./src/lib/observability/security-headers";
+import { reportingEndpoints, SECURITY_HEADERS } from "./src/lib/observability/security-headers";
 
 /**
  * The shipped version, read from this package at build time. release-please
@@ -45,7 +45,7 @@ if (auditWebrtc && !/^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/?$/.test(pro
 // or a homeowner meets a card form for money they already sent.
 // #287 adds "q": a quote link opens a page with a price on it, and a shared
 // machine must not keep it after the link stops opening.
-const UNCACHEABLE_TOKEN_PREFIXES = ["photos", "invite", "pay", "q"] as const;
+const UNCACHEABLE_TOKEN_PREFIXES = ["photos", "invite", "pay", "q", "calendar"] as const;
 /**
  * The alternation is wrapped, and that is load-bearing: `(?!photos|invite/)`
  * binds the slash to the LAST alternative only, so it would exclude every path
@@ -153,7 +153,7 @@ const nextConfig: NextConfig = {
       {
         // Browsers enforce both policies if the global frame denial also matches a widget document.
         source: "/((?!(?:widget-preview|widget-challenge)$).*)",
-        headers: [...SECURITY_HEADERS],
+        headers: [...SECURITY_HEADERS, ...reportingEndpoints(process.env.NEXT_PUBLIC_POSTHOG_KEY)],
       },
       {
         // The preview's own posture: framed by US and nobody else.

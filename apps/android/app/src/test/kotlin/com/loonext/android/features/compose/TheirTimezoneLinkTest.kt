@@ -57,7 +57,7 @@ class TheirTimezoneLinkTest {
     fun `a guessed time opens the contact to be corrected`() {
         var opened = 0
         show("area_code") { opened++ }
-        compose.onNodeWithText("Set their timezone", substring = true).performFirstLinkClick()
+        compose.onNodeWithText("Set their time zone", substring = true).performFirstLinkClick()
         compose.runOnIdle { assertEquals(1, opened) }
     }
 

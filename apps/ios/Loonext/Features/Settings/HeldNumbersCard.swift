@@ -179,7 +179,9 @@ struct HeldNumbersCard: View {
                     .font(.golos(14, weight: .semibold))
                     .foregroundStyle(BrandColor.ink)
                 StatusPill(
-                    label: AppStrings.translate(appLocale, "settings.heldOnHold"), tone: .warn
+                    label: AppStrings.translate(appLocale, "settingsMore.statusOnHold"),
+                    tone: .neutral,
+                    systemImage: "pause"
                 )
                 Spacer()
             }

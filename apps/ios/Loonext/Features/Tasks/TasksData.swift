@@ -32,7 +32,7 @@ func taskDescribeBody(_ description: String) -> JSONValue {
 /// writes its source message; a task promoted from a call has no message and
 /// owns its done state, so it is written on the task. The API answers 422 if a
 /// message task is patched on the task route.
-func taskDoneRoute(messageId: String?, taskId: String) -> String {
+func taskDoneRoute(messageId: String?, taskId: String) -> ApiPath {
     messageId.map { "/v1/messages/\($0)" } ?? "/v1/tasks/\(taskId)"
 }
 
@@ -388,17 +388,20 @@ struct TaskMutations: Sendable {
     func changeChecklist(
         companyId: String, taskId: String, change: ChecklistChange, expectedUserId: String?
     ) async throws {
-        let list = "/v1/tasks/\(taskId)/checklist"
         if let line = change.remove {
-            _ = try await api.raw("DELETE", "\(list)/\(line)", companyId: companyId, expectedUserId: expectedUserId)
+            _ = try await api.raw(
+                "DELETE", "/v1/tasks/\(taskId)/checklist/\(line)",
+                companyId: companyId, expectedUserId: expectedUserId
+            )
         } else if let lines = change.add {
             let _: JSONValue = try await api.post(
-                list, body: NewChecklistLines(items: lines, at: change.at),
+                "/v1/tasks/\(taskId)/checklist", body: NewChecklistLines(items: lines, at: change.at),
                 companyId: companyId, expectedUserId: expectedUserId
             )
         } else if let line = change.id {
             let _: JSONValue = try await api.patch(
-                "\(list)/\(line)", body: ChecklistLineEdit(text: change.text, done: change.done),
+                "/v1/tasks/\(taskId)/checklist/\(line)",
+                body: ChecklistLineEdit(text: change.text, done: change.done),
                 companyId: companyId, expectedUserId: expectedUserId
             )
         }
@@ -432,7 +435,7 @@ struct TaskMutations: Sendable {
     /// changes; an unfollow is remembered by the server, so a later comment does
     /// not bring it back.
     func follow(companyId: String, taskId: String, follow: Bool) async throws {
-        let path = "/v1/tasks/\(taskId)/subscription"
+        let path: ApiPath = "/v1/tasks/\(taskId)/subscription"
         if follow {
             let _: TaskSubscription = try await api.post(
                 path,

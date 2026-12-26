@@ -10,6 +10,7 @@ import {
   clearDraft,
   clearFailedSend,
   clearSendAttempt,
+  closeComposerDrafts,
   flushDraftOnExit,
   loadDraft,
   loadDraftMode,
@@ -17,6 +18,7 @@ import {
   loadFailedSend,
   loadSendAttempt,
   NEW_CONVERSATION_DRAFT,
+  openComposerDraftsFor,
   saveDraft,
   saveFailedSend,
   saveSendAttempt,
@@ -29,9 +31,17 @@ function fakeStorage() {
     getItem: (key: string) => map.get(key) ?? null,
     setItem: (key: string, value: string) => void map.set(key, value),
     removeItem: (key: string) => void map.delete(key),
+    key: (index: number) => [...map.keys()][index] ?? null,
+    get length() {
+      return map.size;
+    },
     map,
   };
 }
+
+beforeEach(() => {
+  openComposerDraftsFor("u1");
+});
 
 describe("composer drafts", () => {
   let store: ReturnType<typeof fakeStorage>;
@@ -278,5 +288,57 @@ describe("#299/#269 — the draft survives the way out", () => {
     window.dispatchEvent(new Event("pagehide"));
 
     expect(loadDraft("conv-1")).toBe("");
+  });
+});
+
+describe("drafts on a shared browser", () => {
+  let store: ReturnType<typeof fakeStorage>;
+
+  beforeEach(() => {
+    closeComposerDrafts();
+    store = fakeStorage();
+    vi.stubGlobal("window", { localStorage: store });
+    openComposerDraftsFor("u1");
+  });
+
+  const attempt = { signature: "s", key: "k", body: "b", media: [] };
+
+  it("removes drafts and unfinished sends on sign-out, and nothing else", () => {
+    store.setItem("theme", "dark");
+    saveDraft("c1", "half a thought", "note", "2026-12-01T00:00:00Z");
+    saveFailedSend("c1", { signature: "s", key: "k" });
+    saveSendAttempt("u1", "c1", attempt);
+    closeComposerDrafts();
+    expect([...store.map.keys()]).toEqual(["theme"]);
+  });
+
+  it("keeps nothing that is written after sign-out", () => {
+    closeComposerDrafts();
+    saveDraft("c1", "still in the box");
+    saveSendAttempt("u1", "c1", attempt);
+    expect(store.map.size).toBe(0);
+  });
+
+  it("shows the next person none of the last one's drafts", () => {
+    saveDraft("c1", "from the first person");
+    openComposerDraftsFor("u2");
+    expect(loadDraft("c1")).toBe("");
+    expect(store.map.size).toBe(0);
+  });
+
+  it("removes drafts that name nobody", () => {
+    closeComposerDrafts();
+    store.setItem("loonext:composer-draft:c1", "whose is this");
+    openComposerDraftsFor("u1");
+    expect(store.map.size).toBe(0);
+  });
+
+  it("keeps a person's own drafts through a reload", () => {
+    saveDraft("c1", "on my way");
+    const kept = new Map(store.map);
+    closeComposerDrafts();
+    for (const [key, value] of kept) store.setItem(key, value);
+    openComposerDraftsFor("u1");
+    expect(loadDraft("c1")).toBe("on my way");
   });
 });

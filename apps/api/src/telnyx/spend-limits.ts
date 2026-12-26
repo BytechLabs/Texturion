@@ -13,7 +13,7 @@
  */
 
 /** What every production profile must carry at least, in USD per UTC day. */
-const TELNYX_DAILY_SPEND_LIMIT_USD = 25;
+export const TELNYX_DAILY_SPEND_LIMIT_USD = 25;
 
 /** The wire form Telnyx takes: a decimal string with two places. */
 export const TELNYX_DAILY_SPEND_LIMIT = TELNYX_DAILY_SPEND_LIMIT_USD.toFixed(2);

@@ -1,4 +1,7 @@
+import { notFound } from "next/navigation";
+
 import { TaskRoutePanel } from "@/components/tasks/task-route-panel";
+import { isUuid } from "@/lib/uuid";
 
 export const metadata = {
   title: "Task",
@@ -20,5 +23,6 @@ export default async function TaskDetailRoute({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  if (!isUuid(id)) notFound();
   return <TaskRoutePanel taskId={id} />;
 }

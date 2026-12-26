@@ -22,14 +22,14 @@ import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.features.tasks.warningInk
-import com.loonext.android.features.thread.LineAction
 import com.loonext.android.features.thread.isLate
+import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.formatPhone
 import java.time.Duration
 import java.time.Instant
 
-/** Who still owes money, oldest first: they paid, or they need a reminder (D230). */
+/** Who still owes money, oldest first: they paid, or they need a reminder (D248). */
 @Composable
 internal fun MoneyOwedPanel(
     owed: MoneyOwed,

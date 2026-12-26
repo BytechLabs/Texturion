@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Who still owes money, oldest first: they paid, or they need a reminder (D230).
+/// Who still owes money, oldest first: they paid, or they need a reminder (D248).
 struct MoneyOwedPanel: View {
     let owed: MoneyOwed
     let changer: PaymentChanger?

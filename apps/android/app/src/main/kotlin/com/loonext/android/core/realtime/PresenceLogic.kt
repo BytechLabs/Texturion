@@ -1,11 +1,12 @@
 package com.loonext.android.core.realtime
 
 import com.loonext.android.core.i18n.AppStrings
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
 /**
@@ -54,23 +55,20 @@ data class PresenceEntry(
 typealias PresenceMap = Map<String, List<PresenceEntry>>
 
 private fun parseMeta(meta: JsonObject): PresenceEntry? {
-    val userId = meta["user_id"]?.jsonPrimitive?.contentOrNullSafe() ?: return null
-    val conversationId =
-        meta["conversation_id"]?.jsonPrimitive?.contentOrNullSafe() ?: return null
-    return PresenceEntry(
-        userId = userId,
-        displayName = meta["display_name"]?.jsonPrimitive?.contentOrNullSafe().orEmpty(),
-        conversationId = conversationId,
-        // A missing or unparseable timestamp reads as epoch, which the staleness
-        // rule then discards. Dropping the entry outright would be the same
-        // outcome by a less obvious route.
-        at = meta["at"]?.jsonPrimitive?.longOrNull ?: 0L,
-        typing = meta["typing"]?.jsonPrimitive?.booleanOrNull ?: false,
-    )
+    // Another device wrote this entry, so a field of the wrong type drops it.
+    val userId = meta["user_id"].stringOrNull()?.takeIf { it.isNotEmpty() } ?: return null
+    val conversationId = meta["conversation_id"].stringOrNull()?.takeIf { it.isNotEmpty() } ?: return null
+    val displayName = if ("display_name" in meta) meta["display_name"].stringOrNull() ?: return null else ""
+    val at = (meta["at"] as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull ?: return null
+    val typing = if ("typing" in meta) {
+        (meta["typing"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull ?: return null
+    } else {
+        false
+    }
+    return PresenceEntry(userId, displayName, conversationId, at, typing)
 }
 
-private fun kotlinx.serialization.json.JsonPrimitive.contentOrNullSafe(): String? =
-    runCatching { content }.getOrNull()?.takeIf { it.isNotEmpty() && it != "null" }
+internal fun JsonElement?.stringOrNull(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 /** Parse one `{ key: { metas: [...] } }` object into the map shape. */
 private fun parseKeyed(payload: JsonObject): PresenceMap {
@@ -82,8 +80,12 @@ private fun parseKeyed(payload: JsonObject): PresenceMap {
         // `leaves` able to find and remove it — dropping it here would leave a
         // phantom that no diff can ever clear. It also keeps a malformed
         // payload looking like a malformed payload rather than like an absence.
+        //
+        // Every client joins under its own user id, so an entry about anybody
+        // else is dropped.
         out[key] = metas
             ?.mapNotNull { runCatching { parseMeta(it.jsonObject) }.getOrNull() }
+            ?.filter { it.userId == key }
             ?: emptyList()
     }
     return out
@@ -116,6 +118,10 @@ fun applyPresenceDiff(current: PresenceMap, payload: JsonObject): PresenceMap {
 
 /** Every entry across every key, for the shared staleness/label rule. */
 fun presenceEntries(map: PresenceMap): List<PresenceEntry> = map.values.flatten()
+
+/** Only teammates, under the name the workspace knows them by. [names] is keyed by user id. */
+fun teammateEntries(entries: List<PresenceEntry>, names: Map<String, String>): List<PresenceEntry> =
+    entries.mapNotNull { entry -> names[entry.userId]?.let { entry.copy(displayName = it) } }
 
 /**
  * Who else is on this conversation — the Kotlin port of the shared

@@ -2,8 +2,12 @@
 
 import { useRef, useState } from "react";
 
+import { CaptchaCheck } from "@/components/captcha/captcha-check";
+import type { TurnstileHandle } from "@/components/captcha/captcha-check";
+import { FormOutcome } from "@/components/marketing/form-outcome";
 import { Checkbox } from "@/components/ui/checkbox";
 import { clientEnv } from "@/public-env";
+import { captchaCopy } from "@/i18n/marketing/captcha";
 import { compareUiCopy } from "@/i18n/marketing/compare-ui";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { trackComparisonRequested } from "@/lib/analytics/events";
@@ -57,9 +61,12 @@ type Status = "idle" | "submitting" | "sent" | "recorded";
 export function ComparisonEmailForm({
   source = "compare_page",
   locale = "en",
+  children,
 }: {
   source?: "compare_page" | "pricing_page";
   locale?: MarketingLocale;
+  /** The offer above the form. It leaves with the form, so it never stands over the answer. */
+  children?: React.ReactNode;
 }) {
   const copy = compareUiCopy(locale);
   const [email, setEmail] = useState("");
@@ -67,7 +74,10 @@ export function ComparisonEmailForm({
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const [website, setWebsite] = useState("");
-  const confirmationRef = useRef<HTMLParagraphElement>(null);
+  const confirmationRef = useRef<HTMLDivElement>(null);
+
+  const siteKey = clientEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  const captchaRef = useRef<TurnstileHandle>(null);
 
   const submitting = status === "submitting";
   const done = status === "sent" || status === "recorded";
@@ -93,6 +103,12 @@ export function ComparisonEmailForm({
 
     setError(null);
     setStatus("submitting");
+    const turnstileToken = await captchaRef.current?.takeToken();
+    if (turnstileToken === null) {
+      setStatus("idle");
+      setError(copy.formCheckFailed);
+      return;
+    }
     try {
       const response = await fetch(
         `${clientEnv.NEXT_PUBLIC_API_URL}/marketing/comparison`,
@@ -102,10 +118,11 @@ export function ComparisonEmailForm({
           // The server owns the consent wording, but it needs the route's
           // language to choose the exact wording this checkbox displayed and
           // to send the requested comparison in that same language.
-          body: JSON.stringify({ email: trimmed, source, website, locale }),
+          body: JSON.stringify({ email: trimmed, source, website, locale, turnstileToken }),
         },
       );
       if (!response.ok) {
+        captchaRef.current?.reset();
         setStatus("idle");
         setError(
           response.status === 429
@@ -125,112 +142,119 @@ export function ComparisonEmailForm({
       // rather than being left on a button that has disappeared.
       requestAnimationFrame(() => confirmationRef.current?.focus());
     } catch {
+      captchaRef.current?.reset();
       setStatus("idle");
       setError(copy.formError);
     }
   }
 
   if (done) {
+    const sent = status === "sent";
     return (
-      <p
+      <FormOutcome
         ref={confirmationRef}
-        tabIndex={-1}
-        className="fr-body max-w-xl text-[color:var(--fr-ink-70)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--fr-olive)]"
-      >
-        {status === "sent"
-          ? copy.formSent
-          : copy.formRecorded}
-      </p>
+        kind={sent ? "sent" : "failed"}
+        role="status"
+        title={sent ? copy.formSentHeading : copy.formNotSentHeading}
+        body={sent ? copy.formSentBody : copy.formNotSentBody}
+      />
     );
   }
 
   return (
-    <form onSubmit={(event) => { void submit(event); }} className="max-w-xl space-y-3" noValidate>
-      <div className="space-y-1.5">
-        <label
-          htmlFor="comparison-email"
-          className="block text-sm font-semibold text-[color:var(--fr-ink)]"
-        >
-          {copy.formLabel}
-        </label>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            id="comparison-email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            placeholder={copy.formPlaceholder}
-            className={fieldClass}
-            value={email}
-            onChange={(event) => {
-              setEmail(event.target.value);
+    <>
+      {children}
+      <form onSubmit={(event) => { void submit(event); }} className="max-w-xl space-y-3" noValidate>
+        <div className="space-y-1.5">
+          <label
+            htmlFor="comparison-email"
+            className="block text-sm font-semibold text-[color:var(--fr-ink)]"
+          >
+            {copy.formLabel}
+          </label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              id="comparison-email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              placeholder={copy.formPlaceholder}
+              className={fieldClass}
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (error) setError(null);
+              }}
+              disabled={submitting}
+              aria-invalid={error === copy.formInvalid ? true : undefined}
+              aria-describedby={error === null ? undefined : "comparison-email-error"}
+            />
+            {/* Quieter than the page's primary action by construction: an outlined
+                pill against the cobalt fill of "Start for $29". CONVERSION.md §2
+                permits a secondary CTA only on that condition. */}
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex shrink-0 items-center justify-center rounded-full border border-[color:var(--fr-ink-55)]/40 px-5 py-2.5 text-[0.9375rem] font-semibold whitespace-nowrap text-[color:var(--fr-ink)] transition-colors duration-200 ease-out hover:border-[color:var(--fr-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fr-olive)] disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {submitting ? copy.formSending : copy.formSubmit}
+            </button>
+          </div>
+        </div>
+
+        <label className="flex items-start gap-2.5 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink-70)]">
+          <Checkbox
+            checked={consented}
+            onCheckedChange={(checked) => {
+              setConsented(checked === true);
               if (error) setError(null);
             }}
             disabled={submitting}
-            aria-invalid={error === null ? undefined : true}
-            aria-describedby={error === null ? undefined : "comparison-email-error"}
+            className="mt-0.5"
           />
-          {/* Quieter than the page's primary action by construction: an outlined
-              pill against the cobalt fill of "Start for $29". CONVERSION.md §2
-              permits a secondary CTA only on that condition. */}
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex shrink-0 items-center justify-center rounded-full border border-[color:var(--fr-ink-55)]/40 px-5 py-2.5 text-[0.9375rem] font-semibold whitespace-nowrap text-[color:var(--fr-ink)] transition-colors duration-200 ease-out hover:border-[color:var(--fr-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fr-olive)] disabled:cursor-not-allowed disabled:opacity-70"
-          >
-            {submitting ? copy.formSending : copy.formSubmit}
-          </button>
-        </div>
-      </div>
+          <span>{locale === "fr-CA" ? CONSENT_LABEL_FR : CONSENT_LABEL}</span>
+        </label>
 
-      <label className="flex items-start gap-2.5 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink-70)]">
-        <Checkbox
-          checked={consented}
-          onCheckedChange={(checked) => {
-            setConsented(checked === true);
-            if (error) setError(null);
+        {/* Nothing loads from Cloudflare until somebody starts typing. */}
+        {siteKey && email !== "" && (
+          <CaptchaCheck
+            ref={captchaRef}
+            siteKey={siteKey}
+            action="comparison"
+            labels={captchaCopy(locale)}
+          />
+        )}
+
+        {error !== null && (
+          <FormOutcome id="comparison-email-error" kind="failed" role="alert" title={error} />
+        )}
+
+        {/* Honeypot: humans never see it, and a bot that fills it gets a normal
+            success from the API and nothing happens. Hidden the same way the
+            contact form hides its own. */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            width: 1,
+            height: 1,
+            overflow: "hidden",
+              clipPath: "inset(50%)",
+            whiteSpace: "nowrap",
           }}
-          disabled={submitting}
-          className="mt-0.5"
-        />
-        <span>{locale === "fr-CA" ? CONSENT_LABEL_FR : CONSENT_LABEL}</span>
-      </label>
-
-      {error !== null && (
-        <p
-          id="comparison-email-error"
-          role="alert"
-          className="text-sm font-semibold text-[color:var(--fr-ink)]"
         >
-          {error}
-        </p>
-      )}
-
-      {/* Honeypot: humans never see it, and a bot that fills it gets a normal
-          success from the API and nothing happens. Hidden the same way the
-          contact form hides its own. */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: "absolute",
-          width: 1,
-          height: 1,
-          overflow: "hidden",
-            clipPath: "inset(50%)",
-          whiteSpace: "nowrap",
-        }}
-      >
-        <label htmlFor="comparison-website">{copy.formWebsite}</label>
-        <input
-          id="comparison-website"
-          name="website"
-          type="text"
-          tabIndex={-1}
-          autoComplete="off"
-          value={website}
-          onChange={(event) => setWebsite(event.target.value)}
-        />
-      </div>
-    </form>
+          <label htmlFor="comparison-website">{copy.formWebsite}</label>
+          <input
+            id="comparison-website"
+            name="website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={website}
+            onChange={(event) => setWebsite(event.target.value)}
+          />
+        </div>
+      </form>
+    </>
   );
 }

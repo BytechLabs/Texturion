@@ -3,10 +3,12 @@ package com.loonext.android.features.tasks
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.DayHours
-import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.model.TaskRepeat
+import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.features.settings.hasBusinessHours
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -299,7 +301,7 @@ internal class PlannerApi(private val api: ApiClient, private val companyId: Str
 
     suspend fun removeTimeOff(monday: LocalDate, id: String, undo: Boolean = false): PlannerWeek =
         api.deleteReturning<PlannerAnswer>(
-            "/v1/planner/time-off/$id",
+            "/v1/planner/time-off/${pathSegment(id)}",
             companyId,
             query = mapOf("day" to monday.toString(), "days" to LOADED_DAYS.toString(), "task" to task, "undo" to undo.toString()),
         ).week
@@ -422,6 +424,40 @@ internal fun addMinutes(time: String, minutes: Long): String = LocalTime.parse(t
 
 internal fun minutesBetween(start: String, end: String): Long =
     Math.floorMod(ChronoUnit.MINUTES.between(LocalTime.parse(start), LocalTime.parse(end)), DAY_MINUTES)
+
+/** From midnight, and past it when the end is the next morning. */
+private fun spanOf(start: String, end: String): Pair<Long, Long> {
+    val from = minutesBetween("00:00", start)
+    return from to from + minutesBetween(start, end)
+}
+
+/**
+ * What is wrong with a booking while it is being made. The drive there and the
+ * customer's own hours are only known to the server, so for a visit nobody has
+ * changed yet its own warning counts.
+ */
+internal fun PlannerWeek.clashOf(choice: BookingChoice, editing: List<PlannerBooking> = emptyList()): PlannerWarning? {
+    val isAsBooked = editing.isNotEmpty() && choice.dates.size == 1 &&
+        editing.mapNotNull { it.assignee_id }.toSet() == choice.assigneeIds.toSet() &&
+        editing.all { it.date == choice.dates[0] && it.start == choice.start && it.end == choice.end }
+    if (isAsBooked) return editing.firstNotNullOfOrNull { it.warning }
+    val (from, until) = spanOf(choice.start, choice.end)
+    for (date in choice.dates.filter { it >= today }.sorted()) {
+        for (person in people.filter { it.id in choice.assigneeIds }) {
+            val other = bookings.firstOrNull {
+                val (begins, ends) = spanOf(it.start, it.end)
+                it.assignee_id == person.id && it.date == date && it.task_id != choice.taskId && begins < until && ends > from &&
+                    task(it.task_id)?.done != true
+            }
+            if (other != null) return PlannerWarning("overlap", title = task(other.task_id)?.title)
+            val day = person.days[date] ?: continue
+            if (day.off) return PlannerWarning("off")
+            val isOutside = from < spanOf(day.start, day.end).first || until > spanOf(day.start, day.end).second
+            if (isOutside && hasBusinessHours(person.hours)) return PlannerWarning("hours")
+        }
+    }
+    return null
+}
 
 /** Everybody booked on the same task at the same time: one visit, which is moved and changed together. */
 internal fun PlannerWeek.visitOf(booking: PlannerBooking): List<PlannerBooking> {

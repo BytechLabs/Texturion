@@ -55,19 +55,25 @@ enum PresenceTiming {
 /// means guessing which entry went.
 typealias PresenceMap = [String: [PresenceEntry]]
 
+/// The largest whole number JSON carries exactly. Whoever is viewing publishes
+/// their own time, and one beyond this cannot be turned into an `Int` or
+/// subtracted from the clock.
+private let latestTimestampMs: Double = 9_007_199_254_740_991
+
+/// Nil drops an entry that is not in the agreed shape: entries are published by
+/// other phones and browsers, never checked by the server.
 private func parseMeta(_ meta: [String: Any]) -> PresenceEntry? {
     guard let userId = meta["user_id"] as? String, !userId.isEmpty,
-          let conversationId = meta["conversation_id"] as? String, !conversationId.isEmpty
+          let conversationId = meta["conversation_id"] as? String, !conversationId.isEmpty,
+          let at = (meta["at"] as? NSNumber)?.doubleValue, (0 ... latestTimestampMs).contains(at)
     else { return nil }
-    // A missing or unparseable timestamp reads as epoch, which the staleness
-    // rule then discards. Dropping the entry outright would reach the same
-    // outcome by a less obvious route.
-    let at = (meta["at"] as? Int) ?? Int((meta["at"] as? Double) ?? 0)
+    let name = meta["display_name"]
+    guard name == nil || name is NSNull || name is String else { return nil }
     return PresenceEntry(
         userId: userId,
-        displayName: (meta["display_name"] as? String) ?? "",
+        displayName: (name as? String) ?? "",
         conversationId: conversationId,
-        at: at,
+        at: Int(at),
         typing: (meta["typing"] as? Bool) ?? false
     )
 }
@@ -76,12 +82,17 @@ private func parseMeta(_ meta: [String: Any]) -> PresenceEntry? {
 private func parseKeyed(_ payload: [String: Any]) -> PresenceMap {
     var out: PresenceMap = [:]
     for (key, value) in payload {
-        let metas = (value as? [String: Any])?["metas"] as? [[String: Any]]
+        let metas = (value as? [String: Any])?["metas"] as? [Any]
         // A key whose metas are missing or unreadable is STILL a key that is
         // present. Recording it empty rather than skipping keeps a later
         // `leaves` able to remove it — dropping it here would leave a phantom
         // no diff can ever clear.
-        out[key] = metas?.compactMap(parseMeta) ?? []
+        //
+        // An entry under somebody else's key is dropped: a connection speaks for
+        // one person.
+        out[key] = metas?
+            .compactMap { ($0 as? [String: Any]).flatMap(parseMeta) }
+            .filter { $0.userId == key } ?? []
     }
     return out
 }
@@ -111,6 +122,24 @@ func applyPresenceDiff(_ current: PresenceMap, _ payload: [String: Any]) -> Pres
 /// Every entry across every key, for the rule below.
 func presenceEntries(_ map: PresenceMap) -> [PresenceEntry] {
     map.values.flatMap { $0 }
+}
+
+/// Only teammates, under the name the workspace knows them by.
+func teammateEntries(_ entries: [PresenceEntry], members: [Member]) -> [PresenceEntry] {
+    var names: [String: String] = [:]
+    for member in members where member.deactivated_at == nil {
+        names[member.user_id] = member.display_name
+    }
+    return entries.compactMap { entry in
+        guard let name = names[entry.userId] else { return nil }
+        return PresenceEntry(
+            userId: entry.userId,
+            displayName: name,
+            conversationId: entry.conversationId,
+            at: entry.at,
+            typing: entry.typing
+        )
+    }
 }
 
 /// Who else is on this conversation — the Swift port of the shared

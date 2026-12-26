@@ -95,99 +95,104 @@ private struct MyDevicesCard: View {
     @State private var busy = false
     @State private var confirmingAll = false
     @State private var showsAll = false
+    @State private var target: FoldedDevice?
     @State private var actionError: String?
 
     @Environment(\.appLocale) private var appLocale
 
-    private var shown: [DeviceSession] {
-        let ordered = orderMyDevices(sessions)
-        return showsAll ? ordered : Array(ordered.prefix(devicesShown))
-    }
-    private var others: Int { sessions.filter { !$0.isCurrent }.count }
+    private var devices: [FoldedDevice] { foldDevices(sessions, locale: appLocale) }
+    private var others: Int { devices.filter { !$0.isCurrent }.count }
 
     private func t(_ key: String) -> String {
         AppStrings.translate(appLocale, key)
     }
 
     var body: some View {
+        let devices = devices
+        let shown = showsAll ? devices : Array(devices.prefix(devicesShown))
         SettingsCard(title: t("settings.devicesMineTitle"), anchor: "my-devices") {
             VStack(alignment: .leading, spacing: 0) {
-                if sessions.isEmpty {
+                if devices.isEmpty {
                     ReadOnlyLine(t("settings.devicesNoneSignedIn"))
                 }
-                ForEach(Array(shown.enumerated()), id: \.element.id) { index, session in
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, device in
                     if index > 0 { Divider() }
-                    DeviceRow(
-                        client: session.clientKind,
-                        location: session.location,
-                        lastActiveAt: session.last_active_at,
-                        userAgent: session.user_agent,
-                        current: session.isCurrent
-                    ) {
-                        // No confirm on a single device of your own: it is
-                        // small and reversible (they sign back in). The pause
-                        // is spent on the two actions that are not.
-                        if !session.isCurrent {
-                            Button(t("settings.devicesSignOut")) { signOut(session.id) }
-                                .buttonStyle(.secondary)
-                                .controlSize(.small)
-                                .disabled(busy)
-                        }
-                    }
+                    DeviceRow(device: device, onOpen: opening(device))
+                }
+                if devices.count > shown.count {
+                    Divider()
+                    ItemRow(
+                        title: AppStrings.translate(
+                            appLocale, "settings.devicesShowAll", ["count": "\(devices.count)"]
+                        ),
+                        onOpen: { showsAll = true }
+                    )
                 }
 
                 if others > 0 {
-                    WrappingRows(spacing: 8) {
-                        if sessions.count > shown.count {
-                            Button(
-                                AppStrings.translate(
-                                    appLocale, "settings.devicesShowAll", ["count": "\(sessions.count)"]
-                                )
-                            ) { showsAll = true }
-                                .buttonStyle(.secondary)
+                    Button(t("settings.devicesSignOutEverywhere")) { confirmingAll = true }
+                        .buttonStyle(.secondary)
+                        .disabled(busy)
+                        .padding(.top, 12)
+                        // One presentation per view: this sheet hangs off its button, and
+                        // the one for a single device off the card.
+                        .sheet(isPresented: $confirmingAll, onDismiss: { actionError = nil }) {
+                            signOutAllSheet
                         }
-                        Button(t("settings.devicesSignOutEverywhere")) { confirmingAll = true }
-                            .buttonStyle(.secondary)
-                            .disabled(busy)
-                    }
-                    .padding(.top, 12)
                 }
             }
         }
-        // Ethical friction, once: everything-at-once is not reversible in the
-        // way one device is, so it gets a pause and a sentence about what
-        // actually happens.
-        .sheet(isPresented: $confirmingAll) {
+        .sheet(item: $target, onDismiss: { actionError = nil }) { device in
+            let detail = deviceDetail(device, locale: appLocale)
             ConfirmSheet(
-                title: t("settings.devicesSignOutEverywhereTitle"),
-                // One sentence per count: French agrees the verb and the noun with
-                // the number.
-                message: others == 1
-                    ? t("settings.devicesSignOutEverywhereBodyOne")
-                    : AppStrings.translate(
-                        appLocale,
-                        "settings.devicesSignOutEverywhereBody",
-                        ["count": "\(others)"]
-                    ),
-                confirmLabel: t("settings.devicesSignThemOut"),
+                title: device.name,
+                message: detail.visible,
+                messageSpoken: detail.spoken,
+                confirmLabel: t("settings.devicesSignOut"),
                 destructive: true,
                 pending: busy,
                 error: actionError,
-                onConfirm: { signOutEverywhereElse() },
-                onDismiss: { confirmingAll = false }
+                onConfirm: { signOut(device) },
+                onDismiss: { target = nil }
             )
         }
     }
 
-    private func signOut(_ sessionId: String) {
+    /// This device is signed out from the account menu, so its row opens nothing.
+    private func opening(_ device: FoldedDevice) -> (@MainActor () -> Void)? {
+        guard !device.isCurrent else { return nil }
+        return { target = device }
+    }
+
+    private var signOutAllSheet: some View {
+        ConfirmSheet(
+            title: t("settings.devicesSignOutEverywhereTitle"),
+            // One sentence per count: French agrees the verb and the noun with the number.
+            message: others == 1
+                ? t("settings.devicesSignOutEverywhereBodyOne")
+                : AppStrings.translate(
+                    appLocale, "settings.devicesSignOutEverywhereBody", ["count": "\(others)"]
+                ),
+            confirmLabel: t("settings.devicesSignThemOut"),
+            destructive: true,
+            pending: busy,
+            error: actionError,
+            onConfirm: { signOutEverywhereElse() },
+            onDismiss: { confirmingAll = false }
+        )
+    }
+
+    private func signOut(_ device: FoldedDevice) {
         busy = true
+        actionError = nil
         Task {
             do {
-                _ = try await scope.repo.revokeMySession(sessionId: sessionId)
+                try await scope.repo.revokeMySessions(device.sessionIds)
+                target = nil
                 scope.showMessage(t("settings.devicesSignedOutThatOne"))
                 onChanged()
             } catch {
-                scope.showMessage(error.userMessage)
+                actionError = error.userMessage
             }
             busy = false
         }
@@ -196,11 +201,13 @@ private struct MyDevicesCard: View {
     private func signOutEverywhereElse() {
         busy = true
         actionError = nil
+        // The lines on the list, not the sign-ins folded into them.
+        let count = others
         Task {
             do {
                 let result = try await scope.repo.revokeMyOtherSessions()
                 confirmingAll = false
-                scope.showMessage(signedOutMessage(result.endedSessions))
+                scope.showMessage(signedOutMessage(result.endedSessions == 0 ? 0 : count))
                 onChanged()
             } catch {
                 actionError = error.userMessage
@@ -238,17 +245,18 @@ private struct TeamDevicesCard: View {
     }
 
     var body: some View {
-        let teammates = teammatesToSignOut(members, viewerId: scope.me.user_id)
+        let teammates = devicesByTeammate(
+            sessions,
+            teammates: teammatesToSignOut(members, viewerId: scope.me.user_id),
+            fallbackName: t("settings.devicesCrewMemberFallback")
+        )
         VStack(alignment: .leading, spacing: 0) {
             if !teammates.isEmpty {
                 SettingsCard(title: t("settings.devicesCrewTitle"), anchor: "crew-devices") {
-                    rows(
-                        devicesByTeammate(
-                            sessions,
-                            teammates: teammates,
-                            fallbackName: t("settings.devicesCrewMemberFallback")
-                        )
-                    )
+                    ForEach(Array(teammates.enumerated()), id: \.element.id) { index, teammate in
+                        if index > 0 { Divider() }
+                        row(teammate)
+                    }
                 }
             }
         }
@@ -268,17 +276,6 @@ private struct TeamDevicesCard: View {
         }
     }
 
-    @ViewBuilder
-    private func rows(_ teammates: [TeammateDevices]) -> some View {
-        if teammates.isEmpty {
-            ReadOnlyLine(t("settings.devicesCrewNoneSignedIn"))
-        }
-        ForEach(Array(teammates.enumerated()), id: \.element.id) { index, teammate in
-            if index > 0 { Divider() }
-            row(teammate)
-        }
-    }
-
     private func row(_ teammate: TeammateDevices) -> some View {
         let summary = timedText(locale: appLocale) { time in
             AppStrings.translate(
@@ -287,29 +284,11 @@ private struct TeamDevicesCard: View {
                 ["count": "\(teammate.count)", "when": time(teammate.lastActiveAt)]
             )
         }
-        return HStack(spacing: 12) {
+        return ItemRow(title: teammate.name, detail: summary, onOpen: { target = teammate }) {
             InitialsAvatar(name: teammate.name, size: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(teammate.name)
-                    .font(.golos(15))
-                    .foregroundStyle(BrandColor.ink)
-                Text(summary.visible)
-                    .spokenAs(summary)
-                    .font(.golos(12))
-                    .foregroundStyle(BrandColor.muted600)
-            }
-            Spacer(minLength: 4)
-            Button(t("settings.devicesSignOut")) { target = teammate }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .disabled(busy)
-                .accessibilityLabel(
-                    AppStrings.translate(
-                        appLocale, "settings.devicesSignMemberOutAria", ["name": teammate.name]
-                    )
-                )
+        } sign: {
+            EmptyView()
         }
-        .padding(.vertical, 10)
     }
 
     private func signOutMember(_ memberId: String, who: String) {
@@ -347,87 +326,55 @@ private struct TeamDevicesCard: View {
 
 // MARK: - One row
 
-/// The person reads down the list looking for the one that is not theirs, so which app
-/// and roughly where come first. A browser is named from its user agent; the string
-/// itself tells nobody anything and never shows.
+/// Where a device was, and when. This one is in use now, so only where.
 @MainActor
-private struct DeviceRow<Action: View>: View {
-    let client: String
-    let location: String?
-    let lastActiveAt: String
-    let userAgent: String?
-    let current: Bool
-    let action: () -> Action
+private func deviceDetail(_ device: FoldedDevice, locale: String?) -> TimedText {
+    timedText(locale: locale) { time in
+        let count = device.sessionIds.count
+        var lines = [device.location].compactMap { $0 }
+        if !device.isCurrent {
+            let when = time(device.lastActiveAt)
+            lines.append(
+                count == 1
+                    ? AppStrings.translate(locale, "settings.devicesLastActive", ["when": when])
+                    : AppStrings.translate(
+                        locale, "settings.deviceSignIns", ["count": "\(count)", "when": when]
+                    )
+            )
+        }
+        return lines.joined(separator: "\n")
+    }
+}
+
+/// One device. Which app and roughly where come first: the reader is looking for the one
+/// that isn't theirs.
+@MainActor
+private struct DeviceRow: View {
+    let device: FoldedDevice
+    let onOpen: (@MainActor () -> Void)?
 
     @Environment(\.appLocale) private var appLocale
 
-    // Explicit rather than memberwise: the trailing closure is a ViewBuilder,
-    // and this file cannot be compiled on the box it was written on (there is
-    // no Xcode here — see docs), so nothing is left to inference that can be
-    // spelled out.
-    init(
-        client: String,
-        location: String?,
-        lastActiveAt: String,
-        userAgent: String?,
-        current: Bool,
-        @ViewBuilder action: @escaping () -> Action
-    ) {
-        self.client = client
-        self.location = location
-        self.lastActiveAt = lastActiveAt
-        self.userAgent = userAgent
-        self.current = current
-        self.action = action
-    }
-
-    private var browser: String? {
-        guard client == SessionClient.web, let userAgent else { return nil }
-        return browserOnSystem(userAgent, locale: appLocale)
-    }
-
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: deviceClientSymbol(client))
+        let detail = deviceDetail(device, locale: appLocale)
+        ItemRow(
+            title: device.name,
+            detail: detail.visible.isEmpty ? nil : detail,
+            detailLines: 4,
+            onOpen: onOpen
+        ) {
+            Image(systemName: deviceClientSymbol(device.client))
                 .font(.scaled(IconSize.standard))
-                .foregroundStyle(current ? BrandColor.olive : BrandColor.muted600)
+                .foregroundStyle(device.isCurrent ? BrandColor.olive : BrandColor.muted600)
                 .frame(width: 22)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 8) {
-                    Text(browser ?? deviceClientLabel(client, locale: appLocale))
-                        .font(.golos(15))
-                        .foregroundStyle(BrandColor.ink)
-                    if current {
-                        StatusPill(
-                            label: AppStrings.translate(
-                                appLocale, "settings.devicesThisDevice"
-                            ),
-                            tone: .neutral
-                        )
-                    }
-                }
-                if let location {
-                    Text(location)
-                        .font(.golos(12))
-                        .foregroundStyle(BrandColor.muted600)
-                        .lineLimit(1)
-                }
-                if !current {
-                    let activity = timedText(locale: appLocale) { time in
-                        AppStrings.translate(
-                            appLocale, "settings.devicesLastActive", ["when": time(lastActiveAt)]
-                        )
-                    }
-                    Text(activity.visible)
-                        .spokenAs(activity)
-                        .font(.golos(12))
-                        .foregroundStyle(BrandColor.muted600)
-                }
+        } sign: {
+            if device.isCurrent {
+                StatusPill(
+                    label: AppStrings.translate(appLocale, "settings.devicesThisDevice"),
+                    tone: .neutral
+                )
             }
-            Spacer(minLength: 4)
-            action()
         }
-        .padding(.vertical, 10)
     }
 }
 

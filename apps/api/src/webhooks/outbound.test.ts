@@ -13,8 +13,10 @@ import { getDb } from "../db";
 import type { Env } from "../env";
 import { restMatch, rpcMatch, stubRoute } from "../test/messaging-support";
 import { completeEnv, stubFetch } from "../test/support";
-import { deliverWebhookBatch } from "./outbound-deliver";
+import { deliverOutboundWebhooks, deliverWebhookBatch } from "./outbound-deliver";
 import { enqueueWebhookEvent } from "./outbound";
+import { openSigningSecret, sealSigningSecret, sealStoredSecrets } from "./signing-secret";
+import type { StoredSigningSecret } from "./signing-secret";
 
 const COMPANY = "11111111-1111-4111-8111-111111111111";
 const ENDPOINT = "22222222-2222-4222-8222-222222222222";
@@ -149,8 +151,12 @@ function claimed(overrides: Partial<Record<string, unknown>> = {}) {
 function endpointRow(overrides: Partial<Record<string, unknown>> = {}) {
   return {
     id: ENDPOINT,
+    company_id: COMPANY,
     url: URL_OK,
     secret: SECRET,
+    secret_ciphertext: null,
+    secret_iv: null,
+    secret_key_version: null,
     active: true,
     ...overrides,
   };
@@ -293,9 +299,8 @@ describe(deliverWebhookBatch, () => {
     };
     expect(body.status).toBe("pending");
     expect(body.response_status).toBe(500);
-    // The receiver's own response is safe to keep; nothing from our payload is.
-    expect(body.last_error).toContain("500");
-    expect(body.last_error).not.toContain("message_id");
+    // The status code, and nothing the receiver wrote.
+    expect(body.last_error).toBe("HTTP 500");
     const gap = new Date(body.next_attempt_at).getTime() - before;
     expect(gap).toBeGreaterThanOrEqual(29_000);
     expect(gap).toBeLessThan(45_000);
@@ -442,6 +447,135 @@ describe("#581 a paused endpoint receives nothing further", () => {
 
     expect(posted).toBe(1);
     expect(result).toMatchObject({ delivered: 1 });
+  });
+});
+
+describe("an address the rules no longer allow", () => {
+  it.each([
+    ["https://hooks.example.com:8443/loonext", "webhooks.urlError.otherPort"],
+    ["https://edge.loonext.com/hook", "webhooks.urlError.ourOwnHost"],
+    ["https://10.0.0.5/hook", "webhooks.urlError.privateHost"],
+  ])("sends nothing to %s and stops with the reason", async (url, reason) => {
+    const claim = stubRoute(rpcMatch(env, "api_claim_webhook_deliveries"), () => [claimed()]);
+    const endpoints = stubRoute(restMatch(env, "GET", "webhook_endpoints"), () => [endpointRow({ url })]);
+    const update = stubRoute(restMatch(env, "PATCH", "webhook_deliveries"), () => []);
+    const stop = stubRoute(rpcMatch(env, "api_stop_webhook_endpoint"), () => true);
+    const receiver = stubRoute((sent) => sent.href === url, () => new Response(null, { status: 204 }));
+    stubFetch(claim.route, endpoints.route, update.route, stop.route, receiver.route);
+
+    await expect(deliverWebhookBatch(getDb(env), env)).resolves.toMatchObject({
+      delivered: 0, failed: 1, disabled: 1,
+    });
+
+    expect(receiver.calls).toHaveLength(0);
+    expect(update.calls[0]?.body).toMatchObject({ status: "failed" });
+    expect(stop.calls[0]?.body).toEqual({ p_endpoint_id: ENDPOINT, p_reason: reason });
+  });
+
+  it("stops an address on another port before its next event, and leaves :443 alone", async () => {
+    const endpoints = stubRoute(restMatch(env, "GET", "webhook_endpoints"), () => [
+      { id: ENDPOINT, url: "https://hooks.example.com:8443/loonext" },
+      { id: DELIVERY, url: "https://hooks.example.com:443/loonext" },
+    ]);
+    const stop = stubRoute(rpcMatch(env, "api_stop_webhook_endpoint"), () => true);
+    const claim = stubRoute(rpcMatch(env, "api_claim_webhook_deliveries"), () => []);
+    stubFetch(endpoints.route, stop.route, claim.route);
+
+    await expect(deliverOutboundWebhooks(env)).resolves.toBe(0);
+    expect(endpoints.calls[0]?.url.searchParams.get("active")).toBe("eq.true");
+    expect(stop.calls.map(({ body }) => body)).toEqual([
+      { p_endpoint_id: ENDPOINT, p_reason: "webhooks.urlError.otherPort" },
+    ]);
+  });
+
+  it("still delivers when that check fails", async () => {
+    const endpoints = stubRoute(restMatch(env, "GET", "webhook_endpoints"), () =>
+      Response.json({ code: "fixture" }, { status: 400 }));
+    const claim = stubRoute(rpcMatch(env, "api_claim_webhook_deliveries"), () => []);
+    stubFetch(endpoints.route, claim.route);
+    await expect(deliverOutboundWebhooks(env)).resolves.toBe(0);
+    expect(claim.calls[0]?.body).toMatchObject({ p_opens_sealed: true });
+  });
+});
+
+describe("a sealed signing secret", () => {
+  const sealedEnv: Env = {
+    ...completeEnv(),
+    CALENDAR_TOKEN_ENCRYPTION_KEYS: JSON.stringify({ v1: "A".repeat(43), v2: `${"B".repeat(42)}A` }),
+    CALENDAR_TOKEN_ENCRYPTION_ACTIVE_KEY: "v2",
+  };
+  const owner = { companyId: COMPANY, endpointId: ENDPOINT };
+
+  it("signs a delivery with the same secret the receiver was given", async () => {
+    const sealed = await sealSigningSecret(sealedEnv, owner, SECRET);
+    expect(sealed.secret).toBeNull();
+    expect(JSON.stringify(sealed)).not.toContain(SECRET);
+
+    const claim = stubRoute(rpcMatch(sealedEnv, "api_claim_webhook_deliveries"), () => [claimed()]);
+    const endpoints = stubRoute(restMatch(sealedEnv, "GET", "webhook_endpoints"), () => [endpointRow({ ...sealed })]);
+    const update = stubRoute(restMatch(sealedEnv, "PATCH", "webhook_deliveries"), () => []);
+    const outcome = stubRoute(rpcMatch(sealedEnv, "api_record_webhook_delivery_outcome"), () => false);
+    let isVerified = false;
+    stubFetch(claim.route, endpoints.route, update.route, outcome.route, async (url, request) => {
+      if (url.href !== URL_OK) return undefined;
+      isVerified = await verifySignature(
+        request.headers.get("loonext-signature") ?? "", await request.clone().text(), SECRET,
+      );
+      return new Response(null, { status: 204 });
+    });
+
+    await deliverWebhookBatch(getDb(sealedEnv), sealedEnv);
+    expect(isVerified).toBe(true);
+  });
+
+  it("opens only for the endpoint it was sealed for", async () => {
+    const sealed = await sealSigningSecret(sealedEnv, owner, SECRET);
+    const row = { ...sealed, id: ENDPOINT, company_id: COMPANY };
+    await expect(openSigningSecret(sealedEnv, row)).resolves.toBe(SECRET);
+    await expect(openSigningSecret(sealedEnv, { ...row, id: DELIVERY })).rejects.toThrow("operation failed");
+  });
+
+  it("seals the secrets stored before there was a key, and moves the rest to the current key", async () => {
+    const retired = await sealSigningSecret(
+      { ...sealedEnv, CALENDAR_TOKEN_ENCRYPTION_ACTIVE_KEY: "v1" }, { ...owner, endpointId: DELIVERY }, "whsec_old",
+    );
+    const read = stubRoute(restMatch(sealedEnv, "GET", "webhook_endpoints"), ({ url }) =>
+      url.searchParams.has("secret") ? [endpointRow()] : [endpointRow({ id: DELIVERY, ...retired })]);
+    const write = stubRoute(restMatch(sealedEnv, "PATCH", "webhook_endpoints"), () => []);
+    stubFetch(read.route, write.route);
+
+    await expect(sealStoredSecrets(sealedEnv, getDb(sealedEnv))).resolves.toBe(2);
+
+    const [plain, moved] = write.calls;
+    // Only a row that still holds what was read is written, and no secret is in the address.
+    expect(plain.url.searchParams.get("secret")).toBe("not.is.null");
+    expect(moved.url.searchParams.get("secret_ciphertext")).toBe(`eq.${retired.secret_ciphertext}`);
+    const written = plain.body as StoredSigningSecret;
+    expect(written).toMatchObject({ secret: null, secret_key_version: "v2" });
+    await expect(openSigningSecret(sealedEnv, { ...written, id: ENDPOINT, company_id: COMPANY })).resolves.toBe(SECRET);
+    await expect(
+      openSigningSecret(sealedEnv, { ...(moved.body as StoredSigningSecret), id: DELIVERY, company_id: COMPANY }),
+    ).resolves.toBe("whsec_old");
+  });
+
+  it("seals the others when one secret's key is gone", async () => {
+    const read = stubRoute(restMatch(sealedEnv, "GET", "webhook_endpoints"), ({ url }) => [
+      url.searchParams.has("secret")
+        ? endpointRow()
+        : endpointRow({ id: DELIVERY, secret: null, secret_ciphertext: "x", secret_iv: "x", secret_key_version: "v0" }),
+    ]);
+    const write = stubRoute(restMatch(sealedEnv, "PATCH", "webhook_endpoints"), () => []);
+    stubFetch(read.route, write.route);
+
+    await expect(sealStoredSecrets(sealedEnv, getDb(sealedEnv))).rejects.toThrow("could not be sealed");
+    expect(write.calls.map(({ url }) => url.searchParams.get("id"))).toEqual([`eq.${ENDPOINT}`]);
+  });
+
+  it("leaves everything as it is while there is no key", async () => {
+    await expect(sealStoredSecrets(env, getDb(env))).resolves.toBe(0);
+    await expect(sealSigningSecret(env, owner, SECRET)).resolves.toMatchObject({
+      secret: SECRET, secret_ciphertext: null,
+    });
   });
 });
 

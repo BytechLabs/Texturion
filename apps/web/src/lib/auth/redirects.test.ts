@@ -92,6 +92,8 @@ describe("middleware redirect logic (SPEC §10, G12)", () => {
     expect(safeNextPath("/inbox/abc-123")).toBe("/inbox/abc-123");
     expect(safeNextPath("https://evil.example")).toBe("/for-you");
     expect(safeNextPath("//evil.example")).toBe("/for-you");
+    expect(safeNextPath("/.//evil.example")).toBe("/for-you");
+    expect(safeNextPath("/inbox/../settings")).toBe("/settings");
     expect(safeNextPath(null)).toBe("/for-you");
     expect(safeNextPath("")).toBe("/for-you");
   });

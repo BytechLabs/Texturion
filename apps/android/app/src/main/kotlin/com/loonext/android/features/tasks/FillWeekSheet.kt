@@ -139,7 +139,7 @@ internal fun FillWeekSheet(
                 if (noRoom.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SheetHeading(t("contactsTasks.planNoRoom"))
-                        for (task in noRoom) NoRoomRow(task.title)
+                        for (task in noRoom) NoRoomRow(task, week.today)
                     }
                 }
             }
@@ -181,13 +181,14 @@ internal fun SheetHeading(text: String) {
 
 /** A task that stays where it is. Nothing to tick. */
 @Composable
-private fun NoRoomRow(title: String) {
-    Text(
-        title,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth()
+private fun NoRoomRow(task: PlannerTask, today: String) {
+    Column(
+        Modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium)
             .padding(horizontal = 14.dp, vertical = 10.dp),
-    )
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(task.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        DueLine(task, today)
+    }
 }

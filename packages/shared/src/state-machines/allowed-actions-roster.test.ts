@@ -104,13 +104,13 @@ const ROSTER: Record<string, Served> = {
   },
   phone_number: {
     api: "apps/api/src/routes/numbers.ts",
-    web: "apps/web/src/components/settings/number-card.tsx",
+    web: "apps/web/src/components/settings/number-row.tsx",
     android: `${ANDROID  }features/settings/NumbersSection.kt`,
     ios: `${IOS  }Features/Settings/NumbersSection.swift`,
   },
   port: {
     api: "apps/api/src/routes/porting.ts",
-    web: "apps/web/src/components/settings/port-card.tsx",
+    web: "apps/web/src/components/settings/port-row.tsx",
     android: `${ANDROID  }features/settings/PortCards.kt`,
     ios: `${IOS  }Features/Settings/PortCards.swift`,
   },
@@ -122,7 +122,7 @@ const ROSTER: Record<string, Served> = {
   },
   text_enablement: {
     api: "apps/api/src/routes/text-enablement.ts",
-    web: "apps/web/src/components/settings/text-enable-card.tsx",
+    web: "apps/web/src/components/settings/landline-row.tsx",
     android: `${ANDROID  }features/settings/TextEnableCards.kt`,
     ios: `${IOS  }Features/Settings/TextEnableCards.swift`,
   },

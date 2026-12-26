@@ -3,7 +3,7 @@
  *
  * #594 — the release dialog, when the server asks who is doing this.
  *
- * `number-card.release.test.tsx` already pins who gets offered the control and
+ * `number-row.release.test.tsx` already pins who gets offered the control and
  * what the paragraph behind it says. Nothing pinned the half that happens AFTER
  * the owner has typed their own number back and pressed the red button: the
  * server refuses on a role check alone (#537) and asks for proof, and the six

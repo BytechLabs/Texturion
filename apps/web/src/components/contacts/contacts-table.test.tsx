@@ -7,10 +7,11 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
 
+import { PageHeader } from "@/components/ui/page-header";
 import type { ContactListItem } from "@/lib/api/types";
 import { ContactsTable } from "./contacts-table";
 
@@ -270,5 +271,53 @@ describe("a row starts its contact's read", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /Dana/ }));
     expect(prefetch).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
+  });
+});
+
+describe("picking contacts", () => {
+  function Page() {
+    const [picking, setPicking] = useState(false);
+    return (
+      <QueryClientProvider client={client}>
+        <PageHeader
+          title="Contacts"
+          picking={picking}
+          secondary={<button type="button">Export</button>}
+          primary={<button type="button">New contact</button>}
+        />
+        <ContactsTable onPickingChange={setPicking} />
+      </QueryClientProvider>
+    );
+  }
+
+  it("CL-13: the header's buttons step aside, in their place, until the last row is let go", () => {
+    render(<Page />);
+    const main = screen.getByRole("button", { name: "New contact" });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Dana/ }));
+    expect(screen.getByText("1 selected")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "New contact" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    expect(main.isConnected).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Dana/ }));
+    expect(screen.getByRole("button", { name: "New contact" })).toBe(main);
+  });
+
+  it("CL-14: a press on a row picks it instead of opening it, on its name and number too", () => {
+    render(<Page />);
+    const box = (name: RegExp) => screen.getByRole("checkbox", { name });
+    fireEvent.click(box(/Dana/));
+    const sam = screen.getByText("Sam").closest("tr") as HTMLElement;
+    fireEvent.click(sam.querySelectorAll("td")[3]);
+    expect(box(/Sam/).getAttribute("aria-checked")).toBe("true");
+    const number = sam.querySelector("td button:not([role=checkbox])")!;
+    fireEvent.click(number);
+    expect(box(/Sam/).getAttribute("aria-checked")).toBe("false");
+    expect(fireEvent.click(screen.getByRole("link", { name: "Sam" }))).toBe(false);
+    expect(screen.getByText("2 selected")).toBeDefined();
+    expect(router.push).not.toHaveBeenCalled();
+    fireEvent.click(box(/Sam/));
+    fireEvent.click(box(/Dana/));
+    fireEvent.click(sam.querySelectorAll("td")[3]);
+    expect(router.push).toHaveBeenCalledWith("/contacts/ct-2");
   });
 });

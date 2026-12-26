@@ -65,6 +65,24 @@ describe("Resend", () => {
     expect(resendCalls(h)).toEqual([]);
   });
 
+  it("checks every message of a batch before sending any", async () => {
+    const h = harness();
+    const batch = (...to: string[]) =>
+      h.call("/resend/emails/batch", { body: to.map((address) => ({ ...MAIL, to: [address] })) });
+    await expect(ruleOf(await batch("delivered@resend.dev", "someone@example.com"))).resolves.toBe(
+      "resend.recipient_refused",
+    );
+    await expect(ruleOf(await batch())).resolves.toBe("request.body_invalid");
+    expect(h.outbound).toEqual([]);
+
+    expect((await batch("Test <delivered@resend.dev>", "bounced@resend.dev")).status).toBe(200);
+    expect(h.outbound.map(({ url }) => url)).toEqual(["https://api.resend.com/emails/batch"]);
+    expect(JSON.parse(h.outbound[0].body)).toMatchObject([
+      { to: ["delivered@resend.dev"] },
+      { to: ["bounced@resend.dev"] },
+    ]);
+  });
+
   it("sends to the robot mailbox only under the S34 lease, while the edge reports it alive", async () => {
     const h = await ready();
     const robot = "rig-robot+invite@loonext.com";
@@ -99,11 +117,10 @@ describe("Resend", () => {
     expect(h.outbound.filter(({ url }) => url === "https://api.resend.com/emails")).toHaveLength(11);
   });
 
-  it("fails closed without its key, and on any path but /emails", async () => {
+  it("fails closed without its key, and on any path but the two that send", async () => {
     const h = harness({ env: { RESEND_API_KEY: "" } });
     await expect(ruleOf(await send(h, "delivered@resend.dev"))).resolves.toBe("resend.key_missing");
     const keyed = harness();
-    await expect(ruleOf(await keyed.call("/resend/emails/batch", { body: [] }))).resolves.toBe("resend.path_refused");
     await expect(ruleOf(await keyed.call("/resend/domains"))).resolves.toBe("resend.path_refused");
   });
 

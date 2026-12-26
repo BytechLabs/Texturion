@@ -61,6 +61,7 @@ async function remote(overrides: Partial<CalendarRemoteEvent> = {}): Promise<Cal
 async function run(
   changes: CalendarVisitChange[],
   calendar: Partial<CalendarProvider> = {},
+  outOfTime = () => false,
 ) {
   const store = {
     claim: vi
@@ -92,6 +93,7 @@ async function run(
     workerId: "worker-1",
     retrySeconds: () => 60,
     errorCode: () => "failed",
+    outOfTime,
   });
   return { store, provider, authorize };
 }
@@ -238,5 +240,10 @@ describe("booked visits in a connected calendar (D221)", () => {
     const { store } = await run([VISIT, { ...VISIT, booking_id: "booking-2" }], { createEvent });
     expect(createEvent).toHaveBeenCalledOnce();
     expect(store.forget).not.toHaveBeenCalled();
+  });
+
+  it("leaves the calendars for the next run when this one is out of time", async () => {
+    const { store } = await run([VISIT], {}, () => true);
+    expect(store.claim).not.toHaveBeenCalled();
   });
 });

@@ -13,6 +13,7 @@ import { formatScheduleDay, formatWallDay, formatWallTimes } from "@/lib/format/
 
 import { tasksToBook, useFilledWeek } from "./planner-data";
 import type { BookingChange, PlannerWeek } from "./planner-data";
+import { DueLine } from "./planner-views";
 
 /** Books every task that is waiting at once, showing when each one is and who goes first. */
 export function FillWeekForm({ week, from, saving, onBook }: {
@@ -98,7 +99,10 @@ export function FillWeekForm({ week, from, saving, onBook }: {
                 <h3 className="text-sm font-medium">{t("tasks.planNoRoom")}</h3>
                 <ul className="space-y-1.5">
                   {noRoom.map((task) => (
-                    <li key={task.id} className="rounded-md bg-app-inset px-3 py-2.5 text-sm break-words text-app-muted">{task.title}</li>
+                    <li key={task.id} className="rounded-md bg-app-inset px-3 py-2.5 text-app-ink">
+                      <span className="block break-words text-sm font-medium">{task.title}</span>
+                      <DueLine task={task} today={week.today} />
+                    </li>
                   ))}
                 </ul>
               </section>

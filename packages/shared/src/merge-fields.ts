@@ -214,47 +214,43 @@ export function mergeFieldsNeeded(text: string): Set<MergeFieldToken> {
  * It was duplicated in three template editors, and duplicated lists drift. The
  * failure is not cosmetic: a token offered on one client and not another means
  * a crew member writes a template on a phone that the laptop cannot maintain,
- * and a token whose LABEL differs across clients means two people describing
+ * and a token whose NAME differs across clients means two people describing
  * the same field to each other do not realise they mean the same thing.
  *
  * Order is deliberate: greeting first, because that is what most templates
  * start with; then the two facts about the job; then the two about us.
+ *
+ * `nameKey` is a catalogue key, "First name" or "Prénom", so each reader sees it in
+ * their own language. `token` never is: the server matches on it.
  */
-export interface MergeFieldVariable {
-  token: MergeFieldToken;
-  /** What the chip says. Short — it sits on a button. */
-  label: string;
-  /**
-   * What it becomes, for somebody deciding whether they want it. An editor can
-   * show this on a long-press or a title; it is not required chrome.
-   */
-  hint: string;
+export const MERGE_FIELD_VARIABLES = [
+  { token: "first_name", nameKey: "thread.mergeFirstName" },
+  { token: "address", nameKey: "thread.mergeAddress" },
+  { token: "job_day", nameKey: "thread.mergeJobDay" },
+  { token: "job_time", nameKey: "thread.mergeJobTime" },
+  { token: "my_name", nameKey: "thread.mergeMyName" },
+  { token: "business_name", nameKey: "thread.mergeBusinessName" },
+  { token: "our_number", nameKey: "thread.mergeOurNumber" },
+] as const satisfies readonly { token: MergeFieldToken; nameKey: string }[];
+
+export type MergeFieldNameKey = (typeof MERGE_FIELD_VARIABLES)[number]["nameKey"];
+
+/**
+ * A template as a list shows it: "Hi [first name], ..." for "Hi {first_name}, ...".
+ * A token nobody supports stays as it was typed, since it needs fixing.
+ */
+export function nameMergeFields(
+  text: string,
+  nameOf: (key: MergeFieldNameKey) => string,
+): string {
+  return text.replace(TOKEN_PATTERN, (typed, rawToken: string) => {
+    const token = rawToken.toLowerCase();
+    const field = MERGE_FIELD_VARIABLES.find((variable) => variable.token === token);
+    if (!field) return typed;
+    const name = nameOf(field.nameKey);
+    return `[${name.charAt(0).toLowerCase()}${name.slice(1)}]`;
+  });
 }
-
-/*
- * #228: `hint` is a catalogue KEY from here down.
- *
- * `token` is NOT and must never be: it is the thing a person types between
- * braces in a message body, and the server matches on it. Translating a token
- * would break every template already written with the English one, in the
- * language it was meant to serve.
- *
- * `label` is NOT YET, and that is a gap rather than a decision. All three
- * clients still hold these one and two-word labels in English — `MergeFields.kt`
- * keeps them beside the key it did convert — and the ledger does not count them
- * because a prose filter drops anything this short. Converting them means
- * inventing keys for three catalogues at once.
- */
-
-export const MERGE_FIELD_VARIABLES: readonly MergeFieldVariable[] = [
-  { token: "first_name", label: "First name", hint: "thread.mergeFirstName" },
-  { token: "address", label: "Address", hint: "thread.mergeAddress" },
-  { token: "job_day", label: "Day", hint: "thread.mergeJobDay" },
-  { token: "job_time", label: "Time", hint: "thread.mergeJobTime" },
-  { token: "my_name", label: "My name", hint: "thread.mergeMyName" },
-  { token: "business_name", label: "Business", hint: "thread.mergeBusinessName" },
-  { token: "our_number", label: "Our number", hint: "thread.mergeOurNumber" },
-];
 
 /**
  * #274 — stand-in values so a preview SHOWS each token working.

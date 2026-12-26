@@ -66,7 +66,10 @@ describe("the export card", () => {
     expect(screen.getByRole("link", { name: "Download (46 MB)" }).getAttribute("href"))
       .toBe("https://files.test/1");
     screen.getByText("Made on Dec 3, 2026. We delete it on Dec 10, 2026.");
-    screen.getByRole("button", { name: "Make a new one" });
+    expect(screen.queryByText("Make a new one")).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Make a new one" }));
+    expect(start).toHaveBeenCalledOnce();
   });
 
   it("leaves the size out when it is mostly spreadsheets", () => {
@@ -75,10 +78,12 @@ describe("the export card", () => {
     expect(screen.getByRole("link").textContent).toBe("Download");
   });
 
-  it("numbers the parts of a workspace too big for one zip", () => {
+  it("opens the parts of a workspace too big for one zip from the one button", () => {
     newest.current = row({ files: [zip(1, 1_200_000_000), zip(2, 700_000_000)] });
     render(<ExportDataCard />);
-    expect(screen.getAllByRole("link").map((link) => link.textContent))
+    expect(screen.queryByText(/Download 1/)).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Download" }), { key: "Enter" });
+    expect(screen.getAllByRole("menuitem").map((part) => part.textContent))
       .toEqual(["Download 1 of 2 (1.1 GB)", "Download 2 of 2 (668 MB)"]);
   });
 

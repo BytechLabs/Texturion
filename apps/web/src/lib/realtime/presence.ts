@@ -1,11 +1,12 @@
 "use client";
 
 import { REALTIME_SUBSCRIBE_STATES } from "@supabase/supabase-js";
-import { PRESENCE_HEARTBEAT_MS, presenceFor, TYPING_THROTTLE_MS, TYPING_TTL_MS } from '@loonext/shared';
+import { PRESENCE_HEARTBEAT_MS, presenceFor, readPresenceState, TYPING_THROTTLE_MS, TYPING_TTL_MS } from '@loonext/shared';
 import type { PresenceEntry, Viewer } from '@loonext/shared';
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useLocale } from "@/i18n/provider";
+import { useActiveMembers } from "@/lib/api/team";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
 /**
@@ -87,9 +88,7 @@ export function useConversationPresence(options: {
     trackRef.current = announce;
 
     function readState() {
-      // realtime-js returns { [key]: payload[] }. Every payload is one device.
-      const state = channel.presenceState<PresenceEntry>();
-      setEntries(Object.values(state).flat() as PresenceEntry[]);
+      setEntries(readPresenceState(channel.presenceState()));
     }
 
     channel
@@ -148,7 +147,18 @@ export function useConversationPresence(options: {
     trackRef.current?.(true);
   }, []);
 
-  const viewers = presenceFor(entries, {
+  // Only teammates, under the name the workspace knows them by.
+  const members = useActiveMembers();
+  const names = useMemo(
+    () => new Map(members.map((member) => [member.user_id, member.display_name])),
+    [members],
+  );
+  const teammates = entries.flatMap((entry) => {
+    const name = names.get(entry.user_id);
+    return name === undefined ? [] : [{ ...entry, display_name: name }];
+  });
+
+  const viewers = presenceFor(teammates, {
     conversationId: conversationId ?? "",
     selfUserId: selfUserId ?? "",
     now: Date.now(),

@@ -85,8 +85,8 @@ describe(buildContactRequestBody, () => {
     expect(buildContactRequestBody(values({ website: "http://spam.example" })).website).toBe(
       "http://spam.example",
     );
-    // Turnstile is not configured on web; the body never carries a token.
     expect(buildContactRequestBody(values())).not.toHaveProperty("turnstileToken");
+    expect(buildContactRequestBody(values(), "token-1").turnstileToken).toBe("token-1");
   });
 });
 

@@ -10,7 +10,7 @@ struct TagsMenu: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        Menu(AppStrings.translate(appLocale, "contactsTasks.labels")) {
+        Menu {
             ForEach(tags, id: \.id) { tag in
                 let state = tagSelectionState(itemTagIds: selectedTagIds, tagId: tag.id)
                 Button {
@@ -19,8 +19,12 @@ struct TagsMenu: View {
                     Label(tag.name, systemImage: symbol(state))
                 }
             }
+        } label: {
+            Label(title, systemImage: "tag")
         }
     }
+
+    private var title: String { AppStrings.translate(appLocale, "contactsTasks.labels") }
 
     private func symbol(_ state: TagSelectionState) -> String {
         switch state {

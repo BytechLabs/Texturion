@@ -1,4 +1,7 @@
+import { notFound } from "next/navigation";
+
 import { ThreadView } from "@/components/thread/thread-view";
+import { isUuid } from "@/lib/uuid";
 
 /**
  * /inbox/[conversationId] — the G5 thread. Mobile: full-screen push with a
@@ -11,5 +14,6 @@ export default async function ThreadPage({
   params: Promise<{ conversationId: string }>;
 }) {
   const { conversationId } = await params;
+  if (!isUuid(conversationId)) notFound();
   return <ThreadView conversationId={conversationId} />;
 }

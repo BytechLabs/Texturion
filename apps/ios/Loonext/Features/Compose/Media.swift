@@ -308,6 +308,15 @@ nonisolated func isAllowedNoteFileType(_ contentType: String) -> Bool {
     return allowedNoteFileTypes.contains(type)
 }
 
+private var noteStagingDirectory: URL {
+    FileManager.default.temporaryDirectory.appendingPathComponent("note-staging", isDirectory: true)
+}
+
+/// Copies picked for a note that was never sent, when the session ends.
+nonisolated func discardStagedNoteFiles() {
+    try? FileManager.default.removeItem(at: noteStagingDirectory)
+}
+
 nonisolated func stageNoteFile(pickedURL: URL, locale: String? = nil) -> FileStageResult {
     let accessing = pickedURL.startAccessingSecurityScopedResource()
     defer {
@@ -342,8 +351,7 @@ nonisolated func stageNoteFile(pickedURL: URL, locale: String? = nil) -> FileSta
     }
 
     let id = UUID().uuidString
-    let stagingDir = FileManager.default.temporaryDirectory
-        .appendingPathComponent("note-staging", isDirectory: true)
+    let stagingDir = noteStagingDirectory
     let destination = stagingDir.appendingPathComponent(id, isDirectory: false)
     do {
         try FileManager.default.createDirectory(at: stagingDir, withIntermediateDirectories: true)

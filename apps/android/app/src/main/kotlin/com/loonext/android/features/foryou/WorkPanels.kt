@@ -14,7 +14,7 @@ import com.loonext.android.core.model.spamReviewReason
 import com.loonext.android.features.calls.callOutcomeLabel
 import com.loonext.android.features.calls.isActionableMiss
 import com.loonext.android.features.calls.missedInk
-import com.loonext.android.features.thread.LineAction
+import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.plainText

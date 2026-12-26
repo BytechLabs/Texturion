@@ -292,7 +292,8 @@ struct TaskDetailView: View {
                 task: task,
                 model: model,
                 nameOf: { model.name(of: $0) },
-                canWrite: canWriteNotes
+                canWrite: canWriteNotes,
+                canDelete: mayDeleteFile
             )
         }
         if !model.links.isEmpty {
@@ -324,6 +325,13 @@ struct TaskDetailView: View {
     private var canWriteNotes: Bool {
         let role = me.memberships.first { $0.company_id == companyId }?.role
         return MemberRole.has(role, Capability.conversationsNote)
+    }
+
+    private func mayDeleteFile(_ file: TaskAttachmentItem) -> Bool {
+        let role = me.memberships.first { $0.company_id == companyId }?.role
+        return RecordDeletion.canDeleteFile(
+            role: role, meUserId: me.user_id, uploadedBy: file.uploaded_by_user_id
+        )
     }
 
     private var sourceOpener: (@MainActor (TaskSourceLink) -> Void)? {

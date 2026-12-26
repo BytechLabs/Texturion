@@ -94,6 +94,15 @@ const SURFACES = [
     ios: "Setup",
   },
   {
+    key: "captcha",
+    // The Turnstile check the sign-in pages and the public website forms share.
+    web: "captcha",
+    android: null,
+    androidReason: "sign-in opens the web check from features/auth, and the app has no public forms",
+    ios: null,
+    iosReason: "sign-in opens the web check from Features/Auth, and the app has no public forms",
+  },
+  {
     key: "saved-views",
     // #711: the one Views menu the inbox and Tasks share on web, kept in its
     // own folder because both lists import it.

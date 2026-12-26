@@ -314,6 +314,9 @@ describe("normalizeNotificationUrl", () => {
     expect(
       sw.normalizeNotificationUrl("https://evil.example.com/x", ORIGIN),
     ).toBe("/inbox");
+    for (const path of ["/.//evil.example.com", "/inbox/..//evil.example.com", "/%2e//evil.example.com", "/%2f/evil.example.com"]) {
+      expect(sw.normalizeNotificationUrl(path, ORIGIN), path).toBe("/inbox");
+    }
     expect(sw.normalizeNotificationUrl(undefined, ORIGIN)).toBe("/inbox");
     expect(sw.normalizeNotificationUrl("", ORIGIN)).toBe("/inbox");
     expect(sw.normalizeNotificationUrl(42, ORIGIN)).toBe("/inbox");

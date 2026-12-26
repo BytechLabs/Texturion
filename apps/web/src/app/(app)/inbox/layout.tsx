@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
-import { InboxDisplayMenu } from "@/components/inbox/display-menu";
+import { InboxDisplayItems } from "@/components/inbox/display-menu";
 import { InboxPane } from "@/components/inbox/inbox-pane";
 import { InboxListSkeleton } from "@/components/inbox/empty-states";
 import { useT } from "@/i18n/provider";
@@ -50,8 +50,8 @@ function InboxSplitLayout({
           <Suspense fallback={<InboxListSkeleton />}>
             <InboxPane
               compact={compact}
-              displayMenu={
-                <InboxDisplayMenu
+              displayItems={
+                <InboxDisplayItems
                   compact={compact}
                   onCompactChange={setCompact}
                   fullList={fullList}

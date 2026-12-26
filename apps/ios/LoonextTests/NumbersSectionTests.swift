@@ -191,6 +191,14 @@ final class NumbersSectionTests: XCTestCase {
         XCTAssertTrue(
             try XCTUnwrap(portStateLine(port, locale: "fr-CA", timeZone: utc)).contains("jeudi 24 décembre")
         )
+        XCTAssertEqual(portRowLine(port, timeZone: utc), "Thursday, December 24")
+        XCTAssertEqual(portRowLine(port, locale: "fr-CA", timeZone: utc), "Le jeudi 24 décembre")
+    }
+
+    func testBeforeAndAfterThatDayTheRowSaysWhatItWaitsFor() throws {
+        XCTAssertEqual(portRowLine(try transfer(PortStatus.submitted, messaging: nil)), "Waiting for your current carrier")
+        XCTAssertEqual(portRowLine(try transfer(messaging: "activating")), "Turning on texting")
+        XCTAssertEqual(portRowLine(try transfer(messaging: "activating"), locale: "fr-CA"), "Activation des textos")
     }
 
     func testARefusalIsLeftToTheNoticeThatExplainsIt() throws {
@@ -219,7 +227,9 @@ final class NumbersSectionTests: XCTestCase {
             numbers: [number("+14155550100")],
             ports: """
             {"id":"p1","phone_e164":"+14155550142","country":"US","status":"foc-date-confirmed",\
-            "foc_date":"2026-12-29T17:00:00+00:00","allowed_actions":["cancel"]}
+            "foc_date":"2026-12-29T17:00:00+00:00","allowed_actions":["cancel"]},\
+            {"id":"p2","phone_e164":"+14155550143","country":"US","status":"exception",\
+            "rejection_reason":"ACCOUNT_NUMBER_MISMATCH","allowed_actions":["edit","fix_and_resubmit","cancel"]}
             """,
             landlines: """
             {"id":"o1","phone_e164":"+14155550177","country":"US","status":"pending",\

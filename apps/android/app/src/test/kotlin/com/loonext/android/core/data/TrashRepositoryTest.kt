@@ -78,7 +78,9 @@ class TrashRepositoryTest {
           {"id":"call1","kind":"call","deleted_at":"2026-11-07T14:00:00Z","purge_after":"2026-12-07T14:00:00Z",
            "call":{"contact_name":"Sam","contact_phone":null,"outcome":"voicemail","started_at":"2026-11-07T13:00:00Z","has_voicemail":true}},
           {"id":"call1","kind":"voicemail","deleted_at":"2026-11-06T14:00:00Z","purge_after":"2026-12-06T14:00:00Z",
-           "voicemail":{"contact_name":"Sam","contact_phone":null,"started_at":"2026-11-07T13:00:00Z","voicemail_seconds":42,"future_field":1}}
+           "voicemail":{"contact_name":"Sam","contact_phone":null,"started_at":"2026-11-07T13:00:00Z","voicemail_seconds":42,"future_field":1}},
+          {"id":"f1","kind":"file","deleted_at":"2026-11-05T14:00:00Z","purge_after":"2026-12-05T14:00:00Z",
+           "file":{"contact_name":"Sam","contact_phone":null,"file_name":"quote.pdf","content_type":"application/pdf","size_bytes":2048}}
         ],"next_cursor":"cur-2"}
     """.trimIndent()
 
@@ -92,9 +94,11 @@ class TrashRepositoryTest {
         assertEquals("/v1/trash", r.url.encodedPath)
         assertEquals("cur-1", r.url.queryParameter("cursor"))
         assertEquals("50", r.url.queryParameter("limit"))
+        // Without this the server leaves deleted files out, for the apps that cannot show them.
+        assertEquals("files", r.url.queryParameter("include"))
         assertEquals("co1", r.headers["X-Company-Id"])
 
-        assertEquals(listOf("conversation", "message", "call", "voicemail"), page.data.map { it.kind })
+        assertEquals(listOf("conversation", "message", "call", "voicemail", "file"), page.data.map { it.kind })
         assertEquals("cur-2", page.next_cursor)
         assertEquals(12, page.data[0].conversation?.message_count)
         assertNull(page.data[0].message)
@@ -102,6 +106,7 @@ class TrashRepositoryTest {
         assertEquals("outbound", page.data[1].message?.direction)
         assertEquals(true, page.data[2].call?.has_voicemail)
         assertEquals(42, page.data[3].voicemail?.voicemail_seconds)
+        assertEquals("quote.pdf", page.data[4].file?.file_name)
         // A call and its voicemail share an id; the kind tells them apart.
         assertEquals(page.data[2].id, page.data[3].id)
     }

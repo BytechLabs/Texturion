@@ -10,6 +10,7 @@ interface NoteFile {
   file_name: string | null;
   content_type: string;
   size_bytes: number | null;
+  uploaded_by_user_id: string | null;
 }
 
 type NoteFileRow = Omit<NoteFile, "content_type"> & {
@@ -38,7 +39,7 @@ export async function loadNoteFiles(
   const rows = unwrap<NoteFileRow[]>(
     await db
       .from("attachments")
-      .select("id,owner_id,file_name,content_type,size_bytes")
+      .select("id,owner_id,file_name,content_type,size_bytes,uploaded_by_user_id")
       .eq("company_id", companyId)
       .eq("owner_type", "note")
       .in("owner_id", noteIds)

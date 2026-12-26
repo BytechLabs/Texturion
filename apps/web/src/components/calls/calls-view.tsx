@@ -39,6 +39,7 @@ import { callEndReason, callRoutingReason } from "@/lib/format/call";
 import { useSoftphone } from "@/lib/softphone/provider";
 import { replaceSearch, updateSearch } from "@/lib/url/search-state";
 import { cn } from "@/lib/utils";
+import { uuidOrNull } from "@/lib/uuid";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ConversationsNavigation } from "@/components/shell/conversations-navigation";
 import { usePhoneLine } from "@/components/shell/phone-line";
@@ -83,8 +84,8 @@ export function CallsView() {
   // spam Telnyx).
   const softphone = useSoftphone();
   const { mutateAsync: ringMe } = useRingMe();
-  const pendingCall = searchParams.get("call");
-  const transferId = searchParams.get("transfer");
+  const pendingCall = uuidOrNull(searchParams.get("call"));
+  const transferId = uuidOrNull(searchParams.get("transfer"));
   const rungRef = useRef<string | null>(null);
   const ready = softphone?.ready ?? false;
   // #170 CALLS-V3 §10.1.3: ring-me only when this device holds no live leg

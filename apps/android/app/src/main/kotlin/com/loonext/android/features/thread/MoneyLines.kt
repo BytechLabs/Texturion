@@ -15,8 +15,6 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,18 +33,11 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
 import com.loonext.android.features.compose.NoteAmber
 import com.loonext.android.features.tasks.warningInk
+import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.touchTarget
-
-/** Something to do about a payment or a quote. */
-class LineAction(
-    val label: String,
-    /** What it says under a button that already says the rest, such as "Cash". */
-    val short: String = label,
-    val destructive: Boolean = false,
-    val onSelect: () -> Unit,
-)
 
 /** The one thing to do next, or the ways to do it. */
 class NextStep(
@@ -206,40 +197,6 @@ internal fun NextStepButton(step: NextStep, tone: LeadTone) {
                 modifier = Modifier.touchTarget().heightIn(min = 36.dp),
             ) { Text(step.label) }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            step.heading?.let {
-                Text(it, Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.titleSmall)
-            }
-            ActionItems(step.actions, { open = false }) { it.short }
-        }
-    }
-}
-
-/** The actions of one line or one row, as a menu. */
-@Composable
-fun ActionMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    actions: List<LineAction>,
-    label: (LineAction) -> String = { it.label },
-) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) { ActionItems(actions, onDismiss, label) }
-}
-
-@Composable
-private fun ActionItems(actions: List<LineAction>, onDismiss: () -> Unit, label: (LineAction) -> String) {
-    actions.forEach { action ->
-        DropdownMenuItem(
-            text = {
-                Text(
-                    label(action),
-                    color = if (action.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                )
-            },
-            onClick = {
-                onDismiss()
-                action.onSelect()
-            },
-        )
+        ActionMenu(open, { open = false }, step.actions, step.heading) { it.short }
     }
 }

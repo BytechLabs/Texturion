@@ -537,6 +537,7 @@ struct ShellView: View {
                     path.append(.registration)
                 } else {
                     pendingSettingsSection = .numbers
+                    pendingSettingsAnchor = needsYouAnchor
                     activeSheet = .settings
                 }
             }
@@ -560,6 +561,7 @@ struct ShellView: View {
                     .font(.golos(13))
                 Button(AppStrings.translate(appLocale, "shell.mfaSetupAction")) {
                     pendingSettingsSection = .account
+                    pendingSettingsAnchor = nil
                     activeSheet = .settings
                 }
                 .buttonStyle(.secondary)
@@ -987,6 +989,7 @@ struct ShellView: View {
                 onOpenTask: { AppRouter.shared.openTaskId = $0 },
                 onOpenWebhooks: {
                     pendingSettingsSection = .webhooks
+                    pendingSettingsAnchor = nil
                     activeSheet = .settings
                 }
             )

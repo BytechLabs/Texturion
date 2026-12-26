@@ -16,6 +16,7 @@ import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { TestAuth } from '../test/support';
 import { ownershipRoutes } from "./ownership";
+import { resendAnswer, sentTogether } from "../test/resend-support";
 
 const env = completeEnv();
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
@@ -108,10 +109,10 @@ function stub(options: StubOptions = {}): SupabaseStub {
 function mailStub(): { sent: { to: string[]; subject: string }[]; route: ReturnType<typeof vi.fn> } {
   const sent: { to: string[]; subject: string }[] = [];
   const route = vi.fn(async (url: URL, request: Request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
-    const body = await request.json<{ to: string[]; subject: string }>();
-    sent.push(body);
-    return Response.json({ id: "re_1" });
+    if (!url.href.startsWith("https://api.resend.com/emails")) return undefined;
+    const body = await request.json<(typeof sent)[number] | typeof sent>();
+    sent.push(sentTogether(body));
+    return Response.json(resendAnswer(body));
   });
   return { sent, route: route as never };
 }

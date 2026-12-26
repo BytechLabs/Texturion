@@ -432,6 +432,26 @@ describe("public list pagination", () => {
     );
   });
 
+  it("leaves out tasks on numbers hidden from the key's maker", async () => {
+    const sb = stubWithKey(["tasks:read"], "member");
+    sb.on("POST", "/rest/v1/rpc/member_number_levels", () => [
+      { phone_number_id: ids[1], level: "none" },
+    ]);
+    sb.on("GET", "/rest/v1/tasks", () => [
+      { id: "t1", message_id: "m1", source_call_id: null, hidden_line: null },
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const response = await publicRequest("/public/v1/tasks");
+    expect(response.status).toBe(200);
+    const query = sb.find("GET", "/rest/v1/tasks")[0].url.searchParams;
+    expect(query.get("select")).toContain("hidden_line:conversations!conversation_id()");
+    expect(query.get("hidden_line.phone_number_id")).toBe(`in.(${ids[1]})`);
+    expect(query.get("hidden_line")).toBe("is.null");
+    const body = await response.json<{ data: Record<string, unknown>[] }>();
+    expect(body.data[0]).not.toHaveProperty("hidden_line");
+  });
+
   it.each([
     ["contacts:read", "/contacts?cursor=invalid"],
     ["contacts:read", "/contacts?phone=invalid"],

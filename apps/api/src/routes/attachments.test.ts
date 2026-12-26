@@ -62,10 +62,15 @@ function stubWithRole(role: string | null): SupabaseStub {
   return sb;
 }
 
-/** The billing-period anchor every mint reads beside its lookups, hit or miss. */
-function planStub(sb: SupabaseStub): void {
+/** The plan an upload needs, and the billing-period anchor every mint reads. */
+function planStub(sb: SupabaseStub, company: Record<string, unknown> = {}): void {
   sb.on("GET", "/rest/v1/companies", () => [
-    { plan: "starter", current_period_start: "2026-07-01T00:00:00+00:00" },
+    {
+      plan: "starter",
+      subscription_status: "active",
+      current_period_start: "2026-07-01T00:00:00+00:00",
+      ...company,
+    },
   ]);
 }
 
@@ -1099,16 +1104,21 @@ describe("POST /v1/attachments/urls (a thread's attachments in one request)", ()
   });
 });
 
+const GB = 1024 ** 3;
+
 describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", () => {
+  /** A member of a workspace with an active Starter plan. */
+  function uploader(company: Record<string, unknown> = {}): SupabaseStub {
+    const sb = stubWithRole("member");
+    planStub(sb, company);
+    return sb;
+  }
+
   /**
    * Stubs shared by every upload that gets past validation: the note owner,
-   * the per-owner cap count, and the atomic claim_attachment_storage RPC.
-   * #121: storage is free — the Worker passes an UNBOUNDED budget
-   * (Number.MAX_SAFE_INTEGER) and never reads the company plan on this path
-   * (no companies stub — a read would fail loudly). The RPC stub still
-   * mirrors the SQL's re-sum-vs-budget math (`storedBytes` = the live bytes
-   * it would re-sum) so these tests PROVE the unbounded budget makes a
-   * rejection unreachable, rather than assuming it.
+   * the per-owner cap count, and the atomic claim_attachment_storage RPC, which
+   * mirrors the SQL's stored-bytes-against-ceiling math (`storedBytes` is what the
+   * workspace already keeps).
    */
   function uploadStubs(
     sb: SupabaseStub,
@@ -1187,7 +1197,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
     }
 
     it("stores it beside the original and stamps the row", async () => {
-      const sb = stubWithRole("member");
+      const sb = uploader();
       uploadStubs(sb);
       sb.on("POST", /^\/storage\/v1\/object\/attachments\//, () => ({
         Key: "attachments/x",
@@ -1249,7 +1259,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
       const padded = new Uint8Array(4 * 1024 * 1024);
       padded.set(original.bytes, 0);
 
-      const sb = stubWithRole("member");
+      const sb = uploader();
       uploadStubs(sb);
       sb.on("PATCH", "/rest/v1/attachments", () => []);
       sb.on("POST", "/rest/v1/conversation_events", () => []);
@@ -1304,7 +1314,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
       // A storage hiccup on the derivative must not cost somebody the upload
       // they actually made — the row simply serves its original, which is what
       // every row did before this shipped.
-      const sb = stubWithRole("member");
+      const sb = uploader();
       uploadStubs(sb);
       let write = 0;
       sb.on("POST", /^\/storage\/v1\/object\/attachments\//, () => {
@@ -1338,7 +1348,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
       // A 422 and no storage, rather than an orphaned original nobody asked
       // for. The preview here is bigger than the ceiling — the shape of "a
       // client that is not really resizing".
-      const sb = stubWithRole("member");
+      const sb = uploader();
       uploadStubs(sb);
       sb.on("POST", /^\/storage\/v1\/object\/attachments\//, () => ({
         Key: "attachments/x",
@@ -1363,7 +1373,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
     it("uploads exactly as before when no preview is sent", async () => {
       // Every client that has not shipped this yet, and every file that never
       // gets one — a PDF, a spreadsheet, a small photo.
-      const sb = stubWithRole("member");
+      const sb = uploader();
       uploadStubs(sb);
       sb.on("POST", /^\/storage\/v1\/object\/attachments\//, () => ({
         Key: "attachments/x",
@@ -1416,7 +1426,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
     }
 
     it("skips the upload and points the new row at the existing object", async () => {
-      const sb = stubWithRole("member");
+      const sb = uploader();
       // Registered BEFORE uploadStubs: handlers are first-match-wins, and
       // uploadStubs carries the ambient "no twin" answer.
       twinStubs(sb, {
@@ -1445,7 +1455,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
       // Reusing the original and uploading a fresh preview beside it would
       // store one file twice as far as the thread is concerned — the same bug
       // wearing a different hat.
-      const sb = stubWithRole("member");
+      const sb = uploader();
       twinStubs(sb, {
         storage_path: TWIN_PATH,
         preview_path: `${COMPANY_ID}/note/${NOTE_ID}/preview-uuid-original.pdf`,
@@ -1467,7 +1477,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
       // Cross-tenant sharing would save more and would have one workspace's row
       // serving bytes another uploaded. The company id is an argument here AND
       // a predicate in the SQL, deliberately.
-      const sb = stubWithRole("member");
+      const sb = uploader();
       uploadStubs(sb);
       twinStubs(sb, null);
       sb.on("POST", /^\/storage\/v1\/object\/attachments\//, () => ({
@@ -1488,7 +1498,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
     it("uploads normally, and records the hash, when nothing matches", async () => {
       // The hash has to land even with no preview to store, or this file can
       // never be the twin of the next upload.
-      const sb = stubWithRole("member");
+      const sb = uploader();
       uploadStubs(sb);
       twinStubs(sb, null);
       sb.on("POST", /^\/storage\/v1\/object\/attachments\//, () => ({
@@ -1508,7 +1518,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
   });
 
   it("uploads a note attachment: owner check, storage upload, atomic budget claim, audit event", async () => {
-    const sb = stubWithRole("member");
+    const sb = uploader();
     uploadStubs(sb, { storedBytes: 1024 });
     sb.on("POST", /^\/storage\/v1\/object\/attachments\//, () => ({
       Key: "attachments/x",
@@ -1537,7 +1547,8 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
     // Never leaks storage_path (the RPC returns to_jsonb of the full row; the
     // route projects to the API columns).
     expect(body).not.toHaveProperty("storage_path");
-    expect(body).not.toHaveProperty("uploaded_by_user_id");
+    // Who may delete it later.
+    expect(body.uploaded_by_user_id).toBe(auth.subject);
 
     // Note ownership was company-scoped.
     const [ownerLookup] = sb.find("GET", "/rest/v1/messages");
@@ -1552,9 +1563,6 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
         path.startsWith("/storage/v1/object/attachments/"),
       ),
     );
-    // #121: storage is free — the upload path never resolves a plan budget
-    // (no companies read at all on POST).
-    expect(sb.find("GET", "/rest/v1/companies")).toHaveLength(0);
     // Upload keyed {company}/{owner_type}/{owner_id}/{uuid}-{safe_name}.
     const [upload] = sb.find("POST", /^\/storage\/v1\/object\/attachments\//);
     expect(upload.path).toMatch(
@@ -1562,9 +1570,8 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
         `/storage/v1/object/attachments/${COMPANY_ID}/note/${NOTE_ID}/[0-9a-f-]+-photo\\.png$`,
       ),
     );
-    // The atomic claim carried the owner + the storage path + the #121
-    // UNBOUNDED budget (storage never blocks); there is NO separate PostgREST
-    // insert (the RPC inserts under the lock).
+    // The atomic claim carried the owner, the storage path and the plan's ceiling;
+    // there is NO separate PostgREST insert (the RPC inserts under the lock).
     const [claim] = sb.find("POST", "/rest/v1/rpc/claim_attachment_storage");
     const p = claim.body as Record<string, unknown>;
     expect(p).toMatchObject({
@@ -1574,7 +1581,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
       p_conversation_id: CONV_ID,
       p_content_type: "image/png",
       p_uploaded_by: auth.subject,
-      p_budget_bytes: Number.MAX_SAFE_INTEGER,
+      p_budget_bytes: 100 * GB,
     });
     expect(p.p_storage_path).toMatch(
       new RegExp(`^${COMPANY_ID}/note/${NOTE_ID}/[0-9a-f-]+-photo\\.png$`),
@@ -1597,7 +1604,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
   });
 
   it("422s owner_type=task with plain copy — the task ingress is removed (D28)", async () => {
-    const sb = stubWithRole("member");
+    const sb = uploader();
     stubFetch(jwksRoute(auth), sb.route);
 
     const res = await apiRequest(
@@ -1631,7 +1638,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
   });
 
   it("422s an unknown owner_type", async () => {
-    const sb = stubWithRole("member");
+    const sb = uploader();
     stubFetch(jwksRoute(auth), sb.route);
     const res = await apiRequest(
       app,
@@ -1652,7 +1659,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
   });
 
   it("404s an owner outside the caller's company (RLS scoping) before uploading", async () => {
-    const sb = stubWithRole("member");
+    const sb = uploader();
     sb.on("GET", "/rest/v1/messages", () => []); // not found in this company
     stubFetch(jwksRoute(auth), sb.route);
 
@@ -1678,7 +1685,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
   });
 
   it("404s a messages row that is not a note (direction inbound)", async () => {
-    const sb = stubWithRole("member");
+    const sb = uploader();
     sb.on("GET", "/rest/v1/messages", () => [
       { conversation_id: CONV_ID, direction: "inbound" },
     ]);
@@ -1703,7 +1710,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
   });
 
   it("422s a disallowed declared type before any owner or storage work", async () => {
-    const sb = stubWithRole("member");
+    const sb = uploader();
     stubFetch(jwksRoute(auth), sb.route);
     const res = await apiRequest(
       app,
@@ -1725,7 +1732,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
   });
 
   it("422s when the bytes contradict the declared type (declared png, bytes pdf)", async () => {
-    const sb = stubWithRole("member");
+    const sb = uploader();
     uploadStubs(sb);
     stubFetch(jwksRoute(auth), sb.route);
 
@@ -1755,7 +1762,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
   it("422s an executable declared as an ALLOWED type (MZ bytes as application/pdf, D19 §2.3)", async () => {
     // The declared type is allow-listed, so it passes assertAllowedType and reaches
     // the byte re-check — the executable magic must be caught there, never trusted.
-    const sb = stubWithRole("member");
+    const sb = uploader();
     uploadStubs(sb);
     stubFetch(jwksRoute(auth), sb.route);
 
@@ -1815,7 +1822,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
   });
 
   it("422s at the soft per-owner cap of 10", async () => {
-    const sb = stubWithRole("member");
+    const sb = uploader();
     sb.on("GET", "/rest/v1/messages", () => [
       { conversation_id: CONV_ID, direction: "note" },
     ]);
@@ -1850,15 +1857,10 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
   });
 
   // -------------------------------------------------------------------------
-  // #121 (supersedes D30's 5/25 GB budgets): storage is FREE. The atomic
-  // claim_attachment_storage RPC keeps its row-insert + accounting role, but
-  // the Worker passes Number.MAX_SAFE_INTEGER as the budget, so an upload can
-  // NEVER 409 on storage — not at the old boundary, not terabytes past it.
-  // #15's claim-first ordering (and the release on a failed upload) stays.
+  // Storage is free, up to a ceiling no ordinary workspace reaches: 100 GB of its
+  // own uploads on Starter and 400 GB on Pro. #15's claim-first ordering (and the
+  // release on a failed upload) stays.
   // -------------------------------------------------------------------------
-  /** The RETIRED D30 starter figure — kept to prove the old wall is gone. */
-  const OLD_STARTER_BUDGET = 5 * 1024 * 1024 * 1024;
-
   async function uploadPng(sb: SupabaseStub): Promise<Response> {
     stubFetch(jwksRoute(auth), sb.route);
     return apiRequest(app, env, await auth.token(), "/v1/attachments", {
@@ -1879,45 +1881,70 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
   }
 
   it("uploads with existing stored bytes (the accounting claim still runs)", async () => {
-    const sb = stubWithRole("member");
+    const sb = uploader();
     uploadStubs(sb, { storedBytes: 1024 });
     acceptUpload(sb);
     const res = await uploadPng(sb);
     expect(res.status).toBe(201);
   });
 
-  it("never 409s on storage: one byte past the OLD 5 GB budget succeeds end-to-end (#121)", async () => {
-    const sb = stubWithRole("member");
-    // stored = old budget - 63; + the 64-byte file = old budget + 1 — the
-    // exact setup that used to produce the D30 409. With the unbounded
-    // budget the claim allows it and the whole pipeline runs.
-    uploadStubs(sb, { storedBytes: OLD_STARTER_BUDGET - 63 });
-    acceptUpload(sb);
-    const res = await uploadPng(sb);
-    expect(res.status).toBe(201);
-    const body = await res.json<Record<string, unknown>>();
-    expect(body).toMatchObject({ id: ATTACHMENT_ID, owner_type: "note" });
-    // Claim → upload → audit event, all landed.
-    const [claim] = sb.find("POST", "/rest/v1/rpc/claim_attachment_storage");
-    expect((claim.body as Record<string, unknown>).p_budget_bytes).toBe(
-      Number.MAX_SAFE_INTEGER,
-    );
-    expect(
-      sb.find("POST", /^\/storage\/v1\/object\/attachments\//),
-    ).toHaveLength(1);
-    expect(sb.find("POST", "/rest/v1/conversation_events")).toHaveLength(1);
+  it("stores a file that fits exactly, on each plan's own ceiling", async () => {
+    for (const [plan, ceiling] of [["starter", 100 * GB], ["pro", 400 * GB], [null, 100 * GB]] as const) {
+      const sb = uploader({ plan });
+      uploadStubs(sb, { storedBytes: ceiling - 64 });
+      acceptUpload(sb);
+      expect((await uploadPng(sb)).status, String(plan)).toBe(201);
+    }
   });
 
-  it("terabytes already stored: still 201 (#121 — abuse is an alert, never a block)", async () => {
-    const sb = stubWithRole("member");
-    uploadStubs(sb, { storedBytes: 10 * 1024 ** 4 }); // 10 TB live
-    acceptUpload(sb);
+  it("refuses the file that would pass the ceiling, and stores nothing", async () => {
+    const sb = uploader();
+    uploadStubs(sb, { storedBytes: 100 * GB - 63 });
     const res = await uploadPng(sb);
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(402);
+    await expect(res.json()).resolves.toMatchObject({
+      error: { code: "usage_cap_reached", message_key: "apiRefusals.fileStorageFull" },
+    });
+    expect(sb.find("POST", /^\/storage\/v1\/object\/attachments\//)).toHaveLength(0);
+  });
+
+  it("asks for an active plan before it reads the file", async () => {
+    for (const status of ["canceled", "incomplete", "paused"]) {
+      const sb = uploader({ subscription_status: status });
+      const res = await uploadPng(sb);
+      expect(res.status, status).toBe(402);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "subscription_inactive", message_key: "apiRefusals.uploadNeedsPlan" },
+      });
+      expect(sb.find("GET", "/rest/v1/messages")).toHaveLength(0);
+    }
+  });
+
+  it("limits uploads per member and per workspace, and works without the limiters", async () => {
+    for (const binding of ["ATTACHMENT_UPLOAD_MEMBER_RATE_LIMITER", "ATTACHMENT_UPLOAD_RATE_LIMITER"] as const) {
+      const limit = vi.fn().mockResolvedValue({ success: false });
+      const sb = uploader();
+      stubFetch(jwksRoute(auth), sb.route);
+      const res = await apiRequest(app, { ...env, [binding]: { limit } }, await auth.token(), "/v1/attachments", {
+        method: "POST",
+        companyId: COMPANY_ID,
+        rawBody: uploadForm("note", NOTE_ID, { name: "photo.png", type: "image/png", bytes: pngBytes() }),
+      });
+      expect(res.status, binding).toBe(429);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "rate_limited", message_key: "apiRefusals.uploadsTooFast" },
+      });
+      expect(limit).toHaveBeenCalledWith({
+        key: binding.includes("MEMBER")
+          ? `upload:${COMPANY_ID}:${auth.subject}`
+          : `upload:${COMPANY_ID}`,
+      });
+      expect(sb.find("GET", "/rest/v1/companies")).toHaveLength(0);
+    }
   });
 
   it("releases the claimed row when the Storage upload fails (#15 — no budget held for absent bytes)", async () => {
-    const sb = stubWithRole("member");
+    const sb = uploader();
     uploadStubs(sb, { storedBytes: 1024 });
     // The upload blows up AFTER the claim landed.
     sb.on(
@@ -1938,59 +1965,6 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
     expect(release.url.searchParams.get("id")).toBe(`eq.${ATTACHMENT_ID}`);
     // …and no audit event was written for the failed upload.
     expect(sb.find("POST", "/rest/v1/conversation_events")).toHaveLength(0);
-  });
-
-  it("back-to-back uploads across the old boundary BOTH succeed — the budget wall is gone (#121)", async () => {
-    // The old D30 TOCTOU scenario: two uploads racing the last 64 budget
-    // bytes — the second used to be rejected under the advisory lock. #121:
-    // the RPC still serializes and ACCOUNTS both (liveBytes grows), but with
-    // the unbounded budget neither can be refused.
-    const sb = stubWithRole("member");
-    sb.on("GET", "/rest/v1/messages", () => [
-      { conversation_id: CONV_ID, direction: "note" },
-    ]);
-    sb.on("GET", "/rest/v1/attachments", () => []);
-    sb.on("POST", /^\/storage\/v1\/object\/attachments\//, () => ({ Key: "x" }));
-    sb.on("POST", "/rest/v1/conversation_events", () => []);
-    // #240: this suite builds its own stubs rather than calling uploadStubs,
-    // so it needs the two dedup paths explicitly — no twin, and a hash stamp
-    // that lands.
-    sb.on("POST", "/rest/v1/rpc/api_attachment_by_content", () => null);
-    sb.on("PATCH", "/rest/v1/attachments", () => []);
-    // The RPC stub keeps the SQL's re-sum math so the outcome is derived from
-    // the unbounded budget, not hardcoded.
-    let liveBytes = OLD_STARTER_BUDGET - 64;
-    const budgets: number[] = [];
-    sb.on("POST", "/rest/v1/rpc/claim_attachment_storage", (call) => {
-      const p = call.body as { p_size_bytes: number; p_budget_bytes: number };
-      budgets.push(p.p_budget_bytes);
-      if (liveBytes + p.p_size_bytes > p.p_budget_bytes) return { allowed: false };
-      liveBytes += p.p_size_bytes;
-      return {
-        allowed: true,
-        attachment: {
-          id: ATTACHMENT_ID,
-          owner_type: "note",
-          owner_id: NOTE_ID,
-          conversation_id: CONV_ID,
-          storage_path: `${COMPANY_ID}/note/${NOTE_ID}/uuid-photo.png`,
-          file_name: "photo.png",
-          content_type: "image/png",
-          size_bytes: p.p_size_bytes,
-          created_at: "2026-07-02T10:00:00+00:00",
-        },
-      };
-    });
-    stubFetch(jwksRoute(auth), sb.route);
-
-    const first = await uploadPng(sb); // fills the last 64 old-budget bytes
-    expect(first.status).toBe(201);
-    const second = await uploadPng(sb); // past the old wall — still fine
-    expect(second.status).toBe(201);
-    // Both claims ran (accounting intact), both carried the unbounded budget,
-    // and the live sum kept growing past the old ceiling.
-    expect(budgets).toEqual([Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER]);
-    expect(liveBytes).toBe(OLD_STARTER_BUDGET + 64);
   });
 });
 
@@ -2047,7 +2021,7 @@ describe("GET /v1/attachments (list one owner)", () => {
   });
 });
 
-describe("DELETE /v1/attachments/:id (soft-delete; sweep reclaims the object)", () => {
+describe("DELETE /v1/attachments/:id (into the Trash)", () => {
   it("soft-deletes a live task attachment, audits task_attachment_removed WITH task_id, returns 204", async () => {
     const sb = stubWithRole("member");
     // The route now SELECTs the live row FIRST (to gate the delete on #106
@@ -2061,8 +2035,10 @@ describe("DELETE /v1/attachments/:id (soft-delete; sweep reclaims the object)", 
         owner_id: TASK_ID,
         conversation_id: CONV_ID,
         file_name: "quote.pdf",
+        uploaded_by_user_id: auth.subject,
       },
     ]);
+    sb.on("POST", "/rest/v1/audit_log", () => []);
     sb.on("PATCH", "/rest/v1/attachments", () => [{ id: ATTACHMENT_ID }]);
     sb.on("POST", "/rest/v1/conversation_events", () => []);
     stubFetch(jwksRoute(auth), sb.route);
@@ -2090,7 +2066,10 @@ describe("DELETE /v1/attachments/:id (soft-delete; sweep reclaims the object)", 
     expect(patch.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
     expect(patch.url.searchParams.get("id")).toBe(`eq.${ATTACHMENT_ID}`);
     expect(patch.url.searchParams.get("deleted_at")).toBe("is.null");
-    expect(patch.body).toMatchObject({ deleted_at: expect.any(String) });
+    const { deleted_at, trashed_at, deleted_by_user_id } = patch.body as Record<string, string>;
+    expect(deleted_at).toEqual(expect.any(String));
+    expect(trashed_at).toBe(deleted_at);
+    expect(deleted_by_user_id).toBe(auth.subject);
     expect(sb.find("DELETE", "/rest/v1/attachments")).toHaveLength(0);
 
     const [event] = (
@@ -2120,8 +2099,10 @@ describe("DELETE /v1/attachments/:id (soft-delete; sweep reclaims the object)", 
         owner_id: NOTE_ID,
         conversation_id: CONV_ID,
         file_name: "spec.pdf",
+        uploaded_by_user_id: auth.subject,
       },
     ]);
+    sb.on("POST", "/rest/v1/audit_log", () => []);
     sb.on("PATCH", "/rest/v1/attachments", () => [{ id: ATTACHMENT_ID }]);
     sb.on("POST", "/rest/v1/conversation_events", () => []);
     stubFetch(jwksRoute(auth), sb.route);
@@ -2143,6 +2124,70 @@ describe("DELETE /v1/attachments/:id (soft-delete; sweep reclaims the object)", 
     expect(event).toMatchObject({ type: "note_attachment_removed" });
     // A note removal carries NO task_id (owner_id is a message id, not a task).
     expect(event.payload).not.toHaveProperty("task_id");
+  });
+
+  function fileFrom(sb: SupabaseStub, row: Record<string, unknown>) {
+    sb.on("GET", "/rest/v1/attachments", () => [
+      {
+        id: ATTACHMENT_ID,
+        owner_type: "note",
+        owner_id: NOTE_ID,
+        conversation_id: CONV_ID,
+        file_name: "spec.pdf",
+        ...row,
+      },
+    ]);
+    sb.on("PATCH", "/rest/v1/attachments", () => [{ id: ATTACHMENT_ID }]);
+    sb.on("POST", "/rest/v1/conversation_events", () => []);
+    sb.on("POST", "/rest/v1/audit_log", () => []);
+  }
+
+  async function removeFile(sb: SupabaseStub) {
+    stubFetch(jwksRoute(auth), sb.route);
+    return apiRequest(app, env, await auth.token(), `/v1/attachments/${ATTACHMENT_ID}`, {
+      method: "DELETE",
+      companyId: COMPANY_ID,
+    });
+  }
+
+  it("lets a member delete only their own files", async () => {
+    for (const uploaded_by_user_id of ["77777777-8888-4999-8aaa-bbbbbbbbbbbb", null]) {
+      const sb = stubWithRole("member");
+      fileFrom(sb, { uploaded_by_user_id });
+      const res = await removeFile(sb);
+      expect(res.status).toBe(403);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "forbidden", message_key: "apiRefusals.fileDeleteNotYours" },
+      });
+      expect(sb.find("PATCH", "/rest/v1/attachments")).toHaveLength(0);
+      expect(sb.find("POST", "/rest/v1/audit_log")).toHaveLength(0);
+    }
+  });
+
+  it("lets somebody who may delete records delete anyone's file", async () => {
+    for (const role of ["owner", "admin"]) {
+      const sb = stubWithRole(role);
+      fileFrom(sb, { uploaded_by_user_id: "77777777-8888-4999-8aaa-bbbbbbbbbbbb" });
+      expect((await removeFile(sb)).status, role).toBe(204);
+    }
+  });
+
+  it("records every deletion in the audit log, a comment's file included", async () => {
+    const sb = stubWithRole("member");
+    fileFrom(sb, { owner_type: "task_comment", owner_id: TASK_ID, conversation_id: null, uploaded_by_user_id: auth.subject });
+    sb.on("GET", "/rest/v1/task_comments", () => [{ id: TASK_ID, task_id: TASK_ID }]);
+    sb.on("GET", "/rest/v1/tasks", () => [{ id: TASK_ID, conversation_id: null }]);
+    expect((await removeFile(sb)).status).toBe(204);
+    const [row] = sb.find("POST", "/rest/v1/audit_log");
+    expect(row.body).toMatchObject({
+      action: "record.deleted",
+      target_type: "file",
+      target_id: ATTACHMENT_ID,
+      actor_user_id: auth.subject,
+    });
+    // Ids only: a file's name can hold a customer's.
+    expect(JSON.stringify(row.body)).not.toContain("spec.pdf");
+    expect(sb.find("POST", "/rest/v1/conversation_events")).toHaveLength(0);
   });
 
   it("404s an id outside the company / already deleted (no event written)", async () => {

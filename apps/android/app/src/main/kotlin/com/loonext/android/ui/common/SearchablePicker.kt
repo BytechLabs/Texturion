@@ -38,6 +38,8 @@ data class PickerOption<T>(
     val value: T,
     val label: String,
     val description: String? = null,
+    /** Under the label too, for a line that is more than words. */
+    val detail: (@Composable () -> Unit)? = null,
     val searchText: String = label,
     val leading: (@Composable () -> Unit)? = null,
     /** Left out until somebody types. */
@@ -187,6 +189,7 @@ fun <T> SearchablePickerSheet(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                            option.detail?.invoke()
                         }
                         if (option.value == selected) {
                             Icon(

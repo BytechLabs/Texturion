@@ -68,6 +68,7 @@ import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.core.model.addressProvenanceLabel
+import com.loonext.android.core.model.canDeleteFile
 import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.model.doneToggleAllowed
@@ -276,6 +277,7 @@ private fun TaskDetailContent(
             Planner(
                 graph = graph,
                 companyId = companyId,
+                meUserId = me.user_id,
                 role = role,
                 meUserId = me.user_id,
                 timezone = me.company?.timezone,
@@ -501,6 +503,7 @@ private fun TaskDetailContent(
                             onChanged()
                             editor.refresh()
                         },
+                        canDeleteFile = { canDeleteFile(role, me.user_id, it.uploaded_by_user_id) },
                     )
                     TaskLinksSection(
                         links = links,

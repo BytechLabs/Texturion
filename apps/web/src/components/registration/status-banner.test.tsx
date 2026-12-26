@@ -1,24 +1,17 @@
-/**
- * The banner reads GET /v1/registration only for the code prompt, the one
- * state that names a phone from the wizard data. Every other state is drawn
- * from the company view alone.
- */
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RegistrationUiState } from "./registration-ui-state";
 import { WorkspaceStatusBanner } from "./status-banner";
 
-const { registration, derived, company } = vi.hoisted(() => {
+const { derived, company, pathname } = vi.hoisted(() => {
   const derivedState: { current: RegistrationUiState } = { current: { kind: "none" } };
   const companyQuery: { current: { data: unknown } } = { current: { data: undefined } };
-  const registrationQuery = vi.fn<(enabled?: boolean) => { data: undefined }>(() => ({
-    data: undefined,
-  }));
-  return { registration: registrationQuery, derived: derivedState, company: companyQuery };
+  const path: { current: string } = { current: "/inbox" };
+  return { derived: derivedState, company: companyQuery, pathname: path };
 });
 
-vi.mock("@/lib/api/registration", () => ({ useRegistration: registration }));
+vi.mock("next/navigation", () => ({ usePathname: () => pathname.current }));
 vi.mock("@/lib/api/companies", () => ({ useCompany: () => company.current }));
 vi.mock("@/lib/company/provider", () => ({
   useActiveCompany: () => ({ role: "owner" }),
@@ -41,29 +34,8 @@ const view = {
 };
 
 beforeEach(() => {
-  registration.mockClear();
+  pathname.current = "/inbox";
   company.current = { data: view };
-});
-
-describe("WorkspaceStatusBanner registration read", () => {
-  it("asks for the wizard data only when the code prompt shows", () => {
-    derived.current = { kind: "otp_pending" };
-    expect(renderToStaticMarkup(<WorkspaceStatusBanner />)).toContain(
-      'href="/onboarding/setting-up"',
-    );
-    expect(registration).toHaveBeenLastCalledWith(true);
-  });
-
-  it("leaves it alone in every other state, and while the company loads", () => {
-    for (const kind of ["none", "approved", "payment_issue"] as const) {
-      derived.current = { kind };
-      renderToStaticMarkup(<WorkspaceStatusBanner />);
-      expect(registration, kind).toHaveBeenLastCalledWith(false);
-    }
-    company.current = { data: undefined };
-    renderToStaticMarkup(<WorkspaceStatusBanner />);
-    expect(registration).toHaveBeenLastCalledWith(false);
-  });
 });
 
 describe("WorkspaceStatusBanner for a number that waits on somebody", () => {
@@ -74,8 +46,39 @@ describe("WorkspaceStatusBanner for a number that waits on somebody", () => {
     };
     const html = renderToStaticMarkup(<WorkspaceStatusBanner />);
     expect(html).toContain("(415) 555-0123 can&#x27;t move yet");
-    expect(html).toContain('href="/settings/numbers"');
+    expect(html).toContain('href="/settings/numbers#needs-you"');
     expect(html).toContain("Fix it");
+  });
+
+  it("goes to the registration when that is what waits", () => {
+    derived.current = { kind: "none" };
+    company.current = {
+      data: { ...view, needs_you: { kind: "registration_rejected", number: null } },
+    };
+    expect(renderToStaticMarkup(<WorkspaceStatusBanner />)).toContain(
+      'href="/settings/numbers#us-registration"',
+    );
+  });
+
+  it("is not on the page it leads to", () => {
+    derived.current = { kind: "none" };
+    company.current = {
+      data: { ...view, needs_you: { kind: "transfer_rejected", number: "+14155550123" } },
+    };
+    pathname.current = "/settings/numbers";
+    expect(renderToStaticMarkup(<WorkspaceStatusBanner />)).toBe("");
+  });
+
+  it("says a rejected registration needs a fix", () => {
+    derived.current = { kind: "rejected" };
+    expect(renderToStaticMarkup(<WorkspaceStatusBanner />)).toContain("Your US texting needs a fix");
+  });
+
+  it("opens the code page when the code is what waits", () => {
+    derived.current = { kind: "otp_pending" };
+    expect(renderToStaticMarkup(<WorkspaceStatusBanner />)).toContain(
+      'href="/onboarding/setting-up"',
+    );
   });
 
   it("stays quiet for something this version has no words for", () => {
@@ -86,6 +89,6 @@ describe("WorkspaceStatusBanner for a number that waits on somebody", () => {
 
   it("tells the crew the US texts stopped instead of saying they are in review", () => {
     derived.current = { kind: "suspended" };
-    expect(renderToStaticMarkup(<WorkspaceStatusBanner />)).toContain("The carriers stopped your US texts");
+    expect(renderToStaticMarkup(<WorkspaceStatusBanner />)).toContain("Your US texts are stopped");
   });
 });

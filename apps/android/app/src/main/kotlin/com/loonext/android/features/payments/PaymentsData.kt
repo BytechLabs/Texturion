@@ -2,6 +2,7 @@ package com.loonext.android.features.payments
 
 import com.loonext.android.core.model.HostedUrl
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.net.pathSegment
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.currencyForCountry
@@ -233,7 +234,7 @@ class PaymentsRepository(private val api: ApiClient) {
         api.get("/v1/payments/account/dashboard", companyId = companyId)
 
     suspend fun requests(companyId: String, conversationId: String): PaymentRequestPage =
-        api.get("/v1/conversations/$conversationId/payment-requests", companyId = companyId)
+        api.get("/v1/conversations/${pathSegment(conversationId)}/payment-requests", companyId = companyId)
 
     /**
      * Ask, and send.
@@ -252,7 +253,7 @@ class PaymentsRepository(private val api: ApiClient) {
         description: String,
         idempotencyKey: String,
     ): PaymentRequest = api.post(
-        "/v1/conversations/$conversationId/payment-requests",
+        "/v1/conversations/${pathSegment(conversationId)}/payment-requests",
         body = CreatePaymentRequestBody(amountCents, description),
         companyId = companyId,
         idempotencyKey = idempotencyKey,
@@ -264,7 +265,7 @@ class PaymentsRepository(private val api: ApiClient) {
      * double tap is never a failure the crew has to interpret.
      */
     suspend fun cancelRequest(companyId: String, id: String): PaymentRequest =
-        api.post("/v1/payment-requests/$id/cancel", companyId = companyId)
+        api.post("/v1/payment-requests/${pathSegment(id)}/cancel", companyId = companyId)
 
     suspend fun owed(companyId: String): MoneyOwed = api.get("/v1/payment-requests", companyId = companyId)
 
@@ -277,18 +278,18 @@ class PaymentsRepository(private val api: ApiClient) {
         description: String,
         paidBy: String?,
     ): PaymentRequest = api.post(
-        "/v1/conversations/$conversationId/payments",
+        "/v1/conversations/${pathSegment(conversationId)}/payments",
         body = RecordPaymentBody(id, amountCents, description, paidBy),
         companyId = companyId,
     )
 
     suspend fun markPaid(companyId: String, id: String, paidBy: String): PaymentRequest =
-        api.post("/v1/payment-requests/$id/paid", body = PaidByBody(paidBy), companyId = companyId)
+        api.post("/v1/payment-requests/${pathSegment(id)}/paid", body = PaidByBody(paidBy), companyId = companyId)
 
     suspend fun markUnpaid(companyId: String, id: String): PaymentRequest =
-        api.post("/v1/payment-requests/$id/unpaid", companyId = companyId)
+        api.post("/v1/payment-requests/${pathSegment(id)}/unpaid", companyId = companyId)
 
     /** Texts the customer about it again. */
     suspend fun remind(companyId: String, id: String): PaymentRequest =
-        api.post("/v1/payment-requests/$id/remind", companyId = companyId)
+        api.post("/v1/payment-requests/${pathSegment(id)}/remind", companyId = companyId)
 }

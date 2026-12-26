@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Leaving a workspace yourself. The button isn't red: nothing is deleted, and what the
+/// Leaving a workspace yourself. It isn't red: nothing is deleted, and what the
 /// person sent keeps their name.
 struct LeaveWorkspaceRow: View {
     let scope: SettingsScope
@@ -15,12 +15,11 @@ struct LeaveWorkspaceRow: View {
 
     var body: some View {
         SettingsRowAnchor(anchor: "leave-workspace") {
-            SettingRow(label: workspaceName, hint: t("account.leaveHint")) {
-                Button(t(leaving ? "settings.leavePending" : "account.leaveWorkspace")) { confirming = true }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .disabled(leaving)
-            }
+            ItemRow(
+                title: t(leaving ? "settings.leavePending" : "account.leaveWorkspace"),
+                onOpen: { confirming = true }
+            )
+            .disabled(leaving)
             ErrorLine(error: error)
         }
         .confirmDialog(

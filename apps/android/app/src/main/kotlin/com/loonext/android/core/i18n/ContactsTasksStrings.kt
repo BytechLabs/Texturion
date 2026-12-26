@@ -74,7 +74,8 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planDayCount" to "{count} days",
         "contactsTasks.planRemoved" to "Booking removed.",
         "contactsTasks.planOff" to "Day off",
-        "contactsTasks.planOffUntil" to "Day off until {day}",
+        "contactsTasks.planWarnOff" to "Not working that day",
+        "contactsTasks.planOffDays" to "Off {days}",
         "contactsTasks.planNotWorking" to "Not working: {names}",
         "contactsTasks.planNeverWorks" to "Not working",
         "contactsTasks.planNeedsLook" to "Needs a look",
@@ -211,7 +212,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.emptyFiltered" to "No tasks match.",
         "contactsTasks.showAllTasks" to "Show all tasks",
         "contactsTasks.selectTasks" to "Select tasks",
-        "contactsTasks.selectedCount" to "{count} selected",
         "contactsTasks.selectAll" to "Select all {count}",
         "contactsTasks.bulkMarkDone" to "Mark done",
         "contactsTasks.tabDone" to "Done",
@@ -507,8 +507,6 @@ object ContactsTasksStrings : AppStrings.Section {
 
         // Several contacts at once
         "contactsTasks.selectContact" to "Select",
-        "contactsTasks.contactsSelected" to "{count} selected",
-        "contactsTasks.selectAllContacts" to "Select all {count}",
         "contactsTasks.contactsTaggedOne" to "{tag} added to 1 contact.",
         "contactsTasks.contactsTaggedMany" to "{tag} added to {count} contacts.",
         "contactsTasks.contactsUntaggedOne" to "{tag} removed from 1 contact.",
@@ -972,7 +970,8 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planDayCount" to "{count} jours",
         "contactsTasks.planRemoved" to "Réservation retirée.",
         "contactsTasks.planOff" to "Jour de congé",
-        "contactsTasks.planOffUntil" to "En congé jusqu'au {day}",
+        "contactsTasks.planWarnOff" to "Ne travaille pas ce jour-là",
+        "contactsTasks.planOffDays" to "En congé : {days}",
         "contactsTasks.planNotWorking" to "Pas au travail : {names}",
         "contactsTasks.planNeverWorks" to "Ne travaille pas",
         "contactsTasks.planNeedsLook" to "À vérifier",
@@ -1116,7 +1115,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.emptyFiltered" to "Aucune tâche ne correspond.",
         "contactsTasks.showAllTasks" to "Afficher toutes les tâches",
         "contactsTasks.selectTasks" to "Sélectionner des tâches",
-        "contactsTasks.selectedCount" to "Sélection : {count}",
         "contactsTasks.selectAll" to "Tout sélectionner ({count})",
         "contactsTasks.bulkMarkDone" to "Terminer",
         "contactsTasks.tabDone" to "Terminées",
@@ -1410,8 +1408,6 @@ object ContactsTasksStrings : AppStrings.Section {
 
         // Plusieurs clients à la fois
         "contactsTasks.selectContact" to "Sélectionner",
-        "contactsTasks.contactsSelected" to "Sélection : {count}",
-        "contactsTasks.selectAllContacts" to "Tout sélectionner ({count})",
         "contactsTasks.contactsTaggedOne" to "Étiquette {tag} ajoutée à 1 client.",
         "contactsTasks.contactsTaggedMany" to "Étiquette {tag} ajoutée à {count} clients.",
         "contactsTasks.contactsUntaggedOne" to "Étiquette {tag} retirée de 1 client.",

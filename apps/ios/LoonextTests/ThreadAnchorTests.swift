@@ -177,8 +177,8 @@ final class ThreadAnchorTests: XCTestCase {
 
     func testAPushLinkCanNameTheMessageToOpenAt() {
         XCTAssertEqual(
-            parsePushRoute(url: "/inbox/conv-1?message=m-7"),
-            .thread(conversationId: "conv-1", taskId: nil, messageId: "m-7")
+            parsePushRoute(url: "/inbox/c0000000-0000-4000-8000-000000000001?message=e0000000-0000-4000-8000-000000000007"),
+            .thread(conversationId: "c0000000-0000-4000-8000-000000000001", taskId: nil, messageId: "e0000000-0000-4000-8000-000000000007")
         )
     }
 

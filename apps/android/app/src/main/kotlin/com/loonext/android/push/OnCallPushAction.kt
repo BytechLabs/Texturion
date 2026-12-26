@@ -74,7 +74,10 @@ internal fun OnCallPushAction.addTo(
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
     builder.extras.putString(ALERT_EXTRA, alertId)
-    builder.addAction(0, AppStrings.translate(locale, "domain.onCallBannerClaim"), pending)
+    val label = AppStrings.translate(locale, "domain.onCallBannerClaim")
+    builder.addAction(
+        NotificationCompat.Action.Builder(0, label, pending).setAuthenticationRequired(true).build(),
+    )
 }
 
 class OnCallActionReceiver : BroadcastReceiver() {
@@ -83,6 +86,7 @@ class OnCallActionReceiver : BroadcastReceiver() {
         if (path.size != 3) return
         val action = parseActionScope(path[0], path[1], path[2]) ?: return
         val tag = intent.getStringExtra(TAG_EXTRA) ?: return
+        if (context.opensAppToUnlock(FALLBACK_DEEP_LINK)) return
         val graph = (context.applicationContext as? LoonextApp)?.graph ?: return
         val pending = goAsync()
         graph.appScope.launch {

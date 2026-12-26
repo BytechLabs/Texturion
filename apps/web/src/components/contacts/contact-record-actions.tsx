@@ -58,6 +58,8 @@ export interface ContactActionsInput {
     canBlock: boolean;
     /** `records.delete`. */
     canDelete: boolean;
+    /** False when the server says this member may not allow texts again. */
+    canOptIn?: boolean;
     /** `contacts.bulk`: take a copy of the messages. */
     canExport: boolean;
   };
@@ -143,7 +145,7 @@ export function buildContactActions(input: ContactActionsInput): RecordAction[] 
       label: t("appShell.contactMarkOptedIn"),
       icon: Undo2,
       group: "danger",
-      allowed: input.optedOut && !input.carrierEnforced,
+      allowed: input.optedOut && !input.carrierEnforced && input.viewer.canOptIn !== false,
       onSelect: run.optIn,
     },
     {
@@ -190,6 +192,7 @@ export interface ContactLike {
   phone_e164: string;
   opted_out: boolean;
   opt_out_source?: OptOutSource | null;
+  can_opt_in?: boolean;
 }
 
 /**
@@ -233,6 +236,7 @@ export function useContactActions({
     viewer: {
       canBlock: blockedNumber.canManage,
       canDelete,
+      canOptIn: contact.can_opt_in,
       canExport: roleHasCapability(role, "contacts.bulk"),
     },
     openHref,

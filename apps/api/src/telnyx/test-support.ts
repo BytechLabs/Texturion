@@ -12,6 +12,7 @@ import { schemaViolationResponse } from "../test/schema-columns";
 import { postgrestScalarText } from "../test/support";
 import type { FetchRoute } from "../test/support";
 import type { Env } from "../env";
+import { resendAnswer, sentTogether } from "../test/resend-support";
 
 type Row = Record<string, unknown>;
 
@@ -468,6 +469,27 @@ export function registerTextEnablementRpcs(rest: FakeRest): void {
     row.updated_at = new Date().toISOString();
     return structuredClone(row);
   });
+  rest.rpc("lapsed_text_enablement_orders", (args) => {
+    const now = Date.now();
+    const day = 24 * 60 * 60 * 1000;
+    return rest
+      .rows("text_enablement_orders")
+      .filter((row) => {
+        if (!["pending", "action-required", "failed"].includes(String(row.status))) return false;
+        if (row.ownership_verified_at || typeof row.expires_at !== "string") return false;
+        if (args.p_phone_e164 && row.phone_e164 !== args.p_phone_e164) return false;
+        const expires = Date.parse(row.expires_at);
+        if (expires <= now) return true;
+        const created = Date.parse(String(row.created_at));
+        return Boolean(
+          args.p_phone_e164 &&
+            row.company_id !== args.p_company_id &&
+            created <= now - day &&
+            expires <= created + 7 * day,
+        );
+      })
+      .map((row) => row.id);
+  });
   rest.rpc("claim_text_enablement_order_key", (args) => {
     const row = rest
       .rows("text_enablement_orders")
@@ -587,9 +609,9 @@ export interface SentEmailCapture {
 
 export function resendRoute(sent: SentEmailCapture[]): FetchRoute {
   return async (url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
-    const body = await request.clone().json<SentEmailCapture>();
-    sent.push(body);
-    return Response.json({ id: `email_${sent.length}` });
+    if (!url.href.startsWith("https://api.resend.com/emails")) return undefined;
+    const body = await request.clone().json<SentEmailCapture | SentEmailCapture[]>();
+    sent.push(sentTogether(body));
+    return Response.json(resendAnswer(body, `email_${sent.length}`));
   };
 }

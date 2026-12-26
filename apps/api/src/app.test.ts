@@ -188,6 +188,44 @@ describe("error envelope (SPEC §7)", () => {
   });
 });
 
+describe("request body limit outside the signed-in API", () => {
+  it("refuses a large webhook or public form with the shared envelope", async () => {
+    for (const path of ["/webhooks/telnyx", "/webhooks/stripe", "/public/anything"]) {
+      const res = await app.request(
+        path,
+        {
+          method: "POST",
+          headers: { "content-length": String(1024 * 1024 + 1) },
+          body: "a".repeat(1024 * 1024 + 1),
+        },
+        completeEnv(),
+      );
+      expect(res.status, path).toBe(422);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { message: "Request body exceeds the 1 MB upload limit." },
+      });
+    }
+  });
+
+  it("never accepts a large webhook that declares no length", async () => {
+    const res = await app.request(
+      "/webhooks/telnyx",
+      { method: "POST", body: "a".repeat(1024 * 1024 + 1) },
+      completeEnv(),
+    );
+    expect([400, 422]).toContain(res.status);
+  });
+
+  it("hands an ordinary webhook to its own check", async () => {
+    const res = await app.request(
+      "/webhooks/telnyx",
+      { method: "POST", body: "{}" },
+      completeEnv(),
+    );
+    expect([400, 401, 403]).toContain(res.status);
+  });
+});
+
 describe("outermost fetch guard (escaped-onError safety net)", () => {
   it("turns a non-Error escaping onError into a CORS-readable 500 envelope with the ray as request_id", async () => {
     const env = completeEnv();

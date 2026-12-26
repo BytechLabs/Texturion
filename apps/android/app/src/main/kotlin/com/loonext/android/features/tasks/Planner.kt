@@ -72,8 +72,8 @@ import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.net.ApiDecodeException
 import com.loonext.android.core.time.TimestampFormat
-import com.loonext.android.features.thread.ActionMenu
-import com.loonext.android.features.thread.LineAction
+import com.loonext.android.ui.common.ActionMenu
+import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
@@ -359,7 +359,7 @@ internal fun Planner(
                             onPick = { open(BookingStart(taskId = it.id)) },
                         )
                     }
-                    WeekSwitcher(monday, onToday = { date = today }.takeIf { date != today }) {
+                    WeekSwitcher(monday, isToday = date == today, onToday = { date = today }) {
                         date = date.plusWeeks(it)
                     }
                     DayStrip(monday, date, today, week) { date = it }
@@ -490,7 +490,7 @@ internal fun Planner(
 }
 
 @Composable
-private fun WeekSwitcher(monday: LocalDate, onToday: (() -> Unit)?, onMove: (Long) -> Unit) {
+private fun WeekSwitcher(monday: LocalDate, isToday: Boolean, onToday: () -> Unit, onMove: (Long) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         PaperIconButton(
             Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
@@ -508,7 +508,10 @@ private fun WeekSwitcher(monday: LocalDate, onToday: (() -> Unit)?, onMove: (Lon
             t("contactsTasks.planNextWeek"),
             onClick = { onMove(1) },
         )
-        if (onToday != null) SecondaryButton(onClick = onToday, compact = true) { Text(t("contactsTasks.today")) }
+        // Always there, so the arrow beside it never moves from under a thumb.
+        SecondaryButton(onToday, Modifier.padding(start = 8.dp), enabled = !isToday, compact = true) {
+            Text(t("contactsTasks.today"))
+        }
     }
 }
 
@@ -598,19 +601,43 @@ private fun DayCard(
         }
         if (idle.isNotEmpty()) {
             if (shown.isNotEmpty()) RowDivider()
-            val teammate = t("contactsTasks.teammate")
-            val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-            Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(Icons.Outlined.EventBusy, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Default))
-                Text(
-                    t("contactsTasks.planNotWorking", "names" to idle.joinToString(", ") { it.name ?: teammate }),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = quiet,
-                )
+            var isOpen by remember(day) { mutableStateOf(false) }
+            val canPlan = onBook != null || idle.any(canSetOff)
+            NotWorking(idle, isOpen, onToggle = { isOpen = !isOpen }.takeIf { canPlan })
+            if (isOpen) {
+                for (person in idle) PersonDay(week, person, date, onBook, onMove, onTimeOff.takeIf { canSetOff(person) }, onOpen, note = null)
             }
+        }
+    }
+}
+
+/** Who never works that day, in one line. It opens to the people, so what is behind a name is never out of reach. */
+@Composable
+private fun NotWorking(people: List<PlannerPerson>, isOpen: Boolean, onToggle: (() -> Unit)?) {
+    val teammate = t("contactsTasks.teammate")
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val pressable = if (onToggle == null) Modifier else {
+        val toggle = { onToggle(); true }
+        Modifier.clickable(role = Role.Button, onClick = onToggle)
+            .semantics { if (isOpen) collapse(action = toggle) else expand(action = toggle) }
+    }
+    Row(
+        pressable.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Icons.Outlined.EventBusy, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Default))
+        Text(
+            if (isOpen) t("contactsTasks.planNeverWorks")
+            else t("contactsTasks.planNotWorking", "names" to people.joinToString(", ") { it.name ?: teammate }),
+            style = MaterialTheme.typography.bodyMedium,
+            color = quiet,
+            modifier = Modifier.weight(1f),
+        )
+        if (onToggle != null) {
+            Icon(
+                if (isOpen) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Default),
+            )
         }
     }
 }
@@ -624,13 +651,15 @@ private fun PersonDay(
     onMove: ((PlannerPerson) -> Unit)?,
     onTimeOff: ((PlannerPerson) -> Unit)?,
     onOpen: (PlannerBooking) -> Unit,
+    /** Under the name of somebody with nothing booked. */
+    note: String? = t("contactsTasks.planNothing"),
 ) {
     val bookings = week.bookingsOn(person.id, date.toString())
     val off = person.awayOn(date.toString())
     val isFree = bookings.isEmpty() && off == null
     PersonName(
         person,
-        note = t("contactsTasks.planNothing").takeIf { isFree },
+        note = note.takeIf { isFree },
         actions = listOfNotNull(
             onBook?.takeIf { off == null }?.let { LineAction(t("contactsTasks.planBookTask")) { it(person) } },
             onMove?.takeIf { bookings.isNotEmpty() }?.let { LineAction(t("contactsTasks.planMoveVisits")) { it(person) } },
@@ -679,7 +708,7 @@ private fun PersonName(person: PlannerPerson, note: String?, actions: List<LineA
 private fun AwayBand(person: PlannerPerson, off: TimeOff, date: LocalDate, onTimeOff: ((PlannerPerson) -> Unit)?) {
     val last = LocalDate.parse(off.to)
     val label = if (last <= date) t("contactsTasks.planOff")
-    else t("contactsTasks.planOffUntil", "day" to TimestampFormat.weekdayDate(last, false, LocalAppLocale.current))
+    else t("contactsTasks.planOffDays", "days" to TimestampFormat.dayRange(LocalDate.parse(off.from), last, LocalAppLocale.current))
     val change = t("contactsTasks.planTimeOffTitle", "name" to (person.name ?: t("contactsTasks.teammate")))
     val pressable = if (onTimeOff == null) Modifier else {
         Modifier.clickable(role = Role.Button) { onTimeOff(person) }.semantics { contentDescription = "$change, $label" }
@@ -767,7 +796,7 @@ private fun ToBookLine(week: PlannerWeek, onBookAll: (() -> Unit)?, onPick: (Pla
         if (isOpen) {
             for (task in waiting) {
                 RowDivider()
-                ToBookRow(task, overdue = task.isOverdue(week.today)) { onPick(task) }
+                ToBookRow(task, week.today) { onPick(task) }
             }
             if (week.more_tasks) {
                 RowDivider()
@@ -824,24 +853,37 @@ private fun BookingCard(
 }
 
 @Composable
-private fun ToBookRow(task: PlannerTask, overdue: Boolean, onOpen: () -> Unit) {
-    Column(
+private fun ToBookRow(task: PlannerTask, today: String, onOpen: () -> Unit) {
+    Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(task.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-        if (task.due != null) {
-            val day = TimestampFormat.weekdayDate(LocalDate.parse(task.due), false, LocalAppLocale.current)
-            if (overdue) {
-                WarningLine(t("inbox.forYouWhyOverdueSince", "when" to day), warningInk())
-            } else {
-                Text(
-                    t("contactsTasks.planDue", "day" to day),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(task.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            DueLine(task, today)
         }
+        Icon(
+            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(IconSize.Default),
+        )
+    }
+}
+
+/** The day a task is due, with the triangle once that has passed. */
+@Composable
+internal fun DueLine(task: PlannerTask, today: String) {
+    val day = TimestampFormat.weekdayDate(LocalDate.parse(task.due ?: return), false, LocalAppLocale.current)
+    if (task.isOverdue(today)) {
+        WarningLine(t("inbox.forYouWhyOverdueSince", "when" to day), warningInk())
+    } else {
+        Text(
+            t("contactsTasks.planDue", "day" to day),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -885,7 +927,7 @@ internal fun WarningLine(text: String, ink: Color = Color.Unspecified) {
 
 internal fun warningText(warning: PlannerWarning, locale: String): String = when (warning.reason) {
     "overlap" -> AppStrings.translate(locale, "contactsTasks.planWarnOverlap", mapOf("title" to warning.title.orEmpty()))
-    "off" -> AppStrings.translate(locale, "contactsTasks.planOff")
+    "off" -> AppStrings.translate(locale, "contactsTasks.planWarnOff")
     "travel" -> AppStrings.translate(
         locale,
         "contactsTasks.planWarnTravel",

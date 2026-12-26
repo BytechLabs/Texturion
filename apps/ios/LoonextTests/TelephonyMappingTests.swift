@@ -136,6 +136,7 @@ private final class FakeBackend: CallsBackend {
     var tokenMints = 0
     var byLegHits = 0
     var resolvedByLegCcids: [String] = []
+    var whileMinting: (() -> Void)?
     var ringMeCalls: [String] = []
     var ringMeTransferIds: [String?] = []
     var noLocalLegValues: [Bool] = []
@@ -150,6 +151,7 @@ private final class FakeBackend: CallsBackend {
 
     func mintToken(companyId: String) async throws -> WebRtcToken {
         tokenMints += 1
+        whileMinting?()
         return WebRtcToken(token: "telnyx-jwt", sip_username: "sip-u1", expires_in_hours: 24)
     }
 
@@ -507,6 +509,53 @@ final class TelephonyMappingTests: XCTestCase {
         )
         sdk.ring(op, name: displayName, number: to, sessionHeader: session)
         return op
+    }
+
+    // MARK: signing out
+
+    func testSigningOutHangsUpAndLeavesThePhoneNetwork() async throws {
+        let (core, sdk, backend) = makeCore()
+        try await startReady(core)
+        let live = try await placeAndConnect(core, sdk, backend)
+        live.report(.active)
+        let ring = FakeHandle(id: "in-1", callControlId: "ccid-in-1", telnyxSessionId: "telnyx-in-1")
+        sdk.ring(ring)
+
+        core.stop()
+
+        XCTAssertTrue(live.ended)
+        XCTAssertFalse(ring.ended, "a teammate may still answer it")
+        XCTAssertEqual(sdk.disconnects, 1)
+        XCTAssertNil(core.companyId)
+        XCTAssertTrue(core.state.calls.isEmpty)
+        XCTAssertEqual(core.state.status, .disconnected)
+    }
+
+    func testNothingReconnectsAfterSigningOutUntilTheNextStart() async throws {
+        let (core, sdk, backend) = makeCore()
+        try await startReady(core)
+
+        core.stop()
+        core.scheduleRecover()
+        core.retryNow()
+        core.setPushDeviceToken("token")
+        try await core.ensureConnected()
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(sdk.connects, 1)
+        XCTAssertEqual(backend.tokenMints, 1)
+
+        try await startReady(core)
+        XCTAssertEqual(sdk.connects, 2)
+    }
+
+    func testATokenMadeWhileSigningOutIsNotUsed() async throws {
+        let (core, sdk, backend) = makeCore()
+        backend.whileMinting = { core.stop() }
+
+        core.start(companyId: "company-1", callerIdName: "Sam")
+        try await waitFor("the token") { backend.tokenMints == 1 && core.state.status == .disconnected }
+
+        XCTAssertEqual(sdk.connects, 0)
     }
 
     // MARK: outbound (#213 server-dialed)

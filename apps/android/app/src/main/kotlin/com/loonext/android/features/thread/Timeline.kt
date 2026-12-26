@@ -588,7 +588,7 @@ private fun paymentEventLine(
     val head = when (event.type) {
         // The crew, who have a user row, so these two carry their name.
         "payment_requested" ->
-            // D230: written down by the crew, so it was never asked for.
+            // D248: written down by the crew, so it was never asked for.
             if (amount != null && event.payloadBoolean("reopened")) {
                 say("thread.sysPaymentReopened", "by" to actor, "amount" to amount)
             } else if (amount != null && event.payloadBoolean("written_down")) {

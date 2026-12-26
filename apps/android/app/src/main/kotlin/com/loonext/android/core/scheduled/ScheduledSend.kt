@@ -84,6 +84,7 @@ object ScheduledSend {
         // is identical, and three near-identical sentences is the drift this
         // roster exists to prevent.
         "job_no_longer_scheduled" to "domain.scheduledHoldJobUnscheduled",
+        "author_lost_access" to "domain.scheduledHoldAuthorLostAccess",
     )
 
     /** The roster, in the reader's language. */
@@ -110,7 +111,8 @@ object ScheduledSend {
         // destroy a workspace's scheduled work.
         "subscription_inactive", "workspace_paused", "registration_pending",
         "service_unavailable", "calendar_unverified", "customer_replied",
-        "usage_cap_reached", "rate_limited", "quiet_hours", "opt_out_unresolved" -> true
+        "usage_cap_reached", "rate_limited", "quiet_hours", "opt_out_unresolved",
+        "author_lost_access" -> true
         else -> false
     }
 

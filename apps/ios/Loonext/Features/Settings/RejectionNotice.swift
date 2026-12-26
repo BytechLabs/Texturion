@@ -1,108 +1,130 @@
 import SwiftUI
 
-/// #352 — what a rejected customer reads, and the one thing they do next.
-///
-/// Mirror of `apps/web/src/components/settings/rejection-notice.tsx` and the
-/// Android `RejectionNotice`. `docs/DESIGN.md` G7 has always required
-/// *"rejection reason in plain language + 'Fix and resubmit' form"*; the form
-/// shipped and the plain language did not, so a customer saw the carrier's own
-/// token — `BRAND_LEGAL_NAME_MISMATCH` — followed by a sixteen-field form.
-///
-/// Each part answers a specific failure, and they are the same on every client:
-///
-/// - **Two sentences, G10's shape** (*"what happened + what to do"*). The old
-///   copy had only the first half, in the carrier's vocabulary.
-/// - **A jump to the field**, which matters more on a phone than on the web: the
-///   fix form is collapsed behind an "Edit your details" button, so the thing
-///   that was wrong was two taps and a scroll away.
-/// - **The carrier's own words stay on screen**, demoted, never hidden. When the
-///   catalogue does not recognise a reason, that text is all the customer has.
-/// - **The wait is stated**, because a second wait of unknown length is where
-///   people give up.
-/// - **The second rejection offers a person**, alongside the form rather than
-///   instead of it.
-struct RejectionNotice: View {
+/// What a carrier turned down and what to change, in plain words with a sign beside it.
+struct SignedReason: View {
     let domain: RejectionDomain
     let reason: String?
-    let submissionCount: Int?
-    let onGoToField: (String) -> Void
-    /// Nil inside a sheet: the card behind it already offers our help.
-    var helpScope: SettingsScope?
 
-    @State private var isAskingUs = false
     @Environment(\.appLocale) private var appLocale
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
     }
 
-    private var offersHelp: Bool { helpScope != nil && needsHumanHelp(submissionCount) }
+    var body: some View {
+        let reading = readRejection(domain, reason, locale: appLocale)
+        WithWarningSign {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(reading.known, id: \.what) { pair($0.what, $0.fix) }
+                if reading.known.isEmpty {
+                    pair(t("settingsMore.rejectionUnknownWhat"), t("settingsMore.rejectionUnknownFix"))
+                }
+                if let said = reading.said {
+                    line(t("settingsMore.carrierSaid", ["reason": said]))
+                        .foregroundStyle(BrandColor.muted600)
+                }
+            }
+        }
+    }
 
-    private var guidance: RejectionGuidance? { explainRejection(domain, reason, locale: appLocale) }
+    private func pair(_ what: String, _ fix: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            line(what, weight: .medium)
+                .foregroundStyle(BrandColor.ink)
+            line(fix)
+                .foregroundStyle(BrandColor.muted600)
+        }
+    }
 
-    /// The word that drops into `{subject}`. Two keys rather than one sentence
-    /// per domain, because that is the shape Android's `rejectionUnknownWhat`
-    /// already has and the two have to agree token for token.
-    private var subject: String {
-        t(domain == .port ? "settingsMore.subjectTransfer" : "settingsMore.subjectRegistration")
+    private func line(_ words: String, weight: Font.Weight = .regular) -> some View {
+        Text(words)
+            .font(.golos(14, weight: weight))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct WithWarningSign<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.scaled(IconSize.standard))
+                .foregroundStyle(NoteAmber.ink)
+                .accessibilityHidden(true)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// What to do about a field or a file the carrier turned down, right under it.
+struct RefusedHelp: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "exclamationmark.circle")
+                .font(.scaled(IconSize.small))
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.golos(12))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(BrandColor.destructive)
+    }
+}
+
+/// What a rejected registration says above its form, and the one thing to do next: a jump to the
+/// field that was wrong. The wait is stated, because a second one of unknown length is where
+/// people give up, and the second refusal offers a person. Mirrors rejection-notice.tsx.
+struct RejectionNotice: View {
+    let scope: SettingsScope
+    let reason: String?
+    let submissionCount: Int?
+    let onGoToField: (String) -> Void
+
+    @State private var isAskingUs = false
+    @Environment(\.appLocale) private var appLocale
+
+    private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
+
+    /// Where "Take me to it" goes: the first objection that is about one field.
+    private var field: String? {
+        readRejection(.registration, reason).known.lazy.compactMap(\.field).first
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(
-                guidance?.what
-                    ?? t("settingsMore.rejectionUnknownWhat", ["subject": subject])
-            )
-            .font(.golos(14))
-
-            Text(
-                guidance?.fix
-                    ?? t("settingsMore.rejectionUnknownFix")
-            )
-            .font(.golos(13))
-
-            if let reason, !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                // Carrier-authored, unbounded, and frequently one long token.
-                // Kept visible so a support conversation can quote the same
-                // string the customer is looking at.
-                Text(t("settingsMore.carrierSaid", ["reason": reason]))
-                    .font(.golos(11))
-                    .foregroundStyle(.secondary)
-            }
-
-            Text(resubmissionWait(domain, locale: appLocale))
-                .font(.golos(11))
-                .foregroundStyle(.secondary)
-
-            if guidance?.field != nil || offersHelp {
-                HStack(spacing: 8) {
-                    if let field = guidance?.field {
-                        Button(t("settingsMore.takeMeToIt")) { onGoToField(field) }
-                            .buttonStyle(.secondary)
-                            .controlSize(.small)
-                    }
-                    if offersHelp {
-                        Button(t("settingsMore.getHelp")) { isAskingUs = true }
-                            .buttonStyle(.secondary)
-                            .controlSize(.small)
-                    }
+        VStack(alignment: .leading, spacing: 10) {
+            SignedReason(domain: .registration, reason: reason)
+            ReadOnlyLine(resubmissionWait(.registration, locale: appLocale))
+                .fixedSize(horizontal: false, vertical: true)
+            WrappingRows(spacing: 8) {
+                if let field {
+                    Button(t("settingsMore.takeMeToIt")) { onGoToField(field) }
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                 }
-                .padding(.top, 2)
+                // Beside the form rather than in place of it: somebody who now knows what
+                // to change should not wait for a reply first.
+                if needsHumanHelp(submissionCount) {
+                    Button(t("settingsMore.getHelp")) { isAskingUs = true }
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(Color.red.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
         .sheet(isPresented: $isAskingUs) {
-            if let helpScope {
-                SupportMessageSheet(
-                    repo: helpScope.repo,
-                    companyId: helpScope.companyId,
-                    title: t("settingsMore.getHelp"),
-                    about: domain == .port ? "port_rejected" : "registration_rejected",
-                    showMessage: helpScope.showMessage
-                )
-            }
+            SupportMessageSheet(
+                repo: scope.repo,
+                companyId: scope.companyId,
+                title: t("settingsMore.getHelp"),
+                about: "registration_rejected",
+                showMessage: scope.showMessage
+            )
         }
     }
 }

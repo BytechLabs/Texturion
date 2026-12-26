@@ -2,24 +2,17 @@
 
 import { Check, FileText, Upload } from "lucide-react";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 
 import { CANADIAN_LOA_TEMPLATE_URL } from "@/components/porting/copy";
+import { RefusedHelp } from "@/components/settings/rejection-notice";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n/provider";
+import type { MessageKey } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
-import { useUploadPortDocuments } from "@/lib/api/porting";
-import type { Country, PortRequest } from "@/lib/api/types";
+import type { useUploadPortDocuments } from "@/lib/api/porting";
+import type { PortRequest } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
-
-/**
- * LOA + invoice upload for a port (PORTING.md §8.1 step 4 / §3.2). Two labeled
- * file fields with a one-line plain explainer each — LOA and invoice are the
- * only jargon we surface, and only as field labels (§8.2). Blocked server-side
- * until the subscription is active (post-payment, D16); the card only renders
- * this when documents are pending. Accepts PDF / PNG / JPEG under 10 MB.
- */
 
 const ACCEPT = ".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg";
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -29,22 +22,37 @@ export function FileField({
   id,
   label,
   hint,
+  refusedHelp,
   filename,
   uploaded,
   onFile,
   accept = ACCEPT,
+  buttonName,
+  onReplace,
+  isReplacing = false,
+  disabled = false,
 }: {
   id: string;
   label: string;
-  hint: string;
+  hint?: string;
+  /** What to do about the last file, when it was turned down. */
+  refusedHelp?: string;
   filename: string | null;
   uploaded: boolean;
   onFile: (file: File | null) => void;
   /** Input accept filter; defaults to the porting PDF/PNG/JPEG set. */
   accept?: string;
+  /** What a form that opens at this file finds its button by. */
+  buttonName?: string;
+  /** What Replace does, for a form that first says what the new file has to be. */
+  onReplace?: () => void;
+  /** Replace was pressed, so the button now chooses the file. */
+  isReplacing?: boolean;
+  disabled?: boolean;
 }) {
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
+  const offersReplace = !isReplacing && (filename !== null || uploaded);
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
@@ -52,6 +60,7 @@ export function FileField({
         className={cn(
           "flex items-center gap-3 rounded-lg border px-4 py-3",
           uploaded ? "border-success/30 bg-success/5" : "border-border bg-card",
+          refusedHelp && "border-destructive",
         )}
       >
         {uploaded ? (
@@ -74,19 +83,24 @@ export function FileField({
         </span>
         <Button
           type="button"
+          name={buttonName}
+          disabled={disabled}
           variant="outline"
           size="sm"
           // Name the field the button belongs to — a form has two otherwise
           // identical "Choose"/"Replace" buttons (LOA + bill).
+          aria-describedby={refusedHelp ? `${id}-help` : undefined}
           aria-label={
-            filename || uploaded
+            offersReplace
               ? t("settingsMore.portDocReplaceAria", { label })
               : t("settingsMore.portDocChooseAria", { label })
           }
-          onClick={() => inputRef.current?.click()}
+          onClick={() =>
+            offersReplace && onReplace ? onReplace() : inputRef.current?.click()
+          }
         >
           <Upload className="size-4" aria-hidden />
-          {filename || uploaded
+          {offersReplace
             ? t("settingsMore.portDocReplace")
             : t("settingsMore.portDocChoose")}
         </Button>
@@ -99,108 +113,134 @@ export function FileField({
           onChange={(e) => onFile(e.target.files?.[0] ?? null)}
         />
       </div>
-      <p className="text-[13px] text-muted-foreground">{hint}</p>
+      {refusedHelp && <RefusedHelp id={`${id}-help`}>{refusedHelp}</RefusedHelp>}
+      {hint && <p className="text-[13px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }
 
-export function PortDocumentsForm({
+export const DOCUMENT_KINDS = ["loa", "invoice"] as const;
+type DocumentKind = (typeof DOCUMENT_KINDS)[number];
+
+/** The names of the files sent since the page opened. */
+export type SentDocuments = Partial<Record<DocumentKind, string>>;
+
+/** Whether we hold a file the carrier may still accept: a refused one has to be sent again. */
+export function hasUsableDocument(
+  port: PortRequest,
+  kind: DocumentKind,
+  sent: SentDocuments,
+  isRefused: boolean,
+): boolean {
+  const isHeld = kind === "loa" ? port.has_loa : port.has_invoice;
+  return isHeld && (!isRefused || sent[kind] !== undefined);
+}
+
+/**
+ * The signed authorization and the bill a transfer needs (PORTING.md §3.2). A file is
+ * sent as soon as it is chosen, so one can be replaced without touching the rest. The
+ * caller owns the upload, to hold its own button back while one is on its way.
+ */
+export function PortDocuments({
   port,
-  country,
+  upload,
+  sent,
+  onSent,
+  fixes,
+  kinds = DOCUMENT_KINDS,
 }: {
   port: PortRequest;
-  country: Country;
+  upload: ReturnType<typeof useUploadPortDocuments>;
+  sent: SentDocuments;
+  onSent: (sent: SentDocuments) => void;
+  /** What to do about a file the carrier turned down, by the field it names. */
+  fixes?: ReadonlyMap<string, string>;
+  kinds?: readonly DocumentKind[];
 }) {
   const t = useT();
-  const upload = useUploadPortDocuments(port.id);
-  const [loa, setLoa] = useState<File | null>(null);
-  const [invoice, setInvoice] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [replacing, setReplacing] = useState<DocumentKind | null>(null);
+  const [sending, setSending] = useState<DocumentKind | null>(null);
+  const isCanadian = port.country === "CA";
 
-  function validate(file: File | null): string | null {
-    if (!file) return null;
-    if (file.size === 0 || file.size > MAX_BYTES) {
-      return t("settingsMore.portDocSizeError");
-    }
-    return null;
-  }
+  const fixFor = (kind: DocumentKind) =>
+    sent[kind] === undefined ? fixes?.get(kind) : undefined;
+  const isUsable = (kind: DocumentKind) =>
+    hasUsableDocument(port, kind, sent, fixFor(kind) !== undefined);
+  // What a file has to be is for whoever is about to look for one.
+  const choosing = kinds.filter((kind) => !isUsable(kind) || replacing === kind);
 
-  async function onUpload() {
+  async function onFile(kind: DocumentKind, file: File | null) {
+    if (!file) return;
     setError(null);
-    if (!loa && !invoice) {
-      setError(t("settingsMore.portDocNothingChosen"));
+    if (file.size === 0 || file.size > MAX_BYTES) {
+      setError(t("settingsMore.portDocSizeError"));
       return;
     }
-    const sizeError = validate(loa) ?? validate(invoice);
-    if (sizeError) {
-      setError(sizeError);
-      return;
-    }
+    setSending(kind);
     try {
-      await upload.mutateAsync({
-        ...(loa ? { loa } : {}),
-        ...(invoice ? { invoice } : {}),
-      });
-      setLoa(null);
-      setInvoice(null);
-      toast.success(t("settingsMore.portDocUploaded"));
+      await upload.mutateAsync({ [kind]: file });
+      onSent({ ...sent, [kind]: file.name });
+      setReplacing(null);
     } catch (error_) {
       setError(
         error_ instanceof ApiError
           ? error_.message
           : t("settingsMore.portDocUploadFailed"),
       );
+    } finally {
+      setSending(null);
     }
   }
 
+  const slot = (kind: DocumentKind, label: MessageKey, hint: MessageKey) => {
+    const fix = fixFor(kind);
+    return (
+      <FileField
+        id={`${kind}-${port.id}`}
+        label={t(label)}
+        hint={isUsable(kind) || fix ? undefined : t(hint)}
+        refusedHelp={fix}
+        filename={sent[kind] ?? null}
+        uploaded={isUsable(kind)}
+        onFile={(file) => void onFile(kind, file)}
+        buttonName={kind}
+        onReplace={() => setReplacing(kind)}
+        isReplacing={replacing === kind}
+        disabled={upload.isPending}
+      />
+    );
+  };
+
   return (
     <div className="space-y-4">
-      <FileField
-        id={`loa-${port.id}`}
-        label={t("settingsMore.portDocLoaLabel")}
-        hint={t(
-          country === "CA"
-            ? "settingsMore.portHintLoaCa"
-            : "settingsMore.portHintLoa",
+      {kinds.includes("loa") &&
+        slot(
+          "loa",
+          "settingsMore.portDocLoaLabel",
+          isCanadian ? "settingsMore.portHintLoaCa" : "settingsMore.portHintLoa",
         )}
-        filename={loa?.name ?? null}
-        uploaded={port.has_loa && !loa}
-        onFile={setLoa}
-      />
-      {country === "CA" ? (
+      {isCanadian && choosing.includes("loa") && (
         <a
           href={CANADIAN_LOA_TEMPLATE_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-block text-[13px] font-medium text-primary underline-offset-4 hover:underline"
+          className="inline-block text-[13px] font-medium text-primary underline underline-offset-4"
         >
           {t("settingsMore.portDocCaTemplate")}
         </a>
-      ) : null}
-      <FileField
-        id={`invoice-${port.id}`}
-        label={t("settingsMore.portDocInvoiceLabel")}
-        hint={t("settingsMore.portHintInvoice")}
-        filename={invoice?.name ?? null}
-        uploaded={port.has_invoice && !invoice}
-        onFile={setInvoice}
-      />
-
-      {error ? (
+      )}
+      {kinds.includes("invoice") &&
+        slot("invoice", "settingsMore.portDocInvoiceLabel", "settingsMore.portHintInvoice")}
+      <p className="text-[13px] text-muted-foreground empty:hidden" aria-live="polite">
+        {sending && t("settingsMore.portDocUploading")}
+        {!sending && choosing.length > 0 && t("settingsMore.portDocsNote")}
+      </p>
+      {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
-      ) : null}
-
-      <Button
-        type="button"
-        onClick={() => void onUpload()}
-        disabled={upload.isPending || (!loa && !invoice)}
-      >
-        {upload.isPending
-          ? t("settingsMore.portDocUploading")
-          : t("settingsMore.portDocUploadAction")}
-      </Button>
+      )}
     </div>
   );
 }

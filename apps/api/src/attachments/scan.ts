@@ -43,6 +43,11 @@
  * auto-run — it is deliberately allowed.
  */
 
+import { inflateRawSync } from "node:zlib";
+
+import { readPdf } from "./pdf-structure";
+import type { PdfStructure } from "./pdf-structure";
+
 /** What the scan concluded. Anything that is not `clean` is not retrievable. */
 export type ScanVerdict = "clean" | "blocked" | "unscannable";
 
@@ -97,6 +102,15 @@ const MAX_EXPANSION_RATIO = 200;
 /** More entries than any real document, and a cheap guard against zip quines. */
 const MAX_ENTRIES = 4096;
 
+/** Unpacked bytes read from the parts that list a document's contents. */
+const MAX_LISTING_BYTES = 16 * 1024 * 1024;
+
+/**
+ * How Office marks a macro part. It goes by the type and relationship a part
+ * is listed under, so the part itself can have any file name.
+ */
+const MACRO_LISTING = /vbaproject|macrosheet|macroenabled\.main/i;
+
 /* -------------------------------------------------------------------------- */
 /* ZIP                                                                        */
 /* -------------------------------------------------------------------------- */
@@ -105,6 +119,8 @@ interface ZipEntry {
   name: string;
   compressedSize: number;
   uncompressedSize: number;
+  method: number;
+  headerOffset: number;
 }
 
 /** Little-endian reads. */
@@ -154,11 +170,43 @@ function readZipEntries(bytes: Uint8Array): ZipEntry[] | null {
     if (nameEnd > bytes.length) return null;
     let name = "";
     for (let j = at + 46; j < nameEnd; j++) name += String.fromCharCode(bytes[j]);
-    entries.push({ name, compressedSize, uncompressedSize });
+    entries.push({
+      name,
+      compressedSize,
+      uncompressedSize,
+      method: u16(bytes, at + 10),
+      headerOffset: u32(bytes, at + 42),
+    });
     at = nameEnd + extraLen + commentLen;
     if (entries.length > MAX_ENTRIES) break;
   }
   return entries;
+}
+
+/** The unpacked bytes of one entry, or null when it cannot be read within `limit`. */
+function readZipEntry(bytes: Uint8Array, entry: ZipEntry, limit: number): Uint8Array | null {
+  const at = entry.headerOffset;
+  if (at + 30 > bytes.length || u32(bytes, at) !== 0x04_03_4B_50) return null;
+  const start = at + 30 + u16(bytes, at + 26) + u16(bytes, at + 28);
+  const data = bytes.subarray(start, start + entry.compressedSize);
+  if (entry.method === 0) return data.length > limit ? null : data;
+  if (entry.method !== 8 || limit <= 0) return null;
+  try {
+    return inflateRawSync(data, { maxOutputLength: limit });
+  } catch {
+    return null;
+  }
+}
+
+/** XML as plain text: UTF-16 zeros dropped and numbered characters decoded. */
+function listingText(xml: Uint8Array): string {
+  return new TextDecoder("latin1")
+    .decode(xml)
+    .replaceAll("\0", "")
+    .replaceAll(/&#(x[0-9a-f]{1,6}|\d{1,7});/gi, (whole, code: string) => {
+      const point = Number(/^x/i.test(code) ? `0${code}` : code);
+      return point <= 0x10_FF_FF ? String.fromCodePoint(point) : whole;
+    });
 }
 
 /** Is this content type a ZIP container we are expected to be able to read? */
@@ -171,14 +219,18 @@ function isZipContainer(contentType: string): boolean {
 }
 
 function scanZip(bytes: Uint8Array): ScanResult {
+  const unreadable = unscannable(
+    "zip_unreadable",
+    "We couldn't read inside this document to check it, so we're holding it. " +
+      "Ask the sender to re-save it and send it again.",
+  );
+  const macro = blocked(
+    "zip_macro",
+    "This document contains macros, small programs that run when it opens. " +
+      "We don't pass those on. Ask the sender for a PDF or a plain copy.",
+  );
   const entries = readZipEntries(bytes);
-  if (entries === null) {
-    return unscannable(
-      "zip_unreadable",
-      "We couldn't read inside this document to check it, so we're holding it. " +
-        "Ask the sender to re-save it and send it again.",
-    );
-  }
+  if (entries === null) return unreadable;
   if (entries.length > MAX_ENTRIES) {
     return blocked(
       "zip_entry_count",
@@ -209,11 +261,7 @@ function scanZip(bytes: Uint8Array): ScanResult {
       lower.startsWith("basic/") ||
       lower.includes("/vbaproject.bin")
     ) {
-      return blocked(
-        "zip_macro",
-        "This document contains macros, small programs that run when it opens. " +
-          "We don't pass those on. Ask the sender for a PDF or a plain copy.",
-      );
+      return macro;
     }
     if (EXECUTABLE_ENTRY.test(lower)) {
       return blocked(
@@ -234,6 +282,15 @@ function scanZip(bytes: Uint8Array): ScanResult {
         "known way to crash the program opening it. We haven't passed it on.",
     );
   }
+
+  let budget = MAX_LISTING_BYTES;
+  for (const entry of entries) {
+    if (!/^\/?\[content_types\]\.xml$|\.rels$/i.test(entry.name)) continue;
+    const xml = readZipEntry(bytes, entry, budget);
+    if (xml === null) return unreadable;
+    budget -= xml.length;
+    if (MACRO_LISTING.test(listingText(xml))) return macro;
+  }
   return CLEAN;
 }
 
@@ -241,26 +298,12 @@ function scanZip(bytes: Uint8Array): ScanResult {
 /* PDF                                                                        */
 /* -------------------------------------------------------------------------- */
 
-/** Case-sensitive byte search — PDF names are case-sensitive. */
-function contains(haystack: Uint8Array, needle: string): boolean {
-  const n = needle.length;
-  if (n === 0 || haystack.length < n) return false;
-  const first = needle.charCodeAt(0);
-  for (let i = 0; i <= haystack.length - n; i++) {
-    if (haystack[i] !== first) continue;
-    let matched = 1;
-    while (matched < n && haystack[i + matched] === needle.charCodeAt(matched)) {
-      matched += 1;
-    }
-    if (matched === n) return true;
-  }
-  return false;
-}
-
 function scanPdf(bytes: Uint8Array): ScanResult {
+  const pdf = readPdf(bytes);
+
   // /Launch runs an external program. Nothing that produces an invoice, a
   // quote or a photo of a water heater has ever needed this.
-  if (contains(bytes, "/Launch")) {
+  if (pdf.names.has("Launch")) {
     return blocked(
       "pdf_launch",
       "This PDF tries to start another program when it opens. We haven't " +
@@ -268,13 +311,10 @@ function scanPdf(bytes: Uint8Array): ScanResult {
     );
   }
 
-  const hasJs = contains(bytes, "/JavaScript") || contains(bytes, "/JS");
-  const autoRuns = contains(bytes, "/OpenAction") || contains(bytes, "/AA");
-  // JavaScript that runs BY ITSELF on open is the attack. JavaScript sitting
-  // in a form field waiting for input is how half the fillable PDFs in the
-  // trades work, and blocking those would make this guard something people
-  // route around. Both signals together, or nothing.
-  if (hasJs && autoRuns) {
+  // A script that runs BY ITSELF is the problem. A script in a form field
+  // waiting for input is how half the fillable PDFs in the trades work, and
+  // blocking those would make this check something people route around.
+  if ((pdf.names.has("JavaScript") || pdf.names.has("JS")) && startsByItself(pdf)) {
     return blocked(
       "pdf_auto_javascript",
       "This PDF runs a script by itself when it opens. We haven't passed it " +
@@ -283,31 +323,42 @@ function scanPdf(bytes: Uint8Array): ScanResult {
   }
 
   // An embedded file is legitimate (attachments panel); an embedded PROGRAM is
-  // not. The name appears near the specification, so look for the pairing.
-  if (contains(bytes, "/EmbeddedFile")) {
-    // /F (filename) entries in the file specification dictionary.
-    for (let i = 0; i < bytes.length - 3; i++) {
-      if (bytes[i] === 0x2F && bytes[i + 1] === 0x46 && bytes[i + 2] === 0x20) {
-        // "/F " then usually ( ... )
-        let j = i + 3;
-        while (j < bytes.length && bytes[j] !== 0x28 && bytes[j] !== 0x0A) j += 1;
-        if (bytes[j] === 0x28) {
-          let name = "";
-          for (j++; j < bytes.length && bytes[j] !== 0x29 && name.length < 260; j++) {
-            name += String.fromCharCode(bytes[j]);
-          }
-          if (EXECUTABLE_ENTRY.test(name)) {
-            return blocked(
-              "pdf_embedded_executable",
-              "This PDF has a program file packed inside it. We haven't passed " +
-                "it on. Ask the sender for a plain PDF.",
-            );
-          }
-        }
-      }
-    }
+  // not.
+  const hasEmbeddedFile = pdf.names.has("EmbeddedFile") || pdf.names.has("EmbeddedFiles");
+  if (hasEmbeddedFile && pdf.fileNames.some((name) => EXECUTABLE_ENTRY.test(name.trim()))) {
+    return blocked(
+      "pdf_embedded_executable",
+      "This PDF has a program file packed inside it. We haven't passed " +
+        "it on. Ask the sender for a plain PDF.",
+    );
+  }
+
+  // Most locked PDFs open without a password, and those have been read above.
+  // A real password hides the object streams, and any lock hides the names of
+  // embedded files.
+  if (pdf.names.has("Encrypt") && (pdf.isPartial || hasEmbeddedFile)) {
+    return unscannable(
+      "pdf_locked",
+      "This PDF is locked, so we couldn't check what's inside and we're holding " +
+        "it. Ask the sender for a copy without a password or restrictions.",
+    );
+  }
+  if (pdf.isPartial) {
+    return unscannable(
+      "pdf_unreadable",
+      "We couldn't read all of this PDF to check it, so we're holding it. Ask " +
+        "the sender to save it as a PDF again and resend it.",
+    );
   }
   return CLEAN;
+}
+
+function startsByItself(pdf: PdfStructure): boolean {
+  try {
+    return pdf.runsScriptByItself();
+  } catch {
+    return pdf.names.has("OpenAction") || pdf.names.has("AA");
+  }
 }
 
 /* -------------------------------------------------------------------------- */

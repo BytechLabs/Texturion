@@ -26,6 +26,15 @@ export async function contactNumberOwner(db: SupabaseClient, companyId: string, 
   return (await contactNumberOwners(db, companyId, [phone]))[0] ?? null;
 }
 
+/** Saving or texting a customer brings them out of the Trash, which needs `records.delete`. */
+export function contactInTrash() {
+  return new ApiError(
+    "forbidden",
+    "This contact is in the Trash. Ask an owner or admin to restore it.",
+    { key: "apiRefusals.contactInTrash" },
+  );
+}
+
 export async function selectedContactNumber(db: SupabaseClient, companyId: string, contactId: string, requested: string) {
   const phone = normalizeNanpPhone(requested);
   if (!phone) {

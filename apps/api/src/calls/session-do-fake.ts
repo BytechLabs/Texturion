@@ -206,6 +206,9 @@ export function makeRuntime(config: FakeConfig = {}) {
     async loadInitiatedContext() {
       return config.initiated ?? "drop";
     },
+    async endUnauthorizedLeg(leg) {
+      if (leg.call_control_id) calls.hangups.push(leg.call_control_id);
+    },
     async loadOutboundInitiatedContext() {
       return config.outboundInitiated ?? "reject";
     },

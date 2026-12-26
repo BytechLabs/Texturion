@@ -107,10 +107,11 @@ export async function galleryPage(
     .from("message_attachments")
     .select(
       "id,storage_path,content_type,size_bytes,created_at," +
-        "messages!inner(conversation_id,company_id)",
+        "messages!inner(conversation_id,company_id,deleted_at)",
     )
     .eq("company_id", companyId)
     .in("messages.conversation_id", conversationIds)
+    .is("messages.deleted_at", null)
     // #317: a reported file leaves the gallery for the whole workspace. This
     // route mints its own signed URLs, so without the filter it would be a
     // side door around the quarantine the /url route honours.
@@ -121,7 +122,10 @@ export async function galleryPage(
   if (cursor) mmsQuery = mmsQuery.or(keysetFilter("created_at", cursor));
 
   // Arm 2 — generic: the D19 table denormalizes conversation_id (no join).
-  // Supplies both note and task attachments (task attachments for free, T7.2).
+  // Supplies both note and task attachments (task attachments for free, T7.2), and
+  // those of the tasks that belong to no conversation. The function leaves out files
+  // whose note is in the Trash, reported files, and files on a task comment, which
+  // belong to the task's activity.
   interface GenericArmRow {
     id: string;
     owner_type: "note" | "task";
@@ -133,25 +137,13 @@ export async function galleryPage(
     size_bytes: number | null;
     created_at: string;
   }
-  let genericQuery = db
-    .from("attachments")
-    .select(
-      "id,owner_type,storage_path,preview_path,preview_bytes,file_name,content_type,size_bytes,created_at",
-    )
-    .eq("company_id", companyId)
-    // These conversations' files, and those of the tasks that belong to none.
-    // An empty list matches nothing.
-    .or(
-      `conversation_id.in.(${conversationIds.join(",")}),and(owner_type.eq.task,owner_id.in.(${taskIds.join(",")}))`,
-    )
-    // #689 E: a file on a task comment belongs to the task's activity.
-    .in("owner_type", ["note", "task"])
-    .is("deleted_at", null)
-    .is("quarantined_at", null) // #317, same reason as the MMS arm above
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(fetchCount);
-  if (cursor) genericQuery = genericQuery.or(keysetFilter("created_at", cursor));
+  const genericQuery = db.rpc("api_files", {
+    p_company_id: companyId,
+    p_conversation_ids: conversationIds,
+    p_task_ids: taskIds,
+    p_limit: fetchCount,
+    ...(cursor ? { p_before_ts: cursor.ts, p_before_id: cursor.id } : {}),
+  });
 
   // The period anchor rides along so the egress claim below is one RPC.
   const [mmsResult, genericResult, { currentPeriodStart }] = await Promise.all([

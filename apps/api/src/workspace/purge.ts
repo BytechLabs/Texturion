@@ -49,6 +49,13 @@ const BATCH = 500;
 const MAX_STEPS_PER_RUN = 200;
 /** Workspaces per run. */
 const MAX_WORKSPACES_PER_RUN = 5;
+/** Longest one workspace is worked on per run, so the others still get theirs. */
+const WORKSPACE_BUDGET_MS = 120_000;
+/** Longest a workspace whose erasure keeps failing waits between tries. */
+const MAX_RETRY_WAIT_DAYS = 7;
+const DAY_MS = 86_400_000;
+/** Taken off the wait, so a retry due on a day does not miss that day's run. */
+const RETRY_SLACK_MS = 3_600_000;
 
 /**
  * Four of the five places a closed workspace's files live, and the column
@@ -139,10 +146,11 @@ export async function purgeClosedWorkspaces(
     // run, because both are cleared by the anonymise at the end of it. A
     // resumed purge that finishes today still carries what it needs to say so.
     .select(
-      "id,name,stripe_customer_id,purge_receipt_email,calendar_cleanup_unconfirmed_at,calendar_cleanup_unconfirmed_count",
+      "id,name,stripe_customer_id,purge_receipt_email,calendar_cleanup_unconfirmed_at,calendar_cleanup_unconfirmed_count,purge_failures",
     )
-    .not("purge_after", "is", null)
-    .lte("purge_after", now.toISOString())
+    // The erasure date, or the later day a workspace that did not finish tries
+    // again. Null while no erasure is scheduled, so it never matches then.
+    .lte("purge_due_at", now.toISOString())
     .is("purged_at", null)
     // #284: a workspace under legal hold keeps its data past its own purge
     // date. The closure still stands; only the destruction waits. Filtered in
@@ -150,7 +158,7 @@ export async function purgeClosedWorkspaces(
     // enters a partially-executed purge it would then have to be recovered
     // from.
     .is("legal_hold_at", null)
-    .order("purge_after", { ascending: true })
+    .order("purge_due_at", { ascending: true })
     .limit(MAX_WORKSPACES_PER_RUN);
   if (error) throw new Error(`purge sweep query failed: ${error.message}`);
 
@@ -161,9 +169,13 @@ export async function purgeClosedWorkspaces(
     purge_receipt_email: string | null;
     calendar_cleanup_unconfirmed_at: string | null;
     calendar_cleanup_unconfirmed_count: number;
+    purge_failures: number;
   }[]) {
     summary.workspaces += 1;
     try {
+      // Before the work, so a run that is cut off has still given up its place:
+      // tomorrow starts with the workspaces that have waited longest.
+      await setRetry(db, row.id, now, row.purge_failures);
       const result = await purgeWorkspace(env, db, row.id, row.stripe_customer_id);
       summary.rowsDeleted += result.rowsDeleted;
       summary.objectsRemoved += result.objectsRemoved;
@@ -196,8 +208,16 @@ export async function purgeClosedWorkspaces(
         ) {
           summary.receiptsSent += 1;
         }
+      } else if (row.purge_failures > 0) {
+        await setRetry(db, row.id, now, 0);
       }
     } catch (error_) {
+      await setRetry(
+        db,
+        row.id,
+        new Date(now.getTime() + retryWaitMs(row.purge_failures + 1)),
+        row.purge_failures + 1,
+      ).catch(() => undefined);
       // Loud, and never fatal to the rest of the run. A workspace that failed
       // partway is exactly as safe to resume as one that has not started.
       void captureException(
@@ -210,6 +230,25 @@ export async function purgeClosedWorkspaces(
     }
   }
   return summary;
+}
+
+/** One day after the first failure, then two, four, and a week at most. */
+function retryWaitMs(failures: number): number {
+  return Math.min(MAX_RETRY_WAIT_DAYS, 2 ** (failures - 1)) * DAY_MS - RETRY_SLACK_MS;
+}
+
+/** When this workspace is next looked at. The erasure date itself never moves. */
+async function setRetry(
+  db: SupabaseClient,
+  companyId: string,
+  at: Date,
+  failures: number,
+): Promise<void> {
+  const { error } = await db
+    .from("companies")
+    .update({ purge_retry_at: at.toISOString(), purge_failures: failures })
+    .eq("id", companyId);
+  if (error) throw new Error(`purge retry date failed: ${error.message}`);
 }
 
 async function purgeWorkspace(
@@ -232,7 +271,8 @@ async function purgeWorkspace(
   await releaseCompanyNumbers(env, companyId);
   await deactivateCampaign(env, companyId);
 
-  for (let step = 0; step < MAX_STEPS_PER_RUN; step += 1) {
+  const deadline = Date.now() + WORKSPACE_BUDGET_MS;
+  for (let step = 0; step < MAX_STEPS_PER_RUN && Date.now() < deadline; step += 1) {
     // Files before rows, every pass: the rows are where the paths are, and a
     // deleted row is an object nothing can reach.
     objectsRemoved += await removeObjects(db, companyId);
@@ -279,7 +319,7 @@ async function purgeWorkspace(
     }
   }
 
-  // Out of budget, not out of work. Tomorrow resumes here.
+  // Out of budget, not out of work. A later run resumes here.
   return {
     rowsDeleted,
     objectsRemoved,

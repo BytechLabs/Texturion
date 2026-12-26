@@ -8,6 +8,7 @@ enum CalendarFeedStrings {
         en: [
             "calendarFeed.sectionTitle": "Calendar",
             "calendarFeed.sectionDescription": "See your tasks in the calendar you already use.",
+            "calendarFeed.linkTitle": "Calendar link",
             "calendarFeed.linkBroken": "This link did not work (error {status}). Get a new link and try again.",
             "calendarFeed.linkUnreachable": "Could not reach this link to check it. Check your connection, then try again.",
             "calendarFeed.linkCheckAgain": "Check again",
@@ -61,6 +62,7 @@ enum CalendarFeedStrings {
         frCA: [
             "calendarFeed.sectionTitle": "Calendrier",
             "calendarFeed.sectionDescription": "Voyez vos tâches dans le calendrier que vous utilisez déjà.",
+            "calendarFeed.linkTitle": "Lien de calendrier",
             "calendarFeed.linkBroken": "Ce lien ne fonctionne pas (erreur {status}). Obtenez un nouveau lien et réessayez.",
             "calendarFeed.linkUnreachable": "Impossible de joindre ce lien pour le vérifier. Vérifiez votre connexion, puis réessayez.",
             "calendarFeed.linkCheckAgain": "Vérifier à nouveau",

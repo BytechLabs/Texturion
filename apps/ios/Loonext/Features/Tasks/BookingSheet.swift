@@ -196,7 +196,7 @@ struct BookingSheet: View {
         return PaperCard {
             ForEach(choices) { choice in
                 if choice.id != choices.first?.id { RowDivider() }
-                taskRow(choice.title, detail: bookedWhen(choice)) { choose(choice.id) }
+                taskRow(choice.title, detail: bookedWhen(choice), waiting: choice.booked ? nil : choice) { choose(choice.id) }
             }
             if isNew {
                 if !choices.isEmpty { RowDivider() }
@@ -217,7 +217,8 @@ struct BookingSheet: View {
     }
 
     private func taskRow(
-        _ title: String, detail: String? = nil, icon: String? = nil, action: @escaping @MainActor () -> Void
+        _ title: String, detail: String? = nil, waiting: PlannerTask? = nil, icon: String? = nil,
+        action: @escaping @MainActor () -> Void
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 10) {
@@ -230,6 +231,7 @@ struct BookingSheet: View {
                             .font(.golos(13))
                             .foregroundStyle(BrandColor.muted600)
                     }
+                    if let waiting { TaskDueLine(task: waiting, today: week.today) }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -298,16 +300,27 @@ struct BookingSheet: View {
 
     private var timesSection: some View {
         let times = self.times
-        return HStack(spacing: 28) {
-            timeField("contactsTasks.planFrom", times.start) { next in
-                // The length stays the same when the start moves.
-                let length = PlannerClock.minutes(from: times.start, to: times.end)
-                typedTimes = BookingTimes(start: next, end: PlannerClock.time(next, plus: length))
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 28) {
+                timeField("contactsTasks.planFrom", times.start) { next in
+                    // The length stays the same when the start moves.
+                    let length = PlannerClock.minutes(from: times.start, to: times.end)
+                    typedTimes = BookingTimes(start: next, end: PlannerClock.time(next, plus: length))
+                }
+                timeField("contactsTasks.planTo", times.end) { next in
+                    typedTimes = BookingTimes(start: times.start, end: next)
+                }
             }
-            timeField("contactsTasks.planTo", times.end) { next in
-                typedTimes = BookingTimes(start: times.start, end: next)
+            if let clash = clash?.text(locale: appLocale) {
+                PlannerWarningRow(text: clash)
+                    .foregroundStyle(BrandColor.ink)
             }
         }
+    }
+
+    private var clash: PlannerWarning? {
+        let choice = BookingChoice(taskId: taskId ?? "", assigneeIds: people, dates: dates, times: times)
+        return week.clash(of: choice, editing: visit)
     }
 
     private func timeField(

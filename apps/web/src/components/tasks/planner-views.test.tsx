@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { PlannerPerson, PlannerWeek } from "./planner-data";
-import { DayList, ToBookLine, WeekGrid } from "./planner-views";
+import { DayList, ToBookLine, WeekGrid, WeekNav } from "./planner-views";
 
 const DAYS = Array.from({ length: 14 }, (_, index) => `2026-12-${String(7 + index).padStart(2, "0")}`);
 const [MON, TUE, WED] = DAYS;
@@ -49,10 +49,23 @@ function choose(name: RegExp, item: string) {
 
 afterEach(cleanup);
 
+describe("the week on screen", () => {
+  it("always has the way back to today, which waits when it is on screen", () => {
+    const onDate = vi.fn();
+    const { rerender } = render(<WeekNav date={MON} today={MON} onDate={onDate} />);
+    expect(screen.getByRole("button", { name: "Today" }).hasAttribute("disabled")).toBe(true);
+    rerender(<WeekNav date={TUE} today={MON} isWholeWeek onDate={onDate} />);
+    expect(screen.getByRole("button", { name: "Today" }).hasAttribute("disabled")).toBe(true);
+    rerender(<WeekNav date={TUE} today={MON} onDate={onDate} />);
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    expect(onDate).toHaveBeenCalledWith(MON);
+  });
+});
+
 describe("a day on a phone", () => {
-  it("draws a day off differently from a free day, and says until when", () => {
+  it("draws a day off differently from a free day, and says which days", () => {
     const { container } = render(<DayList week={week} date={TUE} {...actions()} onDate={vi.fn()} />);
-    const off = screen.getByText("Day off until Wed, Dec 9");
+    const off = screen.getByText(/^Off Dec \d+ – 9$/);
     expect(off.closest(".app-hatch")).toBeInstanceOf(Element);
     expect(screen.getByText("Nothing booked").closest(".app-hatch")).toBeNull();
     expect(container.querySelectorAll("li .app-hatch")).toHaveLength(1);
@@ -85,10 +98,19 @@ describe("a day on a phone", () => {
     expect(within(screen.getByRole("button", { name: /Paint the hall/ })).getByRole("img", { name: "Needs a look" })).toBeInstanceOf(Element);
   });
 
-  it("folds the people who never work that day into one line", () => {
-    render(<DayList week={week} date={SAT} {...actions()} onDate={vi.fn()} />);
-    expect(screen.getByText("Not working: Sam, Mia, Ali").isConnected).toBe(true);
+  it("folds the people who never work that day into one line, which opens to them", () => {
+    const { onTimeOff, ...rest } = actions();
+    render(<DayList week={week} date={SAT} {...rest} onTimeOff={onTimeOff} onDate={vi.fn()} />);
     expect(screen.queryByText("Nothing booked")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Not working: Sam, Mia, Ali" }));
+    choose(/^(M )?Mia$/, "Time off");
+    expect(onTimeOff).toHaveBeenCalledWith(week.people[1]);
+  });
+
+  it("leaves that line alone for somebody who can only look", () => {
+    render(<DayList week={week} date={SAT} {...actions()} canBook={false} canSetOff={() => false} onDate={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /Not working/ })).toBeNull();
+    expect(screen.getByText("Not working: Sam, Mia, Ali").isConnected).toBe(true);
   });
 
   it("marks the days that need a look, such as a visit nobody is going to", () => {

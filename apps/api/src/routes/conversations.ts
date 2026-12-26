@@ -106,6 +106,7 @@ import { insertConversationEvents } from './core/events';
 import type { ConversationEventRow } from './core/events';
 import {
   assertBodyWithinLimit,
+  assertJsonBodyWithinLimit,
   escapeLike,
   executionCtxOf,
   expectOk,
@@ -496,6 +497,7 @@ conversationsRoutes.post(
   "/conversations/bulk",
   requireCapability("conversations.note"),
   async (c) => {
+    assertJsonBodyWithinLimit(c);
     const body = parseWith(bulkSchema, await c.req.json().catch(() => ({})));
     const db = getDb(getEnv(c.env));
     const access = await resolveNumberAccess(db, {
@@ -672,8 +674,8 @@ async function recordBulkConversationActivity(
 /**
  * GET /v1/conversations/:id/pinned (#13 part 2) — the conversation's COMPLETE
  * set of pinned messages (pinned_at desc), independent of which thread pages
- * are loaded, so the in-thread "Pinned" banner shows every pin. Company-scoped
- * (§10): a conversation outside the caller's company simply reads as empty.
+ * are loaded, so the in-thread "Pinned" banner shows every pin. A conversation in
+ * the Trash is not found here, the same as on every other thread route.
  */
 conversationsRoutes.get(
   "/conversations/:id/pinned",
@@ -682,11 +684,17 @@ conversationsRoutes.get(
     const id = pathUuid(c, "id");
     const companyId = c.get("companyId");
     const db = getDb(getEnv(c.env));
-    await requireConversationAccess(db, {
+    const conversation = await findConversation(db, companyId, id);
+    if (!conversation) {
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
+    }
+    await assertNumberLevel(db, {
       companyId,
       userId: c.get("userId"),
       role: c.get("role"),
-      conversationId: id,
+      phoneNumberId: conversation.phone_number_id as string | null,
       need: "read",
     });
 
@@ -2942,18 +2950,24 @@ async function withAnswerers(
   });
 }
 
+/**
+ * Stopping texts needs only the note level, so anybody who hears a customer ask can
+ * record it. Allowing texts again is a decision to text them, so it needs a line the
+ * caller may text from.
+ */
 async function changeConversationOptOut(c: Context<AppEnv>) {
   const conversationId = pathUuid(c, "id");
+  const stopping = c.req.method === "POST";
   const db = getDb(getEnv(c.env));
   await requireConversationAccess(db, {
     companyId: c.get("companyId"),
     userId: c.get("userId"),
     role: c.get("role"),
     conversationId,
-    need: "note",
+    need: stopping ? "note" : "text",
   });
   return changeManualOptOut(
-    c, db, { type: "conversation", id: conversationId }, c.req.method === "POST",
+    c, db, { type: "conversation", id: conversationId }, stopping,
   );
 }
 

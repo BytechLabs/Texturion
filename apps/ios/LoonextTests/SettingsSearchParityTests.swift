@@ -101,14 +101,24 @@ final class SettingsSearchParityTests: XCTestCase {
 
     func testTheLockAndMobileDataAreFoundAndWhatOnlyTheWebsiteHasIsNot() {
         let member = visible(for: "member")
-        for word in ["lock", "face id", "fingerprint"] {
+        for word in ["lock", "face", "face id", "fingerprint", "passcode"] {
             let found = searchPhoneSettings(word, locale: "en", visible: member)
+            XCTAssertTrue(found.contains { $0.entry.anchor == "app-lock" }, word)
+        }
+        for word in ["verrou", "empreinte", "code"] {
+            let found = searchPhoneSettings(word, locale: "fr-CA", visible: member)
             XCTAssertTrue(found.contains { $0.entry.anchor == "app-lock" }, word)
         }
         let data = searchPhoneSettings("mobile data", locale: "en", visible: member)
         XCTAssertTrue(data.contains { $0.entry.anchor == "mobile-data" })
         let owner = visible(for: "owner")
         XCTAssertTrue(searchPhoneSettings("keyboard shortcuts", locale: "en", visible: owner).isEmpty)
+    }
+
+    func testAResultSaysWhereItLivesAndNeverRepeatsItsOwnName() {
+        XCTAssertEqual(settingPlace("Lock the app", section: "Devices", group: "Your account"), "Devices")
+        XCTAssertEqual(settingPlace("Numbers", section: "Numbers", group: "Phone"), "Phone")
+        XCTAssertNil(settingPlace("Billing", section: "Billing", group: "billing"))
     }
 
     func testAResultCarriesItsGroupAndSectionAndHoursStaysApartFromAutomaticTexts() throws {

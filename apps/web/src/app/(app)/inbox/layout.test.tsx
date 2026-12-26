@@ -14,7 +14,7 @@ vi.mock("@/components/inbox/inbox-pane", () => ({
   InboxPane: () => <div data-testid="inbox-pane">InboxPane</div>,
 }));
 vi.mock("@/components/inbox/display-menu", () => ({
-  InboxDisplayMenu: () => null,
+  InboxDisplayItems: () => null,
 }));
 vi.mock("@/components/inbox/empty-states", () => ({
   InboxListSkeleton: () => null,

@@ -213,14 +213,16 @@ struct Planner: View {
             ))
             .font(.golos(15, weight: .semibold))
             .foregroundStyle(BrandColor.ink)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
             weekButton("chevron.right", "contactsTasks.planNextWeek", days: plannerWeekDays)
-            Spacer()
-            if date != today {
-                Button(text("contactsTasks.today")) { date = today }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .frame(minHeight: 44)
-            }
+            // Always there, so the arrow beside it never moves from under a thumb.
+            Button(text("contactsTasks.today")) { date = today }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .frame(minHeight: 44)
+                .padding(.leading, 8)
+                .disabled(date == today)
         }
     }
 

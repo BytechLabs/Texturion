@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE } from "@loonext/shared";
+import { DEFAULT_LOCALE, explainTextingFailure } from "@loonext/shared";
 
 import { makeTranslate } from '@/i18n/translate';
 import type { Translate } from '@/i18n/translate';
@@ -16,31 +16,30 @@ const EN = makeTranslate(DEFAULT_LOCALE);
 /**
  * Keep-your-number text-enablement UI state + copy (FEATURE-GAPS voice wave,
  * path B). Pure so the whole state table is unit-testable; the Settings
- * text-enable card renders from it (mirrors `porting/port-ui-state.ts`).
+ * landline row renders from it (mirrors `porting/port-ui-state.ts`).
  *
  * Honest states only: a hosted-SMS order is carrier-reviewed for a few
  * business days and there is NO real progress signal between 'pending' and
- * 'completed' — so the card shows one plain status sentence per state, never
- * an invented percentage or a fake stepper. A 'failed' order carries the
- * carrier's real reason in last_error (the raw Telnyx status included) and is
- * rendered verbatim; while under review (pending / action-required /
+ * 'completed' — so the row shows one plain status sentence per state, never
+ * an invented percentage or a fake stepper. A 'failed' order says
+ * why and what to do; while under review (pending / action-required /
  * in-progress) the optional number-ownership verification step applies
  * (`canVerify` — POST /:id/verification-codes + /verify).
  */
 
-/** The failed banner: the carrier's reason plainly, or a calm fallback. */
+/** Why it failed and what to do. What the order recorded is for us, never shown. */
 export function textEnableFailedLine(
   lastError: string | null,
   t: Translate = EN,
 ): string {
-  const reason = lastError?.trim();
-  return reason && reason.length > 0
-    ? reason
+  const known = explainTextingFailure(lastError);
+  return known
+    ? `${t(known.whatKey)} ${t(known.fixKey)}`
     : t("settingsMore.hostedStateFailedFallback");
 }
 
 export interface TextEnableUiState {
-  /** The one plain status sentence for the card banner. */
+  /** The one plain status sentence for the landline. */
   statusLine: string;
   /** Banner tint: quiet stone, or a warning when there is something to do. */
   tone: "muted" | "warning";
@@ -60,8 +59,8 @@ export interface TextEnableUiState {
 }
 
 /**
- * Fold an open order into the card state (one honest sentence per status). A
- * finished or cancelled order has no card (`isLandlineOrderOpen`).
+ * Fold an open order into what its row opens (one honest sentence per status). A
+ * finished or cancelled order has none (`isLandlineOrderOpen`).
  */
 export function deriveTextEnableUiState(
   order: TextEnablement,
@@ -77,11 +76,14 @@ export function deriveTextEnableUiState(
   const showDocumentsForm =
     uploadable && (documentsPending || status !== "pending");
 
+  // The carrier starts only once both papers are there.
+  const needsPapers = status === "action-required" || (status === "pending" && documentsPending);
+
   let statusLine;
-  if (status === "pending") {
-    statusLine = t("settingsMore.hostedStatePending");
-  } else if (status === "action-required") {
+  if (needsPapers) {
     statusLine = t("settingsMore.hostedStateActionRequired");
+  } else if (status === "pending") {
+    statusLine = t("settingsMore.hostedStatePending");
   } else if (status === "failed") {
     statusLine = textEnableFailedLine(order.last_error, t);
   } else {
@@ -90,8 +92,7 @@ export function deriveTextEnableUiState(
 
   return {
     statusLine,
-    tone:
-      status === "failed" || status === "action-required" ? "warning" : "muted",
+    tone: status === "failed" || needsPapers ? "warning" : "muted",
     documentsPending,
     showDocumentsForm,
     // The API allows resubmit from failed OR action-required; from

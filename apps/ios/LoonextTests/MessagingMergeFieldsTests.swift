@@ -193,6 +193,20 @@ final class MessagingMergeFieldsTests: XCTestCase {
         }
     }
 
+    func testAListNamesTheBlanksOfATemplateInTheReadersWords() {
+        XCTAssertEqual(
+            MergeFields.nameMergeFields(
+                "Hi {First_Name}, {my_name} here. We're booked for {job_day}.", locale: "en"
+            ),
+            "Hi [first name], [my name] here. We're booked for [day]."
+        )
+        XCTAssertEqual(
+            MergeFields.nameMergeFields("Bonjour {first_name},", locale: "fr-CA"), "Bonjour [prénom],"
+        )
+        // Not one of ours, so it needs fixing and shows as it was typed.
+        XCTAssertEqual(MergeFields.nameMergeFields("Hi {frist_name}", locale: "en"), "Hi {frist_name}")
+    }
+
     func testTheTemplatePreviewShowsEveryTokenWorking() {
         // An unresolved token renders as nothing, which is exactly what a
         // BROKEN token looks like — so the preview must resolve all of them.

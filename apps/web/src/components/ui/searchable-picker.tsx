@@ -2,6 +2,7 @@
 
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 
 import {
   Command,
@@ -26,7 +27,7 @@ export type PickerOption = {
   /** Section heading in the open list (the time zone's area). */
   group?: string;
   /** One line under the label in the open list. */
-  description?: string;
+  description?: ReactNode;
   /** Left out until somebody types. */
   isOnlyFound?: boolean;
 };

@@ -646,8 +646,8 @@ private struct StorageDetail: View {
         // "photos and attachments", which left voicemail recordings out of the
         // total entirely and called an audio message a photo. Every kind is
         // named now, with a catch-all that appears only when something is
-        // unaccounted for. Deliberately not a meter: storage is free and
-        // capless, so there is no maximum to fill.
+        // unaccounted for. Deliberately not a meter: storage is free, and
+        // its ceiling is far above ordinary use.
         VStack(alignment: .leading, spacing: 2) {
             DetailHeader(t("settingsMore.storage"))
             DetailLine(

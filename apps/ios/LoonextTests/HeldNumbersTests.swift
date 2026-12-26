@@ -466,34 +466,28 @@ final class HeldNumbersTests: XCTestCase {
 
     // MARK: - The numbers screen
 
-    /// The line under a suspended number used to say "Update your payment method
-    /// under Settings › Billing to bring it back". That is ONE of two reasons a
-    /// number is suspended, and since #523 it is the less likely one: the
-    /// workspace reading it is paid up, and it is being sent to fix something
-    /// that is not broken.
-    ///
-    /// It does not guess the other reason either. `GET /v1/billing/held-numbers`
-    /// decides that and sits behind `billing.manage`, so a tech cannot be told
-    /// which — and a second client-side opinion about one state is what the
-    /// server's `reason` field exists to prevent.
-    func testTheNumbersScreenNoLongerNamesACauseItCannotKnow() {
-        for reader in [true, false] {
-            let line = suspendedNumberLine(canManageBilling: reader)
-            XCTAssertFalse(
-                line.lowercased().contains("payment method"),
-                "the numbers screen still sends a paid-up workspace to fix its card: \(line)"
-            )
-            // What IS true in both cases, and is the part nobody guesses.
-            XCTAssertTrue(line.contains("still reach it"))
-            XCTAssertTrue(line.contains("can't send or answer"))
+    /// Only a failed payment is blamed on the payment: a paid-up workspace over its
+    /// allowance was once sent to fix a card that worked.
+    func testANumberOnHoldSaysWhyAndWhatStillWorks() {
+        let causes = [
+            SubscriptionStatus.active: "covers fewer numbers",
+            SubscriptionStatus.pastDue: "payment didn't go through",
+            SubscriptionStatus.unpaid: "payment didn't go through",
+            SubscriptionStatus.canceled: "subscription is canceled",
+        ]
+        for (status, cause) in causes {
+            let note = suspendedNumberNote(status, canManageBilling: true)
+            XCTAssertTrue(note.contains(cause), note)
+            XCTAssertTrue(note.contains("still gets texts and calls"), note)
+            XCTAssertEqual(note.contains("payment"), cause.contains("payment"), note)
+
+            let member = suspendedNumberNote(status, canManageBilling: false)
+            XCTAssertTrue(member.contains("still gets texts and calls"), member)
+            XCTAssertTrue(member.contains("Ask an owner or admin"), member)
         }
-        XCTAssertTrue(
-            suspendedNumberLine(canManageBilling: true).contains("Settings › Billing"),
-            "somebody who can act on this was not told where"
-        )
-        XCTAssertTrue(
-            suspendedNumberLine(canManageBilling: false).contains("account owner"),
-            "a tech was sent to a screen that will not answer them"
+        XCTAssertEqual(
+            suspendedNumberNote("incomplete", canManageBilling: true),
+            "This number still gets texts and calls, but you can't send or answer from it."
         )
     }
 
@@ -651,7 +645,7 @@ final class HeldNumbersTests: XCTestCase {
     func testAnOwnerCanGiveUpAHeldNumberFromThisApp() throws {
         let source = try numbersSource()
         let row = try window(
-            source, from: "if canConfigure || (canRelease && releasable) {", to: "\n            }"
+            source, from: "private var actions: some View {", to: "\n    }"
         )
         // #228 moved the label into the catalogue, so the key IS the shipped
         // constant now — a guard quoting the English would fail on a French
@@ -666,7 +660,7 @@ final class HeldNumbersTests: XCTestCase {
                 + "`workspace.own` and would refuse everybody else"
         )
         XCTAssertTrue(
-            row.contains("if canRelease && releasable {"),
+            source.contains("canRelease: releasable && SettingsRoleGate.canReleaseNumber(scope.role)"),
             "the Release control stopped asking the shared rule whether this row "
                 + "may be given up. Row was: \(row)"
         )
@@ -694,7 +688,7 @@ final class HeldNumbersTests: XCTestCase {
                 + "workspace is offered an irreversible button again. Gate was: \(gate)"
         )
         // The sheet answers to the same rule as the button that opens it.
-        let sheet = try window(source, from: ".sheet(isPresented: $releasing) {", to: "\n        }")
+        let sheet = try window(source, from: "case .release:", to: "case .choose:")
         XCTAssertTrue(
             sheet.contains("if releasable {"),
             "the release sheet can be presented for a row the rule refuses. "
@@ -788,7 +782,7 @@ final class HeldNumbersTests: XCTestCase {
         // And the note above the button still comes from the shared sentence
         // rather than a fourth copy of it.
         XCTAssertTrue(
-            source.contains("suspendedNumberLine(canManageBilling:"),
+            source.contains("suspendedNumberNote(subscriptionStatus, canManageBilling:"),
             "the numbers screen is describing the hold in its own words again"
         )
     }

@@ -112,6 +112,7 @@ internal fun ConversationSheet(
                 OptOutState(
                     optedOut = it,
                     carrierEnforced = isCarrierEnforcedOptOut(controller.threadOptOutSource),
+                    canOptIn = detail.viewer_level == "text",
                 )
             },
             viewer = RecordViewer(canWrite = canWrite, canDelete = onDeleteConversation != null),

@@ -175,6 +175,7 @@ class RootJoinTest {
 
         val refused = root.state.value as RootState.NeedsWorkspace
         assertEquals("This invite is no longer valid.", refused.failure)
+        assertTrue(refused.isInviteRefused)
         assertNull(refused.opening)
     }
 

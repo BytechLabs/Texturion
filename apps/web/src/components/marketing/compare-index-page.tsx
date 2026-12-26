@@ -11,6 +11,7 @@ import {
 } from "@/app/(marketing)/compare/verification";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { compareIndexCopy } from "@/i18n/marketing/compare-index";
+import { MAILING_ADDRESS } from "@/lib/marketing/business";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
 
 import { CountryOnly } from "./country";
@@ -89,17 +90,21 @@ export function CompareIndexPageBody({
         />
       </LedgerBand>
 
-      <FrSection>
-        <div className="mx-auto max-w-5xl">
-          <h2 className="fr-h2 text-[color:var(--fr-ink)]">
-            {copy.emailTitle}
-          </h2>
-          <p className="fr-body mt-4 mb-8 max-w-2xl text-[color:var(--fr-ink-70)]">
-            {copy.emailLead}
-          </p>
-          <ComparisonEmailForm source="compare_page" locale={locale} />
-        </div>
-      </FrSection>
+      {/* The law wants our mailing address in this email, so nothing is offered until we have one. */}
+      {MAILING_ADDRESS !== null && (
+        <FrSection>
+          <div className="mx-auto max-w-5xl">
+            <ComparisonEmailForm source="compare_page" locale={locale}>
+              <h2 className="fr-h2 text-[color:var(--fr-ink)]">
+                {copy.emailTitle}
+              </h2>
+              <p className="fr-body mt-4 mb-8 max-w-2xl text-[color:var(--fr-ink-70)]">
+                {copy.emailLead}
+              </p>
+            </ComparisonEmailForm>
+          </div>
+        </FrSection>
+      )}
 
       <FrSection>
         <div className="mx-auto max-w-5xl">

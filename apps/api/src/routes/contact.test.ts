@@ -10,7 +10,14 @@ import { INTERNAL_ERROR_CODE, INTERNAL_ERROR_STATUS } from "@loonext/shared";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ABUSE_DAILY_CAP, CONTACT_DAILY_CAP, CONTACT_INBOX, contactRoutes } from "./contact";
+import {
+  ABUSE_DAILY_CAP,
+  ABUSE_DAILY_CAP_PER_NETWORK,
+  CONTACT_DAILY_CAP,
+  CONTACT_DAILY_CAP_PER_NETWORK,
+  CONTACT_INBOX,
+  contactRoutes,
+} from "./contact";
 import type { AppEnv } from "../context";
 import type { Env } from "../env";
 import { ApiError, errorResponse } from "../http/errors";
@@ -92,7 +99,11 @@ function buildWorld(
       return undefined;
     }
     turnstileCalls.push(new URLSearchParams(await request.clone().text()));
-    return Response.json({ success: options.turnstileSuccess ?? true });
+    return Response.json({
+      success: options.turnstileSuccess ?? true,
+      action: "contact",
+      hostname: new URL(env.APP_ORIGIN).hostname,
+    });
   };
 
   return {
@@ -150,6 +161,7 @@ describe("POST /contact — happy path", () => {
       // #303: a submission that does not say what it is means a general one,
       // and is budgeted against the general cap.
       p_kind: "general",
+      p_ip_cap: CONTACT_DAILY_CAP_PER_NETWORK,
     });
 
     // Two sends: support forward (reply_to = submitter), then the ack.
@@ -304,6 +316,18 @@ describe("POST /contact — abuse layers", () => {
     const res = await post(buildApp(), env, validBody());
     expect(res.status).toBe(201);
     expect(limit).toHaveBeenCalledExactlyOnceWith({ key: `contact:${IP}` });
+  });
+
+  it("counts every address of one IPv6 network together", async () => {
+    const limit = vi.fn(async () => ({ success: true }));
+    const env: Env = { ...completeEnv(), VERIFY_RATE_LIMITER: { limit } };
+    const world = buildWorld(env);
+    stubFetch(...world.routes);
+
+    await post(buildApp(), env, validBody(), { "CF-Connecting-IP": "2001:db8:1:2:a:b:c:d" });
+    expect(limit).toHaveBeenCalledExactlyOnceWith({ key: "contact:2001:db8:1:2::/64" });
+    const [claim] = world.sb.find("POST", "/rest/v1/rpc/api_claim_contact_message");
+    expect(claim.body).toMatchObject({ p_ip: "2001:db8:1:2::/64" });
   });
 
   it("daily cap exhausted (claim not allowed): 429, no email spent", async () => {
@@ -469,6 +493,7 @@ describe("POST /contact — abuse reports (#303)", () => {
     const [claim] = world.sb.find("POST", "/rest/v1/rpc/api_claim_contact_message");
     expect((claim.body as Record<string, unknown>).p_kind).toBe("abuse");
     expect((claim.body as Record<string, unknown>).p_cap).toBe(ABUSE_DAILY_CAP);
+    expect((claim.body as Record<string, unknown>).p_ip_cap).toBe(ABUSE_DAILY_CAP_PER_NETWORK);
   });
 
   it("AI-2: the abuse budget is separate from the general one, and larger", () => {

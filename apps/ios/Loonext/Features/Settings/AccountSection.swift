@@ -143,7 +143,7 @@ private struct AccountLanguageRow: View {
     }
 
     var body: some View {
-        SettingRow(label: t("account.language"), hint: t("account.languageHint")) {
+        SettingRow(label: t("account.language")) {
             SelectField(
                 options: options,
                 // The store changes with the choice. `scope.me` is only read again later.
@@ -193,32 +193,17 @@ private struct AccountThemeRow: View {
 
 // MARK: - Signing in
 
-/// The one form open in the card, so there is one main button at a time.
-enum SignInForm {
-    case email
-    case password
-}
-
 struct SigningInCard: View {
     let scope: SettingsScope
 
-    @State private var openForm: SignInForm?
-
     @Environment(\.appLocale) private var appLocale
-
-    init(scope: SettingsScope, openForm: SignInForm? = nil) {
-        self.scope = scope
-        _openForm = State(initialValue: openForm)
-    }
 
     var body: some View {
         SettingsCard(title: AppStrings.translate(appLocale, "account.signingInTitle"), anchor: "change-email") {
-            VStack(alignment: .leading, spacing: 12) {
-                AccountEmailRow(scope: scope, openForm: $openForm)
+            VStack(alignment: .leading, spacing: 0) {
+                AccountEmailRow(scope: scope)
                 RowDivider()
-                SettingsRowAnchor(anchor: "change-password") {
-                    AccountPasswordRow(scope: scope, openForm: $openForm)
-                }
+                SettingsRowAnchor(anchor: "change-password") { AccountPasswordRow(scope: scope) }
                 RowDivider()
                 SettingsRowAnchor(anchor: "two-factor") { TwoFactorRow(scope: scope) }
             }
@@ -228,13 +213,9 @@ struct SigningInCard: View {
 
 private struct AccountEmailRow: View {
     let scope: SettingsScope
-    @Binding var openForm: SignInForm?
 
-    @State private var newEmail = ""
-    @State private var sending = false
+    @State private var editing = false
     @State private var sent = false
-    @State private var error: String?
-    @FocusState private var isTyping: Bool
 
     @Environment(\.appLocale) private var appLocale
 
@@ -249,70 +230,95 @@ private struct AccountEmailRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SettingRow(label: t("account.email"), hint: email) {
-                if !isAppleRelay, openForm != .email {
-                    Button(t("account.change")) {
-                        sent = false
-                        openForm = .email
-                    }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .accessibilityLabel(t("account.changeEmail"))
-                }
-            }
+            ItemRow(
+                title: t("account.email"),
+                detail: email.map { TimedText(visible: $0, spoken: $0) },
+                onOpen: onOpen
+            )
             if isAppleRelay {
                 ReadOnlyLine(t("settings.emailRelayNote"))
-                    .padding(.top, 4)
+                    .padding(.bottom, 10)
             }
-            if openForm == .email { form }
             if sent {
                 Text(t("settingsMore.emailConfirmSent"))
                     .font(.golos(13))
                     .foregroundStyle(BrandColor.ink)
-                    .padding(.top, 8)
+                    .padding(.bottom, 10)
                     .onAppear {
                         AccessibilityNotification.Announcement(t("settingsMore.emailConfirmSent")).post()
                     }
             }
         }
+        .sheet(isPresented: $editing) {
+            AccountEmailSheet(
+                scope: scope,
+                onSent: {
+                    editing = false
+                    sent = true
+                },
+                onDismiss: { editing = false }
+            )
+        }
     }
 
-    private var form: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TextField(t("settingsMore.newEmail"), text: $newEmail, prompt: Text(verbatim: ""))
-                .keyboardType(.emailAddress)
-                .textContentType(.emailAddress)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .focused($isTyping)
-                .submitLabel(.go)
-                .onSubmit { submit() }
-                .fieldBox(t("settingsMore.newEmail"))
-            ErrorLine(error: error)
-            WrappingRows(spacing: 8, lineSpacing: 8) {
-                Button(t(sending ? "settingsMore.sending" : "account.changeEmail")) { submit() }
-                    .buttonStyle(.filled)
-                    .disabled(newEmail.isBlank)
-                Button(t("common.cancel")) { close() }
-                    .buttonStyle(.secondary)
-            }
+    private var onOpen: (@MainActor () -> Void)? {
+        guard !isAppleRelay else { return nil }
+        return {
+            sent = false
+            editing = true
         }
-        .disabled(sending)
-        .padding(.top, 10)
-        .onAppear { isTyping = true }
+    }
+
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
+}
+
+private struct AccountEmailSheet: View {
+    let scope: SettingsScope
+    let onSent: @MainActor () -> Void
+    let onDismiss: @MainActor () -> Void
+
+    @State private var newEmail = ""
+    @State private var sending = false
+    @State private var error: String?
+    @FocusState private var isTyping: Bool
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        ConfirmSheet(
+            title: t("account.changeEmail"),
+            message: t("settings.emailConfirmBoth"),
+            confirmLabel: t("account.changeEmail"),
+            pending: sending,
+            error: error,
+            confirmEnabled: !newEmail.isBlank,
+            onConfirm: { submit() },
+            onDismiss: onDismiss,
+            extra: {
+                TextField(t("settingsMore.newEmail"), text: $newEmail, prompt: Text(verbatim: ""))
+                    .keyboardType(.emailAddress)
+                    .textContentType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused($isTyping)
+                    .submitLabel(.go)
+                    .onSubmit { submit() }
+                    .fieldBox(t("settingsMore.newEmail"))
+                    .disabled(sending)
+                    .padding(.top, 12)
+                    .onAppear { isTyping = true }
+            }
+        )
     }
 
     private func t(_ key: String) -> String {
         AppStrings.translate(appLocale, key)
     }
 
-    private func close() {
-        newEmail = ""
-        error = nil
-        if openForm == .email { openForm = nil }
-    }
-
     private func submit() {
+        guard !sending else { return }
         let address = newEmail.trimmingCharacters(in: .whitespaces)
         guard address.contains("@"), address.count >= 3 else {
             error = t("settingsMore.enterNewEmail")
@@ -326,8 +332,7 @@ private struct AccountEmailRow: View {
                 try await SettingsAuthClient().updateEmail(
                     accessToken: token, newEmail: address, locale: appLocale
                 )
-                close()
-                sent = true
+                onSent()
             } catch {
                 self.error = error.userMessage(appLocale)
             }
@@ -338,7 +343,46 @@ private struct AccountEmailRow: View {
 
 private struct AccountPasswordRow: View {
     let scope: SettingsScope
-    @Binding var openForm: SignInForm?
+
+    @State private var editing = false
+
+    @Environment(\.appLocale) private var appLocale
+
+    /// "Google", "Google or Apple", or nil for somebody who only has a password.
+    private var linkedAccountsName: String? {
+        switch (scope.me.linked_accounts.contains("google"), scope.me.linked_accounts.contains("apple")) {
+        case (true, true): AppStrings.translate(appLocale, "settings.signInGoogleOrApple")
+        case (true, false): "Google"
+        case (false, true): "Apple"
+        case (false, false): nil
+        }
+    }
+
+    private var signsInWith: TimedText? {
+        guard let linkedAccountsName else { return nil }
+        let words = AppStrings.translate(
+            appLocale,
+            scope.me.has_password ? "account.alsoSignsInWith" : "account.signsInWith",
+            ["accounts": linkedAccountsName]
+        )
+        return TimedText(visible: words, spoken: words)
+    }
+
+    var body: some View {
+        ItemRow(
+            title: AppStrings.translate(appLocale, "account.password"),
+            detail: signsInWith,
+            onOpen: { editing = true }
+        )
+        .sheet(isPresented: $editing) {
+            AccountPasswordSheet(scope: scope) { editing = false }
+        }
+    }
+}
+
+struct AccountPasswordSheet: View {
+    let scope: SettingsScope
+    let onDismiss: @MainActor () -> Void
 
     @State private var password = ""
     @State private var code = ""
@@ -351,42 +395,30 @@ private struct AccountPasswordRow: View {
 
     private var hasPassword: Bool { scope.me.has_password }
 
-    /// "Google", "Google or Apple", or nil for somebody who only has a password.
-    private var linkedAccountsName: String? {
-        switch (scope.me.linked_accounts.contains("google"), scope.me.linked_accounts.contains("apple")) {
-        case (true, true): t("settings.signInGoogleOrApple")
-        case (true, false): "Google"
-        case (false, true): "Apple"
-        case (false, false): nil
-        }
-    }
-
-    private var hint: String? {
-        guard let linkedAccountsName else { return nil }
-        return AppStrings.translate(
-            appLocale,
-            hasPassword ? "account.alsoSignsInWith" : "account.signsInWith",
-            ["accounts": linkedAccountsName]
-        )
-    }
-
     private var actionName: String {
         t(hasPassword ? "account.changePassword" : "account.addPassword")
     }
 
     var body: some View {
-        SettingRow(label: t("account.password"), hint: hint) {
-            if openForm != .password {
-                Button(t(hasPassword ? "account.change" : "account.add")) { openForm = .password }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .accessibilityLabel(actionName)
+        ConfirmSheet(
+            title: actionName,
+            message: t("shell.authPasswordHint"),
+            confirmLabel: actionName,
+            pending: saving,
+            error: error,
+            confirmEnabled: !password.isEmpty && !(codeNeeded && code.isBlank),
+            onConfirm: { submit() },
+            onDismiss: onDismiss,
+            extra: {
+                fields
+                    .disabled(saving)
+                    .padding(.top, 12)
+                    .onAppear { focus = .newPassword }
             }
-        }
-        if openForm == .password { form }
+        )
     }
 
-    private var form: some View {
+    private var fields: some View {
         VStack(alignment: .leading, spacing: 10) {
             AuthField(
                 t("settingsMore.newPassword"),
@@ -408,44 +440,25 @@ private struct AccountPasswordRow: View {
                     focus: $focus,
                     onGo: { submit() }
                 )
-            }
-            ErrorLine(error: error)
-            WrappingRows(spacing: 8, lineSpacing: 8) {
-                Button(saving ? t("common.saving") : actionName) { submit() }
-                    .buttonStyle(.filled)
-                    .disabled(password.isEmpty || (codeNeeded && code.isBlank))
-                if codeNeeded {
-                    Button(t("shell.authCodeResend")) {
-                        saving = true
-                        Task {
-                            await emailCode()
-                            saving = false
-                        }
+                Button(t("shell.authCodeResend")) {
+                    saving = true
+                    Task {
+                        await emailCode()
+                        saving = false
                     }
-                    .buttonStyle(.secondary)
                 }
-                Button(t("common.cancel")) { close() }
-                    .buttonStyle(.secondary)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
             }
         }
-        .disabled(saving)
-        .padding(.top, 10)
-        .onAppear { focus = .newPassword }
     }
 
     private func t(_ key: String) -> String {
         AppStrings.translate(appLocale, key)
     }
 
-    private func close() {
-        password = ""
-        code = ""
-        codeNeeded = false
-        error = nil
-        if openForm == .password { openForm = nil }
-    }
-
     private func submit() {
+        guard !saving else { return }
         guard password.count >= minPasswordLength else {
             error = t("settingsMore.passwordTooShort")
             return
@@ -462,7 +475,7 @@ private struct AccountPasswordRow: View {
                     password: password,
                     nonce: typedCode.isEmpty ? nil : typedCode
                 )
-                close()
+                onDismiss()
                 scope.showMessage(t(hasPassword ? "settingsMore.passwordUpdated" : "settings.passwordSet"))
                 await scope.reloadMe()
             } catch let cause as ApiError where cause.code == reauthenticationNeededCode && !codeNeeded {
@@ -509,7 +522,7 @@ private struct LeavingCard: View {
 
     var body: some View {
         SettingsCard(title: t("account.leavingTitle"), anchor: "sign-out") {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
                 SettingRow(label: t("account.thisPhone")) {
                     Button(t(signingOut ? "account.signingOut" : "account.signOut")) {
                         signingOut = true
@@ -519,6 +532,7 @@ private struct LeavingCard: View {
                     .controlSize(.small)
                     .disabled(signingOut)
                 }
+                .padding(.bottom, 10)
                 // Without its owner nobody could run the workspace.
                 if scope.role != MemberRole.owner {
                     RowDivider()

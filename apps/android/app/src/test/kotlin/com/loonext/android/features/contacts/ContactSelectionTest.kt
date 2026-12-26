@@ -106,7 +106,7 @@ class ContactSelectionTest {
         pick("Dana Whitcomb", "Priya Nair", "Sam Okafor")
         server.answer("POST /v1/contacts/bulk", applied("1", "2", "3"))
 
-        compose.onNodeWithContentDescription("More bulk actions").performClick()
+        compose.onNodeWithContentDescription("More actions").performClick()
         compose.onNodeWithText("Merge").assertDoesNotExist()
         compose.onNodeWithText("Delete").performClick()
         waitFor("Delete 3 contacts?")
@@ -124,7 +124,7 @@ class ContactSelectionTest {
         pick("Dana Whitcomb", "Priya Nair")
         server.answer("POST /v1/contacts/2/merge", """{"merged":true}""")
 
-        compose.onNodeWithContentDescription("More bulk actions").performClick()
+        compose.onNodeWithContentDescription("More actions").performClick()
         compose.onNodeWithText("Merge").performClick()
         waitFor("Merge these two customers")
         compose.onAllNodesWithText("Merge").onLast().performClick()
@@ -141,6 +141,8 @@ class ContactSelectionTest {
         compose.onNodeWithContentDescription("More actions for Dana Whitcomb").performClick()
         waitFor("Opt out")
         compose.onNodeWithText("Merge").assertDoesNotExist()
+        compose.onNodeWithText("Select all 3").performClick()
+        waitFor("3 selected")
     }
 
     @Test

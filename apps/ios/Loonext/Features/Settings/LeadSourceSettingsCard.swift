@@ -1,9 +1,7 @@
+import Observation
 import SwiftUI
 
 let leadSourcesAnchor = "lead-sources"
-
-/// The picker's value for a number no source is on: a menu can't hold an empty choice.
-private let notTracked = ""
 
 private let suggestionKeys = [
     "settings.leadSourceTruck",
@@ -23,234 +21,283 @@ func leadSources(_ sources: [LeadSource], movingNumber numberId: String, to sour
     }
 }
 
-/// Where customers come from. A source on a number counts every call and text to it, so the
-/// numbers come first; the list itself is only named and tidied.
+/// The workspace's sources, which the numbers and the list of sources both show and change.
 @MainActor
-struct LeadSourceSettingsCard: View {
-    let scope: SettingsScope
-    let numbers: [PhoneNumberSummary]
+@Observable
+final class LeadSourceList {
+    private let scope: SettingsScope
+    private let repo: MessagingRepository
 
-    /// Nil until the list has loaded.
-    @State private var sources: [LeadSource]?
-    @State private var renamingId: String?
-    @State private var isTyping = false
+    /// Nil until they have loaded.
+    private(set) var all: [LeadSource]?
+
+    init(scope: SettingsScope) {
+        self.scope = scope
+        repo = MessagingRepository(api: scope.graph.api)
+    }
+
+    var active: [LeadSource] { (all ?? []).filter { $0.archived_at == nil } }
+    var archived: [LeadSource] { (all ?? []).filter { $0.archived_at != nil } }
+
+    func source(ofNumber numberId: String) -> LeadSource? {
+        active.first { $0.number_ids.contains(numberId) }
+    }
+
+    /// The only number carries every customer, so a source on it says nothing about any of them.
+    func asksAboutNumbers(count: Int) -> Bool {
+        guard let all else { return false }
+        return count > 1 || all.contains { !$0.number_ids.isEmpty }
+    }
+
+    func load() async throws {
+        all = try await repo.leadSources(companyId: scope.companyId)
+    }
+
+    /// Adds a source, and puts a number on it when there is one.
+    func add(_ name: String, onNumber numberId: String? = nil) async throws {
+        let added = try await repo.createLeadSource(companyId: scope.companyId, name: name)
+        if let numberId { try await setSource(ofNumber: numberId, to: added.id) }
+        try await load()
+    }
+
+    func rename(_ id: String, to name: String) async throws {
+        try await repo.renameLeadSource(companyId: scope.companyId, id: id, name: name)
+        try await load()
+    }
+
+    func setArchived(_ id: String, _ archived: Bool) {
+        save { [self] in
+            try await repo.setLeadSourceArchived(companyId: scope.companyId, id: id, archived: archived)
+            try await load()
+        }
+    }
+
+    /// Puts a number on a source, or on none.
+    func moveNumber(_ numberId: String, to sourceId: String?) {
+        save { [self] in
+            all = leadSources(all ?? [], movingNumber: numberId, to: sourceId)
+            try await setSource(ofNumber: numberId, to: sourceId)
+            try await load()
+        }
+    }
+
+    /// Runs the change, and puts the list back and says why when it fails.
+    func save(_ change: @escaping @MainActor () async throws -> Void) {
+        let before = all
+        Task {
+            do {
+                try await change()
+            } catch {
+                all = before
+                scope.showMessage(error.userMessage)
+            }
+        }
+    }
+
+    private func setSource(ofNumber numberId: String, to sourceId: String?) async throws {
+        _ = try await scope.repo.setNumberIdentity(
+            scope.companyId,
+            numberId: numberId,
+            body: .object(["lead_source_id": sourceId.map { JSONValue.string($0) } ?? .null])
+        )
+    }
+}
+
+/// The list of places customers come from, behind one row. Which number is on which is
+/// chosen on the number itself (`NumberSourceSheet`).
+struct LeadSourceSettingsCard: View {
+    let sources: LeadSourceList
+
+    @State private var isOpen = false
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        if sources.all != nil {
+            PaperCard {
+                SettingsRowAnchor(anchor: leadSourcesAnchor) {
+                    ItemRow(
+                        title: AppStrings.translate(appLocale, "settings.leadSourcesTitle"),
+                        detail: TimedText(visible: detail, spoken: detail),
+                        onOpen: { isOpen = true }
+                    )
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .sheet(isPresented: $isOpen) { SourcesSheet(sources: sources) }
+        }
+    }
+
+    private var detail: String {
+        sources.active.isEmpty
+            ? AppStrings.translate(appLocale, "settings.leadSourcesEmpty")
+            : sources.active.map(\.name).joined(separator: ", ")
+    }
+}
+
+/// The list, or what can be done with the source pressed in it.
+private struct SourcesSheet: View {
+    let sources: LeadSourceList
+
+    @State private var opened: LeadSource?
+    @State private var isRenaming = false
     @State private var showsArchived = false
 
     @Environment(\.appLocale) private var appLocale
 
-    private var repo: MessagingRepository { MessagingRepository(api: scope.graph.api) }
-    private var canEdit: Bool { MemberRole.has(scope.role, Capability.settingsManage) }
-
     var body: some View {
-        VStack(spacing: 0) {
-            if let sources, !sources.isEmpty || canEdit {
-                card(sources)
+        SettingSheet(title: opened?.name ?? t("settings.leadSourcesTitle")) {
+            if let opened {
+                actions(opened)
+            } else {
+                list
             }
-        }
-        .task(id: scope.companyId) {
-            do {
-                try await load()
-            } catch {
-                if !Task.isCancelled { scope.showMessage(error.userMessage) }
-            }
-        }
-    }
-
-    private func card(_ sources: [LeadSource]) -> some View {
-        let active = sources.filter { $0.archived_at == nil }
-        let archived = sources.filter { $0.archived_at != nil }
-        let lines = numbers.filter { $0.status == NumberStatus.active }
-        // One number carries every customer, so a source on it says nothing about any of them.
-        let isTracking = sources.contains { !$0.number_ids.isEmpty }
-        let showsNumbers = canEdit && !active.isEmpty && (lines.count > 1 || isTracking)
-
-        return SettingsCard(
-            title: t("settings.leadSourcesTitle"),
-            anchor: leadSourcesAnchor,
-            description: sources.isEmpty
-                ? t("settings.leadSourcesEmpty")
-                : (showsNumbers ? t("settings.leadSourcesDescription") : nil)
-        ) {
-            VStack(alignment: .leading, spacing: 16) {
-                if showsNumbers {
-                    VStack(spacing: 4) {
-                        ForEach(lines, id: \.id) { number in numberRow(number, active) }
-                    }
-                }
-                if !active.isEmpty {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(active) { source in sourceRow(source) }
-                    }
-                }
-                if canEdit {
-                    addRow(taken: sources)
-                    if !archived.isEmpty { archivedRows(archived) }
-                }
-            }
-        }
-    }
-
-    private func numberRow(_ number: PhoneNumberSummary, _ active: [LeadSource]) -> some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 1) {
-                if let label = number.label {
-                    Text(label)
-                        .font(.golos(14))
-                        .foregroundStyle(BrandColor.ink)
-                }
-                Text(formatPhone(number.number_e164))
-                    .font(.golos(12.5))
-                    .foregroundStyle(BrandColor.muted600)
-            }
-            .phoneNumberCopyOnHold(number.number_e164)
-            Spacer(minLength: 8)
-            SelectField(
-                options: [SelectOption(notTracked, title: t("settings.leadSourceNotTracked"))]
-                    + active.map { SelectOption($0.id, title: $0.name) },
-                selected: active.first { $0.number_ids.contains(number.id) }?.id ?? notTracked,
-                label: number.label ?? formatPhone(number.number_e164),
-                onSelect: { choice in moveNumber(number.id, to: choice == notTracked ? nil : choice) }
-            )
         }
     }
 
     @ViewBuilder
-    private func sourceRow(_ source: LeadSource) -> some View {
-        if renamingId == source.id {
-            LeadSourceNameForm(
-                initialName: source.name,
-                saveLabel: t("common.save"),
-                onSave: { name in
-                    try await repo.renameLeadSource(companyId: scope.companyId, id: source.id, name: name)
-                    try await load()
-                },
-                onClose: { renamingId = nil }
-            )
-        } else {
-            HStack(spacing: 8) {
-                Text(source.name)
-                    .font(.golos(14))
-                    .foregroundStyle(BrandColor.ink)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                if canEdit { sourceMenu(source) }
-            }
-            .frame(minHeight: 44)
-        }
-    }
-
-    private func sourceMenu(_ source: LeadSource) -> some View {
-        Menu {
-            RecordMenuContent(
-                actions: [
-                    RecordAction(id: "rename", labelKey: "settings.leadSourceRenameAction", group: .primary),
-                    RecordAction(id: "archive", labelKey: "settings.leadSourceArchiveAction", group: .primary),
-                ],
-                onSelect: { action, _ in
-                    if action == "rename" { renamingId = source.id } else { setArchived(source, true) }
-                }
-            )
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.scaled(IconSize.small, weight: .semibold))
-                .foregroundStyle(BrandColor.muted600)
-                .frame(width: 44, height: 44, alignment: .trailing)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel(t("recordMenu.moreActionsFor", ["name": source.name]))
-    }
-
-    /// The usual places are one press each; anything else is typed.
-    @ViewBuilder
-    private func addRow(taken: [LeadSource]) -> some View {
-        if isTyping {
-            LeadSourceNameForm(
-                saveLabel: t("settings.addAction"),
-                onSave: { name in
-                    try await repo.createLeadSource(companyId: scope.companyId, name: name)
-                    try await load()
-                },
-                onClose: { isTyping = false }
-            )
-        } else {
-            let names = Set(taken.map { $0.name.lowercased() })
-            let suggestions = suggestionKeys.map { t($0) }.filter { !names.contains($0.lowercased()) }
-            WrappingRows(spacing: 8) {
-                ForEach(suggestions, id: \.self) { name in
-                    ChoiceChip(label: name, chosen: false, systemImage: "plus", minHeight: 36) {
-                        save { try await repo.createLeadSource(companyId: scope.companyId, name: name) }
-                    }
-                }
-                ChoiceChip(
-                    label: t("settings.leadSourceOther"), chosen: false, systemImage: "plus", minHeight: 36
-                ) { isTyping = true }
-            }
-        }
-    }
-
-    private func archivedRows(_ archived: [LeadSource]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+    private var list: some View {
+        rows(sources.active)
+        AddSourceRow(
+            taken: sources.all ?? [],
+            onAdd: { try await sources.add($0) },
+            onAddSuggestion: { name in sources.save { try await sources.add(name) } }
+        )
+        .padding(.top, 12)
+        if !sources.archived.isEmpty {
             Button { showsArchived.toggle() } label: {
                 HStack(spacing: 4) {
-                    Text(t("settings.leadSourcesArchived", ["count": String(archived.count)]))
+                    Text(t("settings.leadSourcesArchived", ["count": String(sources.archived.count)]))
                     Image(systemName: showsArchived ? "chevron.up" : "chevron.down")
                         .accessibilityHidden(true)
                 }
             }
             .buttonStyle(.secondary)
             .controlSize(.small)
-            if showsArchived {
-                ForEach(archived) { source in
-                    HStack(spacing: 8) {
-                        Text(source.name)
-                            .font(.golos(14))
-                            .foregroundStyle(BrandColor.muted600)
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        Button(t("settings.leadSourceRestoreAction")) { setArchived(source, false) }
-                            .buttonStyle(.secondary)
-                            .controlSize(.small)
-                    }
-                    .frame(minHeight: 44)
+            .padding(.top, 16)
+            if showsArchived { rows(sources.archived) }
+        }
+    }
+
+    private func rows(_ shown: [LeadSource]) -> some View {
+        ForEach(shown) { source in
+            if source.id != shown.first?.id { RowDivider() }
+            ItemRow(title: source.name, onOpen: { opened = source })
+        }
+    }
+
+    @ViewBuilder
+    private func actions(_ source: LeadSource) -> some View {
+        let isArchived = source.archived_at != nil
+        if isRenaming {
+            LeadSourceNameForm(
+                initialName: source.name,
+                saveLabel: t("common.save"),
+                onSave: { try await sources.rename(source.id, to: $0) },
+                onClose: {
+                    isRenaming = false
+                    opened = nil
                 }
-            }
-        }
-    }
-
-    private func load() async throws {
-        sources = try await repo.leadSources(companyId: scope.companyId)
-    }
-
-    private func moveNumber(_ numberId: String, to sourceId: String?) {
-        save {
-            sources = leadSources(sources ?? [], movingNumber: numberId, to: sourceId)
-            _ = try await scope.repo.setNumberIdentity(
-                scope.companyId,
-                numberId: numberId,
-                body: .object(["lead_source_id": sourceId.map { JSONValue.string($0) } ?? .null])
             )
-        }
-    }
-
-    private func setArchived(_ source: LeadSource, _ archived: Bool) {
-        save { try await repo.setLeadSourceArchived(companyId: scope.companyId, id: source.id, archived: archived) }
-    }
-
-    /// Runs the change and reads the list again, saying why when it fails.
-    private func save(_ change: @escaping @MainActor () async throws -> Void) {
-        let before = sources
-        Task {
-            do {
-                try await change()
-                try await load()
-            } catch {
-                sources = before
-                scope.showMessage(error.userMessage)
+        } else {
+            if !isArchived {
+                ItemRow(title: t("settings.leadSourceRenameAction"), onOpen: { isRenaming = true })
+                RowDivider()
             }
+            ItemRow(
+                title: t(isArchived ? "settings.leadSourceRestoreAction" : "settings.leadSourceArchiveAction"),
+                onOpen: {
+                    sources.setArchived(source.id, !isArchived)
+                    opened = nil
+                }
+            )
         }
     }
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
     }
+}
+
+/// Where one number's customers come from. A choice is saved as it is made.
+struct NumberSourceSheet: View {
+    let numberId: String
+    let sources: LeadSourceList
+    let onChosen: @MainActor () -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        SettingSheet(title: t("settings.numberSourceTitle"), message: t("settings.numberSourceNote")) {
+            if !sources.active.isEmpty {
+                ChoiceCards(
+                    options: sources.active.map { ChoiceOption<String?>($0.id, title: $0.name) }
+                        + [ChoiceOption<String?>(nil, title: t("settings.leadSourceNotTracked"))],
+                    selected: .some(sources.source(ofNumber: numberId)?.id),
+                    onSelect: { choice in
+                        sources.moveNumber(numberId, to: choice)
+                        onChosen()
+                    }
+                )
+            }
+            AddSourceRow(
+                taken: sources.all ?? [],
+                suggests: sources.active.isEmpty,
+                onAdd: { name in
+                    try await sources.add(name, onNumber: numberId)
+                    onChosen()
+                },
+                onAddSuggestion: { name in
+                    sources.save { try await sources.add(name, onNumber: numberId) }
+                    onChosen()
+                }
+            )
+            .padding(.top, 12)
+        }
+    }
+
+    private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
+}
+
+/// The usual places are one press each; anything else is typed.
+private struct AddSourceRow: View {
+    /// Whose names aren't suggested again.
+    let taken: [LeadSource]
+    var suggests = true
+    let onAdd: @MainActor (String) async throws -> Void
+    let onAddSuggestion: @MainActor (String) -> Void
+
+    @State private var isTyping = false
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        if isTyping {
+            LeadSourceNameForm(
+                saveLabel: t("settings.addAction"),
+                onSave: { try await onAdd($0) },
+                onClose: { isTyping = false }
+            )
+        } else {
+            let names = Set(taken.map { $0.name.lowercased() })
+            let suggestions = suggests
+                ? suggestionKeys.map(t).filter { !names.contains($0.lowercased()) } : []
+            WrappingRows(spacing: 8) {
+                ForEach(suggestions, id: \.self) { name in
+                    ChoiceChip(label: name, chosen: false, systemImage: "plus", minHeight: 36) {
+                        onAddSuggestion(name)
+                    }
+                }
+                ChoiceChip(
+                    label: t(suggestions.isEmpty ? "thread.addLeadSource" : "settings.leadSourceOther"),
+                    chosen: false, systemImage: "plus", minHeight: 36
+                ) { isTyping = true }
+            }
+        }
+    }
+
+    private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 }

@@ -38,8 +38,10 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -53,8 +55,8 @@ import com.loonext.android.features.settings.hasBusinessHours
 import com.loonext.android.features.settings.isValidDayWindow
 import com.loonext.android.features.settings.toFormState
 import com.loonext.android.features.settings.usualWeek
-import com.loonext.android.features.thread.ActionMenu
-import com.loonext.android.features.thread.LineAction
+import com.loonext.android.ui.common.ActionMenu
+import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.ChoiceChip
 import com.loonext.android.ui.common.InlineError
@@ -118,6 +120,7 @@ internal fun BookingSheet(
     val everyBooking = week.bookings.filter { it.task_id == taskId }
     val customer = task?.customerToText(dates, begins, editing)
     val visit = editing?.let(week::visitOf).orEmpty()
+    val clash = week.clashOf(BookingChoice(taskId, people, dates, begins, ends), visit)
     val ready = taskId.isNotEmpty() && dates.isNotEmpty() && dates.all { it in week.days } && begins != ends
 
     // The late ones come first. What has a day already comes up when it is searched for.
@@ -126,6 +129,7 @@ internal fun BookingSheet(
         PickerOption(
             choice.id, choice.title,
             description = next?.let { t("contactsTasks.bookedWhen", "when" to TimestampFormat.weekdayDate(LocalDate.parse(it.date), false, locale)) },
+            detail = if (choice.booked) null else { { DueLine(choice, week.today) } },
             isOnlyFound = choice.booked,
         )
     }
@@ -233,12 +237,15 @@ internal fun BookingSheet(
             opened, more, loadWeek, people, dates,
             isOpen = { it >= week.today || it in dates || it == start.date },
         ) { dates = if (adding) dates.toggled(it) else listOf(it) }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BookingTime(t("contactsTasks.planFrom"), begins, Modifier.weight(1f)) {
-                // The length stays the same when the start moves.
-                typedTimes = it to addMinutes(it, minutesBetween(begins, ends))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BookingTime(t("contactsTasks.planFrom"), begins, Modifier.weight(1f)) {
+                    // The length stays the same when the start moves.
+                    typedTimes = it to addMinutes(it, minutesBetween(begins, ends))
+                }
+                BookingTime(t("contactsTasks.planTo"), ends, Modifier.weight(1f)) { typedTimes = begins to it }
             }
-            BookingTime(t("contactsTasks.planTo"), ends, Modifier.weight(1f)) { typedTimes = begins to it }
+            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { clash?.let { WarningRow(it) } }
         }
         if (task?.repeats == true) {
             // How it does is changed on its own page.

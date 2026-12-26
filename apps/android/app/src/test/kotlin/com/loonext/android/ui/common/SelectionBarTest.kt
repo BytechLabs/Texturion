@@ -9,11 +9,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -44,7 +47,7 @@ private val PEOPLE = listOf(
     "Ines Duarte", "Jo Kaplan", "Lena Fox", "Marcus Bell", "Nora Quinn", "Priya Nair",
 )
 
-/** Picking the first row of a list moves none of them, and nothing else is drawn over the bar. */
+/** Picking the first row of a list moves none of them, and the bar then has the only main action. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -89,6 +92,17 @@ class SelectionBarTest {
     private fun hold(text: String) =
         compose.onNodeWithText(text).performTouchInput { longClick(topCenter + Offset(0f, 8f)) }
 
+    private fun assertOneRow(count: String, main: String, more: String) {
+        // Tags is offered once the workspace's tags have loaded, which can be after the list.
+        compose.waitUntilExactlyOneExists(hasTextExactly(main), WAIT_MS)
+        val leave = compose.onNodeWithContentDescription("Clear selection").fetchSemanticsNode().boundsInRoot
+        val menu = compose.onNodeWithContentDescription(more).fetchSemanticsNode().boundsInRoot
+        val button = compose.onNode(hasTextExactly(main)).fetchSemanticsNode().boundsInRoot
+        val row = listOf(leave, bounds(count), button, menu)
+        row.forEach { assertEquals("$count $main", leave.center.y, it.center.y, 2f) }
+        assertEquals("in reading order", row.sortedBy { it.left }, row)
+    }
+
     private fun assertNothingMoves(first: String, second: String, count: String, pick: () -> Unit) {
         waitFor(first)
         compose.waitForIdle()
@@ -111,6 +125,7 @@ class SelectionBarTest {
         show(ShellTab.Contacts) { ContactsTab(server.graph, "co_1", me = previewMe(), modifier = it) }
 
         assertNothingMoves(PEOPLE[0], PEOPLE[3], "1 selected") { hold(PEOPLE[1]) }
+        assertOneRow("1 selected", "Tags", "More actions for ${PEOPLE[1]}")
         compose.onNodeWithContentDescription("New contact").assertDoesNotExist()
     }
 
@@ -141,11 +156,18 @@ class SelectionBarTest {
         // Both come after the list and stand above it.
         waitFor("Getting started")
         waitFor("Pinned")
+        val aside = listOf(NEW_TEXT, "Search", "Display options: Preview")
+        aside.forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed() }
         assertNothingMoves(PEOPLE[0], PEOPLE[2], "1 selected") { hold(PEOPLE[1]) }
-        compose.onNodeWithContentDescription(NEW_TEXT).assertDoesNotExist()
+        assertOneRow("1 selected", "Close", "More actions for ${PEOPLE[1]}")
+        aside.forEach { compose.onNodeWithContentDescription(it).assertDoesNotExist() }
+        compose.onNodeWithContentDescription("More actions for ${PEOPLE[1]}").performClick()
+        compose.onNodeWithText("Mark unread").assertIsDisplayed()
+        // The status filter's own, and none in the menu.
+        compose.onAllNodesWithText("Open").assertCountEquals(1)
         compose.onNodeWithContentDescription("Clear selection").performClick()
         compose.waitForIdle()
-        compose.onNodeWithContentDescription(NEW_TEXT).assertIsDisplayed()
+        aside.forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed() }
     }
 
     @Test
@@ -162,6 +184,10 @@ class SelectionBarTest {
             waitFor("Select tasks")
             compose.onNodeWithText("Select tasks").performClick()
         }
+        assertOneRow("0 selected", "Mark done", "More actions")
         compose.onNodeWithContentDescription("New task").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Planner").assertDoesNotExist()
+        // The tab, and no menu in the header.
+        compose.onAllNodesWithContentDescription("More").assertCountEquals(1)
     }
 }

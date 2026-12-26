@@ -19,6 +19,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Invite
 import com.loonext.android.features.shell.RootState
 import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.SecondaryButton
 
 /** Shown before any setup to somebody a team is waiting for. */
@@ -30,6 +31,10 @@ internal fun InvitedStep(
     onRefresh: () -> Unit,
     onSignOut: () -> Unit,
 ) {
+    if (step.isInviteRefused) {
+        RefusedInvite(step.failure.orEmpty(), onSetUpOwn, onRefresh, onSignOut)
+        return
+    }
     var name by rememberSaveable { mutableStateOf(step.me.display_name) }
     SetupPage(t("shell.invitedTitle"), onSignOut, onRefresh = onRefresh) {
         if (step.me.display_name.isBlank()) {
@@ -54,6 +59,15 @@ internal fun InvitedStep(
             }
         }
         InlineError(step.failure)
-        SecondaryButton(onClick = onSetUpOwn, compact = true) { Text(t("shell.setUpOwnBusiness")) }
+        LinkButton(onSetUpOwn) { Text(t("shell.setUpOwnBusiness")) }
+    }
+}
+
+@Composable
+private fun RefusedInvite(reason: String, onSetUpOwn: () -> Unit, onRefresh: () -> Unit, onSignOut: () -> Unit) {
+    SetupPage(t("shell.inviteConflictTitle"), onSignOut, onRefresh = onRefresh) {
+        Text(reason, Modifier.padding(bottom = 12.dp))
+        Button(onRefresh, Modifier.fillMaxWidth()) { Text(t("shell.checkInvitesAgain")) }
+        LinkButton(onSetUpOwn) { Text(t("shell.setUpOwnBusiness")) }
     }
 }
