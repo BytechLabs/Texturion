@@ -58,15 +58,19 @@ struct WithWarningSign<Content: View>: View {
     }
 }
 
-/// What to do about a field or a file the carrier turned down, right under it.
+/// What to do about a field or a file that was turned down, right under it.
 struct RefusedHelp: View {
     let text: String
+    let systemImage: String
 
-    init(_ text: String) { self.text = text }
+    init(_ text: String, systemImage: String = "exclamationmark.circle") {
+        self.text = text
+        self.systemImage = systemImage
+    }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: "exclamationmark.circle")
+            Image(systemName: systemImage)
                 .font(.scaled(IconSize.small))
                 .accessibilityHidden(true)
             Text(text)
