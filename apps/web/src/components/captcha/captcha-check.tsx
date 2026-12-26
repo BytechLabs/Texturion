@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 
 export interface TurnstileHandle {
   /** The token for one attempt, once the check passes. Null when it could not
-   *  pass, which the widget itself explains. Tokens are single-use. */
+   *  pass. Tokens are single-use. */
   takeToken: () => Promise<string | null>;
   /** Runs the check again, after a refused attempt spent the last token. */
   reset: () => void;
@@ -33,7 +33,8 @@ export interface CaptchaLabels {
   aria: string;
   running: string;
   needsYou: string;
-  failed: string;
+  /** Left out by a form that says it with its other failures. */
+  failed?: string;
 }
 
 interface TurnstileApi {
@@ -207,7 +208,8 @@ export function CaptchaCheck({
   useEffect(() => () => { answer(null); }, [answer]);
 
   const needsVisitor = status === "needs_visitor";
-  const silent = !needsVisitor && !waiting && status !== "failed";
+  const failure = status === "failed" ? labels.failed : undefined;
+  const silent = !needsVisitor && !waiting && failure === undefined;
   return (
     // Out of the form's flow while it has nothing to show, so the form's
     // spacing leaves no gap where the check is running.
@@ -225,9 +227,9 @@ export function CaptchaCheck({
           {needsVisitor ? labels.needsYou : labels.running}
         </p>
       )}
-      {status === "failed" && (
+      {failure !== undefined && (
         <p role="alert" className="text-sm text-destructive">
-          {labels.failed}
+          {failure}
         </p>
       )}
     </div>

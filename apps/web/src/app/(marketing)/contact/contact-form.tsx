@@ -1,9 +1,11 @@
 "use client";
 
+import { TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { CaptchaCheck } from "@/components/captcha/captcha-check";
 import type { TurnstileHandle } from "@/components/captcha/captcha-check";
+import { FormOutcome } from "@/components/marketing/form-outcome";
 import { captchaCopy } from "@/i18n/marketing/captcha";
 import { contactCopy } from "@/i18n/marketing/contact";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
@@ -19,8 +21,8 @@ import type { ContactFieldErrors, ContactFormValues } from "./contact-form-logic
  * message, styled after the composer's shape (one card, a big message box, one
  * send action). Submitting POSTs to the real PUBLIC endpoint
  * `${NEXT_PUBLIC_API_URL}/contact` (a plain fetch, no auth headers); on success
- * the form is replaced by a plain confirmation. A pre-filled mailto stays as a
- * fallback link for people who prefer their own mail client. All pure logic
+ * the form is replaced by a plain confirmation. The support address stands under
+ * both, and is the page's only mention of it. All pure logic
  * (validation, request body, honeypot pass-through, error mapping, submit)
  * lives in ./contact-form-logic so it can be unit-tested in the node runner.
  */
@@ -86,8 +88,9 @@ export function ContactForm({ locale = "en" }: { locale?: MarketingLocale } = {}
     setStatus("submitting");
     const turnstileToken = await captchaRef.current?.takeToken();
     if (turnstileToken === null) {
-      // The check says on its own what went wrong.
       setStatus("idle");
+      setFormError(copy.checkFailed);
+      setErrorNonce((n) => n + 1);
       return;
     }
     const result = await submitContact(values, {
@@ -110,34 +113,19 @@ export function ContactForm({ locale = "en" }: { locale?: MarketingLocale } = {}
 
   // 16px below sm: Mobile Safari zooms the page on focus into anything smaller.
   const fieldClass =
-    "w-full rounded-[10px] bg-[color:var(--fr-frost)] px-3.5 py-2.5 text-base text-[color:var(--fr-ink)] sm:text-[0.9375rem] placeholder:text-[color:var(--fr-ink-55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fr-olive)] disabled:opacity-60";
+    "w-full rounded-[10px] bg-[color:var(--fr-frost)] px-3.5 py-2.5 text-base text-[color:var(--fr-ink)] sm:text-[0.9375rem] placeholder:text-[color:var(--fr-ink-55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fr-olive)] disabled:opacity-60 aria-invalid:border-[1.5px] aria-invalid:border-[color:var(--fr-ink)]";
   const labelClass = "block text-sm font-semibold text-[color:var(--fr-ink)]";
-  // The FR palette has no error red (§2: nine colors are the law; flare is
-  // whitelist-only, never body text). Errors read through weight, the alert
-  // role, and aria-invalid, not a bespoke color.
-  const errorTextClass = "text-sm font-semibold text-[color:var(--fr-ink)]";
   const submitting = status === "submitting";
 
   if (status === "success") {
     return (
-      <div
+      <FormOutcome
         ref={confirmationRef}
-        tabIndex={-1}
+        kind="sent"
         role="status"
-        className="rounded-xl bg-[color:var(--fr-frost)] p-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fr-olive)] sm:p-8"
-      >
-        <h2 className="fr-h3 text-[color:var(--fr-ink)]">{copy.sentHeading}</h2>
-        <p className="mt-2 text-[0.9375rem] leading-relaxed text-[color:var(--fr-ink-70)]">
-          {copy.sentBody}{" "}
-          <a
-            href={`mailto:${SUPPORT_EMAIL}`}
-            className="font-medium text-[color:var(--fr-olive)] underline decoration-[color:var(--fr-olive)]/35 underline-offset-4 hover:decoration-[color:var(--fr-olive)]"
-          >
-            {SUPPORT_EMAIL}
-          </a>
-          .
-        </p>
-      </div>
+        title={copy.sentHeading}
+        body={copy.sentBody}
+      />
     );
   }
 
@@ -146,23 +134,12 @@ export function ContactForm({ locale = "en" }: { locale?: MarketingLocale } = {}
   return (
     <form onSubmit={(e) => { void onSubmit(e); }} className="space-y-5" noValidate>
       {showSummary && (
-        <div
+        <FormOutcome
           ref={errorRef}
-          tabIndex={-1}
+          kind="failed"
           role="alert"
-          className="rounded-[10px] bg-[color:var(--fr-frost)] px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fr-olive)]"
-        >
-          <p className={errorTextClass}>
-            {formError ?? copy.formError}
-          </p>
-          {hasFieldErrors(fieldErrors) && (
-            <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-sm text-[color:var(--fr-ink-70)]">
-              {fieldErrors.name && <li>{fieldErrors.name}</li>}
-              {fieldErrors.email && <li>{fieldErrors.email}</li>}
-              {fieldErrors.message && <li>{fieldErrors.message}</li>}
-            </ul>
-          )}
-        </div>
+          title={formError ?? copy.formError}
+        />
       )}
 
       <div className="grid gap-5 sm:grid-cols-2">
@@ -180,11 +157,7 @@ export function ContactForm({ locale = "en" }: { locale?: MarketingLocale } = {}
             aria-invalid={fieldErrors.name ? true : undefined}
             aria-describedby={fieldErrors.name ? "contact-name-error" : undefined}
           />
-          {fieldErrors.name && (
-            <p id="contact-name-error" className={errorTextClass}>
-              {fieldErrors.name}
-            </p>
-          )}
+          <FieldError id="contact-name-error" message={fieldErrors.name} />
         </div>
         <div className="space-y-1.5">
           <label htmlFor="contact-email" className={labelClass}>
@@ -203,11 +176,7 @@ export function ContactForm({ locale = "en" }: { locale?: MarketingLocale } = {}
               fieldErrors.email ? "contact-email-error" : undefined
             }
           />
-          {fieldErrors.email && (
-            <p id="contact-email-error" className={errorTextClass}>
-              {fieldErrors.email}
-            </p>
-          )}
+          <FieldError id="contact-email-error" message={fieldErrors.email} />
         </div>
       </div>
 
@@ -245,11 +214,7 @@ export function ContactForm({ locale = "en" }: { locale?: MarketingLocale } = {}
             fieldErrors.message ? "contact-message-error" : undefined
           }
         />
-        {fieldErrors.message && (
-          <p id="contact-message-error" className={errorTextClass}>
-            {fieldErrors.message}
-          </p>
-        )}
+        <FieldError id="contact-message-error" message={fieldErrors.message} />
       </div>
 
       {/* Honeypot: off-screen, hidden from the a11y tree, never tab-focusable,
@@ -295,15 +260,26 @@ export function ContactForm({ locale = "en" }: { locale?: MarketingLocale } = {}
       </button>
 
       <p className="text-sm leading-relaxed text-[color:var(--fr-ink-70)]">
-        {copy.mailtoBefore}{" "}
+        {copy.emailAlso}{" "}
         <a
           href={buildMailto(values.name, values.company, values.message)}
           className="font-medium text-[color:var(--fr-olive)] underline decoration-[color:var(--fr-olive)]/35 underline-offset-4 hover:decoration-[color:var(--fr-olive)]"
         >
-          {copy.mailtoLink.replace("{email}", SUPPORT_EMAIL)}
-        </a>{" "}
-        {copy.mailtoAfter}
+          {SUPPORT_EMAIL}
+        </a>
+        .
       </p>
     </form>
+  );
+}
+
+/** The palette has no error red, so a wrong field has an outline and the summary's triangle. */
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (message === undefined) return null;
+  return (
+    <p id={id} className="flex gap-1.5 text-sm font-semibold text-[color:var(--fr-ink)]">
+      <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+      {message}
+    </p>
   );
 }

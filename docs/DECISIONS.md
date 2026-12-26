@@ -4499,11 +4499,13 @@ refuses to send; set the other and the email carries an address the pages say we
 not have. Both are silent inconsistencies on a compliance-adjacent surface, which is
 the class of bug worth designing out rather than commenting about.
 
-**Until ops fills it in, the send is off and says so.** The capture, the consent
-record and the unsubscribe all work; `POST /marketing/comparison` reports
-`sent: false` and the form says "we are not sending marketing email yet" rather than
-promising an inbox arrival. Inventing an address would put a false statement in a
-compliance footer, where a missing one is a feature switched off.
+**Until ops fills it in, the offer is not on the page.** The capture, the consent
+record and the unsubscribe all work, and `POST /marketing/comparison` reports
+`sent: false`. The compare page used to show the form anyway and then say that no
+email was coming, which asks for an address and gives nothing back. It shows the form
+as soon as `MAILING_ADDRESS` is set. If a send is still refused then, the form says the
+email wasn't sent. Inventing an address would put a false statement in a compliance
+footer, where a missing one is a feature switched off. (Changed 2026-12-26.)
 
 ### What is still a founder decision, honestly
 
