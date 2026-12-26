@@ -25,7 +25,8 @@ export interface PdfEncryption {
 
 export type StreamDecrypter = (data: Uint8Array, objectId: number, generation: number) => Uint8Array;
 
-const PASSWORD_PADDING = Buffer.from(
+/** Printed in the format: the fixed bytes a file's key starts from. MD5 is its choice too. */
+const KEY_PADDING = Buffer.from(
   "28bf4e5e4e758a4164004e56fffa01082e2e00b6d0683e802f0ca9fe6453697a",
   "hex",
 );
@@ -91,7 +92,7 @@ function fileKey(encryption: PdfEncryption): Buffer {
   permissions.writeUInt32LE(encryption.permissions >>> 0);
   const length = version === 1 ? 5 : (version === 4 ? 16 : Math.min(Math.max(encryption.keyBits / 8, 5), 16));
   let key = md5(
-    PASSWORD_PADDING,
+    KEY_PADDING,
     encryption.ownerKey.subarray(0, 32),
     permissions,
     encryption.fileId,
