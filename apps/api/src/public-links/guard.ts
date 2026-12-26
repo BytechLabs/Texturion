@@ -10,7 +10,7 @@
  * first feature to use it cannot skip one and the fourth cannot do it
  * differently:
  *
- *   1. RATE LIMIT, keyed on IP. There is no account to key on — that is the
+ *   1. RATE LIMIT, keyed on the caller's network. There is no account to key on — that is the
  *      point of the surface. This is the only thing standing between a
  *      guessed-URL attempt and unlimited guesses.
  *   2. NOINDEX, on the response and unconditionally. A quote for a named
@@ -42,13 +42,42 @@ export const PUBLIC_PAGE_HEADERS: Record<string, string> = {
   "Referrer-Policy": "no-referrer",
 };
 
-/** Where the request came from, for the limiter key and the access log. */
+/** Where the request came from, as the edge saw it. */
 export function callerIp(c: Context<AppEnv>): string {
   return (
     c.req.header("CF-Connecting-IP") ??
     c.req.header("X-Forwarded-For")?.split(",")[0]?.trim() ??
     "unknown"
   );
+}
+
+/**
+ * The caller for a limit: an IPv4 address, or the /64 of an IPv6 address.
+ *
+ * One household or phone is given a whole /64, so that is one caller.
+ */
+export function callerNetwork(c: Context<AppEnv>): string {
+  return networkOf(callerIp(c));
+}
+
+export function networkOf(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped) return mapped[1];
+  let address: string;
+  try {
+    address = new URL(`http://[${ip}]`).hostname.slice(1, -1);
+  } catch {
+    return ip;
+  }
+  const [head, tail] = address.split("::");
+  const groups = head === "" ? [] : head.split(":");
+  if (tail !== undefined) {
+    const after = tail === "" ? 0 : tail.split(":").length;
+    while (groups.length + after < 8) groups.push("0");
+    groups.push(...tail.split(":").slice(0, after));
+  }
+  return `${groups.slice(0, 4).join(":")}::/64`;
 }
 
 /** Cloudflare's country for this request, for enumeration patterns. */
@@ -74,7 +103,7 @@ export function publicLinkGuard(): MiddlewareHandler<AppEnv> {
     const env = getEnv(c.env);
     const limiter = env.PUBLIC_LINK_RATE_LIMITER;
     if (limiter) {
-      const { success } = await limiter.limit({ key: `public-link:${callerIp(c)}` });
+      const { success } = await limiter.limit({ key: `public-link:${callerNetwork(c)}` });
       if (!success) {
         // Deliberately the same body as a bad token. A distinct "slow down"
         // tells a script it is on the right track; this tells it nothing.

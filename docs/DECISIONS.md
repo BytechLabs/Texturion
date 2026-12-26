@@ -4462,12 +4462,12 @@ delete an unsubscribed row without any risk of resurrecting them. Bounces and
 complaints still stop commercial mail for free, because every send goes through the
 same transport that already filters the global list.
 
-The two lists meet at exactly one point: **a complaint blocks a new capture.**
-Somebody who reported us as spam has not asked to hear from us again because a
-checkbox got ticked. A hard bounce does not block — that is usually a typo, and the
-person retyping their address is the fix. Same principle as an SMS opt-out only the
-customer can lift, applied where the customer's act is unambiguous and withheld
-where it is not.
+The two lists meet at exactly one point: **an address on the global list blocks a
+new capture**, whether it got there by a complaint or a hard bounce. Whoever fills
+in the form has not shown that the address is theirs, so the form lifts neither,
+and it does not lift an unsubscribe. Same principle as an SMS opt-out only the
+customer can lift. The answer is the one every other address gets, and somebody who
+wants the emails back writes to us. (Changed 2026-12-25.)
 
 ### Three smaller decisions worth keeping
 
@@ -7643,12 +7643,14 @@ does not need. Nothing about the widget ships before all five are in place:
 
 1. **Honeypot** — a field humans never see. A bot that fills it gets the ordinary
    success response and nothing happens, so it never learns it was dropped.
-2. **Per-IP rate limit** on the `CF-Connecting-IP` the edge stamps, absent-binding
-   → skipped exactly as the existing limiter uses do.
-3. **Turnstile**, verified server-side against siteverify. Already configured.
+2. **Per-connection rate limit** (one IPv4 address, or one IPv6 /64) on the
+   `CF-Connecting-IP` the edge stamps, absent-binding → skipped exactly as the
+   existing limiter uses do.
+3. **Turnstile**, verified server-side against siteverify, for the page and form
+   the token was made on. The button has its own keys once they are set.
 4. **A guarded-claim daily cap** — advisory-lock re-count plus insert in one RPC,
    the `api_claim_contact_message` idiom, because a read-check-insert in the
-   Worker races and a raced cap is not a cap.
+   Worker races and a raced cap is not a cap. One connection gets a share of it.
 5. **Phone verification before anything is created.** New, and the reason this
    decision exists.
 
