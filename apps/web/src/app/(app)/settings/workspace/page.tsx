@@ -36,9 +36,9 @@ export default function WorkspaceSettingsPage() {
   const brand = registration.data?.brand;
 
   // #595: the same capability the export route asks for.
-  const canExportWorkspace = role
-    ? capabilitiesOf(role).includes("contacts.bulk")
-    : false;
+  const canExport = role ? capabilitiesOf(role).includes("contacts.bulk") : false;
+  const canClose =
+    role === "owner" && company.data !== undefined && companyAllows(company.data, "close");
 
   return (
     <SettingsPage title={t("appShell.workspaceTitle")}>
@@ -50,14 +50,14 @@ export default function WorkspaceSettingsPage() {
         <div className="space-y-6">
           <BusinessCard company={company.data} />
           <NewCustomerCard company={company.data} />
-          {brand && (
-            <BusinessIdentityCard country={company.data.country} brand={brand} />
-          )}
           <ContactFieldsCard />
-          {/* #227: above the close card, because a copy is wanted before the end. */}
-          {canExportWorkspace && <ExportDataCard />}
-          {role === "owner" && companyAllows(company.data, "close") && (
-            <CloseWorkspaceCard company={company.data} />
+          {(brand || canExport || canClose) && (
+            <section className="divide-y divide-border-subtle rounded-lg border bg-card px-5 sm:px-6">
+              {brand && <BusinessIdentityCard country={company.data.country} brand={brand} />}
+              {/* #227: above closing, because a copy is wanted before the end. */}
+              {canExport && <ExportDataCard />}
+              {canClose && <CloseWorkspaceCard company={company.data} />}
+            </section>
           )}
         </div>
       ))}

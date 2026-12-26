@@ -231,9 +231,9 @@ fun NumbersSection(
             }
             val need = company.needs_you
             val isUnfinished = isRegistrationUnfinished(company, data.registration)
-            val isRegistrationStuck = need?.kind?.startsWith("registration_") == true
+            val isRegistrationStuck = isUnfinished && need?.kind?.startsWith("registration_") == true
             if (isRegistrationStuck) {
-                RegistrationBlock(scope, company, data.registration, pause, onChanged = refresh)
+                RegistrationCard(scope, company, data.registration, onChanged = refresh)
             }
             val (stuckPorts, movingPorts) = bannerNumberFirst(data.ports, need) { it.phone_e164 }
                 .filter { isTransferOpen(it, inUse) }
@@ -278,7 +278,7 @@ fun NumbersSection(
             // Directly under the numbers while it is what stops them texting,
             // and out of the way once it is done.
             if (isUnfinished && !isRegistrationStuck) {
-                RegistrationBlock(scope, company, data.registration, pause, onChanged = refresh)
+                RegistrationCard(scope, company, data.registration, onChanged = refresh)
             }
             // #286: what this member cannot reach, and why. Draws nothing for
             // anyone who reaches everything.
@@ -286,20 +286,16 @@ fun NumbersSection(
             if (canAdd) {
                 AddNumberCard(scope, company, inUse.size, onOpenPlans, onChanged = refresh)
             }
-            // #232: gated on the capability the API gates the key with: a card
-            // that renders a 403 is a worse answer than no card.
-            if (MemberRole.has(scope.role, Capability.SETTINGS_MANAGE)) {
-                WebsiteWidgetCard(
-                    scope = scope,
-                    company = company,
-                    numbers = data.numbers,
-                    onCompanyUpdated = { onRefreshCompany() },
-                )
-            }
-            sources?.let { LeadSourceSettingsCard(it) }
-            if (!isUnfinished && !isRegistrationStuck) {
-                RegistrationBlock(scope, company, data.registration, pause, onChanged = refresh)
-            }
+            RowsCard(
+                if (MemberRole.has(scope.role, Capability.SETTINGS_MANAGE)) {
+                    { WebsiteWidgetRow(scope, company, data.numbers, onCompanyUpdated = { onRefreshCompany() }) }
+                } else {
+                    null
+                },
+                sources?.takeIf { it.all != null }?.let { loaded -> { LeadSourcesRow(loaded) } },
+                if (isUnfinished || mayEnableUs) null else ({ ApprovedRegistrationRow(data.registration) }),
+            )
+            if (mayEnableUs) EnableUsCard(scope, company, pause, onChanged = refresh)
         }
     }
 }

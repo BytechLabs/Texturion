@@ -6,6 +6,8 @@ private let templateBodyMax = 2000
 /// Mirrors templates_category_len: a label, not a sentence.
 private let templateCategoryMax = 40
 
+private let messageTokens = MergeFields.variables.map(\.token)
+
 /// Append a {token}, keeping one space between it and whatever came before.
 private func appendToken(_ body: String, _ token: String) -> String {
     let separator = body.isEmpty || body.hasSuffix(" ") ? "" : " "
@@ -113,14 +115,7 @@ struct TemplatesSectionView: View {
     @ViewBuilder
     private func content(_ templates: [Template]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(t("settingsMore.templatesIntro"))
-                .font(.golos(12.5))
-                .foregroundStyle(BrandColor.muted600)
-                .padding(.horizontal, 20)
-                .padding(.top, 4)
-                .padding(.bottom, 2)
-
-            SettingsCard(title: t("settingsMore.savedReplies"), anchor: "templates-list") {
+            SettingsCard(title: nil, anchor: "templates-list") {
                 VStack(alignment: .leading, spacing: 0) {
                     if templates.isEmpty {
                         ReadOnlyLine(t("settingsMore.noTemplatesYet"))
@@ -128,12 +123,14 @@ struct TemplatesSectionView: View {
                         // #274: gathered under whatever headings the crew has
                         // written. A shop that never uses categories sees the
                         // flat list it always had.
-                        ForEach(groupTemplates(templates)) { group in
+                        let groups = groupTemplates(templates)
+                        ForEach(groups) { group in
+                            // The gap also ends a group when the next one has no heading.
+                            if group.id != groups.first?.id { Spacer().frame(height: 20) }
                             if let label = group.label {
                                 Text(label)
                                     .font(.golos(11, weight: .semibold))
                                     .foregroundStyle(BrandColor.muted500)
-                                    .padding(.top, 10)
                                     .padding(.bottom, 2)
                             }
                             ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, template in
@@ -401,9 +398,9 @@ private struct TemplateEditorSheet: View {
                     categoryField
                     Spacer().frame(height: 14)
                     messageField
-                    Spacer().frame(height: 14)
-                    variablesRow
-                    if !trimmedBody.isEmpty {
+                    variablesRow.padding(.top, 8)
+                    // Only when it says something the box doesn't.
+                    if preview != trimmedBody {
                         PreviewBubble(
                             label: t("settingsMore.previewFor", ["name": sampleFirstName]),
                             text: preview
@@ -454,15 +451,18 @@ private struct TemplateEditorSheet: View {
     private var messageField: some View {
         VStack(alignment: .leading, spacing: 6) {
             FieldLabel(t("settingsMore.templateMessage"))
-            TextField(t("settingsMore.templateMessageSample"), text: Binding(
-                get: { draft },
-                set: { next in
-                    if next.count <= templateBodyMax { draft = next }
-                }
-            ), axis: .vertical)
-            .textFieldStyle(.roundedBorder)
-            .lineLimit(3 ... 8)
-            .disabled(saving)
+            MessageBox(
+                label: t("settingsMore.templateMessage"),
+                text: Binding(
+                    get: { draft },
+                    set: { next in
+                        if next.count <= templateBodyMax { draft = next }
+                    }
+                ),
+                words: MergeFields.messageWords(messageTokens, businessName: company.name, locale: appLocale),
+                prompt: t("settingsMore.templateMessageSample"),
+                enabled: !saving
+            )
             // Counted on the words that go out: an accent in the business's name more than
             // halves what fits in one part.
             let meter = segmentMeter(preview, locale: appLocale)
@@ -509,30 +509,17 @@ private struct TemplateEditorSheet: View {
     }
 
     private var variablesRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            FieldLabel(t("settingsMore.templateVariables"))
-            // #274: seven variables now, so they WRAP. A single row would
-            // push the last ones off an iPhone, and a variable you cannot see
-            // is a variable that does not exist.
-            // An adaptive grid rather than a custom Layout: plain SwiftUI that
-            // wraps on every width, and nothing exotic to go wrong on a device
-            // this codebase can only compile in CI.
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 104), spacing: 8, alignment: .leading)],
-                alignment: .leading,
-                spacing: 8
-            ) {
-                ForEach(MergeFields.variables) { variable in
-                    Button(t(variable.nameKey)) { draft = appendToken(draft, variable.token) }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                        .disabled(saving)
-                }
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 104), spacing: 8, alignment: .leading)],
+            alignment: .leading,
+            spacing: 8
+        ) {
+            ForEach(MergeFields.variables) { variable in
+                Button(t(variable.nameKey)) { draft = appendToken(draft, variable.token) }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+                    .disabled(saving)
             }
-            Text(t("settingsMore.templateVariablesHint"))
-                .font(.golos(12))
-                .foregroundStyle(.secondary)
-                .padding(.top, 4)
         }
     }
 

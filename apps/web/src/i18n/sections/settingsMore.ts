@@ -729,21 +729,17 @@ export const settingsMoreEn = {
   verticalTransportation: "Transportation",
 
   /* The registration section, and its sole-prop code (§4.2/§4.4) */
-  regOtpYourMobile: "your mobile",
-  regOtpLead:
-    "One step left: enter the verification code we sent to {phone} to finish " +
-    "US registration.",
+  regOtpLead: "Enter the code we texted to {phone}.",
   regOtpCodeInvalid: "Enter the 6-digit code from the text.",
   regOtpVerified: "Verified. Registration is moving again.",
   regOtpFailed: "That code didn't work. Try again.",
   regOtpLabel: "Verification code",
-  regOtpPlaceholder: "6-digit code",
   regOtpChecking: "Checking…",
   regOtpVerify: "Verify",
-  regOtpResent: "New code texted to {phone}.",
+  regOtpResent: "New code sent.",
   regOtpResendFailed: "Couldn't resend the code. Try again.",
   regOtpSending: "Sending…",
-  regOtpResend: "Resend code",
+  regOtpResend: "Send a new code",
   regUsTextingTitle: "US texting",
   regUsTextingDescription:
     "Texting Canadian numbers already works. Texting US numbers needs a " +
@@ -770,8 +766,8 @@ export const settingsMoreEn = {
   regStepReview: "Carrier review",
   regStepReviewDetail: "Usually 3 to 7 business days, we handle it",
   regStepLive: "US texting on",
-  regLive: "US texting is live.",
-  regApprovedOn: "Approved {date}. You can text US customers.",
+  regLive: "Approved",
+  regApprovedOn: "Approved {date}",
   regSuspended: "US texts stopped",
   regSuspendedDetail: "The carriers stopped them. We're sorting it out, and we'll tell you when they're back. Canadian texts and calls still work.",
   regSuspendedReason: "What they told us: {reason}",
@@ -878,16 +874,12 @@ export const settingsMoreEn = {
 
   /* Tags, and who may invent one (#298) */
   tagsTitle: "Tags",
-  tagsDescription:
-    "What the crew has been tagging, and how often. The quiet ones at the " +
-    "bottom are usually duplicates of something above.",
-  tagNeverUsed: "never used",
+  tagNeverUsed: "Never used",
   tagUsesOne: "{count} conversation",
   tagUsesMany: "{count} conversations",
-  tagLastUsed: ", last {when}",
   tagMerge: "Merge",
   tagMerging: "Merging…",
-  tagDescriptionLabel: "What does this one mean?",
+  tagDescriptionLabel: "Meaning",
   tagMergeTitle: "Merge “{name}” into another tag",
   tagMergeBody:
     "Every conversation tagged “{name}” keeps its place under the tag you " +
@@ -1767,21 +1759,17 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   verticalTechnology: "Technologie",
   verticalTransportation: "Transport",
 
-  regOtpYourMobile: "votre cellulaire",
-  regOtpLead:
-    "Une dernière étape : entrez le code de vérification que nous avons " +
-    "envoyé au {phone} pour terminer l'inscription américaine.",
+  regOtpLead: "Entrez le code envoyé par texto au {phone}.",
   regOtpCodeInvalid: "Entrez le code à 6 chiffres reçu par texto.",
   regOtpVerified: "Vérifié. L'inscription reprend son cours.",
   regOtpFailed: "Ce code n'a pas fonctionné. Réessayez.",
   regOtpLabel: "Code de vérification",
-  regOtpPlaceholder: "Code à 6 chiffres",
   regOtpChecking: "Vérification…",
   regOtpVerify: "Vérifier",
-  regOtpResent: "Nouveau code envoyé par texto au {phone}.",
+  regOtpResent: "Nouveau code envoyé.",
   regOtpResendFailed: "Impossible de renvoyer le code. Réessayez.",
   regOtpSending: "Envoi…",
-  regOtpResend: "Renvoyer le code",
+  regOtpResend: "Envoyer un nouveau code",
   regUsTextingTitle: "Textos vers les États-Unis",
   regUsTextingDescription:
     "Texter des numéros canadiens fonctionne déjà. Texter des numéros " +
@@ -1812,9 +1800,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   regStepReviewDetail:
     "Habituellement de 3 à 7 jours ouvrables, nous nous en occupons",
   regStepLive: "Textos américains activés",
-  regLive: "Les textos américains sont en service.",
-  regApprovedOn:
-    "Approuvée le {date}. Vous pouvez texter vos clients américains.",
+  regLive: "Approuvée",
+  regApprovedOn: "Approuvée le {date}",
   regSuspended: "Textos vers les États-Unis arrêtés",
   regSuspendedDetail: "Les fournisseurs les ont arrêtés. Nous nous en occupons et vous avertirons de leur retour. Les textos canadiens et les appels fonctionnent toujours.",
   regSuspendedReason: "Leur explication : {reason}",
@@ -1933,16 +1920,12 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   hoursClosed: "Fermé",
 
   tagsTitle: "Étiquettes",
-  tagsDescription:
-    "Ce que l'équipe étiquette, et à quelle fréquence. Les plus discrètes, en " +
-    "bas, sont souvent des doublons de quelque chose au-dessus.",
-  tagNeverUsed: "jamais utilisée",
+  tagNeverUsed: "Jamais utilisée",
   tagUsesOne: "{count} conversation",
   tagUsesMany: "{count} conversations",
-  tagLastUsed: ", dernière fois {when}",
   tagMerge: "Fusionner",
   tagMerging: "Fusion…",
-  tagDescriptionLabel: "Qu'est-ce que celle-ci veut dire ?",
+  tagDescriptionLabel: "Signification",
   tagMergeTitle: "Fusionner « {name} » avec une autre étiquette",
   tagMergeBody:
     "Chaque conversation étiquetée « {name} » garde sa place sous " +

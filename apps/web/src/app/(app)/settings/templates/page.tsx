@@ -24,9 +24,8 @@ import { groupTemplates } from "./grouping";
 import { TemplateDialog } from "./template-dialog";
 
 /**
- * Settings → Templates (G8): saved replies — list, create, edit, delete. Lives
- * under the settings shell like every other section (it used to be a top-level
- * /templates route, which read as its own page); /templates now redirects here.
+ * Settings, Templates & tags (G8): the texts a crew sends again and again, and under
+ * them its tags (#298). /templates redirects here.
  */
 export default function TemplatesSettingsPage() {
   const t = useT();
@@ -106,15 +105,7 @@ export default function TemplatesSettingsPage() {
   }
 
   return (
-    <SettingsPage
-      title={t("appShell.templatesTitle")}
-      // #298: tags live here rather than in a section of their own. They are
-      // the other thing a crew curates together, and the marketing already
-      // pairs them at /features/templates-and-tags — inventing a fifteenth
-      // settings section for one list would be a worse answer than joining the
-      // one it belongs beside.
-      description={t("appShell.templatesDescription")}
-    >
+    <SettingsPage title={t("appShell.templatesTitle")}>
       <div id="templates-list" className="space-y-4">
         {canCurate ? (
           <div className="flex justify-end">

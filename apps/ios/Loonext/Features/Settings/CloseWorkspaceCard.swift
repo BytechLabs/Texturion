@@ -8,7 +8,7 @@ private let consequences = [
 
 /// The owner ends the business's account, once the server has checked who is asking.
 @MainActor
-struct CloseWorkspaceCard: View {
+struct CloseWorkspaceRow: View {
     let scope: SettingsScope
     let workspaceName: String
     let onClosed: @MainActor () -> Void
@@ -22,12 +22,8 @@ struct CloseWorkspaceCard: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        SettingsCard(
-            title: t("settings.closeWorkspaceTitle"), anchor: "close-workspace",
-            description: t("settings.closeWorkspaceDescription")
-        ) {
-            Button(t("settings.closeWorkspaceAction")) { isAsking = true }
-                .buttonStyle(.secondary)
+        SettingsRowAnchor(anchor: "close-workspace") {
+            ItemRow(title: t("settings.closeWorkspaceTitle"), onOpen: { isAsking = true })
         }
         .sheet(isPresented: $isAsking, onDismiss: reset) {
             if let proof {
@@ -127,7 +123,7 @@ struct CloseWorkspaceSheet: View {
                 ForEach(consequences, id: \.self) { key in
                     Text(t(key)).font(.golos(16))
                 }
-                // The export card is right above this one.
+                // The export is the row right above this one.
                 LinkButton(t("settings.closeWorkspaceExportFirst"), action: onKeep)
                     .disabled(isClosing)
             }

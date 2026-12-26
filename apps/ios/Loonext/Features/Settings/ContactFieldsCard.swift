@@ -1,265 +1,273 @@
 import SwiftUI
 
-/// #291 — the fields a workspace defines for itself.
-///
-/// Design notes, and the principles behind them:
-///
-/// - **Nobody sees a key.** The label is the only thing worth asking for; the
-///   key is derived from it. Asking a plumber to invent
-///   a machine-readable identifier is asking them about our storage format.
-///   *Applying: Smart Defaults — a new row arrives as Text, not as an empty
-///   form with five unanswered questions.*
-/// - **The privacy line sits where the decision is made.** It is the one
-///   moment somebody is thinking about what goes in a field. On a help page it
-///   would never be read, and once a card number is in a text column it is too
-///   late.
-/// - **The choices editor only exists for a dropdown.** Four of the five types
-///   have nothing to configure, so the fifth's editor appears when it is
-///   picked rather than sitting greyed out on every row. *Applying:
-///   Progressive Disclosure & Zen of Clarity.*
-/// - **Removing says what it does to the data.** The field goes from every
-///   contact; what the crew typed into it stays. Saying so is the difference
-///   between an owner who tidies up and an owner who thinks they deleted
-///   something. *Applying: Ethical Friction, on the edge that carries a
-///   misconception rather than on every tap.*
-/// - **The ceiling is shown, not enforced by a refusal at save.**
-///
-/// Mirrors the web and Android cards; `ContactFieldsCopyTests` keeps the words
-/// the same.
+/// The longest name the API accepts.
+private let fieldLabelMax = 80
+
+private let choicesKind = "select"
+
+/// The field a row opened, or a new one.
+private struct OpenField: Identifiable {
+    let field: ContactFieldDef?
+
+    var id: String { field?.key ?? "" }
+}
+
+/// #291: the fields a workspace adds to every contact. A row opens what can be done with one.
 @MainActor
 struct ContactFieldsCard: View {
     let scope: SettingsScope
 
-    @State private var loaded = false
-    @State private var loadError: String?
-    @State private var saved: [ContactFieldDef] = []
-    @State private var draft: [ContactFieldDef] = []
-    /// Rows added in this session. A SAVED row's key and type are frozen —
-    /// values are stored under the key, so re-deriving it on a typo fix would
-    /// wipe every value on every customer.
-    @State private var freshKeys: Set<Int> = []
-    @State private var cap = ContactFields.cap
-    @State private var saving = false
+    @State private var state: LoadState<ContactFieldsResponse> = .loading
+    @State private var attempt = 0
+    @State private var opened: OpenField?
 
     @Environment(\.appLocale) private var appLocale
 
-    private var dirty: Bool { draft != saved }
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
 
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
+    private var saved: [ContactFieldDef] {
+        if case .ready(let response) = state { return response.data }
+        return []
     }
 
     var body: some View {
         SettingsCard(
-            title: t(ContactFields.Copy.heading), anchor: "contact-fields",
-            description: t(ContactFields.Copy.intro)
+            title: t(ContactFields.Copy.heading),
+            anchor: "contact-fields",
+            description: hasNone ? t(ContactFields.Copy.intro) : nil
         ) {
-            if let loadError {
-                LoadError(message: loadError, variant: .inline) {
-                    self.loadError = nil
-                    Task { await load() }
+            switch state {
+            case .loading:
+                ListSkeleton(rows: 2, lines: 1, inset: 0).frame(height: 96)
+            case .failed(let message):
+                LoadError(message: message, variant: .inline) {
+                    state = .loading
+                    attempt += 1
                 }
-            } else if !loaded {
-                Text(t("settings.contactFieldsLoading"))
-                    .font(.golos(13))
-                    .foregroundStyle(.secondary)
-            } else {
-                fields
+            case .ready(let response):
+                fields(response)
             }
         }
-        .task(id: scope.companyId) { await load() }
+        .task(id: "\(scope.companyId)|\(attempt)") { await load() }
+        .sheet(item: $opened) { open in
+            FieldSheet(
+                field: open.field,
+                others: saved.filter { $0.key != open.field?.key },
+                onSave: { edited in
+                    try await save(
+                        open.field == nil ? saved + [edited] : saved.map { $0.key == edited.key ? edited : $0 }
+                    )
+                },
+                onRemove: { try await save(saved.filter { $0.key != open.field?.key }) },
+                onDismiss: { opened = nil }
+            )
+        }
+    }
+
+    private var hasNone: Bool {
+        if case .ready(let response) = state { return response.data.isEmpty }
+        return false
     }
 
     @ViewBuilder
-    private var fields: some View {
-        ForEach(Array(draft.enumerated()), id: \.offset) { index, field in
-            ContactFieldRow(
-                field: field,
-                isNew: freshKeys.contains(index),
-                enabled: !saving,
-                onChange: { updated in draft[index] = updated },
-                onRemove: {
-                    draft.remove(at: index)
-                    freshKeys = Set(
-                        freshKeys.filter { $0 != index }.map { $0 > index ? $0 - 1 : $0 }
-                    )
-                }
+    private func fields(_ response: ContactFieldsResponse) -> some View {
+        ForEach(Array(response.data.enumerated()), id: \.element.key) { index, field in
+            if index > 0 { RowDivider() }
+            let kind = t(ContactFields.kindKey(field.kind))
+            ItemRow(
+                title: field.label,
+                detail: TimedText(visible: kind, spoken: kind),
+                onOpen: { opened = OpenField(field: field) }
             )
         }
-
-        if draft.count < cap {
-            Spacer().frame(height: 8)
-            Button(t("settings.contactFieldsAdd")) {
-                // Smart Defaults: a row arrives as Text with an empty name,
-                // which is the commonest field and one decision fewer.
-                draft.append(ContactFieldDef(kind: "text"))
-                freshKeys.insert(draft.count - 1)
-            }
-            .buttonStyle(.secondary)
-        }
-
-        if draft.count >= cap {
-            Spacer().frame(height: 8)
-            Text(
-                AppStrings.translate(
-                    appLocale,
-                    ContactFields.Copy.capReached,
-                    ["count": String(cap)]
-                )
-            )
-                .font(.golos(12))
-                .foregroundStyle(.secondary)
-        }
-
-        // Said while somebody is deciding what a field is for.
-        if !freshKeys.isEmpty {
-            Spacer().frame(height: 10)
-            ReadOnlyLine(t(ContactFields.Copy.privacy))
-        }
-
-        if dirty {
-            // What a removal actually does, said before it is committed.
-            if saved.contains(where: { field in !draft.contains { $0.key == field.key } }) {
-                Spacer().frame(height: 10)
-                Text(t(ContactFields.Copy.deleteWarning))
-                    .font(.golos(13))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer().frame(height: 10)
-            HStack(spacing: 8) {
-                Button(t("settings.contactFieldsSave")) { Task { await commit() } }
-                    .buttonStyle(.filled)
-                    .disabled(saving)
-                Button(t("settings.contactFieldsDiscard")) {
-                    draft = saved
-                    freshKeys = []
-                }
+        if response.data.count < response.cap {
+            Button(t("settings.contactFieldsAdd")) { opened = OpenField(field: nil) }
                 .buttonStyle(.secondary)
-            }
+                .padding(.top, 8)
+        } else {
+            ReadOnlyLine(t(ContactFields.Copy.capReached, ["count": String(response.cap)]))
+                .padding(.top, 8)
         }
     }
 
     private func load() async {
         do {
-            let response = try await scope.repo.contactFields(scope.companyId)
-            saved = response.data
-            draft = response.data
-            cap = response.cap
-            loaded = true
-        } catch is CancellationError {
-            return
+            state = .ready(try await scope.repo.contactFields(scope.companyId))
         } catch {
-            loadError = error.userMessage
+            if !Task.isCancelled { state = .failed(error.userMessage) }
         }
     }
 
-    private func commit() async {
-        guard !saving else { return }
-        if draft.contains(where: {
-            $0.key.isEmpty || $0.label.trimmingCharacters(in: .whitespaces).isEmpty
-        }) {
-            scope.showMessage(t("settings.contactFieldsNeedName"))
-            return
-        }
-        saving = true
-        defer { saving = false }
-        do {
-            let result = try await scope.repo.saveContactFields(
-                companyId: scope.companyId,
-                fields: draft
-            )
-            saved = result.data
-            draft = result.data
-            freshKeys = []
-            scope.showMessage(
-                result.data.isEmpty
-                    ? t("settings.contactFieldsSavedEmpty")
-                    : t("settings.contactFieldsSaved")
-            )
-        } catch {
-            scope.showMessage(error.userMessage)
-        }
+    /// The server keeps the whole list, so every change sends all of it.
+    private func save(_ fields: [ContactFieldDef]) async throws {
+        state = .ready(try await scope.repo.saveContactFields(companyId: scope.companyId, fields: fields))
+        opened = nil
     }
 }
 
-/// One defined field: what it is called and what it takes.
-private struct ContactFieldRow: View {
-    let field: ContactFieldDef
-    let isNew: Bool
-    let enabled: Bool
-    let onChange: (ContactFieldDef) -> Void
-    let onRemove: () -> Void
+/// One field: what it is called, and its choices. The kind is asked only for a new one.
+@MainActor
+private struct FieldSheet: View {
+    let field: ContactFieldDef?
+    let others: [ContactFieldDef]
+    let onSave: @MainActor (ContactFieldDef) async throws -> Void
+    let onRemove: @MainActor () async throws -> Void
+    let onDismiss: @MainActor () -> Void
+
+    @State private var label: String
+    @State private var kind: String
+    @State private var choices: String
+    @State private var isRemoving = false
+    @State private var isPending = false
+    @State private var error: String?
 
     @Environment(\.appLocale) private var appLocale
 
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
+    init(
+        field: ContactFieldDef?,
+        others: [ContactFieldDef],
+        onSave: @escaping @MainActor (ContactFieldDef) async throws -> Void,
+        onRemove: @escaping @MainActor () async throws -> Void,
+        onDismiss: @escaping @MainActor () -> Void
+    ) {
+        self.field = field
+        self.others = others
+        self.onSave = onSave
+        self.onRemove = onRemove
+        self.onDismiss = onDismiss
+        _label = State(initialValue: field?.label ?? "")
+        _kind = State(initialValue: field?.kind ?? ContactFields.kinds[0])
+        _choices = State(initialValue: (field?.options ?? []).joined(separator: "\n"))
+    }
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    private var isTyped: Bool {
+        label != field?.label ?? "" || choices != (field?.options ?? []).joined(separator: "\n")
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                TextField(t("settings.contactFieldsNamePlaceholder"), text: Binding(
-                    get: { field.label },
-                    set: { next in
-                        var updated = field
-                        updated.label = String(next.prefix(80))
-                        // A NEW row's key follows its label; a SAVED row's key
-                        // is frozen. Values are stored under the key, so
-                        // re-deriving it on a typo fix would turn a cosmetic
-                        // edit into a silent wipe on every contact.
-                        if isNew { updated.key = ContactFields.key(next) ?? "" }
-                        onChange(updated)
-                    }
-                ))
-                .textFieldStyle(.roundedBorder)
-                .disabled(!enabled)
-                .accessibilityLabel(t("settings.contactFieldsNameLabel"))
-
-                // Answers are stored by kind, so a saved field keeps the one it has.
-                if isNew {
-                    SelectField(
-                        options: ContactFields.kinds.map { SelectOption($0, title: ContactFields.kindLabel($0)) },
-                        selected: field.kind,
-                        label: t("settings.contactFieldsTypeLabel"),
-                        enabled: enabled,
-                        onSelect: { kind in
-                            var updated = field
-                            updated.kind = kind
-                            updated.options = kind == "select" ? (field.options ?? []) : nil
-                            onChange(updated)
-                        }
-                    )
-                } else {
-                    ReadOnlyLine(ContactFields.kindLabel(field.kind))
-                }
-                Button(t("settings.contactFieldsRemove"), action: onRemove)
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .disabled(!enabled)
-            }
-
-            // The choices editor, for the one type that has any.
-            if field.kind == "select" {
-                TextField(t("settings.contactFieldsChoicesPlaceholder"), text: Binding(
-                    get: { (field.options ?? []).joined(separator: "\n") },
-                    set: { text in
-                        var updated = field
-                        updated.options = Array(
-                            text.split(separator: "\n", omittingEmptySubsequences: true)
-                                .map { $0.trimmingCharacters(in: .whitespaces) }
-                                .filter { !$0.isEmpty }
-                                .prefix(ContactFields.optionsCap)
-                        )
-                        onChange(updated)
-                    }
-                ), axis: .vertical)
-                .lineLimit(3...6)
-                .textFieldStyle(.roundedBorder)
-                .disabled(!enabled)
-                .accessibilityLabel(t("settings.contactFieldsChoices"))
-            }
+        if isRemoving {
+            ConfirmSheet(
+                title: t("settings.contactFieldRemoveTitle", ["name": field?.label ?? ""]),
+                message: t(ContactFields.Copy.deleteWarning),
+                confirmLabel: t("settings.contactFieldsRemove"),
+                destructive: true,
+                pending: isPending,
+                error: error,
+                onConfirm: { run(onRemove) },
+                onDismiss: onDismiss
+            )
+        } else {
+            form.interactiveDismissDisabled(isTyped)
         }
-        .padding(.vertical, 4)
+    }
+
+    private var form: some View {
+        // Said while somebody is deciding what a field is for.
+        let message = field == nil ? t(ContactFields.Copy.privacy) : nil
+        return SettingSheet(
+            title: field?.label ?? t("settings.contactFieldsAdd"),
+            message: message.map { TimedText(visible: $0, spoken: $0) }
+        ) {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    FieldLabel(t("settings.contactFieldLabelLabel"))
+                    TextField(
+                        t("settings.contactFieldLabelLabel"),
+                        text: $label,
+                        prompt: Text(t("settings.contactFieldLabelPlaceholder"))
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .onChange(of: label) { _, next in
+                        if next.count > fieldLabelMax { label = String(next.prefix(fieldLabelMax)) }
+                    }
+                }
+                if field == nil {
+                    VStack(alignment: .leading, spacing: 6) {
+                        FieldLabel(t("settings.contactFieldKindLabel"))
+                        SelectField(
+                            options: ContactFields.kinds.map {
+                                SelectOption($0, title: t(ContactFields.kindKey($0)))
+                            },
+                            selected: kind,
+                            label: t("settings.contactFieldKindLabel"),
+                            fillsWidth: true,
+                            onSelect: { kind = $0 }
+                        )
+                    }
+                }
+                if kind == choicesKind {
+                    VStack(alignment: .leading, spacing: 6) {
+                        FieldLabel(t("settings.contactFieldChoicesLabel"))
+                        TextField(
+                            t("settings.contactFieldChoicesLabel"),
+                            text: $choices,
+                            prompt: Text(t("settings.contactFieldChoicesPlaceholder")),
+                            axis: .vertical
+                        )
+                        .textFieldStyle(.roundedBorder)
+                        .lineLimit(3 ... 8)
+                    }
+                }
+            }
+            .disabled(isPending)
+            InlineError(error)
+            WrappingRows(spacing: 8) {
+                Button(t(isPending ? "common.saving" : "common.save")) { save() }
+                    .buttonStyle(.filled)
+                if field != nil {
+                    Button(t("settings.contactFieldsRemove")) {
+                        error = nil
+                        isRemoving = true
+                    }
+                    .buttonStyle(.secondary)
+                }
+            }
+            .disabled(isPending)
+            .padding(.top, 16)
+        }
+    }
+
+    private func save() {
+        let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Answers are stored under the key, so a saved field keeps its own when it is renamed.
+        guard !name.isEmpty, let key = field?.key ?? ContactFields.key(name) else {
+            error = t("settings.contactFieldsNeedName")
+            return
+        }
+        guard !others.contains(where: { $0.key == key }) else {
+            error = t("settings.contactFieldsNameTaken")
+            return
+        }
+        var edited = field ?? ContactFieldDef(kind: kind)
+        edited.key = key
+        edited.label = name
+        edited.options = kind == choicesKind
+            ? Array(
+                choices.split(separator: "\n")
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }
+                    .prefix(ContactFields.optionsCap)
+            )
+            : nil
+        run { try await onSave(edited) }
+    }
+
+    private func run(_ work: @escaping @MainActor () async throws -> Void) {
+        isPending = true
+        error = nil
+        Task {
+            do {
+                try await work()
+            } catch {
+                self.error = error.userMessage
+            }
+            isPending = false
+        }
     }
 }

@@ -77,10 +77,9 @@ describe("#298 the usage list", () => {
     expect(html).not.toContain("1 conversations");
   });
 
-  it("calls a zero 'never used' rather than '0 conversations'", () => {
-    // "0 conversations" reads as a value still loading. "never used" reads as the
-    // verdict it is, which is what makes the tail of the list actionable.
-    expect(render()).toContain("never used");
+  it("calls a zero 'Never used' rather than '0 conversations'", () => {
+    // "0 conversations" reads as a value still loading.
+    expect(render()).toContain("Never used");
     expect(render()).not.toContain("0 conversations");
   });
 
@@ -96,13 +95,10 @@ describe("#298 the usage list", () => {
     expect(html).not.toContain("<button");
   });
 
-  it("shows what a tag MEANS, and when it was last used", () => {
-    // The two things the names alone cannot say. A tag with forty uses and
-    // nothing since March is a category the crew has quietly stopped
-    // believing in, and the count on its own reads as healthy.
+  it("shows what a tag means, and nothing about when it was last used", () => {
     const html = render();
     expect(html).toContain("Work we are going back to fix for free.");
-    expect(html).toContain("last ");
+    expect(html).not.toContain("last ");
   });
 
   it("says what a tag means from its row, and repeats no button down the list", () => {
@@ -111,7 +107,7 @@ describe("#298 the usage list", () => {
     expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /^Warranty/ }));
-    fireEvent.change(screen.getByLabelText("What does this one mean?"), {
+    fireEvent.change(screen.getByLabelText("Meaning"), {
       target: { value: "Free return visits" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -127,7 +123,7 @@ describe("#298 the usage list", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Wrnty/ }));
     fireEvent.click(screen.getByRole("button", { name: "Merge" }));
     expect(screen.getByText("Merge “Wrnty” into another tag")).toBeInstanceOf(Element);
-    expect(screen.queryByLabelText("What does this one mean?")).toBeNull();
+    expect(screen.queryByLabelText("Meaning")).toBeNull();
   });
 
   it("offers no merge when there is nothing to merge INTO", () => {

@@ -1,21 +1,23 @@
 package com.loonext.android.features.settings
 
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.semantics.Role
+import com.loonext.android.ui.common.formatPhone
+import com.loonext.android.ui.common.phoneNumberCopyAction
+import kotlinx.coroutines.delay
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SearchField
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.ConfirmDialog
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -48,10 +49,8 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Power
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -66,10 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.loonext.android.AppGraph
@@ -99,18 +95,15 @@ import com.loonext.android.ui.common.isCompactHeight
 import com.loonext.android.ui.common.previewCompany
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.common.SkeletonBlock
-import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.loonextWordmark
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
-import com.loonext.android.ui.common.rememberShimmerBrush
 import kotlinx.coroutines.launch
 import com.loonext.android.core.security.HandOverPhone
 import com.loonext.android.features.shell.NumberNeedsYouBanner
 import com.loonext.android.features.shell.PAYMENT_FAILED
 import com.loonext.android.features.shell.whatNeedsYou
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.ui.draw.clip
 
 /** The stacked settings index (#157) — mirrors the web's mobile section list. */
 /**
@@ -518,11 +511,7 @@ internal fun SettingsIndex(
                 SettingsSearchResults(query, role, onOpen = onOpenSetting)
                 return@Column
             }
-            IdentityCard(company, me, role)
-            // Directly under the identity card and above everything else: tight
-            // spacing because it belongs to "you are signed in as this person", which
-            // is the thought somebody is having when they hand the phone on.
-            HandOverPhoneRow(onHandOver = onHandOver, unsentCount = unsentCount)
+            IdentityCard(company, me, role, onHandOver = onHandOver, unsentCount = unsentCount)
             // #515: a handover addressed to the reader, above the section list
             // they may not be able to use. The index is the one surface every role
             // reaches — it is the whole app for a bookkeeper — and the named
@@ -584,12 +573,7 @@ private fun SettingsHubSkeleton() {
             .padding(top = 6.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(78.dp)
-                .background(rememberShimmerBrush(), MaterialTheme.shapes.large),
-        )
+        PaperCard(Modifier.fillMaxWidth()) { SkeletonList(rows = 3, avatar = true) }
         PaperCard(Modifier.fillMaxWidth()) {
             SkeletonList(rows = 7, avatar = false)
         }
@@ -623,115 +607,78 @@ internal fun SettingsSectionSkeleton(cards: Int = 2) {
     }
 }
 
-/** The ink identity tile: avatar, who you are, and the workspace number. */
-@OptIn(ExperimentalLayoutApi::class)
+private val AVATAR_SIZE = 40.dp
+
+/** Who is signed in, the number customers text, and passing the phone to somebody else. */
 @Composable
 private fun IdentityCard(
     company: CompanyView,
     me: Me,
     role: String?,
+    onHandOver: () -> Unit,
+    unsentCount: suspend () -> Int,
 ) {
+    val locale = LocalAppLocale.current
+    val name = me.display_name.ifBlank { company.name }
     val number = company.numbers
         .firstOrNull { it.status == NumberStatus.ACTIVE && it.number_e164 != null }
         ?.number_e164
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        BoxWithConstraints(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-            val stackNumber = maxWidth < 300.dp || LocalDensity.current.fontScale >= 1.3f
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-                maxItemsInEachRow = if (stackNumber) 1 else 2,
-            ) {
-                IdentitySummary(
-                    name = me.display_name.ifBlank { company.name },
-                    workspace = company.name,
-                    role = role,
-                    modifier = Modifier.weight(1f),
-                )
-                if (number != null) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.1f),
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ) {
-                        CopyablePhoneNumber(
-                            number = number,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                        )
-                    }
-                }
-            }
+    PaperCard(Modifier.fillMaxWidth()) {
+        ItemRow(
+            name,
+            modifier = Modifier.padding(horizontal = 15.dp),
+            detail = plain(listOfNotNull(role?.let { roleLabelIn(locale, it) }, company.name).joinToString(", ")),
+            leading = { InitialsAvatar(name, AVATAR_SIZE) },
+        )
+        if (number != null) {
+            RowDivider()
+            CopyNumberRow(number)
         }
+        RowDivider()
+        HandOverPhoneRow(onHandOver = onHandOver, unsentCount = unsentCount)
     }
 }
 
 @Composable
-private fun IdentitySummary(name: String, workspace: String, role: String?, modifier: Modifier) {
-    val locale = LocalAppLocale.current
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        InitialsAvatar(
-            name,
-            46.dp,
-            glyph = 14.sp,
-            container = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f),
-            content = LocalContentColor.current,
+private fun CopyNumberRow(number: String) {
+    val copyLabel = t("contactsTasks.copyNumber")
+    val copy = phoneNumberCopyAction(number, copyLabel)
+    var copies by remember { mutableIntStateOf(0) }
+    var isCopied by remember { mutableStateOf(false) }
+    LaunchedEffect(copies) {
+        if (copies == 0) return@LaunchedEffect
+        isCopied = true
+        delay(1800)
+        isCopied = false
+    }
+    ItemRow(
+        formatPhone(number),
+        modifier = Modifier
+            .clickable(onClickLabel = copyLabel, role = Role.Button) {
+                copy()
+                copies++
+            }
+            .padding(horizontal = 15.dp),
+        leading = { IdentityIcon(if (isCopied) Icons.Outlined.Check else Icons.Outlined.ContentCopy) },
+    )
+}
+
+/** As wide as the avatar above it, so the words line up. */
+@Composable
+private fun IdentityIcon(icon: ImageVector) {
+    Box(Modifier.width(AVATAR_SIZE), contentAlignment = Alignment.Center) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(IconSize.Default),
         )
-        Spacer(Modifier.width(13.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                name,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                listOfNotNull(role?.let { roleLabelIn(locale, it) }, workspace).joinToString(", "),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
-                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.55f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
     }
 }
 
 /**
- * #330 — the handover, on the screen every role lands on.
- *
- * ## Evaluation
- *
- * D12's customer is a crew texting from personal handsets, and a spare phone lives in
- * the truck. Handing it to whoever is covering the evening meant Settings, Account,
- * a scroll and "Sign out" — four steps against a fast path of just
- * passing the phone over still signed in, which attributes every reply to the wrong
- * person and gives them permissions that are not theirs.
- *
- * ## What binds it
- *
- * *Prioritize Intent* — the label is the sentence already in somebody's head. "Sign
- * out on this device" describes the mechanism; this describes the act.
- *
- * *Relationship Strength* — directly under the identity card and tight against it,
- * because it belongs to "you are signed in as this person", which is exactly the
- * thought somebody is having when they hand the phone on.
- *
- * *Zen of Clarity* — one quiet row, not a card. It must be findable in a second and
- * must not compete with the workspace settings that fill this screen.
- *
- * *Ethical Friction, and only as much as it earns* — one confirmation, because a
- * mis-tap on a job site costs a full sign-in. The confirmation says what leaves the
- * phone, and counts anything that would be discarded with it.
+ * #330: signing out, named for what somebody is about to do. It asks once, because a press by
+ * mistake costs a full sign-in, and says what would be lost with it.
  */
 @Composable
 private fun HandOverPhoneRow(
@@ -746,33 +693,19 @@ private fun HandOverPhoneRow(
     val coroutines = rememberCoroutineScope()
     val haptics = rememberHaptics()
 
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .clickable {
+    ItemRow(
+        HandOverPhone.action(locale),
+        modifier = Modifier
+            .clickable(role = Role.Button) {
                 haptics.tap()
                 coroutines.launch {
                     unsent = runCatching { unsentCount() }.getOrDefault(0)
                     asking = true
                 }
             }
-            .padding(horizontal = 6.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            Icons.AutoMirrored.Outlined.Logout,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(IconSize.Default),
-        )
-        Spacer(Modifier.width(9.dp))
-        Text(
-            HandOverPhone.action(locale),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+            .padding(horizontal = 15.dp),
+        leading = { IdentityIcon(Icons.AutoMirrored.Outlined.Logout) },
+    )
 
     if (asking) {
         ConfirmDialog(

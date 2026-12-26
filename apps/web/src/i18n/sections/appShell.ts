@@ -448,9 +448,6 @@ export const appShellEn = {
 
   // ── Settings › Templates & tags ───────────────────────────────────────────
   templatesTitle: "Templates & tags",
-  templatesDescription:
-    "Saved replies your team can send in one tap, and the tags they file work " +
-    "under.",
   templatesLoading: "Loading templates",
   templatesReadOnlyNote:
     "Anyone can send these. Type / in the composer. Only an owner or admin " +
@@ -486,7 +483,6 @@ export const appShellEn = {
   templateCategoryOptional: "(optional)",
   templateMessageLabel: "Message",
   templateMessagePlaceholder: "On our way. See you in about 20 minutes.",
-  templateVariablesHeading: "Variables: tap to insert",
   templatePreviewFor: "Preview (for {name})",
   templateYourBusiness: "your business",
   templateCreateAction: "Create template",
@@ -1080,9 +1076,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Modèles et étiquettes ────────────────────────────────────
   templatesTitle: "Modèles et étiquettes",
-  templatesDescription:
-    "Des réponses enregistrées que votre équipe peut envoyer en une touche, " +
-    "et les étiquettes sous lesquelles elle classe le travail.",
   templatesLoading: "Chargement des modèles",
   templatesReadOnlyNote:
     "Tout le monde peut les envoyer. Tapez / dans la zone de rédaction. Seul " +
@@ -1116,7 +1109,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
   templateCategoryOptional: "(facultatif)",
   templateMessageLabel: "Message",
   templateMessagePlaceholder: "En route. On arrive dans une vingtaine de minutes.",
-  templateVariablesHeading: "Variables : touchez pour insérer",
   templatePreviewFor: "Aperçu (pour {name})",
   templateYourBusiness: "votre entreprise",
   templateCreateAction: "Créer le modèle",

@@ -4,9 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { SettingsCard } from "@/components/settings/section";
-import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ItemRow } from "@/components/ui/item-row";
 import { useT } from "@/i18n/provider";
 import { useCloseWorkspace } from "@/lib/api/companies";
 import { useActionConfirmation } from "@/lib/hooks/use-action-confirmation";
@@ -17,9 +16,8 @@ import { formatCalendarDate } from "@/lib/format/time";
 import { endSessionOnThisDevice } from "@/lib/auth/end-session";
 
 /**
- * #341 / D48: closing the workspace. The card says it in a sentence, and the
- * dialog says what is kept for 30 days and what outlives the workspace, because
- * total erasure is not ours to promise.
+ * #341 / D48: closing the workspace. The question says what is kept for 30 days and
+ * what outlives the workspace, because total erasure is not ours to promise.
  */
 export function CloseWorkspaceCard({ company }: { company: CompanyView }) {
   const t = useT();
@@ -72,14 +70,8 @@ export function CloseWorkspaceCard({ company }: { company: CompanyView }) {
   }
 
   return (
-    <SettingsCard id="close-workspace"
-      title={t("settings.closeWorkspaceTitle")}
-      description={t("settings.closeWorkspaceDescription")}
-    >
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-        {t("settings.closeWorkspaceAction")}
-      </Button>
-
+    <div id="close-workspace">
+      <ItemRow title={t("settings.closeWorkspaceTitle")} onOpen={() => setOpen(true)} />
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
@@ -115,6 +107,6 @@ export function CloseWorkspaceCard({ company }: { company: CompanyView }) {
         onResend={gate.handleResend}
         onCancel={gate.handleDismiss}
       />
-    </SettingsCard>
+    </div>
   );
 }

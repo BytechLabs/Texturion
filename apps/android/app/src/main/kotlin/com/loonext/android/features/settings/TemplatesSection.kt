@@ -40,6 +40,7 @@ import com.loonext.android.core.time.timestampShape
 import com.loonext.android.features.compose.MergeFields
 import com.loonext.android.features.compose.segmentMeter
 import com.loonext.android.features.thread.MessagingRepository
+import com.loonext.android.ui.common.FieldLabel
 import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
@@ -77,6 +78,8 @@ private const val TEMPLATE_BODY_MAX = 2000
 
 /** Mirrors templates_category_len: a label, not a sentence. */
 private const val TEMPLATE_CATEGORY_MAX = 40
+
+private val MESSAGE_TOKENS = MergeFields.VARIABLES.map { (token) -> token }
 
 @Composable
 fun TemplatesSection(
@@ -117,13 +120,6 @@ fun TemplatesSection(
     }
 
     Column {
-        Text(
-            t("settingsMore.templatesIntro"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-        )
-
         when (val current = state) {
             is LoadState.Loading -> SettingsSectionSkeleton(cards = 1)
             is LoadState.Failed -> LoadError(
@@ -134,20 +130,22 @@ fun TemplatesSection(
 
             is LoadState.Ready -> {
                 val templates = current.value
-                SettingsCard(title = t("settingsMore.savedReplies"), anchor = "templates-list") {
+                SettingsCard(title = null, anchor = "templates-list") {
                     if (templates.isEmpty()) {
                         ReadOnlyLine(t("settingsMore.noTemplatesYet"))
                     } else {
                         // #274: gathered under whatever headings the crew has
                         // written. A shop that never uses categories sees the
                         // flat list it always had.
-                        groupTemplates(templates).forEach { (label, rows) ->
+                        groupTemplates(templates).forEachIndexed { place, (label, rows) ->
+                            // The gap also ends a group when the next one has no heading.
+                            if (place > 0) Spacer(Modifier.height(20.dp))
                             if (label != null) {
                                 Text(
                                     label,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                                    modifier = Modifier.padding(bottom = 2.dp),
                                 )
                             }
                             rows.forEachIndexed { index, template ->
@@ -337,25 +335,6 @@ private fun TemplateEditorDialog(
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
-                    value = body,
-                    onValueChange = { if (it.length <= TEMPLATE_BODY_MAX) body = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 3,
-                    enabled = !saving,
-                    label = { Text(t("settingsMore.templateMessage")) },
-                    placeholder = { Text(t("settingsMore.templateMessageSample")) },
-                    supportingText = if (meter.visible) {
-                        { Text(meter.label) }
-                    } else {
-                        null
-                    },
-                )
-                Spacer(Modifier.height(10.dp))
-                // #274: offered rather than imposed. The chips are the
-                // categories this workspace has ALREADY used, so reusing one is
-                // a tap and inventing one is still a free-text box away — the
-                // posture #298 settled for tags, one level up.
-                OutlinedTextField(
                     value = category,
                     onValueChange = { if (it.length <= TEMPLATE_CATEGORY_MAX) category = it },
                     modifier = Modifier.fillMaxWidth(),
@@ -380,14 +359,16 @@ private fun TemplateEditorDialog(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Text(
-                    t("settingsMore.variablesTapToInsert"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                FieldLabel(t("settingsMore.templateMessage"), Modifier.padding(bottom = 4.dp))
+                MessageBox(
+                    value = body,
+                    words = rememberMessageWords(MESSAGE_TOKENS, company.name),
+                    label = t("settingsMore.templateMessage"),
+                    enabled = !saving,
+                    onChange = { if (it.length <= TEMPLATE_BODY_MAX) body = it },
+                    placeholder = t("settingsMore.templateMessageSample"),
+                    note = meter.label.takeIf { meter.visible },
                 )
-                // #274: seven chips, so they WRAP. A single row would push the
-                // last ones off a phone, and a variable you cannot see is a
-                // variable that does not exist.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MergeFields.VARIABLES.forEach { (token, nameKey) ->
                         SecondaryButton(
@@ -400,7 +381,8 @@ private fun TemplateEditorDialog(
                         ) { Text(t(nameKey)) }
                     }
                 }
-                if (trimmedBody.isNotEmpty()) {
+                // Only when it says something the box doesn't.
+                if (preview != trimmedBody) {
                     PreviewBubble(
                         label = t("settingsMore.previewFor", "name" to SAMPLE_FIRST_NAME),
                         text = preview,

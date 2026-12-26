@@ -187,12 +187,40 @@ class RegistrationTest {
         answers["GET /v1/registration"] =
             """{"brand":${row("brand", "submitted", isOnePerson = true)},"campaign":${row("campaign", "draft", isOnePerson = true)}}"""
         press("Submit registration")
-        waitForText("We texted a 6-digit code to your mobile. Enter it to finish registering.")
+        waitForText("Enter the 6-digit code from the text.")
 
         val brand = sentPart("brand")
         assertEquals("+15125550100", brand.text("mobilePhone"))
         assertEquals("+15125550100", brand.text("phone"))
         assertFalse("ein" in brand || "companyName" in brand)
+    }
+
+    private fun waitingForTheCode() {
+        answers["GET /v1/registration"] =
+            """{"brand":${row("brand", "submitted", isOnePerson = true, data = """{"mobilePhone":"+15125550100"}""")},
+                "campaign":${row("campaign", "draft", isOnePerson = true)}}"""
+    }
+
+    @Test
+    fun `while the code is awaited there is nothing else to read or press`() {
+        waitingForTheCode()
+        show()
+        waitForText("Enter the code we texted to (512) 555-0100.")
+        for (words in listOf("Edit your texts", "In review", "Your business")) assertFalse(words, shows(words))
+
+        compose.onNode(hasSetTextAction()).performTextReplacement("123456")
+        press("Verify")
+        compose.waitUntil(10_000) { compose.waitForIdle(); sent.isNotEmpty() }
+        assertEquals("""{"code":"123456"}""", sent.single().second)
+    }
+
+    @Test
+    fun `a member sees where it stands while the code is awaited`() {
+        waitingForTheCode()
+        show(role = "member")
+        waitForText("Only owners and admins can change registration.")
+        assertTrue(shows("Your business"))
+        assertFalse(shows("Verify"))
     }
 
     @Test

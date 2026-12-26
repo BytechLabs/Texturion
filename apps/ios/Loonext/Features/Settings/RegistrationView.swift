@@ -27,7 +27,7 @@ struct RegistrationView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(BrandColor.canvas)
-            .navigationTitle(AppStrings.translate(appLocale, "settingsMore.textingRegistration"))
+            .navigationTitle(AppStrings.translate(appLocale, "settingsMore.regSectionTitle"))
             .navigationBarTitleDisplayMode(.inline)
             .task(id: "\(companyId)|\(refreshKey)") { await load() }
             .task(id: companyId) {
@@ -51,7 +51,7 @@ struct RegistrationView: View {
         case .ready(let loaded):
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    if !loaded.registration.isStopped {
+                    if !loaded.registration.isStopped, !isWaitingForCode(scope, loaded.registration) {
                         Text(AppStrings.translate(appLocale, "settingsMore.textingRegistrationDesc"))
                             .font(.golos(14))
                             .foregroundStyle(BrandColor.muted600)

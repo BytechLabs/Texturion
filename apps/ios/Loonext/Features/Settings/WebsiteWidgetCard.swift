@@ -1,36 +1,10 @@
 import SwiftUI
 import UIKit
 
-/// #232 — the "Text us" button an owner puts on their own website.
-///
-/// Hand-port of `apps/web/src/components/settings/website-widget-card.tsx` and
-/// twin of `WebsiteWidgetCard.kt`, and the port is not a copy: the two surfaces
-/// answer the same question from different places.
-///
-/// # A phone is where you DECIDE, not where you install
-///
-/// Nobody edits their WordPress theme from a phone. What somebody does do from
-/// a phone is send the line to whoever looks after the site — so Copy is here
-/// and carries its weight, and the three-step instruction stays, because the
-/// person receiving that message needs to be told where it goes.
-///
-/// The routing question is the part that genuinely belongs on a phone. "Which
-/// number do website messages land on" is a decision an owner makes while
-/// standing in a van, and there is no reason it should require a laptop.
-///
-/// # Same rules as web
-///
-/// - The key is fetched only when the card is opened. It is the credential in
-///   the markup, not a fact about the workspace, and every member would
-///   otherwise carry it from startup.
-/// - The picker appears only when there is more than one active line. A menu
-///   with one item is a decision that does not exist dressed up as one.
-///   *Applying: Zen of Clarity.*
-/// - Replacing the key is behind a confirm and says what it costs, because
-///   every embed carrying the old one stops working the moment it lands.
-///   *Applying: Ethical Friction and Loss Aversion.*
+/// #232: the line of code an owner pastes into their own website, behind one row. The key is asked
+/// for when the row is opened: it is a credential, not something the page needs.
 @MainActor
-struct WebsiteWidgetCard: View {
+struct WebsiteWidgetRow: View {
     let scope: SettingsScope
     let company: CompanyView
     let numbers: [PhoneNumberSummary]
@@ -38,215 +12,199 @@ struct WebsiteWidgetCard: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    @State private var open = false
+    @State private var isOpen = false
+    @State private var isReplacing = false
     @State private var key: String?
-    @State private var loadFailed = false
-    @State private var confirming = false
-    @State private var busy = false
+    @State private var isPending = false
     @State private var error: String?
 
     private func t(_ key: String) -> String {
         AppStrings.translate(appLocale, key)
     }
 
-    /// Only the lines that can actually receive. Offering a suspended or
-    /// released number would be an offer to point the website at something that
-    /// cannot answer — and the server falls back past it anyway, so the menu
-    /// would be showing a choice that silently does not hold.
-    private var routable: [PhoneNumberSummary] {
-        numbers.filter { $0.status == NumberStatus.active && !(($0.number_e164 ?? "").isEmpty) }
-    }
-
-    private var chosen: PhoneNumberSummary? {
-        routable.first { $0.id == company.widget_number_id }
-    }
-
-    /// #717: the server's default is the oldest active line, and the list
-    /// arrives oldest first.
-    private var firstLine: PhoneNumberSummary? { routable.first }
-
-    /// The default choice names the line it resolves to.
-    private var defaultLineLabel: String {
-        guard let firstLine, !(firstLine.number_e164 ?? "").isEmpty else {
-            return t("settings.widgetLineDefault")
+    var body: some View {
+        SettingsRowAnchor(anchor: "website-widget") {
+            ItemRow(title: t("settings.widgetTitle"), onOpen: { isOpen = true })
         }
-        return AppStrings.translate(
-            appLocale,
-            "settings.widgetLineDefaultNamed",
-            ["number": formatPhone(firstLine.number_e164)]
+        .sheet(isPresented: $isOpen, onDismiss: { isReplacing = false }) {
+            if isReplacing {
+                replace
+            } else {
+                SettingSheet(title: t("settings.widgetTitle")) {
+                    WidgetCode(
+                        scope: scope, locale: company.locale, key: $key, onReplace: { isReplacing = true }
+                    )
+                    WidgetLine(
+                        scope: scope, company: company, numbers: numbers, onCompanyUpdated: onCompanyUpdated
+                    )
+                }
+            }
+        }
+    }
+
+    /// Every site that carries the old code loses its button, so it asks first.
+    private var replace: some View {
+        ConfirmSheet(
+            title: t("settings.widgetRotate"),
+            message: t("settings.widgetRotateWarning"),
+            confirmLabel: t("settings.widgetRotateConfirm"),
+            destructive: true,
+            pending: isPending,
+            error: error,
+            onConfirm: { rotate() },
+            onDismiss: { isReplacing = false }
         )
     }
 
-    /// The first line is the default choice's answer, so it is a second row
-    /// only when the website is already set to it.
-    private var explicitLines: [PhoneNumberSummary] {
-        let offered = choicesBesideDefault(
-            routable.map(\.id),
-            default: firstLine?.id,
-            stored: company.widget_number_id
-        )
-        return routable.filter { offered.contains($0.id) }
-    }
-
-    /// Named, not blank. "Your first number" is what the server actually does with an
-    /// unset choice, and a default that does not say what it resolves to is a setting
-    /// somebody has to test to understand. *Applying: Smart Defaults.*
-    private var lineOptions: [SelectOption<String?>] {
-        var options: [SelectOption<String?>] = [SelectOption<String?>(nil, title: defaultLineLabel, copyValue: firstLine?.number_e164)]
-        for number in explicitLines {
-            options.append(SelectOption<String?>(number.id, title: formatPhone(number.number_e164), copyValue: number.number_e164))
+    private func rotate() {
+        isPending = true
+        error = nil
+        Task {
+            do {
+                key = try await scope.repo.rotateWidgetKey(scope.companyId).widget_key
+                isReplacing = false
+            } catch {
+                self.error = error.userMessage
+            }
+            isPending = false
         }
-        return options
+    }
+}
+
+private struct WidgetCode: View {
+    let scope: SettingsScope
+    let locale: String?
+    @Binding var key: String?
+    let onReplace: @MainActor () -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    @State private var error: String?
+    @State private var attempt = 0
+    @State private var isCopied = false
+
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
     }
 
     var body: some View {
-        SettingsCard(
-            title: t("settings.widgetTitle"), anchor: "website-widget",
-            description: t("settings.widgetBlurb")
-        ) {
-            if !open {
-                Button(t("settings.widgetShow")) {
-                    Haptics.tap()
-                    open = true
+        VStack(alignment: .leading, spacing: 0) {
+            if let key {
+                loaded(widgetSnippet(key: key, locale: locale))
+            } else if let error {
+                LoadError(message: error, variant: .inline) {
+                    self.error = nil
+                    attempt += 1
                 }
-                .buttonStyle(.secondary)
-            } else if let snippet = key {
-                loaded(widgetSnippet(key: snippet, locale: company.locale))
             } else {
-                Text(loadFailed ? t("settings.widgetLoadFailed") : t("settings.widgetLoading"))
-                    .font(.golos(13))
-                    .foregroundStyle(.secondary)
+                CenteredLoading().frame(maxWidth: .infinity, minHeight: 160)
             }
         }
-        .task(id: open) {
-            guard open, key == nil else { return }
+        .task(id: attempt) {
+            guard key == nil else { return }
             do {
                 key = try await scope.repo.widgetKey(scope.companyId).widget_key
-                loadFailed = false
             } catch {
-                // Named rather than silent: a card that opens to nothing reads
-                // as a broken app, and the person is one tap from trying again.
-                loadFailed = true
-                self.error = error.userMessage
+                if !Task.isCancelled { self.error = error.userMessage }
             }
         }
     }
 
     @ViewBuilder
-    private func loaded(_ markup: String) -> some View {
-        Text(t("settings.widgetStepCopy")).font(.golos(13))
-        Text(t("settings.widgetStepPaste")).font(.golos(13))
-        Text(t("settings.widgetStepSave")).font(.golos(13))
-
-        // Selectable is not the point here — a phone's answer to "I could not
-        // copy it" is to try Copy again, not to transcribe a script tag by hand.
-        Text(markup)
-            .font(.golos(13))
-            .foregroundStyle(.secondary)
-            .padding(.top, 6)
-
-        HStack(spacing: 8) {
-            Button(t("settings.widgetCopy")) {
+    private func loaded(_ snippet: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("1. \(t("settings.widgetStepCopy"))")
+            Text("2. \(t("settings.widgetStepPaste"))")
+            Text("3. \(t("settings.widgetStepSave"))")
+        }
+        .font(.golos(15))
+        .foregroundStyle(BrandColor.ink)
+        Text(snippet)
+            .font(.system(.footnote, design: .monospaced))
+            .foregroundStyle(BrandColor.ink)
+            .textSelection(.enabled)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(BrandColor.inset, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .padding(.vertical, 12)
+        WrappingRows(spacing: 8) {
+            Button(t(isCopied ? "settings.widgetCopied" : "settings.widgetCopy")) {
                 Haptics.tap()
-                UIPasteboard.general.string = markup
-                scope.showMessage(t("settings.widgetCopied"))
+                UIPasteboard.general.string = snippet
+                isCopied = true
             }
             .buttonStyle(.filled)
+            Button(t("settings.widgetRotate")) { onReplace() }
+                .buttonStyle(.secondary)
+        }
+    }
+}
 
-            Button(t("settings.widgetRotate")) {
-                Haptics.tap()
-                confirming = true
+/// Which number website messages land on. Not a question for a workspace with one.
+private struct WidgetLine: View {
+    let scope: SettingsScope
+    let company: CompanyView
+    let numbers: [PhoneNumberSummary]
+    let onCompanyUpdated: @MainActor (CompanyView) -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    @State private var isSaving = false
+    @State private var error: String?
+
+    private var routable: [PhoneNumberSummary] {
+        numbers.filter { $0.status == NumberStatus.active && $0.number_e164?.isEmpty == false }
+    }
+
+    var body: some View {
+        if routable.count > 1, let first = routable.first {
+            let label = AppStrings.translate(appLocale, "settings.widgetLineLabel")
+            VStack(alignment: .leading, spacing: 8) {
+                Text(label)
+                    .font(.golos(15))
+                    .foregroundStyle(BrandColor.ink)
+                SelectField(
+                    options: options(first),
+                    selected: routable.first { $0.id == company.widget_number_id }?.id,
+                    label: label,
+                    enabled: !isSaving,
+                    fillsWidth: true,
+                    onSelect: { save($0) }
+                )
+                InlineError(error)
             }
-            .buttonStyle(.secondary)
-        }
-        .padding(.top, 10)
-
-        if confirming {
-            // What they stand to LOSE, stated plainly: the widget on every site
-            // carrying the old snippet. *Applying: Loss Aversion.*
-            Text(t("settings.widgetRotateWarning"))
-                .font(.golos(13))
-                .padding(.top, 8)
-            HStack(spacing: 8) {
-                Button(t("settings.widgetRotateConfirm")) {
-                    Haptics.reject()
-                    rotate()
-                }
-                .buttonStyle(.filled(BrandColor.destructive))
-                .disabled(busy)
-
-                Button(t("common.cancel")) { confirming = false }
-                    .buttonStyle(.secondary)
-            }
-            .padding(.top, 6)
-        }
-
-        // #232 phase 3: LAST, under the actions. The card exists to get one line
-        // of markup somewhere, and a routing question in front of that is a
-        // decision demanded before the thing it decides about even works. It
-        // must also not sit between the snippet and Copy — web put it there
-        // first and the screenshot showed a Copy that looked like it belonged to
-        // the picker. *Applying: Prioritise Intent, and Relationship Strength.*
-        if routable.count > 1 {
-            Divider().padding(.top, 14)
-            Text(t("settings.widgetLineLabel"))
-                .font(.golos(15))
-                .padding(.top, 12)
-            Text(t("settings.widgetLineHelp"))
-                .font(.golos(13))
-                .foregroundStyle(.secondary)
-            SelectField(
-                options: lineOptions,
-                selected: chosen?.id,
-                label: t("settings.widgetLineLabel"),
-                enabled: !busy,
-                onSelect: { saveLine($0) }
-            )
-            .padding(.top, 6)
-        }
-
-        if let error {
-            Text(error)
-                .font(.golos(13))
-                .foregroundStyle(.red)
-                .padding(.top, 8)
+            .padding(.top, 20)
         }
     }
 
-    private func rotate() {
-        busy = true
-        error = nil
-        Task {
-            do {
-                key = try await scope.repo.rotateWidgetKey(scope.companyId).widget_key
-                confirming = false
-                scope.showMessage(t("settings.widgetRotated"))
-            } catch {
-                self.error = error.userMessage
+    /// The server's default is the oldest active number, and the list arrives oldest first.
+    private func options(_ first: PhoneNumberSummary) -> [SelectOption<String?>] {
+        let offered = choicesBesideDefault(
+            routable.map(\.id), default: first.id, stored: company.widget_number_id
+        )
+        let named = AppStrings.translate(
+            appLocale, "settings.widgetLineDefaultNamed", ["number": formatPhone(first.number_e164)]
+        )
+        return [SelectOption<String?>(nil, title: named, copyValue: first.number_e164)]
+            + routable.filter { offered.contains($0.id) }.map {
+                SelectOption<String?>($0.id, title: formatPhone($0.number_e164), copyValue: $0.number_e164)
             }
-            busy = false
-        }
     }
 
-    /// Write the choice, or clear it.
-    ///
-    /// `.null` rather than omitting the key: null is a real value here — it
-    /// means "back to the oldest active number" — and a body that simply left
-    /// the field out would be a request to change nothing.
-    private func saveLine(_ numberId: String?) {
-        busy = true
+    private func save(_ numberId: String?) {
+        isSaving = true
         error = nil
         Task {
             do {
+                // Null is a real answer here: back to the oldest active number.
                 let patch = JSONValue.object([
                     "widget_number_id": numberId.map { JSONValue.string($0) } ?? .null
                 ])
                 onCompanyUpdated(try await scope.repo.updateCompany(scope.companyId, patch: patch))
-                scope.showMessage(t("settings.widgetLineSaved"))
             } catch {
                 self.error = error.userMessage
             }
-            busy = false
+            isSaving = false
         }
     }
 }

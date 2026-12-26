@@ -428,7 +428,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.codeFromEmail" to "Code from the email",
 
         // -- US carrier registration (10DLC) ---------------------------------
-        "settingsMore.textingRegistration" to "Texting registration",
+        "settingsMore.regSectionTitle" to "US texting registration",
         "settingsMore.textingRegistrationDesc" to
             "US carriers must approve your business before you can text US numbers. " +
             "It usually takes a few days.",
@@ -450,8 +450,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regSuspended" to "US texts stopped",
         "settingsMore.regSuspendedDetail" to "The carriers stopped them. We're sorting it out, and we'll tell you when they're back. Canadian texts and calls still work.",
         "settingsMore.regSuspendedReason" to "What they told us: {reason}",
-        "settingsMore.regApprovedOn" to "Approved {date}. You can text US customers.",
-        "settingsMore.regLive" to "US texting is live.",
+        "settingsMore.regApprovedOn" to "Approved {date}",
+        "settingsMore.regLive" to "Approved",
         "settingsMore.regDeactivated" to
             "US texting is paused while your subscription is inactive. Resubscribing restarts " +
             "carrier approval automatically.",
@@ -459,13 +459,12 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regWaitsForBusiness" to "Carriers read these once your business is approved",
         "settingsMore.agoSuffix" to " {ago}",
         "settingsMore.submittedSuffix" to ", sent {ago}",
-        "settingsMore.solePropPin" to
-            "We texted a 6-digit code to your mobile. Enter it to finish registering.",
-        "settingsMore.sixDigitPin" to "6-digit code",
+        "settingsMore.regOtpLead" to "Enter the code we texted to {phone}.",
+        "settingsMore.regOtpCodeInvalid" to "Enter the 6-digit code from the text.",
         "settingsMore.otpVerified" to "Verified. Carriers are reviewing your registration.",
         "settingsMore.verify" to "Verify",
-        "settingsMore.newPinSent" to "A new code is on its way.",
-        "settingsMore.resendPin" to "Send a new code",
+        "settingsMore.regOtpResent" to "New code sent.",
+        "settingsMore.regOtpResend" to "Send a new code",
 
         // -- The registration form -------------------------------------------
         "settingsMore.editDetails" to "Edit your details",
@@ -642,13 +641,13 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.searchPlaceholder" to "Search settings",
         "settingsMore.searchClear" to "Clear search",
         "settingsMore.searchEmpty" to "No setting matches \"{query}\".",
-        "settingsMore.groupWorkspace" to "Business",
+        "settingsMore.groupWorkspace" to "Your business",
         "settingsMore.groupMessages" to "Messages",
         "settingsMore.groupPhone" to "Calls and numbers",
         "settingsMore.groupBilling" to "Billing and payments",
-        "settingsMore.groupYou" to "You",
+        "settingsMore.groupYou" to "Your account",
         "settingsMore.groupDevelopers" to "Developers",
-        "settingsMore.groupSupport" to "Help and what's new",
+        "settingsMore.groupSupport" to "Help and audit log",
         "settingsMore.sectionWhatsNew" to "What's new",
         "settingsMore.pacingMessages" to "Messages",
         "settingsMore.pacingMinutes" to "Calling minutes",
@@ -656,17 +655,13 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- Tags ------------------------------------------------------------
         "settingsMore.tagsTitle" to "Tags",
-        "settingsMore.tagsDesc" to
-            "What the crew has been tagging, and how often. The " +
-            "quiet ones at the bottom are usually duplicates of something above.",
         "settingsMore.merge" to "Merge",
         "settingsMore.merging" to "Merging…",
-        "settingsMore.tagDescriptionLabel" to "What does this one mean?",
-        // "never used" reads as a verdict; "0 threads" reads as a loading state.
-        "settingsMore.tagNeverUsed" to "never used",
+        "settingsMore.tagDescriptionLabel" to "Meaning",
+        // "Never used" reads as a verdict; "0 threads" reads as a loading state.
+        "settingsMore.tagNeverUsed" to "Never used",
         "settingsMore.tagOneThread" to "1 conversation",
         "settingsMore.tagThreads" to "{count} conversations",
-        "settingsMore.tagLastUsed" to ", last {ago}",
         "settingsMore.mergeTitle" to "Merge \"{tag}\" into another tag",
         "settingsMore.mergeBody" to
             "Every conversation tagged \"{tag}\" keeps its place under " +
@@ -747,10 +742,6 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- Saved replies ---------------------------------------------------
         // The merge-field chips are `MergeFields.VARIABLES`', in the composer.
-        "settingsMore.templatesIntro" to
-            "Replies you type all the time, saved once. Tap Templates in the composer " +
-            "to insert one.",
-        "settingsMore.savedReplies" to "Saved replies",
         "settingsMore.noTemplatesYet" to
             "No templates yet. Save a reply you send often, then insert " +
             "it from Templates in the composer.",
@@ -765,7 +756,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.templateMessageSample" to
             "On our way. See you in about 20 minutes.",
         "settingsMore.templateCategory" to "Category (optional)",
-        "settingsMore.variablesTapToInsert" to "Variables: tap to insert",
         "settingsMore.previewFor" to "Preview for {name}",
         "settingsMore.templateCreated" to "Template created.",
         "settingsMore.templateSaved" to "Template saved.",
@@ -933,7 +923,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportDataDescription" to
             "One zip file with your contacts, texts, calls and tasks as spreadsheets, and every " +
             "photo, file and voicemail in a folder for each contact.",
-        "settingsMore.exportDataAction" to "Export my data",
+        "settingsMore.exportDataAction" to "Start the export",
         "settingsMore.exportDataBuilding" to "Putting it together. We'll email you when it's ready.",
         "settingsMore.exportDataFailed" to "The last export didn't finish. Try again.",
         "settingsMore.exportDataDownload" to "Download",
@@ -1643,7 +1633,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.codeFromEmail" to "Code reçu par courriel",
 
         // -- US carrier registration (10DLC) ---------------------------------
-        "settingsMore.textingRegistration" to "Inscription pour les textos",
+        "settingsMore.regSectionTitle" to "Inscription pour les textos américains",
         "settingsMore.textingRegistrationDesc" to
             "Les fournisseurs américains doivent approuver votre entreprise avant " +
             "que vous puissiez texter des numéros américains. Cela prend " +
@@ -1666,9 +1656,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regSuspended" to "Textos vers les États-Unis arrêtés",
         "settingsMore.regSuspendedDetail" to "Les fournisseurs les ont arrêtés. Nous nous en occupons et vous avertirons de leur retour. Les textos canadiens et les appels fonctionnent toujours.",
         "settingsMore.regSuspendedReason" to "Leur explication : {reason}",
-        "settingsMore.regApprovedOn" to
-            "Approuvée le {date}. Vous pouvez texter vos clients américains.",
-        "settingsMore.regLive" to "Les textos américains sont en service.",
+        "settingsMore.regApprovedOn" to "Approuvée le {date}",
+        "settingsMore.regLive" to "Approuvée",
         "settingsMore.regDeactivated" to
             "Les textos américains sont en pause pendant que votre abonnement est inactif. Vous " +
             "réabonner relance automatiquement l'approbation des fournisseurs.",
@@ -1677,14 +1666,12 @@ object SettingsMoreStrings : AppStrings.Section {
             "Les opérateurs les lisent une fois votre entreprise approuvée",
         "settingsMore.agoSuffix" to " {ago}",
         "settingsMore.submittedSuffix" to ", envoyé {ago}",
-        "settingsMore.solePropPin" to
-            "Nous avons envoyé un code à 6 chiffres à votre mobile. Entrez-le pour " +
-            "terminer l'inscription.",
-        "settingsMore.sixDigitPin" to "Code à 6 chiffres",
+        "settingsMore.regOtpLead" to "Entrez le code envoyé par texto au {phone}.",
+        "settingsMore.regOtpCodeInvalid" to "Entrez le code à 6 chiffres reçu par texto.",
         "settingsMore.otpVerified" to "Vérifié. Les fournisseurs examinent votre inscription.",
         "settingsMore.verify" to "Vérifier",
-        "settingsMore.newPinSent" to "Un nouveau code est en route.",
-        "settingsMore.resendPin" to "Envoyer un nouveau code",
+        "settingsMore.regOtpResent" to "Nouveau code envoyé.",
+        "settingsMore.regOtpResend" to "Envoyer un nouveau code",
 
         // -- The registration form -------------------------------------------
         "settingsMore.editDetails" to "Modifier vos renseignements",
@@ -1865,13 +1852,13 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.searchPlaceholder" to "Rechercher dans les paramètres",
         "settingsMore.searchClear" to "Effacer la recherche",
         "settingsMore.searchEmpty" to "Aucun paramètre ne correspond à « {query} ».",
-        "settingsMore.groupWorkspace" to "Entreprise",
+        "settingsMore.groupWorkspace" to "Votre entreprise",
         "settingsMore.groupMessages" to "Messages",
         "settingsMore.groupPhone" to "Appels et numéros",
         "settingsMore.groupBilling" to "Facturation et paiements",
-        "settingsMore.groupYou" to "Vous",
+        "settingsMore.groupYou" to "Votre compte",
         "settingsMore.groupDevelopers" to "Développeurs",
-        "settingsMore.groupSupport" to "Aide et nouveautés",
+        "settingsMore.groupSupport" to "Aide et journal d'audit",
         "settingsMore.sectionWhatsNew" to "Nouveautés",
         "settingsMore.pacingMessages" to "Les textos",
         "settingsMore.pacingMinutes" to "Les minutes d'appel",
@@ -1879,16 +1866,12 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- Tags ------------------------------------------------------------
         "settingsMore.tagsTitle" to "Étiquettes",
-        "settingsMore.tagsDesc" to
-            "Ce que l'équipe étiquette, et à quelle fréquence. Celles qui " +
-            "traînent en bas sont souvent des doublons de quelque chose plus haut.",
         "settingsMore.merge" to "Fusionner",
         "settingsMore.merging" to "Fusion…",
-        "settingsMore.tagDescriptionLabel" to "Qu'est-ce que celle-ci veut dire ?",
-        "settingsMore.tagNeverUsed" to "jamais utilisée",
+        "settingsMore.tagDescriptionLabel" to "Signification",
+        "settingsMore.tagNeverUsed" to "Jamais utilisée",
         "settingsMore.tagOneThread" to "1 conversation",
         "settingsMore.tagThreads" to "{count} conversations",
-        "settingsMore.tagLastUsed" to ", dernière fois {ago}",
         "settingsMore.mergeTitle" to "Fusionner « {tag} » avec une autre étiquette",
         "settingsMore.mergeBody" to
             "Chaque conversation étiquetée « {tag} » garde sa place sous " +
@@ -1976,10 +1959,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "Cet espace de travail n'a encore aucun numéro.",
 
         // -- Saved replies ---------------------------------------------------
-        "settingsMore.templatesIntro" to
-            "Les réponses que vous tapez tout le temps, enregistrées une fois. " +
-            "Touchez Modèles dans le composeur pour en insérer une.",
-        "settingsMore.savedReplies" to "Réponses enregistrées",
         "settingsMore.noTemplatesYet" to
             "Aucun modèle pour l'instant. Enregistrez une réponse que vous envoyez " +
             "souvent, puis insérez-la depuis Modèles dans le composeur.",
@@ -1994,7 +1973,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.templateMessageSample" to
             "Nous sommes en route. On arrive dans une vingtaine de minutes.",
         "settingsMore.templateCategory" to "Catégorie (facultatif)",
-        "settingsMore.variablesTapToInsert" to "Variables : touchez pour insérer",
         "settingsMore.previewFor" to "Aperçu pour {name}",
         "settingsMore.templateCreated" to "Modèle créé.",
         "settingsMore.templateSaved" to "Modèle enregistré.",
@@ -2168,7 +2146,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportDataDescription" to
             "Un fichier zip avec vos clients, textos, appels et tâches en feuilles de calcul, et " +
             "chaque photo, fichier et message vocal dans un dossier par client.",
-        "settingsMore.exportDataAction" to "Exporter mes données",
+        "settingsMore.exportDataAction" to "Lancer l'exportation",
         "settingsMore.exportDataBuilding" to "En préparation. Nous vous écrirons quand ce sera prêt.",
         "settingsMore.exportDataFailed" to
             "La dernière exportation ne s'est pas terminée. Réessayez.",
