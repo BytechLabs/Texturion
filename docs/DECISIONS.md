@@ -11621,8 +11621,8 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 
 - **The conversation holds what people said**: their texts on the left, ours on the right, calls and voicemails, and the crew's notes in yellow across the whole width where they were written. A time shows once for a stretch of talk. Only our newest text says whether it arrived. A text that did not go has a dashed outline and "Send again".
 - **One line under the name says what the customer needs first**, with its one button: book the work they said yes to, "On my way" on the day of a visit, mark paid what they owe, answer a quote that was opened. Its colour is its kind. When nothing presses it quietly says what comes next, and when nothing is open it isn't there.
-- **Pressing that line opens everything that isn't a text**: money, tasks and notes, each with a plus, then photos and files, and what happened. On a computer it sits beside the texts. On a phone it covers them, and the arrow goes back.
-- **On a phone the name opens the same list as the line**, so there is one door, with the customer's details as its last row. On a computer the list is already beside the texts, and the name opens the details. What the customer's panel used to repeat, their tasks and the activity list, is gone from it, and so are "Customer since" and the filter that hid notes or events (D21).
+- **Pressing that line opens everything that isn't a text**: money, tasks and notes, each with a plus, then photos and files, and what happened. On a computer it sits beside the texts once both have room, from 1,360 pixels. On a phone and a small laptop it covers them, and the arrow goes back.
+- **On a phone the name opens the same list as the line**, so there is one door, and it starts with who they are: the number, the address, and the way to their details. Where the list is already beside the texts, the name opens the details. What the customer's panel used to repeat, their tasks and the activity list, is gone from it, and so are "Customer since" and the filter that hid notes or events (D21).
 - **A note that became a task is listed once**, as the task.
 - The header shows only what is out of the ordinary: urgent, blocked, opted out, spam, closed, waiting, muted, back later. The call button sits next to the menu.
 - **An opt-out is said once, in the header.** There is no call button then, and one the crew wrote down is taken back from the menu.
@@ -11636,24 +11636,26 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 
 A day off and an empty day looked the same: two grey words. Every name had its own "Time off" button, every free person a row that said so, and the tasks that wait sat under the whole crew, where a phone doesn't reach.
 
-- **A day off is striped, with a crossed-out calendar and how long it lasts.** The same stripes mark the day in every grid of days, and in the week when the whole crew is away. "Nothing booked" is a few quiet words under the name. The two never differ by shade alone.
+- **A day off is striped, with a crossed-out calendar and how long it lasts.** The same stripes mark the day in every grid of days, and in the week when nobody works. "Nothing booked" is a few quiet words under the name. The two never differ by shade alone.
 - **What waits is one line at the top**: "4 tasks to book", with "Book all" beside it. Pressing it opens the list. It isn't there when nothing waits. A computer has room for the list at the side.
 - **The week shows where to look.** A dot is a day with something booked. A triangle is a day with a visit nobody is going to, or one with a problem.
-- **Everybody's day is one card**: visits nobody is going to first, then each person. Pressing a name books them. People who never work that weekday are one line, "Not working: Ada, Tom".
-- **"Time off" is one row under the crew, or one button on a computer**, and the sheet asks who. Pressing somebody's day off opens theirs.
+- **Everybody's day is one card**: visits nobody is going to first, then each person. People who never work that weekday are one line, "Not working: Ada, Tom".
+- **What can be done for somebody is behind their name**: book a task, move their visits, time off. There is no plus on every row and no "Time off" button on the page. Pressing somebody's day off opens theirs.
+- **Today has a ring and the day being looked at is filled**, in every grid of days. A day nobody works is striped like a day off, and the words are kept for time off.
+- Under a day off, a visit still booked has the triangle and nothing more, because the day off is said right above it.
 - A visit that repeats carries the repeat sign.
 - **What else can be done with a visit is behind one menu** beside its title: add a day or a person, open the task, remove this visit, or this and the later ones.
-- **Moving a day shows the visits whose time changes first**, each with the time it had.
+- **Moving a day starts with everybody**, or with the person whose name it was opened from. The visits whose time changes come first, each with the time it had.
 - Once something is booked, the Planner goes to that day.
 
 ## D247 - For you is one short list, and everything else is a line (amends D23, D183, D209, D230, D243)
 
 For you had nine headings, each with its own count and its own list, and a sentence at the top counting them all again. The one customer who had been waiting since morning was wherever the page had put them.
 
-- **What needs somebody is one list with no heading**: texts that didn't go, their tasks that are late or for today, reminders that are due, then customers waiting for an answer, newest first. Five show, and each kind keeps a place among them, so ten waiting customers can't push a late task out of sight. "Show all" opens the rest.
+- **What needs somebody is one list with no heading**: texts that didn't go, today's visits, new customers nobody has answered, tasks that are late or for today, reminders that are due, then customers waiting for an answer, newest first. Five show, and each kind keeps a place among them, so ten waiting customers can't push a late task out of sight. Today's visits all show, however many there are. "Show all" opens the rest.
 - **Everything else is one line each**: a name and one figure, such as "Money you're owed, $1,835". It opens where it stands. A line says something in colour only when part of it is late.
-- **The number on the tab is the length of that list.** Tasks with no day, or for later, no longer count.
+- **The number beside For you is the length of that list**, and in the apps the tab has a mark while there is something in it. Tasks with no day, or for later, no longer count.
 - **Showing one phone number and arranging the page are behind one button.** A page showing one number says so, with a cross to show them all.
-- **Arranging stays** (#736): move a line, take it off, put it back, or keep it open at one of three widths. Nobody has to, and the list of needs can't be taken off or moved. "Waiting on you" and "Chase these" are no longer panels. A saved page that names them still opens, and phones that aren't updated yet keep theirs.
+- **Arranging stays** (#736), as one list of every part of the page: drag one to its place, or press its handle to move it up or down, and choose whether it is a line, stays open or is hidden. A computer also has three widths. One kept open stands where it was put. Nobody has to arrange anything, and the list of needs can't be taken off or moved. "Waiting on you" and "Chase these" are no longer panels. A saved page that names them still opens, and phones that aren't updated yet keep theirs.
 - A line with nothing behind it isn't there. With nothing at all, the page says so once.
 - The rules for what is in the list and in what order are in `packages/shared/src/needs-you.ts`, with one set of examples all three apps run.
