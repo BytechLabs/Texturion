@@ -14,6 +14,7 @@ import com.loonext.android.core.model.Membership
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.features.settings.MfaState
+import com.loonext.android.push.APP_HOST
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
@@ -116,7 +117,7 @@ class MainActivityRestoreTest {
     }
 
     private fun taskIntent(app: LoonextApp, id: String): Intent =
-        Intent(Intent.ACTION_VIEW, Uri.parse("https://app.loonext.com/tasks/$id"), app, MainActivity::class.java)
+        Intent(Intent.ACTION_VIEW, Uri.parse("https://$APP_HOST/tasks/$id"), app, MainActivity::class.java)
 
     private fun taskBody(id: String, title: String): String = Json.encodeToString(TaskDetail(
         id = id,
