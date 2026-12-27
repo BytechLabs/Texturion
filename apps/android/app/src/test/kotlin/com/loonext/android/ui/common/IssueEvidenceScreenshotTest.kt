@@ -51,6 +51,7 @@ import com.loonext.android.features.settings.CallingSection
 import com.loonext.android.features.settings.DevicesSection
 import com.loonext.android.features.settings.HelpSection
 import com.loonext.android.features.settings.HoursSection
+import com.loonext.android.features.settings.NumbersSection
 import com.loonext.android.features.settings.OnCallCard
 import com.loonext.android.features.settings.RegistrationDetail
 import com.loonext.android.features.settings.RegistrationDetailPair
@@ -64,7 +65,9 @@ import com.loonext.android.features.settings.SettingsScope
 import com.loonext.android.features.settings.UsageSection
 import com.loonext.android.features.settings.TeamSection
 import com.loonext.android.features.settings.TeamNotificationsCard
+import com.loonext.android.features.settings.TemplatesSection
 import com.loonext.android.features.settings.WhatsNewSection
+import com.loonext.android.features.settings.WorkspaceSection
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -1066,6 +1069,11 @@ class IssueEvidenceScreenshotTest {
     }
     @Test fun `planner another day light`() = planner("planner-another-day", dark = false, sheet = false) {
         val next = java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(1)
+        // On a Sunday tomorrow is in the week after.
+        if (next.dayOfWeek == java.time.DayOfWeek.MONDAY) {
+            compose.onNodeWithContentDescription("Next week").performClick()
+            compose.waitForIdle()
+        }
         compose.onNodeWithContentDescription(TimestampFormat.fullDay(next, "en"), substring = true).performClick()
         waitForText("Call back about the permit")
     }
@@ -2349,6 +2357,118 @@ class IssueEvidenceScreenshotTest {
         showMessage = {},
     )
 
+    // --- 20. numbers, templates and the workspace -------------------------------------------------
+
+    @Test @Config(qualifiers = "fr-rCA-w360dp-h800dp-xhdpi")
+    fun `settings in French on a small phone`() = shoot("settings-fr", dark = false, heightDp = 800, widthDp = 360) {
+        CompositionLocalProvider(LocalAppLocale provides MessageLocale.FR_CA) { settings() }
+    }
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `numbers light`() = shootNumbers("numbers", dark = false)
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `numbers dark`() = shootNumbers("numbers", dark = true)
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `numbers waiting for the code light`() =
+        shootNumbers("numbers-code", dark = false, registration = WAITING_FOR_CODE_JSON)
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `numbers waiting for the code dark`() =
+        shootNumbers("numbers-code", dark = true, registration = WAITING_FOR_CODE_JSON)
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `numbers in review light`() =
+        shootNumbers("numbers-review", dark = false, registration = IN_REVIEW_JSON)
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `numbers website button light`() =
+        shootNumbers("numbers-website-button", dark = false) { pressRow("Text us button for your website") }
+
+    @Test @Config(qualifiers = "w390dp-h1500dp-xhdpi")
+    fun `templates light`() = shootTemplates("templates", dark = false)
+
+    @Test @Config(qualifiers = "w390dp-h1500dp-xhdpi")
+    fun `templates dark`() = shootTemplates("templates", dark = true)
+
+    @Test @Config(qualifiers = "w390dp-h1900dp-xhdpi")
+    fun `workspace light`() = shootWorkspace("workspace", dark = false)
+
+    @Test @Config(qualifiers = "w390dp-h1900dp-xhdpi")
+    fun `workspace dark`() = shootWorkspace("workspace", dark = true)
+
+    @Test @Config(qualifiers = "w390dp-h1900dp-xhdpi")
+    fun `workspace with an export ready light`() =
+        shootWorkspace("workspace-export-ready", dark = false, exports = READY_EXPORT_JSON)
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `workspace export opened light`() =
+        shootWorkspace("workspace-export-open", dark = false) { pressRow("Export your data") }
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `workspace export opened with three parts light`() =
+        shootWorkspace("workspace-export-parts-open", dark = false, exports = EXPORT_IN_PARTS_JSON) {
+            pressRow("Export your data")
+        }
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `workspace contact field opened light`() =
+        shootWorkspace("workspace-field-open", dark = false) { pressRow("Property type") }
+
+    private fun shootNumbers(
+        name: String,
+        dark: Boolean,
+        registration: String = APPROVED_REGISTRATION_JSON,
+        press: () -> Unit = {},
+    ) {
+        extraJson["/v1/numbers"] = """{"data":[{"id":"n1","status":"active","country":"US","number_e164":"+14155550100",
+            "source":"provisioned","has_own_settings":false,"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":null}"""
+        extraJson["/v1/registration"] = registration
+        extraJson["/v1/company/widget-key"] = """{"widget_key":"wk_sample_0123456789abcdef"}"""
+        listOf("port-requests", "text-enablements").forEach { extraJson["/v1/$it"] = NOTHING_JSON }
+        extraJson["/v1/lead-sources"] = LEAD_SOURCES_JSON
+        shootSettingsPage(name, dark, heightDp = 1000, waitFor = "Truck, Google", press) {
+            NumbersSection(
+                it, previewCompany(),
+                onRefreshCompany = {}, onOpenPlans = {}, onOpenHelp = {},
+            )
+        }
+    }
+
+    private fun shootTemplates(name: String, dark: Boolean) {
+        extraJson["/v1/templates"] = TEMPLATES_JSON
+        extraJson["/v1/tags/usage"] = TAG_USAGE_JSON
+        shootSettingsPage(name, dark, heightDp = 1500, waitFor = "Warranty") {
+            TemplatesSection(it, previewCompany(), onCompanyUpdated = {})
+        }
+    }
+
+    private fun shootWorkspace(name: String, dark: Boolean, exports: String = NOTHING_JSON, press: () -> Unit = {}) {
+        extraJson["/v1/registration"] = APPROVED_REGISTRATION_JSON
+        extraJson["/v1/contact-fields"] = CONTACT_FIELDS_JSON
+        extraJson["/v1/exports"] = exports
+        shootSettingsPage(name, dark, heightDp = 1900, waitFor = "Gate code", press) {
+            WorkspaceSection(it, previewCompany(), onCompanyUpdated = {}, onOpenNumbers = {}, onClosed = {})
+        }
+    }
+
+    private fun shootSettingsPage(
+        name: String,
+        dark: Boolean,
+        heightDp: Int,
+        waitFor: String,
+        press: () -> Unit = {},
+        page: @Composable (SettingsScope) -> Unit,
+    ) = shoot(name, dark, heightDp = heightDp, settle = true, afterShow = {
+        waitForText(waitFor)
+        press()
+    }) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+            page(remember { settingsScope() })
+        }
+    }
+
     @Test fun ringingCallLight() = ringingCall(dark = false)
 
     @Test fun ringingCallDark() = ringingCall(dark = true)
@@ -2530,6 +2650,56 @@ class IssueEvidenceScreenshotTest {
         ],"next_cursor":null}"""
 
         const val MEMBERS_JSON = """{"data":[{"id":"mem_1","user_id":"usr_1","role":"owner","created_at":"2026-01-01T00:00:00Z","display_name":"Jordan Lee"}],"next_cursor":null}"""
+
+        const val NOTHING_JSON = """{"data":[],"next_cursor":null}"""
+
+        const val LEAD_SOURCES_JSON = """{"data":[
+          {"id":"s1","name":"Truck","created_at":"2026-01-01T00:00:00Z","archived_at":null,"number_ids":[]},
+          {"id":"s2","name":"Google","created_at":"2026-01-01T00:00:00Z","archived_at":null,"number_ids":[]}]}"""
+
+        const val APPROVED_REGISTRATION_JSON = """{
+          "brand":{"kind":"brand","status":"approved","sole_proprietor":false,"data":{"companyName":"Northside Plumbing LLC",
+            "ein":"12-3456789","street":"18 Rosewood Ave","city":"Springfield","state":"IL","postalCode":"62701",
+            "website":"https://northside.example","email":"office@northside.example"}},
+          "campaign":{"kind":"campaign","status":"approved","approved_at":"2026-11-22T12:00:00Z"}}"""
+
+        const val WAITING_FOR_CODE_JSON = """{
+          "brand":{"kind":"brand","status":"submitted","sole_proprietor":true,"submitted_at":"2026-12-01T12:00:00Z",
+            "data":{"firstName":"Dana","lastName":"Reyes","mobilePhone":"+14155550107"}},
+          "campaign":{"kind":"campaign","status":"draft"}}"""
+
+        const val IN_REVIEW_JSON = """{
+          "brand":{"kind":"brand","status":"submitted","sole_proprietor":false,"submitted_at":"2026-12-24T17:00:00Z"},
+          "campaign":{"kind":"campaign","status":"draft","allowed_actions":["edit","submit"]}}"""
+
+        const val TEMPLATES_JSON = """{"data":[
+          {"id":"t1","name":"On my way","body":"Hi {first_name}, it's {my_name} from {business_name}. I'm on my way to {address}.",
+            "created_at":"2026-07-01T09:00:00Z","updated_at":"2026-07-20T09:00:00Z","updated_by_name":"Dana"},
+          {"id":"t2","name":"Quote ready","body":"Hi {first_name}, your quote is ready.","category":"Quoting",
+            "created_at":"2026-07-01T09:00:00Z","updated_at":"2026-07-20T09:00:00Z"},
+          {"id":"t3","name":"Quote follow-up","body":"Did you get a chance to look at the quote?","category":"Quoting",
+            "created_at":"2026-07-01T09:00:00Z","updated_at":"2026-07-20T09:00:00Z"}],"next_cursor":null}"""
+
+        const val TAG_USAGE_JSON = """{"data":[
+          {"tag_id":"g1","name":"Warranty","uses":12,"description":"Free return visits","last_used":"2026-12-20T09:00:00Z"},
+          {"tag_id":"g2","name":"Quote","uses":1,"last_used":"2026-12-01T09:00:00Z"},
+          {"tag_id":"g3","name":"Commercial","uses":0}]}"""
+
+        const val CONTACT_FIELDS_JSON = """{"data":[
+          {"key":"gate_code","label":"Gate code","kind":"text"},
+          {"key":"property","label":"Property type","kind":"select","options":["House","Condo","Rental"]},
+          {"key":"installed","label":"Water heater installed","kind":"date"},
+          {"key":"dog","label":"Dog in the yard","kind":"checkbox"}],"cap":10}"""
+
+        const val READY_EXPORT_JSON = """{"data":[{"id":"e1","status":"ready","requested_at":"2026-12-03T16:00:00Z",
+          "completed_at":"2026-12-03T16:00:09Z","expires_at":"2026-12-10T16:00:09Z",
+          "files":[{"name":"northside.zip","url":"https://files.example/1","size_bytes":48200000}]}],"next_cursor":null}"""
+
+        const val EXPORT_IN_PARTS_JSON = """{"data":[{"id":"e1","status":"ready","requested_at":"2026-12-03T16:00:00Z",
+          "completed_at":"2026-12-03T16:00:09Z","expires_at":"2026-12-10T16:00:09Z",
+          "files":[{"name":"northside-1.zip","url":"https://files.example/1","size_bytes":1200000000},
+            {"name":"northside-2.zip","url":"https://files.example/2","size_bytes":1150000000},
+            {"name":"northside-3.zip","url":"https://files.example/3","size_bytes":310000000}]}],"next_cursor":null}"""
 
         const val REMINDERS_JSON = """{"rules":[
           {"id":"r-1","offset_minutes":1440,"enabled":true,"body":"Hi {first_name}, reminder that {business_name} is booked for {job_day} at {job_time}. Reply C to confirm, or let us know if you need a different time."},

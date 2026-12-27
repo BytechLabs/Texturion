@@ -469,7 +469,7 @@ private fun NavSlot(
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(IconSize.Large))
-            if (attention) AttentionDot(Modifier.align(Alignment.TopEnd).padding(4.dp), size = 8.dp)
+            if (attention) AttentionDot(Modifier.align(Alignment.TopEnd).padding(7.dp), size = 8.dp)
         }
     }
 }

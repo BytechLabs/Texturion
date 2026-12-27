@@ -59,6 +59,7 @@ import {
   sanitizeWrapUp,
   shouldTranscribeWrapUp,
 } from "../ai/call-wrapup";
+import { textInput } from "../ai/models";
 import { runAiFeature } from "../ai/run";
 import {
   fallbackTranscriptInput,
@@ -97,9 +98,9 @@ import { getEnv } from "../env";
 import { ApiError, errorResponse, usedKeyResponse } from "../http/errors";
 import { buildPage } from '../http/pagination';
 import { captureUnusableModelOutput, envelopeShape } from '../ai/output';
-import { buildSuggestionMessages, parseSuggestionOutput, sanitizeWithReport, shouldSuggest, SUGGEST_REPLY_CONTEXT_MESSAGES, SUGGEST_REPLY_FEATURE_SPEC, SUGGEST_REPLY_MAX_DRAFT_CHARS, SUGGEST_REPLY_MAX_OUTPUT_TOKENS, SUGGEST_REPLY_MODEL, threadTextOf } from '../messaging/reply-suggestions';
+import { buildSuggestionMessages, parseSuggestionOutput, sanitizeWithReport, shouldSuggest, SUGGEST_REPLY_CONTEXT_MESSAGES, SUGGEST_REPLY_FALLBACK_MODEL, SUGGEST_REPLY_FEATURE_SPEC, SUGGEST_REPLY_MAX_DRAFT_CHARS, SUGGEST_REPLY_MAX_OUTPUT_TOKENS, SUGGEST_REPLY_MODEL, threadTextOf } from '../messaging/reply-suggestions';
 import type { SuggestionMessage } from '../messaging/reply-suggestions';
-import { buildSummaryMessages, parseSummaryOutput, sanitizeSummary, selectSummaryWindow, THREAD_SUMMARY_CACHE_VERSION, THREAD_SUMMARY_CONTEXT_MESSAGES, THREAD_SUMMARY_FEATURE_SPEC, THREAD_SUMMARY_MAX_OUTPUT_TOKENS, THREAD_SUMMARY_MODEL } from '../messaging/thread-summary';
+import { buildSummaryMessages, parseSummaryOutput, sanitizeSummary, selectSummaryWindow, THREAD_SUMMARY_CACHE_VERSION, THREAD_SUMMARY_CONTEXT_MESSAGES, THREAD_SUMMARY_FALLBACK_MODEL, THREAD_SUMMARY_FEATURE_SPEC, THREAD_SUMMARY_MAX_OUTPUT_TOKENS, THREAD_SUMMARY_MODEL } from '../messaging/thread-summary';
 import type { SummaryLine, SummaryMessage } from '../messaging/thread-summary';
 import { reportHandledFailure } from "../observability/capture";
 import { insertConversationEvents } from './core/events';
@@ -1751,7 +1752,11 @@ conversationsRoutes.post(
       companyId,
       spec: SUGGEST_REPLY_FEATURE_SPEC,
       model: SUGGEST_REPLY_MODEL,
-      input: { messages: prompt, max_tokens: SUGGEST_REPLY_MAX_OUTPUT_TOKENS },
+      input: textInput(SUGGEST_REPLY_MODEL, prompt, SUGGEST_REPLY_MAX_OUTPUT_TOKENS),
+      fallback: {
+        model: SUGGEST_REPLY_FALLBACK_MODEL,
+        input: textInput(SUGGEST_REPLY_FALLBACK_MODEL, prompt, SUGGEST_REPLY_MAX_OUTPUT_TOKENS),
+      },
       settings,
     });
     if (!run.ok) {
@@ -2064,7 +2069,11 @@ conversationsRoutes.post(
       companyId,
       spec: THREAD_SUMMARY_FEATURE_SPEC,
       model: THREAD_SUMMARY_MODEL,
-      input: { messages: prompt, max_tokens: THREAD_SUMMARY_MAX_OUTPUT_TOKENS },
+      input: textInput(THREAD_SUMMARY_MODEL, prompt, THREAD_SUMMARY_MAX_OUTPUT_TOKENS),
+      fallback: {
+        model: THREAD_SUMMARY_FALLBACK_MODEL,
+        input: textInput(THREAD_SUMMARY_FALLBACK_MODEL, prompt, THREAD_SUMMARY_MAX_OUTPUT_TOKENS),
+      },
       settings,
     });
     if (!run.ok) {

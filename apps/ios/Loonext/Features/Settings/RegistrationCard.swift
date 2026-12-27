@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// Settings' card for US texting: turning it on in Canada, then the registration itself.
+private let registrationAnchor = "us-registration"
+
+/// The registration while carriers have yet to approve it. One line while only their answer is missing.
 @MainActor
-struct RegistrationBlock: View {
+struct RegistrationCard: View {
     let scope: SettingsScope
     let company: CompanyView
     let registration: RegistrationDetailPair
@@ -10,15 +12,30 @@ struct RegistrationBlock: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private var isUnfinished: Bool {
-        isRegistrationUnfinished(
-            country: company.country,
-            usTextingEnabled: company.us_texting_enabled,
-            registration: registration
-        )
+    var body: some View {
+        if isInReview(scope, company, registration) {
+            RowsCard(AnyView(RegistrationLine(line: inReviewLine(registration, locale: appLocale))))
+        } else {
+            SettingsCard(
+                title: AppStrings.translate(appLocale, "settingsMore.regSectionTitle"),
+                anchor: registrationAnchor,
+                description: showsRegistrationIntro(scope, company, registration)
+                    ? AppStrings.translate(appLocale, "settingsMore.textingRegistrationDesc") : nil
+            ) {
+                RegistrationSteps(scope: scope, company: company, registration: registration, onChanged: onChanged)
+            }
+        }
     }
+}
 
-    private var approvedLine: String {
+/// The registration once there is nothing left to do about it: one line (D211).
+@MainActor
+struct ApprovedRegistrationRow: View {
+    let registration: RegistrationDetailPair
+
+    @Environment(\.appLocale) private var appLocale
+
+    private var line: String {
         guard let approvedAt = parseWireTimestamp(registration.campaign?.approved_at) else {
             return AppStrings.translate(appLocale, "settingsMore.regLive")
         }
@@ -30,34 +47,63 @@ struct RegistrationBlock: View {
     }
 
     var body: some View {
-        // CA without US texting has nothing to register yet — but turning it on
-        // is an owner decision we can take right here, the way the web does.
-        if company.country == "CA" && !company.us_texting_enabled {
-            // #328: signed in, so the currency is this workspace's own —
-            // `billedIn` reads the stored column and falls back to the country
-            // only when `billing_currency` was redacted for this reader.
-            EnableUsCard(
-                scope: scope,
-                currency: company.billedIn,
-                onChanged: onChanged
+        RegistrationLine(line: line)
+    }
+}
+
+private struct RegistrationLine: View {
+    let line: String
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        SettingsRowAnchor(anchor: registrationAnchor) {
+            ItemRow(
+                title: AppStrings.translate(appLocale, "settingsMore.regSectionTitle"),
+                detail: TimedText(visible: line, spoken: line)
             )
-        } else {
-            SettingsCard(
-                title: AppStrings.translate(appLocale, "settingsMore.textingRegistration"),
-                anchor: "us-registration",
-                description: isUnfinished && !registration.isStopped
-                    ? AppStrings.translate(appLocale, "settingsMore.textingRegistrationDesc") : nil
-            ) {
-                if isUnfinished {
-                    RegistrationSteps(
-                        scope: scope, company: company, registration: registration, onChanged: onChanged
-                    )
-                } else {
-                    ReadOnlyLine(approvedLine)
-                }
-            }
         }
     }
+}
+
+/// Whether a sole proprietor still has to enter the code carriers texted them. It is all the
+/// registration waits for then, so it is all there is to see.
+@MainActor
+func isWaitingForCode(_ scope: SettingsScope, _ registration: RegistrationDetailPair) -> Bool {
+    guard let brand = registration.brand, brand.sole_proprietor,
+          SettingsRoleGate.canManageNumbers(scope.role) else { return false }
+    return brand.status == RegistrationStatus.submitted || brand.status == RegistrationStatus.pending
+}
+
+/// Whether everything is sent and only the carriers' answer is missing. The texts stay a draft
+/// until the business is approved, and then the server sends them by itself.
+@MainActor
+func isInReview(_ scope: SettingsScope, _ company: CompanyView, _ registration: RegistrationDetailPair) -> Bool {
+    guard let brand = registration.brand, let campaign = registration.campaign,
+          !isWaitingForCode(scope, registration) else { return false }
+    let sent = [RegistrationStatus.submitted, RegistrationStatus.pending]
+    return (sent + [RegistrationStatus.approved]).contains(brand.status)
+        && (sent + [RegistrationStatus.draft]).contains(campaign.status)
+        && campaign.deactivated_at == nil
+        && company.registration.completion_step == nil
+}
+
+/// Why there is a registration at all, for somebody who still has something to send.
+@MainActor
+func showsRegistrationIntro(
+    _ scope: SettingsScope, _ company: CompanyView, _ registration: RegistrationDetailPair
+) -> Bool {
+    !registration.isStopped && !isWaitingForCode(scope, registration) && !isInReview(scope, company, registration)
+}
+
+/// Since when, and how long carriers usually take.
+private func inReviewLine(_ registration: RegistrationDetailPair, locale: String?) -> String {
+    guard let sentAt = parseWireTimestamp(registration.brand?.submitted_at) else {
+        return AppStrings.translate(locale, "settingsMore.regInReview")
+    }
+    return AppStrings.translate(
+        locale, "settingsMore.regInReviewSince", ["date": TimestampFormat.shortDate(sentAt, locale: locale)]
+    )
 }
 
 /// Where the registration stands, and whatever it needs from the business next.
@@ -87,12 +133,6 @@ struct RegistrationSteps: View {
         parts.contains { $0.status != RegistrationStatus.draft }
     }
 
-    /// The server sends the texts by itself once the business is approved.
-    private var textsWait: Bool {
-        let business = registration.brand?.status
-        return business == RegistrationStatus.submitted || business == RegistrationStatus.pending
-    }
-
     private var rejected: RegistrationDetail? {
         parts.first { $0.status == RegistrationStatus.rejected }
     }
@@ -102,18 +142,24 @@ struct RegistrationSteps: View {
     }
 
     var body: some View {
+        if isWaitingForCode(scope, registration) {
+            CodeForm(
+                scope: scope, phone: registration.brand?.data?["mobilePhone"]?.stringValue, onChanged: onChanged
+            )
+        } else if isInReview(scope, company, registration) {
+            Text(inReviewLine(registration, locale: appLocale))
+                .font(.golos(15))
+                .foregroundStyle(BrandColor.ink)
+        } else {
+            standing
+        }
+    }
+
+    private var standing: some View {
         VStack(alignment: .leading, spacing: 0) {
             if wasSent {
-                RegistrationRow(
-                    label: text("settingsMore.businessIdentity"),
-                    detail: registration.brand,
-                    draftLine: text("settingsMore.regDraftLine")
-                )
-                RegistrationRow(
-                    label: text("settingsMore.messagingCampaign"),
-                    detail: registration.campaign,
-                    draftLine: text(textsWait ? "settingsMore.regWaitsForBusiness" : "settingsMore.regDraftLine")
-                )
+                RegistrationRow(label: text("settingsMore.businessIdentity"), detail: registration.brand)
+                RegistrationRow(label: text("settingsMore.messagingCampaign"), detail: registration.campaign)
             }
 
             if let rejected {
@@ -133,16 +179,6 @@ struct RegistrationSteps: View {
             } else if registration.campaign?.deactivated_at != nil {
                 ReadOnlyLine(text("settingsMore.regDeactivated"))
                     .padding(.top, 8)
-            }
-
-            // Sole-proprietor brands verify ownership with an SMS PIN to the
-            // registered mobile — the one in-app unblock the registry needs.
-            if canManage, let brand = registration.brand, brand.sole_proprietor,
-               brand.status != RegistrationStatus.approved,
-               brand.status != RegistrationStatus.draft,
-               brand.status != RegistrationStatus.rejected {
-                Spacer().frame(height: 10)
-                SolePropOtpRow(scope: scope, onChanged: onChanged)
             }
 
             if canEdit {
@@ -203,7 +239,6 @@ struct RegistrationSteps: View {
 private struct RegistrationRow: View {
     let label: String
     let detail: RegistrationDetail?
-    let draftLine: String
 
     @Environment(\.appLocale) private var appLocale
 
@@ -228,7 +263,7 @@ private struct RegistrationRow: View {
                 return AppStrings.translate(appLocale, "settingsMore.regInReview")
                     + ago("settingsMore.submittedSuffix", detail.submitted_at)
             default:
-                return draftLine
+                return AppStrings.translate(appLocale, "settingsMore.regDraftLine")
             }
         }
     }
@@ -243,8 +278,10 @@ private struct RegistrationRow: View {
     }
 }
 
-private struct SolePropOtpRow: View {
+/// The code that proves the mobile number is theirs.
+private struct CodeForm: View {
     let scope: SettingsScope
+    let phone: String?
     let onChanged: @MainActor () -> Void
 
     @State private var code = ""
@@ -254,45 +291,42 @@ private struct SolePropOtpRow: View {
 
     @Environment(\.appLocale) private var appLocale
 
+    private var lead: String {
+        guard let phone, !phone.isEmpty else { return t("settingsMore.regOtpCodeInvalid") }
+        return AppStrings.translate(appLocale, "settingsMore.regOtpLead", ["phone": formatPhone(phone).replacingOccurrences(of: " ", with: "\u{00a0}")])
+    }
+
     var body: some View {
-        Text(AppStrings.translate(appLocale, "settingsMore.solePropPin"))
-        .font(.golos(13))
-        .foregroundStyle(.secondary)
-        HStack(spacing: 8) {
-            TextField(
-                AppStrings.translate(appLocale, "settingsMore.sixDigitPin"),
-                text: Binding(
-                    get: { code },
-                    set: { next in
-                        if next.count <= 6 && next.allSatisfy(\.isNumber) {
-                            code = next
-                        }
+        VStack(alignment: .leading, spacing: 0) {
+            Text(lead)
+                .font(.golos(15))
+                .foregroundStyle(BrandColor.ink)
+            HStack(spacing: 8) {
+                TextField(lead, text: $code, prompt: Text(verbatim: ""))
+                    .textFieldStyle(.roundedBorder)
+                    .keyboardType(.numberPad)
+                    .textContentType(.oneTimeCode)
+                    .disabled(verifying || resending)
+                    .onChange(of: code) { _, next in
+                        let digits = String(next.filter(\.isNumber).prefix(6))
+                        if digits != next { code = digits }
                     }
-                )
-            )
-            .textFieldStyle(.roundedBorder)
-            .keyboardType(.numberPad)
-            .disabled(verifying || resending)
-            Button(
-                AppStrings.translate(
-                    appLocale,
-                    verifying ? "settingsMore.checking" : "settingsMore.verify"
-                )
-            ) { verify() }
-                .buttonStyle(.filled)
-                .disabled(verifying || resending || code.count != 6)
+                Button(t(verifying ? "settingsMore.checking" : "settingsMore.verify")) { verify() }
+                    .buttonStyle(.filled)
+                    .disabled(verifying || resending || code.count != 6)
+            }
+            .padding(.top, 8)
+            InlineError(error)
+            Button(t(resending ? "settingsMore.sending" : "settingsMore.regOtpResend")) { resend() }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .disabled(verifying || resending)
+                .padding(.top, 10)
         }
-        .padding(.top, 6)
-        Button(
-            AppStrings.translate(
-                appLocale,
-                resending ? "settingsMore.sending" : "settingsMore.resendPin"
-            )
-        ) { resend() }
-            .buttonStyle(.secondary)
-            .disabled(verifying || resending)
-            .padding(.top, 6)
-        InlineError(error)
+    }
+
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
     }
 
     private func verify() {
@@ -301,9 +335,7 @@ private struct SolePropOtpRow: View {
         Task {
             do {
                 _ = try await scope.repo.verifyRegistrationOtp(scope.companyId, code: code)
-                scope.showMessage(
-                    AppStrings.translate(appLocale, "settingsMore.otpVerified")
-                )
+                scope.showMessage(t("settingsMore.otpVerified"))
                 onChanged()
             } catch {
                 self.error = error.userMessage
@@ -318,7 +350,7 @@ private struct SolePropOtpRow: View {
         Task {
             do {
                 try await scope.repo.resendRegistrationOtp(scope.companyId)
-                scope.showMessage(AppStrings.translate(appLocale, "settingsMore.newPinSent"))
+                scope.showMessage(t("settingsMore.regOtpResent"))
             } catch {
                 self.error = error.userMessage
             }
@@ -356,7 +388,7 @@ private struct SolePropOtpRow: View {
 /// a purchase that fails, whereas this one succeeds. Failing closed here would
 /// invent a refusal the API does not make.
 @MainActor
-private struct EnableUsCard: View {
+struct EnableUsCard: View {
     let scope: SettingsScope
     /// What this workspace's card is charged in. No default, deliberately —
     /// see `enableUsTextingCopy`.

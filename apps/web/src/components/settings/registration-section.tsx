@@ -12,6 +12,7 @@ import { RegistrationFixForm } from "@/components/settings/registration-fix-form
 import { RejectionNotice } from "@/components/settings/rejection-notice";
 import { SettingsCard } from "@/components/settings/section";
 import { WarnBadge } from "@/components/settings/warn-badge";
+import { ItemRow } from "@/components/ui/item-row";
 import { LoadError } from "@/components/ui/load-error";
 import {
   usRegistrationFee,
@@ -40,6 +41,7 @@ import type {
   RegistrationState,
 } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
+import { formatPhone } from "@/lib/format/phone";
 import { cn } from "@/lib/utils";
 
 function shortDate(iso: string | null, locale: string): string | null {
@@ -60,7 +62,7 @@ function Step({
 }: {
   state: StepState;
   label: string;
-  detail?: string | null;
+  detail?: string;
   last?: boolean;
 }) {
   return (
@@ -98,99 +100,82 @@ function Step({
   );
 }
 
-/** Sole-prop OTP row (§4.2/§4.4): shown while the brand awaits verification. */
-function OtpRow({ brand }: { brand: RegistrationRow }) {
+/** The code that proves a sole proprietor's mobile is theirs (SPEC §4.2). */
+function CodeForm({ brand }: { brand: RegistrationRow }) {
   const t = useT();
   const verify = useVerifyRegistrationOtp();
   const resend = useResendRegistrationOtp();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
-
-  const phone =
-    typeof brand.data?.mobilePhone === "string"
-      ? (brand.data.mobilePhone)
-      : t("settingsMore.regOtpYourMobile");
+  const phone = brand.data?.mobilePhone;
 
   return (
-    <div className="rounded-md border border-warning/40 bg-warning/5 p-4">
-      <p className="text-sm">
-        {t("settingsMore.regOtpLead", { phone })}
-      </p>
-      <form
-        // method="post" so a pre-hydration native submit sends the OTP code in
-        // the body, never the URL (the handler preventDefaults once hydrated).
-        method="post"
-        className="mt-3 flex flex-wrap items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!/^\d{6}$/.test(code)) {
-            setError(t("settingsMore.regOtpCodeInvalid"));
-            return;
+    <form
+      // A submit before the page is ready sends the code in the body, never the address.
+      method="post"
+      className="space-y-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setError(null);
+        verify.mutate(code, {
+          onSuccess: () => toast.success(t("settingsMore.regOtpVerified")),
+          onError: (cause) =>
+            setError(
+              cause instanceof ApiError ? cause.message : t("settingsMore.regOtpFailed"),
+            ),
+        });
+      }}
+    >
+      <Label htmlFor="otp-code" className="leading-normal">
+        {typeof phone === "string"
+          ? t("settingsMore.regOtpLead", { phone: formatPhone(phone).replace(" ", "\u00A0") })
+          : t("settingsMore.regOtpCodeInvalid")}
+      </Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          id="otp-code"
+          value={code}
+          onChange={(event) =>
+            setCode(event.target.value.replaceAll(/\D/g, "").slice(0, 6))
           }
-          setError(null);
-          verify.mutate(code, {
-            onSuccess: () => {
-              setCode("");
-              toast.success(t("settingsMore.regOtpVerified"));
-            },
-            onError: (cause) =>
-              setError(
-                cause instanceof ApiError
-                  ? cause.message
-                  : t("settingsMore.regOtpFailed"),
-              ),
-          });
-        }}
-      >
-        <div className="space-y-1.5">
-          <Label htmlFor="otp-code" className="sr-only">
-            {t("settingsMore.regOtpLabel")}
-          </Label>
-          <Input
-            id="otp-code"
-            value={code}
-            onChange={(event) =>
-              setCode(event.target.value.replaceAll(/\D/g, "").slice(0, 6))
-            }
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder={t("settingsMore.regOtpPlaceholder")}
-            className="w-36 tabular-nums"
-          />
-        </div>
-        <Button type="submit" disabled={verify.isPending}>
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          // The usual outline all but disappears on a dark card.
+          className="w-36 tabular-nums dark:border-control"
+        />
+        <Button type="submit" disabled={verify.isPending || code.length < 6}>
           {verify.isPending
             ? t("settingsMore.regOtpChecking")
             : t("settingsMore.regOtpVerify")}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={resend.isPending}
-          onClick={() =>
-            resend.mutate(undefined, {
-              onSuccess: () =>
-                toast.success(t("settingsMore.regOtpResent", { phone })),
-              onError: (cause) =>
-                toast.error(
-                  cause instanceof ApiError
-                    ? cause.message
-                    : t("settingsMore.regOtpResendFailed"),
-                ),
-            })
-          }
-        >
-          {resend.isPending
-            ? t("settingsMore.regOtpSending")
-            : t("settingsMore.regOtpResend")}
-        </Button>
-      </form>
+      </div>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
-    </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={resend.isPending}
+        onClick={() =>
+          resend.mutate(undefined, {
+            onSuccess: () => toast.success(t("settingsMore.regOtpResent")),
+            onError: (cause) =>
+              toast.error(
+                cause instanceof ApiError
+                  ? cause.message
+                  : t("settingsMore.regOtpResendFailed"),
+              ),
+          })
+        }
+      >
+        {resend.isPending
+          ? t("settingsMore.regOtpSending")
+          : t("settingsMore.regOtpResend")}
+      </Button>
+    </form>
   );
 }
 
@@ -262,7 +247,10 @@ function EnableUsCard({ company }: { company: CompanyView }) {
               </div>
             </div>
           )}
-          <Button onClick={() => setConfirming(true)}>
+          <Button
+            className="h-auto min-h-9 max-w-full whitespace-normal"
+            onClick={() => setConfirming(true)}
+          >
             {t("settingsMore.regEnableUsAction", { fee })}
           </Button>
           <ConfirmDialog
@@ -330,6 +318,11 @@ function EnableUsCard({ company }: { company: CompanyView }) {
   );
 }
 
+/** Whether this business texts US numbers, or has yet to turn that on (Canada only). */
+export function needsRegistration(company: CompanyView): boolean {
+  return company.country !== "CA" || company.us_texting_enabled;
+}
+
 /**
  * Whether carriers still have to approve this business before it can text US
  * customers. False for one that never asked to, which is offered it instead.
@@ -338,8 +331,7 @@ export function isRegistrationUnfinished(
   company: CompanyView,
   registration: RegistrationState | undefined,
 ): boolean {
-  if (company.country === "CA" && !company.us_texting_enabled) return false;
-  return registration === undefined || !isApproved(registration);
+  return needsRegistration(company) && (registration === undefined || !isApproved(registration));
 }
 
 function isApproved({ brand, campaign }: RegistrationState): boolean {
@@ -350,6 +342,46 @@ function isApproved({ brand, campaign }: RegistrationState): boolean {
   );
 }
 
+/**
+ * Whether everything is sent and only the carriers' answer is missing. The texts stay a
+ * draft until the business is approved, and then the server sends them by itself.
+ */
+function isInReview(company: CompanyView, { brand, campaign }: RegistrationState): boolean {
+  return (
+    brand !== null &&
+    campaign !== null &&
+    ["submitted", "pending", "approved"].includes(brand.status) &&
+    ["draft", "submitted", "pending"].includes(campaign.status) &&
+    campaign.deactivated_at === null &&
+    !company.registration.completion_step
+  );
+}
+
+/** The registration once there is nothing left to do about it: one line (D211). */
+export function ApprovedRegistrationRow() {
+  const t = useT();
+  const approvedAt = useRegistration().data?.campaign?.approved_at;
+  return (
+    <div id="us-registration">
+      <ItemRow
+        title={t("settingsMore.regSectionTitle")}
+        detail={
+          approvedAt
+            ? t("settingsMore.regApprovedOn", {
+                date: new Date(approvedAt).toLocaleDateString(t.locale, {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                }),
+              })
+            : t("settingsMore.regLive")
+        }
+      />
+    </div>
+  );
+}
+
+/** The registration while it is unfinished, or the offer to start one in Canada. */
 export function RegistrationSection({ company }: { company: CompanyView }) {
   const t = useT();
   const { role } = useActiveCompany();
@@ -362,7 +394,7 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
   const fixFormRef = useRef<HTMLDivElement | null>(null);
 
   // No registration owed: CA company that hasn't enabled US texting.
-  if (company.country === "CA" && !company.us_texting_enabled) {
+  if (!needsRegistration(company)) {
     // #328: signed in, so the currency is the company's own, not the visitor
     // country signal the marketing pages read. #525: the whole row goes in
     // rather than the currency alone — the card also needs `plan` and
@@ -388,21 +420,27 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
 
   const { brand, campaign } = registration.data;
 
-  if (isApproved(registration.data)) {
+  // The code is all this waits for, so it is all there is to see.
+  const isWaitingForCode =
+    brand?.sole_proprietor && (brand.status === "submitted" || brand.status === "pending");
+  if (isWaitingForCode && canEdit) {
     return (
       <SettingsCard id="us-registration" title={t("settingsMore.regSectionTitle")}>
-        <p className="text-sm text-muted-foreground">
-          {campaign?.approved_at
-            ? t("settingsMore.regApprovedOn", {
-                date: new Date(campaign.approved_at).toLocaleDateString(t.locale, {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                }),
-              })
-            : t("settingsMore.regLive")}
-        </p>
+        <CodeForm brand={brand} />
       </SettingsCard>
+    );
+  }
+
+  if (isInReview(company, registration.data)) {
+    return (
+      <section id="us-registration" className="rounded-lg border bg-card px-5 sm:px-6">
+        <ItemRow
+          title={t("settingsMore.regSectionTitle")}
+          detail={t("settingsMore.regInReviewSince", {
+            date: shortDate(brand?.submitted_at ?? null, t.locale) ?? "",
+          })}
+        />
+      </section>
     );
   }
 
@@ -444,15 +482,10 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
   const isDraft =
     !rejectedRow &&
     (brand?.status === "draft" || campaign?.status === "draft");
-  const otpOutstanding =
-    brand !== null &&
-    brand.sole_proprietor &&
-    (brand.status === "submitted" || brand.status === "pending");
 
-  const submittedAt = brand?.submitted_at ?? campaign?.submitted_at ?? null;
-  const inReview = !rejectedRow && !suspended && !isDraft && submittedAt !== null;
+  const submittedAt = isDraft ? null : (brand?.submitted_at ?? campaign?.submitted_at ?? null);
 
-  const steps: { state: StepState; label: string; detail?: string | null }[] = [
+  const steps: { state: StepState; label: string; detail?: string }[] = [
     {
       state: submittedAt ? "done" : (isDraft ? "active" : "todo"),
       label: t("settingsMore.regStepSubmitted"),
@@ -462,15 +495,8 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
           })
         : t("settingsMore.regStepNotSubmitted"),
     },
-    {
-      state: inReview ? "active" : "todo",
-      label: t("settingsMore.regStepReview"),
-      detail: inReview ? t("settingsMore.regStepReviewDetail") : null,
-    },
-    {
-      state: "todo",
-      label: t("settingsMore.regStepLive"),
-    },
+    { state: "todo", label: t("settingsMore.regStepReview") },
+    { state: "todo", label: t("settingsMore.regStepLive") },
   ];
 
   return (
@@ -502,14 +528,6 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
             ))}
           </ol>
         )}
-
-        {inReview && !otpOutstanding && (
-          <p className="rounded-md bg-warning/10 px-3 py-2 text-sm">
-            {t("settingsMore.regInReview")}
-          </p>
-        )}
-
-        {otpOutstanding && <OtpRow brand={brand} />}
 
         {deactivated && !rejectedRow && (
           <p className="rounded-md bg-warning/10 px-3 py-2 text-sm">

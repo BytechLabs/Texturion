@@ -46,10 +46,17 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe("the export card", () => {
-  it("starts an export in one click", () => {
-    render(<ExportDataCard />);
-    fireEvent.click(screen.getByRole("button", { name: "Export my data" }));
+function open() {
+  fireEvent.click(screen.getByRole("button", { name: /^Export your data/ }));
+}
+
+describe("the export row", () => {
+  it("is one row, and says what is in the file before it starts", () => {
+    const { container } = render(<ExportDataCard />);
+    expect(container.textContent).toBe("Export your data");
+    open();
+    expect(screen.getByText(/One zip file with your customers/)).toBeInstanceOf(Element);
+    fireEvent.click(screen.getByRole("button", { name: "Start the export" }));
     expect(start).toHaveBeenCalledOnce();
   });
 
@@ -58,39 +65,49 @@ describe("the export card", () => {
     render(<ExportDataCard />);
     expect(screen.getByRole("status").textContent).toContain("We'll email you");
     expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText(/One zip file/)).toBeNull();
   });
 
-  it("downloads the finished zip, with its size and when it goes away", () => {
+  it("says when the finished one goes away, and downloads it with its size", () => {
     newest.current = row({ files: [zip(1, 48_000_000)] });
     render(<ExportDataCard />);
+    screen.getByText("Made on Dec 3, 2026. We delete it on Dec 10, 2026.");
+    open();
     expect(screen.getByRole("link", { name: "Download (46 MB)" }).getAttribute("href"))
       .toBe("https://files.test/1");
-    screen.getByText("Made on Dec 3, 2026. We delete it on Dec 10, 2026.");
-    expect(screen.queryByText("Make a new one")).toBeNull();
-    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("menuitem", { name: "Make a new one" }));
+    expect(screen.queryByText(/One zip file/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Make a new export" }));
     expect(start).toHaveBeenCalledOnce();
   });
 
   it("leaves the size out when it is mostly spreadsheets", () => {
     newest.current = row({ files: [zip(1, 0)] });
     render(<ExportDataCard />);
+    open();
     expect(screen.getByRole("link").textContent).toBe("Download");
   });
 
-  it("opens the parts of a workspace too big for one zip from the one button", () => {
+  it("lists the parts of a workspace too big for one zip", () => {
     newest.current = row({ files: [zip(1, 1_200_000_000), zip(2, 700_000_000)] });
     render(<ExportDataCard />);
-    expect(screen.queryByText(/Download 1/)).toBeNull();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Download" }), { key: "Enter" });
-    expect(screen.getAllByRole("menuitem").map((part) => part.textContent))
+    open();
+    expect(screen.getAllByRole("link").map((part) => part.textContent))
       .toEqual(["Download 1 of 2 (1.1 GB)", "Download 2 of 2 (668 MB)"]);
+    expect(screen.getAllByRole("link").map((part) => part.getAttribute("href")))
+      .toEqual(["https://files.test/1", "https://files.test/2"]);
   });
 
   it("says when the last one failed, and lets them try again", () => {
     newest.current = row({ status: "failed" });
     render(<ExportDataCard />);
-    screen.getByText("The last export didn't finish. Try again.");
-    expect(screen.getByRole("button").textContent).toBe("Export my data");
+    expect(screen.getByText("The last export didn't finish. Try again.")).toBeInstanceOf(Element);
+    open();
+    expect(screen.getByRole("button", { name: "Start the export" })).toBeInstanceOf(Element);
+  });
+
+  it("is a plain row again once the file has been deleted", () => {
+    newest.current = row({ status: "expired" as DataExport["status"] });
+    const { container } = render(<ExportDataCard />);
+    expect(container.textContent).toBe("Export your data");
   });
 });

@@ -686,34 +686,33 @@ private let settingsMoreRegistrationEn: [String: String] = [
     "settingsMore.agoSuffix": " {ago}",
     "settingsMore.businessIdentity": "Your business",
     "settingsMore.messagingCampaign": "Your texts",
-    "settingsMore.newPinSent": "A new code is on its way.",
+    "settingsMore.regOtpResent": "New code sent.",
     "settingsMore.notNow": "Not now",
     "settingsMore.onlyAdminsRegistration": "Only owners and admins can change registration.",
     "settingsMore.otpVerified": "Verified. Carriers are reviewing your registration.",
     "settingsMore.regApproved": "Approved",
     "settingsMore.regDraftLine": "Not sent yet",
-    "settingsMore.regWaitsForBusiness": "Carriers read these once your business is approved",
     "settingsMore.regInReview": "In review",
+    "settingsMore.regInReviewSince": "In review since {date}, usually 3 to 7 business days.",
     "settingsMore.regSuspended": "US texts stopped",
     "settingsMore.regSuspendedDetail": "The carriers stopped them. We're sorting it out, and we'll tell you when they're back. Canadian texts and calls still work.",
     "settingsMore.regSuspendedReason": "What they told us: {reason}",
-    "settingsMore.regApprovedOn": "Approved {date}. You can text US customers.",
-    "settingsMore.regLive": "US texting is live.",
+    "settingsMore.regApprovedOn": "Approved {date}",
+    "settingsMore.regLive": "Approved",
     "settingsMore.regDeactivated":
         "US texting is paused while your subscription is inactive. Resubscribing restarts "
         + "carrier approval automatically.",
     "settingsMore.regNotStarted": "Not started",
     "settingsMore.regRejected": "Rejected",
     "settingsMore.registrationResubmitted": "Registration resubmitted.",
-    "settingsMore.resendPin": "Send a new code",
+    "settingsMore.regOtpResend": "Send a new code",
     "settingsMore.resubmitNoChanges": "Resubmit without changes",
     "settingsMore.resubmitRegistration": "Resubmit registration",
-    "settingsMore.sixDigitPin": "6-digit code",
-    "settingsMore.solePropPin":
-        "We texted a 6-digit code to your mobile. Enter it to finish registering.",
+    "settingsMore.regOtpCodeInvalid": "Enter the 6-digit code from the text.",
+    "settingsMore.regOtpLead": "Enter the code we texted to {phone}.",
     "settingsMore.submitRegistration": "Submit registration",
     "settingsMore.submittedSuffix": ", sent {ago}",
-    "settingsMore.textingRegistration": "Texting registration",
+    "settingsMore.regSectionTitle": "US texting registration",
     "settingsMore.textingRegistrationDesc":
         "US carriers must approve your business before you can text US numbers. "
         + "It usually takes a few days.",
@@ -724,7 +723,7 @@ private let settingsMoreRegistrationFr: [String: String] = [
     "settingsMore.agoSuffix": " {ago}",
     "settingsMore.businessIdentity": "Votre entreprise",
     "settingsMore.messagingCampaign": "Vos textos",
-    "settingsMore.newPinSent": "Un nouveau code est en route.",
+    "settingsMore.regOtpResent": "Nouveau code envoyé.",
     "settingsMore.notNow": "Pas maintenant",
     "settingsMore.onlyAdminsRegistration":
         "Seuls les propriétaires et les admins peuvent modifier "
@@ -732,30 +731,27 @@ private let settingsMoreRegistrationFr: [String: String] = [
     "settingsMore.otpVerified": "Vérifié. Les fournisseurs examinent votre inscription.",
     "settingsMore.regApproved": "Approuvé",
     "settingsMore.regDraftLine": "Pas encore envoyé",
-    "settingsMore.regWaitsForBusiness":
-        "Les opérateurs les lisent une fois votre entreprise approuvée",
     "settingsMore.regInReview": "En révision",
+    "settingsMore.regInReviewSince": "En révision depuis le {date}, habituellement de 3 à 7 jours ouvrables.",
     "settingsMore.regSuspended": "Textos vers les États-Unis arrêtés",
     "settingsMore.regSuspendedDetail": "Les fournisseurs les ont arrêtés. Nous nous en occupons et vous avertirons de leur retour. Les textos canadiens et les appels fonctionnent toujours.",
     "settingsMore.regSuspendedReason": "Leur explication : {reason}",
-    "settingsMore.regApprovedOn": "Approuvée le {date}. Vous pouvez texter vos clients américains.",
-    "settingsMore.regLive": "Les textos américains sont en service.",
+    "settingsMore.regApprovedOn": "Approuvée le {date}",
+    "settingsMore.regLive": "Approuvée",
     "settingsMore.regDeactivated":
         "Les textos américains sont en pause pendant que votre abonnement est inactif. Vous "
         + "réabonner relance automatiquement l'approbation des fournisseurs.",
     "settingsMore.regNotStarted": "Pas commencé",
     "settingsMore.regRejected": "Refusé",
     "settingsMore.registrationResubmitted": "Inscription soumise de nouveau.",
-    "settingsMore.resendPin": "Envoyer un nouveau code",
+    "settingsMore.regOtpResend": "Envoyer un nouveau code",
     "settingsMore.resubmitNoChanges": "Soumettre de nouveau sans changement",
     "settingsMore.resubmitRegistration": "Soumettre l'inscription de nouveau",
-    "settingsMore.sixDigitPin": "Code à 6 chiffres",
-    "settingsMore.solePropPin":
-        "Nous avons envoyé un code à 6 chiffres à votre mobile. Entrez-le pour "
-        + "terminer l'inscription.",
+    "settingsMore.regOtpCodeInvalid": "Entrez le code à 6 chiffres reçu par texto.",
+    "settingsMore.regOtpLead": "Entrez le code envoyé par texto au {phone}.",
     "settingsMore.submitRegistration": "Soumettre l'inscription",
     "settingsMore.submittedSuffix": ", envoyé {ago}",
-    "settingsMore.textingRegistration": "Inscription pour les textos",
+    "settingsMore.regSectionTitle": "Inscription pour les textos américains",
     "settingsMore.textingRegistrationDesc":
         "Les fournisseurs américains doivent approuver votre entreprise avant "
         + "que vous puissiez texter des numéros américains. Cela prend "
@@ -1201,7 +1197,7 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.searchPlaceholder": "Search settings",
     "settingsMore.searchClear": "Clear search",
     "settingsMore.searchEmpty": "No setting matches \"{query}\".",
-    "settingsMore.groupWorkspace": "Business",
+    "settingsMore.groupWorkspace": "Your business",
     "settingsMore.groupMessages": "Messages",
     "settingsMore.groupPhone": "Calls and numbers",
     "settingsMore.callEffectOne": "This touched {count} call in the last {days} days.",
@@ -1212,9 +1208,9 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.choiceOn": "on",
     "settingsMore.choiceOff": "off",
     "settingsMore.groupBilling": "Billing and payments",
-    "settingsMore.groupYou": "You",
+    "settingsMore.groupYou": "Your account",
     "settingsMore.groupDevelopers": "Developers",
-    "settingsMore.groupSupport": "Help and what's new",
+    "settingsMore.groupSupport": "Help and audit log",
     "settingsMore.sectionWhatsNew": "What's new",
     "settingsMore.sectionWorkspace": "Workspace",
 ]
@@ -1267,7 +1263,7 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.searchPlaceholder": "Rechercher dans les paramètres",
     "settingsMore.searchClear": "Effacer la recherche",
     "settingsMore.searchEmpty": "Aucun paramètre ne correspond à « {query} ».",
-    "settingsMore.groupWorkspace": "Entreprise",
+    "settingsMore.groupWorkspace": "Votre entreprise",
     "settingsMore.groupMessages": "Messages",
     "settingsMore.groupPhone": "Appels et numéros",
     "settingsMore.callEffectOne": "Ce réglage a touché {count} appel ces {days} derniers jours.",
@@ -1278,9 +1274,9 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.choiceOn": "activé",
     "settingsMore.choiceOff": "désactivé",
     "settingsMore.groupBilling": "Facturation et paiements",
-    "settingsMore.groupYou": "Vous",
+    "settingsMore.groupYou": "Votre compte",
     "settingsMore.groupDevelopers": "Développeurs",
-    "settingsMore.groupSupport": "Aide et nouveautés",
+    "settingsMore.groupSupport": "Aide et journal d'audit",
     "settingsMore.sectionWhatsNew": "Nouveautés",
     "settingsMore.sectionWorkspace": "Espace de travail",
 ]
@@ -1569,6 +1565,7 @@ private let settingsMoreIosTeamFr: [String: String] = [
 
 private let settingsMoreIosTagsEn: [String: String] = [
     "settingsMore.merge": "Merge",
+    "settingsMore.mergeInto": "Merge into another tag",
     "settingsMore.mergeBody":
         "Every conversation tagged \"{tag}\" keeps its place under the tag "
         + "you pick, and this one goes away. Nothing is untagged.",
@@ -1577,21 +1574,18 @@ private let settingsMoreIosTagsEn: [String: String] = [
     "settingsMore.mergeTitle": "Merge \"{tag}\" into another tag",
     "settingsMore.mergedInto": "Merged into \"{target}\".",
     "settingsMore.merging": "Merging…",
-    "settingsMore.tagDescriptionLabel": "What does this one mean?",
-    "settingsMore.tagLastUsed": ", last {ago}",
+    "settingsMore.tagDescriptionLabel": "Meaning",
     "settingsMore.tagLockLabel": "Only owners and admins can create tags",
     "settingsMore.tagLockSupporting": "Everyone can still use the tags you have.",
-    "settingsMore.tagNeverUsed": "never used",
+    "settingsMore.tagNeverUsed": "Never used",
     "settingsMore.tagOneThread": "1 conversation",
     "settingsMore.tagThreads": "{count} conversations",
-    "settingsMore.tagsDesc":
-        "What the crew has been tagging, and how often. The quiet ones at "
-        + "the bottom are usually duplicates of something above.",
     "settingsMore.tagsTitle": "Tags",
 ]
 
 private let settingsMoreIosTagsFr: [String: String] = [
     "settingsMore.merge": "Fusionner",
+    "settingsMore.mergeInto": "Fusionner avec une autre étiquette",
     "settingsMore.mergeBody":
         "Chaque conversation étiquetée « {tag} » garde sa place sous "
         + "l'étiquette que vous choisissez, et celle-ci disparaît. Rien n'est "
@@ -1601,19 +1595,14 @@ private let settingsMoreIosTagsFr: [String: String] = [
     "settingsMore.mergeTitle": "Fusionner « {tag} » avec une autre étiquette",
     "settingsMore.mergedInto": "Fusionnée avec « {target} ».",
     "settingsMore.merging": "Fusion…",
-    "settingsMore.tagDescriptionLabel": "Qu'est-ce que celle-ci veut dire ?",
-    "settingsMore.tagLastUsed": ", dernière fois {ago}",
+    "settingsMore.tagDescriptionLabel": "Signification",
     "settingsMore.tagLockLabel":
         "Seuls les propriétaires et les admins peuvent créer des étiquettes",
     "settingsMore.tagLockSupporting":
         "Tout le monde peut encore utiliser les étiquettes existantes.",
-    "settingsMore.tagNeverUsed": "jamais utilisée",
+    "settingsMore.tagNeverUsed": "Jamais utilisée",
     "settingsMore.tagOneThread": "1 conversation",
     "settingsMore.tagThreads": "{count} conversations",
-    "settingsMore.tagsDesc":
-        "Ce que l'équipe étiquette, et à quelle fréquence. Celles qui "
-        + "traînent en bas sont souvent des doublons de quelque chose plus "
-        + "haut.",
     "settingsMore.tagsTitle": "Étiquettes",
 ]
 
@@ -1627,10 +1616,8 @@ private let settingsMoreIosTemplatesEn: [String: String] = [
     "settingsMore.keepIt": "Keep it",
     "settingsMore.newTemplate": "New template",
     "settingsMore.noTemplatesYet":
-        "No templates yet. Save a reply you send often, then insert it from "
-        + "Templates in the composer.",
+        "No templates yet. Save a reply you type all the time.",
     "settingsMore.previewFor": "Preview for {name}",
-    "settingsMore.savedReplies": "Saved replies",
     "settingsMore.templateCategory": "Category (optional)",
     "settingsMore.templateCreated": "Template created.",
     "settingsMore.templateDeleted": "Template deleted.",
@@ -1639,15 +1626,6 @@ private let settingsMoreIosTemplatesEn: [String: String] = [
     "settingsMore.templateName": "Name",
     "settingsMore.templateNameSample": "On my way",
     "settingsMore.templateSaved": "Template saved.",
-    "settingsMore.templateVariables": "Variables",
-    "settingsMore.templateVariablesHint":
-        "Tap to insert. Each one fills in per contact when the message "
-        + "sends.",
-    "settingsMore.templatesIntro":
-        "Replies you type all the time, saved once. Tap Templates in the "
-        + "composer to insert one.",
-    "settingsMore.updatedBy": "{line} by {editor}",
-    "settingsMore.updatedOn": "Updated {when}",
 ]
 
 private let settingsMoreIosTemplatesFr: [String: String] = [
@@ -1661,9 +1639,8 @@ private let settingsMoreIosTemplatesFr: [String: String] = [
     "settingsMore.newTemplate": "Nouveau modèle",
     "settingsMore.noTemplatesYet":
         "Aucun modèle pour l'instant. Enregistrez une réponse que vous "
-        + "envoyez souvent, puis insérez-la depuis Modèles dans le composeur.",
+        + "écrivez tout le temps.",
     "settingsMore.previewFor": "Aperçu pour {name}",
-    "settingsMore.savedReplies": "Réponses enregistrées",
     "settingsMore.templateCategory": "Catégorie (facultatif)",
     "settingsMore.templateCreated": "Modèle créé.",
     "settingsMore.templateDeleted": "Modèle supprimé.",
@@ -1673,15 +1650,6 @@ private let settingsMoreIosTemplatesFr: [String: String] = [
     "settingsMore.templateName": "Nom",
     "settingsMore.templateNameSample": "En route",
     "settingsMore.templateSaved": "Modèle enregistré.",
-    "settingsMore.templateVariables": "Variables",
-    "settingsMore.templateVariablesHint":
-        "Touchez pour insérer. Chacune se remplit selon le client au moment "
-        + "de l'envoi.",
-    "settingsMore.templatesIntro":
-        "Les réponses que vous tapez tout le temps, enregistrées une fois. "
-        + "Touchez Modèles dans le composeur pour en insérer une.",
-    "settingsMore.updatedBy": "{line} par {editor}",
-    "settingsMore.updatedOn": "Mis à jour {when}",
 ]
 
 private let settingsMoreIosGreetingEn: [String: String] = [
@@ -2126,14 +2094,14 @@ private let settingsMoreIosExportEn: [String: String] = [
     "settingsMore.exportDataDescription":
         "One zip file with your contacts, texts, calls and tasks as spreadsheets, and every "
         + "photo, file and voicemail in a folder for each contact.",
-    "settingsMore.exportDataAction": "Export my data",
+    "settingsMore.exportDataAction": "Start the export",
     "settingsMore.exportDataBuilding": "Putting it together. We'll email you when it's ready.",
     "settingsMore.exportDataFailed": "The last export didn't finish. Try again.",
     "settingsMore.exportDataDownload": "Download",
     "settingsMore.exportDataDownloadSize": "Download ({size})",
     "settingsMore.exportDataDownloadPart": "Download {number} of {total} ({size})",
     "settingsMore.exportDataKept": "Made on {made}. We delete it on {deleted}.",
-    "settingsMore.exportDataAgain": "Make a new one",
+    "settingsMore.exportDataAgain": "Make a new export",
     "settingsMore.exportDidNotFinish": "It didn't finish. Ask for another one.",
     "settingsMore.exportFrom": "From",
     "settingsMore.exportLinksExpired":
@@ -2158,7 +2126,7 @@ private let settingsMoreIosExportFr: [String: String] = [
     "settingsMore.exportDataDescription":
         "Un fichier zip avec vos clients, textos, appels et tâches en feuilles de calcul, et "
         + "chaque photo, fichier et message vocal dans un dossier par client.",
-    "settingsMore.exportDataAction": "Exporter mes données",
+    "settingsMore.exportDataAction": "Lancer l'exportation",
     "settingsMore.exportDataBuilding": "En préparation. Nous vous écrirons quand ce sera prêt.",
     "settingsMore.exportDataFailed":
         "La dernière exportation ne s'est pas terminée. Réessayez.",
@@ -2166,7 +2134,7 @@ private let settingsMoreIosExportFr: [String: String] = [
     "settingsMore.exportDataDownloadSize": "Télécharger ({size})",
     "settingsMore.exportDataDownloadPart": "Télécharger {number} sur {total} ({size})",
     "settingsMore.exportDataKept": "Créée le {made}. Nous la supprimons le {deleted}.",
-    "settingsMore.exportDataAgain": "En créer une nouvelle",
+    "settingsMore.exportDataAgain": "Créer une nouvelle exportation",
     "settingsMore.exportDidNotFinish": "Elle n'a pas abouti. Demandez-en une autre.",
     "settingsMore.exportFrom": "Du",
     "settingsMore.exportLinksExpired":

@@ -1,294 +1,268 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
-
 import { CONTACT_FIELD_KINDS, CONTACT_FIELDS_CAP, CONTACT_FIELDS_COPY, contactFieldKey } from '@loonext/shared';
 import type { ContactFieldKind } from '@loonext/shared';
+import { Plus } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 
-import { SimpleSelect } from "@/components/ui/simple-select";
 import { SettingsCard } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ItemRow } from "@/components/ui/item-row";
 import { Label } from "@/components/ui/label";
 import { LoadError } from "@/components/ui/load-error";
+import { SimpleSelect } from "@/components/ui/simple-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useT } from '@/i18n/provider';
-import type { Translate } from '@/i18n/provider';
-import { ApiError } from "@/lib/api/error";
+import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/i18n/provider";
+import type { MessageKey } from "@/i18n/provider";
 import { useContactFields, useSaveContactFields } from '@/lib/api/contact-fields';
 import type { ContactFieldDef } from '@/lib/api/contact-fields';
+import { ApiError } from "@/lib/api/error";
 
-/**
- * #291: the fields a workspace adds to every contact. Only a name and a kind
- * are asked for; the name in an export is made from the first one.
- */
+const KIND_LABELS: Record<ContactFieldKind, MessageKey> = {
+  text: "settings.contactFieldKindText",
+  number: "settings.contactFieldKindNumber",
+  date: "settings.contactFieldKindDate",
+  select: "settings.contactFieldKindSelect",
+  checkbox: "settings.contactFieldKindCheckbox",
+};
 
-/** What each type is called on screen, and what it is for. */
-function kindLabels(t: Translate): Record<ContactFieldKind, string> {
-  return {
-    text: t("settings.contactFieldKindText"),
-    number: t("settings.contactFieldKindNumber"),
-    date: t("settings.contactFieldKindDate"),
-    select: t("settings.contactFieldKindSelect"),
-    checkbox: t("settings.contactFieldKindCheckbox"),
-  };
-}
-
-interface DraftField extends ContactFieldDef {
-  /** Keeps the row mounted while typing changes its derived key. */
-  draftId?: string;
-  /** Rows the owner added in this session, which have no key until saved. */
-  isNew?: boolean;
-}
-
+/** #291: the fields a workspace adds to every contact. A row opens what can be done with one. */
 export function ContactFieldsCard() {
   const t = useT();
-  const KIND_LABELS = kindLabels(t);
   const query = useContactFields();
+  /** The field that is open, or "new". */
+  const [editing, setEditing] = useState<ContactFieldDef | "new" | null>(null);
+  const [removing, setRemoving] = useState<ContactFieldDef | null>(null);
   const save = useSaveContactFields();
-  const [draft, setDraft] = useState<DraftField[] | null>(
-    () => query.data?.data ?? null,
-  );
 
-  // Re-seeded whenever the server answers. Keeping a draft rather than editing
-  // the cache means navigating away discards an unsaved edit.
-  useEffect(() => {
-    if (query.data) setDraft(query.data.data);
-  }, [query.data]);
-
-  if (draft === null) {
-    return (
-      <SettingsCard id="contact-fields"
-        title={t(CONTACT_FIELDS_COPY.heading)}
-        description={t(CONTACT_FIELDS_COPY.intro)}
-      >
-        {query.isError ? (
-          <LoadError variant="inline" onRetry={() => void query.refetch()} />
-        ) : (
-          <Skeleton className="h-24 w-full" />
-        )}
-      </SettingsCard>
-    );
-  }
-
+  const fields = query.data?.data ?? [];
   const cap = query.data?.cap ?? CONTACT_FIELDS_CAP;
-  const saved = query.data?.data ?? [];
-  const dirty = JSON.stringify(strip(draft)) !== JSON.stringify(strip(saved));
 
-  function update(index: number, patch: Partial<DraftField>) {
-    setDraft((current) =>
-      (current ?? []).map((field, i) =>
-        i === index ? { ...field, ...patch } : field,
-      ),
+  function remove() {
+    save.mutate(
+      fields.filter((field) => field.key !== removing?.key),
+      {
+        onSuccess: () => setRemoving(null),
+        onError: (cause) =>
+          toast.error(
+            cause instanceof ApiError ? cause.message : t("settings.contactFieldsSaveFailed"),
+          ),
+      },
     );
   }
 
-  /**
-   * A NEW row's key follows its label; a SAVED row's key is frozen.
-   *
-   * Values are stored under the key, so re-deriving it on a saved field would
-   * turn a typo fix into a silent wipe of every value on every contact.
-   */
-  function relabel(index: number, label: string) {
-    const field = (draft ?? [])[index];
-    if (!field) return;
-    update(index, {
-      label,
-      ...(field.isNew ? { key: contactFieldKey(label) ?? "" } : {}),
-    });
-  }
-
-  async function commit() {
-    const fields = draft ?? [];
-    const unnamed = fields.find((field) => !field.key || !field.label.trim());
-    if (unnamed) {
-      toast.error(t("settings.contactFieldsNeedName"));
-      return;
-    }
-    try {
-      await save.mutateAsync(fields);
-      toast.success(
-        fields.length === 0
-          ? t("settings.contactFieldsSavedEmpty")
-          : t("settings.contactFieldsSaved"),
-      );
-    } catch (error) {
-      toast.error(
-        error instanceof ApiError
-          ? error.message
-          : t("settings.contactFieldsSaveFailed"),
-      );
-    }
-  }
-
-  return (
-    <SettingsCard id="contact-fields"
-      title={t(CONTACT_FIELDS_COPY.heading)}
-      description={t(CONTACT_FIELDS_COPY.intro)}
-    >
+  let content;
+  if (query.data) {
+    content = (
       <div className="space-y-4">
-        {draft.map((field, index) => (
-          <div
-            key={field.draftId ?? field.key}
-            className="space-y-2"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="min-w-[10rem] flex-1 space-y-1">
-                <Label className="sr-only" htmlFor={`field-label-${index}`}>
-                  {t("settings.contactFieldLabelLabel")}
-                </Label>
-                <Input
-                  id={`field-label-${index}`}
-                  value={field.label}
-                  placeholder={t("settings.contactFieldLabelPlaceholder")}
-                  onChange={(event) => relabel(index, event.target.value)}
-                />
-              </div>
-              {/* Answers are stored by kind, so a saved field keeps the one it has. */}
-              {field.isNew ? (
-                <div className="space-y-1">
-                  <Label className="sr-only" htmlFor={`field-kind-${index}`}>
-                    {t("settings.contactFieldKindLabel")}
-                  </Label>
-                  <SimpleSelect
-                    id={`field-kind-${index}`}
-                    value={field.kind}
-                    onValueChange={(next) =>
-                      update(index, {
-                        kind: next as ContactFieldKind,
-                        options: next === "select" ? field.options ?? [] : null,
-                      })
-                    }
-                    options={CONTACT_FIELD_KINDS.map((kind) => ({
-                      value: kind,
-                      label: KIND_LABELS[kind],
-                    }))}
-                    className="w-40"
-                  />
-                </div>
-              ) : (
-                <p className="w-40 text-sm text-muted-foreground">
-                  {KIND_LABELS[field.kind]}
-                </p>
-              )}
-              <button
-                type="button"
-                aria-label={t("settings.contactFieldRemoveAria", {
-                  name: field.label || t("settings.contactFieldThisField"),
-                })}
-                onClick={() =>
-                  setDraft((current) =>
-                    (current ?? []).filter((_, i) => i !== index),
-                  )
-                }
-                className="tap-target rounded-app-ctrl px-2 py-2 text-[12px] text-app-muted transition-colors duration-150 hover:bg-app-line-soft hover:text-app-ink"
-              >
-                <X className="size-3.5" strokeWidth={1.75} />
-              </button>
-            </div>
-
-            {/* The choices editor, for the one type that has any. */}
-            {field.kind === "select" && (
-              <div className="space-y-1">
-                <Label
-                  className="text-[12px] text-app-muted"
-                  htmlFor={`field-options-${index}`}
-                >
-                  {t("settings.contactFieldChoicesLabel")}
-                </Label>
-                <textarea
-                  id={`field-options-${index}`}
-                  rows={3}
-                  value={(field.options ?? []).join("\n")}
-                  placeholder={t("settings.contactFieldChoicesPlaceholder")}
-                  onChange={(event) =>
-                    update(index, {
-                      options: event.target.value
-                        .split("\n")
-                        .map((line) => line.trim())
-                        .filter(Boolean),
-                    })
-                  }
-                  className="w-full rounded-app-ctrl border border-app-line bg-app-paper px-2 py-1.5 text-[13px] text-app-ink disabled:opacity-45"
-                />
-              </div>
-            )}
+        {fields.length > 0 && (
+          <div className="-mt-3 divide-y divide-border-subtle">
+            {fields.map((field) => (
+              <ItemRow
+                key={field.key}
+                title={field.label}
+                detail={t(KIND_LABELS[field.kind])}
+                onOpen={() => setEditing(field)}
+              />
+            ))}
           </div>
-        ))}
-
-        {draft.length < cap && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              const draftId = crypto.randomUUID();
-              setDraft((current) => [
-                ...(current ?? []),
-                // Smart Defaults: a row arrives as Text with an empty name,
-                // which is the commonest field and one decision fewer.
-                { key: "", label: "", kind: "text", options: null, isNew: true, draftId },
-              ]);
-            }}
-          >
-            <Plus className="size-3.5" strokeWidth={1.75} />
+        )}
+        {fields.length < cap ? (
+          <Button variant="outline" size="sm" onClick={() => setEditing("new")}>
+            <Plus strokeWidth={1.75} aria-hidden />
             {t("settings.contactFieldsAdd")}
           </Button>
-        )}
-
-        {draft.length >= cap && (
-          <p className="text-[12px] text-app-muted-2">
+        ) : (
+          <p className="text-sm text-muted-foreground">
             {t(CONTACT_FIELDS_COPY.cap_reached, { count: String(cap) })}
           </p>
         )}
-
-        {/* Said while somebody is deciding what a field is for. */}
-        {draft.some((field) => field.isNew) && (
-          <p className="text-sm text-muted-foreground">
-            {t(CONTACT_FIELDS_COPY.privacy)}
-          </p>
-        )}
-
-        {dirty && (
-          <div className="space-y-2">
-            {/* What a removal actually does, said before it is committed. */}
-            {saved.some(
-              (field) => !draft.some((row) => row.key === field.key),
-            ) && (
-              <p className="text-[12px] text-app-muted">
-                {t(CONTACT_FIELDS_COPY.delete_warning)}
-              </p>
-            )}
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                disabled={save.isPending}
-                onClick={() => void commit()}
-              >
-                {t("settings.contactFieldsSave")}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setDraft(query.data?.data ?? [])}
-              >
-                {t("settings.contactFieldsDiscard")}
-              </Button>
-            </div>
-          </div>
-        )}
       </div>
+    );
+  } else if (query.isError) {
+    content = <LoadError variant="inline" onRetry={() => void query.refetch()} />;
+  } else {
+    content = <Skeleton className="h-24 w-full" />;
+  }
+
+  return (
+    <SettingsCard
+      id="contact-fields"
+      title={t(CONTACT_FIELDS_COPY.heading)}
+      description={fields.length === 0 ? t(CONTACT_FIELDS_COPY.intro) : undefined}
+    >
+      {content}
+      <Dialog open={editing !== null} onOpenChange={() => setEditing(null)}>
+        {editing !== null && (
+          <FieldDialog
+            field={editing === "new" ? null : editing}
+            others={fields.filter((field) => field !== editing)}
+            onClose={() => setEditing(null)}
+            onSave={(edited) =>
+              save.mutateAsync(
+                editing === "new"
+                  ? [...fields, edited]
+                  : fields.map((field) => (field.key === edited.key ? edited : field)),
+              )
+            }
+            onRemove={() => {
+              setEditing(null);
+              if (editing !== "new") setRemoving(editing);
+            }}
+          />
+        )}
+      </Dialog>
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={() => setRemoving(null)}
+        title={t("settings.contactFieldRemoveTitle", { name: removing?.label ?? "" })}
+        description={t(CONTACT_FIELDS_COPY.delete_warning)}
+        confirmLabel={t("settings.contactFieldsRemove")}
+        pending={save.isPending}
+        onConfirm={remove}
+      />
     </SettingsCard>
   );
 }
 
-/** Compare what the server stores, not the local-only `isNew` marker. */
-function strip(fields: ContactFieldDef[]): ContactFieldDef[] {
-  return fields.map((field) => ({
-    key: field.key,
-    label: field.label,
-    kind: field.kind,
-    options: field.kind === "select" ? field.options ?? [] : null,
-  }));
+/** One field: what it is called, and its choices. The kind is asked only for a new one. */
+function FieldDialog({
+  field,
+  others,
+  onClose,
+  onSave,
+  onRemove,
+}: {
+  field: ContactFieldDef | null;
+  others: ContactFieldDef[];
+  onClose: () => void;
+  onSave: (field: ContactFieldDef) => Promise<unknown>;
+  onRemove: () => void;
+}) {
+  const t = useT();
+  const [label, setLabel] = useState(field?.label ?? "");
+  const [kind, setKind] = useState<ContactFieldKind>(field?.kind ?? "text");
+  const [choices, setChoices] = useState((field?.options ?? []).join("\n"));
+  const [error, setError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  async function save() {
+    // Answers are stored under the key, so a saved field keeps its own when it is renamed.
+    const key = field?.key ?? contactFieldKey(label);
+    if (key === null || label.trim() === "") {
+      setError(t("settings.contactFieldsNeedName"));
+      return;
+    }
+    if (others.some((other) => other.key === key)) {
+      setError(t("settings.contactFieldsNameTaken"));
+      return;
+    }
+    const options = choices.split("\n").map((line) => line.trim()).filter(Boolean);
+    setError(null);
+    setIsSaving(true);
+    try {
+      await onSave({
+        key,
+        label: label.trim(),
+        kind,
+        options: kind === "select" ? options : null,
+      });
+      onClose();
+    } catch (error_) {
+      setError(error_ instanceof ApiError ? error_.message : t("settings.contactFieldsSaveFailed"));
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <DialogContent className="sm:max-w-md" {...(field && { "aria-describedby": undefined })}>
+      <DialogHeader>
+        <DialogTitle>{field?.label ?? t("settings.contactFieldsAdd")}</DialogTitle>
+        {/* Said while somebody is deciding what a field is for. */}
+        {field === null && (
+          <DialogDescription>{t(CONTACT_FIELDS_COPY.privacy)}</DialogDescription>
+        )}
+      </DialogHeader>
+      <form
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <div className="space-y-2">
+          <Label htmlFor="field-label">{t("settings.contactFieldLabelLabel")}</Label>
+          <Input
+            id="field-label"
+            value={label}
+            maxLength={80}
+            placeholder={t("settings.contactFieldLabelPlaceholder")}
+            onChange={(event) => setLabel(event.target.value)}
+          />
+        </div>
+        {field === null && (
+          <div className="space-y-2">
+            <Label htmlFor="field-kind">{t("settings.contactFieldKindLabel")}</Label>
+            <SimpleSelect
+              id="field-kind"
+              className="w-full"
+              value={kind}
+              onValueChange={(next) => setKind(next as ContactFieldKind)}
+              options={CONTACT_FIELD_KINDS.map((value) => ({
+                value,
+                label: t(KIND_LABELS[value]),
+              }))}
+            />
+          </div>
+        )}
+        {kind === "select" && (
+          <div className="space-y-2">
+            <Label htmlFor="field-options">{t("settings.contactFieldChoicesLabel")}</Label>
+            <Textarea
+              id="field-options"
+              rows={4}
+              value={choices}
+              placeholder={t("settings.contactFieldChoicesPlaceholder")}
+              onChange={(event) => setChoices(event.target.value)}
+            />
+          </div>
+        )}
+        {error !== null && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <DialogFooter>
+          {field !== null && (
+            <Button
+              type="button"
+              variant="outline"
+              className="text-destructive hover:text-destructive sm:mr-auto"
+              onClick={onRemove}
+            >
+              {t("settings.contactFieldsRemove")}
+            </Button>
+          )}
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+          <Button type="submit" disabled={isSaving}>
+            {isSaving ? t("common.saving") : t("common.save")}
+          </Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  );
 }
