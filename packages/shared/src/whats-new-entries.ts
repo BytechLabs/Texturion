@@ -4,9 +4,9 @@ import type { WhatsNewEntry } from "./whats-new";
 export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   {
     date: "2026-12-27",
-    title: "whatsNew.yesOnThePhoneTitle",
-    body: "whatsNew.yesOnThePhoneBody",
-    href: "/inbox",
+    title: "whatsNew.olderIphonesTitle",
+    body: "whatsNew.olderIphonesBody",
+    href: null,
   },
   {
     date: "2026-12-26",
@@ -72,6 +72,12 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     date: "2026-12-24",
     title: "whatsNew.leadSourcesCardTitle",
     body: "whatsNew.leadSourcesCardBody",
+    href: "/settings/numbers",
+  },
+  {
+    date: "2026-12-24",
+    title: "whatsNew.setupInTheAppTitle",
+    body: "whatsNew.setupInTheAppBody",
     href: "/settings/numbers",
   },
 ];
