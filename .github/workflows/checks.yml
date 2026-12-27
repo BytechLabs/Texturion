@@ -379,6 +379,9 @@ jobs:
       - name: Apply migrations from zero
         run: node scripts/plain-postgres.mjs
 
+      - name: The server's copy of the keys and functions is up to date
+        run: node scripts/generate-db-shape.mjs --check
+
       - name: Run SQL assertion suites
         run: node scripts/db-test-all.mjs --container loonext_plain_pg
 
@@ -451,6 +454,15 @@ jobs:
 
       - name: Run launch-pass E2E (smoke, golden paths, call journeys)
         run: pnpm --filter @loonext/api test:e2e
+
+      # The same journeys with the server signed in to Postgres itself (the DB
+      # binding) instead of asking over HTTP.
+      - name: Run it again, straight to Postgres
+        env:
+          LOONEXT_E2E_DATABASE_URL: postgres://api_server:local@127.0.0.1:54322/postgres
+        run: |
+          docker exec supabase_db_Loonext psql -U postgres -c "alter role api_server login password 'local'"
+          pnpm --filter @loonext/api test:e2e
 
       - name: Stop Supabase
         if: always()

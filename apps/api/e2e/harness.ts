@@ -209,6 +209,9 @@ export async function startHarness(): Promise<Harness> {
   const vapid = generateVapidPair();
   const env: Record<string, unknown> = {
     SUPABASE_URL: apiUrl,
+    ...(process.env.LOONEXT_E2E_DATABASE_URL
+      ? { DB: { connectionString: process.env.LOONEXT_E2E_DATABASE_URL } }
+      : {}),
     SUPABASE_SECRET_KEY: secretKey,
     SUPABASE_JWKS_URL: jwks.jwksUrl,
     TELNYX_API_KEY: "KEY_E2E_TELNYX",

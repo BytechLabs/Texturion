@@ -194,6 +194,8 @@ const SUITES = [
   "rig_destination_gate",
   // D142: agent_diag reads the non-personal views and nothing else.
   "agent_diag",
+  // The server's own sign-in is service_role and nothing more.
+  "api_server",
   // D146: posthog_reader, PostHog's Postgres source login, reads ops_metrics
   // and nothing else.
   "posthog_reader",

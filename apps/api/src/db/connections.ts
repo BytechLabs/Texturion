@@ -19,6 +19,7 @@ class Connections {
   private readonly idle: Client[] = [];
   private readonly waiting: ((client: Client | null) => void)[] = [];
   private open = 0;
+  private over = false;
 
   /** An idle connection, a turn to open one (null), or a wait for either. */
   async take(): Promise<Client | null> {
@@ -36,17 +37,38 @@ class Connections {
   /** Give back a connection that still works, or null for one that doesn't. */
   give(client: Client | null): void {
     const next = this.waiting.shift();
-    if (next !== undefined) next(client);
-    else if (client === null) this.open -= 1;
-    else this.idle.push(client);
+    if (next !== undefined) {
+      next(client);
+      return;
+    }
+    if (client !== null && !this.over) {
+      this.idle.push(client);
+      return;
+    }
+    this.open -= 1;
+    if (client !== null) discard(client);
+  }
+
+  /** The answer is out. Work it left behind keeps a connection only while it uses it. */
+  finish(): void {
+    this.over = true;
+    for (const client of this.idle.splice(0)) {
+      this.open -= 1;
+      discard(client);
+    }
   }
 }
 
 const scope = new AsyncLocalStorage<Connections>();
 
 /** Lets everything `work` asks the database share a few connections. */
-export function shareConnections<T>(work: () => T): T {
-  return scope.run(new Connections(), work);
+export async function shareConnections<T>(work: () => Promise<T>): Promise<T> {
+  const connections = new Connections();
+  try {
+    return await scope.run(connections, work);
+  } finally {
+    connections.finish();
+  }
 }
 
 async function connect(connectionString: string): Promise<Client> {

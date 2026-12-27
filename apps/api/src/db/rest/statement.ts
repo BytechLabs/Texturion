@@ -83,11 +83,15 @@ function arrayLiteral(values: string[]): string {
   return `{${quoted.join(",")}}`;
 }
 
-/** `conversations.is.null` asks whether the embed found anything. */
-function embedNamed(read: Read, field: Field): string | undefined {
+/** `conversations.is.null` asks whether the embed found anything. This is null when it didn't. */
+function foundBy(read: Read, field: Field): string | undefined {
   if (field.path.length > 0) return undefined;
   for (const [item, inner] of read.embeds) {
-    if ((item.alias ?? item.target) === field.column) return inner.as;
+    if ((item.alias ?? item.target) === field.column) {
+      // Many rows arrive as one list, which is null when there were none.
+      const { single } = relationship(read.table, item).toOne;
+      return single ? name(inner.as) : `${name(inner.as)}.found`;
+    }
   }
   return undefined;
 }
@@ -116,9 +120,8 @@ export class Builder {
 
   private compare(read: Read, condition: Comparison): string {
     const { field, negated, operator, value } = condition;
-    const embed = embedNamed(read, field);
-    const left = embed === undefined ? this.field(read.as, field) : name(embed);
-    const text = this.comparison(left, operator, value, embed !== undefined);
+    const embed = foundBy(read, field);
+    const text = this.comparison(embed ?? this.field(read.as, field), operator, value, embed !== undefined);
     return negated ? `NOT ${text}` : text;
   }
 
@@ -190,7 +193,8 @@ export class Builder {
         columns.push(shown === null ? cast : `${cast} AS ${name(shown)}`);
       }
     }
-    return { columns: columns.join(", "), joins: joins.join("") };
+    // A row with no columns can't be told from no row at all.
+    return { columns: columns.join(", ") || "true AS found", joins: joins.join("") };
   }
 
   /** The whole SELECT for a read. `limited` adds paging. */
