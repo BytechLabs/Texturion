@@ -112,8 +112,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # The app targets iOS 26 (Liquid Glass) — Xcode 26+ is required. Runner
-      # images ship several Xcodes; pick the newest 26.x and fail with the
+      # The app uses iOS 26's glass where the phone has it, so Xcode 26+ is
+      # required. Runner images ship several Xcodes; pick the newest 26.x and fail with the
       # available list if none exists (means the image is too old).
       - name: Select Xcode 26
         run: |
@@ -292,6 +292,103 @@ jobs:
         with:
           name: ios-planner
           path: ${{ runner.temp }}/ios-planner
+          retention-days: 14
+
+  # D261: the app runs on iOS 17 and later. The compiler refuses a newer API on every pull
+  # request; this runs the same tests on an iPhone Xs with iOS 17, which catches what only
+  # shows when it runs. It holds a Mac for an hour, so a pull request gets it by its label
+  # "test iOS 17", and main when the iPhone app changed. A release changes the app's version,
+  # so none ships without it.
+  ios-oldest-needed:
+    name: Does iOS 17 need testing
+    if: >-
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'test iOS 17')
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.changed.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - id: changed
+        run: |
+          if git diff --quiet HEAD^ HEAD -- apps/ios .github; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  ios-oldest:
+    name: iOS 17 (tests on the oldest iPhone)
+    needs: ios-oldest-needed
+    if: needs.ios-oldest-needed.outputs.run == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: apps/ios
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then
+            echo "::error::No Xcode 26 on this image; bump runs-on to a newer macOS image."
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: bash ../../.github/scripts/install-tool.sh xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Get an iPhone with iOS 17
+        id: sim
+        run: |
+          UDID=$(bash ../../.github/scripts/ios-simulator.sh 17.5)
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID"
+
+      - name: Unit and accessibility audit tests
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Loonext.xcodeproj \
+            -scheme Loonext \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath "$RUNNER_TEMP/ios-17-tests.xcresult" \
+            CODE_SIGNING_ALLOWED=NO | tee /tmp/ios-17-tests.log
+
+      - name: No test may skip its way to green
+        run: |
+          if grep "Test skipped" /tmp/ios-17-tests.log; then
+            echo "::error::An iOS test skipped on iOS 17."
+            exit 1
+          fi
+
+      - name: Export screenshots
+        if: ${{ !cancelled() }}
+        run: |
+          if [ ! -d "$RUNNER_TEMP/ios-17-tests.xcresult" ]; then exit 0; fi
+          xcrun xcresulttool export attachments \
+            --path "$RUNNER_TEMP/ios-17-tests.xcresult" \
+            --output-path "$RUNNER_TEMP/ios-17-screenshots"
+
+      - name: Upload screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-17-screenshots
+          path: ${{ runner.temp }}/ios-17-screenshots
           retention-days: 14
 
   schema:

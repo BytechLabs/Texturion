@@ -56,7 +56,6 @@ final class AccessibilityAuditUITests: XCTestCase {
         defer { app.terminate() }
         let composer = app.buttons["Add to message"]
         XCTAssertTrue(composer.waitForExistence(timeout: 20))
-        XCTAssertTrue(composer.isHittable)
 
         let cards = app.scrollViews.firstMatch
         XCTAssertTrue(cards.waitForExistence(timeout: 20))
@@ -65,7 +64,9 @@ final class AccessibilityAuditUITests: XCTestCase {
             cards.swipeUp()
         }
         XCTAssertTrue(lastText.isHittable)
-        XCTAssertTrue(composer.isHittable)
+        // iOS 17 says this menu can't be pressed (`isHittable`) while it can, so press it.
+        composer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Saved reply"].waitForExistence(timeout: 10))
     }
 
     func testTimelineNamesTheSenderOnEachMessage() {
@@ -697,9 +698,12 @@ final class AccessibilityAuditUITests: XCTestCase {
         let frame = issue.element?.frame ?? .zero
         // The words of a row cut off by the bottom edge aren't drawn, and the audit reads what is left.
         if frame.midY > app.frame.maxY { return true }
-        // A row that scrolls under the round button is read through it.
+        // A row that scrolls under the round button is read through it, or through its shadow.
         let mainAction = app.buttons["main-action"]
-        if mainAction.exists, mainAction.frame.intersects(frame) { return true }
+        if mainAction.exists {
+            let shadow = mainAction.frame.insetBy(dx: -14, dy: -14).offsetBy(dx: 0, dy: 8)
+            if mainAction.frame.union(shadow).intersects(frame) { return true }
+        }
         // WCAG exempts a control that is switched off from the contrast minimum,
         // and the audit does not know the label belongs to one.
         let button = app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
