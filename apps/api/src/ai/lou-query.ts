@@ -270,6 +270,8 @@ const STANDS = "That is part of due_at here: use due_at, which holds the time, o
 const TIME_TAKES =
   "A time is written like 2027-03-15T09:00 and a day like 2027-03-15. With no offset it is read in the workspace's own time zone, and a day means that whole day.";
 const DAY_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+/** Midnight, or the last minute of a day, written in UTC. */
+const UTC_DAY_EDGE = /[T ](?:00:00(?::00(?:\.0+)?)?|23:59(?::59(?:\.\d+)?)?)(?:Z|[+-]00:?00)$/i;
 const LOCAL_TIME = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,6})?)?$/;
 const WITH_OFFSET = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})$/i;
 
@@ -321,7 +323,13 @@ function whenOf(value: unknown, zone: string): string {
   }
   if (WITH_OFFSET.test(text)) {
     const at = new Date(text.replace(" ", "T")).getTime();
-    return Number.isFinite(at) ? new Date(at).toISOString() : refuse(TIME_TAKES);
+    if (!Number.isFinite(at)) return refuse(TIME_TAKES);
+    // Midnight or the last minute in UTC is how a whole day gets written by habit. Here it is another hour, and the
+    // day before or after for a task with no time, so it is not guessed at.
+    if (UTC_DAY_EDGE.test(text) && aheadAt(at, zone) !== 0) {
+      return refuse(`${text} is the edge of a day in UTC, which is another hour in this workspace. For a whole day write the day alone, as ${text.slice(0, 10)}. For a time write it with no offset.`);
+    }
+    return new Date(at).toISOString();
   }
   const local = LOCAL_TIME.exec(text);
   if (local === null) return refuse(TIME_TAKES);

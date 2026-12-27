@@ -302,16 +302,16 @@ describe("one question, start to finish", () => {
     const { transaction, asked } = reads([{ name: "Sample Customer One" }]);
     const { ask, requests } = scripted(
       turn(null, [call("query", { table: "contacts", columns: ["name"], limit: 5 })], 0.2),
-      turn("[[L1.1.name]] is waiting on a call back.", [], 0.3),
+      turn("[[L1.1.name]] is first on the list.", [], 0.3),
     );
     const answer = await louAnswer(env(), db, WHO, ASKED, { ask, transaction, embedder: embedder(0.0001), now: () => NOW });
 
     expect(answer).toEqual({
       outcome: "answered",
-      answer: "“Sample Customer One” is waiting on a call back.",
+      answer: "“Sample Customer One” is first on the list.",
       parts: [
         { kind: "record", text: "Sample Customer One", shape: "words", lookup: "L1", table: "contacts", column: "name", writtenBy: "unknown" },
-        { kind: "lou", text: " is waiting on a call back." },
+        { kind: "lou", text: " is first on the list." },
       ],
       costCents: 0.5001,
       steps: 2,
@@ -589,7 +589,7 @@ describe("facts come from the lookups, not from the model", () => {
     );
     const answer = await run(script);
     expect(answer.outcome).toBe("answered");
-    expect(answer.answer).toBe("Your customers are:\n\n- “Sample Customer One”\n- “Sample Customer Three”");
+    expect(answer.answer).toBe("Your customers are:\n\ncustomers, all of them:\n- “Sample Customer One”\n- “Sample Customer Three”");
     expect(answer.steps).toBe(3);
     expect(script.requests[2]?.messages.at(-1)).toEqual({
       role: "system",
@@ -725,6 +725,7 @@ describe("facts come from the lookups, not from the model", () => {
     // And nothing of the record is in what the model is told when an answer is sent back.
     const again = scripted(lookUp, turn("Dana Whitfield is owed 950 dollars."), turn("[[L1.1.name]]"));
     await run(again, WHO, reads(planted).transaction);
-    expect(again.requests[2]?.messages.at(-1)?.content).not.toMatch(/Dana|900|owed/);
+    // A word it quotes back is one of a fixed list that the model itself typed, never a piece of the record.
+    expect(again.requests[2]?.messages.at(-1)?.content).not.toMatch(/Dana|900|dollars|tell the owner/);
   });
 });

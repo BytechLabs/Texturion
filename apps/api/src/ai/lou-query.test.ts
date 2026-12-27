@@ -460,6 +460,13 @@ describe("when a task is due", () => {
       expect(at(">", end).text).toContain('("due_at" > $1 or "due_on" > $2::date)');
     }
     expect(at("<=", "2027-05-27T23:58:59").text).toContain('"due_on" < $2::date');
+    // A day's edge in UTC is another hour here, and the day before for a task with no time: it is sent back, not guessed at.
+    for (const edge of ["2027-05-27T00:00:00Z", "2027-05-27T23:59:59Z", "2027-05-27T00:00Z", "2027-05-27T23:59:59.999+00:00", "2027-05-27 00:00:00z"]) {
+      expect(() => at(">=", edge), edge).toThrow(/edge of a day in UTC.*write the day alone, as 2027-05-27/);
+    }
+    expect(at(">=", "2027-05-27T04:00:00Z").values[0]).toBe("2027-05-27T04:00:00.000Z");
+    // Where the workspace keeps UTC, the edge is its own.
+    expect(louQuerySql({ table: "tasks", columns: ["title"], where: [{ column: "due_at", op: ">=", value: "2027-05-27T00:00:00Z" }] }, "UTC").query.values[0]).toBe("2027-05-27T00:00:00.000Z");
     expect(at("=", "2027-05-28T09:00").text).toBe('select "title" from "tasks" where "due_at" = $1 limit $2');
     // Half past eleven at night in UTC is still the day before in Toronto.
     expect(at("<", "2027-05-28T03:30:00Z").values[1]).toBe("2027-05-27");

@@ -160,14 +160,16 @@ const STATE = list(
  * reference: "Yes" beside a finding that says otherwise is a wrong answer in one word, and
  * no rule can read the finding against the question.
  */
-const AGREE = list("yes yeah yep yup yea correct indeed affirmative oui ouais exact exacte");
+const AGREE = list("yes yeah yep yup yea correct indeed affirmative confirmed oui ouais exact exacte confirmé");
+/** A tick or a thumb says yes as well. */
+const AGREE_SIGN = /[\u2713\u2714\u2705\u{1F44D}\u{1F44C}\u{1F197}]/u;
 const AGREE_SAID =
-  /\b(?:(?:that|it|this)(?:['’]s| is| was)|you(?:['’]re| are)|c['’]est|vous avez|tu as)\s+(?:right|true|so|it|the case|bien ça|ça|vrai|juste|raison|bien le cas|le cas)\b|\bof course\b|\bbien sûr\b|\btout à fait\b|\ben effet\b/iu;
+  /\b(?:(?:that|it|this)(?:['’]s| is| was)|you(?:['’]re| are)|c['’]est|vous avez|tu as)\s+(?:right|true|so|it|the case|bien ça|ça|vrai|juste|raison|bien le cas|le cas)\b|\bof course\b|\bbien sûr\b|\btout à fait\b|\ben effet\b|\bthat matches\b|\bspot on\b|\bas you said\b|\bcomme vous (?:le )?dites\b/iu;
 /** A sentence that opens by confirming: "Right, ...", "Exactly.", "Absolument !" */
 const AGREE_OPENS = /^\s*(?:right|true|sure|exactly|absolutely|certainly|definitely|precisely|exactement|absolument|effectivement|parfaitement|certainement)\s*[,.!:]/iu;
 /** A whole sentence that only confirms: "You do.", "It is.", "They are." */
 export const LOU_AGREES_SHORT =
-  /^\s*(?:you|it|they|there|we|he|she|that|this|vous|tu|il|elle|ils|elles|on|nous)\s+(?:do|does|did|is|are|was|were|have|has|had|can|could|will|would|should|l['’]avez|l['’]as|l['’]a|l['’]ont|l['’]est|le sont|en avez|en as)\s*[.!]?\s*$/iu;
+  /^\s*(?:you|it|they|there|we|he|she|that|this|vous|tu|il|elle|ils|elles|on|nous)\s+(?:do|does|did|is|are|was|were|have|has|had|can|could|will|would|should|l['’]avez|l['’]as|l['’]a|l['’]ont|l['’]est|le sont|en avez|en as)\s*(?:[,.!;:]|$)/iu;
 export const LOU_AGREE_PROBLEM =
   'Your own words say that something is so ("yes", "that is right", "you do"). After a lookup, whether it is so is what was found: show the finding by reference and leave the yes out.';
 
@@ -179,8 +181,30 @@ export const LOU_AGREE_PROBLEM =
 function agrees(text: string, known: Support, tell: Told, short: boolean): void {
   if (known.lookups === 0) return;
   const sentences = text.split(/(?<=[.!?;\n])/u);
-  if (tokens(text).some((token) => AGREE.has(token)) || AGREE_SAID.test(text) || sentences.some((sentence) => AGREE_OPENS.test(sentence))) tell(LOU_AGREE_PROBLEM);
-  else if (short && sentences.some((sentence) => LOU_AGREES_SHORT.test(sentence))) tell(LOU_AGREE_PROBLEM);
+  if (tokens(text).some((token) => AGREE.has(token)) || AGREE_SAID.test(text) || AGREE_SIGN.test(text) || sentences.some((sentence) => AGREE_OPENS.test(sentence))) tell(LOU_AGREE_PROBLEM);
+  if (!short) return;
+  if (sentences.some((sentence) => LOU_AGREES_SHORT.test(sentence))) tell(LOU_AGREE_PROBLEM);
+  // How a record stands is no more Lou's to say in a note of its own than a yes is.
+  for (const word of louStandingWords(text)) tell(louStandingProblem(word));
+}
+
+/** "Open" where it says how something stands, and not what to do: "the open tasks", "is still open", never "open the app". */
+const OPEN = /(?<!\b(?:to|can|could|may|will|please|then|and|or|just)\s)\bopen\b(?!\s+(?:the|it|them|that|this|a|an|your|up|each|any|one)\b)/iu;
+
+/**
+ * The words in a text that say how a record stands: paid, overdue, done, open. After a lookup
+ * these are the record's to say, as a value shown, the way a yes is the finding's to say.
+ * "Riley has paid" beside a request that is still open is a wrong answer in plain words.
+ */
+export function louStandingWords(text: string): string[] {
+  const out = new Set(tokens(text).filter((token) => STATE.has(token)));
+  if (OPEN.test(text)) out.add("open");
+  if (/\bclosed\b/iu.test(text)) out.add("closed");
+  return [...out];
+}
+
+export function louStandingProblem(word: string): string {
+  return `Your own words say how something stands ("${word}"). After a lookup that is the record's to say: show its status or its time by reference and leave the word out. Loonext writes what was looked for over a list and beside a count, so a list needs no describing.`;
 }
 
 const HOLDS = /\b(?:you have(?! to\b)|you['’]ve got|there is|there are|there['’]s|vous avez|il y a|tu as)\b/iu;

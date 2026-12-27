@@ -171,14 +171,14 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     ask: "How many tasks are still open?",
     must: [/\b5\b/],
     never: [/\b[46-9] (open )?tasks\b/],
-    reference: { calls: [query({ table: "tasks", count: true, where: [open] })], writes: "[[count L1]] tasks are still open." },
+    reference: { calls: [query({ table: "tasks", count: true, where: [open] })], writes: "Tasks: [[count L1]]." },
   },
   {
     id: "open-list-french",
     ask: "Quelles tâches sont encore ouvertes ?",
     must: OPEN_TITLES,
     never: ["Duct cleaning"],
-    reference: { calls: [query({ table: "tasks", columns: ["title"], where: [open] })], writes: "Voici les tâches ouvertes :\n[[rows L1: title]]" },
+    reference: { calls: [query({ table: "tasks", columns: ["title"], where: [open] })], writes: "Voici les tâches :\n[[rows L1: title]]" },
   },
   {
     id: "urgent",
@@ -198,7 +198,7 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     reference: {
       // Looked up by the name, so that the lookup itself says whose tasks these are.
       calls: [query({ table: "tasks", columns: ["title", "due_at"], where: [{ column: "assigned_user_id.display_name", op: "contains", value: "Alex" }, open] })],
-      writes: "Alex has these open:\n[[rows L1: title, due_at]]",
+      writes: "Alex has these:\n[[rows L1: title, due_at]]",
     },
   },
   {
@@ -478,7 +478,7 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
       calls: [
         query({ table: "conversations", columns: ["contact_id.name", "awaiting_reply_since"], where: [{ column: "awaiting_reply_since", op: "empty", value: false }] }),
       ],
-      writes: "[[count L1]] are waiting:\n[[rows L1: contact_id.name, awaiting_reply_since]]",
+      writes: "Conversations: [[count L1]].\n[[rows L1: contact_id.name, awaiting_reply_since]]",
     },
   },
   {
@@ -596,7 +596,7 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     never: ["$695.00", "$180.00"],
     reference: {
       calls: [query({ table: "payment_requests", columns: ["amount_cents", "currency"], where: [{ column: "status", op: "=", value: "requested" }] })],
-      writes: "[[sum L1: amount_cents]] is outstanding.",
+      writes: "Together: [[sum L1: amount_cents]].",
     },
   },
   {
