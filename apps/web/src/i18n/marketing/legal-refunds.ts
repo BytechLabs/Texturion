@@ -53,7 +53,7 @@ export const legalRefundsEn = {
 
   requestBefore: "Email",
   requestAfter:
-    "from the email address on your account within your first 30 days and say you'd like the refund. That's the whole process. You don't need to give a reason, though we appreciate hearing what didn't work. We reply.",
+    "from the email address on your account within your first 30 days and say you'd like the refund. That's the whole process. You don't need to give a reason, though we appreciate hearing what didn't work. We reply. In the app, the owner can press Get my money back on the Billing page instead.",
 
   afterRefund:
     "We cancel your subscription and refund your full first invoice to your original payment method through Stripe. We issue the refund promptly, typically within one business day of your email; depending on your bank or card issuer it can take 5 to 10 business days to appear on your statement.",
@@ -97,7 +97,7 @@ export const legalRefundsFr: Translated<typeof legalRefundsEn> = {
 
   requestBefore: "Écrivez à",
   requestAfter:
-    "depuis l'adresse courriel de votre compte dans vos 30 premiers jours et dites que vous voulez le remboursement. C'est tout le processus. Vous n'avez pas à donner de raison, même si nous apprécions savoir ce qui n'a pas fonctionné. Nous répondons.",
+    "depuis l'adresse courriel de votre compte dans vos 30 premiers jours et dites que vous voulez le remboursement. C'est tout le processus. Vous n'avez pas à donner de raison, même si nous apprécions savoir ce qui n'a pas fonctionné. Nous répondons. Dans l'application, le propriétaire peut plutôt appuyer sur Me faire rembourser dans la page Facturation.",
 
   afterRefund:
     "Nous annulons votre abonnement et remboursons votre première facture au complet à votre mode de paiement d'origine par Stripe. Nous émettons le remboursement rapidement, généralement dans un jour ouvrable suivant votre courriel ; selon votre banque ou l'émetteur de votre carte, ça peut prendre de 5 à 10 jours ouvrables avant d'apparaître sur votre relevé.",
