@@ -3,15 +3,16 @@
  *
  * The saved replies: a plain list whose rows open the editor, with deleting inside it.
  */
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import TemplatesSettingsPage from "./page";
 
-const { viewer, templates, deleteTemplate, mutation } = vi.hoisted(() => ({
+const { viewer, templates, deleteTemplate, updateTemplate, mutation } = vi.hoisted(() => ({
   viewer: { role: "owner" },
   templates: { rows: [] as Record<string, unknown>[] },
   deleteTemplate: vi.fn(),
+  updateTemplate: vi.fn(),
   mutation: () => ({ isPending: false, mutate: vi.fn() }),
 }));
 
@@ -27,7 +28,7 @@ vi.mock("@/lib/api/templates", () => ({
     refetch: vi.fn(),
   }),
   useCreateTemplate: mutation,
-  useUpdateTemplate: mutation,
+  useUpdateTemplate: () => ({ isPending: false, mutate: updateTemplate }),
   useDeleteTemplate: () => ({ isPending: false, mutate: deleteTemplate }),
 }));
 vi.mock("@/lib/api/companies", () => ({ useCompany: () => ({ data: undefined }) }));
@@ -36,6 +37,7 @@ vi.mock("@/components/settings/tag-management-card", () => ({ TagManagementCard:
 beforeEach(() => {
   viewer.role = "owner";
   deleteTemplate.mockReset();
+  updateTemplate.mockReset();
   templates.rows = [
     {
       id: "t-1",
@@ -50,17 +52,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the saved replies", () => {
-  it("shows the name and the words, and says who changed it only in the editor", () => {
+  it("shows the name and the words", () => {
     render(<TemplatesSettingsPage />);
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
       "New template",
       "On my wayOn our way. See you in about 20 minutes.",
     ]);
-    expect(screen.queryByText(/by Dana/)).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: /^On my way/ }));
-    const editor = within(screen.getByRole("dialog", { name: "Edit template" }));
-    expect(editor.getByText(/^Updated .* by Dana$/)).toBeInstanceOf(Element);
   });
 
   it("names the blanks in the list, and on the buttons that insert them", () => {
@@ -71,8 +68,30 @@ describe("the saved replies", () => {
     fireEvent.click(screen.getByRole("button", { name: /^On my way/ }));
     fireEvent.click(screen.getByRole("button", { name: "Address" }));
     expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toBe(
-      "Hi {first_name}, we're on our way. {address}",
+      "Hi [first name], we're on our way. [address]",
     );
+  });
+
+  it("stores the blanks as the server reads them", async () => {
+    templates.rows[0].body = "Hi {first_name}, we're on our way.";
+    render(<TemplatesSettingsPage />);
+    fireEvent.click(screen.getByRole("button", { name: /^On my way/ }));
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Hello [first name], we're on our way." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(updateTemplate).toHaveBeenCalled());
+    expect(updateTemplate.mock.calls[0][0].patch.body).toBe(
+      "Hello {first_name}, we're on our way.",
+    );
+  });
+
+  it("previews a message only when something in it will be filled in", () => {
+    render(<TemplatesSettingsPage />);
+    fireEvent.click(screen.getByRole("button", { name: /^On my way/ }));
+    expect(screen.queryByText("Preview (for Dana)")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "First name" }));
+    expect(screen.getByText("Preview (for Dana)")).toBeInstanceOf(Element);
   });
 
   it("speaks of parts only once a text is sent in more than one", () => {
@@ -98,13 +117,6 @@ describe("the saved replies", () => {
     expect(field.placeholder).toBe("");
     fireEvent.change(field, { target: { value: "" } });
     expect(screen.getByRole("button", { name: "Quoting" })).toBeInstanceOf(Element);
-  });
-
-  it("says how long ago a template changed in words", () => {
-    templates.rows[0].updated_at = new Date(Date.now() - 8.5 * 60_000).toISOString();
-    render(<TemplatesSettingsPage />);
-    fireEvent.click(screen.getByRole("button", { name: /^On my way/ }));
-    expect(screen.getByText("Updated 8 minutes ago by Dana")).toBeInstanceOf(Element);
   });
 
   it("closes the editor before it asks about deleting", () => {

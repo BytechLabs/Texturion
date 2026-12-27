@@ -35,7 +35,7 @@ describe(BusinessCard, () => {
     draw();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 
-    fireEvent.change(screen.getByLabelText("Company name"), {
+    fireEvent.change(screen.getByLabelText("Business name"), {
       target: { value: " Reed & Sons " },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -44,7 +44,7 @@ describe(BusinessCard, () => {
 
   it("does not save an empty name", () => {
     draw();
-    fireEvent.change(screen.getByLabelText("Company name"), { target: { value: " " } });
+    fireEvent.change(screen.getByLabelText("Business name"), { target: { value: " " } });
     expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
   });
 

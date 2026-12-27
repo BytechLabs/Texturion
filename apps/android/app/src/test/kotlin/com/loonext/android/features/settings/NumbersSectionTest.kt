@@ -74,13 +74,19 @@ class NumbersSectionTest {
         """{"id":"n$e164","status":"$status","country":"CA","number_e164":"$e164","source":"$source",
             "has_own_settings":$hasOwnSettings,"created_at":"2026-01-01T00:00:00Z"}"""
 
-    private fun show(plan: String, vararg numbers: String, role: String = "owner", fromBanner: String? = null) {
+    private fun show(
+        plan: String,
+        vararg numbers: String,
+        role: String = "owner",
+        fromBanner: String? = null,
+        textsUs: Boolean = false,
+    ) {
         server.answer("GET /v1/numbers", page(*numbers))
         val company = CompanyView(
             id = "co_1",
             name = "Northside Plumbing",
             country = "CA",
-            us_texting_enabled = false,
+            us_texting_enabled = textsUs,
             requested_area_code = "416",
             timezone = "America/Toronto",
             subscription_status = SubscriptionStatus.ACTIVE,
@@ -135,6 +141,31 @@ class NumbersSectionTest {
         waitFor("Who can use this number")
         compose.onNodeWithText("How this number answers").assertDoesNotExist()
         compose.onNodeWithText("When this number is open").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an approved registration is one line`() {
+        server.answer(
+            "GET /v1/registration",
+            """{"brand":{"kind":"brand","status":"approved"},
+                "campaign":{"kind":"campaign","status":"approved","approved_at":"2026-11-22T16:00:00Z"}}""",
+        )
+        show("starter", number("+14165550142"), textsUs = true)
+        waitFor("Approved Nov 22, 2026")
+        compose.onNodeWithText("US texting registration").assertExists()
+        compose.onNodeWithText("US carriers must approve", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the website button is one row, and asks for its code when it is opened`() {
+        server.answer("GET /v1/company/widget-key", """{"widget_key":"wk_1"}""")
+        show("starter", number("+14165550142"))
+        waitFor("Text us button for your website")
+        assertFalse("GET /v1/company/widget-key" in server.asked)
+        compose.onNodeWithText("Text us button for your website").performScrollTo().performClick()
+        waitFor("Copy")
+        compose.onNodeWithText("wk_1", substring = true).assertExists()
+        compose.onNodeWithText("Which number website messages land on").assertDoesNotExist()
     }
 
     @Test

@@ -53,7 +53,7 @@ function only(client: SettingsClient, row: SettingsIndexEntry): SettingsIndexEnt
 export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   // Workspace
   entry("workspace", "workspace-name",
-    ["Company name", "business name", "workspace name", "rename", "logo", "brand", "branding", "name"],
+    ["Business name", "company name", "workspace name", "rename", "logo", "brand", "branding", "name"],
     ["Nom de l'entreprise", "nom du commerce", "nom de l'espace", "renommer", "logo", "marque", "image de marque"]),
   entry("workspace", "business-identification",
     ["Business identification", "legal name", "ein", "business number", "address", "website", "registration", "brand"],

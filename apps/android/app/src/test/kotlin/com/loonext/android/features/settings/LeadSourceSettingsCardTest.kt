@@ -55,7 +55,7 @@ class LeadSourceSettingsCardTest {
             showMessage = { said = it },
         )
         compose.setContent {
-            LoonextTheme { Column { rememberLeadSources(scope)?.let { LeadSourceSettingsCard(it) } } }
+            LoonextTheme { Column { rememberLeadSources(scope)?.takeIf { it.all != null }?.let { LeadSourcesRow(it) } } }
         }
     }
 

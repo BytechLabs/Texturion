@@ -59,9 +59,9 @@ struct NumbersSectionView: View {
                     }
                 }
                 let need = company.needs_you
-                let isRegistrationStuck = need?.kind.hasPrefix("registration_") == true
+                let isRegistrationStuck = isUnfinished && need?.kind.hasPrefix("registration_") == true
                 if isRegistrationStuck {
-                    RegistrationBlock(
+                    RegistrationCard(
                         scope: scope, company: company, registration: data.registration, onChanged: refresh
                     )
                 }
@@ -75,7 +75,7 @@ struct NumbersSectionView: View {
                 // Directly under the numbers while it is what stops them texting,
                 // and out of the way once it is done.
                 if isUnfinished && !isRegistrationStuck {
-                    RegistrationBlock(
+                    RegistrationCard(
                         scope: scope, company: company, registration: data.registration, onChanged: refresh
                     )
                 }
@@ -91,21 +91,26 @@ struct NumbersSectionView: View {
                         onChanged: refresh
                     )
                 }
-                // #232: gated on the capability the API gates the key with: a card
-                // that renders a 403 is a worse answer than no card.
-                if MemberRole.has(scope.role, Capability.settingsManage) {
-                    WebsiteWidgetCard(
-                        scope: scope,
-                        company: company,
-                        numbers: data.numbers,
-                        onCompanyUpdated: { _ in onRefreshCompany() }
-                    )
-                }
-                if let sources { LeadSourceSettingsCard(sources: sources) }
-                if !isUnfinished && !isRegistrationStuck {
-                    RegistrationBlock(
-                        scope: scope, company: company, registration: data.registration, onChanged: refresh
-                    )
+                // CA without US texting has nothing to register yet, and is offered it instead.
+                let mayEnableUs = company.country == "CA" && !company.us_texting_enabled
+                RowsCard(
+                    MemberRole.has(scope.role, Capability.settingsManage)
+                        ? AnyView(
+                            WebsiteWidgetRow(
+                                scope: scope,
+                                company: company,
+                                numbers: data.numbers,
+                                onCompanyUpdated: { _ in onRefreshCompany() }
+                            )
+                        ) : nil,
+                    sources.flatMap { $0.all == nil ? nil : AnyView(LeadSourcesRow(sources: $0)) },
+                    isUnfinished || mayEnableUs
+                        ? nil : AnyView(ApprovedRegistrationRow(registration: data.registration))
+                )
+                if mayEnableUs {
+                    // #328: `billedIn` is this workspace's own currency, or its country's when the
+                    // column was redacted for this reader.
+                    EnableUsCard(scope: scope, currency: company.billedIn, onChanged: refresh)
                 }
             }
         }

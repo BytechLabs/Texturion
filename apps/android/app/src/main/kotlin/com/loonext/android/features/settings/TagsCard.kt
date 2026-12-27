@@ -36,11 +36,9 @@ import com.loonext.android.core.model.TagUsage
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LoadError
-import com.loonext.android.ui.common.TimedText
 import com.loonext.android.ui.common.assertAboveIme
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
@@ -102,18 +100,20 @@ fun TagsCard(
         is LoadState.Ready -> {
             val rows = current.value
             if (rows.isNotEmpty()) {
-                SettingsCard(
-                    anchor = "tags",
-                    title = t("settingsMore.tagsTitle"),
-                    description = t("settingsMore.tagsDesc"),
-                ) {
+                SettingsCard(title = t("settingsMore.tagsTitle"), anchor = "tags") {
                     rows.forEachIndexed { index, row ->
                         if (index > 0) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                         ItemRow(
                             title = row.name,
-                            detail = tagDetail(row),
+                            // How much it is used, and what it means when somebody has said.
+                            detail = plain(
+                                listOfNotNull(
+                                    usesLabel(row.uses),
+                                    row.description?.takeIf(String::isNotBlank),
+                                ).joinToString("\n"),
+                            ),
                             detailLines = 3,
                             onOpen = { editing = row }.takeIf { canManage },
                         )
@@ -160,18 +160,6 @@ fun TagsCard(
     }
 }
 
-/** How much a tag is used, and what it means when somebody has said. */
-@Composable
-private fun tagDetail(row: TagUsage): TimedText {
-    val uses = usesLabel(row.uses)
-    val description = row.description?.takeIf { it.isNotBlank() }
-    // Last used beside the count: a tag with forty uses and nothing since March is
-    // a category the crew has stopped believing in, and the count alone cannot say that.
-    return timedText { time ->
-        listOfNotNull(uses + lastUsedSuffix(row.last_used, time), description).joinToString("\n")
-    }
-}
-
 /** What can be done with one tag: say what it means, or fold it into another. */
 @Composable
 private fun TagDialog(
@@ -206,7 +194,7 @@ private fun TagDialog(
                 if (canMerge) {
                     Spacer(Modifier.height(10.dp))
                     SecondaryButton(compact = true, enabled = !saving, onClick = onMerge) {
-                        Text(t("settingsMore.merge"))
+                        Text(t("settingsMore.mergeInto"))
                     }
                 }
             }
@@ -239,15 +227,7 @@ private fun TagDialog(
 /** Mirrors tags_description_len: a sentence, not a policy. */
 private const val TAG_DESCRIPTION_MAX = 200
 
-/** " · last 2d" when it has ever been used; nothing when it has not. */
-@Composable
-private fun lastUsedSuffix(iso: String?, time: (String?) -> String): String {
-    if (iso.isNullOrBlank()) return ""
-    val relative = time(iso)
-    return if (relative.isEmpty()) "" else t("settingsMore.tagLastUsed", "ago" to relative)
-}
-
-/** "never used" reads as a verdict; "0 threads" reads as a loading state. */
+/** "Never used" reads as a verdict; "0 threads" reads as a loading state. */
 @Composable
 private fun usesLabel(uses: Long): String = when (uses) {
     0L -> t("settingsMore.tagNeverUsed")
@@ -304,8 +284,7 @@ private fun MergeTagDialog(
                     Text(
                         t(
                             "settingsMore.mergeDirection",
-                            "uses" to usesLabel(from.uses)
-                                .replaceFirstChar { it.uppercase() },
+                            "uses" to usesLabel(from.uses),
                             "target" to target.name,
                             "tag" to from.name,
                         ),

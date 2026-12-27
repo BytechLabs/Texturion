@@ -11581,6 +11581,14 @@ Both pages explained themselves at length, and what mattered most came last or h
 - Nothing is priced that can't be bought, and nobody is criticised for a price we charge too.
 - The timeline of the first week is for US readers only, and closing lines follow the reader's country.
 
+## D255 - Numbers, Templates and Workspace are rows (amends D211)
+
+- **What is done once a year is a row that opens**: the button for a website, where customers come from, exporting, closing, business identification.
+- **A US registration shows only what it waits on.** Waiting for a code, the code box comes first and nothing else can be pressed but a new code. In review it is one line, with nothing to edit until the carriers answer. Approved it is one line at the foot.
+- Contact fields save one at a time, each in its own window.
+- Templates show [first name] in place of codes. Those without a category have a card of their own.
+- **The phones' settings list starts with plain rows**: who you are, your number, which copies, and handing the phone over. Its groups have the website's names and order.
+
 ## D256 - setting up asks one thing per screen (amends D178, D208)
 
 - **One question per screen, with Back.** The phones ask for the name and the number on two screens, as the website does. Business details for US texting are three short screens in place of one with eleven fields, and what is typed stays when going back.

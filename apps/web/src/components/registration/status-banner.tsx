@@ -141,10 +141,11 @@ export function WorkspaceStatusBanner({ isInSettings = false }: Readonly<{ isInS
   } else if (state.kind === "payment_issue") {
     rawAction = { href: billing, label: t("shell.needsYouUpdateCard") };
   } else if (state.kind === "otp_pending") {
+    // Numbers has the box for the code. The setup page has one for whoever can't open Numbers.
     rawAction = {
-        href: "/onboarding/setting-up",
-        label: t("shell.needsYouEnterCode"),
-      };
+      href: canOpen("numbers") ? `${numbers}#${REGISTRATION_ANCHOR}` : "/onboarding/setting-up",
+      label: t("shell.needsYouEnterCode"),
+    };
   } else if (state.kind === "rejected") {
     rawAction = { href: `${numbers}#${REGISTRATION_ANCHOR}`, label: t("shell.needsYouFix") };
   } else if (state.kind === "number_action_needed") {

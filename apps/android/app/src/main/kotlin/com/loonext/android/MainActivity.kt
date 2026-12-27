@@ -1259,7 +1259,7 @@ private fun ReadyShell(
                     }
 
                     Overlay.Registration -> OverlayScaffold(
-                        t("settingsMore.textingRegistration"),
+                        t("settingsMore.regSectionTitle"),
                         onBack = { pop() },
                     ) {
                         RegistrationScreen(graph = graph, companyId = companyId, me = hydratedMe, modifier = it)

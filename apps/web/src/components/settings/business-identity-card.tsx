@@ -1,8 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
-import { SettingsCard } from "@/components/settings/section";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ItemRow } from "@/components/ui/item-row";
 import { useT } from "@/i18n/provider";
 import type { CompanyView, RegistrationRow } from "@/lib/api/types";
 
@@ -20,6 +30,7 @@ export function BusinessIdentityCard({
   brand: RegistrationRow;
 }) {
   const t = useT();
+  const [open, setOpen] = useState(false);
   const { data } = brand;
   const legalName = brand.sole_proprietor
     ? `${field(data, "firstName")} ${field(data, "lastName")}`.trim()
@@ -43,24 +54,35 @@ export function BusinessIdentityCard({
   if (rows.length === 0) return null;
 
   return (
-    <SettingsCard id="business-identification"
-      title={t("appShell.workspaceIdentityTitle")}
-      description={t("appShell.workspaceIdentityDescription")}
-    >
-      <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
-        {rows.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="min-w-0 break-words">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <Link
-        href="/settings/numbers"
-        className="mt-4 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
-      >
-        {t("appShell.workspaceManageRegistration")}
-      </Link>
-    </SettingsCard>
+    <div id="business-identification">
+      <ItemRow
+        title={t("appShell.workspaceIdentityTitle")}
+        detail={legalName}
+        onOpen={() => setOpen(true)}
+      />
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("appShell.workspaceIdentityTitle")}</DialogTitle>
+            <DialogDescription>{t("appShell.workspaceIdentityDescription")}</DialogDescription>
+          </DialogHeader>
+          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[8rem_1fr]">
+            {rows.map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="mb-2 min-w-0 break-words sm:mb-0">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <DialogFooter>
+            <Button asChild variant="outline">
+              <Link href="/settings/numbers#us-registration">
+                {t("appShell.workspaceManageRegistration")}
+              </Link>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

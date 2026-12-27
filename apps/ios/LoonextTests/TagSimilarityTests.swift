@@ -114,7 +114,7 @@ final class TagSimilarityTests: XCTestCase {
     /// The merge sentence's number, which is the only thing an admin reads
     /// before an irreversible operation.
     func testUsesLabelReadsAsAVerdictNotALoadingState() {
-        XCTAssertEqual(usesLabel(0), "never used")
+        XCTAssertEqual(usesLabel(0), "Never used")
         XCTAssertEqual(usesLabel(1), "1 conversation")
         XCTAssertEqual(usesLabel(12), "12 conversations")
     }
