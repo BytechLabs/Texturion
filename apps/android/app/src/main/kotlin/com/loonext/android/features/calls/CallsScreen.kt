@@ -135,7 +135,6 @@ import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -550,7 +549,7 @@ fun CallsScreen(
                         }
                     } else {
                         val groups =
-                            remember(resolved, logLocale) { groupByDay(resolved, logLocale) }
+                            remember(resolved, logLocale) { groupByDay(foldCalls(resolved), logLocale) }
                         val toReturn = remember(resolved) { callsToReturn(resolved) }
                         LazyColumn(
                             Modifier.fillMaxSize(),
@@ -561,7 +560,7 @@ fun CallsScreen(
                                 bottom = 24.dp,
                             ),
                         ) {
-                            groups.forEach { (label, calls) ->
+                            groups.forEach { (label, rows) ->
                                 item(key = "hdr-$label") {
                                     SectionHeader(
                                         label,
@@ -576,7 +575,7 @@ fun CallsScreen(
                                             .fillMaxWidth()
                                             .animateItem(),
                                     ) {
-                                        calls.forEachIndexed { index, call ->
+                                        rows.forEachIndexed { index, (call, times) ->
                                             key(call.id) {
                                                 CallRow(
                                                     call = call,
@@ -584,6 +583,7 @@ fun CallsScreen(
                                                     companyId = companyId,
                                                     blocked = callRecord.isBlocked(call),
                                                     waits = call.id in toReturn,
+                                                    times = times,
                                                     // #734: a tap on the row
                                                     // opens the call's details, never the conversation.
                                                     onOpen = { onOpenCall(call.call_session_id) },
@@ -592,7 +592,7 @@ fun CallsScreen(
                                                     actions = callRecord.of(call),
                                                     onAction = { actionId -> callRecord.perform(actionId, call) },
                                                 )
-                                                if (index < calls.lastIndex) RowDivider()
+                                                if (index < rows.lastIndex) RowDivider()
                                             }
                                         }
                                     }
@@ -992,10 +992,14 @@ internal fun CallRow(
     blocked: Boolean = false,
     /** False when the same caller has a newer call to return, so only that one asks. */
     waits: Boolean = true,
+    /** How many times in a row they rang, when the row stands for all of them. */
+    times: Int = 1,
 ) {
     val offersCallBack = waits && callWantsCallBack(call) && !blocked
     // Nobody calls a blocked number back, so it isn't marked as waiting.
     val missed = waits && isActionableMiss(call) && !blocked
+    val fresh = isNewVoicemail(call) && !blocked
+    val plays = playsInRow(call, fresh) && !blocked
     val onMessage = if (callCanMessage(call)) {
         { onAction(CallActionId.TEXT) }
     } else {
@@ -1087,7 +1091,7 @@ internal fun CallRow(
                         Text(
                             name,
                             fontSize = 13.5.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = if (fresh) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).copyPhoneNumberOnHold(
@@ -1107,6 +1111,8 @@ internal fun CallRow(
                             maxLines = 1,
                             softWrap = false,
                         )
+                        // The inbox's dot for a text nobody has read. The words below say the same.
+                        if (fresh) AttentionDot(size = 8.dp)
                     }
                     Row(
                         Modifier.padding(top = 2.dp),
@@ -1155,19 +1161,19 @@ internal fun CallRow(
                             modifier = Modifier.size(IconSize.Small),
                         )
                         Text(
-                            callOutcomeLabel(call, LocalAppLocale.current, withReason = !blocked),
+                            if (fresh) {
+                                t("shell.callHistoryNewVoicemail")
+                            } else {
+                                callOutcomeLabel(call, LocalAppLocale.current, withReason = !blocked, times = times)
+                            },
                             fontSize = 11.5.sp,
                             // Coral for the actionable inbound miss — the row's one
-                            // tinted element; everything else stays quiet.
-                            fontWeight = if (missed) {
-                                FontWeight.SemiBold
-                            } else {
-                                FontWeight.Normal
-                            },
-                            color = if (missed) {
-                                coral
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                            // tinted element. A new voicemail is in ink; everything else stays quiet.
+                            fontWeight = if (missed || fresh) FontWeight.SemiBold else FontWeight.Normal,
+                            color = when {
+                                missed -> coral
+                                fresh -> MaterialTheme.colorScheme.onSurface
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             // #566: THE one element allowed to yield, and the only
                             // one that can be long — "Answered by <display_name> ·
@@ -1183,6 +1189,7 @@ internal fun CallRow(
                             modifier = Modifier.weight(1f, fill = false),
                         )
                     }
+                    if (!plays) VoicemailFirstWords(call)
                 }
                 if (offersCallBack && onDialBack != null) {
                     // #734: the one inline action, a full 48dp target with
@@ -1207,37 +1214,14 @@ internal fun CallRow(
                 }
             }
         }
-        if (call.outcome == CallOutcome.VOICEMAIL && (call.voicemail_seconds ?: 0) > 0) {
-            VoicemailPlayerRow(
-                repo = repo,
-                companyId = companyId,
-                sessionId = call.call_session_id,
-                seconds = call.voicemail_seconds ?: 0,
-                transcriptShown = !call.voicemail_transcript.isNullOrBlank(),
-                modifier = Modifier.padding(start = 64.dp, end = 15.dp, bottom = 12.dp),
+        if (plays) {
+            NewVoicemail(
+                call,
+                repo,
+                companyId,
+                onRowTap = onOpen,
+                Modifier.padding(start = 64.dp, end = 15.dp, bottom = 12.dp),
             )
-            // #367: the two lines that answer "do I need to call back", ABOVE
-            // the transcript they were read out of. A shortcut printed after the
-            // thing it shortens is not one.
-            VoicemailIntakeSummary(
-                call.voicemail_intake,
-                Modifier.padding(start = 64.dp, end = 15.dp, bottom = 6.dp),
-            )
-            // What it says, for the times playing it is not an option: on a
-            // roof, in a truck, next to a running compressor. The player stays
-            // above it: the recording is the record, this is the shortcut.
-            call.voicemail_transcript?.takeIf { it.isNotBlank() }?.let { transcript ->
-                VoicemailTranscript(
-                    transcript,
-                    // Inside this row's own clickable Column — without forwarding,
-                    // combinedClickable would eat the tap that opens the thread.
-                    modifier = Modifier.padding(
-                        start = 64.dp,
-                        end = 15.dp,
-                        bottom = 10.dp,
-                    ),
-                )
-            }
         }
     }
     RecordMenu(
@@ -1342,6 +1326,56 @@ internal fun VoicemailIntakeSummary(intake: VoicemailIntake?, modifier: Modifier
     }
 }
 
+/** Whether a row plays its voicemail. Playing it makes it heard, and the player must not go while it plays. */
+@Composable
+internal fun playsInRow(call: Call, fresh: Boolean): Boolean {
+    var opened by remember(call.id) { mutableStateOf(fresh) }
+    if (fresh && !opened) opened = true
+    return opened && (call.voicemail_seconds ?: 0) > 0
+}
+
+/** The player, then what they want, or else what they said. The call's page has both. */
+@Composable
+internal fun NewVoicemail(
+    call: Call,
+    repo: CallsRepository,
+    companyId: String,
+    onRowTap: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val words = call.voicemail_transcript?.takeIf { it.isNotBlank() }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        VoicemailPlayerRow(
+            repo = repo,
+            companyId = companyId,
+            sessionId = call.call_session_id,
+            seconds = call.voicemail_seconds ?: 0,
+            transcriptShown = words != null,
+            onRowTap = onRowTap,
+        )
+        if (call.voicemail_intake.lines().isNotEmpty()) {
+            VoicemailIntakeSummary(call.voicemail_intake)
+        } else if (words != null) {
+            VoicemailTranscript(words, onRowTap = onRowTap)
+        }
+    }
+}
+
+/** The first words of a voicemail that plays on the call's page. */
+@Composable
+internal fun VoicemailFirstWords(call: Call, modifier: Modifier = Modifier) {
+    if (call.outcome != CallOutcome.VOICEMAIL) return
+    val words = call.voicemail_transcript?.replace('\n', ' ')?.trim()?.ifEmpty { null } ?: return
+    Text(
+        words,
+        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.padding(top = 2.dp),
+    )
+}
+
 /** The colour of a call somebody still has to return. */
 @Composable
 internal fun missedInk(): Color = MaterialTheme.colorScheme.error
@@ -1355,20 +1389,19 @@ internal fun directionIcon(call: Call): ImageVector = when {
 
 /** Newest-first log → ordered day buckets ("Today", "Yesterday", "Jul 8"). */
 private fun groupByDay(
-    calls: List<Call>,
+    rows: List<FoldedCall>,
     locale: String? = null,
-): List<Pair<String, List<Call>>> {
+): List<Pair<String, List<FoldedCall>>> {
     val today = LocalDate.now()
-    val groups = LinkedHashMap<String, MutableList<Call>>()
-    calls.forEach { call ->
-        groups.getOrPut(dayLabel(call.started_at, today, locale)) { mutableListOf() }.add(call)
+    val groups = LinkedHashMap<String, MutableList<FoldedCall>>()
+    rows.forEach { row ->
+        groups.getOrPut(dayLabel(row.call, today, locale)) { mutableListOf() }.add(row)
     }
     return groups.map { (label, list) -> label to list }
 }
 
-private fun dayLabel(iso: String, today: LocalDate, locale: String? = null): String {
-    val date = parseServerTime(iso)?.atZone(ZoneId.systemDefault())?.toLocalDate()
-        ?: return AppStrings.translate(locale, "contactsTasks.earlier")
+private fun dayLabel(call: Call, today: LocalDate, locale: String? = null): String {
+    val date = callDay(call) ?: return AppStrings.translate(locale, "contactsTasks.earlier")
     return when {
         date == today -> AppStrings.translate(locale, "contactsTasks.today")
         date == today.minusDays(1) ->
@@ -1620,7 +1653,8 @@ internal fun VoicemailPlayerRow(
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
-        backfilledTranscript?.let {
+        // Once the row prints the words, they aren't said twice.
+        backfilledTranscript?.takeUnless { transcriptShown }?.let {
             VoicemailTranscript(
                 it,
                 onRowTap = onRowTap,

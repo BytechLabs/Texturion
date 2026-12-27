@@ -484,6 +484,7 @@ struct ContactDetailView: View {
                         companyId: companyId,
                         contactId: contact.id,
                         contactName: contact.displayName,
+                        isBlocked: blockedSender != nil,
                         conversations: conversations ?? [],
                         open: $openFolds,
                         onOpenConversation: onOpenConversation,

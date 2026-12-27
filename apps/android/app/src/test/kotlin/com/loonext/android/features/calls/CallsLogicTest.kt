@@ -9,6 +9,8 @@ import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.telephony.AudioRoute
 import com.loonext.android.telephony.CallPhase
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.contentOrNull
@@ -239,6 +241,69 @@ class CallsLogicTest {
             call(id = "ana", outcome = "missed").copy(contact_id = "ana", returned = true),
         )
         assertEquals(setOf("3", "leo", "hidden", "hidden-too"), callsToReturn(calls))
+    }
+
+    private fun ring(id: String, change: Call.() -> Call = { this }) =
+        call(id = id, outcome = "missed").copy(contact_id = "maria", started_at = yesterdayAt(12)).change()
+
+    private fun yesterdayAt(hour: Int, daysAgo: Long = 1) =
+        LocalDate.now().minusDays(daysAgo).atTime(hour, 0).atZone(ZoneId.systemDefault()).toInstant().toString()
+
+    private fun folded(vararg calls: Call) = foldCalls(calls.toList()).map { (call, times) -> call.id to times }
+
+    @Test
+    fun `somebody who rings several times in a row is one row, the newest`() {
+        assertEquals(listOf("3" to 3), folded(ring("3"), ring("2"), ring("1")))
+        assertEquals(
+            listOf("2" to 2),
+            folded(ring("2") { copy(direction = "outbound") }, ring("1") { copy(direction = "outbound") }),
+        )
+        val number: Call.() -> Call = { copy(contact_id = null, caller_e164 = "+14155550123") }
+        assertEquals(listOf("2" to 2), folded(ring("2", number), ring("1", number)))
+    }
+
+    @Test
+    fun `anything else in between keeps its own row`() {
+        val others = mapOf<String, Call.() -> Call>(
+            "another caller" to { copy(contact_id = "leo") },
+            "a call to them" to { copy(direction = "outbound") },
+            "a voicemail" to { copy(outcome = "voicemail") },
+            "a talk" to { copy(outcome = "answered") },
+            "another day" to { copy(started_at = yesterdayAt(12, daysAgo = 2)) },
+        )
+        for ((why, change) in others) {
+            assertEquals(why, listOf("a" to 1, "b" to 1, "c" to 1), folded(ring("a"), ring("b", change), ring("c")).take(3))
+        }
+        val hidden: Call.() -> Call = { copy(contact_id = null) }
+        assertEquals(listOf("a" to 1, "b" to 1), folded(ring("a", hidden), ring("b", hidden)))
+        val talked: Call.() -> Call = { copy(outcome = "answered") }
+        assertEquals(listOf("a" to 1, "b" to 1), folded(ring("a", talked), ring("b", talked)))
+    }
+
+    @Test
+    fun `a folded row says how many times, and not why`() {
+        val missed = ring("a") { copy(ended_reason = "caller_hung_up") }
+        val unanswered = missed.copy(direction = "outbound")
+        assertEquals("Missed 3 times", callOutcomeLabel(missed, times = 3))
+        assertEquals("Called 2 times, no answer", callOutcomeLabel(unanswered, times = 2))
+        assertEquals("Manqué 3 fois", callOutcomeLabel(missed, MessageLocale.FR_CA, times = 3))
+        assertEquals("Appelé 2 fois, sans réponse", callOutcomeLabel(unanswered, MessageLocale.FR_CA, times = 2))
+        assertEquals("Missed. The caller hung up", callOutcomeLabel(missed))
+    }
+
+    @Test
+    fun `a voicemail is new until somebody hears it or talks to them`() {
+        val new = call(outcome = "voicemail").copy(voicemail_heard = false)
+        assertTrue(isNewVoicemail(new))
+        assertFalse(isNewVoicemail(new.copy(voicemail_heard = true)))
+        assertFalse(isNewVoicemail(new.copy(returned = true)))
+        assertFalse(isNewVoicemail(new.copy(direction = "outbound")))
+        assertFalse(isNewVoicemail(new.copy(outcome = "missed")))
+        assertFalse("one in the Trash", isNewVoicemail(withoutVoicemail(new)))
+        val older = Json.decodeFromString<Call>(
+            """{"id":"c1","call_session_id":"s1","outcome":"voicemail","direction":"inbound","started_at":"2026-07-15T12:00:00Z"}""",
+        )
+        assertFalse("an older server doesn't say", isNewVoicemail(older))
     }
 
     /**

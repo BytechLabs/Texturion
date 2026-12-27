@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// Every call with a customer, newest first, behind one line. A voicemail plays where it stands.
+/// Every call with a customer, newest first, behind one line. A new voicemail plays where it stands.
 struct ContactCallsSection: View {
     let graph: AppGraph
     let companyId: String
     let contactId: String
+    let isBlocked: Bool
     @Binding var isOpen: Bool
-    let onOpenConversation: (@MainActor (String) -> Void)?
     let onReady: @MainActor () -> Void
 
     @State private var showsAll = false
@@ -50,16 +50,18 @@ struct ContactCallsSection: View {
 
     private func list(_ calls: [Call]) -> some View {
         let toReturn = callsToReturn(calls)
+        let rows = foldCalls(calls)
         return VStack(alignment: .leading, spacing: 0) {
-            ForEach(cappedContactRows(calls, showAll: showsAll), id: \.id) { call in
+            ForEach(cappedContactRows(rows, showAll: showsAll)) { row in
                 ContactCallRow(
-                    call: call, service: CallsService(api: graph.api), companyId: companyId,
-                    onOpen: openAction(for: call),
-                    waits: toReturn.contains(call.id)
+                    call: row.call, service: CallsService(api: graph.api), companyId: companyId,
+                    waits: toReturn.contains(row.id),
+                    times: row.times,
+                    isBlocked: isBlocked
                 )
             }
-            if !showsAll, calls.count > contactListCap {
-                ContactShowAll(count: calls.count) { showsAll = true }
+            if !showsAll, rows.count > contactListCap {
+                ContactShowAll(count: rows.count) { showsAll = true }
             } else if nextCursor != nil {
                 Button(AppStrings.translate(appLocale, "contactsTasks.showMore"), action: loadMore)
                     .buttonStyle(.secondary)
@@ -68,11 +70,6 @@ struct ContactCallsSection: View {
                     .disabled(loadingMore)
             }
         }
-    }
-
-    private func openAction(for call: Call) -> (@MainActor () -> Void)? {
-        guard let id = call.conversation_id, let onOpenConversation else { return nil }
-        return { onOpenConversation(id) }
     }
 
     private func fetch(cursor: String?) async throws -> Page<Call> {
@@ -113,45 +110,57 @@ struct ContactCallsSection: View {
     }
 }
 
-/// How a call went and when. Pressing it opens the conversation it is in.
+/// How a call went and when. Pressing it opens the call's page, where a heard voicemail plays.
 private struct ContactCallRow: View {
     let call: Call
     let service: CallsService
     let companyId: String
-    let onOpen: (@MainActor () -> Void)?
     /// False when they have a newer call to return, so only that one is red.
     let waits: Bool
+    /// How many times in a row they rang, when the row stands for all of them.
+    let times: Int
+    let isBlocked: Bool
+
+    /// Playing a voicemail makes it heard, and its player must not go while it plays.
+    @State private var wasNew = false
 
     @Environment(\.appLocale) private var appLocale
 
-    private var isMissed: Bool { waits && isActionableMiss(call) }
+    private var isMissed: Bool { waits && isActionableMiss(call) && !isBlocked }
 
-    private var voicemailSeconds: Int {
-        call.outcome == CallOutcome.voicemail ? call.voicemail_seconds ?? 0 : 0
+    private var isNew: Bool { isNewVoicemail(call) && !isBlocked }
+
+    private var showsPlayer: Bool {
+        (isNew || wasNew) && !isBlocked && (call.voicemail_seconds ?? 0) > 0
+    }
+
+    private var outcome: String {
+        isNew
+            ? AppStrings.translate(appLocale, "shell.callHistoryNewVoicemail")
+            : callOutcomeLabel(call, locale: appLocale, withReason: !isBlocked, times: times)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let onOpen {
-                Button(action: onOpen) { words }.buttonStyle(.plain)
-            } else {
-                words
+            Button {
+                AppRouter.shared.openCallSessionId = call.call_session_id
+            } label: {
+                summary
             }
-            if voicemailSeconds > 0 {
-                VoicemailPlayerRow(
-                    service: service,
-                    companyId: companyId,
-                    sessionId: call.call_session_id,
-                    seconds: voicemailSeconds,
-                    storedTranscript: call.voicemail_transcript.flatMap { $0.isBlank ? nil : $0 }
-                )
-                .padding(.leading, 34)
-                .padding(.bottom, 8)
+            .buttonStyle(.plain)
+            if showsPlayer {
+                NewVoicemailWords(call: call, service: service, companyId: companyId)
+                    .padding(.leading, 34)
+                    .padding(.bottom, 8)
             }
+        }
+        .onAppear { wasNew = isNew }
+        .onChange(of: isNew) { _, new in
+            if new { wasNew = true }
         }
     }
 
-    private var words: some View {
+    private var summary: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: callDirectionSymbol(call))
                 .font(.scaled(IconSize.standard))
@@ -159,13 +168,17 @@ private struct ContactCallRow: View {
                 .frame(width: 22)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(callOutcomeLabel(call, locale: appLocale))
-                    .font(.golos(14))
+                Text(outcome)
+                    .font(.golos(14, weight: isNew ? .semibold : .regular))
                     .foregroundStyle(isMissed ? BrandColor.destructive : BrandColor.ink)
-                Text(TimestampFormat.label(call.started_at, style: .long, locale: appLocale))
-                    .accessibilityLabel(TimestampFormat.spoken(call.started_at, locale: appLocale))
-                    .font(.golos(12))
-                    .foregroundStyle(BrandColor.muted500)
+                HStack(spacing: 6) {
+                    if isNew { AttentionDot() }
+                    Text(TimestampFormat.label(call.started_at, style: .long, locale: appLocale))
+                        .accessibilityLabel(TimestampFormat.spoken(call.started_at, locale: appLocale))
+                        .font(.golos(12))
+                        .foregroundStyle(BrandColor.muted500)
+                }
+                if !showsPlayer, let words = voicemailWords(call) { VoicemailFirstWords(words: words) }
             }
             Spacer(minLength: 0)
         }

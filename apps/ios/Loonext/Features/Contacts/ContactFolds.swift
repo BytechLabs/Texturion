@@ -31,6 +31,7 @@ struct ContactFolds: View {
     let companyId: String
     let contactId: String
     let contactName: String
+    let isBlocked: Bool
     let conversations: [ConversationListItem]
     @Binding var open: Set<ContactPlace>
     let onOpenConversation: (@MainActor (String) -> Void)?
@@ -67,8 +68,8 @@ struct ContactFolds: View {
                 graph: graph,
                 companyId: companyId,
                 contactId: contactId,
+                isBlocked: isBlocked,
                 isOpen: isOpen(.calls),
-                onOpenConversation: onOpenConversation,
                 onReady: { onReady(.calls) }
             )
             .id(ContactPlace.calls)

@@ -59,6 +59,8 @@ data class Call(
     val started_at: String,
     /** D258: somebody has talked to them since this missed call or voicemail. */
     val returned: Boolean = false,
+    /** Somebody on the crew has heard this voicemail. An older server doesn't say, and then nothing is marked. */
+    val voicemail_heard: Boolean = true,
     /** Only on GET /v1/calls/:sessionId (the call's own page). */
     val ended_at: String? = null,
     val has_voicemail: Boolean? = null,
