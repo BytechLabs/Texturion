@@ -1,7 +1,7 @@
 name: Ops
 
 # D142 (docs/RIG.md): a named scripts/ops command, run from main with the
-# production-ops environment's keys. The run is recorded here, the code is
+# production-ops environment's way in at Amazon. The run is recorded here, the code is
 # main's reviewed code rather than a workstation's working tree, and the keys
 # never leave the environment. It is the path that still works once FA1 takes
 # production keys off the workstation; until then an agent may equally run the
@@ -12,12 +12,9 @@ name: Ops
 # Per-workspace overrides and `--list` are not offered: both print workspace
 # ids, and this log is public.
 #
-# ONE SCHEDULED CHECK: `backups` reads production's backup list every morning and
-# fails when the newest one is missing, failed or old. GitHub emails a failed
+# ONE SCHEDULED CHECK: `backups` asks Amazon every morning how far back the database can
+# go, and fails when that isn't 14 days or the newest minute is old. GitHub emails a failed
 # scheduled run to whoever last changed the schedule (docs/MONITORING.md).
-#
-# BOTH DATABASES, WHILE THE MOVE LASTS (#1501): the backup check and set-flag ask Supabase
-# and Amazon alike, so a kill switch works whichever of the two is in use.
 #
 # NO set-agent-diag-password ACTION. The agent_diag password is set by
 # scripts/ops/set-agent-diag-password.mjs on the machine that uses it, which
@@ -29,8 +26,7 @@ name: Ops
 # If FA1 is chosen, add it then: the job would run that script with
 # --target production and hand the login back encrypted.
 #
-# THE LOG IS PUBLIC. The project's host and ref are masked before anything
-# prints them, the flag's existing note is withheld, inputs reach the shell as
+# THE LOG IS PUBLIC. The flag's existing note is withheld, inputs reach the shell as
 # environment variables and never as interpolated script, and a new note
 # should say why without naming anyone.
 #
@@ -82,44 +78,6 @@ concurrency:
 
 jobs:
   backups:
-    name: The newest database backup
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    environment: production-ops
-    timeout-minutes: 10
-    steps:
-      # Before every other step, so nothing prints the address ahead of the mask.
-      - name: Keep the project's address out of this public log
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-        run: |
-          host="${SUPABASE_URL#*://}"
-          host="${host%%/*}"
-          if [ -z "$host" ]; then
-            echo "SUPABASE_URL is not set in the production-ops environment" >&2
-            exit 1
-          fi
-          echo "::add-mask::$host"
-          echo "::add-mask::${host%%.*}"
-
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22
-
-      # No install: the script uses fetch and nothing else.
-      - name: Check it
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: |
-          host="${SUPABASE_URL#*://}"
-          SUPABASE_PROJECT_REF="${host%%.*}" node scripts/ops/verify-backup-posture.mjs --newest
-
-  amazon-backups:
     name: The database can go back in time
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
@@ -146,20 +104,6 @@ jobs:
       id-token: write
     timeout-minutes: 10
     steps:
-      # Before every other step, so nothing prints the address ahead of the mask.
-      - name: Keep the project's address out of this public log
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-        run: |
-          host="${SUPABASE_URL#*://}"
-          host="${host%%/*}"
-          if [ -z "$host" ]; then
-            echo "SUPABASE_URL is not set in the production-ops environment" >&2
-            exit 1
-          fi
-          echo "::add-mask::$host"
-          echo "::add-mask::${host%%.*}"
-
       - name: Refuse anything but main
         run: |
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
@@ -170,10 +114,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22
 
       # set-flag.mjs reads any argument starting with "--" as its own flag, so
       # a key or note of "--apply" or "--list" would write with apply unticked
@@ -215,14 +155,11 @@ jobs:
               ;;
           esac
 
-      # No install: set-flag.mjs uses fetch and nothing else. Under GitHub
-      # Actions it never selects a flag's stored note or when it last changed,
+      # --withhold-notes: it never selects a flag's stored note or when it last changed,
       # which were written for the table, not this public log.
       - name: Set the flag
         shell: bash
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           FLAG_KEY: ${{ inputs.key }}
           FLAG_STATE: ${{ inputs.state }}
           FLAG_NOTE: ${{ inputs.note }}
@@ -231,8 +168,4 @@ jobs:
           set -- --key "$FLAG_KEY" "--$FLAG_STATE" --withhold-notes
           if [ -n "$FLAG_NOTE" ]; then set -- "$@" --note "$FLAG_NOTE"; fi
           if [ "$FLAG_APPLY" = "true" ]; then set -- "$@" --apply; fi
-          # The quick one first, and both whatever happens to the other: one of them is in use.
-          failed=0
-          node scripts/ops/set-flag.mjs "$@" || failed=1
-          bash scripts/amazon/build.sh "$GITHUB_SHA" set-flag "$@" || failed=1
-          exit "$failed"
+          bash scripts/amazon/build.sh "$GITHUB_SHA" set-flag "$@"
