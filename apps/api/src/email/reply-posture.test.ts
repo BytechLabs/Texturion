@@ -4,7 +4,7 @@
  * It had two. Five customer-facing emails told the reader to reply, and the
  * footer printed under every one of them said replies were not read. Both were
  * shipped deliberately, months apart, and neither was wrong on its own terms:
- * the bodies were written when `RESEND_REPLY_TO` was the plan, the footer was
+ * the bodies were written when `EMAIL_REPLY_TO` was the plan, the footer was
  * written by somebody who could not verify the routing and chose the cautious
  * claim.
  *
@@ -27,7 +27,7 @@ const SRC = join(import.meta.dirname, "..");
 /**
  * The OTHER worker that has mailed (#477). Scanned too, because a guard that
  * stops at the apps/api boundary is how "the product gives one answer" stayed
- * true only inside one worker: its status mailer posted to Resend directly
+ * true only inside one worker: its status mailer sent email by itself
  * and sent no Reply-To at all.
  */
 const WEB_MARKETING = join(SRC, "..", "..", "web", "src", "lib", "marketing");
@@ -73,35 +73,15 @@ describe("#252 the reply posture is stated once", () => {
     ).toEqual([]);
   });
 
-  it("every path to Resend stamps a Reply-To, not just the main one", () => {
-    // The invariant is product-wide or it is not an invariant, so every file
-    // in either tree that posts to Resend is held to it. Today that is
-    // apps/api's `sendEmail` alone. Test scaffolding names the same URL in
-    // order to INTERCEPT it, so match on sending rather than mentioning: a
-    // real sender POSTs, a stub matches.
-    const isScaffolding = (path: string) =>
-      /[\\/]test[\\/]|test-support|harness/.test(path);
-    const posters = sources()
-      .filter((path) => !isScaffolding(path))
-      .filter((path) => {
-        const text = readFileSync(path, "utf8");
-        // The base URL is overridable, so the host and the `/emails` path are
-        // separate literals and are matched separately.
-        return (
-          text.includes('api.resend.com') &&
-          /\/emails\b/.test(text) &&
-          /method:\s*"POST"/.test(text)
-        );
-      });
-    expect(posters.length).toBeGreaterThan(0);
-    const missing = posters.filter(
-      (path) => !readFileSync(path, "utf8").includes('reply_to'),
-    );
-    expect(
-      missing,
-      `These POST to Resend without a reply_to, so replies land on the ` +
-        `unmonitored sender: ${missing.map((p) => p.slice(p.indexOf("apps"))).join(", ")}`,
-    ).toEqual([]);
+  it("only one place sends email, so nothing leaves without a Reply-To", () => {
+    // `OutgoingEmail` needs a reply_to, and email/amazon.ts is the only file
+    // that turns one into a request. Another file naming the same address in
+    // Amazon's API is a second way out. Test scaffolding names it in order to
+    // INTERCEPT it.
+    const senders = sources()
+      .filter((path) => !/[\\/]test[\\/]|test-support|harness/.test(path))
+      .filter((path) => readFileSync(path, "utf8").includes("/email/outbound-emails"));
+    expect(senders).toEqual([join(SRC, "email", "amazon.ts")]);
   });
 
   it("the emails that promise a reply are still there to be kept", () => {

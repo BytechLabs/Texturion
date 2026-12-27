@@ -175,13 +175,13 @@ describe("start-up checks", () => {
     expect((await h.store.get<{ version: string }>(SAFETY_KEY))?.version).toBe("version-2");
   });
 
-  it("stop Resend, FCM and AI too once the partition is known unsafe", async () => {
+  it("stop email, FCM and AI too once the partition is known unsafe", async () => {
     const h = harness();
     seedAccount(h.telnyx);
     const voice = h.telnyx.lists.call_control_applications.find((item) => item.id === "conn-voice");
     if (voice) voice.webhook_event_url = PROD_WEBHOOK;
     await runSafetyChecks(h.ctx);
-    await expect(ruleOf(await h.call("/resend/emails", { body: { to: "delivered@resend.dev" } }))).resolves.toBe("startup.unsafe");
+    await expect(ruleOf(await h.call("/email/v2/email/outbound-emails", { body: {} }))).resolves.toBe("startup.unsafe");
     await expect(ruleOf(await h.call("/ai/run/x", { body: {} }))).resolves.toBe("startup.unsafe");
   });
 

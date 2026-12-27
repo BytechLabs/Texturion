@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.loonext.android.core.model.FailedText
+import com.loonext.android.features.foryou.OutstandingQuoteRow
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuoteContact
 import com.loonext.android.features.quotes.QuoteStatus
@@ -157,6 +158,34 @@ class QuoteRowTest {
         val waiting = quote(QuoteStatus.ACCEPTED, task = QuoteTask("t1"))
         assertTrue(isWorthShowing(waiting, now))
         assertFalse(isWorthShowing(waiting.copy(task = QuoteTask("t1", booked = true)), now))
+    }
+
+    @Test
+    fun `the list says who it is for, and the row reminds them`() {
+        compose.setContent {
+            LoonextTheme {
+                OutstandingQuoteRow(
+                    quote(QuoteStatus.SENT, listOf("remind")),
+                    sending = false,
+                    onOpen = { pressed += "open" },
+                    onRemind = { pressed += "remind" },
+                )
+            }
+        }
+        compose.onNodeWithText("Maria Alvarez").performClick()
+        compose.onNodeWithText("Send a reminder").performClick()
+        assertEquals(listOf("remind"), pressed)
+    }
+
+    @Test
+    fun `the list says when they have been reminded`() {
+        compose.setContent {
+            LoonextTheme {
+                OutstandingQuoteRow(quote(QuoteStatus.SENT, remindedAt = Instant.now().toString()), false, {}, {})
+            }
+        }
+        compose.onNodeWithText("Reminded").performClick()
+        compose.onNodeWithText("Send a reminder").assertDoesNotExist()
     }
 
     @Test

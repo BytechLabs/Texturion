@@ -19,10 +19,13 @@ export interface Env {
   /** FA3. The one extra Telnyx key, `nonprod-guard`. Full account power. */
   TELNYX_API_KEY?: string;
   /**
-   * FA8: the existing send-only Resend key, reused. The guard's recipient
-   * rules (vendors/resend.ts) confine what it may send to.
+   * FA8: a key that may only email the robot mailbox, for S34. Every other
+   * email stops at the guard (vendors/email.ts).
    */
-  RESEND_API_KEY?: string;
+  SES_ACCESS_KEY_ID?: string;
+  SES_SECRET_ACCESS_KEY?: string;
+  /** Where the email account is. Not a secret. */
+  SES_REGION?: string;
   /** FA6. `fcm-rig-sender`, Firebase messaging role only. */
   FCM_SERVICE_ACCOUNT_JSON?: string;
   /** The public VAPID key used by the rig browser's subscriptions. */
@@ -47,7 +50,7 @@ export interface Env {
 /** What the policy reads, parsed from {@link Env} once per Durable Object instance. */
 export interface GuardConfig {
   telnyxKey: string | null;
-  resendKey: string | null;
+  sesKey: { accessKeyId: string; secretAccessKey: string; region: string } | null;
   fcmServiceAccount: string | null;
   webPushPublicKey: string | null;
   qaTollFreeCall: string | null;
@@ -76,11 +79,18 @@ export function parseEdgeOrigin(value: string | undefined): string | null {
   }
 }
 
+function sesKeyOf(env: Env): GuardConfig["sesKey"] {
+  const accessKeyId = present(env.SES_ACCESS_KEY_ID);
+  const secretAccessKey = present(env.SES_SECRET_ACCESS_KEY);
+  const region = present(env.SES_REGION);
+  return accessKeyId && secretAccessKey && region ? { accessKeyId, secretAccessKey, region } : null;
+}
+
 export function readConfig(env: Env): GuardConfig {
   const ivr = env.RIG_QA_TOLL_FREE_CALL ?? "";
   return {
     telnyxKey: present(env.TELNYX_API_KEY),
-    resendKey: present(env.RESEND_API_KEY),
+    sesKey: sesKeyOf(env),
     fcmServiceAccount: present(env.FCM_SERVICE_ACCOUNT_JSON),
     webPushPublicKey: present(env.RIG_WEB_PUSH_VAPID_PUBLIC_KEY),
     qaTollFreeCall: /^\+18(?:00|33|44|55|66|77|88)[2-9][0-9]{6}$/.test(ivr) ? ivr : null,

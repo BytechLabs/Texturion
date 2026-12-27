@@ -1240,7 +1240,7 @@ describe("S34, emails", () => {
     expect(down.app.invites).toEqual([]);
   });
 
-  it("fails an invite that local auth mailed instead of the app, which never touches Resend or Email Routing", async () => {
+  it("fails an invite that local auth mailed instead of the app, which never touches Amazon or Email Routing", async () => {
     const world = s34World();
     world.app.createMailAccount = async () => 200;
     world.app.mailAccounts.clear();
@@ -1262,7 +1262,7 @@ describe("S34, emails", () => {
     expect(looks).toBeGreaterThan(1);
   });
 
-  it("fails an invite whose Resend send the app reports as failed", async () => {
+  it("fails an invite whose send the app reports as failed", async () => {
     const world = s34World();
     const invite = world.app.invite.bind(world.app);
     world.app.invite = async (args) => ({ ...(await invite(args)), body: { id: "invite-1", email_sent: false } });

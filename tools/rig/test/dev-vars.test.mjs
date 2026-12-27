@@ -34,7 +34,6 @@ function withStore(fill, body) {
 function fillStore(store) {
   store.write("guard-token-rig-api", "rig-test-caller-token");
   store.write("telnyx-public-key", "dGVzdA==");
-  store.write("resend-from", "Loonext Rig <rig@loonext.invalid>");
   store.write("stripe-secret-key", "sk_test_rig");
 }
 
@@ -97,14 +96,14 @@ test("rendering resolves every source and points every seam at the edge", () => 
     assert.equal(vars.TELNYX_API_BASE, "https://edge.rig.invalid/g/telnyx");
     assert.equal(vars.TELNYX_WEBHOOK_URL, "https://edge.rig.invalid/t/m");
     assert.equal(vars.TELNYX_MEDIA_PUBLIC_BASE, "https://edge.rig.invalid/m");
-    assert.equal(vars.RESEND_API_BASE, "https://edge.rig.invalid/g/resend");
+    assert.equal(vars.SES_API_BASE, "https://edge.rig.invalid/g/email");
     assert.equal(vars.FCM_API_BASE, "https://edge.rig.invalid/g/fcm");
     assert.equal(vars.FCM_OAUTH_TOKEN_URL, "https://edge.rig.invalid/g/fcm-token");
     assert.equal(vars.TELNYX_API_KEY, "rig-test-caller-token");
-    assert.equal(vars.RESEND_API_KEY, "rig-test-caller-token");
+    assert.equal(vars.SES_SECRET_ACCESS_KEY, "rig-dummy", "no key of Amazon's on the rig");
     assert.equal(vars.TELNYX_BILLING_GROUP_ID, "stub-billing-group");
     assert.equal(vars.TELNYX_VOICE_CONNECTION_ID, "stub-voice");
-    assert.equal(vars.RESEND_FROM, "Loonext Rig <rig@loonext.invalid>");
+    assert.equal(vars.EMAIL_FROM, "Loonext Rig <noreply@loonext.com>");
     assert.equal(vars.SUPABASE_JWKS_URL, "https://db.rig.internal/auth/v1/.well-known/jwks.json");
     assert.equal(vars.RIG_ROBOT_WEBHOOK_ORIGIN, "https://edge.rig.invalid");
     assert.equal(vars.STRIPE_PRO_YEAR_PRICE_ID, undefined, "an absent optional is left out");

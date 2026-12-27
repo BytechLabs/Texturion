@@ -18,7 +18,7 @@ import { billingRecipients } from "../billing/recipients";
 import { getDb } from "../db";
 import { pushNumberNotice } from "../notifications/number-notice";
 import { pushPortCompleted } from "../notifications/port-completed";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 import { captureException } from "../observability/capture";
 
@@ -573,7 +573,7 @@ export async function sendPortEmail(
     if (to.length > 0) await sendEmail(env, { to, ...copy });
   } catch (error) {
     // Best-effort side effect of an already-applied transition (like
-    // registration.ts) — a Resend outage must not wedge the state machine.
+    // registration.ts) — an email outage must not wedge the state machine.
     void captureException(env, error, { source: "api" });
   }
 }

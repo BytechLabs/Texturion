@@ -29,6 +29,7 @@ import {
   alarmOnBulkContactAccess,
   BULK_CONTACT_ALARM_MIN_ROWS,
 } from "./bulk-contact-alarm";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 const env = completeEnv();
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
@@ -58,9 +59,9 @@ function world(ownerId = OWNER_ID, notice?: { send: boolean; count: number; acti
   }));
   const emails: Record<string, unknown>[] = [];
   const resend: FetchRoute = async (url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
-    emails.push(await request.clone().json<Record<string, unknown>>());
-    return Response.json({ id: "email_1" });
+    if (url.href !== EMAIL_URL) return undefined;
+    emails.push(await sentEmail(request));
+    return Response.json({ MessageId: "email_1" });
   };
   return { sb, emails, routes: [sb.route, resend] };
 }
@@ -259,12 +260,12 @@ describe("who gets told", () => {
 
 describe("it cannot take the action down with it", () => {
   it("swallows a mail failure", async () => {
-    // The export already happened and already has its audit row. A Resend
+    // The export already happened and already has its audit row. A mail
     // outage must not turn a successful download into an error.
     const w = world();
     const failing: FetchRoute = (url) =>
-      url.href === "https://api.resend.com/emails"
-        ? new Response("nope", { status: 500 })
+      url.href === EMAIL_URL
+        ? new Response("nope", { status: 400 })
         : undefined;
     stubFetch(w.sb.route, failing);
     const c = ctx();
@@ -281,7 +282,7 @@ describe("it cannot take the action down with it", () => {
 
   it("returns without waiting, so an export is never slower for it", async () => {
     // The reason this is `waitUntil` and not `await`: a company read, two auth
-    // lookups and a Resend call in front of the first byte of a CSV somebody is
+    // lookups and an email send in front of the first byte of a CSV somebody is
     // waiting on.
     const w = world();
     stubFetch(...w.routes);

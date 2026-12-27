@@ -9,11 +9,11 @@ import type { Env } from './env';
  *
  * Mail arrives through an Email Routing address on loonext.com, so a bounce
  * from here is a bounce on production's sending domain, and enough of them
- * pause Resend for the whole team, password resets included. So the handler
+ * pause email for the whole account, password resets included. So the handler
  * never rejects: whatever goes wrong, the message is accepted and counted.
  *
  * Only mail to the robot's address or a `+tag` of it, with an envelope sender
- * on loonext.com or a subdomain (Resend's return path), is stored and
+ * on loonext.com or a subdomain (the return path of our email), is stored and
  * delivered. Anything else is a stranger's, counted only, so a stranger's
  * words cannot reach an agent through the mailbox.
  */

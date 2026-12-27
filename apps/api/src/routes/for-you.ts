@@ -190,8 +190,8 @@ forYouRoutes.get("/for-you", requireCapability("conversations.read"), async (c) 
     role,
   });
 
-  const queue = unwrap<Queue>(
-    await db.rpc(lineId ? "api_for_you_by_line" : "api_for_you", {
+  const [read, crew] = await Promise.all([
+    db.rpc(lineId ? "api_for_you_by_line" : "api_for_you", {
       p_company_id: c.get("companyId"),
       p_user_id: c.get("userId"),
       p_now: new Date().toISOString(),
@@ -199,8 +199,16 @@ forYouRoutes.get("/for-you", requireCapability("conversations.read"), async (c) 
       p_hidden_number_ids: access.hiddenNumberIds,
       ...(lineId ? { p_phone_number_id: lineId } : {}),
     }),
-    "for-you read-model",
-  );
+    db
+      .from("company_members")
+      .select("user_id")
+      .eq("company_id", c.get("companyId"))
+      .is("deactivated_at", null)
+      .limit(2),
+  ]);
+  const queue = unwrap<Queue>(read, "for-you read-model");
+  // Whether nobody having a customer yet is worth saying: somebody alone has them all.
+  const hasTeammates = unwrap<unknown[]>(crew, "for-you crew").length > 1;
 
-  return c.json(await withPreviews(db, c.get("companyId"), queue));
+  return c.json({ ...(await withPreviews(db, c.get("companyId"), queue)), has_teammates: hasTeammates });
 });

@@ -20,7 +20,7 @@ const world = vi.hoisted(() => ({
 }));
 
 vi.mock("../db", () => ({ getDb: () => world.db }));
-vi.mock("../email/resend", () => ({ sendEmail: world.sendEmail }));
+vi.mock("../email/send", () => ({ sendEmail: world.sendEmail }));
 vi.mock("../observability/capture", () => ({ opsNotice: world.opsNotice }));
 vi.mock("../notifications/number-notice", () => ({ pushNumberNotice: world.pushNumberNotice }));
 vi.mock("../audit/log", () => ({ recordAudit: vi.fn(async () => undefined) }));

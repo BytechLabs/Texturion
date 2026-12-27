@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { portingRoutes } from "./porting";
 import type { AppEnv, MemberRole } from "../context";
 import { ApiError, errorResponse } from "../http/errors";
-import { FakeRest, resendRoute, TelnyxMock } from '../telnyx/test-support';
+import { emailRoute, FakeRest, TelnyxMock } from '../telnyx/test-support';
 import type { SentEmailCapture } from '../telnyx/test-support';
 import { completeEnv, requireString, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
@@ -168,7 +168,7 @@ function buildHarness(
     return c.json({ error: { code: "internal_error", message: String(error) } }, 500);
   });
 
-  stubFetch(...extraRoutes, rest.route(), telnyx.route(), resendRoute(emails));
+  stubFetch(...extraRoutes, rest.route(), telnyx.route(), emailRoute(emails));
 
   return {
     env,

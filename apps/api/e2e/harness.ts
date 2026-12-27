@@ -1,7 +1,7 @@
 /**
  * D31 launch-pass harness — orchestration.
  *
- * Boots the four fake vendor servers (Telnyx, Stripe, Resend, JWKS), resolves the
+ * Boots the four fake vendor servers (Telnyx, Stripe, Amazon, JWKS), resolves the
  * REAL local Supabase from `supabase status`, and wires the REAL loonext-api
  * Worker (`app.fetch`) at them. Provides:
  *   - buildEnv()      → the Bindings object the Worker validates (env.ts)
@@ -34,8 +34,8 @@ import { createCallSessions } from './call-sessions';
 import type { CallSessionsDouble } from './call-sessions';
 import { startFakeJwks } from './fake-jwks';
 import type { JwksAuth } from './fake-jwks';
-import { startFakeResend } from './fake-resend';
-import type { FakeResend, SentEmail } from './fake-resend';
+import { startFakeAmazon } from './fake-amazon';
+import type { FakeAmazon, SentEmail } from './fake-amazon';
 import { startFakeStripe } from './fake-stripe';
 import type { FakeStripe } from './fake-stripe';
 import { startFakeTelnyx } from './fake-telnyx';
@@ -95,7 +95,7 @@ export interface CallResult {
   text: string;
 }
 
-export type { SentEmail } from "./fake-resend";
+export type { SentEmail } from "./fake-amazon";
 
 export interface Harness {
   env: Record<string, unknown>;
@@ -103,13 +103,13 @@ export interface Harness {
   db: SupabaseClient;
   telnyx: FakeTelnyx;
   stripe: FakeStripe;
-  resend: FakeResend;
+  amazon: FakeAmazon;
   jwks: JwksAuth;
   /** What `env.CALL_SESSIONS` is: one real CallSessionDO per session id. */
   sessions: CallSessionsDouble;
   /**
-   * Emails the Worker sent, as the fake Resend received them (the same array
-   * as `resend.emails`). Reached through `RESEND_API_BASE`, so fetch is
+   * Emails the Worker sent, as the fake Amazon received them (the same array
+   * as `amazon.emails`). Reached through `SES_API_BASE`, so fetch is
    * never patched.
    */
   emails: SentEmail[];
@@ -241,10 +241,10 @@ async function startDirect(): Promise<{
 
 export async function startHarness(): Promise<Harness> {
   const { apiUrl, secretKey, dbContainer } = resolveSupabase();
-  const [telnyx, stripe, resend, jwks] = await Promise.all([
+  const [telnyx, stripe, amazon, jwks] = await Promise.all([
     startFakeTelnyx(),
     startFakeStripe(),
-    startFakeResend(),
+    startFakeAmazon(),
     startFakeJwks(),
   ]);
 
@@ -270,10 +270,12 @@ export async function startHarness(): Promise<Harness> {
     TELNYX_WEBRTC_CONNECTION_ID: "3000000000000000002",
     STRIPE_SECRET_KEY: "sk_test_e2e",
     STRIPE_WEBHOOK_SECRET,
-    RESEND_API_KEY: "re_e2e",
+    SES_REGION: "us-east-2",
+    SES_ACCESS_KEY_ID: "e2e-sample-id",
+    SES_SECRET_ACCESS_KEY: "e2e-sample-secret",
     APP_ORIGIN: "https://app.loonext.com",
     API_ORIGIN,
-    RESEND_FROM: "Loonext <notifications@loonext.com>",
+    EMAIL_FROM: "Loonext <notifications@loonext.com>",
     VAPID_PUBLIC_KEY: vapid.publicKey,
     VAPID_PRIVATE_KEY: vapid.privateKey,
     STRIPE_STARTER_PRICE_ID: "price_starter_licensed_0001",
@@ -284,7 +286,7 @@ export async function startHarness(): Promise<Harness> {
     STRIPE_SMS_METER_EVENT_NAME: "sms_segments",
     TELNYX_API_BASE: telnyx.origin,
     STRIPE_API_BASE: stripe.origin,
-    RESEND_API_BASE: resend.origin,
+    SES_API_BASE: amazon.origin,
   };
   const sessions = createCallSessions(env);
   env.CALL_SESSIONS = sessions.namespace;
@@ -426,10 +428,10 @@ export async function startHarness(): Promise<Harness> {
     db,
     telnyx,
     stripe,
-    resend,
+    amazon,
     jwks,
     sessions,
-    emails: resend.emails,
+    emails: amazon.emails,
     runId,
     token: (sub: string) => jwks.token({ sub, issuer }),
     seedUserSql: (id, email, displayName = "E2E User") =>
@@ -462,7 +464,7 @@ export async function startHarness(): Promise<Harness> {
       await Promise.allSettled([
         telnyx.close(),
         stripe.close(),
-        resend.close(),
+        amazon.close(),
         jwks.close(),
         direct.close(),
       ]);

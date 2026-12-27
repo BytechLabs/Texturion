@@ -181,26 +181,10 @@ Turnstile has **two halves** (`SPEC.md:1052`):
 
 ---
 
-## 8. Resend as Supabase Auth custom SMTP + branded email templates
+## 8. Sign-in emails
 
-Supabase Auth uses Resend as custom SMTP for its own signup, password reset,
-magic link, email change and dashboard invitation emails. The API Worker
-generates verification links through Supabase Auth and sends workspace
-invitations through the Resend REST API.
-
-1. In **Resend**: verify your sending domain (e.g. `loonext.com`) — add the DNS
-   records Resend gives you, wait for verification.
-2. In Resend, create an **SMTP** credential (or use the API-key-as-SMTP-password
-   flow Resend documents) and note host/port/username/password.
-3. Supabase → **Project Settings → Authentication → SMTP Settings** → enable custom
-   SMTP, enter the Resend SMTP host/port/credentials, set the **sender address** to
-   an address **at the verified Resend domain** (e.g. `notifications@loonext.com`),
-   and set the **sender name** to **`Loonext`** — this is the From name on every
-   auth email; leaving it blank ships the raw address as the sender.
-
-> The API Worker's transactional email (billing notices, etc.) uses the Resend
-> **REST API** with `RESEND_API_KEY` + `RESEND_FROM` — configured in
-> [06](./06-env-reference.md), not here. Both must sit on the same verified domain.
+The server sends them itself, through Amazon, like every other email (D274,
+D304). See [12](./12-amazon-email.md). The hosted project needs no SMTP server.
 
 ### 8b. Publish the branded auth emails
 
@@ -228,7 +212,7 @@ link in the confirmation email opens `/auth/confirm` and keeps the onboarding
 plan, and the one in the reset email opens `/update-password`, in any browser.
 
 The invite template serves invitations sent from the Supabase dashboard. The API
-Worker sends workspace invitations through Resend, with their company name,
+Worker sends workspace invitations itself, with their company name,
 inviter and language.
 [Supabase Auth template variables](https://supabase.com/docs/guides/auth/auth-email-templates)
 
@@ -244,7 +228,7 @@ repository's version back.
 - `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF` → GitHub
   Actions secrets.
 - ES256 signing key live; migrations applied; `mms-media` bucket present; Turnstile
-  + Resend-SMTP configured; sender name `Loonext`; all five branded auth email
+  configured; all five branded auth email
   templates published to the hosted project (§8b).
 
 Next: [03 — Stripe](./03-stripe.md).

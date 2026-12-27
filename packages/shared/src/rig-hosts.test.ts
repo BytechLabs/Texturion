@@ -86,7 +86,7 @@ describe("what it reads as a host", () => {
   it("leaves file names, mailboxes and netmasks alone", () => {
     expect(guard.hostsInText("cert /etc/loonext-rig/ca/root.crt")).toEqual([]);
     expect(guard.hostsInText("Requires=loonext-rig-stack.service rig.mjs")).toEqual([]);
-    expect(guard.hostsInText("ROBOT=delivered@resend.dev")).toEqual([]);
+    expect(guard.hostsInText("ROBOT=success@simulator.amazonses.com")).toEqual([]);
     expect(guard.hostsInText("dhcp-range=192.168.70.20,192.168.70.50,255.255.255.0,12h")).toEqual(["192.168.70.20", "192.168.70.50"]);
   });
 
@@ -102,7 +102,7 @@ describe("what it reads as a host", () => {
     ["*.loonext.com/*", "loonext.com"],
     ["//api.loonext.com/x", "api.loonext.com"],
     ["api.loonext.com.", "api.loonext.com"],
-    ["smtp.resend.com:465", "smtp.resend.com"],
+    ["smtp.example.com:465", "smtp.example.com"],
     ["stripe listen --forward-to https://api.loonext.com/webhooks/stripe", "api.loonext.com"],
     ["[::1]:8787", "[::1]"],
   ])("reads the host a value %s names", (value, host) => {
@@ -122,7 +122,7 @@ describe("what it reads as a host", () => {
         origin: "https://app.rig.internal",
         hosts: ["db.rig.internal"],
         ip: "127.0.0.1:8787",
-        note: "The guard sends only to Resend's test addresses at resend.dev.",
+        note: "The guard sends only to Amazon's test addresses at simulator.amazonses.com.",
         main: "src/index.ts",
       }),
     ).toEqual([
@@ -276,9 +276,9 @@ describe("the Supabase config the deploy CLI derives", () => {
   });
 
   it("fails a host the derivation keeps verbatim", () => {
-    const smtp = toml.replace("enabled = false", 'enabled = true\nhost = "smtp.resend.com"');
+    const smtp = toml.replace("enabled = false", 'enabled = true\nhost = "smtp.example.com"');
     expect(guard.tomlFindings("s", derive(smtp)).problems).toEqual([
-      expect.stringMatching(/^s:\d+ {2}names smtp\.resend\.com, which is not the rig's$/),
+      expect.stringMatching(/^s:\d+ {2}names smtp\.example\.com, which is not the rig's$/),
     ]);
   });
 });

@@ -26,12 +26,6 @@ export const SUBPROCESSORS = [
     region: "cloudflareRegion",
   },
   {
-    name: "Resend",
-    purpose: "resendPurpose",
-    data: "resendData",
-    region: "resendRegion",
-  },
-  {
     name: "Google",
     note: "firebaseNote",
     purpose: "firebasePurpose",
@@ -53,5 +47,11 @@ export const FORMER_SUBPROCESSORS = [
     purpose: "supabasePurpose",
     data: "supabaseData",
     region: "supabaseRegion",
+  },
+  {
+    name: "Resend",
+    purpose: "resendPurpose",
+    data: "resendData",
+    region: "resendRegion",
   },
 ] as const;

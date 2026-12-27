@@ -87,6 +87,19 @@ const envSchema = z.object({
   SUPABASE_SECRET_KEY: z.string().min(1),
   SUPABASE_JWKS_URL: z.url(),
   /**
+   * Lou's read-only way into the database (ai/lou-reader.ts). BOTH OPTIONAL,
+   * and that is the switch: with either unset Lou cannot read the database at
+   * all. There is no fallback to the server's own connection.
+   *
+   * LOU_DB is a Hyperdrive binding that signs in to Postgres as `lou_reader`,
+   * with query caching OFF: a cached answer would be handed to the next
+   * workspace that asked the same question. LOU_PASS_SIGNING_KEY signs the
+   * pass that names the one workspace, and the database holds the same key to
+   * check it (lou_private.pass_keys).
+   */
+  LOU_DB: hyperdriveSchema.optional(),
+  LOU_PASS_SIGNING_KEY: z.string().min(1).optional(),
+  /**
    * The server's own way into Postgres, as `api_server`, with query caching OFF:
    * a screen has to show what was saved a moment ago. Unset, database calls go
    * over HTTP to SUPABASE_URL instead (db.ts).
@@ -148,7 +161,6 @@ const envSchema = z.object({
    * state where it would accept them unverified.
    */
   STRIPE_CONNECT_WEBHOOK_SECRET: z.string().min(1).optional(),
-  RESEND_API_KEY: z.string().min(1),
   /**
    * The git SHA this Worker was built from — stamped by the Deploy workflow
    * (`wrangler deploy --var GIT_SHA:<head_sha>`) and sent with every PostHog
@@ -211,21 +223,21 @@ const envSchema = z.object({
    * where marketing is same-origin with APP_ORIGIN) falls back to APP_ORIGIN.
    */
   SITE_ORIGIN: originUrl().optional(),
-  /** Resend sender, e.g. `Loonext <notifications@loonext.com>` (SPEC §3). */
-  RESEND_FROM: z.string().min(1),
+  /** The sender, e.g. `Loonext <noreply@loonext.com>`. Amazon's key may use no other. */
+  EMAIL_FROM: z.string().min(1),
   /**
    * #252: the separate sender for mail a customer cannot afford to miss.
-   * Optional — unset falls back to RESEND_FROM and nothing changes. Setting it
+   * Optional — unset falls back to EMAIL_FROM and nothing changes. Setting it
    * requires a second authenticated subdomain, which is a DNS action.
    */
-  RESEND_FROM_CRITICAL: z.string().min(1).optional(),
+  EMAIL_FROM_CRITICAL: z.string().min(1).optional(),
   /**
-   * Reply-To stamped on EVERY Resend send (email-hardening: alert copy says
+   * Reply-To stamped on EVERY send (email-hardening: alert copy says
    * "just reply to this email", so replies must land in a monitored inbox
    * rather than the unmonitored sender). Production sets it to
    * `support@loonext.com` (docs/deploy/10-email-inbox.md routes that address).
    *
-   * OPTIONAL, but unset no longer means NO Reply-To (#252): `resend.ts` falls
+   * OPTIONAL, but unset no longer means NO Reply-To (#252): `email/send.ts` falls
    * back to the shared SUPPORT_EMAIL. It used to send none, which quietly made
    * five customer-facing emails false — including the workspace-deletion pair,
    * whose only stated way to undo an irreversible close is to reply. Whether
@@ -236,21 +248,11 @@ const envSchema = z.object({
    * feature. Set it when support is routed somewhere other than support@.
    * Per-send `replyTo` (contact form → submitter) still overrides both.
    */
-  RESEND_REPLY_TO: z.string().min(1).optional(),
-  /**
-   * #386: the Svix signing secret for the Resend webhook. OPTIONAL, but the
-   * endpoint refuses every request without it rather than trusting an unsigned
-   * body — an unauthenticated bounce feed would let anybody suppress any
-   * address in the product.
-   */
-  RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
-  /**
-   * D266: Amazon SES, for email. All three or none; without them every
-   * email goes through Resend. The key may only send email.
-   */
-  SES_REGION: z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d$/).optional(),
-  SES_ACCESS_KEY_ID: z.string().min(1).optional(),
-  SES_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  EMAIL_REPLY_TO: z.string().min(1).optional(),
+  /** Amazon SES, which sends every email (D266). The key may only send email. */
+  SES_REGION: z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d$/),
+  SES_ACCESS_KEY_ID: z.string().min(1),
+  SES_SECRET_ACCESS_KEY: z.string().min(1),
   /** The password Amazon sends with each bounce and complaint. Unset refuses them all. */
   SES_EVENTS_KEY: z.string().min(32).optional(),
   /**
@@ -498,7 +500,7 @@ const envSchema = z.object({
    * TELNYX_WEBHOOK_URL replaces `${API_ORIGIN}/webhooks/telnyx` wherever we
    * hand Telnyx a webhook URL. TELNYX_MEDIA_PUBLIC_BASE replaces the Supabase
    * storage prefix of a signed URL Telnyx must fetch (MMS media, greetings).
-   * RESEND_API_BASE replaces `https://api.resend.com`. The two FCM bases
+   * SES_API_BASE replaces Amazon's email address. The two FCM bases
    * replace Google's send host and OAuth token endpoint.
    */
   TELNYX_WEBHOOK_URL: z.url().optional(),
@@ -506,7 +508,7 @@ const envSchema = z.object({
     .url()
     .transform((value) => trimTrailingCharacters(value, "/"))
     .optional(),
-  RESEND_API_BASE: originUrl().optional(),
+  SES_API_BASE: originUrl().optional(),
   FCM_API_BASE: originUrl().optional(),
   FCM_OAUTH_TOKEN_URL: z.url().optional(),
   /**
@@ -517,7 +519,7 @@ const envSchema = z.object({
    */
   TELNYX_BILLING_GROUP_ID: z.string().min(1).optional(),
   /**
-   * D264: a Telnyx key for Lou's model and nothing else, so the key that buys
+   * D267: a Telnyx key for Lou's model and nothing else, so the key that buys
    * numbers and sends texts is never the one that goes out with a prompt. UNSET,
    * Lou's Telnyx model is not asked and the one at Cloudflare answers.
    */

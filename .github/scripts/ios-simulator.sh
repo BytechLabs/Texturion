@@ -32,4 +32,9 @@ fi
 
 id=$(runtime)
 [ -n "$id" ] || { echo "::error::iOS $version is not installed." >&2; xcrun simctl list runtimes >&2; exit 1; }
+# A new iOS prepares its libraries in the background, and an app started before that is done
+# can take six minutes, which Xcode calls a hang. This waits until they are ready.
+xcrun simctl runtime dyld_shared_cache update --all >&2 ||
+  echo "::warning::iOS $version may still be preparing its libraries." >&2
+
 xcrun simctl create "iPhone Xs, iOS $version" "$device" "$id"

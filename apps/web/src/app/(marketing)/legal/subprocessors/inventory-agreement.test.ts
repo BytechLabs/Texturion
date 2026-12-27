@@ -72,7 +72,7 @@ const VENDORS: { token: string; why: string }[] = [
   { token: "Cloudflare", why: "hosting, the Worker runtime, stored files, and Workers AI" },
   { token: "Stripe", why: "payments" },
   { token: "Amazon Web Services", why: "database, sign-in, email" },
-  { token: "Resend", why: "transactional email" },
+  { token: "Resend", why: "keeps recent emails from before the move, until the account is closed" },
   { token: "Google", why: "push to Android" },
   { token: "PostHog", why: "product analytics and error monitoring, every client" },
   { token: "Supabase", why: "keeps the copy from before the move, until it is deleted" },
