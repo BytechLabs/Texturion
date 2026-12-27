@@ -140,13 +140,13 @@ describe("#233 presets land on the destination's wall clock", () => {
 
   it("says the presets in the reader's language (#228)", () => {
     // The failure this replaces: the labels were English inside the shared
-    // module, so a French member opened the menu and read "Tomorrow, 8:00 AM"
+    // module, so a French member opened the menu and read "Tomorrow, 8 AM"
     // above a French confirmation sentence.
     const en = schedulePresets(new Date("2026-06-15T12:00:00Z"), "UTC", sayEn);
     const fr = schedulePresets(new Date("2026-06-15T12:00:00Z"), "UTC", sayFr);
     expect(en.map((p) => p.label)).toEqual([
-      "Tomorrow, 8:00 AM",
-      "Monday, 8:00 AM",
+      "Tomorrow, 8 AM",
+      "Monday, 8 AM",
       "Pick a time",
     ]);
     for (const [i, preset] of fr.entries()) {
