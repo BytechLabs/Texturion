@@ -1062,7 +1062,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.showAllTasks" to "Afficher toutes les tâches",
         "contactsTasks.selectTasks" to "Sélectionner des tâches",
         "contactsTasks.selectAll" to "Tout sélectionner ({count})",
-        "contactsTasks.bulkMarkDone" to "Terminer",
+        "contactsTasks.bulkMarkDone" to "Terminées",
         "contactsTasks.tabDone" to "Terminées",
         "contactsTasks.assignee" to "Responsable",
         "contactsTasks.unassigned" to "Non assignée",

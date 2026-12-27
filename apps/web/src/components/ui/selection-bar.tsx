@@ -10,7 +10,10 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { RecordMenuItems } from "@/components/ui/record-menu";
 import { useT } from "@/i18n/provider";
+import { visibleActions } from "@/lib/record-actions/types";
+import type { RecordAction } from "@/lib/record-actions/types";
 import { cn } from "@/lib/utils";
 
 /** The tint of a picked row, on every list. The tick beside it says the same. */
@@ -52,7 +55,7 @@ export function SelectionBar({
   count,
   onLeave,
   main,
-  menu,
+  actions,
   pending = false,
   className,
 }: {
@@ -60,8 +63,8 @@ export function SelectionBar({
   count: number | null;
   onLeave: () => void;
   main?: SelectionMainAction;
-  /** Menu items. A delete goes last. */
-  menu?: ReactNode;
+  /** The rest, behind the ⋯ button. */
+  actions: readonly RecordAction[];
   pending?: boolean;
   className?: string;
 }) {
@@ -87,7 +90,7 @@ export function SelectionBar({
         {count === null ? t("inbox.bulkSelectedAllMatching") : t("inbox.bulkSelectedCount", { count })}
       </span>
       {main && <MainAction main={main} pending={pending} />}
-      {menu && (
+      {visibleActions(actions).length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label={t("thread.moreActions")} disabled={pending}>
@@ -95,7 +98,7 @@ export function SelectionBar({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
-            {menu}
+            <RecordMenuItems actions={actions} variant="dropdown" />
           </DropdownMenuContent>
         </DropdownMenu>
       )}
