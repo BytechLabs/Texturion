@@ -135,8 +135,10 @@ vi.mock("@/lib/api/payments", () => ({
 }));
 vi.mock("@/lib/api/quotes", () => ({
   useOutstandingQuotes: () => ({ data: { data: [] } }),
-  useRemindAboutQuote: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+  useRemindAboutQuote: () => ({ mutate: vi.fn(), isPending: false }),
+  useQuoteDecision: () => ({ mutate: vi.fn(), isPending: false }),
 }));
+vi.mock("@/lib/api/messages", () => ({ useRetryMessage: () => ({ mutate: vi.fn(), isPending: false }) }));
 
 vi.mock("@/lib/api/calls", () => ({
   useCalls: () => ({

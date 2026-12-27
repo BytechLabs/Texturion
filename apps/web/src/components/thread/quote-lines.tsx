@@ -16,6 +16,7 @@ import type { QuoteStatus } from "@loonext/shared";
 import { BookTaskDialog } from "@/components/tasks/book-task-dialog";
 import { RemindChoice } from "@/components/thread/remind-choice";
 import type { LineAction, MoneyLine } from "@/components/thread/use-money";
+import { useRecordYes } from "@/components/thread/use-record-yes";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
@@ -117,8 +118,9 @@ export function useQuoteLines({
   const send = useSendQuote();
   const remind = useRemindAboutQuote();
   const reminders = useQuoteReminders();
-  const retry = useRetryMessage(conversationId);
-  const decision = useQuoteDecision(conversationId);
+  const retry = useRetryMessage();
+  const decision = useQuoteDecision();
+  const yes = useRecordYes();
   const changeDraft = useChangeQuoteDraft(conversationId);
 
   const [amount, setAmount] = useState("");
@@ -148,7 +150,7 @@ export function useQuoteLines({
 
   const account = usePayoutAccount(canSend && rows.some((quote) => quote.effective_status === "accepted"));
   const canCharge = account.data?.charges_enabled === true;
-  const textError = send.error ?? remind.error ?? reminders.error ?? (quoteDecision ? null : decision.error);
+  const textError = send.error ?? remind.error ?? reminders.error ?? yes.error ?? (quoteDecision ? null : decision.error);
   const saving = create.isPending || changeDraft.isPending || send.isPending;
   const typedCents = parseMoneyInputToCents(amount, locale);
   const formQuote = quotes.data?.data.find((quote) => quote.id === (editId ?? revising?.id));
@@ -170,6 +172,7 @@ export function useQuoteLines({
   function textCustomer(mutation: typeof send, quoteId: string) {
     send.reset();
     remind.reset();
+    yes.reset();
     mutation.mutate(quoteId);
   }
 
@@ -179,17 +182,6 @@ export function useQuoteLines({
         message: t("quotes.remindersStopped"),
         undoLabel: t("thread.undo"),
         onUndo: () => reminders.mutate({ id, on: true }),
-      }),
-    });
-  }
-
-  /** Heard on the phone. The line then offers to book the work, so a slip is only undone. */
-  function recordYes(id: string) {
-    decision.mutate({ id, action: "accept" }, {
-      onSuccess: () => undoableToast({
-        message: t("quotes.markAccepted"),
-        undoLabel: t("thread.undo"),
-        onUndo: () => decision.mutate({ id, action: "undo-acceptance" }),
       }),
     });
   }
@@ -271,7 +263,7 @@ export function useQuoteLines({
     const step = (id: string, label: string, onSelect: () => void, destructive = false) =>
       steps.push({ id, label, onSelect, destructive });
     if (toBook) step("book", t("quotes.bookWork"), () => setBookingTask(toBook));
-    if (failed?.send_again && canSend) step("again", t("thread.sendAgain"), () => retry.mutate(failed.message_id));
+    if (failed?.send_again && canSend) step("again", t("thread.sendAgain"), () => retry.mutate({ conversationId, messageId: failed.message_id }));
     // A text that never arrived is sent again, or can't be. Nothing else about it can go out.
     if (allows("send") && !failed) step("send", t("quotes.sendFor", { amount: price }), () => textCustomer(send, quote.id));
     if (allows("remind") && !failed && !reminder) step("remind", t("quotes.remind"), () => textCustomer(remind, quote.id));
@@ -299,7 +291,7 @@ export function useQuoteLines({
         openForm(quote);
       });
     }
-    if (allows("accept")) step("accept", t("quotes.markAccepted"), () => recordYes(quote.id));
+    if (allows("accept")) step("accept", t("quotes.markAccepted"), () => void yes.record(quote));
     for (const action of ["decline", "withdraw", "undo_acceptance"] as const) {
       // Away from "Send a reminder", which a slip would text the customer with.
       if (action === "withdraw" && reminder && canSend) {
@@ -330,7 +322,7 @@ export function useQuoteLines({
       open && !failed && !waiting && t(QUOTE_STATUS_KEYS[status]),
       reminder && t("quotes.reminderOn", { day: formatWeekday(reminder, t.locale) }),
     ];
-    const busy = (failed && retry.isPending && retry.variables === failed.message_id) || (send.isPending && send.variables === quote.id) || (remind.isPending && remind.variables === quote.id);
+    const busy = (failed && retry.isPending && retry.variables.messageId === failed.message_id) || (send.isPending && send.variables === quote.id) || (remind.isPending && remind.variables === quote.id);
     return {
       id: quote.id,
       rank: failed ? 0 : rankOf(status, toBook !== null),
@@ -366,6 +358,7 @@ export function useQuoteLines({
           confirmDisabled={quoteDecision.action === "decline" && !reason.trim()}
           onConfirm={() => decision.mutate({
             ...quoteDecision,
+            conversationId,
             reason: quoteDecision.action === "decline" ? reason.trim() : undefined,
           }, { onSuccess: () => setQuoteDecision(null) })}
         >

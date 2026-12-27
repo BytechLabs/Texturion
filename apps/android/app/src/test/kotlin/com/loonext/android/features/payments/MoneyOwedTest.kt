@@ -144,7 +144,7 @@ class MoneyOwedTest {
         host(dark, locale, fontScale) { actions ->
             val scope = rememberCoroutineScope()
             val changer = remember {
-                PaymentChanger(PaymentsRepository(server.graph.api), "co_1", scope, locale, actions.notice, actions.undoable, {})
+                PaymentChanger(PaymentsRepository(server.graph.api), "co_1", scope, locale, actions.notice, actions.undoable, {}, null)
             }
             MoneyOwedPanel(owed, changer, onOpenConversation = {})
         }

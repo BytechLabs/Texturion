@@ -101,7 +101,7 @@ export function MenuRowSign({ says, isLate = false }: { says: "reminded" | "open
   return (
     <span className={cn("inline-flex items-center gap-1", isLate && "font-medium text-warning", failed && "font-medium text-app-clay")}>
       <Icon className="size-3" strokeWidth={1.75} aria-hidden />
-      {t(failed ? "inbox.rowNotDelivered" : `quotes.${says}`)}
+      <span className="self-baseline">{t(failed ? "inbox.rowNotDelivered" : `quotes.${says}`)}</span>
     </span>
   );
 }

@@ -48,10 +48,14 @@ struct ThreadPaymentsHost: ViewModifier {
                     role: role
                 )
                 money.payments = created
-                money.changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: companyId) {
-                    await created.reloadRequests()
-                    onSent()
-                }
+                money.changer = PaymentChanger(
+                    payments: PaymentsApi(api: api), companyId: companyId,
+                    canText: MemberRole.has(role, Capability.conversationsSend),
+                    onChanged: {
+                        await created.reloadRequests()
+                        onSent()
+                    }
+                )
                 await created.load()
             }
             // #215: a frame missed while this thread was backgrounded self-heals on return.
