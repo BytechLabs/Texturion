@@ -214,7 +214,7 @@ export type WebhookUrlRejection =
  * request, which may emit another event. The loop is cheap to write by
  * accident and expensive to run.
  */
-function isOurOwnHost(host: string): boolean {
+export function isOurOwnHost(host: string): boolean {
   return (
     /(^|\.)loonext\.(com|app)$/.test(host) ||
     // Our Workers also answer on Cloudflare's own domain.
