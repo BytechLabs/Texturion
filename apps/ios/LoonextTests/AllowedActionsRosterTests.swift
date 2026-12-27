@@ -35,7 +35,7 @@ final class AllowedActionsRosterTests: XCTestCase {
         RosterRow(machine: "port", model: "Features/Settings/SettingsModels.swift", screen: "Features/Settings/PortCards.swift"),
         RosterRow(machine: "phone_number", model: "Core/Model/Core.swift", screen: "Features/Settings/NumbersSection.swift"),
         RosterRow(machine: "text_enablement", model: "Features/Settings/SettingsModels.swift", screen: "Features/Settings/TextEnableCards.swift"),
-        RosterRow(machine: "invite", model: "Core/Model/Team.swift", screen: "Features/Settings/TeamSection.swift"),
+        RosterRow(machine: "invite", model: "Core/Model/Team.swift", screen: "Features/Settings/TeamInvites.swift"),
         RosterRow(machine: "data_export", model: "Features/Settings/SettingsModels.swift", screen: "Features/Settings/UsageExportCard.swift"),
     ]
 
