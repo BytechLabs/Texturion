@@ -65,6 +65,7 @@
  */
 import { Hono } from "hono";
 import type { Context } from "hono";
+import { textInput } from "../ai/models";
 import { runAiFeature } from "../ai/run";
 import { z } from "zod";
 
@@ -105,6 +106,7 @@ import {
   buildEnrichmentMessages,
   buildEnrichmentResult,
   detectEnrichmentSignals,
+  ENRICHMENT_FALLBACK_MODEL,
   ENRICHMENT_FEATURE_SPEC,
   ENRICHMENT_MAX_INPUT_CHARS,
   ENRICHMENT_MAX_OUTPUT_TOKENS,
@@ -1378,7 +1380,12 @@ tasksRoutes.post("/tasks/enrich", requireCapability("conversations.note"), async
     companyId,
     spec: ENRICHMENT_FEATURE_SPEC,
     model: ENRICHMENT_MODEL,
-    input: { messages, max_tokens: ENRICHMENT_MAX_OUTPUT_TOKENS },
+    input: textInput(ENRICHMENT_MODEL, messages, ENRICHMENT_MAX_OUTPUT_TOKENS),
+    fallback: {
+      model: ENRICHMENT_FALLBACK_MODEL,
+      input: textInput(ENRICHMENT_FALLBACK_MODEL, messages, ENRICHMENT_MAX_OUTPUT_TOKENS),
+    },
+    accept: (raw) => parseEnrichmentOutput(raw) !== null,
     settings,
   });
   if (!enriched.ok) return contactFallback();

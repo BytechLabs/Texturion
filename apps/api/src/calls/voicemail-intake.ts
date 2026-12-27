@@ -62,7 +62,10 @@ const INTAKE_FIELD_LIMITS = [
  * out of that is the kind of reading a 1B model does badly. It is also a model
  * already disclosed to customers, so this feature adds no new vendor surface.
  */
-export const VOICEMAIL_INTAKE_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
+export {
+  LLAMA_MODEL as VOICEMAIL_INTAKE_MODEL,
+  GEMMA_MODEL as VOICEMAIL_INTAKE_FALLBACK_MODEL,
+} from "../ai/models";
 
 /** The per-feature key in the shared monthly AI ledger (`ai_usage_reserve`). */
 export const VOICEMAIL_INTAKE_FEATURE = "voicemail_intake";

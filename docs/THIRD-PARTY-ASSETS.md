@@ -57,7 +57,8 @@ or fine-tune any model**, which is what decides most of the column below.
 | Model | Used for | Upstream license | What it obliges *us* to do |
 |---|---|---|---|
 | `@cf/openai/whisper-large-v3-turbo`, `@cf/openai/whisper` | Voicemail transcription | MIT (github.com/openai/whisper, © 2022 OpenAI) | Nothing beyond MIT's notice retention, which binds the party distributing the software. We distribute none of it |
-| `@cf/meta/llama-3.1-8b-instruct-fast`, `@cf/meta/llama-3.2-1b-instruct` | Lou — reply drafting, enrichment | Llama 3.1 / 3.2 Community License, © Meta Platforms | See below |
+| `@cf/meta/llama-3.1-8b-instruct-fast` | Lou: reply drafting, enrichment | Llama 3.1 Community License, © Meta Platforms | See below |
+| `@cf/google/gemma-4-26b-a4b-it` | Lou: task address and date, fallback for the rest | Apache 2.0, © Google | Nothing: we distribute none of it |
 
 **The Llama attribution question, answered rather than left open.** §1.b.i
 requires that a party who "distribute[s] or make[s] available the Llama

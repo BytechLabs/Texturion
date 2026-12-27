@@ -33,6 +33,7 @@ import type { Env } from "../env";
 import { readWithDeadline } from "../http/deadline";
 import { reportHandledFailure } from "../observability/capture";
 import { isDefiniteRefusal, TelnyxApiError, telnyxRequest } from "../telnyx/client";
+import { textInput } from "../ai/models";
 import { runAiFeature } from "../ai/run";
 import { captureUnusableModelOutput } from "../ai/output";
 import type { CompanyAiSettings } from "../ai/settings";
@@ -46,7 +47,7 @@ import {
   VOICEMAIL_TRANSCRIPT_FEATURE_SPEC,
   VOICEMAIL_TRANSCRIPT_MODEL,
 } from "../calls/voicemail-transcript";
-import { buildIntake, buildIntakeMessages, parseIntakeOutput, shouldExtractIntake, VOICEMAIL_INTAKE_FEATURE_SPEC, VOICEMAIL_INTAKE_MAX_OUTPUT_TOKENS, VOICEMAIL_INTAKE_MODEL } from '../calls/voicemail-intake';
+import { buildIntake, buildIntakeMessages, parseIntakeOutput, shouldExtractIntake, VOICEMAIL_INTAKE_FALLBACK_MODEL, VOICEMAIL_INTAKE_FEATURE_SPEC, VOICEMAIL_INTAKE_MAX_OUTPUT_TOKENS, VOICEMAIL_INTAKE_MODEL } from '../calls/voicemail-intake';
 import type { VoicemailIntake } from '../calls/voicemail-intake';
 
 /** client_state tag on each member ring leg:
@@ -519,17 +520,17 @@ export async function extractVoicemailIntake(
 ): Promise<IntakeOutcome> {
   const { transcript } = args;
   if (transcript === null || !shouldExtractIntake(transcript)) return { parsed: false, intake: null };
-  const input = {
-    messages: buildIntakeMessages(transcript),
-    max_tokens: VOICEMAIL_INTAKE_MAX_OUTPUT_TOKENS,
-  };
+  const messages = buildIntakeMessages(transcript);
   const result = await runAiFeature(env, db, {
     companyId: args.companyId,
     spec: VOICEMAIL_INTAKE_FEATURE_SPEC,
     model: VOICEMAIL_INTAKE_MODEL,
-    input,
+    input: textInput(VOICEMAIL_INTAKE_MODEL, messages, VOICEMAIL_INTAKE_MAX_OUTPUT_TOKENS),
     settings: args.settings,
-    fallback: { model: VOICEMAIL_INTAKE_MODEL, input },
+    fallback: {
+      model: VOICEMAIL_INTAKE_FALLBACK_MODEL,
+      input: textInput(VOICEMAIL_INTAKE_FALLBACK_MODEL, messages, VOICEMAIL_INTAKE_MAX_OUTPUT_TOKENS),
+    },
     accept: (raw) => parseIntakeOutput(raw) !== null,
   });
   if (!result.ok) return { parsed: false, intake: null };
