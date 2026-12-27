@@ -49,11 +49,13 @@ struct ContactCallsSection: View {
     }
 
     private func list(_ calls: [Call]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let toReturn = callsToReturn(calls)
+        return VStack(alignment: .leading, spacing: 0) {
             ForEach(cappedContactRows(calls, showAll: showsAll), id: \.id) { call in
                 ContactCallRow(
                     call: call, service: CallsService(api: graph.api), companyId: companyId,
-                    onOpen: openAction(for: call)
+                    onOpen: openAction(for: call),
+                    waits: toReturn.contains(call.id)
                 )
             }
             if !showsAll, calls.count > contactListCap {
@@ -117,10 +119,12 @@ private struct ContactCallRow: View {
     let service: CallsService
     let companyId: String
     let onOpen: (@MainActor () -> Void)?
+    /// False when they have a newer call to return, so only that one is red.
+    let waits: Bool
 
     @Environment(\.appLocale) private var appLocale
 
-    private var isMissed: Bool { isActionableMiss(call) }
+    private var isMissed: Bool { waits && isActionableMiss(call) }
 
     private var voicemailSeconds: Int {
         call.outcome == CallOutcome.voicemail ? call.voicemail_seconds ?? 0 : 0
