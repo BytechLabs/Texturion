@@ -176,12 +176,12 @@ it("shows the crew who is on the way, and doesn't offer to say it again", async 
   const said20 = said("m1", 0, { direction: "outbound", body: "On my way - about 20 minutes.", status: "delivered", sent_by_user_id: "sam" });
   const visit = task({ scheduled_at: from(1), assignee_ids: ["me"], assigned_user_id: "me" });
   const { bar } = await show({ tasks: [visit], messages: [said20] });
-  await expect(bar.findByText(/^Sam is on the way, about /)).resolves.toBeInstanceOf(Element);
+  await expect(bar.findByText(/^Sam arrives about /)).resolves.toBeInstanceOf(Element);
   expect(bar.queryByRole("button", { name: "On my way" })).toBeNull();
   expect(bar.getByRole("button", { name: "Mark done" })).toBeInstanceOf(Element);
   cleanup();
   const own = await show({ tasks: [visit], messages: [{ ...said20, sent_by_user_id: "me" }] });
-  await expect(own.bar.findByText(/^You're on the way, about /)).resolves.toBeInstanceOf(Element);
+  await expect(own.bar.findByText(/^You arrive about /)).resolves.toBeInstanceOf(Element);
 });
 
 it("asks whether it is done once the visit is under way, and not before", async () => {

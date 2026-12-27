@@ -84,6 +84,7 @@ import {
   resolveConversationLevel,
   resolveNumberAccess,
 } from "../auth/number-access";
+import type { NumberAccessLevel } from "../auth/number-access";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -98,6 +99,7 @@ import { mayHoldReference, syncReferences } from "../tasks/references";
 import { assigneeIdsSchema, MAX_ASSIGNEES, requestedAssignees } from "../tasks/assignees";
 import { afterTaskCreated, afterTasksCompleted, notifyAssignedTask, notifyBulkAssignees, syncRemindersAfterWrite } from "../tasks/follow-ups";
 import type { TaskCompletion } from "../tasks/follow-ups";
+import { loadOnMyWay } from "../tasks/on-my-way";
 import { VISITS_EMBED, visitsOf } from "../tasks/visits-ahead";
 import type { TaskBooking } from "../tasks/visits-ahead";
 import { notifyTaskChangeSafely } from '../tasks/notify';
@@ -2641,7 +2643,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     subscribed: subscription[0] ? subscription[0].unsubscribed_at === null : false,
     contact: itsCustomer ?? (viewerLevel === "none" ? null : linkedContact(thread?.contact)),
     // Where to text the customer of a task that hangs off no conversation.
-    customer_conversation_id: theirTexts,
+    customer_conversation_id: theirTexts?.id ?? null,
     done,
     done_at: done_state ?? null,
     done_by_user_id: done ? done_by ?? null : null,
@@ -2666,10 +2668,19 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     });
   }
 
+  const visits = visitsOf(booked ?? []);
   return c.json({
     ...identity,
     viewer_level: viewerLevel,
-    visits: visitsOf(booked ?? []),
+    visits,
+    on_my_way: done ? null : await loadOnMyWay(getEnv(c.env), db, {
+      companyId,
+      userId: c.get("userId"),
+      conversationId: row.conversation_id ?? theirTexts?.id ?? null,
+      canText: (theirTexts?.level ?? viewerLevel) === "text" && roleHasCapability(c.get("role"), "conversations.send"),
+      visits,
+      now: new Date(),
+    }),
     reminders,
     source_message: messages,
     source_call: publicSourceCall(source_call),
@@ -2713,8 +2724,12 @@ async function neighbourInSeries(
   return (isDone ? others.findLast((task) => task.done_state === null) : others.find((task) => task.done_state !== null)) ?? null;
 }
 
-/** The customer's newest conversation this member may read, or null. */
-async function latestConversationWith(c: Context<AppEnv>, db: Db, contactId: string): Promise<string | null> {
+/** The customer's newest conversation this member may read, and whether they may text there. Null without one. */
+async function latestConversationWith(
+  c: Context<AppEnv>,
+  db: Db,
+  contactId: string,
+): Promise<{ id: string; level: NumberAccessLevel } | null> {
   const companyId = c.get("companyId");
   const [access, found] = await Promise.all([
     resolveNumberAccess(db, { companyId, userId: c.get("userId"), role: c.get("role") }),
@@ -2729,7 +2744,9 @@ async function latestConversationWith(c: Context<AppEnv>, db: Db, contactId: str
       .limit(20),
   ]);
   const rows = unwrap<{ id: string; phone_number_id: string | null }[]>(found, "task customer conversation lookup");
-  return rows.find((row) => access.levelFor(row.phone_number_id) !== "none")?.id ?? null;
+  return rows
+    .map((row) => ({ id: row.id, level: access.levelFor(row.phone_number_id) }))
+    .find(({ level }) => level !== "none") ?? null;
 }
 
 interface PhotoShare {

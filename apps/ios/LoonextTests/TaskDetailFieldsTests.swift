@@ -26,7 +26,7 @@ final class TaskDetailFieldsTests: XCTestCase {
     }
 
     private func rows(_ task: TaskDetail) -> TaskFieldValues {
-        TaskFieldValues(task, clock: clock, locale: MessageLocale.en, nameOf: { $0 == "u2" ? "Ben" : nil })
+        TaskFieldValues(task, clock: clock, locale: MessageLocale.en, meUserId: "u1", nameOf: { $0 == "u2" ? "Ben" : nil })
     }
 
     // MARK: When
@@ -122,6 +122,36 @@ final class TaskDetailFieldsTests: XCTestCase {
     }
 
     /// Its visit is on a number they can't see, so there is nothing to press.
+    /// Booked at noon on that day in December, with what the server says about the way there.
+    private func way(_ said: String, day: Int = 23) -> String {
+        #""scheduled_at":"\#(encodeDueAt(at(day, 12)))","on_my_way":{"conversation_id":"th1",\#(said)}"#
+    }
+
+    func testOnTheDayTheCustomerCanBeToldThatSomebodyIsOnTheWay() throws {
+        let choices = #""failed":false,"choices":[{"minutes":20,"text":"En route - environ 20 minutes."}]"#
+        XCTAssertEqual(rows(try task(way(choices))).onMyWay.map(\.text), ["En route - environ 20 minutes."])
+        XCTAssertNil(rows(try task(way(choices))).told)
+        // What was read yesterday, without signal since.
+        XCTAssertTrue(rows(try task(way(choices, day: 24))).onMyWay.isEmpty)
+    }
+
+    func testTheTaskSaysWhoIsOnTheWayUntilTheyAreThere() throws {
+        func told(_ name: String, minutesAgo: Double) throws -> String? {
+            let there = encodeDueAt(clock.now.addingTimeInterval(-minutesAgo * 60))
+            let said = #""coming":{"by":"\#(name)","there_at":"\#(there)"},"failed":false,"choices":[]"#
+            return rows(try task(way(said))).told?.words
+        }
+        XCTAssertTrue(try XCTUnwrap(told("u2", minutesAgo: -20)).hasPrefix("Ben arrives about 10:20"))
+        XCTAssertTrue(try XCTUnwrap(told("u1", minutesAgo: 10)).hasPrefix("You arrive about 9:50"))
+        XCTAssertNil(try told("u2", minutesAgo: 16))
+    }
+
+    func testATextAboutTheWayThereThatNeverArrivedSaysSo() throws {
+        let told = rows(try task(way(#""failed":true,"choices":[]"#))).told
+        XCTAssertEqual(told?.words, "Text not delivered")
+        XCTAssertEqual(told?.hasFailed, true)
+    }
+
     func testAHiddenTaskKeepsItsVisitToItself() throws {
         let hidden = rows(try task("\"viewer_level\":\"none\",\"scheduled_at\":\"\(encodeDueAt(at(22, 9)))\""))
         XCTAssertNil(hidden.booked)

@@ -33,6 +33,10 @@ struct TaskFieldValues {
     var isConfirmed = false
     var people: [AssigneeFace] = []
     var customer: TaskCustomer?
+    /// What they can be told on the day of the visit.
+    var onMyWay: [OnMyWayChoice] = []
+    /// What they were told about today.
+    var told: ToldCustomer?
     var reminder: TaskReminder?
     var address = ""
     /// Where an address that nobody typed came from.
@@ -62,6 +66,8 @@ struct TaskFieldActions {
     var setCustomer: (@MainActor (Contact?) -> Void)?
     var openCustomer: (@MainActor () -> Void)?
     var openConversation: (@MainActor () -> Void)?
+    /// Tells them somebody is driving there.
+    var sayOnMyWay: (@MainActor (OnMyWayChoice) -> Void)?
     var setReminder: (@MainActor (Bool) -> Void)?
     /// Left out once there is a checklist, and before the task exists.
     var addChecklist: (@MainActor () -> Void)?
@@ -261,6 +267,9 @@ struct TaskFields: View {
             TaskRowWithActions {
                 customerName(customer)
             } actions: {
+                if let say = actions.sayOnMyWay, !values.onMyWay.isEmpty {
+                    NextStepButton(step: onMyWayStep(values.onMyWay, locale: appLocale, onChoose: say), tone: .plain)
+                }
                 if let openConversation = actions.openConversation {
                     TaskRowIconButton(
                         title: text("contactsTasks.openTheConversation"), icon: "bubble.left", action: openConversation
@@ -268,6 +277,13 @@ struct TaskFields: View {
                 }
                 if let setCustomer = actions.setCustomer {
                     TaskRowIconButton(title: text("contactsTasks.removeCustomer"), icon: "xmark") { setCustomer(nil) }
+                }
+            }
+            if let told = values.told {
+                TaskRow(icon: nil, verticalPadding: 0) {
+                    Text(told.words)
+                        .font(.golos(13, weight: told.hasFailed ? .medium : .regular))
+                        .foregroundStyle(told.hasFailed ? BrandColor.destructive : BrandColor.ink)
                 }
             }
         }

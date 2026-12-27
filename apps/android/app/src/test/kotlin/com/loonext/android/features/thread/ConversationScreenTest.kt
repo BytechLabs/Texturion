@@ -428,7 +428,7 @@ class ConversationScreenTest {
         val soon = LocalDate.now().atTime(23, 58).atZone(ZoneId.systemDefault()).toInstant()
         val coming = ours("m10", from(0.0), "On my way - about 20 minutes.", by = SAM)
         show(Given(listOf(coming) + firstTexts.drop(2), tasks = listOf(task("t1", "Swap the water heater", ""","scheduled_at":"$soon"""", who = ME))))
-        waitFor("Sam Rivera is on the way, about ")
+        waitFor("Sam Rivera arrives about ")
         waitFor("Mark done")
         compose.onNode(hasText("On my way") and hasClickAction()).assertDoesNotExist()
     }

@@ -74,7 +74,7 @@ const memberApp = buildApp();
  * check, for instance — are a different endpoint entirely and still fall
  * through to their own stubs.
  */
-function membersRoute(role: "member" | "admin" | "owner" = "member"): FetchRoute {
+function membersRoute(role: "member" | "admin" | "owner" | "read_only" = "member"): FetchRoute {
   return authorizeRoute(env, {
     id: "11111111-0000-4000-8000-000000000011",
     role,
@@ -1819,6 +1819,39 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
       expect(next).toBeNull();
       expect(asked?.get("occurrence_no")).toBe("lt.4");
       expect((await detail({}, before, "schedule")).last).toBeNull();
+    });
+  });
+
+  describe("\"On my way\" on the day of the visit (D296)", () => {
+    async function detail(task: Record<string, unknown> = {}, role: "member" | "read_only" = "member") {
+      const visit = {
+        id: "visit", assignee_id: auth.subject, starts_at: new Date().toISOString(),
+        ends_at: new Date(Date.now() + 3_600_000).toISOString(), member: { deactivated_at: null },
+      };
+      stubFetch(
+        jwksRoute(auth),
+        membersRoute(role),
+        numberAccessRoute(),
+        subscriptionRoute(),
+        stubRoute(restMatch(env, "GET", "tasks"), () => [taskRow({ booked: [visit], ...task })]).route,
+        stubRoute(restMatch(env, "GET", "companies"), () => [{ locale: "en", timezone: "America/Toronto" }]).route,
+        stubRoute(restMatch(env, "GET", "conversations"), () => [{ contact_phone_e164: "+14165550182", contacts: { locale: null } }]).route,
+        ...["profiles", "attachments", "message_attachments", "messages", "conversation_events", "task_comments", "opt_outs"].map(
+          (table) => stubRoute(restMatch(env, "GET", table), () => []).route,
+        ),
+      );
+      return (await (await request("GET", `/v1/tasks/${TASK_ID}`)).json<{ on_my_way: { choices: unknown[]; conversation_id: string } | null }>()).on_my_way;
+    }
+
+    it("offers whoever goes there the words to send, in the task's own conversation", async () => {
+      const offered = await detail();
+      expect(offered?.choices).toHaveLength(4);
+      expect(offered?.conversation_id).toBe(CONVERSATION_ID);
+    });
+
+    it("offers nothing on finished work, or to somebody who can only read", async () => {
+      await expect(detail({ done_state: "2026-07-02T12:00:00.000Z" })).resolves.toBeNull();
+      await expect(detail({}, "read_only")).resolves.toBeNull();
     });
   });
 
