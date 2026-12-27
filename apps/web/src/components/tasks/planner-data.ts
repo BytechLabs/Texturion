@@ -201,6 +201,11 @@ export function nextWorkingDay(week: PlannerWeek, assigneeId: string | undefined
   })) ?? first;
 }
 
+/** The first day after `date` that this person still has time in. */
+export function workingDayAfter(week: PlannerWeek, assigneeId: string | undefined, date: string): string {
+  return nextWorkingDay({ ...week, today: shiftDay(date, 1) }, assigneeId);
+}
+
 /** Everybody booked on the same task at the same time: one visit, which is moved and changed together. */
 export function visitOf(week: PlannerWeek, booking: PlannerBooking): PlannerBooking[] {
   if (booking.assignee_id === null) return [booking];

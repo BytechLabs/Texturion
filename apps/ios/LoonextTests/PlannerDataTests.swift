@@ -184,6 +184,13 @@ final class PlannerDataTests: XCTestCase {
         let week = PlannerWeek(today: days[0], days: days, people: [ana], tasks: [], bookings: [], more_tasks: false)
         XCTAssertEqual(week.nextWorkingDay("ana"), "2026-12-28")
         XCTAssertEqual(week.nextWorkingDay("ana", from: "2026-12-27"), "2026-12-27")
+        XCTAssertEqual(week.workingDay("ana", after: "2026-12-25"), "2026-12-28")
+        XCTAssertEqual(week.workingDay("ana", after: "2026-12-28"), "2026-12-29")
+    }
+
+    func testAnotherDayIsForThePeopleOfTheVisitBeforeIt() {
+        let week = makeWeek()
+        XCTAssertEqual(week.likelyPeople(BookingStart(taskId: "gate", after: week.bookings[0])), ["ana"])
     }
 
     func testOneDayStartsWhenThePersonIsFreeAndSeveralAreWholeDays() {

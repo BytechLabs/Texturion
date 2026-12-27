@@ -79,7 +79,8 @@ internal fun fieldLinePadding(style: TextStyle): Dp {
 /** One fact about a task: an icon, the value you press to change it, and what else you can do with it. */
 @Composable
 internal fun FieldRow(
-    icon: ImageVector,
+    /** Null keeps its space, for a line that belongs to the row above. */
+    icon: ImageVector?,
     modifier: Modifier = Modifier,
     /** In the colour of everything late, as in the conversation. */
     late: Boolean = false,
@@ -97,12 +98,14 @@ internal fun FieldRow(
             .padding(start = TASK_ROW_START, end = ROW_END),
     ) {
         Box(Modifier.size(TASK_TOUCH), contentAlignment = Alignment.Center) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = colors?.ink ?: iconInk,
-                modifier = Modifier.size(IconSize.Large),
-            )
+            if (icon != null) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = colors?.ink ?: iconInk,
+                    modifier = Modifier.size(IconSize.Large),
+                )
+            }
         }
         Column(Modifier.weight(1f)) {
             content()

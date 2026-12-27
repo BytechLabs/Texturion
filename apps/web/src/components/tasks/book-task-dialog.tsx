@@ -37,12 +37,14 @@ export function visitStart({ id, starts_at }: Pick<TaskVisit, "id" | "starts_at"
 }
 
 /** Books a task, or changes its visit, over the page it was found on. So the customer is still there afterwards. */
-export function BookTaskDialog({ taskId, title, visit, isOnItsPage = false, onClose }: {
+export function BookTaskDialog({ taskId, title, visit, after, isOnItsPage = false, onClose }: {
   taskId: string;
   /** Its name, where it is known before the week is. */
   title?: string;
   /** The visit to change. Without one, the task is booked. */
   visit?: VisitStart;
+  /** The last visit of a job that needs another day. */
+  after?: VisitStart;
   /** Its own page is right behind this, so nothing here leads to it. */
   isOnItsPage?: boolean;
   onClose: () => void;
@@ -50,16 +52,17 @@ export function BookTaskDialog({ taskId, title, visit, isOnItsPage = false, onCl
   const t = useT();
   const company = useCompany();
   const { openTask } = useTaskDrawer();
-  const monday = mondayOf(visit?.date ?? dayKey(todayInZone(new Date(), company.data?.timezone ?? browserTimezone() ?? "UTC")));
+  const near = visit ?? after;
+  const monday = mondayOf(near?.date ?? dayKey(todayInZone(new Date(), company.data?.timezone ?? browserTimezone() ?? "UTC")));
   const week = usePlannerWeek(monday, taskId);
   const { save, saving } = useSaveBookings(monday, taskId);
   /** What is being changed stays the same while this is open, whatever the week says next. */
   const [start, setStart] = useState<BookingStart | null>(null);
   if (start === null && week.data) {
-    const booking = visit && week.data.bookings.find((item) => (visit.id ? item.id === visit.id : item.task_id === taskId && item.date === visit.date && item.start === visit.time));
+    const booking = near && week.data.bookings.find((item) => (near.id ? item.id === near.id : item.task_id === taskId && item.date === near.date && item.start === near.time));
     // Somebody may have moved it. Then there is no visit here to change, and it can be booked.
-    if (booking) setStart({ booking });
-    else if (!visit || !week.isFetching) setStart({ taskId });
+    if (booking) setStart(visit ? { booking } : { taskId, after: booking });
+    else if (!near || !week.isFetching) setStart({ taskId });
   }
 
   return (

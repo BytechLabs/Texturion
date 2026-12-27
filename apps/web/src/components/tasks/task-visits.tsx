@@ -4,9 +4,11 @@ import { CalendarClock } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import { LEAD_TONES } from "@/components/thread/lead-tone";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/provider";
 import type { Task, TaskVisit } from "@/lib/api/types";
+import { cn } from "@/lib/utils";
 
 import { visitStart } from "./book-task-dialog";
 import type { VisitStart } from "./book-task-dialog";
@@ -23,7 +25,7 @@ export function TaskVisits({ task, visits, crewText, clock, marks, onBook }: {
   task: Pick<Task, "scheduled_at" | "done">;
   /** The ones still ahead, soonest first. */
   visits: readonly TaskVisit[];
-  /** Names who goes. Left out while everybody on the task goes every time. */
+  /** Names who goes, and says when nobody does. Left out while everybody on the task goes every time. */
   crewText?: (ids: readonly string[]) => string;
   clock: TaskClock;
   /** What is known about the next visit, at the end of its line. */
@@ -55,9 +57,10 @@ export function TaskVisits({ task, visits, crewText, clock, marks, onBook }: {
   const hidden = others.length - later.length;
   const line = (visit: TaskVisit, day: string) => {
     const words = crewText ? `${day}, ${crewText(visit.assignee_ids)}` : day;
+    const missing = crewText && visit.assignee_ids.length === 0 && LEAD_TONES.late;
     return onBook
-      ? <FieldButton aria-haspopup="dialog" onClick={() => onBook(visitStart(visit, clock))}>{words}</FieldButton>
-      : <p className="px-2 py-2 text-base md:text-sm">{words}</p>;
+      ? <FieldButton aria-haspopup="dialog" className={cn(missing, missing && "hover:bg-app-late/80")} onClick={() => onBook(visitStart(visit, clock))}>{words}</FieldButton>
+      : <p className={cn("rounded-app-ctrl px-2 py-2 text-base md:text-sm", missing)}>{words}</p>;
   };
   return (
     <FieldRow icon={CalendarClock} action={marks}>

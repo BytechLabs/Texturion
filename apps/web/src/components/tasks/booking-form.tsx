@@ -18,7 +18,7 @@ import { formatScheduleDay } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
 import { BookingDaysGrid } from "./booking-days-grid";
-import { addMinutes, areAllOff, clashOf, customerToText, hasWork, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf, visitsLeft } from "./planner-data";
+import { addMinutes, areAllOff, clashOf, customerToText, hasWork, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf, visitsLeft, workingDayAfter } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
 import { DueLine, WarningLine } from "./planner-views";
 import { useZoneElsewhere } from "./task-clock";
@@ -34,15 +34,18 @@ export interface BookingStart {
   date?: string;
   from?: string;
   booking?: PlannerBooking;
+  /** The visit another day comes after: the same people, for the same hours. */
+  after?: PlannerBooking;
 }
 
 const toggled = (list: string[], value: string) =>
   list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 
 /** Who a booking starts with: the only person there is, else the row it was made in, else the people on the task. */
-function likelyPeople(week: PlannerWeek, { booking, assigneeIds, taskId }: BookingStart): string[] {
+function likelyPeople(week: PlannerWeek, { booking, after, assigneeIds, taskId }: BookingStart): string[] {
   if (week.people.length === 1) return [week.people[0].id];
-  if (booking) return visitOf(week, booking).flatMap((visit) => visit.assignee_id ?? []);
+  const like = booking ?? after;
+  if (like) return visitOf(week, like).flatMap((visit) => visit.assignee_id ?? []);
   if (assigneeIds) return assigneeIds;
   const known = new Set(week.people.map((person) => person.id));
   return week.tasks.find((task) => task.id === taskId)?.assignee_ids.filter((id) => known.has(id)) ?? [];
@@ -68,8 +71,9 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   const [taskId, setTaskId] = useState(editing?.task_id ?? start.taskId ?? "");
   const [people, setPeople] = useState(() => likelyPeople(week, start));
   const [dates, setDates] = useState(() =>
-    [editing?.date ?? start.date ?? nextWorkingDay(week, people[0], start.from)]);
-  const [typedTimes, setTypedTimes] = useState(editing ? { start: editing.start, end: editing.end } : null);
+    [editing?.date ?? start.date ?? (start.after ? workingDayAfter(week, people[0], start.after.date) : nextWorkingDay(week, people[0], start.from))]);
+  const like = editing ?? start.after;
+  const [typedTimes, setTypedTimes] = useState(like ? { start: like.start, end: like.end } : null);
   const [text, setText] = useState<boolean>();
   const [later, setLater] = useState(false);
   const [repeatKey, setRepeatKey] = useState<string>(NEVER);
@@ -91,6 +95,9 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   const times = typedTimes ?? usualTimes(week, task, people[0], dates);
   const chosen = week.people.filter((person) => people.includes(person.id));
   const customer = customerToText(task, dates, times.start, editing);
+  /** What can be added to this visit. The task's own page adds a day itself. */
+  const addsDay = onOpenTask !== undefined;
+  const more = week.people.length > 1 ? (addsDay ? "tasks.planAddDayOrPerson" : "tasks.planAddPerson") : (addsDay && "tasks.planAddDay");
   /** How a task that already repeats does it is changed on its own page. */
   const repeat = task?.repeats ? undefined : USUAL_REPEATS.find(({ label }) => label === repeatKey);
   const visit = editing ? visitOf(week, editing) : [];
@@ -185,7 +192,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
               {task.repeat ? repeatSummary(task.repeat, t) : t("tasks.repeats")}
               <ChevronRight className="size-4" strokeWidth={1.75} aria-hidden />
             </button>
-          : <div className="space-y-1.5">
+          : !start.after && <div className="space-y-1.5">
               <Label htmlFor="booking-repeat">{t("tasks.repeat")}</Label>
               <SimpleSelect id="booking-repeat" value={repeatKey} onValueChange={setRepeatKey} options={[
                 { value: NEVER, label: t("tasks.repeatEndsNever") }, ...USUAL_REPEATS.map(({ label }) => ({ value: label, label: t(label) })),
@@ -214,9 +221,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                {!adding && <DropdownMenuItem onSelect={() => setAdding(true)}>
-                  {t(week.people.length > 1 ? "tasks.planAddDayOrPerson" : "tasks.planAddDay")}
-                </DropdownMenuItem>}
+                {!adding && more && <DropdownMenuItem onSelect={() => setAdding(true)}>{t(more)}</DropdownMenuItem>}
                 <DropdownMenuItem onSelect={() => onRemove(visit, false)}>{t("tasks.planRemove")}</DropdownMenuItem>
                 {task.repeats && <DropdownMenuItem onSelect={() => onRemove(visit, true)}>{t("tasks.planRemoveLater")}</DropdownMenuItem>}
                 {!task.repeats && left.count > 1 && <DropdownMenuItem onSelect={() => onRemove(left.bookings, false)}>

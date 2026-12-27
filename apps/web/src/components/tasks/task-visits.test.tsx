@@ -81,6 +81,10 @@ describe(crewsDiffer, () => {
     expect(crewsDiffer(task, [visitOn(29, "dana", "sam"), visitOn(30, "sam")])).toBe(true);
     expect(crewsDiffer(task, [visitOn(29)])).toBe(true);
   });
+
+  it("is so when nobody is going at all, which has to be said", () => {
+    expect(crewsDiffer({ ...task, assigned_user_id: null, assignee_ids: [] }, [visitOn(29)])).toBe(true);
+  });
 });
 
 describe(crewsNameEverybody, () => {

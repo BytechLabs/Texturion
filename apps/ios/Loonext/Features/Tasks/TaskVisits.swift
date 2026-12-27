@@ -27,10 +27,10 @@ extension [VisitAhead] {
     static let mostShown = 4
     static let shownAtFirst = 3
 
-    /// Whether it isn't everybody on the task who goes every time.
+    /// Whether a visit has to say who goes: it isn't everybody on the task every time, or it is nobody.
     func crewsDiffer(from people: [AssigneeFace]) -> Bool {
         let everybody = Set(people.map(\.id))
-        return contains { Set($0.crew.map(\.id)) != everybody }
+        return contains { $0.crew.isEmpty || Set($0.crew.map(\.id)) != everybody }
     }
 
     /// Whether everybody on the task is named by a visit that shows from the start.
@@ -44,7 +44,7 @@ extension [VisitAhead] {
 /// The visits after the next one, each a line that opens it. A long job stays short until the rest is asked for.
 struct LaterVisits: View {
     let visits: [VisitAhead]
-    /// Each names who goes. Off while everybody on the task goes every time.
+    /// Each names who goes, or says that nobody does. Off while everybody on the task goes every time.
     let namesCrews: Bool
     let meUserId: String
     let clock: TaskClock
@@ -78,15 +78,18 @@ struct LaterVisits: View {
 
     @ViewBuilder
     private func line(_ visit: VisitAhead) -> some View {
-        let words = words(visit)
-        if let onOpen {
-            Button { onOpen(visit) } label: {
-                TaskRow(icon: nil) { Text(words) }
-            }
-            .buttonStyle(.plain)
-        } else {
-            TaskRow(icon: nil) { Text(words) }
+        let missing = namesCrews && visit.crew.isEmpty
+        let row = TaskRow(icon: nil) {
+            Text(words(visit)).foregroundStyle(missing ? LeadTone.late.ink : BrandColor.ink)
         }
+        TaskRowWithActions(isLate: missing) {
+            if let onOpen {
+                Button { onOpen(visit) } label: { row }
+                    .buttonStyle(.plain)
+            } else {
+                row
+            }
+        } actions: {}
     }
 
     private func words(_ visit: VisitAhead) -> String {

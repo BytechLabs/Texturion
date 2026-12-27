@@ -1,6 +1,5 @@
 package com.loonext.android.features.tasks
 
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material3.MaterialTheme
@@ -10,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.TaskDetail
@@ -39,9 +39,9 @@ internal fun visitsAhead(task: TaskDetail, now: ZonedDateTime): List<VisitAhead>
         .ifEmpty { listOf(VisitAhead(null, next, task.assigneeIdList)) }
 }
 
-/** Whether it isn't everybody on the task who goes every time. */
+/** Whether a visit has to say who goes: it isn't everybody on the task every time, or it is nobody. */
 internal fun crewsDiffer(people: List<String>, visits: List<VisitAhead>): Boolean =
-    visits.any { it.crew.toSet() != people.toSet() }
+    visits.any { it.crew.isEmpty() || it.crew.toSet() != people.toSet() }
 
 /** Whether everybody on the task is named by a visit that shows from the start. */
 internal fun crewsNameEverybody(people: List<String>, visits: List<VisitAhead>): Boolean =
@@ -55,17 +55,15 @@ internal fun TaskVisits(
     now: ZonedDateTime,
     /** What is known about the next visit, at the end of its line. */
     marks: (@Composable () -> Unit)?,
-    /** Names who goes. Null while everybody on the task goes every time. */
+    /** Names who goes, and says when nobody does. Null while everybody on the task goes every time. */
     crewText: ((ids: List<String>) -> String)?,
     /** Changes that visit, or books another when there is none. Null for somebody who can only read. */
     onBook: ((visit: VisitAhead?) -> Unit)?,
 ) {
     val next = visits.firstOrNull()
     if (next != null) {
-        FieldRow(Icons.Outlined.EditCalendar, action = marks) {
-            VisitLine(t("contactsTasks.bookedWhen", "when" to visitWords(next.at, now)), next, crewText, onBook)
-            LaterVisits(visits.drop(1), now, crewText, onBook)
-        }
+        VisitLine(t("contactsTasks.bookedWhen", "when" to visitWords(next.at, now)), next, crewText, onBook, Icons.Outlined.EditCalendar, marks)
+        LaterVisits(visits.drop(1), now, crewText, onBook)
         return
     }
     val last = parseInstant(task.scheduled_at)?.atZone(now.zone) ?: return
@@ -85,7 +83,7 @@ internal fun TaskVisits(
 }
 
 @Composable
-private fun ColumnScope.LaterVisits(
+private fun LaterVisits(
     later: List<VisitAhead>,
     now: ZonedDateTime,
     crewText: ((ids: List<String>) -> String)?,
@@ -95,24 +93,35 @@ private fun ColumnScope.LaterVisits(
     val shown = if (showsAll || later.size < MOST_SHOWN) later else later.take(SHOWN_AT_FIRST - 1)
     shown.forEach { VisitLine(visitWords(it.at, now).replaceFirstChar(Char::titlecase), it, crewText, onBook) }
     if (shown.size < later.size) {
-        FieldButton(
-            text = t("contactsTasks.showMoreTasks", "count" to "${later.size - shown.size}"),
-            onClick = { showsAll = true },
-            empty = true,
-        )
+        FieldRow(null) {
+            FieldButton(
+                text = t("contactsTasks.showMoreTasks", "count" to "${later.size - shown.size}"),
+                onClick = { showsAll = true },
+                empty = true,
+            )
+        }
     }
 }
 
+/** One visit. With nobody to go, it is in the colour of what needs somebody. */
 @Composable
 private fun VisitLine(
     day: String,
     visit: VisitAhead,
     crewText: ((ids: List<String>) -> String)?,
     onBook: ((visit: VisitAhead?) -> Unit)?,
-) = FieldButton(
-    text = listOfNotNull(day, crewText?.invoke(visit.crew)).joinToString(", "),
-    onClick = onBook?.let { { it(visit) } },
-)
+    icon: ImageVector? = null,
+    marks: (@Composable () -> Unit)? = null,
+) {
+    val missing = crewText != null && visit.crew.isEmpty()
+    FieldRow(icon, late = missing, action = marks) {
+        FieldButton(
+            text = listOfNotNull(day, crewText?.invoke(visit.crew)).joinToString(", "),
+            onClick = onBook?.let { { it(visit) } },
+            color = if (missing) LeadTone.LATE.colors().ink else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
 
 @Composable
 private fun visitWords(at: ZonedDateTime, now: ZonedDateTime): String =

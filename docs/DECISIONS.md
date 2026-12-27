@@ -11977,3 +11977,10 @@ Since D259 a quote or a payment request whose text never arrived says "not deliv
 - **The customer's own link still stops on the day.** The date is what the business promised, so only the business can go past it. "They said no" isn't offered, because there is nothing left to close.
 - **Undo works as for any yes the crew wrote down**, also after the day. The quote is then expired again. A yes the customer gave from the link can't be reopened once the price ran out.
 - "Quote again" stays first in that menu, for when the price has changed.
+
+## D279 - a visit nobody is going to stands out, and another day is one press (amends D273)
+
+- **A visit with nobody on it says "nobody yet" on the task, in amber.** The Planner said so, the task only when others went to its other visits. A task with nobody on it at all just said when it was booked. Pressing the line opens the visit, which is where somebody is chosen, so "Assign someone" isn't offered beside it. A business of one is never told this.
+- **"Add a day" stands where "Book a time" stood**, while a visit is still ahead. A job that needs one more day is the most ordinary change there is, and it was behind the three dots of a visit's form.
+- **The form starts from the last visit**: the same people, the same hours, the next day they work. When that is right, "Book" is the only press. It doesn't ask about repeating, since this is one more day of the same job.
+- The three dots of a visit opened from the task say "Add a person". Adding a day there as well would be the same thing twice. In the Planner, where there is no such button, they still say "Add a day or person".

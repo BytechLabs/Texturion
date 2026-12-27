@@ -15,10 +15,10 @@ export function visitsAhead(task: BookedTask, clock: TaskClock): TaskVisit[] {
   return task.visits?.length ? task.visits : [{ starts_at: task.scheduled_at, assignee_ids: taskAssigneeIds(task) }];
 }
 
-/** Whether it isn't everybody on the task who goes every time. */
+/** Whether a visit has to say who goes: it isn't everybody on the task every time, or it is nobody. */
 export function crewsDiffer(task: BookedTask, visits: readonly TaskVisit[]): boolean {
   const people = taskAssigneeIds(task);
-  return visits.some((visit) => !sameCrew(visit.assignee_ids, people));
+  return visits.some((visit) => visit.assignee_ids.length === 0 || !sameCrew(visit.assignee_ids, people));
 }
 
 /** Whether everybody on the task is named by a visit that shows from the start. */

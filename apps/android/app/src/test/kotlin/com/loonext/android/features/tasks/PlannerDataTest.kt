@@ -110,6 +110,8 @@ class PlannerDataTest {
         val alone = week.copy(people = listOf(rested))
         assertEquals(FRI, alone.nextWorkingDay("dana", null))
         assertEquals(THU, alone.nextWorkingDay("dana", THU))
+        assertEquals(FRI, alone.workingDayAfter("dana", WED))
+        assertEquals(SAT, alone.workingDayAfter("dana", FRI))
     }
 
     @Test

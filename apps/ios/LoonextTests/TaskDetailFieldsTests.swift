@@ -75,6 +75,8 @@ final class TaskDetailFieldsTests: XCTestCase {
         let words = shown.visits.map { $0.crewText(meUserId: "u1", locale: MessageLocale.en) }
         XCTAssertEqual(words, [listed(["you", "Ben"], locale: MessageLocale.en), "Ben", "nobody yet"])
         XCTAssertFalse(Array(shown.visits.dropFirst(2)).nameEverybody(of: shown.people))
+        let nobody = rows(try task("\"scheduled_at\":\"\(encodeDueAt(at(24, 9)))\""))
+        XCTAssertTrue(nobody.visits.crewsDiffer(from: nobody.people))
     }
 
     /// Its visit is on a number they can't see, so there is nothing to press.

@@ -262,6 +262,8 @@ internal data class BookingStart(
     /** The day pressed. Without one, the first day with time left. */
     val date: String? = null,
     val booking: PlannerBooking? = null,
+    /** The visit another day comes after: the same people, for the same hours. */
+    val after: PlannerBooking? = null,
 )
 
 /** What the booking sheet holds when it is sent. [taskId] is what was typed when it's a new task. */
@@ -403,7 +405,7 @@ internal fun PlannerWeek.toBook(): List<PlannerTask> =
 /** Who a booking starts with: the only person there is, else whoever it was made for, else the people on the task. */
 internal fun PlannerWeek.likelyPeople(start: BookingStart): List<String> {
     people.singleOrNull()?.let { return listOf(it.id) }
-    if (start.booking != null) return visitOf(start.booking).mapNotNull { it.assignee_id }
+    (start.booking ?: start.after)?.let { like -> return visitOf(like).mapNotNull { it.assignee_id } }
     if (start.assigneeIds.isNotEmpty()) return start.assigneeIds
     val known = people.map { it.id }.toSet()
     return start.taskId?.let(::task)?.assignee_ids.orEmpty().filter { it in known }
@@ -424,6 +426,10 @@ internal fun PlannerWeek.nextWorkingDay(assigneeId: String?, from: String?): Str
         }
     } ?: first
 }
+
+/** The first day after [date] that this person still has time in. */
+internal fun PlannerWeek.workingDayAfter(assigneeId: String?, date: String): String =
+    copy(today = LocalDate.parse(date).plusDays(1).toString()).nextWorkingDay(assigneeId, from = null)
 
 /** One day starts when the person is next free, or anybody is with nobody going yet. Several days are whole working days. */
 internal fun PlannerWeek.usualTimes(task: PlannerTask?, assigneeId: String?, dates: List<String>): Pair<String, String> {
