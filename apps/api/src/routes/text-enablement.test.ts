@@ -1128,7 +1128,9 @@ describe("allowed actions (#722)", () => {
 describe("who holds a number while its order is open", () => {
   const OTHER_COMPANY = "99999999-9999-4999-8999-999999999999";
   const DAY = 24 * 60 * 60 * 1000;
-  const at = (offset: number) => new Date(Date.now() + offset).toISOString();
+  // One clock for both dates: a millisecond between them makes the order too new to give way.
+  const now = Date.now();
+  const at = (offset: number) => new Date(now + offset).toISOString();
 
   function seedOther(h: ReturnType<typeof buildHarness>, order: Record<string, unknown>) {
     const number = h.rest.insert("phone_numbers", {

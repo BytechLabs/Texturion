@@ -4,6 +4,7 @@ import { MobileTabBar } from "./mobile-tab-bar";
 
 const state = {
   unread: 0,
+  forYou: 2,
   pathname: "/inbox",
 };
 
@@ -25,7 +26,7 @@ vi.mock("@/lib/realtime/for-you-notifications", () => ({
   useForYouNotificationsRealtime: () => undefined,
 }));
 vi.mock("./use-nav-counts", () => ({
-  useForYouNavCount: () => 2,
+  useForYouNavCount: () => state.forYou,
   useInboxNavCount: () => 3,
   // The tab bar shows no Tasks numeral, so it must not subscribe to one.
   useTaskNavCount: () => {
@@ -39,6 +40,7 @@ vi.mock("./mobile-account-sheet", () => ({
 
 beforeEach(() => {
   state.unread = 0;
+  state.forYou = 2;
   state.pathname = "/inbox";
 });
 
@@ -70,6 +72,13 @@ describe(MobileTabBar, () => {
     const html = renderToStaticMarkup(<MobileTabBar />);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toMatch(/<button[^>]*aria-current="page"/);
+  });
+
+  it("says a long count as it is written", () => {
+    state.forYou = 12;
+    const html = renderToStaticMarkup(<MobileTabBar />);
+    expect(html).toContain('aria-label="For you, 9+"');
+    expect(html).toContain(">9+<");
   });
 
   it("includes the unread notification count in the More label", () => {

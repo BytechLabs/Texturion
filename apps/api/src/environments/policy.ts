@@ -96,10 +96,21 @@ export function deployPostureRefusals(env: Env): string[] {
     if (isRigOrLoopbackHost(env.SUPABASE_URL)) {
       refusals.push("SUPABASE_URL is a rig or loopback database");
     }
+    const { origin, protocol } = new URL(env.SUPABASE_URL);
+    if (origin !== env.API_ORIGIN && !(protocol === "https:" && hostIsOrUnder(origin, "supabase.co"))) {
+      refusals.push("SUPABASE_URL is neither this server nor a Supabase project");
+    }
+    // The links to files are signed with it.
+    if (env.SUPABASE_SECRET_KEY.length < 24) {
+      refusals.push("SUPABASE_SECRET_KEY is too short to be a secret");
+    }
     // Every error report and event goes through this key, and PostHog's alerts
     // cannot tell a quiet Worker from one that sends nothing.
     if (env.POSTHOG_API_KEY === undefined) {
       refusals.push("POSTHOG_API_KEY is unset, so production would report nothing");
+    }
+    if (env.AUTH_DB !== undefined && env.TURNSTILE_SECRET_KEY === undefined) {
+      refusals.push("TURNSTILE_SECRET_KEY is unset, so anything could sign in or sign up by itself");
     }
   }
 
@@ -162,6 +173,15 @@ export function servesRigRoutes(env: Env): boolean {
 
 /** Receipt lookups run only against the production account's message IDs. */
 export function allowsCarrierReceiptLookup(env: Env): boolean {
+  return deployEnv(env) === "production";
+}
+
+/**
+ * Production answers a public API request only when it can count it. The
+ * counter is a binding from wrangler.jsonc, so a laptop and the test suite run
+ * without one.
+ */
+export function requiresRequestCounters(env: Env): boolean {
   return deployEnv(env) === "production";
 }
 

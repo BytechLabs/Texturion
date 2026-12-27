@@ -175,12 +175,12 @@ declare
     'alert_email_days', 'app_release_policy', 'company_modules', 'conversation_reads',
     'conversation_tags', 'feature_flags', 'feature_flag_overrides',
     'grace_notices', 'high_priority_push_budget', 'high_priority_push_days',
-    'inbound_notification_days', 'message_mentions',
+    'inbound_notification_days', 'live_updates_taken', 'message_mentions',
     'outbound_call_authorizations', 'outbound_dial_leases', 'realtime_topic_seq',
     -- #537: a workspace id, a user id, a step, and a HASH of the emailed code.
     -- A credential rather than personal data, and dead within ten minutes.
     'ownership_confirmations', 'ownership_transfers',
-    'retention_notices',
+    'retention_notices', 'stored_files_month', 'stored_files_total',
     -- #475: a template id, a count and a timestamp. Deliberately carries no
     -- contact and no conversation — "which reply did you send this person"
     -- is a per-contact fact and no feature in scope needs it, so the table
