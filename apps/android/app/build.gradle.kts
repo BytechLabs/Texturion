@@ -115,7 +115,7 @@ android {
         buildConfigField(
             "String",
             "SUPABASE_URL",
-            "\"https://qoruyuxcgkdqpcgclgzs.supabase.co\"",
+            "\"https://api.loonext.com\"",
         )
         buildConfigField(
             "String",

@@ -14,8 +14,7 @@ enum AppConfig {
               let scheme = url.scheme, url.user == nil, url.password == nil,
               url.path.isEmpty, url.query == nil, url.fragment == nil,
               scheme == "https" || (scheme == "http" && host == "127.0.0.1"),
-              host != "loonext.com", !host.hasSuffix(".loonext.com"),
-              host != "qoruyuxcgkdqpcgclgzs.supabase.co"
+              host != "loonext.com", !host.hasSuffix(".loonext.com")
         else { preconditionFailure(key) }
         return url
     }
@@ -30,7 +29,7 @@ enum AppConfig {
     static let apiURL = URL(string: "https://api.loonext.com")!
     /// The web app, for the screens the phones open in the browser.
     static let appOrigin = URL(string: "https://app.loonext.com")!
-    static let supabaseURL = URL(string: "https://qoruyuxcgkdqpcgclgzs.supabase.co")!
+    static let supabaseURL = URL(string: "https://api.loonext.com")!
     static let supabasePublishableKey = "sb_publishable_iHmvcjwNRbHKk70eqIZS6w_c2ZLdbrL"
     #endif
 }

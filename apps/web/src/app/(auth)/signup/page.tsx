@@ -33,6 +33,7 @@ import {
 } from "@/lib/analytics/events";
 import { codeAlreadySent } from "@/lib/auth/email-code";
 import { keptEmail } from "@/lib/auth/kept-email";
+import { choosePasswordPath, needsPassword } from "@/lib/auth/email-link";
 import { authErrorMessage } from "@/lib/auth/messages";
 import { localizedPath } from "@/lib/marketing/translated-pages";
 import { planIntentSearch, stashPlanIntentFromSearch } from "@/lib/marketing/plan-intent";
@@ -124,7 +125,7 @@ export default function SignupPage() {
 
   function openOnboarding(session: Session) {
     trackSignupCompleted(session.user);
-    router.replace(onboardingPath);
+    router.replace(needsPassword(session.user) ? choosePasswordPath(onboardingPath) : onboardingPath);
     router.refresh();
   }
 

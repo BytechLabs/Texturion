@@ -50,7 +50,7 @@ export const CANADA_WORDS: Record<MarketingLocale, PageWords> = {
     questions: [
       {
         q: "Where is our customers' information kept?",
-        a: "In the United States. Our privacy policy explains what that means under PIPEDA and Quebec's Law 25.",
+        a: "In the United States, with photos and other files in eastern North America. Our privacy policy explains what that means under PIPEDA and Quebec's Law 25.",
       },
       {
         q: "Do we pay in Canadian dollars?",
@@ -93,7 +93,7 @@ export const CANADA_WORDS: Record<MarketingLocale, PageWords> = {
     questions: [
       {
         q: "Où sont gardés les renseignements de nos clients ?",
-        a: "Aux États-Unis. Notre politique de confidentialité explique ce que ça veut dire selon la LPRPDE et la Loi 25 du Québec.",
+        a: "Aux États-Unis, et les photos et autres fichiers dans l'est de l'Amérique du Nord. Notre politique de confidentialité explique ce que ça veut dire selon la LPRPDE et la Loi 25 du Québec.",
       },
       {
         q: "Est-ce qu'on paie en dollars canadiens ?",
