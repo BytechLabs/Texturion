@@ -152,8 +152,8 @@ internal object ExitPath {
         Escape(
             "a condition added to the exit's own call site",
             listOf(
-                "        if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end) {\n            CancelCard(" to
-                    "        if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end && pause.isRunning) {\n" +
+                "        if ((company.subscriptionActive || company.hasFailedPayment) && !isEnding) {\n            CancelCard(" to
+                    "        if ((company.subscriptionActive || company.hasFailedPayment) && !isEnding && pause.isRunning) {\n" +
                     "            CancelCard(",
             ),
         ),
@@ -186,11 +186,11 @@ internal object ExitPath {
         Escape(
             "the read laundered through a local before it reaches the exit",
             listOf(
-                "    StatusNotices(scope, company, canManage)" to
+                "    StatusNotices(scope, company, canManage, moneyBackAskedAt)" to
                     "    val checking = pause is PauseRead.Loading\n" +
-                    "    StatusNotices(scope, company, canManage)",
-                "        if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end) {\n            CancelCard(" to
-                    "        if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end && !checking) {\n" +
+                    "    StatusNotices(scope, company, canManage, moneyBackAskedAt)",
+                "        if ((company.subscriptionActive || company.hasFailedPayment) && !isEnding) {\n            CancelCard(" to
+                    "        if ((company.subscriptionActive || company.hasFailedPayment) && !isEnding && !checking) {\n" +
                     "            CancelCard(",
             ),
         ),

@@ -364,6 +364,17 @@ export function formatCalendarDate(iso: string, locale?: string, timeZone?: stri
   }).format(at);
 }
 
+/** "March 10, 2026", for a day that a sentence turns on. */
+export function formatLongDate(iso: string, locale?: string, timeZone?: string): string {
+  const at = new Date(iso);
+  if (!iso || Number.isNaN(at.getTime())) return "";
+  return getFormatter(locale, timeZone || browserTimezone(), {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(at);
+}
+
 /** A `yyyy-MM-dd` day as "November 2026" or "Nov 12, 2026" in the reader's language. */
 export function formatWallPeriod(date: string, mode: "month" | "week", locale: string): string {
   const at = new Date(`${date}T12:00:00Z`);

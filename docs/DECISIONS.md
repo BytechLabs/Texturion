@@ -11867,6 +11867,17 @@ For you had nine headings, each with its own count and its own list, and a sente
 - **It is one line above the tab, where the other notices stand.** It covers nothing, never shows inside a conversation, and waits while the business itself needs something. After the yes the same line says when the new version installs.
 - The iPhone has no such way. The App Store updates apps overnight, and its card keeps the link.
 
+## D249 - the money-back guarantee is a button
+
+The first 30 days can be refunded in full, and we say so when somebody picks a plan. To use it, they had to remember that, find the page and write an email. The Billing page said nothing about it, so somebody who cancelled there could leave without the money they were owed.
+
+- **"Get my money back" is on the Billing page**, under the card that cancels, for as long as the 30 days last. It is there after cancelling too.
+- One confirmation says what happens: the plan ends, the whole first payment comes back, and the number is kept for 30 days.
+- **A person on our side still ends the plan and issues the refund**, as they do for an email. The press sends us the request once, with the owner's address to answer to. If it can't be sent, nothing is recorded and the button stays.
+- Afterwards the plan itself says when it was asked for and how long banks take, in the place of the next bill. The buttons that change, extend or cancel the plan go, since the plan is ending. Once it is over, the sentence has a card of its own.
+- Only the owner sees it, because it ends the plan.
+- The days count from the first paid subscription and don't start again.
+
 ## D266 - email moves from Resend to Amazon
 
 - **Why.** Resend's free plan stops at 100 emails a day for everybody together. One busy business can use that up with alerts about new texts, and then nobody can get a sign-in code. Amazon SES is $0.10 for 1,000 emails.
