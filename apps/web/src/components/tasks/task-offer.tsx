@@ -22,7 +22,8 @@ export function TaskOffer({ offer, clock, canBook }: { offer: VisitOffer; clock:
   const { book, isBooking } = useBookPickedTime();
   const end = useEndOffer();
   const picked = pickedTime(offer);
-  const when = (at: string) => formatWhen(visitWhen(at, clock), clock, t);
+  // On another clock than the reader's, the zone is said once, after the last.
+  const when = (at: string, signed = true) => formatWhen(visitWhen(at, clock), clock, t, { signed });
 
   if (picked) {
     return (
@@ -41,7 +42,7 @@ export function TaskOffer({ offer, clock, canBook }: { offer: VisitOffer; clock:
     )}>
       <div className="px-2 py-2 text-base md:text-sm">
         <p>{t("tasks.offerWaiting")}</p>
-        <p className="text-[13px] text-app-muted">{upperFirst(offer.times.map(({ starts_at }) => when(starts_at)).join(", "))}</p>
+        <p className="text-[13px] text-app-muted">{upperFirst(offer.times.map(({ starts_at }, index) => when(starts_at, index === offer.times.length - 1)).join(", "))}</p>
       </div>
       <ConfirmDialog
         open={stopping}

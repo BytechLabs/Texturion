@@ -331,7 +331,7 @@ export function useWork({
   };
 }
 
-/** "Waiting for them to pick a time", or the one they picked. */
+/** "Waiting for them to pick", or the one they picked. */
 export function offerLine(offer: VisitOffer, clock: TaskClock, t: Translate): string {
   const picked = pickedTime(offer);
   return picked ? t("tasks.offerPicked", { when: formatWhen(visitWhen(picked.starts_at, clock), clock, t) }) : t("tasks.offerWaiting");

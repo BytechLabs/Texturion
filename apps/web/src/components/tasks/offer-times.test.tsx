@@ -152,7 +152,7 @@ const showOffer = (picked: number | null, canBook = true) => render(
 
 it("says on the task which times are out, and stops waiting once that is confirmed", async () => {
   showOffer(null);
-  expect(screen.getByText("Waiting for them to pick a time")).toBeInstanceOf(Element);
+  expect(screen.getByText("Waiting for them to pick")).toBeInstanceOf(Element);
   expect(screen.getByText(/8 AM, Wed 1 PM/)).toBeInstanceOf(Element);
   press("Stop waiting");
   expect(apiFetch).not.toHaveBeenCalled();
