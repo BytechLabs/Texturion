@@ -250,7 +250,7 @@ class IssueEvidenceScreenshotTest {
     private var conversationsJson = CONVERSATIONS_JSON
     private var tasksDelaySeconds = 0L
 
-    /** Bodies for the paths a test adds, over the ones below. The server reads them on its own thread. */
+    /** Bodies for the paths a test adds, over the ones below. */
     private val extraJson = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** The same for a write the server turns down. */
@@ -1491,8 +1491,11 @@ class IssueEvidenceScreenshotTest {
         waitForText("Use company hours")
     }
 
-    private fun waitForText(text: String) =
-        compose.waitUntil(30_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitForText(text: String) = waitFor(hasText(text))
+
+    /** Long, because the first test of a class also pays for starting everything. */
+    private fun waitFor(matcher: SemanticsMatcher) =
+        compose.waitUntil(30_000) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
 
     private fun plannerWeekJson(): String {
         val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
@@ -1709,7 +1712,7 @@ class IssueEvidenceScreenshotTest {
     }) { contacts() }
     @Test fun `contacts sorted`() = shoot("contacts-sorted", dark = false, afterShow = {
         waitForText("Dana Reyes may be here twice")
-        // Only now: an earlier answer in this order would move the list before the row above it is there.
+        // Only now: a first answer in another order scrolls that line out of sight.
         extraJson["/v1/contacts"] = page(contactRows().sortedBy { it.phone_e164 })
         compose.onNodeWithContentDescription("Filter").performClick()
         choose("Recently added")
@@ -1725,8 +1728,10 @@ class IssueEvidenceScreenshotTest {
     /** Presses one answer in the Filter sheet and goes back to the list. */
     private fun choose(answer: String) {
         waitForText("Sort by")
-        waitForText(answer)
-        compose.onNode(hasText(answer) and isSelectable()).performClick()
+        // A tag's name is on the rows behind the sheet too, before its answer is in the sheet.
+        val chip = hasText(answer) and isSelectable()
+        waitFor(chip)
+        compose.onNode(chip).performClick()
         compose.waitForIdle()
         compose.runOnUiThread {
             (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()

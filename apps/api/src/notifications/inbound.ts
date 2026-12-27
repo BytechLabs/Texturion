@@ -109,6 +109,8 @@ export interface InboundNotificationInput {
   emergency?: boolean;
   /** The first emergency in the claim window can bypass delivery holds. */
   emergencyClaimed?: boolean;
+  /** This emergency's email goes out whatever the day's limits say. */
+  emergencyEmail?: boolean;
 }
 
 interface ConversationView {
@@ -329,7 +331,7 @@ export async function notifyInboundMessage(
             locale,
           ),
           headers: { "List-Unsubscribe": `<${settingsUrl}>` },
-          pushCarriesIt: input.emergency !== true,
+          pushCarriesIt: input.emergencyEmail !== true,
         });
       }));
       for (const result of sends) {
