@@ -48,6 +48,8 @@ export const repeatSchema = z
       .optional(),
     paused: z.boolean().optional(),
     remind_customer: z.boolean().optional(),
+    /** False when each one is agreed on before it is booked. Otherwise it is booked like the one before it. */
+    books_itself: z.boolean().optional(),
   })
   .strict();
 
