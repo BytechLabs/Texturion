@@ -316,14 +316,11 @@ async function checkJourney(page, web, api, telnyx) {
     const composer = inbox.locator("[data-composer]");
     const send = inbox.getByRole("button", { name: "Send message" });
     await composer.fill(reply);
+    // It is sent once by hand. The website asks again on its own, with the same key.
     await Promise.all([
       inbox.waitForEvent("requestfailed", {
         predicate: (request) => request.method() === "POST" && request.url() === sendUrl,
       }),
-      send.click(),
-    ]);
-    await inbox.waitForFunction((text) => document.querySelector("[data-composer]")?.value === text, reply);
-    await Promise.all([
       inbox.waitForResponse((response) => response.request().method() === "POST" && response.url() === sendUrl),
       send.click(),
     ]);
