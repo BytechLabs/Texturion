@@ -5,6 +5,7 @@ import SwiftUI
 /// views on fixture data, so the audit needs no account or network. Debug only.
 enum A11yAuditSurface: String, CaseIterable {
     case login
+    case typingProbe
     case signUp
     case forgot
     case emailCode
@@ -67,11 +68,14 @@ struct A11yAuditHost: View {
             .appFont()
             .tint(BrandColor.olive)
             .background(BrandColor.canvas.ignoresSafeArea())
+            .onAppear { TypingRecorder.startIfAsked() }
     }
 
     @ViewBuilder
     private var content: some View {
         switch surface {
+        case .typingProbe:
+            TypingProbe()
         case .login:
             AuthFlow(authManager: graph.authManager)
         case .signUp:

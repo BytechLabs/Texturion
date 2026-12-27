@@ -25,12 +25,12 @@ import { requireTask } from "./task-activity";
 const LINES_MAX = 50;
 const lineText = z.string().trim().min(1).max(200);
 
-const addSchema = z.strictObject({
+export const addSchema = z.strictObject({
   items: z.array(z.strictObject({ id: z.uuid(), text: lineText, done: z.boolean().optional() })).min(1).max(LINES_MAX),
   at: z.int().min(0).max(LINES_MAX).optional(),
 });
 
-const changeSchema = z.union([z.strictObject({ text: lineText }), z.strictObject({ done: z.boolean() })]);
+export const changeSchema = z.union([z.strictObject({ text: lineText }), z.strictObject({ done: z.boolean() })]);
 
 const outcomeSchema = z.object({
   outcome: z.enum(["ok", "not_found", "line_gone", "full"]),

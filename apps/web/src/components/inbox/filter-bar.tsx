@@ -2,6 +2,7 @@
 
 import { Check, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { formatNanpNumber } from "@loonext/shared";
 
 import {
@@ -12,28 +13,26 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { SavedViewsMenu } from "@/components/saved-views/saved-views-menu";
-import { CountPill } from "@/components/ui/count-pill";
+import { ListShownPicker } from "@/components/saved-views/list-shown-picker";
+import { useSavedViews } from "@/lib/api/saved-views";
 import { FilterButton } from "@/components/ui/filter-button";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { SearchField } from "@/components/ui/search-field";
-import { SimpleSelect } from "@/components/ui/simple-select";
 import { useT } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
-import { useConversations } from "@/lib/api/conversations";
-import { flattenPages } from "@/lib/api/pagination";
 import { useTags } from "@/lib/api/tags";
 import { useMembers } from "@/lib/api/team";
 import type { ConversationStatus } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { cn } from "@/lib/utils";
 
-import { activeChips, applySegment, clearAllFilters, clearSecondary, formatOpenCount, INBOX_SEGMENTS, isSearchingInbox, OPEN_COUNT_CAP, OPEN_COUNT_FILTERS, segmentOf, serializeInboxFilters, STATUS_CHIP_KEYS } from './filter-url';
-import type { ActiveChip, InboxSegment, InboxUrlFilters, SecondaryFilterKey } from './filter-url';
+import { activeChips, applySegment, clearAllFilters, clearSecondary, INBOX_SEGMENTS, isSearchingInbox, segmentOf, STATUS_CHIP_KEYS } from './filter-url';
+import type { ActiveChip, InboxUrlFilters, SecondaryFilterKey } from './filter-url';
 import {
   suggestViewName,
   urlFiltersToView,
@@ -53,16 +52,24 @@ export function FilterBar({
   searchOpen = false,
   searchFocusNonce = 0,
   onCloseSearch,
+  search,
+  menu,
+  primary,
+  picking = false,
 }: {
   filters: InboxUrlFilters;
   onChange: (next: InboxUrlFilters) => void;
   searchOpen?: boolean;
   searchFocusNonce?: number;
   onCloseSearch?: () => void;
+  /** The button that opens the search field. */
+  search?: ReactNode;
+  /** What else the list does. */
+  menu?: ReactNode;
+  primary?: ReactNode;
+  picking?: boolean;
 }) {
   const t = useT();
-  const segment = segmentOf(filters);
-  const openCount = useOpenCount();
   const company = useCompany();
   const lines = company.data?.numbers?.flatMap(({ id, number_e164 }) =>
     number_e164 ? [{ id, label: formatNanpNumber(number_e164) }] : [],
@@ -72,58 +79,51 @@ export function FilterBar({
   // controls cannot narrow anything.
   const searching = isSearchingInbox(filters);
   const chips = activeChips(filters);
+  // A saved view's name already says what is filtered.
+  const isSavedView = (useSavedViews("conversations").data?.data ?? []).some((view) => viewMatchesUrl(view.filters, filters));
   const showSearch = searchOpen || (filters.q ?? "") !== "";
 
   return (
-    <div className="space-y-2 border-b border-app-line px-3.5 pb-2 pt-1">
-      <div className="flex items-center gap-1">
-        <SimpleSelect
-          size="sm"
-          ariaLabel={t("inbox.statusTablistAria")}
-          disabled={searching}
-          value={segment}
-          onValueChange={(id) => onChange(applySegment(filters, id as InboxSegment))}
-          className="mr-auto w-auto border-transparent bg-transparent px-1.5 font-medium text-app-ink shadow-none hover:bg-accent/60 dark:bg-transparent dark:hover:bg-accent/60"
-          options={INBOX_SEGMENTS.map(({ id, labelKey }) => {
-            const countLabel = id === "open" ? formatOpenCount(openCount) : "";
-            return {
-              value: id,
-              label: t(labelKey),
-              trailing: countLabel === "" ? undefined : (
-                <CountPill
-                  aria-label={
-                    openCount > OPEN_COUNT_CAP
-                      ? t("inbox.openCountOverAria", { cap: OPEN_COUNT_CAP })
-                      : t("inbox.openCountAria", { count: openCount })
-                  }
-                >
-                  {countLabel}
-                </CountPill>
-              ),
-            };
-          })}
-        />
-        <SavedViewsMenu
-          surface="conversations"
-          isCurrent={(view) => viewMatchesUrl(view, filters)}
-          onApply={(view) => onChange(viewFiltersToUrl(view, filters))}
-          currentFilters={() => urlFiltersToView(filters)}
-          suggestName={() => suggestViewName(filters, {
-            unassigned: t("inbox.shortcutUnassigned"),
-            line: selectedLine?.label ?? t("inbox.filterGroupLine"),
-          })}
-          hasFilters={serializeInboxFilters(filters) !== ""}
-          saveDescription={t("inbox.viewSaveDescription")}
-          shareNote={t("inbox.viewShareNote")}
-        />
-        <FilterPopover
-          filters={filters}
-          lines={lines}
-          activeCount={chips.length}
-          onChange={onChange}
-          disabled={searching}
-        />
-      </div>
+    <div className="space-y-2 border-b border-app-line px-3.5 py-2.5">
+      <PageHeader
+        className="flex-nowrap"
+        title={t("inbox.title")}
+        picking={picking}
+        shown={
+          <ListShownPicker
+            surface="conversations"
+            name={t("inbox.statusTablistAria")}
+            disabled={searching}
+            queues={INBOX_SEGMENTS.map(({ id, labelKey }) => ({ id, label: t(labelKey) }))}
+            queue={segmentOf(filters)}
+            onQueue={(id, leavesView) => onChange(applySegment(leavesView ? clearAllFilters() : filters, id))}
+            isCurrent={(view) => viewMatchesUrl(view, filters)}
+            onApply={(view) => onChange(viewFiltersToUrl(view, filters))}
+            currentFilters={() => urlFiltersToView(filters)}
+            suggestName={() => suggestViewName(filters, {
+              unassigned: t("inbox.shortcutUnassigned"),
+              line: selectedLine?.label ?? t("inbox.filterGroupLine"),
+            })}
+            hasFilters={chips.length > 0}
+            saveDescription={t("inbox.viewSaveDescription")}
+            shareNote={t("inbox.viewShareNote")}
+          />
+        }
+        secondary={
+          <>
+            {search}
+            <FilterPopover
+              filters={filters}
+              lines={lines}
+              activeCount={isSavedView ? 0 : chips.length}
+              onChange={onChange}
+              disabled={searching}
+            />
+            {menu}
+          </>
+        }
+        primary={primary}
+      />
       {showSearch && (
         <InboxSearch
           filters={filters}
@@ -132,7 +132,7 @@ export function FilterBar({
           onClose={onCloseSearch}
         />
       )}
-      {chips.length > 0 && (
+      {chips.length > 0 && !isSavedView && (
         <ChipRow
           filters={filters}
           chips={chips}
@@ -148,22 +148,6 @@ export function FilterBar({
       )}
     </div>
   );
-}
-
-/**
- * §2.1 Open count: the bare open queue, counted from the real
- * GET /v1/conversations endpoint. The `9+` cap means the first page is always
- * enough, so we never page for a number — we count the loaded rows and, if the
- * first page is full and there's more, the cap swallows the difference.
- */
-function useOpenCount(): number {
-  const query = useConversations(OPEN_COUNT_FILTERS);
-  const rows = flattenPages(query.data);
-  // Once past the cap the exact number is irrelevant (it renders "9+"), so a
-  // full first page + a next cursor is already "> cap".
-  if (rows.length > OPEN_COUNT_CAP) return OPEN_COUNT_CAP + 1;
-  if (query.hasNextPage) return OPEN_COUNT_CAP + 1;
-  return rows.length;
 }
 
 /** Debounced search: 250ms to URL `q`; 2+ chars swaps the list for /v1/search. */

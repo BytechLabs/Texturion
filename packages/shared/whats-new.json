@@ -53,12 +53,12 @@
       "date": "2026-12-26",
       "href": "/contacts",
       "en": {
-        "title": "Quote a customer from their page",
-        "body": "Press New quote there, even if you never texted them. All their photos and files are on the page too, from every conversation and task. Paid in cash or by cheque? Mark it as paid."
+        "title": "Read a customer’s page at a glance",
+        "body": "What you know is on top with one Edit button, then their tasks, photos, calls and history. Press New to send a quote, even if you never texted them. Paid in cash or by cheque? Mark it as paid."
       },
       "fr": {
-        "title": "Faites un devis depuis la fiche du client",
-        "body": "Appuyez sur Nouveau devis, même si vous ne lui avez jamais écrit. Ses photos et fichiers y sont tous réunis. Payé comptant ou par chèque? Marquez la demande comme payée."
+        "title": "La fiche d’un client, d’un coup d’œil",
+        "body": "Ce que vous savez est en haut, puis ses tâches, photos, appels et activités. Appuyez sur Nouveau pour un devis, même sans lui avoir jamais écrit. Payé comptant ou par chèque? Marquez-le comme payé."
       }
     },
     {

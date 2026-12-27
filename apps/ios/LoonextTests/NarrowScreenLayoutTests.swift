@@ -21,7 +21,7 @@ final class NarrowScreenLayoutTests: XCTestCase {
     /// `Section("Name")` is drawn in capitals before iOS 26, so forms use `Section(heading:)`.
     /// A menu keeps the plain one, which it draws as written.
     func testFormHeadingsAreNotDrawnInCapitals() throws {
-        let menus: Set<String> = ["TasksTab.swift", "MoneyLines.swift"]
+        let menus: Set<String> = ["TasksTab.swift", "MoneyLines.swift", "SelectField.swift"]
         let base = try UiPatternScan.sourceRoot()
         let plain = try NSRegularExpression(pattern: #"(?<![.\w])Section\(\s*(?!heading:|\s)"#)
         let files = try XCTUnwrap(FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil))

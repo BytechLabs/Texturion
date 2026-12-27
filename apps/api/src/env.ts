@@ -197,6 +197,15 @@ const envSchema = z.object({
    */
   RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
   /**
+   * D266: Amazon SES, for email. All three or none; without them every
+   * email goes through Resend. The key may only send email.
+   */
+  SES_REGION: z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d$/).optional(),
+  SES_ACCESS_KEY_ID: z.string().min(1).optional(),
+  SES_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  /** The password Amazon sends with each bounce and complaint. Unset refuses them all. */
+  SES_EVENTS_KEY: z.string().min(32).optional(),
+  /**
    * Cloudflare Turnstile SECRET key for server-side verification on the
    * public POST /contact endpoint (the sibling of the web app's
    * NEXT_PUBLIC_TURNSTILE_SITE_KEY). OPTIONAL: unset = the endpoint relies on
@@ -456,6 +465,12 @@ const envSchema = z.object({
    * environment owns only numbers in this group and orders into it.
    */
   TELNYX_BILLING_GROUP_ID: z.string().min(1).optional(),
+  /**
+   * D264: a Telnyx key for Lou's model and nothing else, so the key that buys
+   * numbers and sends texts is never the one that goes out with a prompt. UNSET,
+   * Lou's Telnyx model is not asked and the one at Cloudflare answers.
+   */
+  TELNYX_AI_API_KEY: z.string().min(1).optional(),
   /**
    * Calls v3 (#170) — the per-call session Durable Object namespace
    * (wrangler.jsonc `CALL_SESSIONS` → class CallSessionDO). Optional so every

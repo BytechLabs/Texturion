@@ -1,6 +1,5 @@
 "use client";
 
-import { PageHeader } from "@/components/ui/page-header";
 import { ListChecks, Search, SquarePen } from "lucide-react";
 import Link from "next/link";
 import {
@@ -142,40 +141,40 @@ export function InboxPane({
   return (
     <div className="flex h-full min-h-0 flex-col bg-app-ground">
       <ConversationsNavigation />
-      <PageHeader
-        className="flex-nowrap px-3.5 pb-1 pt-3.5"
-        title={t("inbox.title")}
+      <FilterBar
+        filters={filters}
+        onChange={setFilters}
+        searchOpen={searchVisible}
+        searchFocusNonce={searchFocusNonce}
+        onCloseSearch={closeSearch}
         picking={picking}
-        secondary={
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t("inbox.searchAria")}
-              aria-expanded={searchVisible}
-              title={t("inbox.searchAria")}
-              className={cn(
-                "text-muted-foreground",
-                searchVisible && "bg-accent text-app-ink",
-              )}
-              onClick={toggleSearch}
+        search={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("inbox.searchAria")}
+            aria-expanded={searchVisible}
+            title={t("inbox.searchAria")}
+            className={cn("text-muted-foreground", searchVisible && "bg-accent text-app-ink")}
+            onClick={toggleSearch}
+          >
+            <Search className="size-4" strokeWidth={1.75} aria-hidden />
+          </Button>
+        }
+        menu={
+          <HeaderMoreMenu name={t("inbox.title")} onCloseAutoFocus={focusSelectionBar}>
+            <DropdownMenuItem
+              className="min-h-11 md:min-h-8"
+              disabled={!canPick}
+              onSelect={() => setSelection(EMPTY_SELECTION)}
             >
-              <Search className="size-4" strokeWidth={1.75} aria-hidden />
-            </Button>
-            <HeaderMoreMenu name={t("inbox.title")} onCloseAutoFocus={focusSelectionBar}>
-              <DropdownMenuItem
-                className="min-h-11 md:min-h-8"
-                disabled={!canPick}
-                onSelect={() => setSelection(EMPTY_SELECTION)}
-              >
-                <ListChecks strokeWidth={1.75} aria-hidden />
-                {t("inbox.selectConversations")}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              {displayItems}
-            </HeaderMoreMenu>
-          </div>
+              <ListChecks strokeWidth={1.75} aria-hidden />
+              {t("inbox.selectConversations")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {displayItems}
+          </HeaderMoreMenu>
         }
         primary={
           <Button asChild size="icon-sm">
@@ -188,13 +187,6 @@ export function InboxPane({
             </Link>
           </Button>
         }
-      />
-      <FilterBar
-        filters={filters}
-        onChange={setFilters}
-        searchOpen={searchVisible}
-        searchFocusNonce={searchFocusNonce}
-        onCloseSearch={closeSearch}
       />
       {searching ? (
         <SearchResults q={q} listQuery={currentQuery} activeConversationId={activeConversationId} />

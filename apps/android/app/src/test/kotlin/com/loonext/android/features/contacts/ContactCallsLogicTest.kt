@@ -3,14 +3,9 @@ package com.loonext.android.features.contacts
 import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.Page
-import java.time.LocalDate
-import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-
-private val utc: ZoneId = ZoneId.of("UTC")
-private val today: LocalDate = LocalDate.of(2026, 7, 15)
 
 private fun call(
     id: String = "c1",
@@ -33,36 +28,6 @@ private fun page(calls: List<Call>, cursor: String? = null) =
     Page(data = calls, next_cursor = cursor)
 
 class ContactCallsLogicTest {
-
-    @Test
-    fun `day grouping buckets today, yesterday, same year, other year, and bad iso`() {
-        val calls = listOf(
-            call(id = "a", startedAt = "2026-07-15T18:00:00Z"),
-            call(id = "b", startedAt = "2026-07-15T09:00:00Z"),
-            call(id = "c", startedAt = "2026-07-14T22:00:00Z"),
-            call(id = "d", startedAt = "2026-07-08T10:00:00Z"),
-            call(id = "e", startedAt = "2025-12-31T10:00:00Z"),
-            call(id = "f", startedAt = "not-a-date"),
-        )
-        val groups = groupContactCallsByDay(calls, zone = utc, today = today)
-        assertEquals(
-            listOf("Today", "Yesterday", "Jul 8", "Dec 31 2025", "Earlier"),
-            groups.map { it.first },
-        )
-        // Order within a bucket is preserved (the API is newest-first).
-        assertEquals(listOf("a", "b"), groups.first().second.map { it.id })
-    }
-
-    @Test
-    fun `day labels resolve in the given zone`() {
-        // 2026-07-15T03:00Z is still 2026-07-14 in UTC-5 — Yesterday there.
-        assertEquals(
-            "Yesterday",
-            contactCallDayLabel("2026-07-15T03:00:00Z", ZoneId.of("-05:00"), today),
-        )
-        assertEquals("Today", contactCallDayLabel("2026-07-15T03:00:00Z", utc, today))
-        assertEquals("Earlier", contactCallDayLabel("garbage", utc, today))
-    }
 
     @Test
     fun `outcome labels match the call log's plain language`() {

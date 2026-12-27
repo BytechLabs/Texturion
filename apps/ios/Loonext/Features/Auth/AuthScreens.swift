@@ -886,21 +886,11 @@ struct AuthField: View {
             HStack(spacing: 0) {
                 Group {
                     if kind.isPassword, !isPasswordShown {
-                        SecureField("", text: $text)
+                        typing(SecureField("", text: $text))
                     } else {
-                        TextField("", text: $text)
+                        typing(TextField("", text: $text))
                     }
                 }
-                .textContentType(kind.contentType)
-                .keyboardType(kind.keyboard)
-                .textInputAutocapitalization(kind == .name ? .words : .never)
-                .autocorrectionDisabled(kind != .name)
-                .focused(focus, equals: kind)
-                .submitLabel(next == nil ? .go : .next)
-                .onSubmit { onReturn() }
-                .font(.golos(16))
-                .foregroundStyle(BrandColor.ink)
-                .accessibilityLabel(title)
                 .frame(height: fieldHeight)
                 if kind.isPassword { passwordToggle }
             }
@@ -918,6 +908,21 @@ struct AuthField: View {
                     .padding(.horizontal, 4)
             }
         }
+    }
+
+    /// Set on each field itself, not on the group around them.
+    private func typing(_ field: some View) -> some View {
+        field
+            .textContentType(kind.contentType)
+            .keyboardType(kind.keyboard)
+            .textInputAutocapitalization(kind == .name ? .words : .never)
+            .autocorrectionDisabled(kind != .name)
+            .focused(focus, equals: kind)
+            .submitLabel(next == nil ? .go : .next)
+            .onSubmit { onReturn() }
+            .font(.golos(16))
+            .foregroundStyle(BrandColor.ink)
+            .accessibilityLabel(title)
     }
 
     private var passwordToggle: some View {

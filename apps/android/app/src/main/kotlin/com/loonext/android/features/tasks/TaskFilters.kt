@@ -21,6 +21,8 @@ data class TaskListFilters(
     val q: String = "",
     val priorities: Set<String> = emptySet(),
     val tagId: String? = null,
+    /** One customer's tasks, on their page. */
+    val contactId: String? = null,
 ) {
     val isNarrowed: Boolean get() = this != TaskListFilters()
 
@@ -54,7 +56,7 @@ fun taskQueryParams(filters: TaskListFilters, status: String?, cursor: String? =
         "tag_id" to filters.tagId,
         "cursor" to cursor,
         "limit" to TASK_PAGE_SIZE.toString(),
-    )
+    ) + listOfNotNull(filters.contactId?.let { "contact_id" to it })
 }
 
 /** The plain open list keeps the key the shell warms before the tab is opened. */

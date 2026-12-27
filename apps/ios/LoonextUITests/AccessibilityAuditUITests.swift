@@ -68,6 +68,33 @@ final class AccessibilityAuditUITests: XCTestCase {
         attach(app, "Sign up typed", "light")
     }
 
+    /// Temporary: what a tap on a field does, printed for each way of building it.
+    func testTypingProbe() {
+        let screens = [("signUp", "real"), ("login", "real"), ("forgot", "real")]
+            + ["plain", "columnPlain", "columnFocused", "columnContentType", "columnFrame", "columnGrouped",
+               "stackGrouped", "column", "stack", "scroll", "columnApple"].map { ("typingProbe", $0) }
+        for (surface, variant) in screens {
+            let app = XCUIApplication()
+            app.launchArguments = ["-a11yAuditSurface", surface, "-theme", "light",
+                                   "-probe", variant, "-probeFile", "/tmp/probe-\(surface)-\(variant).txt"]
+            app.launch()
+            let field = app.textFields.firstMatch
+            guard field.waitForExistence(timeout: 20) else {
+                print("PROBE \(surface) \(variant): no field")
+                app.terminate()
+                continue
+            }
+            Thread.sleep(forTimeInterval: 5)
+            field.tap()
+            let opened = app.keyboards.firstMatch.waitForExistence(timeout: 4)
+            print("PROBE \(surface) \(variant): keyboard \(opened)")
+            Thread.sleep(forTimeInterval: 8)
+            let notes = (try? String(contentsOfFile: "/tmp/probe-\(surface)-\(variant).txt", encoding: .utf8)) ?? "no file"
+            print("PROBE NOTES \(surface) \(variant)\n\(notes)\nPROBE END")
+            app.terminate()
+        }
+    }
+
     func testDenseCardsKeepComposerReachable() {
         let app = launchEvidence("threadActionCards", "light")
         defer { app.terminate() }
@@ -161,6 +188,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         for theme in ["light", "dark"] {
             evidenceTasks(theme)
             evidencePlanner(theme)
+            evidenceInboxPicker(theme)
             evidenceContactDetail(theme)
             evidenceCalendarSettings(theme)
             evidenceTeam(theme)
@@ -368,7 +396,15 @@ final class AccessibilityAuditUITests: XCTestCase {
         attach(app, "tasks filter", theme)
     }
 
-    /// #740: the contact page on a long history, then its Calls and Tasks lists.
+    /// The picker of what the inbox shows, with the saved views under the queues.
+    private func evidenceInboxPicker(_ theme: String) {
+        let app = launchEvidence("inbox", theme)
+        defer { app.terminate() }
+        press(app, "Inbox", expecting: "Fence quotes")
+        attach(app, "inbox picker", theme)
+    }
+
+    /// The contact page on a long history, one of its lists open, then the form behind Edit.
     private func evidenceContactDetail(_ theme: String) {
         let app = launchEvidence("contactDetail", theme)
         defer { app.terminate() }
@@ -378,16 +414,16 @@ final class AccessibilityAuditUITests: XCTestCase {
         )
         sleep(2)
         attach(app, "contactDetail details", theme)
-        for (tab, name) in [("Activity", ""), ("Calls", "calls"), ("Tasks", "tasks")] {
-            guard app.buttons[tab].firstMatch.waitForExistence(timeout: 10) else { continue }
-            // "Calls" is also the bottom tab; the page's segment is the one nearer the top.
-            let matches = app.buttons.matching(NSPredicate(format: "label == %@", tab))
-                .allElementsBoundByIndex
-            guard let button = matches.min(by: { $0.frame.minY < $1.frame.minY }) else { continue }
-            button.tap()
-            sleep(2)
-            if !name.isEmpty { attach(app, "contactDetail \(name)", theme) }
-        }
+
+        press(app, "Edit", expecting: "Edit contact")
+        attach(app, "contactDetail edit", theme)
+        app.buttons["Done"].firstMatch.tap()
+
+        let calls = app.buttons["Calls"].firstMatch
+        for _ in 0..<6 where !(calls.exists && calls.isHittable) { app.swipeUp() }
+        calls.tap()
+        sleep(1)
+        attach(app, "contactDetail calls", theme)
     }
 
     /// #744: the one Calendar section.
@@ -614,8 +650,8 @@ final class AccessibilityAuditUITests: XCTestCase {
         }
         if surface == "inbox" {
             let controls = canadianFrench
-                ? ["Statut des conversations", "Vues", "Filtres : 2 actifs", "Rechercher"]
-                : ["Conversation status", "Views", "Filters: 2 on", "Search"]
+                ? ["Boîte de réception", "Filtres : 2 actifs", "Rechercher", "Nouveau texto"]
+                : ["Inbox", "Filters: 2 on", "Search", "New message"]
             for control in controls {
                 let button = app.buttons[control].firstMatch
                 XCTAssertTrue(button.waitForExistence(timeout: 10), "\(control) missing on inbox")
