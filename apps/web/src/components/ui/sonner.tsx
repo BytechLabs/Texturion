@@ -11,6 +11,7 @@ import { useTheme } from "next-themes"
 import { Toaster as Sonner } from 'sonner';
 import type { ToasterProps } from 'sonner';
 
+import { setNotices } from "@/components/ui/notices-in-reach";
 import { useT } from "@/i18n/provider";
 
 export const TOAST_SHORTCUT = {
@@ -25,6 +26,7 @@ function Toaster(props: ToasterProps) {
 
   return (
     <Sonner
+      ref={setNotices}
       theme={theme as ToasterProps["theme"]}
       hotkey={TOAST_SHORTCUT.hotkey}
       containerAriaLabel={label}
