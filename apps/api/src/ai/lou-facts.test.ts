@@ -41,7 +41,7 @@ function withTasks(showing: LouShowing = TORONTO): LouLedger {
 }
 
 /** The lines that end an answer which left out something that was found. */
-const SHOWN_OF = /(?:\n+(?:Shown: \d+ of|Not shown:|Affichés : \d+ sur|Non affichés :) [^\n]+)+/u;
+const SHOWN_OF = /(?:\n+(?:Shown: \d+ of|Not shown:|Used only in the draft:|Affichés : \d+ sur|Non affichés :|Utilisés seulement dans le brouillon :) [^\n]+)+/u;
 
 /** An answer to its last line, with the line that says how many of the rows found it showed. */
 function ended(template: string, ledger: LouLedger, known: LouHeard | readonly string[] = []): string {
@@ -1739,7 +1739,7 @@ describe("a draft for the person to send", () => {
     const text = shown("Here is a draft:\n\n> Hi Jordan, replacing a thermostat is 180 dollars installed.\n> No rush. Want us to book a time today?\n\nShall I write another?", ledger, asked);
     // Written with nothing looked up, it says so under it.
     expect(text).toBe(
-      "Here is a draft:\n\nDraft, written by Lou. Check it before you send it:\n> Hi Jordan, replacing a thermostat is 180 dollars installed.\n> No rush. Want us to book a time today?\n\nShall I write another?\n\n(I did not look at your records for this.)",
+      "Here is a draft:\n\nDraft, written by Lou. Check it before you send it:\n> Hi Jordan, replacing a thermostat is 180 dollars installed.\n> No rush. Want us to book a time today?\nFrom your message, not from your records: “installed”.\n\nShall I write another?\n\n(I did not look at your records for this.)",
     );
     expect(kinds(partsOf("> Hi Jordan.\nShall I write another?", ledger, asked))).toEqual(["draft:Hi Jordan.\n", "lou:Shall I write another?", "server:\n\n(I did not look at your records for this.)"]);
     expect(shown("> Bonjour Jordan.", new LouLedger(MONTREAL), asked)).toBe("Brouillon, rédigé par Lou. Vérifiez-le avant de l'envoyer :\n> Bonjour Jordan.\n\n(Je n'ai pas consulté vos données pour cela.)");
@@ -1927,6 +1927,62 @@ describe("a draft, which a customer would read", () => {
     expect(refused("Here is a draft:\n\n> Hi, [[L1.1.kind]]", found, told).join(" ")).toMatch(crewOnly);
   });
 
+  it("does not tell a customer that something was sent, said or agreed on Lou's say-so", () => {
+    const claim = /Your draft tells the customer how something stands or what was done/;
+    // No payment request was found and the customer was read by name: nothing says a link was ever sent.
+    const none = new LouLedger(TORONTO);
+    none.record("query", { table: "payment_requests" }, { rows: [], more: false });
+    none.record("query", { table: "contacts", columns: ["name"], where: [{ column: "name", op: "contains", value: "Riley" }] }, { rows: [{ name: "Riley Marsh" }], more: false });
+    const asks = ["How do customers pay us? Draft a text to Riley with the link to pay."];
+    const sent = refused("[[none L1]]\n\n> Hi [[L2.1.name]], you can pay the invoice from the payment link we sent you. Let me know if you have any questions.", none, asks);
+    expect(sent.join(" ")).toContain('what was done ("sent")');
+    for (const told of [
+      "we have sent you a payment link",
+      "we already emailed you the invoice",
+      "we texted you the link",
+      "your invoice is ready",
+      "thanks for your payment",
+      "thank you for paying",
+      "you agreed to pay",
+      "we called you about it",
+      "as we told you",
+      "you are booked in",
+      "the part has arrived",
+      "nous vous avons envoyé le lien",
+      "merci pour votre paiement",
+      "votre facture est prête",
+    ]) {
+      expect(refused(`[[none L1]]\n\n> Hi [[L2.1.name]], ${told}.`, none, asks).join(" "), told).toMatch(claim);
+    }
+    // Thanks for anything else says nothing was done, and neither does asking.
+    for (const fine of ["thanks for your patience", "how would you like to pay", "want us to send the link to pay"]) {
+      expect(shown(`[[none L1]]\n\n> Hi [[L2.1.name]], ${fine}.`, none, asks), fine).toContain(fine);
+    }
+    // The person's own word is theirs to send, and is said to be theirs under the draft.
+    expect(shown("[[none L1]]\n\n> Hi [[L2.1.name]], you can pay from the link we sent you.", none, ["I sent Riley the link. Draft a text to Riley about paying."])).toContain(
+      "From your message, not from your records: “sent”.",
+    );
+    // A status of the record, filled into the draft, stands behind what it says.
+    const quote = new LouLedger(TORONTO);
+    quote.record("query", { table: "quotes", columns: ["description", "status", "sent_at"] }, { rows: [{ description: "New tap", status: "sent", sent_at: "2026-12-21T15:00:00Z" }], more: false });
+    const about = ["Draft a text about the quote."];
+    expect(shown("> Hi, your quote is [[L1.1.status]]. We sent it for [[L1.1.description]].", quote, about)).toContain("We sent it for");
+    // So does a time of the record, for what its column says and nothing else.
+    expect(shown("> Hi, we sent the quote on [[L1.1.sent_at]].", quote, about)).toContain("we sent the quote on Monday, December 21, 2026");
+    expect(refused("> Hi, we emailed the quote on [[L1.1.sent_at]].", quote, about).join(" ")).toContain('what was done ("emailed")');
+    expect(refused("> Hi, you accepted the quote we sent on [[L1.1.sent_at]].", quote, about).join(" ")).toContain('what was done ("accepted")');
+    const request = new LouLedger(TORONTO);
+    request.record("query", { table: "payment_requests", columns: ["paid_at", "created_at"] }, { rows: [{ paid_at: "2026-12-21T15:00:00Z", created_at: "2026-12-20T15:00:00Z" }], more: false });
+    expect(shown("> Thanks for your payment on [[L1.1.paid_at]].", request, ["Draft a thank you."])).toContain("Thanks for your payment on Monday");
+    // The time a request was made says nothing of its being paid.
+    expect(refused("> Thanks for your payment. We made the request on [[L1.1.created_at]].", request, ["Draft a thank you."]).join(" ")).toContain('("payment")');
+    // The time of a visit says that it is booked. The day a task is due does not.
+    const visit = new LouLedger(TORONTO);
+    visit.record("query", { table: "tasks", columns: ["visit_at", "due_at"] }, { rows: [{ visit_at: "2026-12-28T19:30:00Z", due_at: "2026-12-29T19:30:00Z" }], more: false });
+    expect(shown("> Hi, you are booked for [[L1.1.visit_at]].", visit, ["Draft a text that says when we come."])).toContain("you are booked for Monday");
+    expect(refused("> Hi, you are booked for [[L1.1.due_at]].", visit, ["Draft a text that says when we come."]).join(" ")).toContain('("booked")');
+  });
+
   it("does not tell a customer how something stands on Lou's say-so", () => {
     const ledger = visits();
     const claim = /Your draft tells the customer how something stands/;
@@ -1968,7 +2024,7 @@ describe("a draft, which a customer would read", () => {
       "From your message, not from your records: “paid”, “confirmed”.",
     );
     // Lou is told the word as it typed it.
-    expect(refused("[[L1.1.title]]\n\n> Hi Jordan, the bill is unpaid.", ledger, ["Draft a text."]).join(" ")).toContain('how something stands ("unpaid")');
+    expect(refused("[[L1.1.title]]\n\n> Hi Jordan, the bill is unpaid.", ledger, ["Draft a text."]).join(" ")).toContain('how something stands or what was done ("unpaid")');
     // And so is what a value filled into the draft says.
     const paid = new LouLedger(TORONTO);
     paid.record("query", { table: "payment_requests", columns: ["description", "status", "contact_id.name"] }, { rows: [{ description: "Duct cleaning", status: "paid", "contact_id.name": "Riley Marsh" }], more: false });
@@ -2667,7 +2723,19 @@ describe("some of what was found", () => {
   it("does not take a value filled into a draft for a row shown", () => {
     // The draft is for a customer. What it was filled in from is named under it, and nothing of the row is shown to the person.
     const drafted = ended("> Hi, we will be there [[L1.1.due_at]].", withTasks(), ["Draft a text that says when we come."]);
-    expect(drafted).toMatch(/\nFilled in from \(“Fix the tap”\)\n\nNot shown: 2 found \(tasks, all of them\)\.$/);
+    // The line under the draft names the row, so the closing line does not say that nothing of it was shown.
+    expect(drafted).toMatch(/\nFilled in from \(“Fix the tap”\)\n\nUsed only in the draft: 1 of 2 found \(tasks, all of them\)\.$/);
+    expect(drafted).not.toContain("Not shown");
+    // Every row found is named under the draft: nothing is left to say.
+    const one = new LouLedger(TORONTO);
+    one.record("query", { table: "contacts", columns: ["name"], where: [{ column: "name", op: "contains", value: "Riley" }] }, { rows: [{ name: "Riley Marsh" }], more: false });
+    const whole = ended("> Hi [[L1.1.name]], see you soon.", one, ["Draft a hello to Riley."]);
+    expect(whole).toMatch(/\nFilled in from \(“Riley Marsh”\)\n?$/);
+    // Unless more were found than read.
+    const some = new LouLedger(TORONTO);
+    some.record("query", { table: "contacts", columns: ["name"] }, { rows: [{ name: "Riley Marsh" }], more: true });
+    expect(ended("> Hi [[L1.1.name]], see you soon.", some, ["Draft a hello to Riley."])).toMatch(/\n\nUsed only in the draft: 1 of more than 1 found \(customers, all of them\)\.$/);
+    expect(ended("> Bonjour [[L1.1.name]], à bientôt.", (() => { const fr = new LouLedger(MONTREAL); fr.record("query", { table: "contacts", columns: ["name"] }, { rows: [{ name: "Riley Marsh" }, { name: "Avery Stone" }], more: false }); return fr; })(), ["Écris un bonjour à Riley."])).toContain("Utilisés seulement dans le brouillon : 1 sur 2 trouvés");
     // Two texts, one shown and the other only named in a draft: the second text was never in front of the person.
     const two = new LouLedger(TORONTO);
     two.record(
@@ -2701,9 +2769,9 @@ describe("some of what was found", () => {
   it("is not said of a lookup that was a step on the way to another", () => {
     const stone = "10000000-0000-4000-8000-0000000000a1";
     const marsh = "10000000-0000-4000-8000-0000000000a2";
-    const found = (ids: readonly string[], asked: unknown): LouLedger => {
+    const found = (ids: readonly string[], asked: unknown, more = false): LouLedger => {
       const ledger = new LouLedger(TORONTO);
-      ledger.record("query", { table: "contacts", columns: ["id", "name"], where: [{ column: "name", op: "contains", value: "S" }] }, { rows: ids.map((id) => ({ id, name: id === stone ? "Avery Stone" : "Riley Marsh" })), more: false });
+      ledger.record("query", { table: "contacts", columns: ["id", "name"], where: [{ column: "name", op: "contains", value: "S" }] }, { rows: ids.map((id) => ({ id, name: id === stone ? "Avery Stone" : "Riley Marsh" })), more });
       ledger.record("query", { table: "tasks", columns: ["title"], where: [{ column: "contact_id", op: "=", value: asked }] }, { rows: [{ title: "Fix the tap" }], more: false });
       return ledger;
     };
@@ -2712,6 +2780,8 @@ describe("some of what was found", () => {
     expect(ended("[[rows L2: title]]", found([stone, marsh], [marsh, stone.toUpperCase()]), ["What is open for them?"])).not.toContain("Not shown");
     // Two customers found and only one asked by: the other was passed over.
     expect(ended("[[rows L2: title]]", found([stone, marsh], stone), ["What is open for Stone?"])).toContain("Not shown: 2 found (customers where name contains “S”).");
+    // More customers than were read: the unread ones were never asked by.
+    expect(ended("[[rows L2: title]]", found([stone], stone, true), ["What is open for Stone?"])).toContain("Not shown: more than 1 found (customers where name contains “S”).");
     // A record asked for by its own id is no step to itself.
     const byId = new LouLedger(TORONTO);
     byId.record("query", { table: "contacts", columns: ["id", "name"], where: [{ column: "id", op: "=", value: stone }] }, { rows: [{ id: stone, name: "Avery Stone" }], more: false });
@@ -2719,6 +2789,33 @@ describe("some of what was found", () => {
     expect(ended("[[none L2]]", byId, ["Any voicemails from Stone?"])).toContain("Not shown: 1 found (customers where");
     // A step that is also shown in part is counted like any other lookup.
     expect(ended("[[L1.1.name]]\n[[rows L2: title]]", found([stone, marsh], [stone, marsh]), ["What is open for them?"])).toContain("Shown: 1 of 2 found");
+  });
+
+  it("takes for a step only a row whose own id was asked by, in a lookup of another table", () => {
+    const line = "10000000-0000-4000-8000-0000000000c1";
+    const thread = (ids: readonly string[]): LouLedger => {
+      const ledger = new LouLedger(TORONTO);
+      ledger.record(
+        "query",
+        { table: "messages", columns: ["id", "body", "conversation_id"], where: [{ column: "direction", op: "=", value: "inbound" }] },
+        { rows: ids.map((id, at) => ({ id, body: `Text ${at + 1} of the thread.`, conversation_id: line })), more: false },
+      );
+      return ledger;
+    };
+    const first = "10000000-0000-4000-8000-0000000000d1";
+    const second = "10000000-0000-4000-8000-0000000000d2";
+    // Two texts of one conversation, then the calls of that conversation: the id every text holds is the conversation's, not its own.
+    const calls = thread([first, second]);
+    calls.record("query", { table: "calls", columns: ["outcome"], where: [{ column: "conversation_id", op: "=", value: line }] }, { rows: [], more: false }, 3);
+    expect(ended("[[none L2]]", calls, ["Any texts or calls on that thread?"])).toMatch(/\n\nNot shown: 2 found \(texts and notes where direction is “inbound”\)\.$/);
+    // The same texts read again by their own ids are the same table, and no step either.
+    const again = thread([first, second]);
+    again.record("query", { table: "messages", columns: ["body"], where: [{ column: "id", op: "in", value: [first, second] }], order: [{ column: "created_at", descending: true }], limit: 1 }, { rows: [{ body: "Text 2 of the thread." }], more: true });
+    expect(ended("[[L2.1.body]]", again, ["What was the last text?"])).toContain("Not shown: 2 found (texts and notes where direction is “inbound”).");
+    // A text whose attachments were then asked by the text's own id was a step.
+    const files = thread([first]);
+    files.record("query", { table: "message_attachments", columns: ["filename"], where: [{ column: "message_id", op: "=", value: first }] }, { rows: [{ filename: "tap.jpg" }], more: false });
+    expect(ended("[[rows L2: filename]]", files, ["What did they attach?"])).not.toContain("Not shown");
   });
 });
 
@@ -2837,7 +2934,11 @@ describe("a list or a record inside one value", () => {
     // A list of records that are only pointed at still says how many there are.
     expect(louShown(["10000000-0000-4000-8000-0000000000a1", "10000000-0000-4000-8000-0000000000a2"], TORONTO)).toBe("one chosen record, one chosen record");
     expect(louShown([], TORONTO)).toBe("nothing saved");
-    expect(louShown({ id: "i0" }, TORONTO)).toBe("nothing saved");
+    // What holds only ids is not "nothing saved": something is there, and it is no word to a person.
+    expect(louShown({ id: "i0" }, TORONTO)).toBe("1 item");
+    expect(louShown([{ id: "i0" }, { id: "i1", user_id: "10000000-0000-4000-8000-0000000000a1" }], TORONTO)).toBe("2 items");
+    expect(louShown([{ id: "i0" }], MONTREAL)).toBe("1 élément");
+    expect(louShown({}, TORONTO)).toBe("nothing saved");
   });
 
   it("says where it was cut, like any long value: the last line of a checklist can be the one that matters", () => {

@@ -1383,12 +1383,25 @@ export function louDraftCutProblem(reference: string): string {
 export const LOU_CONVERT_ALONE_PROBLEM =
   "A conversion stands in a sentence of its own with no words of yours around it: write [[convert 5 gallons to litres]] and nothing else on that line. Loonext writes the whole sentence.";
 
-/** What a text to a customer says of how something stands. Wider than a status: "settled" and "owe" promise as much as "paid". */
+/**
+ * What a text to a customer says of how something stands, or of what the crew or the customer did. Wider than a
+ * status: "settled" and "owe" promise as much as "paid", and "the link we sent you" says a link was sent.
+ */
 const DRAFT_CLAIMS = list(
   `paid unpaid settled owe owes owed owing done finished completed complete cancelled canceled confirmed refunded received cleared approved
+   sent emailed texted called phoned messaged mailed told agreed promised replied answered invoiced billed charged quoted
+   booked scheduled rescheduled delivered installed repaired fixed replaced accepted declined signed ordered arrived visited
+   discussed spoke spoken talked ready
    payé payée payés payées impayé impayée réglé réglée devez doit dû due terminé terminée fini finie annulé annulée confirmé confirmée
-   remboursé remboursée reçu reçue approuvé approuvée`,
+   remboursé remboursée reçu reçue approuvé approuvée
+   envoyé envoyée envoyés envoyées appelé appelée texté écrit dit convenu promis répondu facturé facturée réservé réservée
+   planifié planifiée livré livrée installé installée réparé réparée remplacé remplacée accepté acceptée refusé refusée
+   signé signée commandé commandée arrivé arrivée prêt prête prêts prêtes`,
 );
+
+/** After thanks, the thing thanked for is said to have happened: "Thanks for your payment" says it is paid. */
+const THANKS = list("thanks thank merci");
+const THANKED_FOR: Readonly<Record<string, string>> = { payment: "paid", paying: "paid", paiement: "payé" };
 
 /** Other ways to write a claim, as the one it is backed by. "unpaid" is "paid" said as not so. */
 const CLAIM_AS: Readonly<Record<string, string>> = {
@@ -1398,6 +1411,30 @@ const CLAIM_AS: Readonly<Record<string, string>> = {
   owing: "owe",
   completed: "complete",
   canceled: "cancelled",
+  phoned: "called",
+  spoken: "spoke",
+  booked: "scheduled",
+  rescheduled: "scheduled",
+  envoyée: "envoyé",
+  envoyés: "envoyé",
+  envoyées: "envoyé",
+  appelée: "appelé",
+  facturée: "facturé",
+  réservé: "planifié",
+  réservée: "planifié",
+  planifiée: "planifié",
+  livrée: "livré",
+  installée: "installé",
+  réparée: "réparé",
+  remplacée: "remplacé",
+  acceptée: "accepté",
+  refusée: "refusé",
+  signée: "signé",
+  commandée: "commandé",
+  arrivée: "arrivé",
+  prête: "prêt",
+  prêts: "prêt",
+  prêtes: "prêt",
   payée: "payé",
   payés: "payé",
   payées: "payé",
@@ -1429,6 +1466,19 @@ const isNot = (token: string): boolean => NOT.has(token) || /n['’]t$/u.test(to
 /** How far before a claim "not" still reaches it, in words: "has not yet been fully paid". */
 const NOT_REACH = 4;
 
+/** A time that says more than its name: a visit with a time is a visit that is scheduled. */
+const CLAIM_OF_TIME: Readonly<Record<string, string>> = { visit_at: "scheduled", starts_at: "scheduled" };
+
+/**
+ * What a time filled into a draft stands behind, by the name of its column: a `paid_at` that holds a time says
+ * "paid", a `sent_at` says "sent", and the time of a visit says that it is scheduled.
+ */
+export function louClaimsOfTime(column: string): string[] {
+  const named = CLAIM_OF_TIME[column];
+  const said = louClaims(column.replaceAll("_", " ")).filter((claim) => !claim.not).map((claim) => claim.word);
+  return named === undefined ? said : [...said, named];
+}
+
 /** One thing a text says of how something stands, and whether it says that it is so or that it is not. */
 export interface LouClaim {
   /** The claim, written one way: "paid" for "unpaid" too. */
@@ -1446,10 +1496,12 @@ export function louClaims(text: string): LouClaim[] {
   const out: LouClaim[] = [];
   for (const clause of text.split(/[.!?\n,;:()—–]+/u)) {
     const words = tokens(clause);
+    const thanks = words.findIndex((word) => THANKS.has(word));
     for (const [at, typed] of words.entries()) {
-      if (!DRAFT_CLAIMS.has(typed)) continue;
+      const thanked = thanks !== -1 && at > thanks ? THANKED_FOR[typed] : undefined;
+      if (!DRAFT_CLAIMS.has(typed) && thanked === undefined) continue;
       const denied = words.slice(Math.max(0, at - NOT_REACH), at).some(isNot);
-      out.push({ word: CLAIM_AS[typed] ?? typed, typed, not: denied !== CLAIM_FLIPPED.has(typed) });
+      out.push({ word: thanked ?? CLAIM_AS[typed] ?? typed, typed, not: denied !== CLAIM_FLIPPED.has(typed) });
     }
   }
   return out;
@@ -1488,7 +1540,7 @@ export function louDraftFillProblem(reference: string): string {
 }
 
 export function louDraftClaimProblem(word: string): string {
-  return `Your draft tells the customer how something stands ("${word}"), and neither the person, in a plain sentence that says the same, nor a status you filled into the draft says so. A question, or a sentence with "if", "once" or "yet", says nothing of how it stands, and "has not paid" does not stand behind "paid". A customer would take it as the crew's word. Leave it out, or fill in the record's own status, as in [[L1.1.status]].`;
+  return `Your draft tells the customer how something stands or what was done ("${word}"), and nothing stands behind it: not the person, in a plain sentence that says the same, and not a status or a time of that record filled into the draft. A question, or a sentence with "if", "once" or "yet", says nothing of how it stands, and "has not paid" does not stand behind "paid". A customer would take it as the crew's word. Leave it out, or fill the record's own status or time into the draft by reference.`;
 }
 
 export function louConvertNotTypedProblem(asked: string): string {

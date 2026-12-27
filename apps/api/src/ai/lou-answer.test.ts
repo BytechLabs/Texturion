@@ -911,9 +911,9 @@ describe("facts come from the lookups, not from the model", () => {
     const script = scripted(turn("((15% of 180 is 27.))\n\n> Hi Jordan, replacing a thermostat is 180 dollars installed.\n> Want us to book a time today?"));
     const answer = await run(script, WHO, reads().transaction, said);
     expect(answer.answer).toBe(
-      "15% of 180 is 27. (my own working, not read from your records)\n\nDraft, written by Lou. Check it before you send it:\n> Hi Jordan, replacing a thermostat is 180 dollars installed.\n> Want us to book a time today?\n\n(I did not look at your records for this.)",
+      "15% of 180 is 27. (my own working, not read from your records)\n\nDraft, written by Lou. Check it before you send it:\n> Hi Jordan, replacing a thermostat is 180 dollars installed.\n> Want us to book a time today?\nFrom your message, not from your records: “installed”.\n\n(I did not look at your records for this.)",
     );
-    expect(answer.parts.map((part) => part.kind)).toEqual(["own", "lou", "draft", "server"]);
+    expect(answer.parts.map((part) => part.kind)).toEqual(["own", "lou", "draft", "server", "server", "server"]);
   });
 
   it("checks a planted line like any other words: it is shown only as the record it is", async () => {

@@ -61,6 +61,7 @@ import {
   louBare,
   louBesideProblems,
   louClaims,
+  louClaimsOfTime,
   louConvertNotTypedProblem,
   louDayWord,
   louDraftClaimProblem,
@@ -188,6 +189,10 @@ interface Words {
   readonly shownOf: (shown: number, found: string, looked: string) => string;
   /** The same for a lookup that found something of which the answer shows nothing. */
   readonly notShown: (found: string, looked: string) => string;
+  /** The same for a lookup of which only a draft used anything. */
+  readonly draftOnly: (used: number, found: string, looked: string) => string;
+  /** A list that holds only what is no word to a person, such as chosen records: how many there are. */
+  readonly items: (count: number) => string;
   readonly nothing: string;
   /** For a value of another record, reached through a link: none is linked, or the linked one is not there to read, such as one in the Trash. */
   readonly nothingThere: string;
@@ -271,6 +276,8 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     cutHere: " (cut here, the rest is in Loonext)",
     shownOf: (shown, found, looked) => `Shown: ${shown} of ${found} found (${looked}).`,
     notShown: (found, looked) => `Not shown: ${found} found (${looked}).`,
+    draftOnly: (used, found, looked) => `Used only in the draft: ${used} of ${found} found (${looked}).`,
+    items: (count) => (count === 1 ? "1 item" : `${count} items`),
     nothing: "nothing saved",
     nothingThere: "nothing to show",
     yes: "yes",
@@ -340,6 +347,8 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     cutHere: " (coupé ici, la suite est dans Loonext)",
     shownOf: (shown, found, looked) => `Affichés : ${shown} sur ${found} trouvés (${looked}).`,
     notShown: (found, looked) => `Non affichés : ${found} trouvés (${looked}).`,
+    draftOnly: (used, found, looked) => `Utilisés seulement dans le brouillon : ${used} sur ${found} trouvés (${looked}).`,
+    items: (count) => (count === 1 ? "1 élément" : `${count} éléments`),
     nothing: "rien d'enregistré",
     nothingThere: "rien à afficher",
     yes: "oui",
@@ -517,7 +526,10 @@ export function louShown(value: unknown, showing: LouShowing, column = "", row: 
   }
   if (Array.isArray(value) || isRecord(value)) {
     const all = folded(spelled(value, showing));
-    return all === "" ? words.nothing : all;
+    if (all !== "") return all;
+    // Something is saved there, and none of it is a word to a person: how many, and not "nothing saved".
+    const held = Array.isArray(value) ? value.length : Object.keys(value).length;
+    return held === 0 ? words.nothing : words.items(Array.isArray(value) ? held : 1);
   }
   if (typeof value === "boolean") return value ? words.yes : words.no;
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : words.nothing;
@@ -921,19 +933,22 @@ function isCut(lookup: LouLookup, row: Row, column: string, showing: LouShowing)
 }
 
 /**
- * Whether a lookup was only a step on the way: every row of it holds an id that another
- * lookup then asked by, as when a customer is found by name and the tasks by that customer.
+ * Whether a lookup was only a step on the way: each row's own id was asked by in a lookup of
+ * another table, as when a customer is found by name and the tasks by that customer. Any other
+ * id a row holds says nothing of it: five texts all hold the id of their conversation. And a
+ * lookup with more rows than were read is never one, or the unread ones would go unsaid.
  */
 function steppedOn(lookup: LouLookup, lookups: readonly LouLookup[]): boolean {
+  if (lookup.more || lookup.rows.length === 0) return false;
   const asked = new Set<string>();
   for (const other of lookups) {
-    if (other === lookup || !Array.isArray(other.input.where)) continue;
+    if (other === lookup || other.input.table === lookup.input.table || !Array.isArray(other.input.where)) continue;
     for (const condition of other.input.where) {
       if (!isRecord(condition)) continue;
       for (const value of Array.isArray(condition.value) ? condition.value : [condition.value]) if (typeof value === "string" && UUID.test(value)) asked.add(value.toLowerCase());
     }
   }
-  return lookup.rows.length > 0 && lookup.rows.every((row) => Object.values(row).some((value) => typeof value === "string" && UUID.test(value) && asked.has(value.toLowerCase())));
+  return lookup.rows.every((row) => typeof row.id === "string" && asked.has(row.id.toLowerCase()));
 }
 
 /** One value of one row, as a part that says where it is from. */
@@ -1618,6 +1633,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   /** The lookups the answer shows whole somewhere, as a list, a count or a sum, and the rows of each lookup it shows one by one. */
   const everWhole = new Set<string>();
   const rowsShown = new Map<string, Set<number>>();
+  /** Rows a draft took a value from. Each is named under its draft, and the person is shown nothing else of it. */
+  const rowsDrafted = new Map<string, Set<number>>();
   const noned = new Set<string>();
   /** Words about how a record stands, from sentences that showed nothing yet. */
   let standing: string[] = [];
@@ -1909,6 +1926,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         // The value alone: a record's name and its customer beside it would be sent to the customer with the rest.
         if (!says(row[column])) { problem(`[[${reference}]] is empty, and a draft cannot say so to a customer. Leave it out of the draft.`); return; }
         parts.push({ ...valuePart(lookup, row, column, showing), draft: true });
+        rowsDrafted.set(ref, (rowsDrafted.get(ref) ?? new Set<number>()).add(Number(index)));
         sentence.push({ ref, row: index, column });
         drafted.push({ ref, row: index, column });
         return;
@@ -2215,6 +2233,13 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         // "Has Avery paid?" asks, and says nothing of how it stands. Neither does a description that reads "Not yet paid".
         const statuses = record === null ? [] : drafted.filter((one) => ownName(one.column) === "status").map((one) => record.row[one.column]);
         const byStatus = new Set(statuses.flatMap((status) => (isWords(status) ? louClaims(status).map(claimed) : [])));
+        // A time of the record in the draft stands behind what its column says: "paid" beside the time it was paid.
+        if (record !== null) {
+          for (const one of drafted) {
+            const { kind } = lookup?.tool === "search" ? { kind: "" } : columnOf(tableOf(record.lookup), columnShown(record.lookup, one.column));
+            if (DRAFT_KINDS.has(kind) && says(record.row[one.column])) for (const word of louClaimsOfTime(ownName(one.column))) byStatus.add(word);
+          }
+        }
         // The person's word counts for the record the draft is for. A sentence that names somebody else says nothing of this one:
         // "Riley has paid. Draft a text to Avery."
         const about = new Set<string>();
@@ -2266,6 +2291,12 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     // A lookup whose every row another lookup then asked by was a step on the way, and that lookup's words name it.
     if (rows.size === 0 && steppedOn(lookup, ledger.lookups)) continue;
     const found = lookup.more ? WORDS[showing.locale].moreThan(counted) : String(counted);
+    const filled = rowsDrafted.get(ref)?.size ?? 0;
+    if (rows.size === 0 && filled > 0) {
+      // The line under the draft names each row it was filled in from. When those are all there is, nothing is left to say.
+      if (lookup.more || filled < counted) left.push(WORDS[showing.locale].draftOnly(filled, found, ledger.words(lookup)));
+      continue;
+    }
     left.push(rows.size === 0 ? WORDS[showing.locale].notShown(found, ledger.words(lookup)) : WORDS[showing.locale].shownOf(rows.size, found, ledger.words(lookup)));
   }
   if (left.length > 0) parts.push(server(`\n\n${left.join("\n")}`));
