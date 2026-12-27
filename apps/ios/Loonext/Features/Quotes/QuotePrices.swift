@@ -175,6 +175,9 @@ private struct QuotePriceRow: View {
 
     private var name: some View {
         TextField(textSize.isAccessibilitySize ? t("quotes.priceName") : "", text: $price.name, axis: .vertical)
+            // At least one line high, however it is first measured.
+            .lineLimit(1...8)
+            .fixedSize(horizontal: false, vertical: true)
             .focused(named, equals: price.id)
             .accessibilityLabel(t("quotes.priceNameOf"))
             .onChange(of: price.name) { _, typed in
