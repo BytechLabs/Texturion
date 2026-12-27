@@ -18,7 +18,6 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +38,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
-import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.net.ApiErrorCode
@@ -48,17 +46,10 @@ import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
-import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-
-/** Whose linked tasks to list. */
-sealed interface LinkedOwner {
-    data class Conversation(val id: String) : LinkedOwner
-    data class Contact(val id: String) : LinkedOwner
-}
 
 private const val LINK_SEARCH_DEBOUNCE_MS = 200L
 private const val LINK_SEARCH_LIMIT = 15
@@ -82,63 +73,6 @@ fun linkErrorMessage(cause: Throwable, locale: String): String {
     }
 }
 
-private fun howKey(how: String): String = when (how) {
-    "anchored" -> "taskLinks.howAnchored"
-    "mentioned" -> "taskLinks.howMentioned"
-    else -> "taskLinks.howPointsAt"
-}
-
-/** The tasks that point at a conversation or a customer, or were made from it. */
-@Composable
-fun LinkedTasksList(
-    repo: ReferenceRepository,
-    companyId: String,
-    owner: LinkedOwner,
-    onOpenTask: ((taskId: String) -> Unit)?,
-    /** #740: show this many rows, then "Show all". Null shows every row. */
-    limit: Int? = null,
-) {
-    val locale = LocalAppLocale.current
-    var showAll by remember(owner) { mutableStateOf(false) }
-    var tasks by remember(owner) { mutableStateOf<List<LinkedTask>?>(null) }
-    var failed by remember(owner) { mutableStateOf(false) }
-    LaunchedEffect(owner, companyId) {
-        try {
-            tasks = when (owner) {
-                is LinkedOwner.Conversation -> repo.linkedTasksOfConversation(companyId, owner.id)
-                is LinkedOwner.Contact -> repo.linkedTasksOfContact(companyId, owner.id)
-            }
-            failed = false
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            failed = true
-        }
-    }
-    val loaded = tasks
-    when {
-        failed -> MutedLine(t("taskLinks.linkedFailed"))
-        loaded == null -> Unit
-        loaded.isEmpty() -> MutedLine(t("taskLinks.linkedNone"))
-        else -> Column {
-            (if (limit == null || showAll) loaded else loaded.take(limit)).forEach { task ->
-                TaskLinkRow(
-                    label = taskLinkLabel(task.number, task.title),
-                    done = task.done,
-                    caption = task.how.distinct().joinToString(", ") { AppStrings.translate(locale, howKey(it)) },
-                    onOpen = onOpenTask?.let { open -> { open(task.id) } },
-                    onRemove = null,
-                )
-            }
-            if (limit != null && !showAll && loaded.size > limit) {
-                SecondaryButton(onClick = { showAll = true }, compact = true) {
-                    Text(t("contactsTasks.showAll", "count" to loaded.size.toString()))
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun MutedLine(text: String) {
     Text(
@@ -156,7 +90,6 @@ private val REMOVE_LINK = listOf(RecordAction("remove", "taskLinks.removeLink", 
 private fun TaskLinkRow(
     label: String,
     done: Boolean,
-    caption: String?,
     onOpen: (() -> Unit)?,
     onRemove: (() -> Unit)?,
     /** Off where pressing it picks the task instead. */
@@ -175,13 +108,6 @@ private fun TaskLinkRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (!caption.isNullOrBlank()) {
-                Text(
-                    caption,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
         if (showsArrow) OpenArrow()
     }
@@ -282,7 +208,6 @@ internal fun TaskLinksSection(
                 TaskLinkRow(
                     label = link.title,
                     done = link.done,
-                    caption = null,
                     onOpen = onOpenTask?.let { open -> { open(link.task_id) } },
                     onRemove = { onRemove(link) },
                 )
@@ -334,7 +259,6 @@ fun TaskPickerSheet(
                         TaskLinkRow(
                             label = taskLinkLabel(task.number, task.title),
                             done = task.done,
-                            caption = null,
                             onOpen = { onPick(task) },
                             onRemove = null,
                             showsArrow = false,

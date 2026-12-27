@@ -1,4 +1,4 @@
--- Lou sees what the person asking may see, and the database is what says so (D264).
+-- Lou sees what the person asking may see, and the database is what says so (D267).
 --
 -- The role from the migration before this one is fenced to one workspace. Inside a
 -- workspace a member can be kept off a phone number (#106): its conversations, and

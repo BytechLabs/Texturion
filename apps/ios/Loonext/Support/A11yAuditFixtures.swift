@@ -61,6 +61,11 @@ enum A11yFixtureGraph {
 enum A11yFixtureData {
     static let companyId = "co-1"
     static let contactId = "ct-1"
+    /// Somebody with a number and nothing else.
+    static let bareContactId = "ct-2"
+    static let blockedContactId = "ct-3"
+    /// Somebody in another time zone, opted out by a teammate.
+    static let farContactId = "ct-4"
     /// The workspace's zone, so a day on the calendar is the same day on any runner.
     static let zoneId = "America/Toronto"
 
@@ -88,18 +93,30 @@ enum A11yFixtureData {
         case "/v1/calendar/feed": return json(["active": false])
         case "/v1/on-call": return json(["data": [Any]()])
         case "/v1/tags": return json(page(tags()))
-        case "/v1/contact-fields": return json(["data": [Any](), "cap": 10] as [String: Any])
-        case "/v1/conversations": return json(page([]))
+        case "/v1/contact-fields": return json(["data": contactFields(), "cap": 10] as [String: Any])
+        case "/v1/conversations": return json(page(query.contains(danaDigits) ? danaConversations() : []))
+        case "/v1/blocked-senders": return json(page(blockedSenders()))
+        case "/v1/tasks" where query.contains("contact_id=ct-") && !query.contains("contact_id=\(contactId)"):
+            return json(page([]))
         case "/v1/tasks": return json(page(query.contains("status=done") ? doneTasks() : openTasks()))
         case "/v1/tasks/enrich": return json(readFromText())
         case "/v1/company/ai-settings": return json([String: Any]())
         case "/v1/planner": return json(planner())
         case "/v1/planner/move": return json(movedDay())
         case "/v1/planner/fill": return json(filledWeek())
-        case "/v1/calls": return json(page(calls()))
+        case "/v1/calls": return json(page(query.contains(contactId) ? calls() : []))
         case "/v1/contacts/\(contactId)": return json(contact())
-        case "/v1/contacts/\(contactId)/activity": return json(page([]))
-        case "/v1/contacts/\(contactId)/linked-tasks": return json(page(linkedTasks()))
+        case "/v1/contacts/\(contactId)/activity": return json(page(contactHistory()))
+        case "/v1/contacts/\(bareContactId)": return json(quietContact(bareContactId, "+14165550191"))
+        case "/v1/contacts/\(blockedContactId)":
+            return json(quietContact(blockedContactId, blockedPhone, [
+                "name": "Rob Tanner", "opted_out": true, "opt_out_source": optOutSourceStop,
+            ]))
+        case "/v1/contacts/\(farContactId)":
+            return json(quietContact(farContactId, "+16045550128", [
+                "name": "Ada Moss", "opted_out": true, "opt_out_source": "manual", "can_opt_in": true,
+                "timezone_resolved": "Asia/Kolkata",
+            ]))
         default: return oneTask(route)
         }
     }
@@ -518,6 +535,66 @@ enum A11yFixtureData {
 
     // MARK: Contact
 
+    private static let danaDigits = "4165550134"
+    private static let blockedPhone = "+14165550166"
+
+    private static func contactFields() -> [[String: Any]] {
+        [
+            ["key": "gate", "label": "Gate code", "kind": "text", "position": 0],
+            ["key": "pets", "label": "Pets", "kind": "checkbox", "position": 1],
+            ["key": "roof", "label": "Roof type", "kind": "select", "options": ["Shingle", "Metal"], "position": 2],
+        ]
+    }
+
+    private static func blockedSenders() -> [[String: Any]] {
+        [["id": "bl1", "phone_e164": blockedPhone, "created_at": ago(days: 3)]]
+    }
+
+    private static func danaConversations() -> [[String: Any]] {
+        [
+            danaConversation("cv1", "open", "Thursday works", daysAgo: 1),
+            danaConversation("cv2", "closed", "Thanks again", daysAgo: 60),
+        ]
+    }
+
+    private static func danaConversation(
+        _ id: String, _ status: String, _ words: String, daysAgo: Double
+    ) -> [String: Any] {
+        let at = ago(days: daysAgo)
+        let last: [String: Any] = [
+            "id": "lm-\(id)", "direction": "inbound", "body": words, "created_at": at, "has_attachments": false,
+        ]
+        let who: [String: Any] = ["id": contactId, "name": "Dana Whitcomb", "phone_e164": "+1\(danaDigits)"]
+        return [
+            "id": id, "company_id": companyId, "contact_id": contactId, "phone_number_id": "n1",
+            "status": status, "is_spam": false, "last_message_at": at, "created_at": at, "updated_at": at,
+            "contact": who, "tags": [Any](), "unread": false, "last_message": last,
+        ]
+    }
+
+    private static func contactHistory() -> [[String: Any]] {
+        let sam: [String: Any] = ["type": "member", "user_id": "u1", "display_name": "Sam Rivera"]
+        let tagged: [String: Any] = [
+            "id": "ev4", "kind": "tagged", "category": "change", "occurred_at": ago(days: 40),
+            "actor": sam, "payload": ["name": "Landlord"],
+        ]
+        let created: [String: Any] = [
+            "id": "ev3", "kind": "created", "category": "change", "occurred_at": ago(days: 900),
+            "actor": sam, "payload": [String: Any](),
+        ]
+        return [tagged, created]
+    }
+
+    private static func quietContact(
+        _ id: String, _ phone: String, _ more: [String: Any] = [:]
+    ) -> [String: Any] {
+        let row: [String: Any] = [
+            "id": id, "phone_e164": phone, "opted_out": false, "conversation_count": 0,
+            "created_at": ago(days: 12), "updated_at": ago(days: 12),
+        ]
+        return row.merging(more) { _, new in new }
+    }
+
     private static func contact() -> [String: Any] {
         [
             "id": contactId,
@@ -527,7 +604,7 @@ enum A11yFixtureData {
             "address": "88 Queen St",
             "email": "dana@example.com",
             "notes": "Ring twice",
-            "consent_source": "inbound_text",
+            "consent_source": "inbound_sms",
             "consent_at": ago(days: 900),
             "first_identification_sent_at": ago(days: 900),
             "created_at": ago(days: 900),
@@ -536,10 +613,7 @@ enum A11yFixtureData {
             "first_conversation_at": ago(days: 900),
             "opted_out": false,
             "last_activity_at": ago(days: 1),
-            "created_by_name": "Sam Rivera",
-            "updated_by_name": "Alex Mason",
             "timezone_resolved": zoneId,
-            "timezone_source": "area_code",
             "local_hour": 14,
             "phones": [
                 ["id": "ph1", "phone_e164": "+14165550177", "label": "Office", "created_at": ago(days: 300)],
@@ -550,6 +624,7 @@ enum A11yFixtureData {
                     "is_primary": false, "created_at": ago(days: 300),
                 ],
             ],
+            "custom_fields": ["gate": "4411", "pets": "yes"],
             "tags": tags(),
         ]
     }
@@ -574,23 +649,6 @@ enum A11yFixtureData {
                 row["has_voicemail"] = true
             }
             return row
-        }
-    }
-
-    private static func linkedTasks() -> [[String: Any]] {
-        let titles = [
-            "Fix boiler", "Quote roof", "Order tiles", "Swap panel", "Check furnace",
-            "Install sink", "Flush tank", "Pay invoice", "Send quote", "Seal deck",
-            "Fit vents", "Clear drain",
-        ]
-        return titles.enumerated().map { index, title in
-            [
-                "id": "lt\(index)",
-                "number": 100 + index,
-                "title": title,
-                "done": index % 3 == 0,
-                "due_at": ahead(days: Double(index) - 4),
-            ]
         }
     }
 }
@@ -648,9 +706,12 @@ struct A11yNewTaskSurface: View {
     }
 }
 
-/// #740: the real contact page, on a customer with a long history.
+/// #740: the real contact page, on a customer with a long history unless another is asked for.
 @MainActor
 struct A11yContactSurface: View {
+    var contactId = A11yFixtureData.contactId
+    var place: ContactPlace?
+
     @State private var graph = A11yFixtureGraph.make()
 
     var body: some View {
@@ -658,13 +719,16 @@ struct A11yContactSurface: View {
             ContactDetailView(
                 graph: graph,
                 companyId: A11yFixtureData.companyId,
-                contactId: A11yFixtureData.contactId,
+                contactId: contactId,
                 onOpenConversation: { _ in },
                 onComposeNew: { _ in },
                 callerIdName: "Sam Rivera",
                 canUnmerge: true,
                 canDelete: true,
-                canBlock: true
+                canWrite: true,
+                role: MemberRole.owner,
+                place: place,
+                onComposeNumber: { _, _ in }
             )
         }
     }

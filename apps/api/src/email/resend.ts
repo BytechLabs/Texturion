@@ -167,7 +167,8 @@ export async function sendEmail(
         ? (env.RESEND_FROM_CRITICAL ?? env.RESEND_FROM)
         : env.RESEND_FROM,
     to: [address],
-    subject: input.subject,
+    // Names people typed can hold line breaks, and a subject is one line.
+    subject: input.subject.replaceAll(/\s+/g, " ").trim(),
     html: input.html,
     // #252: the same footer as the HTML part, appended HERE rather than by
     // each builder. `emailLayout` frames every html body centrally and the
@@ -322,6 +323,9 @@ async function postMessages(env: Env, messages: unknown[], idempotencyKey?: stri
 /**
  * Drop addresses we are not allowed to write to.
  *
+ * Our own inbox is never dropped: nobody can sign in as it to clear it, and
+ * support and abuse messages would go nowhere.
+ *
  * One query for the whole recipient list rather than one per address: email is
  * low volume, but a fan-out to a ten-person crew should not be ten round trips
  * on the inbound webhook's latency budget.
@@ -341,7 +345,7 @@ async function filterSuppressed(env: Env, to: string[]): Promise<string[]> {
       .is("cleared_at", null);
     if (error) throw new Error(error.message);
     const blocked = new Set((data ?? []).map((row) => row.email));
-    return to.filter((address) => !blocked.has(address.trim().toLowerCase()));
+    return to.filter((address) => address === SUPPORT_EMAIL || !blocked.has(address.trim().toLowerCase()));
   } catch (error) {
     void reportHandledFailure(env, "email-suppression-lookup", error);
     return to;

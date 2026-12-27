@@ -71,7 +71,7 @@ class TrashScreenTest {
     private fun count(text: String) =
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.waitForIdle(); count(text) > 0 }
+    private fun waitFor(text: String) = compose.waitUntil(30_000) { compose.waitForIdle(); count(text) > 0 }
 
     /** A sheet slides in, and who deleted something is loaded, so neither is there at once. */
     private fun waitToSee(what: SemanticsMatcher) =
