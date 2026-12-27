@@ -2222,8 +2222,7 @@ fun mmsTypeForFile(declaredType: String?, name: String?): String? {
  *
  * #228: the constant carries the catalogue KEY rather than the English word, so
  * a chip reads in the reader's language and this pure enum never has to know
- * what a locale is. [attachmentLabel] below still answers in English — it is
- * read by the inbox and its toast, which are another slice's to extract.
+ * what a locale is.
  */
 enum class MmsKind(val labelKey: String) {
     Image("thread.mmsKindImage"),
@@ -2261,19 +2260,18 @@ fun mmsKindOf(contentType: String?): MmsKind {
  *
  * `kind` is null for an unknown kind or a MIXED set: the neutral noun.
  */
-fun attachmentLabel(kind: MmsKind?, count: Int): String {
-    val n = maxOf(count, 1)
-    val many = n > 1
-    return when (kind) {
-        MmsKind.Image -> if (many) "$n photos" else "Photo"
-        MmsKind.Audio -> if (many) "$n audio messages" else "Audio message"
-        MmsKind.Video -> if (many) "$n videos" else "Video"
-        MmsKind.Contact -> if (many) "$n contact cards" else "Contact card"
-        MmsKind.Calendar -> if (many) "$n calendar invites" else "Calendar invite"
-        MmsKind.Document -> if (many) "$n PDFs" else "PDF"
-        MmsKind.Text -> if (many) "$n text files" else "Text file"
-        MmsKind.File, null -> if (many) "$n attachments" else "Attachment"
+fun attachmentLabel(kind: MmsKind?, count: Int, locale: String): String {
+    val key = when (kind) {
+        MmsKind.Image -> if (count > 1) "domain.attachmentImageMany" else "domain.attachmentImageOne"
+        MmsKind.Audio -> if (count > 1) "domain.attachmentAudioMany" else "domain.attachmentAudioOne"
+        MmsKind.Video -> if (count > 1) "domain.attachmentVideoMany" else "domain.attachmentVideoOne"
+        MmsKind.Contact -> if (count > 1) "domain.attachmentContactMany" else "domain.attachmentContactOne"
+        MmsKind.Calendar -> if (count > 1) "domain.attachmentCalendarMany" else "domain.attachmentCalendarOne"
+        MmsKind.Document -> if (count > 1) "domain.attachmentDocumentMany" else "domain.attachmentDocumentOne"
+        MmsKind.Text -> if (count > 1) "domain.attachmentTextMany" else "domain.attachmentTextOne"
+        MmsKind.File, null -> if (count > 1) "domain.attachmentFileMany" else "domain.attachmentFileOne"
     }
+    return AppStrings.translate(locale, key, mapOf("count" to "$count"))
 }
 
 /** Parse the server's snippet kind string; unknown or absent → null. */

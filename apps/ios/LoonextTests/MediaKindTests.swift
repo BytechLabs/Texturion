@@ -33,29 +33,45 @@ final class MediaKindTests: XCTestCase {
     }
 
     func testAudioIsNeverCalledAPhoto() {
-        XCTAssertEqual(attachmentLabel(kind: .audio, count: 1), "Audio message")
+        XCTAssertEqual(attachmentLabel(kind: .audio, count: 1, locale: "en"), "Audio message")
     }
 
     func testLabelsEachKind() {
-        XCTAssertEqual(attachmentLabel(kind: .image, count: 1), "Photo")
-        XCTAssertEqual(attachmentLabel(kind: .video, count: 1), "Video")
-        XCTAssertEqual(attachmentLabel(kind: .contact, count: 1), "Contact card")
-        XCTAssertEqual(attachmentLabel(kind: .calendar, count: 1), "Calendar invite")
-        XCTAssertEqual(attachmentLabel(kind: .document, count: 1), "PDF")
-        XCTAssertEqual(attachmentLabel(kind: .text, count: 1), "Text file")
-        XCTAssertEqual(attachmentLabel(kind: .file, count: 1), "Attachment")
-        XCTAssertEqual(attachmentLabel(kind: nil, count: 1), "Attachment")
+        XCTAssertEqual(attachmentLabel(kind: .image, count: 1, locale: "en"), "Photo")
+        XCTAssertEqual(attachmentLabel(kind: .video, count: 1, locale: "en"), "Video")
+        XCTAssertEqual(attachmentLabel(kind: .contact, count: 1, locale: "en"), "Contact card")
+        XCTAssertEqual(attachmentLabel(kind: .calendar, count: 1, locale: "en"), "Calendar invite")
+        XCTAssertEqual(attachmentLabel(kind: .document, count: 1, locale: "en"), "PDF")
+        XCTAssertEqual(attachmentLabel(kind: .text, count: 1, locale: "en"), "Text file")
+        XCTAssertEqual(attachmentLabel(kind: .file, count: 1, locale: "en"), "Attachment")
+        XCTAssertEqual(attachmentLabel(kind: nil, count: 1, locale: "en"), "Attachment")
     }
 
     func testPluralizesWithTheCount() {
-        XCTAssertEqual(attachmentLabel(kind: .image, count: 3), "3 photos")
-        XCTAssertEqual(attachmentLabel(kind: .audio, count: 2), "2 audio messages")
-        XCTAssertEqual(attachmentLabel(kind: .document, count: 2), "2 PDFs")
-        XCTAssertEqual(attachmentLabel(kind: nil, count: 4), "4 attachments")
+        XCTAssertEqual(attachmentLabel(kind: .image, count: 3, locale: "en"), "3 photos")
+        XCTAssertEqual(attachmentLabel(kind: .audio, count: 2, locale: "en"), "2 audio messages")
+        XCTAssertEqual(attachmentLabel(kind: .document, count: 2, locale: "en"), "2 PDFs")
+        XCTAssertEqual(attachmentLabel(kind: nil, count: 4, locale: "en"), "4 attachments")
     }
 
     func testNeverReadsAsZero() {
-        XCTAssertEqual(attachmentLabel(kind: .image, count: 0), "Photo")
+        XCTAssertEqual(attachmentLabel(kind: .image, count: 0, locale: "en"), "Photo")
+    }
+
+    func testNamesThemInFrenchForAFrenchReader() {
+        XCTAssertEqual(attachmentLabel(kind: .audio, count: 1, locale: "fr-CA"), "Message audio")
+        XCTAssertEqual(attachmentLabel(kind: .image, count: 2, locale: "fr-CA"), "2 photos")
+        XCTAssertEqual(attachmentLabel(kind: .contact, count: 2, locale: "fr-CA"), "2 fiches de contact")
+        XCTAssertEqual(attachmentLabel(kind: nil, count: 3, locale: "fr-CA"), "3 pièces jointes")
+    }
+
+    func testAPreviewWithNoWordsIsInTheReadersLanguage() throws {
+        let json = """
+        {"id":"m1","direction":"inbound","body":"","created_at":"2026-07-24T00:00:00Z",
+         "has_attachments":true,"attachment_count":1,"attachment_kind":"audio"}
+        """.data(using: .utf8)!
+        let snippet = try JSONDecoder().decode(ConversationSnippet.self, from: json)
+        XCTAssertEqual(messagePreview(snippet, locale: "fr-CA"), "Message audio")
     }
 
     func testSharedKindIsNilForAMixedSet() {
@@ -87,7 +103,8 @@ final class MediaKindTests: XCTestCase {
         XCTAssertEqual(
             attachmentLabel(
                 kind: snippet.attachment_kind.map { MediaKind(rawValue: $0) ?? .file },
-                count: snippet.attachment_count ?? 1
+                count: snippet.attachment_count ?? 1,
+                locale: "en"
             ),
             "Audio message"
         )

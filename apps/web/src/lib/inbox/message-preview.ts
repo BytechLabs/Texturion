@@ -32,7 +32,7 @@ export function previewLine(preview: MessagePreview, t: Translate): string {
   const text =
     preview.body.trim() ||
     (preview.hasAttachments
-      ? attachmentLabel(preview.attachmentKind, preview.attachmentCount)
+      ? attachmentLabel(preview.attachmentKind, preview.attachmentCount, t)
       : "");
   return `${preview.direction === "outbound" ? t("inbox.rowPreviewYou") : ""}${text}`;
 }

@@ -95,7 +95,7 @@ function ScheduledText({
   const holdText = scheduledHoldText(row.held_reason_key, row.held_reason, t);
   const canEdit = scheduledActionAllowed(row, "edit");
   const canCancel = scheduledActionAllowed(row, "cancel");
-  const mediaLabel = scheduledMediaLabel(row);
+  const mediaLabel = scheduledMediaLabel(row, t);
   const busy = update.isPending || cancelling;
 
   async function save(patch: ScheduledTextPatch) {

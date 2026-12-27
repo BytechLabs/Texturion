@@ -83,7 +83,7 @@ private struct ScheduledText: View {
     @State private var saving = false
     @State private var draft = ""
 
-    private var mediaLabel: String? { scheduledMediaLabel(row) }
+    private var mediaLabel: String? { scheduledMediaLabel(row, locale: appLocale) }
     private var canEdit: Bool { row.allowed_actions.allows("edit") }
     private var ink: Color { row.isHeld ? BrandColor.overdueAmber : BrandColor.muted500 }
 
@@ -236,9 +236,10 @@ func scheduledWords(_ row: ScheduledMessage, locale: String, now: Date = Date())
 }
 
 /// "2 photos", or nil when the text is only words.
-func scheduledMediaLabel(_ row: ScheduledMessage) -> String? {
+func scheduledMediaLabel(_ row: ScheduledMessage, locale: String?) -> String? {
     guard let media = row.media, !media.isEmpty else { return nil }
-    return attachmentLabel(kind: sharedMediaKind(media.map { MediaKind.of($0.content_type) }), count: media.count)
+    let kind = sharedMediaKind(media.map { MediaKind.of($0.content_type) })
+    return attachmentLabel(kind: kind, count: media.count, locale: locale)
 }
 
 /// "Tue, 8:00 AM" in the DESTINATION's zone, and this device's when they differ (#539).

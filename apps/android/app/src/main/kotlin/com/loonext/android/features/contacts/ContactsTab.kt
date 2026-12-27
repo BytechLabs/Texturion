@@ -545,7 +545,7 @@ private fun ContactListScreen(
     val csv = rememberCsvSave(
         load = {
             if (exportingIds.isEmpty()) {
-                mutations.exportCsv(companyId, debouncedQ.ifEmpty { null }, tagFilter)
+                mutations.exportCsv(companyId, debouncedQ.ifEmpty { null }, tagFilter, fieldFilter)
             } else {
                 mutations.exportPicked(companyId, exportingIds)
             }

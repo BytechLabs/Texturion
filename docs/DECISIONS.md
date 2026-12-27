@@ -11852,3 +11852,10 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 - **Both Amazon projects have a spend limit** (D266), email and the database apart, so that a flood of email can't pause the database.
 - **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
 - Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.
+
+## D298 - merging two customers loses nothing either of them had (amends D264)
+
+- **The customer you keep stays as they are.** Their address, email address and business name are not replaced.
+- **What the other one had goes along.** Their address joins the other addresses. A second email address, another business name and other answers in the workspace's own fields join the notes, one to a line, where people read and correct them.
+- **A yes or no that differs is not copied**, because "Dog: No" under a customer who has one is worse than nothing.
+- Undo takes all of it away again.

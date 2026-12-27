@@ -265,7 +265,7 @@ function ScheduledListRow({
           </span>
         </div>
         <p className="mt-0.5 truncate text-[12.5px] text-app-muted">
-          {[row.body, scheduledMediaLabel(row)].filter(Boolean).join(", ")}
+          {[row.body, scheduledMediaLabel(row, t)].filter(Boolean).join(", ")}
         </p>
 {/* The reason, in ONE sentence chosen by the shared module. Not
             paraphrased per surface: two surfaces paraphrasing one sentence is
