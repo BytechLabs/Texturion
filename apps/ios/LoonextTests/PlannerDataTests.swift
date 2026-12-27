@@ -383,6 +383,12 @@ final class PlannerDataTests: XCTestCase {
         )
         XCTAssertNil(roof.customerToText(on: ["2026-12-24"], start: "10:00", editing: booked))
         XCTAssertNotNil(roof.customerToText(on: ["2026-12-24"], start: "11:00", editing: booked))
+
+        // Another day of the visit they expect isn't told.
+        roof.customer_text?.next = "2026-12-24T10:00"
+        XCTAssertNil(roof.customerToText(on: ["2026-12-25"], start: "10:00"))
+        XCTAssertNotNil(roof.customerToText(on: ["2026-12-24"], start: "09:30"))
+        XCTAssertNotNil(roof.customerToText(on: ["2026-12-25"], start: "10:00", editing: booked))
     }
 
     func testTheCustomerIsOnlyToldWhenTheChoiceIsOn() {

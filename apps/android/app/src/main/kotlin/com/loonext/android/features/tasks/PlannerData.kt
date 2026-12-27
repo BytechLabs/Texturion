@@ -77,7 +77,13 @@ internal data class PlannerPerson(
 
 /** Texting the customer about a visit. It has to start after [from] for them to hear about it in time. */
 @Serializable
-internal data class CustomerText(val customer: String? = null, val on: Boolean, val from: String)
+internal data class CustomerText(
+    val customer: String? = null,
+    val on: Boolean,
+    val from: String,
+    /** When the visit they already expect starts. */
+    val next: String? = null,
+)
 
 @Serializable
 internal data class PlannerTask(
@@ -440,11 +446,16 @@ internal fun PlannerWeek.usualTimes(task: PlannerTask?, assigneeId: String?, dat
     return day.free to addMinutes(day.free, (task?.minutes ?: USUAL_MINUTES).toLong())
 }
 
-/** The customer the sheet can offer to text: only for a visit that is new or moves, with time left to tell them. */
+/**
+ * The customer the sheet can offer to text: only for a visit that is new or moves, with time left to tell them.
+ * A day after the visit they already expect is more of the same one, which they aren't told about.
+ */
 internal fun PlannerTask.customerToText(dates: List<String>, start: String, editing: PlannerBooking? = null): CustomerText? {
     val first = dates.minOrNull() ?: return null
-    if (editing?.date == first && editing.start == start) return null
-    return customer_text?.takeIf { "${first}T$start" > it.from }
+    val at = "${first}T$start"
+    val was = editing?.let { "${it.date}T${it.start}" }
+    if (at == was) return null
+    return customer_text?.takeIf { at > it.from && (it.next == null || it.next == was || at < it.next) }
 }
 
 /** "Booked Sam for Thu Jan 2.", or where the visit in [was] went: "Moved to Thu Jan 2, 9 – 11 AM." */

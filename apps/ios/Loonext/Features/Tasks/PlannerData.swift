@@ -87,6 +87,8 @@ struct CustomerText: Decodable, Equatable, Sendable {
     let customer: String?
     let on: Bool
     let from: String
+    /// When the visit they already expect starts.
+    var next: String?
 }
 
 struct PlannerTask: Decodable, Identifiable, Sendable {
@@ -114,9 +116,13 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
     func isOverdue(on today: String) -> Bool { due.map { $0 < today } ?? false }
 
     /// The customer the sheet can offer to text: only for a visit that is new or moves, with time left to tell them.
+    /// A day after the visit they already expect is more of the same one, which they aren't told about.
     func customerToText(on dates: [String], start: String, editing: PlannerBooking? = nil) -> CustomerText? {
-        guard let customer_text, let first = dates.min(), "\(first)T\(start)" > customer_text.from else { return nil }
-        if let editing, editing.date == first, editing.start == start { return nil }
+        guard let customer_text, let first = dates.min() else { return nil }
+        let at = "\(first)T\(start)"
+        let was = editing.map { "\($0.date)T\($0.start)" }
+        guard at != was, at > customer_text.from else { return nil }
+        if let next = customer_text.next, next != was, at >= next { return nil }
         return customer_text
     }
 }

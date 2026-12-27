@@ -72,7 +72,7 @@ export interface PlannerTask {
   minutes: number | null;
   assignee_ids: string[];
   /** Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time. */
-  customer_text: { customer: string | null; on: boolean; from: string } | null;
+  customer_text: { customer: string | null; on: boolean; from: string; next?: string | null } | null;
 }
 
 export interface PlannerWeek {
@@ -363,11 +363,17 @@ export function tasksToBook(week: PlannerWeek): PlannerTask[] {
     .toSorted((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
 }
 
-/** The customer the form can offer to text: only for a visit that is new or moves, with time left to tell them. */
+/**
+ * The customer the form can offer to text: only for a visit that is new or moves, with time left to tell them.
+ * A day after the visit they already expect is more of the same one, which they aren't told about.
+ */
 export function customerToText(task: PlannerTask | undefined, dates: string[], start: string, editing?: PlannerBooking) {
   const [first] = dates.toSorted();
-  if (!task?.customer_text || !first || (editing?.date === first && editing.start === start)) return null;
-  return `${first}T${start}` > task.customer_text.from ? task.customer_text : null;
+  if (!task?.customer_text || !first) return null;
+  const { from, next } = task.customer_text;
+  const [at, was] = [`${first}T${start}`, editing && `${editing.date}T${editing.start}`];
+  const isExpected = Boolean(next) && next !== was && at >= String(next);
+  return at !== was && at > from && !isExpected ? task.customer_text : null;
 }
 
 export function textNews(text: NonNullable<SavedBookings["text"]>, t: Translate): string {
