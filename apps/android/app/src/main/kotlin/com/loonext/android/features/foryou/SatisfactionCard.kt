@@ -1,19 +1,13 @@
 package com.loonext.android.features.foryou
 
-import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.clickable
-import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.SegmentedSize
-import com.loonext.android.ui.common.Segment
-import com.loonext.android.ui.common.SegmentedControl
-import com.loonext.android.ui.common.PaperCard
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.TrendingDown
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material3.HorizontalDivider
@@ -26,25 +20,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import com.loonext.android.core.format.SatisfactionFormat
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.ui.common.MeasureHeader
 import com.loonext.android.core.model.SatisfactionReport
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.ProportionRing
-import com.loonext.android.ui.common.asToggleButton
+import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.plainText
 import com.loonext.android.ui.theme.accentMark
 
 /**
@@ -111,38 +103,24 @@ fun SatisfactionCard(
     days: Int,
     onWindow: (Int) -> Unit,
     onOpenTask: (String) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Column(modifier.padding(top = 14.dp)) {
-        // #540: the SHARED heading. "The same control in the same place as the
-        // card above it" was the comment below, and the way to guarantee that
-        // is to use the same component rather than to copy its styling.
-        MeasureHeader(t("inbox.satisfactionTitle")) {
-            SegmentedControl(
-                segments = listOf(7, 30, 90).map { option ->
-                    Segment(option, t("inbox.analyticsWindowDays", "days" to option.toString()))
-                },
-                selected = days,
-                onSelect = onWindow,
-                size = SegmentedSize.Sm,
-                minSegmentWidth = 48.dp,
-            )
-        }
+    PanelSection(
+        t("inbox.satisfactionTitle"),
+        glance = report?.average?.let { plainText("${SatisfactionFormat.format(it)}/5") },
+        action = { ReportWindow(days, onWindow) },
+    ) {
+        when {
+            report == null ->
+                Text(
+                    t("inbox.satisfactionLoading"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(14.dp),
+                )
 
-        PaperCard(Modifier.fillMaxWidth()) {
-            when {
-                report == null ->
-                    Text(
-                        t("inbox.satisfactionLoading"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(14.dp),
-                    )
+            report.average == null -> SatisfactionGapBody(report, onOpenTask)
 
-                report.average == null -> SatisfactionGapBody(report, onOpenTask)
-
-                else -> SatisfactionBody(report, days, onOpenTask)
-            }
+            else -> SatisfactionBody(report, days, onOpenTask)
         }
     }
 }

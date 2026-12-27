@@ -12,6 +12,7 @@ import type { Translate } from "@/i18n/provider";
 import { useCalendarAttention, useResolveCalendarAttention } from "@/lib/api/calendar";
 import type { CalendarAttentionItem, CalendarAttentionResolution, CalendarProvider } from "@/lib/api/calendar";
 import { formatAbsoluteDateTime, instantFromZonedWallClock } from "@/lib/format/time";
+import { cn } from "@/lib/utils";
 
 export function calendarProviderName(t: Translate, provider: CalendarProvider): string {
   return provider === "google"
@@ -167,13 +168,10 @@ export function offersCalendarAction(
 }
 
 export function CalendarAttentionPanel({
-  sectionId = "calendar-attention",
-  className = "",
-  showLoading = true,
+  heading = true,
 }: {
-  sectionId?: string;
-  className?: string;
-  showLoading?: boolean;
+  /** Off where the screen around it already names it. */
+  heading?: boolean;
 }) {
   const t = useT();
   const attention = useCalendarAttention();
@@ -230,16 +228,15 @@ export function CalendarAttentionPanel({
   );
 
   if (attention.isLoading) {
-    return showLoading ? (
+    return (
       <p role="status" className="text-sm text-muted-foreground">
         {t("calendarFeed.attentionLoading")}
       </p>
-    ) : null;
+    );
   }
   if (attention.isError) {
     return (
       <LoadError
-        className={className}
         message={t("calendarFeed.attentionLoadFailed")}
         onRetry={() => void attention.refetch()}
         variant="inline"
@@ -250,14 +247,11 @@ export function CalendarAttentionPanel({
 
   return (
     <section
-      id={sectionId}
-      aria-labelledby={`${sectionId}-title`}
-      className={`space-y-3 rounded-lg border border-warning/40 bg-warning/5 p-4 ${className}`}
+      aria-label={t("calendarFeed.attentionTitle")}
+      className={cn("space-y-3", heading && "rounded-lg border border-warning/40 bg-warning/5 p-4")}
     >
       <div className="space-y-1">
-        <h3 id={`${sectionId}-title`} className="font-medium">
-          {t("calendarFeed.attentionTitle")}
-        </h3>
+        {heading && <h3 className="font-medium">{t("calendarFeed.attentionTitle")}</h3>}
         <p className="text-sm text-muted-foreground">
           {t("calendarFeed.attentionDescription")}
         </p>

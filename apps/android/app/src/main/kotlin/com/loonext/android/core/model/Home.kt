@@ -13,11 +13,15 @@ data class ForYouWaiting(
     val assigned_user_id: String? = null,
     val last_message_at: String,
     val unread: Boolean = false,
-    val has_overdue_task: Boolean = false,
     /** 0 a late task, 1 unread, 2 read and unanswered (lower = more urgent). */
     val urgency: Int = 2,
     val last_message: ConversationSnippet? = null,
+    val missed_call: ForYouMissedCall? = null,
 )
+
+/** A call nobody took or returned, with nothing said on either side since. */
+@Serializable
+data class ForYouMissedCall(val at: String, val voicemail: Boolean = false)
 
 /** A visit somebody else is going to. */
 @Serializable
@@ -113,6 +117,7 @@ data class ForYouTriageConversation(
     val last_message_at: String,
     val unread: Boolean = false,
     val last_message: ConversationSnippet? = null,
+    val missed_call: ForYouMissedCall? = null,
 )
 
 @Serializable
@@ -298,16 +303,8 @@ data class ResponseTimeReport(
 )
 
 /**
- * #306 — what each section ACTUALLY holds, independent of the 20 rows returned.
- *
- * Counting the rows was counting the PAGE: a member with 60 conversations
- * waiting on them was told "20 things need you" and the queue looked finished.
- * `distinct_work` is the only one to render as that headline: a conversation
- * can be both waiting and due a reminder, and a client cannot tell because it
- * only ever holds 20 of the N ids.
- *
- * Nullable: a client running ahead of the Worker falls back to counting rows,
- * which is today's behaviour rather than a new wrong number.
+ * #306: what each list holds in all. The server sends the first twenty of each.
+ * Null from a server that is behind this app, and then the rows are counted.
  */
 @Serializable
 data class ForYouTotals(
@@ -317,7 +314,6 @@ data class ForYouTotals(
     val triage_tasks: Int = 0,
     /** #293: follow-up reminders that have come due. */
     val follow_ups: Int = 0,
-    val distinct_work: Int = 0,
 )
 
 @Serializable
@@ -340,33 +336,9 @@ data class ForYou(
     val triage: ForYouTriage? = null,
     /** #306. Null from an older Worker; see [ForYouTotals]. */
     val totals: ForYouTotals? = null,
+    /** Somebody else could take a customer nobody has yet. */
+    val has_teammates: Boolean = false,
 )
-
-/**
- * #306: the headline number, honest when the server sends totals and the old
- * row-derived count when it does not.
- *
- * The fallback deduplicates the way the web helper does: a conversation can be
- * both waiting and due a reminder, and that is one thing to do, not two.
- */
-fun forYouHeadlineWork(forYou: ForYou): Int {
-    forYou.totals?.let { return it.distinct_work }
-    val conversations = buildSet {
-        forYou.waiting_on_you.forEach { add(it.conversation_id) }
-        forYou.text_alerts.forEach { add(it.conversation_id) }
-        forYou.triage?.conversations?.forEach { add(it.conversation_id) }
-        // #293: a due reminder is work. Leaving it out made the header say
-        // "all caught up" while a section below listed a quote to chase — the
-        // count lying in exactly the direction #293 is about. The Set keeps it
-        // honest when the same thread is also waiting.
-        forYou.follow_ups.forEach { add(it.conversation_id) }
-    }
-    val tasks = buildSet {
-        forYou.my_tasks.forEach { add(it.task_id) }
-        forYou.triage?.tasks?.forEach { add(it.task_id) }
-    }
-    return conversations.size + tasks.size
-}
 
 // --- Notifications (D24 derived feed) ---
 

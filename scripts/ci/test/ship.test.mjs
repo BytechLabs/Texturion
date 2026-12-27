@@ -85,8 +85,15 @@ test("production ships from main, after the gate, whether pushed or started by h
   assert.match(ship, /needs: \[gate, release\]/);
   assert.match(ship, /github\.ref == 'refs\/heads\/main' &&/);
   assert.match(ship, /needs\.gate\.result == 'success' &&/);
+  const release = main.slice(main.indexOf("\n  release:\n"), main.indexOf("\n  ship:\n"));
+  assert.match(release, /^ {4}if: github\.event_name == 'push' && needs\.gate\.result == 'success'$/m);
   const gate = main.slice(main.indexOf("\n  gate:\n"), main.indexOf("\n  release:\n"));
-  assert.doesNotMatch(gate, /^ {4}if:/m);
+  // Skipped only for a commit that main has more on top of, and that carries no release.
+  assert.match(gate, /^ {4}if: needs\.asked\.outputs\.gate == 'true'$/m);
+  assert.match(
+    main,
+    /gate: \$\{\{ github\.event_name == 'workflow_dispatch' \|\| steps\.release\.outputs\.waiting == 'true' \|\| steps\.newer\.outputs\.exists == 'false' \}\}/,
+  );
   assert.doesNotMatch(gate, /secrets: inherit/);
 });
 
