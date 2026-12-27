@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
  */
 export function PageHeader({
   title,
+  shown,
   description,
   status,
   views,
@@ -18,6 +19,8 @@ export function PageHeader({
   className,
 }: {
   title: string;
+  /** What the list shows, as a menu in the title's place. The title itself is then only spoken. */
+  shown?: React.ReactNode;
   /** One line under the title saying what the page is for, or how things stand. */
   description?: React.ReactNode;
   /** A small status beside the title, such as whether the phone can ring. */
@@ -36,9 +39,10 @@ export function PageHeader({
     <header className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)}>
       <div className="mr-auto min-w-0">
         <div className="flex min-w-0 items-center gap-2.5">
-          <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-app-ink">
+          <h1 className={shown ? "sr-only" : "min-w-0 break-words text-2xl font-semibold tracking-tight text-app-ink"}>
             {title}
           </h1>
+          {shown}
           {status}
         </div>
         {description && <p className="mt-1 text-sm text-app-muted">{description}</p>}

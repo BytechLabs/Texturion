@@ -8,8 +8,6 @@ let contactAddressMax = 500
 let contactEmailMax = 254
 let contactNotesMax = 5000
 
-private let posixLocale = Locale(identifier: "en_US_POSIX")
-
 struct CustomerErasure: Decodable, Sendable {
     struct Counts: Decodable, Sendable {
         let conversations: Int
@@ -253,20 +251,6 @@ struct ContactMutations: Sendable {
 
     func revokeOptOut(companyId: String, contactId: String) async throws -> OptOut {
         try await api.post("/v1/contacts/\(contactId)/opt-out/revoke", companyId: companyId)
-    }
-
-    /// The contact's existing conversation, found the way the web does (#82):
-    /// the inbox list's q search on the phone. Nil = no thread yet (compose).
-    func findConversation(
-        companyId: String,
-        phoneE164: String
-    ) async throws -> ConversationListItem? {
-        let page: Page<ConversationListItem> = try await api.get(
-            "/v1/conversations",
-            query: ["q": phoneE164, "limit": "1"],
-            companyId: companyId
-        )
-        return page.data.first
     }
 
     /// #324 — one chronology of everything done for this customer.
@@ -528,13 +512,8 @@ func consentLine(
     guard let consentSource else {
         return AppStrings.translate(locale, "contactsTasks.consentNone")
     }
-    let date: String? = parseWireTimestamp(consentAt).map { parsed in
-        let formatter = DateFormatter()
-        formatter.locale = posixLocale
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "MMM d"
-        return formatter.string(from: parsed)
+    let date = parseWireTimestamp(consentAt).map {
+        TimestampFormat.shortDate($0, locale: locale, timeZone: calendar.timeZone)
     }
     let suffix = date.map { ", \($0)" } ?? ""
     if consentSource == ConsentSource.inboundSms {

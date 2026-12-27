@@ -260,7 +260,10 @@ func activityThingChanged(_ item: ActivityItem) -> String? {
         return activityText(payload, "from_user_id").map { "person:\($0)" }
     case "edited":
         let field = activityText(payload, "field") ?? ""
-        guard field == "link_added" || field == "link_removed" else { return "field:\(field)" }
+        guard field == "link_added" || field == "link_removed" else {
+            // One of several numbers or addresses, and which one isn't said.
+            return activityText(payload, "change") == nil ? "field:\(field)" : nil
+        }
         let link = payload[field == "link_added" ? "to" : "from"]
         return "link:\(link?["task_id"]?.stringValue ?? "")"
     default:
@@ -279,6 +282,9 @@ private func activityTaskName(_ link: JSONValue?) -> String {
     return [number, link?["title"]?.stringValue].compactMap { $0 }.joined(separator: " ")
 }
 
+/// Too long to repeat in a line, and what they said before may be wrong now, such as a gate code.
+private let activityNamedOnly: Set<String> = ["notes", "custom_fields"]
+
 private func activityEditSentence(_ item: ActivityItem, _ locale: String?) -> String {
     let payload = item.payload
     let field = activityText(payload, "field") ?? ""
@@ -296,6 +302,9 @@ private func activityEditSentence(_ item: ActivityItem, _ locale: String?) -> St
         return activitySay(locale, "activity.fieldRemoved", ["field": label])
     default:
         break
+    }
+    if activityNamedOnly.contains(field) {
+        return activitySay(locale, "activity.editedBare", ["field": label])
     }
     let hasFrom = activityPresent(from)
     let hasTo = activityPresent(to)

@@ -41,6 +41,20 @@ final class ContactsDataTests: XCTestCase {
         )
     }
 
+    func testTheConsentLineAndItsDateReadInFrench() {
+        XCTAssertEqual(
+            consentLine(
+                consentSource: ConsentSource.inboundSms,
+                consentAt: "2026-08-08T15:00:00Z",
+                consentAttestedBy: nil,
+                memberName: memberName,
+                calendar: utc,
+                locale: MessageLocale.frCA
+            ),
+            AppStrings.translate(MessageLocale.frCA, "contactsTasks.consentTextedFirst") + ", 8 août"
+        )
+    }
+
     func testInboundSmsWithoutADateOmitsTheSuffix() {
         XCTAssertEqual(
             consentLine(

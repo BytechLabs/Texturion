@@ -31,7 +31,7 @@ internal fun taskLink(origin: String, taskId: String): String =
     "$origin/tasks?task=${java.net.URLEncoder.encode(taskId, "UTF-8")}"
 
 /**
- * The task's menu with its own writes: done, a due date, copy link, open and delete.
+ * The task's menu with its own writes: done, a due date, people, copy link, open and delete.
  *
  * Delete asks first with a plain confirmation, because a row does not carry the
  * notes and files the detail screen weighs before it asks. A repeating job deletes
@@ -46,6 +46,8 @@ internal fun TaskRecordMenu(
     mutations: TaskMutations,
     companyId: String,
     onToggleDone: (Task, Boolean) -> Unit,
+    /** Null in a one-person workspace. */
+    onAssign: ((Task) -> Unit)?,
     onOpen: ((String) -> Unit)?,
     onChanged: () -> Unit,
     onMessage: (String) -> Unit,
@@ -72,6 +74,7 @@ internal fun TaskRecordMenu(
                 allowedActions = task.allowed_actions,
                 canMoveDue = !hasVisitAhead(task, ZonedDateTime.now(zone)),
                 hasDue = due != null,
+                canAssign = onAssign != null,
             ),
         ),
         onSelect = { actionId, subId ->
@@ -83,6 +86,7 @@ internal fun TaskRecordMenu(
                     onMessage(AppStrings.translate(locale, "recordMenu.linkCopied"))
                 }
                 TaskActionId.DONE -> onToggleDone(task, !task.done)
+                TaskActionId.ASSIGN -> onAssign?.invoke(task)
                 TaskActionId.DUE -> {
                     val choice = DueChoice.entries.find { it.name == subId } ?: return@RecordMenu
                     val now = LocalDateTime.now(zone)

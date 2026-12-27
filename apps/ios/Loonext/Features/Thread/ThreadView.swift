@@ -1710,7 +1710,10 @@ private struct ThreadBody: View {
         if viewerReadOnly {
             onSetTheirTimezone = nil
         } else {
-            onSetTheirTimezone = { @MainActor in AppRouter.shared.openContactId = detail.contact.id }
+            onSetTheirTimezone = { @MainActor in
+                AppRouter.shared.openContactPlace = .timezone
+                AppRouter.shared.openContactId = detail.contact.id
+            }
         }
         let pane = ThreadComposerView(
             state: composer,
