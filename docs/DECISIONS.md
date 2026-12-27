@@ -11949,3 +11949,9 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **The sender is a setting in the repository**, `EMAIL_FROM`, because Amazon's key may send from that one address.
 - **The test system sends no email.** Its guard checks each one and answers for Amazon. A second key of the live sender there could have used up the limit that sign-in codes need.
 - Resend keeps the last emails it sent until its account is closed. Until then the vendor list says so.
+
+## D309 - an iPhone build for testers can go out between releases (amends D50)
+
+- **When somebody waits to try a mend on their own iPhone**, `.github/workflows/testflight.yml` sends a branch to TestFlight. It is built from the last release plus the mend, so it asks nothing of the server that isn't live yet.
+- **It skips the checks a release runs**, and it is only for testers. Customers get what a person submits in App Store Connect, and that comes from a release.
+- **The mend goes to main as well**, or the next release would take it away.
