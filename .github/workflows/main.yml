@@ -104,6 +104,15 @@ jobs:
     outputs:
       released: ${{ steps.please.outputs.releases_created }}
     steps:
+      # release-please cuts from main as it is now, whichever run asks. Only a run whose own
+      # commit carries the release may cut it, since only that one checked it.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - id: carries
+        run: node scripts/ci/release-waiting.mjs
+
       # #581/D93: PINNED, because THIS job is the one with a write token.
       #
       # The permissions block above grants `contents: write`, `pull-requests:
@@ -130,6 +139,7 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          skip-github-release: ${{ steps.carries.outputs.waiting != 'true' }}
 
       # #493: answer "did this ship?" on the run itself, so nobody has to infer
       # it from a job name or go opening other runs. Two outcomes, said plainly.

@@ -109,8 +109,8 @@ jobs:
       github.actor == 'github-actions[bot]')
     runs-on: ubuntu-latest
     outputs:
-      tests: ${{ github.event_name == 'workflow_dispatch' || steps.tests.outputs.run }}
-      oldest: ${{ github.event_name == 'workflow_dispatch' || steps.oldest.outputs.run }}
+      tests: ${{ github.event_name == 'workflow_dispatch' || steps.release.outputs.waiting == 'true' || steps.tests.outputs.run }}
+      oldest: ${{ github.event_name == 'workflow_dispatch' || steps.release.outputs.waiting == 'true' || steps.oldest.outputs.run }}
     steps:
       # Depth 2: the parent is what a pull request is compared with, and on main the
       # commit before.
@@ -118,6 +118,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+
+      # A commit on top of a release that isn't cut yet can be the one that ships it.
+      - id: release
+        if: github.event_name == 'push'
+        run: node scripts/ci/release-waiting.mjs
 
       - id: tests
         run: node scripts/ci/ios-needed.mjs --since HEAD^
