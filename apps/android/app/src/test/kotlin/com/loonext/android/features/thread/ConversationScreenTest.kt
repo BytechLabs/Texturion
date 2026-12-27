@@ -418,13 +418,14 @@ class ConversationScreenTest {
         press("Notes")
         press("Gate code changed to 7730")
         waitUntil { !shows("What happened") }
-        assertTrue(shows("Note from Sam Rivera"))
+        waitFor("Note from Sam Rivera")
     }
 
     @Test fun `the texts show once somebody says something, and their menu says the rest`() {
         show(full())
         waitFor("Sounds good")
-        assertTrue("somebody else's text says whose it is", shows("Sam Rivera"))
+        // Somebody else's text says whose it is, once the crew has loaded.
+        waitFor("Sam Rivera")
         press("I'll bring the haul-away trailer")
         waitFor("Mark done")
         assertTrue(shows("Sam Rivera, Yesterday"))
