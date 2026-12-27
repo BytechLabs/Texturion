@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { AI_UNIT_COST_CENTS } from "../billing/costs";
 import { workersAiTokenPrice } from "../billing/workers-ai-prices";
-import { buildSummaryMessages, parseSummaryOutput, sanitizeSummary, selectSummaryWindow, THREAD_SUMMARY_CHARS_PER_TOKEN, THREAD_SUMMARY_CONTEXT_MESSAGES, THREAD_SUMMARY_FEATURE_SPEC, THREAD_SUMMARY_MAX_LINES, THREAD_SUMMARY_MAX_LINES_PER_SECTION, THREAD_SUMMARY_MAX_MESSAGE_CHARS, THREAD_SUMMARY_MAX_NAME_CHARS, THREAD_SUMMARY_MAX_PROMPT_CHARS, THREAD_SUMMARY_MAX_SYSTEM_PROMPT_CHARS, THREAD_SUMMARY_MODEL, THREAD_SUMMARY_MONTHLY_CAP, THREAD_SUMMARY_TOKEN_RATES_USD_PER_M, THREAD_SUMMARY_WORST_CASE_CENTS } from './thread-summary';
+import { buildSummaryMessages, parseSummaryOutput, sanitizeSummary, selectSummaryWindow, THREAD_SUMMARY_CHARS_PER_TOKEN, THREAD_SUMMARY_CONTEXT_MESSAGES, THREAD_SUMMARY_FALLBACK_MODEL, THREAD_SUMMARY_FEATURE_SPEC, THREAD_SUMMARY_MAX_LINES, THREAD_SUMMARY_MAX_LINES_PER_SECTION, THREAD_SUMMARY_MAX_MESSAGE_CHARS, THREAD_SUMMARY_MAX_NAME_CHARS, THREAD_SUMMARY_MAX_PROMPT_CHARS, THREAD_SUMMARY_MAX_SYSTEM_PROMPT_CHARS, THREAD_SUMMARY_MODEL, THREAD_SUMMARY_MONTHLY_CAP, THREAD_SUMMARY_TOKEN_RATES_USD_PER_M, THREAD_SUMMARY_WORST_CASE_CENTS } from './thread-summary';
 import type { SummaryMessage } from './thread-summary';
 
 /** A window message, with sane defaults so a test states only what it means. */
@@ -285,10 +285,10 @@ describe("the cost centre declares a bounded worst case", () => {
       AI_UNIT_COST_CENTS.thread_summary,
     );
     // And what a whole month at the cap is worth, which is the number the
-    // tenant ceiling in billing/costs.test.ts adds up: 500 x 0.03c = 15c.
+    // tenant ceiling in billing/costs.test.ts adds up: 500 x 0.08c = 40c.
     expect(
       THREAD_SUMMARY_FEATURE_SPEC.unitCostCents * THREAD_SUMMARY_MONTHLY_CAP,
-    ).toBeCloseTo(15, 6);
+    ).toBeCloseTo(40, 6);
   });
 
   it("cannot be satisfied by a cheaper provider rate", () => {
@@ -318,9 +318,10 @@ describe("the cost centre declares a bounded worst case", () => {
     // THREAD_SUMMARY_MODEL to something nobody has priced throws at import
     // rather than silently billing the new model at the old model's price.
     const priced = workersAiTokenPrice(THREAD_SUMMARY_MODEL);
+    const fallback = workersAiTokenPrice(THREAD_SUMMARY_FALLBACK_MODEL);
     expect(THREAD_SUMMARY_TOKEN_RATES_USD_PER_M).toEqual({
-      input: priced.usdPerMillionInput,
-      output: priced.usdPerMillionOutput,
+      input: priced.usdPerMillionInput + fallback.usdPerMillionInput,
+      output: priced.usdPerMillionOutput + fallback.usdPerMillionOutput,
     });
     expect(() => workersAiTokenPrice("@cf/meta/llama-3.1-8b-instruct")).toThrow(
       /no Workers AI token price recorded/,

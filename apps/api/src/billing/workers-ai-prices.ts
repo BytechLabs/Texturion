@@ -37,14 +37,14 @@
  */
 
 /** When every figure here was last read against the published table. */
-export const WORKERS_AI_PRICES_VERIFIED_ON = "2026-07-28";
+export const WORKERS_AI_PRICES_VERIFIED_ON = "2026-12-26";
 
 /**
  * Re-read the page by this date. Six months, matching `carrier-list-prices.ts`:
  * long enough not to be busywork, short enough that a repricing does not sit
  * undetected through a whole planning cycle. A test fails when it passes.
  */
-export const WORKERS_AI_PRICES_RECHECK_AFTER = "2027-01-28";
+export const WORKERS_AI_PRICES_RECHECK_AFTER = "2027-06-26";
 
 /** The vendor page every figure here was read from. */
 export const WORKERS_AI_PRICES_SOURCE =
@@ -105,11 +105,11 @@ export const WORKERS_AI_TOKEN_PRICES: Readonly<
       "the pricing table has no row for -instruct-fast and the model page " +
       "states no price; these are the -instruct-fp8-fast figures read across",
   },
-  /** Task enrichment. Published under the id we call. */
-  "@cf/meta/llama-3.2-1b-instruct": {
-    usdPerMillionInput: 0.027,
-    usdPerMillionOutput: 0.201,
-    publishedAs: "@cf/meta/llama-3.2-1b-instruct",
+  /** Task enrichment, and the fallback for the features above. Published under the id we call. */
+  "@cf/google/gemma-4-26b-a4b-it": {
+    usdPerMillionInput: 0.1,
+    usdPerMillionOutput: 0.3,
+    publishedAs: "@cf/google/gemma-4-26b-a4b-it",
     gap: "",
   },
 };

@@ -25,7 +25,7 @@ export const SEARCH_SCENARIOS: readonly string[] = [NUMBER_SCENARIO, "S32"];
 /** The models the app calls; keep in step with apps/api/src/billing/workers-ai-prices.ts. */
 export const AI_MODELS: Readonly<Record<string, AiModelRate>> = {
   "@cf/meta/llama-3.1-8b-instruct-fast": { kind: "text", inPerMillion: 4091, outPerMillion: 34_910 },
-  "@cf/meta/llama-3.2-1b-instruct": { kind: "text", inPerMillion: 2455, outPerMillion: 18_273 },
+  "@cf/google/gemma-4-26b-a4b-it": { kind: "text", inPerMillion: 9091, outPerMillion: 27_273 },
   "@cf/openai/whisper-large-v3-turbo": { kind: "audio", perMinute: 46 },
   // Unpriced in the app's table; billed here at the turbo model's rate.
   "@cf/openai/whisper": { kind: "audio", perMinute: 46 },
