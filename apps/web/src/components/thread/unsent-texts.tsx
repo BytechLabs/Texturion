@@ -85,10 +85,11 @@ export function useUnsentTexts(conversationId: string, isShown = true): UnsentTe
       }
     };
     void ask();
-    window.addEventListener("online", ask);
+    const onOnline = () => { void ask(); };
+    window.addEventListener("online", onOnline);
     return () => {
       isOpen = false;
-      window.removeEventListener("online", ask);
+      window.removeEventListener("online", onOnline);
     };
   }, [userId, companyId, conversationId, newest]);
 
