@@ -1,0 +1,142 @@
+import { describe, expect, it } from "vitest";
+
+import { MEMBER_ROLES, roleHasCapability } from "@loonext/shared";
+
+import { LOU_ACTIONS_AT_ONCE, louActionList, louActionsTool } from "./lou-actions";
+import { LOU_TOOL_RESULT_CHARS, LouToolRefusalError } from "./lou-loop";
+import { LOU_NEVER, LOU_OPERATIONS, louOperationsFor } from "./lou-operations";
+
+interface Told {
+  actions: { name: string; does: string; press: string; path_ids: string[]; body: unknown; query: unknown }[];
+  refused: { name: string; why: string }[];
+}
+
+async function ask(names: unknown, role: (typeof MEMBER_ROLES)[number] = "owner") {
+  return (await louActionsTool.run({ names }, { role })) as Told;
+}
+
+describe("the list in Lou's instructions", () => {
+  it("names every operation an owner may be offered, once", () => {
+    const list = louActionList("owner");
+    for (const operation of LOU_OPERATIONS) {
+      expect(list.split(`${operation.op}: `), operation.op).toHaveLength(2);
+    }
+  });
+
+  it("names nothing Lou never touches", () => {
+    const lines = new Set(louActionList("owner").split("\n").map((line) => line.split(": ")[0]));
+    expect(LOU_NEVER.filter((op) => lines.has(op))).toEqual([]);
+  });
+
+  it("gives each role only what that role may do", () => {
+    for (const role of MEMBER_ROLES) {
+      const list = louActionList(role);
+      const named = LOU_OPERATIONS.filter((operation) => list.includes(`${operation.op}: `));
+      expect(named.map((operation) => operation.op), role).toEqual(
+        louOperationsFor(role).map((operation) => operation.op),
+      );
+      expect(list.includes("reaches a customer"), role).toBe(roleHasCapability(role, "conversations.send"));
+    }
+  });
+
+  it("says what a press means once for each kind, not on every line", () => {
+    const list = louActionList("owner");
+    expect(list.split("Each of these ")).toHaveLength(4);
+    expect(list.length).toBeLessThan(7000);
+  });
+});
+
+describe("asking what an operation takes", () => {
+  it("gives the path ids, the body and what a press means", async () => {
+    const { actions, refused } = await ask(["PATCH /v1/tasks/:id"]);
+    expect(refused).toEqual([]);
+    expect(actions).toHaveLength(1);
+    expect(actions[0]).toMatchObject({
+      name: "PATCH /v1/tasks/:id",
+      path_ids: ["id"],
+      query: null,
+      body: { type: "object" },
+    });
+    expect(actions[0]?.press).toContain("can be undone");
+    expect(JSON.stringify(actions[0]?.body)).toContain("assignee_ids");
+  });
+
+  it("gives every id a path asks for, and the query where a route insists on one", async () => {
+    const { actions } = await ask([
+      "DELETE /v1/contacts/:id/addresses/:addressId",
+      "DELETE /v1/planner/time-off/:id",
+    ]);
+    expect(actions[0]).toMatchObject({ path_ids: ["id", "addressId"], body: null, query: null });
+    expect(actions[1]).toMatchObject({ path_ids: ["id"], body: null, query: { type: "object" } });
+  });
+
+  it("says a text to a customer needs a press for each one", async () => {
+    const { actions } = await ask(["POST /v1/messages/send"]);
+    expect(actions[0]?.press).toContain("the person presses for each one");
+    expect(actions[0]?.press).toContain("customer");
+  });
+
+  it("says Lou never does what is on the never list, and gives no shape for it", async () => {
+    const { actions, refused } = await ask(["POST /v1/billing/change-plan", "DELETE /v1/members/:id"]);
+    expect(actions).toEqual([]);
+    expect(refused.map((entry) => entry.why)).toEqual([
+      "Lou never does this. The person does it themselves in the app.",
+      "Lou never does this. The person does it themselves in the app.",
+    ]);
+  });
+
+  it("refuses an operation the person's role may not do", async () => {
+    const role = MEMBER_ROLES.find((candidate) => !roleHasCapability(candidate, "settings.manage"));
+    expect(role, "a role without settings.manage").toBeDefined();
+    const { actions, refused } = await ask(["DELETE /v1/templates/:id"], role);
+    expect(actions).toEqual([]);
+    expect(refused).toEqual([{ name: "DELETE /v1/templates/:id", why: "This person's role may not do this." }]);
+  });
+
+  it("refuses a made-up name without repeating a long one back", async () => {
+    const long = `POST /v1/${"x".repeat(500)}`;
+    const { actions, refused } = await ask([long]);
+    expect(actions).toEqual([]);
+    expect(refused[0]?.name).toHaveLength(80);
+    expect(refused[0]?.why).toContain("no such operation");
+  });
+
+  it("answers for at most three names, each once", async () => {
+    const { actions } = await ask([
+      "POST /v1/tasks",
+      "POST /v1/tasks",
+      "PATCH /v1/tasks/:id",
+      "POST /v1/contacts",
+      "PATCH /v1/contacts/:id",
+    ]);
+    expect(actions.map((action) => action.name)).toEqual([
+      "POST /v1/tasks",
+      "PATCH /v1/tasks/:id",
+      "POST /v1/contacts",
+    ]);
+    expect(actions).toHaveLength(LOU_ACTIONS_AT_ONCE);
+  });
+
+  it("asks for names when given none", async () => {
+    for (const names of [undefined, [], "PATCH /v1/tasks/:id", [1, 2]]) {
+      await expect(louActionsTool.run({ names }, { role: "owner" })).rejects.toBeInstanceOf(
+        LouToolRefusalError,
+      );
+    }
+  });
+
+  it("keeps each name and its line short", () => {
+    const sizes = LOU_OPERATIONS.map(
+      (operation) => JSON.stringify({ name: operation.op, does: operation.says }).length,
+    );
+    expect(Math.max(...sizes)).toBeLessThan(400);
+  });
+
+  it("never returns more than Lou reads at once, whichever three are asked", async () => {
+    const lengths = await Promise.all(
+      LOU_OPERATIONS.map(async (operation) => JSON.stringify(await ask([operation.op])).length),
+    );
+    const longestThree = lengths.toSorted((a, b) => b - a).slice(0, LOU_ACTIONS_AT_ONCE);
+    expect(longestThree.reduce((sum, length) => sum + length, 0)).toBeLessThan(LOU_TOOL_RESULT_CHARS);
+  });
+});

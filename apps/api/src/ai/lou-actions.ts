@@ -1,0 +1,112 @@
+/**
+ * How Lou learns what it may propose: the list, and what one operation takes (D264).
+ *
+ * The list goes in Lou's instructions, because it is short, the same for everybody with
+ * one role, and cheaper to read from the provider's cache than to fetch with a turn. What
+ * an operation takes is longer, so Lou asks for it by name when it means to propose one.
+ *
+ * Both come from `lou-operations.ts`, which a test keeps equal to the server's routes, so
+ * Lou is never told about a change the app cannot make or the person may not make.
+ */
+import type { MemberRole } from "@loonext/shared";
+import { roleHasCapability } from "@loonext/shared";
+
+import type { LouTool } from "./lou-loop";
+import { LouToolRefusalError } from "./lou-loop";
+import type { LouOperation, LouPress } from "./lou-operations";
+import { LOU_NEVER, louOperation, louOperationsFor, louRequestShape } from "./lou-operations";
+
+/** The most operations Lou may ask about in one call. */
+export const LOU_ACTIONS_AT_ONCE = 3;
+
+const PRESS_WORDS: Record<LouPress, string> = {
+  customer_or_money: "reaches a customer or records money: the person presses for each one",
+  crew_change: "stays inside the crew: one press covers a set, and it can be undone",
+  careful: "a setting, a deletion or a merge: the person presses for each one",
+};
+
+/** The ids a route's path asks for: `PATCH /v1/tasks/:id` asks for `id`. */
+function pathIds(op: string): string[] {
+  return [...op.matchAll(/:([A-Za-z_]+)/g)].map((match) => match[1] ?? "");
+}
+
+/**
+ * The operations somebody with this role may be offered, one line each, for Lou's
+ * instructions. Grouped by what a press means, so the rule is said three times and not
+ * once a line.
+ */
+export function louActionList(role: MemberRole): string {
+  const offered = louOperationsFor(role);
+  const groups = (Object.keys(PRESS_WORDS) as LouPress[]).map((press) => {
+    const lines = offered
+      .filter((operation) => operation.press === press)
+      .map((operation) => `${operation.op}: ${operation.says}`);
+    return lines.length === 0 ? "" : `Each of these ${PRESS_WORDS[press]}.\n${lines.join("\n")}`;
+  });
+  return groups.filter((group) => group.length > 0).join("\n\n");
+}
+
+function described(operation: LouOperation) {
+  const shape = louRequestShape(operation);
+  return {
+    name: operation.op,
+    does: operation.says,
+    press: PRESS_WORDS[operation.press],
+    path_ids: pathIds(operation.op),
+    body: shape.body,
+    query: shape.query,
+  };
+}
+
+function whyNot(name: string, role: MemberRole): string {
+  if (LOU_NEVER.includes(name)) return "Lou never does this. The person does it themselves in the app.";
+  const operation = louOperation(name);
+  if (operation !== undefined && !roleHasCapability(role, operation.capability)) {
+    return "This person's role may not do this.";
+  }
+  return "There is no such operation. Use a name from the list exactly as written.";
+}
+
+/** The tool: what the named operations take, for somebody with the caller's role. */
+export const louActionsTool: LouTool<{ readonly role: MemberRole }> = {
+  spec: {
+    name: "actions",
+    description:
+      "What an operation from your list takes: its path ids, body and query. " +
+      "Ask before you propose one. You never change anything yourself: you propose, and the person presses.",
+    parameters: {
+      type: "object",
+      properties: {
+        names: {
+          type: "array",
+          description: "Operation names exactly as in your list, such as PATCH /v1/tasks/:id.",
+          items: { type: "string" },
+          minItems: 1,
+          maxItems: LOU_ACTIONS_AT_ONCE,
+        },
+      },
+      required: ["names"],
+    },
+  },
+  run(input, { role }) {
+    const names = Array.isArray(input.names)
+      ? input.names.filter((name): name is string => typeof name === "string")
+      : [];
+    if (names.length === 0) {
+      return Promise.reject(new LouToolRefusalError("Give one to three operation names from your list."));
+    }
+    const offered = new Map(louOperationsFor(role).map((operation) => [operation.op, operation]));
+    const actions = [];
+    const refused = [];
+    for (const name of [...new Set(names)].slice(0, LOU_ACTIONS_AT_ONCE)) {
+      const operation = offered.get(name.trim());
+      if (operation === undefined) {
+        // The name is the model's own text: say why, and do not repeat it back at length.
+        refused.push({ name: name.slice(0, 80), why: whyNot(name.trim(), role) });
+      } else {
+        actions.push(described(operation));
+      }
+    }
+    return Promise.resolve({ actions, refused });
+  },
+};
