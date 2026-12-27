@@ -480,6 +480,7 @@ private struct ThreadBody: View {
         ThreadMoney(
             moneyState,
             canAct: viewerRole(detail) != MemberRole.readOnly,
+            offered: Set(controller.offers.map(\.task_id)),
             locale: appLocale,
             onBook: { bookingTask = BookingTask(id: $0) },
             // The ask went out as an ordinary text, which the transcript has not seen.
@@ -491,7 +492,8 @@ private struct ThreadBody: View {
         BookTaskSheet(
             graph: graph, companyId: companyId, me: me, taskId: taskId,
             onOpenTask: { AppRouter.shared.openTaskId = $0 },
-            onSaved: controller.booked
+            onSaved: controller.booked,
+            onOffered: controller.offered
         )
     }
 

@@ -89,8 +89,10 @@ extension ThreadWork {
         onShowNote: @escaping @MainActor (_ noteId: String) -> Void
     ) {
         let clock = TaskClock(now: state.now, in: zone)
+        let offers = controller.offers.byTask
         let words = LeadWords(
-            state: state, controller: controller, money: money, viewer: viewer, locale: locale, clock: clock
+            state: state, controller: controller, money: money, viewer: viewer, offers: offers, locale: locale,
+            clock: clock
         )
         var all: [TaskItem] = []
         if case .ready(let rows)? = controller.conversationTasks { all = rows }
@@ -110,7 +112,7 @@ extension ThreadWork {
             now: isoTimestamp(clock.now),
             seen_until: controller.seenUntil,
             payments: money.payments.map(Self.fact),
-            quotes: money.quotes.map(Self.fact),
+            quotes: money.quotes.map { Self.fact($0, isOffered: $0.task.map { offers[$0.id] != nil } == true) },
             tasks: open.map { row in
                 let due = today.first { $0.id == row.id }
                 return LeadTask(
@@ -126,6 +128,9 @@ extension ThreadWork {
                     created_at: note.created_at,
                     lines_since: linesSince(note.created_at, controller.messages)
                 )
+            },
+            offers: open.compactMap { row in
+                offers[row.id].map { LeadOffer(task_id: row.id, picked: $0.picked != nil) }
             }
         )
         if let found = conversationLead(facts) {
@@ -161,11 +166,11 @@ extension ThreadWork {
         )
     }
 
-    private static func fact(_ quote: Quote) -> LeadQuote {
+    private static func fact(_ quote: Quote, isOffered: Bool) -> LeadQuote {
         LeadQuote(
             id: quote.id,
             status: quote.shownStatus(),
-            to_book: quote.task?.booked == false,
+            to_book: quote.task?.booked == false && !isOffered,
             can_send: quote.allowed_actions?.contains("send") == true,
             can_remind: quote.allowed_actions?.contains("remind") == true && quote.nextReminder() == nil,
             undelivered: quote.failed_text != nil
@@ -206,6 +211,7 @@ private struct LeadWords {
     let controller: ThreadController
     let money: ThreadMoney
     let viewer: WorkViewer
+    let offers: [String: VisitOffer]
     let locale: String?
     let clock: TaskClock
 
@@ -243,8 +249,12 @@ private struct LeadWords {
         return line
     }
 
-    /// "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it.
+    /// "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it. While its customer has
+    /// times to pick from, where that stands.
     func task(_ task: TaskItem, when: TaskWhen?, isLate: Bool) -> WorkTask {
+        if let offer = offers[task.id] {
+            return WorkTask(task: task, when: when, isLate: isLate, line: offer.line(clock: clock, locale: locale))
+        }
         let booked = isLate ? "thread.leadWasBooked" : "contactsTasks.bookedWhen"
         let due = isLate ? "thread.leadWasDue" : "contactsTasks.dueWhen"
         let day = when.map {
@@ -341,6 +351,7 @@ private struct LeadWords {
     }
 
     private func task(_ lead: Lead, _ row: WorkTask) -> LeadLine? {
+        if lead.kind == .picked { return picked(row) }
         let isVisit = row.when?.booked == true
         if lead.kind.isQuiet {
             return LeadLine(
@@ -378,6 +389,22 @@ private struct LeadWords {
             detail: row.task.title,
             step: goes ?? (isAhead ? nil : done(row.task)),
             isFinishing: goes == nil
+        )
+    }
+
+    /// They answered with a time that somebody has to book.
+    private func picked(_ row: WorkTask) -> LeadLine? {
+        guard let offer = offers[row.id] else { return nil }
+        let label = t("contactsTasks.offerBook")
+        let controller = controller
+        let book = LineAction(id: "book", label: label) { controller.bookPicked(offer) }
+        return LeadLine(
+            id: row.id,
+            tone: .good,
+            title: row.line,
+            detail: row.task.title,
+            step: viewer.canWrite && viewer.canText
+                ? NextStep(label: label, actions: [book], isBusy: controller.isBookingPicked) : nil
         )
     }
 

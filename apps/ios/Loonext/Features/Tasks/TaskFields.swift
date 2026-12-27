@@ -88,6 +88,8 @@ struct TaskFields: View {
     var isForm = false
     /// The tasks that have to be done first.
     var blockers: TaskBlockers?
+    /// The times the customer can pick from, where its visit goes.
+    var offer: TaskOfferRow?
 
     private enum Sheet: String, Identifiable {
         case due, people, customer, tag, customRepeat
@@ -192,6 +194,7 @@ struct TaskFields: View {
                 clock: clock, onOpen: actions.book
             )
         }
+        offer
         if let due = values.due {
             TaskRowWithActions(isLate: values.isOverdue) {
                 pressable(

@@ -44,6 +44,9 @@ final class TaskDetailModel {
     /// None of them could be read, so the task can't say it has none.
     private(set) var notesFailed = false
     private(set) var links: [TaskLink] = []
+    /// Times its customer was offered (D277).
+    private(set) var offer: VisitOffer?
+    private(set) var isChangingOffer = false
     /// Goes up when the task should be read again.
     private(set) var refreshes = 0
     /// Goes up when an edit is given up, so the fields go back to what is saved.
@@ -180,6 +183,12 @@ final class TaskDetailModel {
     func loadLinks() async {
         let found = try? await TaskReferencesApi(api: graph.api).links(companyId: companyId, taskId: taskId)
         if let found { links = found }
+    }
+
+    /// A failed read keeps what was read before.
+    func loadOffer() async {
+        guard let task, !task.isHidden, !task.done else { return }
+        if let found = try? await offers.offers(taskId: taskId) { offer = found.first }
     }
 
     func loadChoices() async {
@@ -435,6 +444,36 @@ final class TaskDetailModel {
         showAndSave({ $0.subscribed = isFollowing }, { [self] in
             try await mutations.follow(companyId: companyId, taskId: taskId, follow: isFollowing)
         })
+    }
+
+    // MARK: - The times its customer can pick from
+
+    private var offers: VisitOffersApi { VisitOffersApi(api: graph.api, companyId: companyId) }
+
+    func bookPicked(_ offer: VisitOffer) {
+        changeOffer { [self] in
+            AppRouter.shared.say(try await offers.book(offer.id).news(locale: UiLocaleStore.shared.resolved))
+        }
+    }
+
+    func stopWaiting(for offer: VisitOffer) {
+        changeOffer { [self] in try await offers.end(offer.id) }
+    }
+
+    private func changeOffer(_ work: @escaping @MainActor () async throws -> Void) {
+        guard !isChangingOffer else { return }
+        isChangingOffer = true
+        Task {
+            do {
+                try await work()
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+            }
+            // The button stays off until the task says how it ended.
+            await load()
+            await loadOffer()
+            isChangingOffer = false
+        }
     }
 
     // MARK: - The customer's photos

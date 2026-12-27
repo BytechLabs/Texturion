@@ -5,6 +5,10 @@ import XCTest
 
 @MainActor
 final class BookingSheetTests: XCTestCase {
+    private var noOffers: VisitOffersApi {
+        VisitOffersApi(api: AppGraph(sessionStore: signedInStore(), transport: AnsweringServer([:])).api, companyId: "c1")
+    }
+
     func testTextingTheCustomerIsInTheBookingSheet() async throws {
         let days = (0 ..< 14).map { PlannerClock.shift("2026-12-21", by: $0) }
         let workingDays = Dictionary(uniqueKeysWithValues: days.map {
@@ -37,7 +41,9 @@ final class BookingSheetTests: XCTestCase {
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
                 onRemove: { _, _ in nil },
-                onOpenTask: { _ in }
+                onOpenTask: { _ in },
+                offers: noOffers,
+                onOffered: { _ in }
             )
         }
         try await keepPictures("move a visit", height: 844) { _ in
@@ -47,7 +53,9 @@ final class BookingSheetTests: XCTestCase {
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
                 onRemove: { _, _ in nil },
-                onOpenTask: { _ in }
+                onOpenTask: { _ in },
+                offers: noOffers,
+                onOffered: { _ in }
             )
         }
         // From the task's own page. Its name opens nothing there, and its repeat is behind the sheet.
@@ -58,7 +66,9 @@ final class BookingSheetTests: XCTestCase {
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
                 onRemove: { _, _ in nil },
-                onOpenTask: nil
+                onOpenTask: nil,
+                offers: noOffers,
+                onOffered: { _ in }
             )
         }
         try await keepPictures("visits of two people", height: 420) { _ in visitsOfTwoPeople() }
@@ -134,7 +144,9 @@ final class BookingSheetTests: XCTestCase {
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
                 onRemove: { _, _ in nil },
-                onOpenTask: { _ in }
+                onOpenTask: { _ in },
+                offers: noOffers,
+                onOffered: { _ in }
             )
             .environment(\.workspaceZone, zone)
         }
@@ -287,7 +299,9 @@ final class BookingSheetTests: XCTestCase {
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
                 onRemove: { _, _ in nil },
-                onOpenTask: { _ in }
+                onOpenTask: { _ in },
+                offers: noOffers,
+                onOffered: { _ in }
             )
         }
     }

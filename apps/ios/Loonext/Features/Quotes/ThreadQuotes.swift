@@ -471,6 +471,8 @@ enum QuoteStep {
 func quoteLine(
     _ quote: Quote,
     canAct: Bool,
+    /// The customer was offered times for it, so the task says where it stands.
+    isOffered: Bool,
     canUndo: Bool,
     isSending: Bool,
     canCharge: Bool,
@@ -500,7 +502,7 @@ func quoteLine(
 
     var next: [LineAction] = []
     var toBook: String?
-    if canAct, let task = quote.task, !task.booked {
+    if canAct, !isOffered, let task = quote.task, !task.booked {
         toBook = task.id
         next.append(action("book", t("quotes.bookWork"), .book(task.id)))
     }

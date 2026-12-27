@@ -111,6 +111,11 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
         return place.joined(separator: ", ")
     }
 
+    /// Whether its customer can be texted times to pick from: only for a visit that is new, and just one.
+    func canBeOffered(editing: PlannerBooking? = nil, repeats: TaskRepeatChoice? = nil) -> Bool {
+        customer_text != nil && !booked && !done && editing == nil && repeats == nil
+    }
+
     func isOverdue(on today: String) -> Bool { due.map { $0 < today } ?? false }
 
     /// The customer the sheet can offer to text: only for a visit that is new or moves, with time left to tell them.
@@ -436,8 +441,11 @@ enum PlannerClock {
         taskDay(key, calendar: calendar) ?? Date(timeIntervalSince1970: 0)
     }
 
+    /// The day a GMT time is on, as `day` gave it.
+    static func key(_ date: Date) -> String { taskDateKey(date, calendar: calendar) }
+
     static func shift(_ key: String, by days: Int) -> String {
-        taskDateKey(day(key).addingTimeInterval(Double(days) * 86_400), calendar: calendar)
+        self.key(day(key).addingTimeInterval(Double(days) * 86_400))
     }
 
     static func monday(of key: String) -> String {

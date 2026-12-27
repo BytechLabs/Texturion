@@ -312,6 +312,39 @@ final class ConversationPicturesTests: XCTestCase {
         try await keepBehind("conversation quote reminds behind the line", answers) { open in self.behindTheLine(open) }
     }
 
+    func testACustomerWhoWasOfferedTimes() async throws {
+        let yes = quoted.replacingOccurrences(of: "viewed", with: "accepted")
+            .replacingOccurrences(of: #"["remind","revise","accept","decline","withdraw"]"#, with: #"["undo_acceptance"]"#)
+            .replacingOccurrences(of: #""task":null"#, with: #""task":{"id":"t9","booked":false}"#)
+        let starts = [at(-2, 8, 0), at(-3, 13, 0), at(-4, 8, 0)]
+        let words = DateFormatter()
+        words.locale = Locale(identifier: "en_US_POSIX")
+        words.dateFormat = "EEE, MMM d 'at' h:mm a"
+        let lines = starts.enumerated().map { index, start in
+            #"\n\#(index + 1): \#(words.string(from: parseWireTimestamp(start) ?? Date()))"#
+        }
+        let asked = ours(
+            "m8", at(0, 9, 10),
+            "Lee Plumbing: when can we come by? Reply with the number that suits you." + lines.joined()
+        )
+        let times = starts.map { #"{"starts_at":"\#($0)","ends_at":"\#($0)"}"# }
+        for (name, picked, said) in [
+            ("conversation offered times", "null", [asked]),
+            ("conversation picked time", "2", [self.said("m10", at(0, 9, 30), "inbound", "2"), asked]),
+        ] {
+            var answers = customer(
+                texts: said + texts, tasks: [task("t9", "Replace the water heater"), task("t2", "Order the filters")],
+                owesMoney: false, quotes: [yes]
+            )
+            answers["GET /v1/visit-offers"] = """
+            {"offers":[{"id":"o1","task_id":"t9","conversation_id":"c1","picked":\(picked),
+             "times":[\(times.joined(separator: ","))]}]}
+            """
+            try await keepConversation(name, answers)
+            try await keepBehind("\(name) behind the line", answers) { open in self.behindTheLine(open) }
+        }
+    }
+
     private func behindTheLine(_ open: OpenConversation) -> some View {
         ScrollView {
             WorkPanel(
@@ -421,7 +454,9 @@ private struct BehindTheConversation<Shown: View>: View {
 
     private func read(_ controller: ThreadController, _ detail: ConversationDetail) -> OpenConversation {
         let names = memberNames(controller.members, locale: "en")
-        let read = ThreadMoney(money, canAct: true, locale: "en", onBook: { _ in }, onSent: {})
+        let read = ThreadMoney(
+            money, canAct: true, offered: Set(controller.offers.map(\.task_id)), locale: "en", onBook: { _ in }, onSent: {}
+        )
         return OpenConversation(
             controller: controller,
             detail: detail,

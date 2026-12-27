@@ -128,10 +128,16 @@ func taskTime(_ at: Date, clock: TaskClock, locale: String?, phone: TimeZone = .
 }
 
 /// "9 AM", "Fri 9 AM" or "Jan 8, 9 AM", worded to follow "Due". `underHeading` leaves out a day the heading already says.
+/// `signed` is off for a time that another one after it gives the zone of.
 func formatWhen(
-    _ when: TaskWhen, clock: TaskClock, underHeading: Bool, locale: String?, phone: TimeZone = .current
+    _ when: TaskWhen, clock: TaskClock, underHeading: Bool, signed: Bool = true, locale: String?,
+    phone: TimeZone = .current
 ) -> String {
-    let time = when.at.map { taskTime($0, clock: clock, locale: locale, phone: phone) }
+    let time = when.at.map { at in
+        signed
+            ? taskTime(at, clock: clock, locale: locale, phone: phone)
+            : TimestampFormat.briefClock(at, locale: locale, timeZone: clock.timeZone)
+    }
     if underHeading { return time ?? "" }
 
     let today = clock.today

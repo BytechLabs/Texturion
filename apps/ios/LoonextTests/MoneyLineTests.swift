@@ -15,11 +15,11 @@ final class MoneyLineTests: XCTestCase {
     }
 
     private func line(
-        _ quote: Quote, canAct: Bool = true, onStep: @escaping @MainActor (QuoteStep) -> Void = { _ in }
+        _ quote: Quote, canAct: Bool = true, isOffered: Bool = false, onStep: @escaping @MainActor (QuoteStep) -> Void = { _ in }
     ) -> MoneyLine {
         quoteLine(
-            quote, canAct: canAct, canUndo: false, isSending: false, canCharge: false, asksForPayment: false,
-            locale: "en", onStep: onStep
+            quote, canAct: canAct, isOffered: isOffered, canUndo: false, isSending: false, canCharge: false,
+            asksForPayment: false, locale: "en", onStep: onStep
         )
     }
 
@@ -115,5 +115,13 @@ final class MoneyLineTests: XCTestCase {
         XCTAssertEqual(shown.tone, .failed)
         XCTAssertEqual(shown.main?.label, "Send again")
         XCTAssertEqual(shown.more.map(\.id), paidByHand + ["cancel"])
+    }
+
+    func testAYesIsNotBookedFromTheQuoteWhileTheCustomerPicksATime() throws {
+        let yes = try quote("accepted", [], #","task":{"id":"t1","booked":false}"#)
+        XCTAssertEqual(line(yes).toBook, "t1")
+        let offered = line(yes, isOffered: true)
+        XCTAssertNil(offered.toBook)
+        XCTAssertNil(offered.main)
     }
 }

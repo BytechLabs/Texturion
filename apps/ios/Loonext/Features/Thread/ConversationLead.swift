@@ -19,12 +19,12 @@ func linesOf(_ body: String, hasMedia: Bool) -> Int {
 
 /// Most pressing first.
 enum LeadKind: String, Codable, CaseIterable, Sendable {
-    case disputed, today, undelivered
+    case disputed, today, undelivered, picked
     case toBook = "to_book"
-    case owed, overdue, note, paid, draft, unanswered, next, asked, sent
+    case owed, overdue, note, paid, draft, unanswered, offered, next, asked, sent
 
     /// It can wait: said with no colour and no button.
-    var isQuiet: Bool { self == .next || self == .asked || self == .sent }
+    var isQuiet: Bool { self == .offered || self == .next || self == .asked || self == .sent }
 }
 
 struct Lead: Codable, Equatable, Sendable {
@@ -45,6 +45,8 @@ struct LeadFacts: Codable, Sendable {
     let tasks: [LeadTask]
     /// The newest note somebody else wrote.
     let note: LeadNote?
+    /// Times they were texted for a visit (D277), while the task still waits for one.
+    var offers: [LeadOffer]? = nil
 }
 
 struct LeadPayment: Codable, Sendable {
@@ -60,7 +62,7 @@ struct LeadPayment: Codable, Sendable {
 struct LeadQuote: Codable, Sendable {
     let id: String
     let status: String
-    /// They said yes and the work has no day.
+    /// They said yes, and the work has no day and no times offered for it.
     let to_book: Bool
     let can_send: Bool
     let can_remind: Bool
@@ -74,6 +76,12 @@ struct LeadTask: Codable, Sendable {
     let today: Bool
     let today_at: String?
     let overdue: Bool
+}
+
+struct LeadOffer: Codable, Sendable {
+    let task_id: String
+    /// They answered with one that couldn't be booked by itself.
+    let picked: Bool
 }
 
 struct LeadNote: Codable, Sendable {
@@ -101,6 +109,7 @@ private func leadId(_ kind: LeadKind, _ facts: LeadFacts) -> String? {
     // They were never asked, whatever else the quote or the payment says.
     case .undelivered:
         return facts.quotes.first { $0.undelivered }?.id ?? facts.payments.first { $0.undelivered }?.id
+    case .picked: return facts.offers?.first { $0.picked }?.task_id
     case .toBook: return facts.quotes.first { $0.to_book }?.id
     case .owed: return facts.payments.first { $0.late }?.id
     case .overdue: return facts.tasks.first { $0.overdue }?.id
@@ -113,6 +122,7 @@ private func leadId(_ kind: LeadKind, _ facts: LeadFacts) -> String? {
         return facts.payments.first { $0.state == "paid" && isAfter($0.paid_at, facts.seen_until) }?.id
     case .draft: return facts.quotes.first { $0.status == "draft" && $0.can_send }?.id
     case .unanswered: return facts.quotes.first { $0.can_remind }?.id
+    case .offered: return facts.offers?.first { !$0.picked }?.task_id
     case .next: return facts.tasks.first?.id
     case .asked: return facts.payments.first { $0.state == "requested" }?.id
     case .sent: return facts.quotes.first { $0.status == "sent" || $0.status == "viewed" }?.id

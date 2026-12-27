@@ -43,7 +43,7 @@ struct TaskDetailView: View {
             .sheet(item: $openBooking) { open in
                 BookTaskSheet(
                     graph: graph, companyId: companyId, me: me, taskId: taskId, visitAt: open.visit?.when.at,
-                    bookingId: open.visit?.id, onSaved: booked
+                    bookingId: open.visit?.id, onSaved: booked, onOffered: offered
                 )
             }
             .referencePickerSheet(
@@ -60,7 +60,9 @@ struct TaskDetailView: View {
             }
             .task(id: model.refreshes) {
                 await model.load()
+                async let offer: Void = model.loadOffer()
                 await model.loadNotes()
+                await offer
             }
             .task(id: model.refreshes) { await model.loadLinks() }
             .task { await model.loadChoices() }
@@ -244,9 +246,30 @@ struct TaskDetailView: View {
                 searchCustomers: customerSearch(graph: graph, companyId: companyId),
                 searchReferences: referenceSearchClosure(graph: graph, companyId: companyId)
             ),
-            blockers: task.isHidden ? nil : TaskBlockers(links: blockersOf(model.links), onRemove: unlink)
+            blockers: task.isHidden ? nil : TaskBlockers(links: blockersOf(model.links), onRemove: unlink),
+            offer: offer(on: task)
         )
         .id(model.resets)
+    }
+
+    /// Only while there is no visit ahead: the times offered are about the next one.
+    private func offer(on task: TaskDetail) -> TaskOfferRow? {
+        guard let offer = model.offer, !task.isHidden, !task.done,
+              task.visitsAhead(clock, nameOf: { _ in nil }).isEmpty
+        else { return nil }
+        return TaskOfferRow(
+            offer: offer,
+            clock: clock,
+            isBusy: model.isChangingOffer,
+            canChange: canWriteNotes,
+            onBook: { model.bookPicked(offer) },
+            onStop: { model.stopWaiting(for: offer) }
+        )
+    }
+
+    private func offered(_ news: String) {
+        model.refresh()
+        AppRouter.shared.say(news)
     }
 
     private func booked(_ news: String, undo: @escaping @MainActor () async throws -> Void) {

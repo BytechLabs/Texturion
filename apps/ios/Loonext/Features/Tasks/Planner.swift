@@ -137,7 +137,9 @@ struct Planner: View {
                 loadWeek: loadWeek,
                 onBook: { choice, days in await book(choice, in: days, editing: start.booking) },
                 onRemove: remove,
-                onOpenTask: openTask
+                onOpenTask: openTask,
+                offers: VisitOffersApi(api: graph.api, companyId: companyId),
+                onOffered: { news in present(ThreadNotice(id: nextNotice(), text: news)) }
             )
         }
     }
