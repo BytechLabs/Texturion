@@ -59,7 +59,7 @@ struct ScheduledList: View {
                 List {
                     if !held.isEmpty {
                         Section(
-                            AppStrings.translate(appLocale, "inbox.scheduledNeedsYou")
+                            heading: AppStrings.translate(appLocale, "inbox.scheduledNeedsYou")
                         ) {
                             ForEach(held) { row in
                                 ScheduledSheetRow(row: row, onCancel: onCancel) {
@@ -70,7 +70,7 @@ struct ScheduledList: View {
                     }
                     if !pending.isEmpty {
                         Section(
-                            AppStrings.translate(appLocale, "inbox.scheduledGoingOut")
+                            heading: AppStrings.translate(appLocale, "inbox.scheduledGoingOut")
                         ) {
                             ForEach(pending) { row in
                                 ScheduledSheetRow(row: row, onCancel: onCancel) {

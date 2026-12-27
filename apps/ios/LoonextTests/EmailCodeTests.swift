@@ -54,6 +54,16 @@ final class EmailCodeTests: XCTestCase {
         )
     }
 
+    func testAnAddressTwoPeopleSignedUpWithAsksForAPassword() async throws {
+        await server.answer("POST /auth/v1/verify", with: session.replacingOccurrences(
+            of: #""user":{"#, with: #""user":{"has_password":false,"#
+        ))
+        let model = model()
+        model.verifyCode(.signUp, email: email, code: "12345678")
+        try await finish(model)
+        XCTAssertTrue(graph.authManager.isChoosingPassword)
+    }
+
     func testAnEmailThatHasAnAccountIsToldSoAtOnce() async throws {
         await server.answer("POST /auth/v1/signup", with: #"{"id":"u1","identities":[]}"#)
         let model = model()

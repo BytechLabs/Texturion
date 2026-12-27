@@ -592,9 +592,9 @@ its own dashboard.
 - **GitHub.** Actions emails the user who last changed a scheduled workflow
   when its run fails, and the person who triggered any other run (**Settings →
   Notifications → Actions**, "only notify for failed workflows"). `ops.yml`
-  runs `scripts/ops/verify-backup-posture.mjs --newest` every morning, so that
-  email also comes when production's newest database backup failed, is missing,
-  is over 30 hours old or could not be read. Dependabot
+  runs `scripts/amazon/check-backups.sh` every morning, so that email also comes
+  when the database can't go back 14 days, the newest minute it can go back to is
+  over an hour old, or Amazon couldn't be asked. Dependabot
   alerts and security updates are on, and dependency review fails a pull
   request that adds a high-severity advisory.
 - **Crashes.** PostHog error tracking on every client, plus Google Play
