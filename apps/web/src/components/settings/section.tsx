@@ -147,7 +147,7 @@ export function SettingsCard({
         aria-expanded={!isFolded}
         aria-describedby={isFolded ? lineId : undefined}
         onClick={() => setIsOpen(isFolded)}
-        className="text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+        className="min-h-6 align-top text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
       >
         {title}
       </button>
