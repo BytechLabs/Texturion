@@ -550,17 +550,18 @@ export function useConversationPinnedMessages(conversationId: string) {
  * id) are retryable; carrier-finalized failures 409 (SPEC §7). The returned
  * row (back to queued) replaces the failed one in the thread cache.
  */
-export function useRetryMessage(conversationId: string) {
+/** Sends a text that didn't go once more, from its conversation or from a list of many. */
+export function useRetryMessage() {
   const t = useT();
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (messageId: string) =>
+    mutationFn: ({ messageId }: { conversationId: string; messageId: string }) =>
       apiFetch<Message>(`/v1/messages/${messageId}/retry`, {
         method: "POST",
         companyId,
       }),
-    onSuccess: (message) => {
+    onSuccess: (message, { conversationId }) => {
       queryClient.setQueryData<ThreadData>(
         keys.thread(companyId, conversationId),
         (thread) =>
@@ -569,7 +570,7 @@ export function useRetryMessage(conversationId: string) {
           ]),
       );
       // It may have carried a quote or a payment request.
-      for (const queryKey of [keys.quotes.all(companyId), keys.payments.requests(companyId, conversationId)]) {
+      for (const queryKey of [keys.quotes.all(companyId), keys.payments.requests(companyId, conversationId), keys.payments.owed(companyId)]) {
         void queryClient.invalidateQueries({ queryKey });
       }
     },

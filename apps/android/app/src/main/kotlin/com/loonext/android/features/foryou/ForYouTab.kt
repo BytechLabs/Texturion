@@ -27,7 +27,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentsRepository
 import com.loonext.android.features.thread.PAYMENT_UPDATED
-import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.QuoteChaser
 import com.loonext.android.features.quotes.QuotesRepository
 import com.loonext.android.ui.common.rememberCacheFirst
 import androidx.compose.runtime.setValue
@@ -176,9 +176,6 @@ fun ForYouTab(
         refreshKey = refreshKey,
     ) { PaymentsRepository(graph.api).owed(companyId) }
 
-    /** D223: the quote whose reminder is on its way out. */
-    var remindingQuote by remember(companyId) { mutableStateOf<String?>(null) }
-
     // #354: quoted, won, still out. Its own cache-first read for the same
     // reason as the response time above, and fixed at 30 days — the pipeline
     // question is "how did this month's quotes do", not a window somebody
@@ -193,10 +190,8 @@ fun ForYouTab(
     // collect the reward — the whole referrals router is behind billing.manage,
     // so asking on a tech's phone would be a 403 on every trip through the home
     // screen for a card they were never going to be shown.
-    val canCollectReferral = MemberRole.has(
-        me.memberships.firstOrNull { it.company_id == companyId }?.role,
-        Capability.BILLING_MANAGE,
-    )
+    val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
+    val canCollectReferral = MemberRole.has(role, Capability.BILLING_MANAGE)
     val referralMoment = rememberCacheFirst(
         cache = graph.storeCache,
         key = CacheKeys.referralMoment(companyId),
@@ -347,37 +342,33 @@ fun ForYouTab(
         }
     }
 
-    val payments = remember(graph, companyId, locale) {
+    val notice = { said: String ->
+        coroutines.launch { snackbar.showSnackbar(said) }
+        Unit
+    }
+    val undoable = { said: String, undo: () -> Unit ->
+        coroutines.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showUndo(said, AppStrings.translate(locale, "thread.undo")) { undo() }
+        }
+        Unit
+    }
+    val canText = MemberRole.has(role, Capability.CONVERSATIONS_SEND)
+    val textAgain: (suspend (String) -> Unit)? =
+        if (canText) ({ messageId -> MessagingRepository(graph.api).retry(companyId, messageId) }) else null
+    val payments = remember(graph, companyId, locale, canText) {
         PaymentChanger(
-            repo = PaymentsRepository(graph.api),
-            companyId = companyId,
-            scope = coroutines,
-            locale = locale,
-            onNotice = { said -> coroutines.launch { snackbar.showSnackbar(said) } },
-            onUndoable = { said, undo ->
-                coroutines.launch {
-                    snackbar.currentSnackbarData?.dismiss()
-                    snackbar.showUndo(said, AppStrings.translate(locale, "thread.undo")) { undo() }
-                }
-            },
+            PaymentsRepository(graph.api), companyId, coroutines, locale, notice, undoable,
             onChanged = { refreshKey++ },
+            textAgain = textAgain,
         )
     }
-
-    fun remindAbout(quote: Quote) {
-        remindingQuote = quote.id
-        coroutines.launch {
-            try {
-                QuotesRepository(graph.api).remind(companyId, quote.id)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                snackbar.showSnackbar(failure.userMessage(locale))
-            } finally {
-                remindingQuote = null
-                refreshKey++
-            }
-        }
+    val quotes = remember(graph, companyId, locale, canText) {
+        QuoteChaser(
+            QuotesRepository(graph.api), companyId, coroutines, locale, notice, undoable,
+            onChanged = { refreshKey++ },
+            textAgain = textAgain,
+        )
     }
 
     /** Ticks a row off, so it goes on the tap, or puts it back. [undo] is null when putting it back. */
@@ -458,7 +449,6 @@ fun ForYouTab(
         openLeadSources = onOpenLeadSources,
         completeTask = { setDone(it, true) },
         finishReminder = { finishReminder(it, true) },
-        remindAboutQuote = ::remindAbout,
         answerSpamReview = { conversationId, notSpam ->
             coroutines.launch {
                 runCatching { graph.forYouRepo.answerSpamReview(companyId, conversationId, notSpam) }
@@ -467,6 +457,7 @@ fun ForYouTab(
         },
         pickReportDays = { pickedDays = it },
         payments = payments,
+        quotes = quotes,
     )
     val decisions = scheduleDecisions.valueOrNull().orEmpty().filterNot { it.id in putOff }
     val waitingInvites = invites.valueOrNull().orEmpty()
@@ -486,7 +477,6 @@ fun ForYouTab(
                     spamReview = spamReview.valueOrNull().orEmpty(),
                     moneyOwed = moneyOwed.valueOrNull(),
                     quotes = outstandingQuotes.valueOrNull()?.data.orEmpty(),
-                    remindingQuote = remindingQuote,
                     recentCalls = recentCalls.valueOrNull().orEmpty(),
                     responseTime = responseTime.valueOrNull(),
                     satisfaction = satisfaction.valueOrNull(),

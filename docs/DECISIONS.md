@@ -11914,6 +11914,12 @@ A task's page said "Book a time" and "Booked Wed 1 PM", and both left for the Pl
 - Somebody who can only read sees the same line, and it can't be pressed.
 - The Planner is for the whole week, and is opened from the task list.
 
+## D275 - a quote or a payment is chased from For you (amends D259, D262, D270)
+
+- **A row offers what its line in the conversation does next.** A quote or a payment request that never arrived says "Not delivered" and has "Send again" in its menu, where only the conversation had it. It isn't offered when sending again can't help, such as to a landline.
+- **"They said yes" is on every quote with no answer**, because somebody going down that list with the phone in hand hears the answer there. It asks nothing first, and Undo takes it back, as in the conversation.
+- "They said no" stays in the conversation. It asks for a reason.
+
 ## D266 - email moves from Resend to Amazon
 
 - **Why.** Resend's free plan stops at 100 emails a day for everybody together. One busy business can use that up with alerts about new texts, and then nobody can get a sign-in code. Amazon SES is $0.10 for 1,000 emails.

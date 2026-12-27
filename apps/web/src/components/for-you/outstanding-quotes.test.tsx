@@ -22,8 +22,11 @@ let rows: Quote[] = [];
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api/quotes", () => ({
   useOutstandingQuotes: () => ({ data: { data: rows } }),
-  useRemindAboutQuote: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+  useRemindAboutQuote: () => ({ mutate: vi.fn(), isPending: false }),
+  useQuoteDecision: () => ({ mutate: vi.fn(), isPending: false }),
 }));
+vi.mock("@/lib/api/messages", () => ({ useRetryMessage: () => ({ mutate: vi.fn(), isPending: false }) }));
+vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ role: "owner" }) }));
 
 const quote = (over: Partial<Quote>): Quote =>
   ({

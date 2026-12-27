@@ -66,15 +66,15 @@ class PaymentChanger(
     private val onUndoable: (String, () -> Unit) -> Unit,
     /** Runs after every try: a refusal means somebody got there first. */
     private val onChanged: () -> Unit,
-    /** Sends the text that asked for it again. Only a conversation offers it. */
-    private val textAgain: suspend (messageId: String) -> Unit = {},
+    /** Sends the text that asked for it again. Null for somebody who can't text. */
+    private val textAgain: (suspend (messageId: String) -> Unit)?,
 ) {
     /** The row being changed, so its buttons wait. */
     var busyId by mutableStateOf<String?>(null)
         private set
 
-    /** The row whose reminder is on its way out. */
-    var remindingId by mutableStateOf<String?>(null)
+    /** The row whose text is on its way out. */
+    var textingId by mutableStateOf<String?>(null)
         private set
 
     fun markPaid(row: PaymentRequest, paidBy: String) = change(
@@ -87,12 +87,19 @@ class PaymentChanger(
 
     fun markUnpaid(row: PaymentRequest) = change(row) { repo.markUnpaid(companyId, row.id) }
 
+    fun canSendAgain(row: PaymentRequest): Boolean = textAgain != null && row.failed_text?.send_again == true
+
     fun remind(row: PaymentRequest) {
-        remindingId = row.id
+        textingId = row.id
         change(row) { repo.remind(companyId, row.id) }
     }
 
-    fun sendAgain(row: PaymentRequest, messageId: String) = change(row) { textAgain(messageId) }
+    fun sendAgain(row: PaymentRequest) {
+        val messageId = row.failed_text?.message_id ?: return
+        val send = textAgain ?: return
+        textingId = row.id
+        change(row) { send(messageId) }
+    }
 
     fun cancel(row: PaymentRequest) = change(
         row,
@@ -115,7 +122,7 @@ class PaymentChanger(
                 onNotice(cause.userMessage(locale))
             } finally {
                 busyId = null
-                remindingId = null
+                textingId = null
                 onChanged()
             }
         }

@@ -19,6 +19,7 @@ import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.paidWays
 import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.QuoteChaser
 import com.loonext.android.features.quotes.QuoteStatus
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
@@ -59,10 +60,10 @@ internal fun MoneyOwedPanel(
 
 @Composable
 private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: () -> Unit) {
-    val sending = changer?.remindingId == row.id
+    val sending = changer?.textingId == row.id
     val reminded = row.reminded_at != null && !row.can("remind")
     val since = parseServerTime(row.created_at)?.let { Duration.between(it, Instant.now()).toDays().coerceAtLeast(1) } ?: 1
-    // They never got the request, so a reminder of it says nothing. Sending it again is in the conversation.
+    // They never got the request, so a reminder of it says nothing. It is sent again instead.
     val failed = !sending && row.failed_text != null
     val overdue = !sending && !failed && isLate(row)
     MenuRow(
@@ -89,6 +90,7 @@ private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: 
         busy = changer?.busyId == row.id,
         onOpen = onOpen,
         actions = buildList {
+            if (changer?.canSendAgain(row) == true) add(LineAction(t("thread.sendAgain")) { changer.sendAgain(row) })
             if (changer != null && row.can("remind") && row.failed_text == null) add(LineAction(t("quotes.remind")) { changer.remind(row) })
             if (changer != null && row.can("mark_paid")) addAll(paidWays { changer.markPaid(row, it) })
         },
@@ -99,9 +101,7 @@ private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: 
 @Composable
 internal fun OutstandingQuotesPanel(
     quotes: List<Quote>,
-    /** The quote whose reminder is on its way out. */
-    reminding: String?,
-    onRemind: (Quote) -> Unit,
+    chaser: QuoteChaser?,
     onOpenConversation: (String) -> Unit,
 ) {
     var showsAll by rememberSaveable { mutableStateOf(false) }
@@ -110,25 +110,15 @@ internal fun OutstandingQuotesPanel(
     PanelSection(t("quotes.outstandingTitle"), figure = waiting.size.toString()) {
         rows.forEachIndexed { index, quote ->
             if (index > 0) RowDivider()
-            OutstandingQuoteRow(
-                quote = quote,
-                sending = reminding == quote.id,
-                onOpen = { onOpenConversation(quote.conversation_id) },
-                onRemind = { onRemind(quote) },
-            )
+            OutstandingQuoteRow(quote, chaser, onOpen = { onOpenConversation(quote.conversation_id) })
         }
         if (waiting.size > rows.size) ShowAllRow(waiting.size) { showsAll = true }
     }
 }
 
-/** One unanswered quote. "Send a reminder" texts the customer (D223). */
 @Composable
-internal fun OutstandingQuoteRow(
-    quote: Quote,
-    sending: Boolean,
-    onOpen: () -> Unit,
-    onRemind: () -> Unit,
-) {
+private fun OutstandingQuoteRow(quote: Quote, chaser: QuoteChaser?, onOpen: () -> Unit) {
+    val sending = chaser?.textingId == quote.id
     val failed = !sending && quote.failed_text != null
     val canRemind = quote.failed_text == null && quote.allowed_actions?.contains("remind") == true
     val reminded = quote.reminded_at != null && !canRemind
@@ -155,8 +145,13 @@ internal fun OutstandingQuoteRow(
             opened -> Icons.Outlined.Visibility
             else -> null
         },
-        busy = sending,
+        busy = chaser?.busyId == quote.id,
         onOpen = onOpen,
-        actions = if (canRemind) listOf(LineAction(t("quotes.remind"), onSelect = onRemind)) else emptyList(),
+        actions = buildList {
+            if (chaser == null) return@buildList
+            if (chaser.canSendAgain(quote)) add(LineAction(t("thread.sendAgain")) { chaser.sendAgain(quote) })
+            if (canRemind) add(LineAction(t("quotes.remind")) { chaser.remind(quote) })
+            if (quote.allowed_actions?.contains("accept") == true) add(LineAction(t("quotes.markAccepted")) { chaser.saidYes(quote) })
+        },
     )
 }
