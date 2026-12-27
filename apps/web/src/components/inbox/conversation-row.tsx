@@ -312,11 +312,14 @@ function ConversationRowView({
                 aria-label={t("inbox.rowMutedAria")}
               />
             )}
-            <Timestamp
-              at={conversation.last_message_at}
-              style="short"
-              className={cn("text-[11.5px]", active ? "text-app-muted" : "text-app-muted-2")}
-            />
+            {/* It is the time of the last message, and an unsent text stands in that one's place. */}
+            {unsent === null && (
+              <Timestamp
+                at={conversation.last_message_at}
+                style="short"
+                className={cn("text-[11.5px]", active ? "text-app-muted" : "text-app-muted-2")}
+              />
+            )}
             {compact && assigneeName && (
               <span className="relative z-[1]" title={t("inbox.rowAssignedToTitle", { name: assigneeName })}>
                 <MemberAvatar name={assigneeName} memberId={conversation.assigned_user_id} />
