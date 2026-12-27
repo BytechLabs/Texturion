@@ -905,8 +905,8 @@ private fun ContactMatchRow(
             }
             // Without a name, the number is the title already.
             if (contact.name != null) {
-                Text(
-                    formatPhone(contact.phone_e164),
+                CopyablePhoneNumber(
+                    contact.phone_e164,
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
