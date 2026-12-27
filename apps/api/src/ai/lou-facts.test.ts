@@ -903,6 +903,7 @@ describe("Lou's words beside a finding", () => {
       "Let me send it for you.",
       // Only what Lou can do follows "I": it reads, counts and writes words, and nothing else.
       "I can't call them, but I will text them.",
+      "I can't call them, but I can text them.",
       "I will add a note to the task.",
       "I'll start the task.",
       "I can save it for you.",
@@ -1632,6 +1633,8 @@ describe("what the model knows or works out itself", () => {
     // With nothing looked up, an offer is Lou's own to make, and a yes is not: it would answer for the records.
     expect(shown("I can draft that.", new LouLedger(TORONTO))).toBe("I can draft that.");
     expect(refused("Yes, I can draft that.", new LouLedger(TORONTO)).join(" ")).toMatch(/You looked nothing up/);
+    // And it is told as that, not as a yes beside a finding: there is no finding to show instead.
+    expect(refused("Yes, I can draft that.", new LouLedger(TORONTO)).join(" ")).not.toMatch(/say that something is so/);
     // A note of what Lou knows is shown neither way.
     expect(refused("((A mile is 5,280 feet.))", new LouLedger(TORONTO), ["How many feet are in a mile?"]).join(" ")).toMatch(/adds no knowledge of its own/);
     expect(refused("((A mile is 5,280 feet.))", ledger).join(" ")).toMatch(/holds only a sum you worked out/);
