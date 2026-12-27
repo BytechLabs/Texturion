@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { SUPPORT_EMAIL } from "@loonext/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { emailTextFooter } from "./html";
@@ -282,6 +283,13 @@ describe("suppression (#386)", () => {
     ];
     return { sent, routes };
   }
+
+  it("still reaches our own inbox", async () => {
+    const w = world([SUPPORT_EMAIL]);
+    stubFetch(...w.routes);
+    await sendEmail(env, { to: SUPPORT_EMAIL, subject: "Contact form:\n Dana", text: "hi", html: "<p>hi</p>" });
+    expect(w.sent).toMatchObject([{ to: [SUPPORT_EMAIL], subject: "Contact form: Dana" }]);
+  });
 
   it("drops a suppressed recipient and still mails the rest", async () => {
     // The shared-fate fix. One dead mailbox in one workspace otherwise bounces

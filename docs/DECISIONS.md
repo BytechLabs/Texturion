@@ -11792,6 +11792,8 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - A page says what somebody gets, in the words of their trade. What isn't in the product isn't on the page.
 - Gone from these pages: labels above titles, numbered steps, boxes with a coloured edge, text in typewriter letters, notes inside pictures and the card with both plans.
 - A Canadian sees an area code in the pictures, not whole numbers to pick from, the same as when signing up.
+
+
 ## D263 - an Android update installs itself once somebody leaves the app (amends D71)
 
 - **Nobody is asked to restart.** A new version downloads through Google Play while people work, and is installed ten minutes after they left the app. The camera, a file picker and the payment page leave it too, which is why it waits. It never installs during a call.
@@ -11821,9 +11823,25 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **The bill has a hard limit in dollars.** The AWS account is made with the normal sign-up, because only those can have a monthly spend limit. It covers every service in the project, and Amazon enforces it by pausing the project. Budget alerts only warn, up to a day late, so they don't count as a limit. Nothing of ours goes into an AWS account without one.
 - **Resend goes in the end, and not before Amazon has proved itself.** Until then it is the backup: an email goes through Resend when Amazon answers that it won't take it. Sign-in email follows when sign-in moves to our own server, and Resend is removed after that.
 - **A retry never sends an email twice.** Resend has a key for that and Amazon doesn't, so the database holds it for a day, as a hash. An attempt that never reported back may be repeated after a minute: a bill that comes twice is better than one that never comes.
-- **An alert about a text has no backup but the push.** If Amazon is paused, hundreds of them would use up what sign-in codes and bills need. An emergency does have one.
+- **An alert about a text has no backup but the push.** If Amazon is paused, hundreds of them would use up what sign-in codes and bills need. An emergency does have one, the first time in an hour. It emails the crew whatever the day's limits say, for the first 20 in a day. After that its email counts like any other alert.
 - **Alerts stop at 5,000 a day for everybody together**, about $15 a month. The account that sends sign-in codes and bills has a $20 limit, and a flood of texts must not pause it. The push still goes out.
 - A timeout is never sent a second way, because the first may have arrived.
-- **Bounces and spam reports from both land in one list**, and Amazon's own list is off. People can clear their address in the app, and a second list would go on refusing it.
+- **Bounces and spam reports from both land in one list**, and Amazon's own list is off. People can clear their address in the app, and a second list would go on refusing it. A cleared address stops again when it bounces again. Our own support inbox is never on it.
 - Texts stay with Telnyx. Amazon's price for a text is higher.
 - Without the AWS settings everything goes through Resend, as before.
+- **We keep less.** An email's subject is not saved, because it can hold a code or a name. Whether it arrived is kept for two years.
+- **Amazon's key sends from one address only**, the one in `RESEND_FROM`.
+- **Invites by email need an active plan.** A workspace without one can share a link.
+
+## D264 - one contact is a page to read, and lists start with one row (amends D174, D181, D245)
+
+A contact's page was a form: every field open, two rows of tabs, and four places to add something. The task list and the inbox put two or three rows of controls above the first line anybody came to read.
+
+- **The page says what is known.** Name, number, what is unusual (opted out, blocked) and three buttons: the conversation, Call and New. Then only the details that are filled in, as label and value. An address opens the map, an email the mail app, another number offers to text, call or copy.
+- **One "Edit" changes everything**, in one form: names, numbers, addresses, email, notes, the workspace's own fields, tags, their time zone and language. It saves as it goes, as before. A link that asks for the time zone opens the form there.
+- **No tabs.** Tasks come next, open ones first, with when they are due and no task number. Photos and files, calls, conversations and what happened are one line each, and open in place. A line with nothing behind it isn't there. An old link to a tab opens its line. On a wide screen the tasks and the lines stand beside the details.
+- What time it is where they are shows only when it differs from the reader's. Who added and last edited a contact is in what happened, which keeps one line for each detail and never repeats old notes: an old gate code there would be read as the right one.
+- **The task list has one row under its title**: whose tasks, and search and filter. A task nobody has shows nothing where the initials go: its menu and the task itself assign it, and so does pointing at the row on a computer. Under Today and Tomorrow a row says only the time, and under Overdue only the date. Anywhere without that heading a late task says "Was due", so its colour isn't the only sign.
+- **The inbox starts with what it shows**, such as "All", in the place of a title. Saved views are in that same list, under the built-in ones, with "Save these filters" only while filters are on. The button that held them is gone. While one is on, its name says what is filtered and no second row repeats it.
+- **Unread has one sign**, the bold name with a dot by the time.
+- A row stays shaded while its menu is open, so it is clear which one the menu is for.

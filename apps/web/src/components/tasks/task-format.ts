@@ -13,7 +13,10 @@ import { dayKey } from "./day-keys";
  */
 
 /** A not-done task whose due date is in the past. */
-export function isOverdue(task: Task, now: Date = new Date()): boolean {
+export function isOverdue(
+  task: Pick<Task, "done" | "due_at"> & { due_on?: string | null },
+  now: Date = new Date(),
+): boolean {
   if (task.done) return false;
   if (task.due_on) return task.due_on < dayKey(now);
   return task.due_at !== null && new Date(task.due_at).getTime() < now.getTime();

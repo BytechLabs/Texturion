@@ -12,9 +12,38 @@ enum ShellTab: Hashable {
     case contacts
 }
 
-private enum ConversationsSection: Hashable {
+enum ConversationsSection: Hashable {
     case messages
     case calls
+    case scheduled
+}
+
+/// Where in Inbox somebody is. The words are never cut: the row scrolls when they don't fit.
+struct ConversationsSections: View {
+    @Binding var selection: ConversationsSection
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row
+            ScrollView(.horizontal, showsIndicators: false) { row }
+        }
+    }
+
+    private var row: some View {
+        SegmentedControl(
+            options: [
+                SegmentedOption(.messages, title: AppStrings.translate(appLocale, "shell.navInbox")),
+                SegmentedOption(.calls, title: AppStrings.translate(appLocale, "shell.navCalls")),
+                SegmentedOption(.scheduled, title: AppStrings.translate(appLocale, "inbox.scheduledTitle")),
+            ],
+            selection: $selection,
+            size: .compact,
+            fill: false,
+            label: AppStrings.translate(appLocale, "shell.navInbox")
+        )
+    }
 }
 
 /// A full-screen surface pushed ABOVE the tab shell (#186). The pill nav lives
@@ -27,7 +56,8 @@ enum ShellRoute: Hashable {
     /// to + flash that message).
     case thread(conversationId: String, highlightMessageId: String?, findQuery: String? = nil)
     case task(taskId: String)
-    case contact(contactId: String)
+    /// `place` is what on their page the link was about.
+    case contact(contactId: String, place: ContactPlace? = nil)
     /// #734: one call's own page, by carrier session id.
     case call(sessionId: String)
     /// Registering the business with US carriers.
@@ -248,8 +278,11 @@ struct ShellView: View {
         .onReceive(router.$openContactId) { id in
             guard let id else { return }
             activeSheet = nil
-            path.append(.contact(contactId: id))
-            Task { @MainActor in router.openContactId = nil }
+            path.append(.contact(contactId: id, place: router.openContactPlace))
+            Task { @MainActor in
+                router.openContactId = nil
+                router.openContactPlace = nil
+            }
         }
         .onReceive(router.$openCallSessionId) { id in
             guard let id else { return }
@@ -655,24 +688,19 @@ struct ShellView: View {
         let selected = lines.first { $0.id == rememberedLineId } ?? lines.first
         return VStack(spacing: 4) {
             VStack(alignment: .leading, spacing: 4) {
-                PhoneLineMenu(lines: lines, selected: selected, onSelect: selectPhoneLine)
-                SegmentedControl(
-                    options: [
-                        SegmentedOption(.messages, title: AppStrings.translate(appLocale, "shell.navInbox")),
-                        SegmentedOption(.calls, title: AppStrings.translate(appLocale, "shell.navCalls")),
-                    ],
-                    selection: $conversationsSection,
-                    size: .compact,
-                    label: AppStrings.translate(appLocale, "shell.navInbox")
-                )
+                if lines.count > 1 {
+                    PhoneLineMenu(lines: lines, selected: selected, onSelect: selectPhoneLine)
+                }
+                ConversationsSections(selection: $conversationsSection)
             }
             .padding(.horizontal, 18)
 
             switch conversationsSection {
-            case .messages:
+            case .messages, .scheduled:
                 InboxTab(
                     graph: graph, companyId: companyId, me: hydratedMe,
-                    phoneLineId: selected?.id, onSelectPhoneLine: selectPhoneLine
+                    phoneLineId: selected?.id, onlyLine: lines.count == 1 ? lines.first : nil,
+                    showsScheduled: conversationsSection == .scheduled
                 )
             case .calls:
                 CallsView(
@@ -719,7 +747,7 @@ struct ShellView: View {
                     AppRouter.shared.openConversationId = conversationId
                 }
             )
-        case .contact(let contactId):
+        case .contact(let contactId, let place):
             ContactDetailView(
                 graph: graph,
                 companyId: companyId,
@@ -729,16 +757,17 @@ struct ShellView: View {
                     activeSheet = .compose(prefillContactId: $0, prefillPhone: nil)
                 },
                 onMergedContact: { survivorId in
-                    guard path.last == .contact(contactId: contactId) else { return }
-                    path[path.count - 1] = .contact(contactId: survivorId)
+                    guard path.last == route else { return }
+                    path[path.count - 1] = .contact(contactId: survivorId, place: place)
                 },
                 callerIdName: hydratedMe.display_name,
                 // #695: Unmerge is gated like merge, which the server holds to
                 // settings.manage (owner and admin).
                 canUnmerge: MemberRole.atLeast(role, required: MemberRole.admin),
                 canDelete: RecordDeletion.canDelete(role: role),
-                canBlock: MemberRole.has(role, Capability.conversationsNote),
+                canWrite: MemberRole.has(role, Capability.conversationsNote),
                 role: role,
+                place: place,
                 onContactDeleted: showContactDeletion,
                 onComposeNumber: { contactId, number in
                     activeSheet = .compose(prefillContactId: contactId, prefillPhone: number)
@@ -1167,9 +1196,7 @@ struct PhoneLineMenu: View {
             choices.append(SelectOption(nil, title: AppStrings.translate(appLocale, allNumbersKey)))
         }
         for line in lines {
-            let number = formatPhone(line.number_e164)
-            let title = line.label.flatMap { $0.isBlank ? nil : "\($0), \(number)" } ?? number
-            choices.append(SelectOption(line.id, title: title, copyValue: allowCopy ? line.number_e164 : nil))
+            choices.append(SelectOption(line.id, title: phoneLineName(line), copyValue: allowCopy ? line.number_e164 : nil))
         }
         return choices
     }

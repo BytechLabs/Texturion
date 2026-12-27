@@ -160,11 +160,9 @@ struct Contact: Codable, Sendable {
     /// go stale the day the area-code table is fixed, with nothing to tell it
     /// apart from a deliberate choice.
     var timezone: String?
-    /// What the server actually resolved, and which rung of the ladder
-    /// answered ("contact", "area_code", "company"). Detail reads only — the
-    /// list does not carry them, hence the optionals.
+    /// What the server actually resolved. Detail reads only — the list does not
+    /// carry it, hence the optional.
     var timezone_resolved: String?
-    var timezone_source: String?
     /// 0–23 where they are, at the moment the detail was read.
     var local_hour: Int?
     /// #228: the language THIS customer's automated texts go out in, or nil to
@@ -181,24 +179,11 @@ struct Contact: Codable, Sendable {
     /// construction site.
     var locale: String? = nil
     let last_activity_at: String?
-    /// #191 record attribution — who created (or resurrected) and who last
-    /// edited this contact. The detail + list reads resolve each actor to a
-    /// company member's display name server-side; every field is nil for
-    /// contacts that predate attribution (older rows), so the UI shows the
-    /// line only when a name resolves — never "Added by unknown".
-    ///
-    /// Declared `var … = nil`, NOT `let`: a `let` with an initial value is
-    /// excluded from Swift's synthesized decoding (the compiler treats it as a
-    /// fixed constant), whereas a `var` with a default both decodes AND keeps
-    /// the memberwise initializer backward-compatible for the preview
-    /// constructors that predate these fields.
-    var created_by_user_id: String? = nil
-    var created_by_name: String? = nil
+    /// Who last changed them by hand. Nil when nobody has.
     var updated_by_user_id: String? = nil
-    var updated_by_name: String? = nil
     /// #695: the workspace tags this customer carries. Declared LAST with a
     /// default so the memberwise initialiser every preview and test already
-    /// calls keeps compiling, and `var` for the reason `updated_by_name` states.
+    /// calls keeps compiling, and `var` because a `let` with a value is never decoded.
     var tags: [ContactTag]? = nil
     /// #695: the most recent record merged into this one, or nil. The Unmerge
     /// action acts on THIS record's id.
@@ -259,21 +244,6 @@ struct ImportResult: Codable, Sendable {
 
     @Default<DefaultZero> var kept: Int = 0
     @Default<DefaultEmptyList<ImportRowError>> var detail_warnings: [ImportRowError] = []
-}
-
-/// #292/D49: how honest to be about the clock we are showing.
-///
-/// "From their area code" is an inference a dispatcher may know better than —
-/// a mobile number keeps its original code when its owner moves provinces.
-/// "Using your timezone" is us admitting we do not know, which is the one they
-/// most need to see before scheduling anything.
-func timezoneProvenanceLabel(_ source: String?, locale: String? = nil) -> String {
-    switch source {
-    case "contact": return AppStrings.translate(locale, "domain.contactClockSetByCrew")
-    case "area_code": return AppStrings.translate(locale, "domain.contactClockFromAreaCode")
-    case "company": return AppStrings.translate(locale, "domain.contactClockUnknown")
-    default: return ""
-    }
 }
 
 /// #246 — two contact records that look like the same customer.

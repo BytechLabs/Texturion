@@ -115,7 +115,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.phoneOptedOut" to "Opted out of texts",
         "contactsTasks.phoneMain" to "Main number",
         "contactsTasks.phoneActions" to "Number actions",
-        "contactsTasks.phoneText" to "Message",
         "contactsTasks.phoneCall" to "Call",
         // #228/#291 — the address list. Named the same as iOS so the two
         // phones spell one thing once; the sentences are pinned across all
@@ -370,14 +369,20 @@ object ContactsTasksStrings : AppStrings.Section {
 
         // ── Contacts: the list, the record and the merge ─────────────────
         "contactsTasks.contactsTitle" to "Contacts",
-        "contactsTasks.contactHeading" to "Contact",
+        "contactsTasks.edit" to "Edit",
+        "contactsTasks.editContact" to "Edit contact",
+        "contactsTasks.addressActions" to "Address actions",
+        "contactsTasks.yes" to "Yes",
+        "contactsTasks.no" to "No",
+        "contactsTasks.notAsked" to "Not asked",
+        "contactsTasks.notSet" to "Not set",
+        "contactsTasks.tagNew" to "New tag…",
         "contactsTasks.newContact" to "New contact",
         "contactsTasks.addContact" to "Add contact",
         "contactsTasks.adding" to "Adding…",
         "contactsTasks.add" to "Add",
         "contactsTasks.new" to "New",
         "contactsTasks.done" to "Done",
-        "contactsTasks.change" to "Change",
         "contactsTasks.working" to "Working…",
         "contactsTasks.saveFailed" to "Couldn't save. Check your connection.",
         "contactsTasks.optional" to "Optional",
@@ -412,7 +417,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.linkNote" to "Mentioned in a note",
         "contactsTasks.conversation" to "Conversation",
         "contactsTasks.conversationsSection" to "Conversations",
-        "contactsTasks.updatedWhen" to "Updated {when}",
         "contactsTasks.textAction" to "Text",
         "contactsTasks.call" to "Call",
         "contactsTasks.callWithPhone" to "Call with your phone",
@@ -422,15 +426,10 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.micNeeded" to
             "Loonext needs the microphone to place calls. Allow it in " +
             "Settings › Apps › Loonext › Permissions.",
-        "contactsTasks.optedOutBanner" to
-            "This customer opted out of texting. Sends to them are blocked.",
         // STOP and START are carrier keywords: a carrier matches on the literal
         // word, so they are never translated.
-        "contactsTasks.optedOutByCarrier" to
-            "They texted STOP, so their carrier is blocking your texts. Only they " +
-            "can undo it, by texting START to your number.",
-        "contactsTasks.optedOutByHand" to
-            "Someone recorded this by hand, so undoing it here is all it takes.",
+        "contactsTasks.optedOutByCarrier" to "Only they can opt back in, by texting START.",
+        "contactsTasks.optedOutByHand" to "Someone here recorded this, so you can undo it.",
         "contactsTasks.markOptedInAgain" to "Mark opted in again",
         "contactsTasks.optOut" to "Opt out",
         "contactsTasks.optOutTitle" to "Opt out this contact?",
@@ -450,7 +449,7 @@ object ContactsTasksStrings : AppStrings.Section {
             "They disappear from your contact list. Conversations and messages " +
             "stay, and the contact comes back automatically if they text you again.",
         "contactsTasks.keepContact" to "Keep contact",
-        "contactsTasks.theirTime" to "Their time",
+        "contactsTasks.timeThere" to "{time} there",
         "contactsTasks.theirLanguage" to "Language of automatic texts",
         // #228: "Same as workspace", not "your" — web and iOS both render
         // the shorter one, and one control should not have two names. The
@@ -539,9 +538,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.tagsHeading" to "Tags",
         "contactsTasks.tagAdd" to "Tag",
         "contactsTasks.tagRemove" to "Remove tag {name}",
-        "contactsTasks.tagPickTitle" to "Add a tag",
-        "contactsTasks.tagFindOrCreate" to "Find or create a tag…",
-        "contactsTasks.tagCreate" to "Add",
 
         // The contact's calls and history sections
         "contactsTasks.callsSection" to "Calls",
@@ -550,18 +546,8 @@ object ContactsTasksStrings : AppStrings.Section {
             "Texts, calls and tasks for this customer will collect here.",
         "contactsTasks.showMore" to "Show more",
         "contactsTasks.tabDetails" to "Details",
-        "contactsTasks.tabActivity" to "Activity",
-        "contactsTasks.tabTimeline" to "Timeline",
-        "contactsTasks.tabConversations" to "Conversations",
-        "contactsTasks.tabCalls" to "Calls",
-        "contactsTasks.tabTasks" to "Tasks",
-        "contactsTasks.tabFiles" to "Files",
         "contactsTasks.addDetails" to "Add details",
         "contactsTasks.showAll" to "Show all ({count})",
-        "contactsTasks.noConversationsYet" to "No conversations yet",
-        "contactsTasks.noFilesYet" to "No files yet",
-        "contactsTasks.seeAllFiles" to "See all photos and files",
-        "contactsTasks.noFilesYetDetail" to "Photos and files from their texts, notes and tasks show here.",
         "contactsTasks.showEarlier" to "Show earlier",
         "contactsTasks.callBack" to "Call back",
         "contactsTasks.deleteCall" to "Delete call",
@@ -652,9 +638,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.onTheLine" to "On a call",
 
         // Who added this record, and who last changed it (#191)
-        "contactsTasks.addedBy" to "Added by {who}",
-        "contactsTasks.addedByOn" to "Added by {who} on {date}",
-        "contactsTasks.editedBy" to "Edited by {who}",
 
         // ── The consent card (#226) ──────────────────────────────────────
         // Copied from web's `appShell.ts` (`contactNoConsent` and friends):
@@ -970,7 +953,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.phoneOptedOut" to "Désabonné des textos",
         "contactsTasks.phoneMain" to "Numéro principal",
         "contactsTasks.phoneActions" to "Actions du numéro",
-        "contactsTasks.phoneText" to "Texto",
         "contactsTasks.phoneCall" to "Appeler",
         // #228/#291 — the address list. Named the same as iOS so the two
         // phones spell one thing once; the sentences are pinned across all
@@ -1231,14 +1213,20 @@ object ContactsTasksStrings : AppStrings.Section {
 
         // ── Clients : la liste, la fiche et la fusion ────────────────────
         "contactsTasks.contactsTitle" to "Clients",
-        "contactsTasks.contactHeading" to "Client",
+        "contactsTasks.edit" to "Modifier",
+        "contactsTasks.editContact" to "Modifier le client",
+        "contactsTasks.addressActions" to "Actions de l'adresse",
+        "contactsTasks.yes" to "Oui",
+        "contactsTasks.no" to "Non",
+        "contactsTasks.notAsked" to "Pas demandé",
+        "contactsTasks.notSet" to "Non renseigné",
+        "contactsTasks.tagNew" to "Nouvelle étiquette…",
         "contactsTasks.newContact" to "Nouveau client",
         "contactsTasks.addContact" to "Ajouter le client",
         "contactsTasks.adding" to "Ajout…",
         "contactsTasks.add" to "Ajouter",
         "contactsTasks.new" to "Nouveau",
         "contactsTasks.done" to "Terminé",
-        "contactsTasks.change" to "Modifier",
         "contactsTasks.working" to "Traitement…",
         "contactsTasks.saveFailed" to
             "Enregistrement impossible. Vérifiez votre connexion.",
@@ -1275,7 +1263,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.linkNote" to "Mentionnée dans une note",
         "contactsTasks.conversation" to "Conversation",
         "contactsTasks.conversationsSection" to "Conversations",
-        "contactsTasks.updatedWhen" to "Mis à jour {when}",
         "contactsTasks.textAction" to "Texter",
         "contactsTasks.call" to "Appeler",
         "contactsTasks.callWithPhone" to "Appeler avec votre téléphone",
@@ -1285,13 +1272,8 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.micNeeded" to
             "Loonext a besoin du microphone pour passer des appels. Autorisez-le " +
             "dans Paramètres › Applications › Loonext › Autorisations.",
-        "contactsTasks.optedOutBanner" to
-            "Ce client s'est désabonné des textos. Les envois vers lui sont bloqués.",
-        "contactsTasks.optedOutByCarrier" to
-            "Il a texté STOP, alors son fournisseur bloque vos textos. Lui seul " +
-            "peut annuler cela, en textant START à votre numéro.",
-        "contactsTasks.optedOutByHand" to
-            "Quelqu'un l'a inscrit à la main, alors il suffit de l'annuler ici.",
+        "contactsTasks.optedOutByCarrier" to "Seule la personne peut se réabonner, en textant START.",
+        "contactsTasks.optedOutByHand" to "Quelqu'un d'ici l'a noté, donc vous pouvez l'annuler.",
         "contactsTasks.markOptedInAgain" to "Marquer comme réabonné",
         "contactsTasks.optOut" to "Désabonner",
         "contactsTasks.optOutTitle" to "Désabonner ce client ?",
@@ -1312,7 +1294,7 @@ object ContactsTasksStrings : AppStrings.Section {
             "textos restent, et le client revient automatiquement s'il vous texte " +
             "de nouveau.",
         "contactsTasks.keepContact" to "Conserver le client",
-        "contactsTasks.theirTime" to "Son heure",
+        "contactsTasks.timeThere" to "{time} là-bas",
         "contactsTasks.theirLanguage" to "Langue des textos automatiques",
         "contactsTasks.sameAsWorkspace" to "Langue de l'espace de travail",
         "contactsTasks.sameAsWorkspaceNamed" to
@@ -1399,9 +1381,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.tagsHeading" to "Étiquettes",
         "contactsTasks.tagAdd" to "Étiquette",
         "contactsTasks.tagRemove" to "Retirer l'étiquette {name}",
-        "contactsTasks.tagPickTitle" to "Ajouter une étiquette",
-        "contactsTasks.tagFindOrCreate" to "Trouver ou créer une étiquette…",
-        "contactsTasks.tagCreate" to "Ajouter",
 
         // Les sections Appels et Historique de la fiche
         "contactsTasks.callsSection" to "Appels",
@@ -1410,18 +1389,8 @@ object ContactsTasksStrings : AppStrings.Section {
             "Les textos, les appels et les tâches de ce client s'accumuleront ici.",
         "contactsTasks.showMore" to "Voir plus",
         "contactsTasks.tabDetails" to "Détails",
-        "contactsTasks.tabActivity" to "Activité",
-        "contactsTasks.tabTimeline" to "Chronologie",
-        "contactsTasks.tabConversations" to "Conversations",
-        "contactsTasks.tabCalls" to "Appels",
-        "contactsTasks.tabTasks" to "Tâches",
-        "contactsTasks.tabFiles" to "Fichiers",
         "contactsTasks.addDetails" to "Ajouter des détails",
         "contactsTasks.showAll" to "Tout afficher ({count})",
-        "contactsTasks.noConversationsYet" to "Aucune conversation pour l'instant",
-        "contactsTasks.noFilesYet" to "Aucun fichier pour l'instant",
-        "contactsTasks.seeAllFiles" to "Voir les photos et fichiers",
-        "contactsTasks.noFilesYetDetail" to "Les photos et fichiers de leurs textos, notes et tâches s’affichent ici.",
         "contactsTasks.showEarlier" to "Voir plus ancien",
         "contactsTasks.callBack" to "Rappeler",
         "contactsTasks.deleteCall" to "Supprimer l'appel",
@@ -1515,9 +1484,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.onTheLine" to "En ligne",
 
         // Qui a ajouté la fiche, et qui l'a modifiée en dernier (#191)
-        "contactsTasks.addedBy" to "Ajouté par {who}",
-        "contactsTasks.addedByOn" to "Ajouté par {who} le {date}",
-        "contactsTasks.editedBy" to "Modifié par {who}",
 
         // ── La carte de consentement (#226) ──────────────────────────────
         // Copié CARACTÈRE POUR CARACTÈRE de `appShell.ts` sur le web.
