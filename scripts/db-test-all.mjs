@@ -276,6 +276,7 @@ const SUITES = [
   // D275: what another app may do in a workspace.
   "connected_apps",
   "connected_app_grants",
+  "connected_own_apps",
 ];
 
 const args = process.argv.slice(2);

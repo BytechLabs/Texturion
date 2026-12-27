@@ -139,6 +139,16 @@ export type AuditAction =
   | "app_connection.allowed"
   | "app_connection.ended"
   | "app_connection.refresh_sent_twice"
+  /**
+   * D275: a workspace's own app made, given other permissions, numbers or
+   * another end, given a new token, renamed and removed. The database writes
+   * each itself (20261231235900_a_workspace_makes_an_app_of_its_own.sql).
+   */
+  | "company_app.created"
+  | "company_app.changed"
+  | "company_app.token_replaced"
+  | "company_app.renamed"
+  | "company_app.removed"
   // #419: saved replies. Recorded because a template is the only object where
   // one person's edit changes what EVERYONE says to customers — a bad message
   // is one message, a bad template is every future send by every crew member

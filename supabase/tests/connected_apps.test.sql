@@ -50,11 +50,18 @@ begin
   end if;
 end $$;
 
--- From 20261231235800_what_an_app_carries_is_a_row.sql on, the server no longer
--- writes a connection itself: the press on Allow does (connected_app_grants.test.sql).
--- The rules below are the table's own. They are still tried the way they were
--- written, with the wider grant given back for this transaction only.
+-- This file tries the rules of the first tables as they were written
+-- (20261231235700_what_another_app_may_do_is_a_row.sql). The two migrations after
+-- it take the server's own writes away and add rules of their own, which are
+-- tried in connected_app_grants.test.sql and connected_own_apps.test.sql. So, for
+-- this transaction only, the wider grants are given back and the later rule on
+-- connections is set aside. Two later rules stay on, since nothing here turns on
+-- them: a removal names somebody who runs the workspace, and a name is kept in
+-- one spelling.
 grant insert, update on table public.app_connections to service_role;
+grant insert, update on table public.company_apps to service_role;
+grant insert on table public.app_connection_numbers to service_role;
+alter table public.app_connections disable trigger app_connections_rules_then_ends;
 
 set local role service_role;
 
@@ -79,8 +86,8 @@ begin
     $q$insert into public.company_apps (company_id, name, created_by) values (%L, 'Dispatch', 'c0aa0000-0000-4000-8000-000000000004')$q$, v_c1));
   perform pg_temp.must_refuse('CA-1 the same name twice', format(
     $q$insert into public.company_apps (company_id, name, created_by) values (%L, 'reminders', %L)$q$, v_c1, v_owner));
-  perform pg_temp.must_refuse('CA-1 a name with spaces around it', format(
-    $q$insert into public.company_apps (company_id, name, created_by) values (%L, ' Dispatch', %L)$q$, v_c1, v_owner));
+  perform pg_temp.must_refuse('CA-1 the same name with spaces around it', format(
+    $q$insert into public.company_apps (company_id, name, created_by) values (%L, ' Reminders ', %L)$q$, v_c1, v_owner));
   perform pg_temp.must_refuse('CA-1 a name with a line break', format(
     $q$insert into public.company_apps (company_id, name, created_by) values (%L, E'Dis\npatch', %L)$q$, v_c1, v_owner));
   perform pg_temp.must_refuse('CA-1 an app made already removed', format(
@@ -297,10 +304,7 @@ begin
      set scopes = array['tasks:read', 'contacts:read'], expires_at = null, all_numbers = true,
          granted_by = v_crew::uuid, granted_at = now() - interval '3 days'
    where id = v_person returning * into v_row;
-  -- No end was asked for. An app for one person still has one: 90 days after the press
-  -- (20261231235800_what_an_app_carries_is_a_row.sql).
-  if v_row.granted_at is distinct from now() or not v_row.all_numbers
-     or v_row.expires_at is distinct from now() + interval '90 days' then
+  if v_row.granted_at is distinct from now() or not v_row.all_numbers or v_row.expires_at is not null then
     raise exception 'CA-3 FAILED: a press on Allow did not give more, or kept the caller''s time';
   end if;
 

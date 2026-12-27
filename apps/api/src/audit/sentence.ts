@@ -914,6 +914,32 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     fr: ({ who }) => `${who} a modifié une limite des applications connectées`,
   },
 
+  "company_app.created": {
+    kind: "settings",
+    en: ({ who, title }) => `${who} created the app ${title}`,
+    fr: ({ who, title }) => `${who} a créé l'application ${title}`,
+  },
+  "company_app.changed": {
+    kind: "settings",
+    en: ({ who, title }) => `${who} changed what the app ${title} can do`,
+    fr: ({ who, title }) => `${who} a modifié ce que l'application ${title} peut faire`,
+  },
+  "company_app.token_replaced": {
+    kind: "settings",
+    en: ({ who, title }) => `${who} replaced the token of the app ${title}`,
+    fr: ({ who, title }) => `${who} a remplacé le jeton de l'application ${title}`,
+  },
+  "company_app.renamed": {
+    kind: "settings",
+    en: ({ who, title }) => `${who} renamed an app to ${title}`,
+    fr: ({ who, title }) => `${who} a renommé une application en ${title}`,
+  },
+  "company_app.removed": {
+    kind: "settings",
+    en: ({ who, title }) => `${who} removed the app ${title}`,
+    fr: ({ who, title }) => `${who} a supprimé l'application ${title}`,
+  },
+
   "billing.plan_changed": {
     kind: "billing",
     en: ({ who, after, reader }) => {
