@@ -202,7 +202,8 @@ Resources:
                 Resource: "*"
               - Effect: Allow
                 Action: rds-db:connect
-                Resource: !Sub "arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${Database.DbiResourceId}/postgres"
+                # Any database of this account, so a restored one can be used as the first was.
+                Resource: !Sub "arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:*/postgres"
               - Effect: Allow
                 Action: [s3:PutObject, s3:GetObject]
                 Resource: !Sub "${Backups.Arn}/*"

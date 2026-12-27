@@ -55,6 +55,7 @@ import { runTaskRepeatsJob } from "./tasks/repeat-job";
 import { runCalendarSyncJob } from "./calendar/worker";
 import { sweepLiveUpdates } from "./live/outbox";
 import { settleStoredFilesTotal } from "./storage/ceiling";
+import { matchStoredFiles } from "./storage/match";
 import { app, CRON_JOBS } from "./index";
 import {
   failStuckOutboundSends,
@@ -579,6 +580,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
     // Both ledger retentions ride the same daily slot (#231).
     expect(runs("30 15 * * *")).toEqual([
       pruneWebhookEvents,
+      matchStoredFiles,
       // #581: strangers' numbers and IPs from the website widget. Its prune
       // function shipped with the table, granted to service_role, and had no
       // caller anywhere — which is why this roster is asserted by identity

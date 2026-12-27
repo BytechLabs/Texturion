@@ -247,6 +247,7 @@
       "class": "run",
       "jobs": [
         "job:prune-webhook-events",
+        "job:match-stored-files",
         "job:prune-widget-verifications",
         "job:prune-webhook-deliveries",
         "job:prune-audit-log",

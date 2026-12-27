@@ -11796,7 +11796,7 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 
 One vendor held the database, sign-in, files and live updates, with one ceiling of 500 live connections for all businesses together. They now go to four places we choose one by one.
 
-- **The database is Postgres at Amazon**, in us-east-2, reached only through Cloudflare Hyperdrive. Hyperdrive caches nothing, because somebody who lost access must not get an answer from before. A deploy checks that. Amazon keeps 14 days, to any minute.
+- **The database is Postgres at Amazon**, in us-east-2, reached only through Cloudflare Hyperdrive. Hyperdrive caches nothing, because somebody who lost access must not get an answer from before. A deploy checks that. Amazon keeps 14 days, to any minute, so a disaster costs about 5 minutes of data and not up to a day (amends D74).
 - **Files are in Cloudflare R2.** Sending one out costs nothing there, and photos and voicemails are opened far more often than they are stored. Every file still goes out through our own server with a link that ends.
 - **Live updates go through one room for each business**, a Durable Object named by the business's id. It keeps nothing and sleeps between messages. Devices never reach it: our server holds their connection, asks the database what they may hear, and asks again when their access changes. An update is written with the change it is about, so it is sent if and only if the change was saved.
 - **Sign-in is ours**, at the address the apps already use, with the same calls. We looked at Cognito: it can't ask for a passkey after a password, which D125 needs. The server's own database role for sign-in can run the sign-in functions and nothing else.

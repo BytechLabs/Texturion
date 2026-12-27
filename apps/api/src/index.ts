@@ -98,6 +98,7 @@ import { connectLive, LIVE_PATH, wayOf } from "./live/connect";
 import { passOn } from "./moving";
 import { sweepLiveUpdates, withLiveUpdates } from "./live/outbox";
 import { settleStoredFilesTotal } from "./storage/ceiling";
+import { matchStoredFiles } from "./storage/match";
 import { trashRoutes } from "./routes/trash";
 import { purgeTrash } from "./trash/purge";
 import { processCustomerErasures } from "./trash/customer-erasure";
@@ -835,6 +836,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
   ],
   "30 15 * * *": [
     job("job:prune-webhook-events", pruneWebhookEvents),
+    job("job:match-stored-files", matchStoredFiles),
     // #581: the widget's proof-of-number rows. Beside the others because it is
     // the same kind of obligation — except these are strangers' numbers and
     // IPs rather than a customer's, which is the half nobody had a caller for.

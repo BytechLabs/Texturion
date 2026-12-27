@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { getDb } from "../src/db";
 import { getEnv } from "../src/env";
+import { matchStoredFiles } from "../src/storage/match";
 import { startHarness } from "./harness";
 import type { Harness } from "./harness";
 
@@ -242,6 +243,37 @@ describe("stored files", () => {
     const again = await attachments().upload(path, bytes("whole"), text);
     expect(again.error).toBeNull();
     await expect(textOf(path)).resolves.toBe("whole");
+  });
+
+  it("brings the list back in step with the files", async (test) => {
+    const env = getEnv(h.env);
+    const { FILES: bucket } = env;
+    if (bucket === undefined) return test.skip();
+    const listTwoDaysAgo = (path: string) =>
+      h.sql(
+        `update storage.objects set created_at = now() - interval '2 days'
+         where bucket_id = 'attachments' and name = '${path}'`,
+      );
+    const text = { contentType: "text/plain" };
+    const [lost, justLost, kept] = ["lost.txt", "just lost.txt", "kept é.txt"].map((name) => `${folder}/${name}`);
+    for (const path of [lost, justLost, kept]) {
+      expect((await attachments().upload(path, bytes(path), text)).error).toBeNull();
+    }
+    listTwoDaysAgo(lost);
+    listTwoDaysAgo(kept);
+    await bucket.delete([`attachments/${lost}`, `attachments/${justLost}`]);
+    await bucket.put(`attachments/${folder}/unlisted.txt`, "nobody knows about this");
+
+    await matchStoredFiles(env);
+
+    const { data } = await attachments().list(folder, { search: "" });
+    const names = data?.map(({ name }) => name) ?? [];
+    expect(names).toContain("kept é.txt");
+    expect(names).toContain("just lost.txt");
+    expect(names).not.toContain("lost.txt");
+    // It could still be put back, so it waits for 30 days.
+    await expect(bucket.head(`attachments/${folder}/unlisted.txt`)).resolves.not.toBeNull();
+    await attachments().remove([justLost, kept]);
   });
 
   it("forgets a deleted file", async () => {
