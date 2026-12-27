@@ -73,7 +73,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Listed first: the slowest job, the only one on macOS, waits for this one. A push to
+  # Listed first: the slowest jobs, the only ones on macOS, wait for this one. A push to
   # main starts more jobs than the account runs at once, GitHub hands out runners roughly
   # in the order jobs are listed, and listed last the iPhone waited ten minutes for a slot
   # while the short Linux jobs ran.
@@ -110,6 +110,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tests: ${{ github.event_name == 'workflow_dispatch' || steps.tests.outputs.run }}
+      oldest: ${{ github.event_name == 'workflow_dispatch' || steps.oldest.outputs.run }}
     steps:
       # Depth 2: the parent is what a pull request is compared with, and on main the
       # commit before.
@@ -120,6 +121,18 @@ jobs:
 
       - id: tests
         run: node scripts/ci/ios-needed.mjs --since HEAD^
+
+      # D261: the app runs on iOS 17 and later. A pull request asks for those tests by its
+      # label "test iOS 17", and main when the iPhone app changed or a release is cut.
+      - id: oldest
+        env:
+          ASKED: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'test iOS 17') }}
+        run: |
+          if [ "$ASKED" != true ] || git diff --quiet HEAD^ HEAD -- apps/ios .github .release-please-manifest.json; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
 
   ios:
     name: iOS (build + unit tests)
@@ -329,37 +342,12 @@ jobs:
           path: ${{ runner.temp }}/ios-planner
           retention-days: 14
 
-  # D261: the app runs on iOS 17 and later. The compiler refuses a newer API on every pull
-  # request; this runs the same tests on an iPhone Xs with iOS 17, which catches what only
-  # shows when it runs. It holds a Mac for an hour, so a pull request gets it by its label
-  # "test iOS 17", and main when the iPhone app changed. A release changes the app's version,
-  # so none ships without it.
-  ios-oldest-needed:
-    name: Does iOS 17 need testing
-    if: >-
-      github.event_name != 'pull_request' ||
-      contains(github.event.pull_request.labels.*.name, 'test iOS 17')
-    runs-on: ubuntu-latest
-    outputs:
-      run: ${{ steps.changed.outputs.run }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-
-      - id: changed
-        run: |
-          if git diff --quiet HEAD^ HEAD -- apps/ios .github; then
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-
+  # D261: the compiler refuses a newer API on every pull request. This runs the same tests
+  # on an iPhone Xs with iOS 17, which catches what only shows when it runs.
   ios-oldest:
     name: iOS 17 (tests on the oldest iPhone)
-    needs: ios-oldest-needed
-    if: needs.ios-oldest-needed.outputs.run == 'true'
+    needs: ios-needed
+    if: needs.ios-needed.outputs.oldest == 'true'
     runs-on: macos-latest
     timeout-minutes: 120
     defaults:
