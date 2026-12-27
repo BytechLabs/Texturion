@@ -674,7 +674,7 @@ export function MessageList({
                             allowFailureActions={allowFailureActions}
                             // #101: clusters split per author (clusters.ts), so
                             // one name is honest for the whole run, and said once.
-                            namesSender={index === 0 && !item.named && item.direction === "outbound" && (item.automated || item.senderUserId !== userId)}
+                            namesSender={index === 0 && !item.named && item.direction === "outbound" && (item.automated || item.followsAutomation || item.senderUserId !== userId)}
                             task={taskById.get(taskOf(message)?.id ?? "")}
                             senderName={
                               item.direction === "inbound"

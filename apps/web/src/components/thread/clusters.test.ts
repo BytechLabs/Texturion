@@ -220,6 +220,16 @@ describe("an automation that asks one thing after another", () => {
       asked("2026-07-01T10:10:00Z"), asked("2026-07-01T10:20:00Z", "away_reply"), asked("2026-07-01T10:30:00Z"), asked("2026-07-01T13:00:00Z"),
     ])).toEqual([false, false, false, false, false, false]);
   });
+
+  it("leaves the text of a person after it to say who wrote it", () => {
+    const person = (created_at: string) => msg({ created_at, direction: "outbound", sent_by_user_id: "u-1" });
+    const items = buildThreadItems([
+      person("2026-07-01T09:59:00Z"), asked("2026-07-01T10:00:00Z"), msg({ created_at: "2026-07-01T10:05:00Z" }), person("2026-07-01T10:06:00Z"),
+      person("2026-07-01T10:30:00Z"), asked("2026-07-01T10:31:00Z"), person("2026-07-01T13:00:00Z"),
+    ], [], NOW);
+    expect(items.flatMap((item) => (item.kind === "cluster" && item.direction === "outbound" ? [item.followsAutomation] : [])))
+      .toEqual([false, false, true, false, false, false]);
+  });
 });
 
 describe("what happened, one line per thing", () => {

@@ -262,23 +262,32 @@ class ConversationScreenTest {
         waitFor("Consent")
     }
 
-    @Test fun `questions the app asked by itself are not somebody on the crew's`() {
-        fun asked(id: String, time: String, body: String) = ours(id, at(0, time), body, extra = ""","automated":true,"automation":"front_desk"""")
-        show(
-            Given(
-                listOf(
-                    asked("m5", "06:42", "Thanks. Brightside Plumbing will get back to you."),
-                    said("m4", at(0, "06:41"), "inbound", "Maria Alvarez"),
-                    asked("m3", "06:36", "What's your name?"),
-                    said("m2", at(0, "06:35"), "inbound", "1214 Cypress Ave, San Rafael"),
-                    asked("m1", "06:33", "Thanks for texting us. We're out of the office right now and will reply first thing. If this is an emergency, reply URGENT and we'll call you.\n\nWhat's the address?"),
-                    said("m0", at(0, "06:32"), "inbound", "Hi, there is water coming through my kitchen ceiling, right under the bathroom"),
-                ),
+    /** Somebody new who wrote in the morning, before anybody was up. */
+    private fun asked(vararg after: String): Given {
+        fun question(id: String, time: String, body: String) =
+            ours(id, at(0, time), body, extra = ""","automated":true,"automation":"front_desk"""")
+        return Given(
+            after.toList() + listOf(
+                question("m3", "06:36", "What's your name?"),
+                said("m2", at(0, "06:35"), "inbound", "1214 Cypress Ave, San Rafael"),
+                question("m1", "06:33", "Thanks for texting us. We're out of the office right now and will reply first thing. If this is an emergency, reply URGENT and we'll call you.\n\nWhat's the address?"),
+                said("m0", at(0, "06:32"), "inbound", "Hi, there is water coming through my kitchen ceiling, right under the bathroom"),
             ),
         )
+    }
+
+    @Test fun `questions the app asked by itself are not somebody on the crew's`() {
+        show(asked())
         waitFor("What's your name?")
         shoot("thread-new-customer-questions")
         assertFalse("nobody on the crew wrote these", shows("Jordan Lee"))
+    }
+
+    @Test fun `your own answer after the questions says that it is yours`() {
+        show(asked(ours("m4", at(0, "06:40"), "This is Jordan. Keep the water off, I can be there at 8.")))
+        waitFor("Keep the water off")
+        shoot("thread-new-customer-answered")
+        assertTrue(shows("Jordan Lee"))
     }
 
     @Test fun `somebody the crew wrote down as opted out can't be called or texted, and the menu takes it back`() {

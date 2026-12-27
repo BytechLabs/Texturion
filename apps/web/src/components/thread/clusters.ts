@@ -52,6 +52,8 @@ export interface ClusterItem {
   automation: string | null;
   /** The text of ours before it came from the same automation, which is named there. */
   named: boolean;
+  /** The text of ours before it was an automation's, so this one says who wrote it, you as well. */
+  followsAutomation: boolean;
   messages: Message[];
 }
 
@@ -181,6 +183,7 @@ export function buildThreadItems(
         automated: message.automated === true,
         automation: message.automation ?? null,
         named: message.automated === true && lastOfOurs !== null && senderKey(lastOfOurs) === senderKey(message),
+        followsAutomation: message.direction === "outbound" && !message.automated && lastOfOurs?.automated === true,
         messages: [message],
       };
       clusterKey = senderKey(message);

@@ -1019,7 +1019,7 @@ private fun ThreadLoaded(
                                                 // #101: the first question about a text of ours is
                                                 // who already answered, asked once for each run.
                                                 namesSender = item.opensRun && message.direction == MessageDirection.OUTBOUND &&
-                                                    (message.automated || message.sent_by_user_id != me.user_id),
+                                                    (message.automated || item.followsAutomation || message.sent_by_user_id != me.user_id),
                                                 showsArrival = message.id == arrivalOf,
                                                 task = workTasks[taskOf(message)?.id],
                                                 pressed = actionsFor?.id == message.id,

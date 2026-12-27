@@ -112,8 +112,8 @@ end $$;
 
 -- RA-1b: a text the app sent by itself carries the owner's id, and is still nobody's.
 insert into public.messages (company_id, conversation_id, direction, body, status,
-                             sent_by_user_id, automated, automation)
-values (:co, :cv, 'outbound', 'we are closed', 'sent', :own, true, 'away_reply');
+                             sent_by_user_id, automated, automation, created_at)
+values (:co, :cv, 'outbound', 'we are closed', 'sent', :own, true, 'away_reply', now() + interval '1 second');
 do $$
 begin
   if (select count(*) from public.record_activity

@@ -114,7 +114,7 @@ export function mentionsStreet(body: string): boolean {
 
 /** Digits no address has in a row. A ZIP code with its last four is the one that comes close. */
 function hasLongNumber(line: string): boolean {
-  return (line.match(/\d(?:[\s-]*\d){8,}/gu) ?? []).some((digits) => !/^\d{5}-\d{4}$/u.test(digits));
+  return (line.match(/\d(?:[\s.,/-]*\d){8,}/gu) ?? []).some((digits) => !/^\d{5}-\d{4}$/u.test(digits));
 }
 
 /** The address in an answer to "What's the address?", or null when it isn't plainly one. */

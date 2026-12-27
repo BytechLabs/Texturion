@@ -215,7 +215,7 @@ final class MessagingTimelineTests: XCTestCase {
             ]
         )
         var opens: [String: Bool] = [:]
-        for case let .message(message, opensRun) in timeline { opens[message.id] = opensRun }
+        for case let .message(message, opensRun, _) in timeline { opens[message.id] = opensRun }
         XCTAssertEqual(opens, ["m1": true, "m2": false, "m3": true, "m4": true, "m5": true])
     }
 
@@ -237,8 +237,11 @@ final class MessagingTimelineTests: XCTestCase {
             ]
         )
         var opens: [String: Bool] = [:]
-        for case let .message(message, opensRun) in timeline { opens[message.id] = opensRun }
+        for case let .message(message, opensRun, _) in timeline { opens[message.id] = opensRun }
         XCTAssertEqual(opens, ["m1": true, "m2": true, "m3": false, "m4": true, "m5": true, "m6": true])
+        var follows: [String] = []
+        for case let .message(message, _, followsAutomation) in timeline where followsAutomation { follows.append(message.id) }
+        XCTAssertEqual(follows, ["m4"])
     }
 
     func testOnlyTheCallsSitAmongTheTextsAndAVoicemailsCallOnce() {

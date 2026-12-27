@@ -157,8 +157,14 @@ sealed interface TimelineItem {
     /**
      * [opensRun] is true on the first of several from one person in a row. An automation
      * that asks one thing after another has one run, with the customer's answers in it.
+     * [followsAutomation] is true on a person's text when ours before it was an automation's,
+     * so it says who wrote it, you as well.
      */
-    data class MessageItem(val message: Message, val opensRun: Boolean = true) : TimelineItem {
+    data class MessageItem(
+        val message: Message,
+        val opensRun: Boolean = true,
+        val followsAutomation: Boolean = false,
+    ) : TimelineItem {
         override val key: String get() = "m:${message.id}"
     }
 
@@ -304,7 +310,12 @@ fun buildTimeline(
             row.item
         } else {
             val named = message.automated && lastOfOurs?.let(::senderOf) == senderOf(message)
-            TimelineItem.MessageItem(message, opensRun = starts || !(named || sameRun(lastSaid, message)))
+            TimelineItem.MessageItem(
+                message,
+                opensRun = starts || !(named || sameRun(lastSaid, message)),
+                followsAutomation = message.direction == MessageDirection.OUTBOUND && !message.automated &&
+                    lastOfOurs?.automated == true,
+            )
         }
         lastSaid = message
         if (message?.direction == MessageDirection.OUTBOUND) lastOfOurs = message

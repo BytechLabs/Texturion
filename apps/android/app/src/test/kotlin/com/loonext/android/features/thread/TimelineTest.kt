@@ -148,6 +148,7 @@ class TimelineTest {
         )
         val opens = rows.filterIsInstance<TimelineItem.MessageItem>().associate { it.message.id to it.opensRun }
         assertEquals(mapOf("m1" to true, "m2" to true, "m3" to false, "m4" to true, "m5" to true, "m6" to true), opens.toSortedMap())
+        assertEquals(listOf("m4"), rows.filterIsInstance<TimelineItem.MessageItem>().filter { it.followsAutomation }.map { it.message.id })
     }
 
     @Test

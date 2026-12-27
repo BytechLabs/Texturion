@@ -103,7 +103,7 @@ describe("an address", () => {
   it.each([
     "I'll tell you later", "come at 5", "after 5 pm", "in 2 days", "12 Elm St\nring twice", "12 Elm St see maps.example/x", "12", `12 ${"a".repeat(200)}`,
     "12 Elm\u202E St", "my card is 4111 1111 1111 1111 exp 12/29", "SIN 123 456 789", "gate code 4455 blue door", "4111-1111-1111-1111 expires soon",
-    "12 Elm St 123 456 789",
+    "12 Elm St 123 456 789", "4111 1111, 1111 1111 exp 12/29", "12 Elm St card 4111.1111.1111.1111",
   ])("%j is not one", (body) => {
     expect(addressFromAnswer(body)).toBeNull();
   });
