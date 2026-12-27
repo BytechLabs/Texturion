@@ -1268,7 +1268,6 @@ export function louTellsNow(sentence: string): boolean {
 
 /** A sentence of Lou's own that asks or offers, in the plain words for what can be done next. It states nothing. */
 export function louOffers(sentence: string, given: ReadonlySet<string> = new Set()): boolean {
-  if (OWN_WHOLE.has(tokens(sentence).join(" ").replaceAll("’", "'"))) return true;
   return louSpeaksToPerson(sentence) && !louBare(sentence) && louOwnWordsOutside(sentence, given).length === 0;
 }
 
