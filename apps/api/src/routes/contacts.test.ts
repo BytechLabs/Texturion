@@ -4434,7 +4434,9 @@ describe("GET /v1/contacts/export (D20 §3.1)", () => {
 
   it("respects the current q filter (export what I'm looking at) and is not shadowed by /:id", async () => {
     const sb = stubWithRole("admin");
-    sb.on("GET", "/rest/v1/contacts", () => []);
+    // The search the list runs, so nobody on the screen is missing from the file.
+    sb.on("POST", "/rest/v1/rpc/api_contacts_matching", () => [contactRow({ name: "Dana Smith" })]);
+    sb.on("GET", "/rest/v1/opt_outs", () => []);
     sb.on("GET", "/rest/v1/conversations", () => []);
     stubFetch(jwksRoute(auth), sb.route);
 
@@ -4447,10 +4449,12 @@ describe("GET /v1/contacts/export (D20 §3.1)", () => {
     );
     expect(res.status).toBe(200);
     // The literal /export route ran (not /:id, which would 404 on a non-uuid).
-    const [call] = sb.find("GET", "/rest/v1/contacts");
-    expect(call.url.searchParams.get("or")).toContain("name.ilike.*smi*");
-    expect(call.url.searchParams.get("or")).toContain("contact_addresses.not.is.null");
-    expect(call.url.searchParams.get("contact_addresses.address")).toBe("ilike.*smi*");
+    const [call] = sb.find("POST", "/rest/v1/rpc/api_contacts_matching");
+    expect(call.body).toEqual({ p_company: COMPANY_ID, p_q: "smi" });
+    expect(call.url.searchParams.get("deleted_at")).toBe("is.null");
+    expect(call.url.searchParams.get("merged_into")).toBe("is.null");
+    expect(call.url.searchParams.get("select")).toContain("contact_phones(phone_e164)");
+    await expect(res.text()).resolves.toContain("Dana Smith");
   });
 });
 

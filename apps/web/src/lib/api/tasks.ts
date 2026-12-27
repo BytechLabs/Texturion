@@ -1,6 +1,6 @@
 import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import type { WorkPhase } from "@loonext/shared";
 
@@ -9,6 +9,9 @@ import { useCompanyId } from "@/lib/company/provider";
 import { apiFetch } from "./client";
 import { detailPatchMessage, doneMutationPatch, threadPatchMessage, threadUpsertMessages } from './cache';
 import type { ThreadData } from './cache';
+import { ApiError } from "./error";
+import { idempotencyKeyFor } from "./idempotency";
+import type { FailedAttempt } from "./idempotency";
 import { keys, taskMetadataInvalidationKeys } from "./keys";
 import { nextCursorParam } from "./pagination";
 import type { TaskListFilters } from "./task-filters";
@@ -492,50 +495,61 @@ export interface CreateTaskInput {
 /**
  * POST /v1/tasks. Making a second task from the same text or call can answer
  * 409 `conflict`. `conversationId` is the thread to refetch when the new row
- * names none.
+ * names none. Pressing Create again after an answer that never came keeps the
+ * key, so the server answers with the task it already made.
  */
 export function useCreateTask(conversationId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
+  const unanswered = useRef<FailedAttempt | null>(null);
   return useMutation({
-    mutationFn: (input: CreateTaskInput) =>
-      apiFetch<Task>("/v1/tasks", {
-        method: "POST",
-        companyId,
-        body: {
-          ...(input.message_id !== undefined || input.source_call_id !== undefined ? { independent_source: true } : {}),
-          ...(input.message_id === undefined
-            ? {}
-            : { message_id: input.message_id }),
-          ...(input.source_call_id === undefined
-            ? {}
-            : { source_call_id: input.source_call_id }),
-          ...(input.title === undefined ? {} : { title: input.title }),
-          ...(input.description === undefined
-            ? {}
-            : { description: input.description }),
-          ...(input.assigned_user_id === undefined
-            ? {}
-            : { assigned_user_id: input.assigned_user_id }),
-          ...(input.assignee_ids === undefined
-            ? {}
-            : { assignee_ids: input.assignee_ids }),
-          ...(input.due_at === undefined ? {} : { due_at: input.due_at }),
-          ...(input.due_on === undefined ? {} : { due_on: input.due_on }),
-          ...(input.address === undefined ? {} : { address: input.address }),
-          ...(input.contact_id === undefined
-            ? {}
-            : { contact_id: input.contact_id }),
-          ...(input.conversation_id === undefined
-            ? {}
-            : { conversation_id: input.conversation_id }),
-          ...(input.priority === undefined ? {} : { priority: input.priority }),
-          ...(input.label_ids !== undefined && input.label_ids.length > 0
-            ? { label_ids: input.label_ids }
-            : {}),
-          ...(input.repeat === undefined ? {} : { repeat: input.repeat }),
-        },
-      }),
+    mutationFn: async (input: CreateTaskInput) => {
+      const body = {
+        ...(input.message_id !== undefined || input.source_call_id !== undefined ? { independent_source: true } : {}),
+        ...(input.message_id === undefined
+          ? {}
+          : { message_id: input.message_id }),
+        ...(input.source_call_id === undefined
+          ? {}
+          : { source_call_id: input.source_call_id }),
+        ...(input.title === undefined ? {} : { title: input.title }),
+        ...(input.description === undefined
+          ? {}
+          : { description: input.description }),
+        ...(input.assigned_user_id === undefined
+          ? {}
+          : { assigned_user_id: input.assigned_user_id }),
+        ...(input.assignee_ids === undefined
+          ? {}
+          : { assignee_ids: input.assignee_ids }),
+        ...(input.due_at === undefined ? {} : { due_at: input.due_at }),
+        ...(input.due_on === undefined ? {} : { due_on: input.due_on }),
+        ...(input.address === undefined ? {} : { address: input.address }),
+        ...(input.contact_id === undefined
+          ? {}
+          : { contact_id: input.contact_id }),
+        ...(input.conversation_id === undefined
+          ? {}
+          : { conversation_id: input.conversation_id }),
+        ...(input.priority === undefined ? {} : { priority: input.priority }),
+        ...(input.label_ids !== undefined && input.label_ids.length > 0
+          ? { label_ids: input.label_ids }
+          : {}),
+        ...(input.repeat === undefined ? {} : { repeat: input.repeat }),
+      };
+      const signature = JSON.stringify(body);
+      const key = idempotencyKeyFor(unanswered.current, signature);
+      unanswered.current = { signature, key };
+      try {
+        const task = await apiFetch<Task>("/v1/tasks", { method: "POST", companyId, idempotencyKey: key, body });
+        unanswered.current = null;
+        return task;
+      } catch (error) {
+        // A key the server turned down would be turned down again.
+        if (error instanceof ApiError && error.code === "conflict") unanswered.current = null;
+        throw error;
+      }
+    },
     onSuccess: (task) => {
       invalidateTasks(queryClient, companyId);
       void queryClient.invalidateQueries({ queryKey: ["source-tasks", companyId, task.conversation_id ?? conversationId] });
