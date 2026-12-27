@@ -4,7 +4,7 @@ package com.loonext.android.core.i18n
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
         "whatsNew.bookFromTheTaskTitle" to "Book a visit without leaving the task",
-        "whatsNew.bookFromTheTaskBody" to "On a task, press “Book a time”, or the time it is booked for, and choose who goes and when right there. Taking a visit off works the same way, and Undo puts it back.",
+        "whatsNew.bookFromTheTaskBody" to "A task now shows every visit still ahead. Press one to change the time or who goes, or press “Book a time” for the first one. A visit comes off in the same place, and Undo puts it back.",
         "whatsNew.crewsShareARowTitle" to "A crew is one row in the Planner",
         "whatsNew.crewsShareARowBody" to "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together.",
         "whatsNew.visitSaysWhereTitle" to "Every visit says where to go",
@@ -31,7 +31,7 @@ object WhatsNewStrings : AppStrings.Section {
 
     override val frCA = mapOf(
         "whatsNew.bookFromTheTaskTitle" to "Planifiez une visite sans quitter la tâche",
-        "whatsNew.bookFromTheTaskBody" to "Dans une tâche, touchez « Planifier une visite », ou l’heure prévue, puis choisissez qui y va et quand, sans changer de page. Une visite se retire de la même façon, et « Annuler » la remet.",
+        "whatsNew.bookFromTheTaskBody" to "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va, ou « Planifier une visite » pour la première. Une visite se retire au même endroit, et « Annuler » la remet.",
         "whatsNew.crewsShareARowTitle" to "Une équipe tient sur une ligne dans le Planificateur",
         "whatsNew.crewsShareARowBody" to "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
         "whatsNew.visitSaysWhereTitle" to "Chaque visite dit où aller",

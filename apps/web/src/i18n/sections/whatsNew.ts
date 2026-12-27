@@ -3,7 +3,7 @@ import type { Translated } from "../translated";
 
 export const whatsNewEn = {
   bookFromTheTaskTitle: "Book a visit without leaving the task",
-  bookFromTheTaskBody: "On a task, press “Book a time”, or the time it is booked for, and choose who goes and when right there. Taking a visit off works the same way, and Undo puts it back.",
+  bookFromTheTaskBody: "A task now shows every visit still ahead. Press one to change the time or who goes, or press “Book a time” for the first one. A visit comes off in the same place, and Undo puts it back.",
   crewsShareARowTitle: "A crew is one row in the Planner",
   crewsShareARowBody: "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together.",
   visitSaysWhereTitle: "Every visit says where to go",
@@ -30,7 +30,7 @@ export const whatsNewEn = {
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
   bookFromTheTaskTitle: "Planifiez une visite sans quitter la tâche",
-  bookFromTheTaskBody: "Dans une tâche, touchez « Planifier une visite », ou l’heure prévue, puis choisissez qui y va et quand, sans changer de page. Une visite se retire de la même façon, et « Annuler » la remet.",
+  bookFromTheTaskBody: "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va, ou « Planifier une visite » pour la première. Une visite se retire au même endroit, et « Annuler » la remet.",
   crewsShareARowTitle: "Une équipe tient sur une ligne dans le Planificateur",
   crewsShareARowBody: "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
   visitSaysWhereTitle: "Chaque visite dit où aller",

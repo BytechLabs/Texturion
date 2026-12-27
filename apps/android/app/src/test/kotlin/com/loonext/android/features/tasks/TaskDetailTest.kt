@@ -311,6 +311,22 @@ class TaskDetailTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `moving a visit offers to tell the customer, and opening it doesn't`() {
+        plan(
+            PlannerBooking("b1", "t1", "usr_2", tomorrow.toString(), "09:00", "11:00"),
+            texts = CustomerText("Maria Alvarez", on = true, from = "2020-01-01T00:00"),
+        )
+        show(""""assignee_ids":["usr_2"],"scheduled_at":"$nine"""")
+        press("Booked tomorrow 9 AM")
+        waitForText("Who")
+        assertTrue(!shows("Text Maria Alvarez about this visit"))
+        compose.onNodeWithContentDescription(TimestampFormat.fullDay(tomorrow.plusDays(1), "en")).performClick()
+        waitForText("Text Maria Alvarez about this visit")
+        compose.keepPicture("move-from-task")
+    }
+
+    @Test
     fun `a visit is taken off where it is, and Undo waits for the text about it`() {
         plan(
             PlannerBooking("b1", "t1", "usr_2", tomorrow.toString(), "09:00", "11:00"),
