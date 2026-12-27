@@ -96,6 +96,10 @@ export function deployPostureRefusals(env: Env): string[] {
     if (isRigOrLoopbackHost(env.SUPABASE_URL)) {
       refusals.push("SUPABASE_URL is a rig or loopback database");
     }
+    const { origin, protocol } = new URL(env.SUPABASE_URL);
+    if (origin !== env.API_ORIGIN && !(protocol === "https:" && hostIsOrUnder(origin, "supabase.co"))) {
+      refusals.push("SUPABASE_URL is neither this server nor a Supabase project");
+    }
     // The links to files are signed with it.
     if (env.SUPABASE_SECRET_KEY.length < 24) {
       refusals.push("SUPABASE_SECRET_KEY is too short to be a secret");

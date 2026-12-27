@@ -45,7 +45,41 @@ describe("while people still sign in at Supabase", () => {
     expect(asked[0].headers.get("apikey")).toBe("key");
     await expect(asked[0].json()).resolves.toEqual({ email: "ann@example.com" });
 
-    expect((await send("/auth/v1/admin/users")).status).toBe(404);
+    for (const path of ["admin", "admin/users", "/admin/users", "%61dmin/users", "Admin/users", "admin%2fusers", "sso%2f..%2fadmin"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one after the other reads easier when it fails
+      expect((await send(`/auth/v1/${path}`)).status, path).toBe(404);
+    }
     expect(asked).toHaveLength(1);
+  });
+
+  it.each([
+    "token", "signup", "user", "otp", "verify", "recover", "logout", "authorize", "callback", "resend",
+    ".well-known/jwks.json", "factors/6f0c/challenge", "factors/6F0C-a1/verify",
+  ])("passes %s on", async (path) => {
+    const passed = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", passed);
+    const { passOn } = await import("./moving");
+    const env = getEnv({ ...bindings(), SUPABASE_URL: OLD });
+    expect((await passOn(new Request(`https://api.loonext.com/auth/v1/${path}`), env))?.status).toBe(204);
+    expect(passed).toHaveBeenCalledOnce();
+  });
+
+  it("asks one address that sends too much to wait, in a way that signs nobody out", async () => {
+    const passed = vi.fn(async () => new Response(null, { status: 429 }));
+    vi.stubGlobal("fetch", passed);
+    const limit = vi.fn(async ({ key }: { key: string }) => ({ success: !key.endsWith("203.0.113.9") }));
+    const env = getEnv({ ...bindings(), SUPABASE_URL: OLD, SIGN_IN_RATE_LIMITER: { limit } });
+    const { passOn } = await import("./moving");
+    const from = async (address: string, grant: string) =>
+      passOn(new Request(`https://api.loonext.com/auth/v1/token?grant_type=${grant}`, {
+        method: "POST", headers: { "cf-connecting-ip": address }, body: "{}",
+      }), env);
+
+    const stopped = await from("203.0.113.9", "password");
+    expect(stopped?.status).toBe(503);
+    expect(stopped?.headers.get("access-control-allow-origin")).toBe(env.APP_ORIGIN);
+    expect(passed).not.toHaveBeenCalled();
+    expect((await from("203.0.113.8", "password"))?.status).toBe(429);
+    expect((await from("203.0.113.8", "refresh_token"))?.status).toBe(503);
   });
 });

@@ -48,9 +48,25 @@ describe("matching the stored files with the list of them", () => {
 
   it("deletes a file nobody listed after 30 days and not before", async () => {
     const bucket = bucketOf({ "a/new": 29, "a/old": 31, "a/one": 40, "a/two": 40 });
-    asked.mockResolvedValueOnce(page(0, [], ["a/new", "a/old"])).mockResolvedValueOnce(page(2));
+    asked.mockResolvedValueOnce(page(0, [], ["a/new", "a/old"])).mockResolvedValueOnce(page(2))
+      .mockResolvedValueOnce(page(0, [], ["a/old"]));
     await run(bucket);
-    expect(bucket.delete).toHaveBeenCalledExactlyOnceWith(["a/old"]);
+    expect(bucket.delete).toHaveBeenCalledExactlyOnceWith("a/old");
+  });
+
+  it("keeps a file that was listed in the meantime", async () => {
+    const bucket = bucketOf({ "a/old": 31, "a/one": 40 });
+    asked.mockResolvedValueOnce(page(1, [], ["a/old"])).mockResolvedValueOnce(page(1));
+    await run(bucket);
+    expect(asked.mock.lastCall?.[2]).toEqual(["a/old", "a/old", '["a/old"]']);
+    expect(bucket.delete).not.toHaveBeenCalled();
+  });
+
+  it("leaves more than a hundred to a person", async () => {
+    const gone = Array.from({ length: 101 }, (_, index) => `a/${index}`);
+    asked.mockResolvedValue(page(1000, gone));
+    await expect(run(bucketOf({}))).rejects.toThrow("Nothing was changed");
+    expect(asked).toHaveBeenCalledOnce();
   });
 
   it("takes an entry off the list only when its file is really gone", async () => {

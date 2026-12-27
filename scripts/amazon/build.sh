@@ -24,7 +24,14 @@ while [ "$status" = IN_PROGRESS ]; do
   sleep 5
   status="$(aws codebuild batch-get-builds --ids "$id" --query 'builds[0].buildStatus' --output text)"
 done
-aws logs get-log-events --log-group-name /loonext/migrate --log-stream-name "${id#*:}" \
-  --start-from-head --query 'events[].message' --output json | jq -rj '.[]' | grep -v '^\[Container\]' || true
+sleep 5 # the last lines come a moment after the end
+page=(--log-group-name /loonext/migrate --log-stream-name "${id#*:}" --start-from-head)
+token=""
+while answer="$(aws logs get-log-events "${page[@]}" ${token:+--next-token "$token"} --output json)"; do
+  jq -rj '.events[].message' <<<"$answer" | grep -v '^\[Container\]' || true
+  next="$(jq -r .nextForwardToken <<<"$answer")"
+  [ "$next" != "$token" ] || break # the same one again is the end
+  token="$next"
+done
 echo "The build says $status"
 [ "$status" = SUCCEEDED ]

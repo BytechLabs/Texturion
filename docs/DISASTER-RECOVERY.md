@@ -66,10 +66,13 @@ time is Amazon building a machine, not our data, so it stays about the same as w
    step, and none of §4 is needed.
 5. **Otherwise answer the migration question** (§5) *before* anything uses the restored one.
 6. **Reconcile the stores that did not roll back** (§4).
-7. **Point both Hyperdrive settings at it**, `loonext-api` and `loonext-auth`. No deploy is
-   needed. **Then** re-enable outbound.
-8. Give the one that is in use the name `loonext` again, so the daily check and the release
-   find it, and delete the other. Both count towards the spend limit.
+7. **Swap the names.** Rename `loonext` to `loonext-old`, wait until Amazon calls it available,
+   then rename `loonext-restored` to `loonext`. The address is made from the name, so
+   Hyperdrive, the release and the daily check find the restored one with nothing to change.
+   Each rename restarts that database and takes about ten minutes, and the product is down
+   from the first one on.
+8. **Open the app and see that it answers from the restored one**, then re-enable outbound.
+9. Only now delete `loonext-old`. Both count towards the spend limit.
 
 ---
 
