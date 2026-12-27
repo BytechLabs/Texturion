@@ -102,7 +102,7 @@ struct NeedsYouList: View {
             )),
             detailColor: bad == nil ? BrandColor.muted600 : BrandColor.destructive,
             at: customer.at,
-            chip: chip(customer, hasPicked: offer != nil),
+            chip: chip(customer, hasPicked: offer != nil && bad == nil),
             sign: bad ?? (offer == nil ? nil : RowSign(symbol: "calendar.badge.clock")),
             onOpen: { actions.openConversation(customer.conversationId) }
         )

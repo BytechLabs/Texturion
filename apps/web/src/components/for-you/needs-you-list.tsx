@@ -50,16 +50,17 @@ function WaitingRow({ item, isUntaken, offer }: {
   const { missed_call: missed, last_message: said } = item;
   // They heard nothing, so it isn't their turn.
   const failed = !missed && said?.failed === true;
+  const picked = missed || failed ? undefined : offer;
   function why() {
     if (missed) return t(missed.voicemail ? "thread.sysLeftVoicemail" : "thread.sysMissedCall");
     if (failed) return t("inbox.forYouTextFailed");
-    if (offer) return t("inbox.forYouNotBooked", { picked: offerLine(offer, clock, t) });
+    if (picked) return t("inbox.forYouNotBooked", { picked: offerLine(picked, clock, t) });
     return said && previewLine(previewFromSnippet(said), t);
   }
   function sign() {
     if (missed) return <Sign icon={missed.voicemail ? Voicemail : PhoneMissed} tone="failed" />;
     if (failed) return <Sign icon={MessageCircleWarning} tone="failed" />;
-    return offer ? <Sign icon={CalendarClock} /> : <Avatar name={name} />;
+    return picked ? <Sign icon={CalendarClock} /> : <Avatar name={name} />;
   }
   return (
     <Row
@@ -69,7 +70,7 @@ function WaitingRow({ item, isUntaken, offer }: {
       chip={
         item.status === "new" ? { says: t("inbox.forYouNewLead") }
           // Beside a visit it would read as if nobody had the visit.
-          : (isUntaken && !offer ? { says: t("thread.unassigned"), quiet: true } : undefined)
+          : (isUntaken && !picked ? { says: t("thread.unassigned"), quiet: true } : undefined)
       }
       detail={why()}
       tone={missed || failed ? "failed" : undefined}

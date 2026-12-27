@@ -125,13 +125,14 @@ private fun WaitingRow(
     val missed = need.missed
     // They heard nothing, so it isn't their turn.
     val failed = missed == null && need.said?.failed == true
+    val picked = offer.takeIf { missed == null && !failed }
     PersonRow(
         name = need.contact?.name,
         phone = need.contact?.phone_e164,
         detail = when {
             failed -> plain(t("inbox.forYouTextFailed"))
             missed == null -> plain(
-                offer?.let { t("inbox.forYouNotBooked", "picked" to offerLine(it, workspaceNow(), LocalAppLocale.current)) }
+                picked?.let { t("inbox.forYouNotBooked", "picked" to offerLine(it, workspaceNow(), LocalAppLocale.current)) }
                     ?: messagePreview(need.said),
             )
             missed.voicemail -> plain(t("thread.sysLeftVoicemail"))
@@ -142,13 +143,13 @@ private fun WaitingRow(
         chip = when {
             need.isNew -> ({ DsChip(t("inbox.forYouNewLead")) })
             // Beside a visit it would read as if nobody had the visit.
-            need.isUntaken && offer == null -> ({ UntakenChip() })
+            need.isUntaken && picked == null -> ({ UntakenChip() })
             else -> null
         },
         sign = when {
             failed -> ({ RowSign(Icons.Outlined.SmsFailed, missedInk()) })
             missed != null -> ({ RowSign(if (missed.voicemail) Icons.Outlined.Voicemail else Icons.Outlined.PhoneMissed, missedInk()) })
-            offer != null -> ({ RowSign(Icons.Outlined.EditCalendar) })
+            picked != null -> ({ RowSign(Icons.Outlined.EditCalendar) })
             else -> null
         },
         onOpen = onOpen,
