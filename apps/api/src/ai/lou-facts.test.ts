@@ -1449,6 +1449,8 @@ describe("an answer in parts, each saying whose words it is", () => {
     const due = withTasks();
     expect(shown("[[L1.1.title]] is due [[L1.1.due_at]].", due)).not.toContain("(due at)");
     expect(shown("[[L1.1.title]] is on [[L1.1.due_at]].", due)).toContain(" (due at)");
+    // "At" is a joining word, not the column's name.
+    expect(shown("[[L1.1.title]] is at [[L1.1.due_at]].", due)).toContain(" (due at)");
     expect(shown("The task is [[L1.1.title]], number [[L1.1.number]].", due)).not.toContain("(number)");
     expect(shown("The task is [[L1.1.title]]: [[L1.1.number]].", due)).toContain("12 (number)");
     // What a record is called, and what somebody wrote, stand as they are. An empty value names its column already.
