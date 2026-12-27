@@ -99,7 +99,7 @@ import com.loonext.android.ui.theme.isDarkTheme
  */
 enum class ShellTab(val labelKey: String) {
     ForYou("shell.navForYou"),
-    Inbox("shell.navInbox"),
+    Inbox("shell.navInboxTab"),
     Calls("shell.navCalls"),
     Tasks("shell.navTasks"),
     Lou("shell.navLou"),

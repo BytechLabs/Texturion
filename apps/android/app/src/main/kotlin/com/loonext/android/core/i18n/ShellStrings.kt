@@ -64,6 +64,7 @@ object ShellStrings : AppStrings.Section {
         // ── The nav pill, and what a screen reader calls it ───────────────────
         "shell.navForYou" to "For you",
         "shell.navInbox" to "Inbox",
+        "shell.navInboxTab" to "Inbox",
         "shell.navLou" to "Lou",
         "shell.navMore" to "More",
         "shell.phoneLine" to "Phone line",
@@ -359,6 +360,8 @@ object ShellStrings : AppStrings.Section {
             "Appels en sonnerie vers votre numéro d'affaires.",
         "shell.navForYou" to "Pour vous",
         "shell.navInbox" to "Boîte de réception",
+        // One word, because the tab is a quarter of a phone wide.
+        "shell.navInboxTab" to "Réception",
         "shell.navLou" to "Lou",
         "shell.navMore" to "Plus",
         "shell.phoneLine" to "Ligne téléphonique",
