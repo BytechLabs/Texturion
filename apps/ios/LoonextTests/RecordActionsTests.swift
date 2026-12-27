@@ -42,7 +42,6 @@ final class RecordActionsTests: XCTestCase {
                 blocked: blocked,
                 optOut: optOut,
                 viewer: viewer(role),
-                hasMembers: true,
                 surface: surface
             )
         )

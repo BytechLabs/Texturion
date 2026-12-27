@@ -180,7 +180,6 @@ internal fun ThreadHeader(
             controller = controller,
             detail = detail,
             meUserId = meUserId,
-            hasMembers = members.isNotEmpty(),
             onCatchUp = onCatchUp?.let { ask ->
                 {
                     menuOpen = false
