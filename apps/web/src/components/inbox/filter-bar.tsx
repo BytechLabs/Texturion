@@ -141,7 +141,7 @@ export function FilterBar({
           disabled={searching}
         />
       )}
-      {searching && (
+      {searching && (chips.length > 0 || segmentOf(filters) !== "all") && (
         <p className="px-0.5 text-[11px] text-app-muted">
           {t("inbox.searchPausesFilters")}
         </p>

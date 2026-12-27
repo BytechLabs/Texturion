@@ -14,7 +14,6 @@ import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { trackThreadLinkFocus, useInboxFocus } from "@/lib/inbox/navigation-focus";
 import { Timestamp } from "@/components/ui/timestamp";
 
-import { StatusPill } from "./status-pill";
 import { inboxHref } from "@/lib/inbox/thread-href";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
@@ -220,14 +219,11 @@ export function SearchResults({
                   </span>
                 </span>
               </span>
-              <span className="flex shrink-0 flex-col items-end gap-1">
-                <Timestamp
-                  at={hit.matched_at}
-                  style="short"
-                  className="text-xs text-foreground-tertiary"
-                />
-                <StatusPill status={hit.status} />
-              </span>
+              <Timestamp
+                at={hit.matched_at}
+                style="short"
+                className="shrink-0 self-start text-xs text-foreground-tertiary"
+              />
             </Link>
           ))}
         </section>

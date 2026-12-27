@@ -145,5 +145,9 @@ describe("FilterBar (#1264 compact top section)", () => {
     expect(
       screen.getByText("Search looks through every conversation, so these filters are paused."),
     ).toBeInstanceOf(Element);
+
+    cleanup();
+    mountBar({ q: "heater" });
+    expect(screen.queryByText(/filters are paused/)).toBeNull();
   });
 });
