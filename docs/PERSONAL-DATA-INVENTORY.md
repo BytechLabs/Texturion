@@ -230,7 +230,7 @@ read.
 `inbound_notification_days`, `message_mentions`,
 `outbound_call_authorizations`, `outbound_dial_leases`, `ownership_confirmations`,
 `realtime_topic_seq`,
-`ownership_transfers`, `retention_notices`, `template_uses`.
+`ownership_transfers`, `retention_notices`, `stored_files_total`, `template_uses`.
 
 Ids and counters. Listed rather than omitted, so "not in the document" always
 means "somebody forgot", never "deliberately excluded".
