@@ -85,10 +85,10 @@ export function SubprocessorsPageBody({
                 <th scope="col" className="fr-eyebrow px-4 py-3 text-[color:var(--fr-ink-55)]">
                   {copy.columnPurpose}
                 </th>
-                <th scope="col" className="fr-eyebrow px-4 py-3 text-[color:var(--fr-ink-55)]">
+                <th scope="col" className="fr-eyebrow hidden px-4 py-3 text-[color:var(--fr-ink-55)] sm:table-cell">
                   {copy.columnData}
                 </th>
-                <th scope="col" className="fr-eyebrow px-4 py-3 text-[color:var(--fr-ink-55)]">
+                <th scope="col" className="fr-eyebrow hidden px-4 py-3 text-[color:var(--fr-ink-55)] sm:table-cell">
                   {copy.columnRegion}
                 </th>
               </tr>
@@ -106,14 +106,24 @@ export function SubprocessorsPageBody({
                         {rowCopy[row.note]}
                       </span>
                     )}
+                    {/* A phone has room for two columns. */}
+                    <span className="mt-1 block text-[0.8125rem] font-normal text-[color:var(--fr-ink-70)] sm:hidden">
+                      {rowCopy[row.region]}
+                    </span>
                   </td>
-                  <td className="px-4 py-3 align-top text-[color:var(--fr-ink-70)]">
+                  <td className="px-4 py-3 align-top text-[color:var(--fr-ink-70)] max-sm:rounded-r-[6px]">
                     {rowCopy[row.purpose]}
+                    <span className="mt-2 block sm:hidden">
+                      <span className="block text-[0.8125rem] text-[color:var(--fr-ink-55)]">
+                        {copy.columnData}
+                      </span>
+                      {rowCopy[row.data]}
+                    </span>
                   </td>
-                  <td className="px-4 py-3 align-top text-[color:var(--fr-ink-70)]">
+                  <td className="hidden px-4 py-3 align-top text-[color:var(--fr-ink-70)] sm:table-cell">
                     {rowCopy[row.data]}
                   </td>
-                  <td className="fr-mono-data rounded-r-[6px] px-4 py-3 align-top text-[0.8125rem] text-[color:var(--fr-ink-70)]">
+                  <td className="fr-mono-data hidden rounded-r-[6px] px-4 py-3 align-top text-[0.8125rem] text-[color:var(--fr-ink-70)] sm:table-cell">
                     {rowCopy[row.region]}
                   </td>
                 </tr>
@@ -127,6 +137,7 @@ export function SubprocessorsPageBody({
             privacy: <LegalLink href={localizedPath("/legal/privacy", locale)}>{copy.privacyLink}</LegalLink>,
           }} />
         </p>
+        <p>{copy.formerVendor}</p>
         <p>{copy.openStreetMap}</p>
       </LegalSectionBlock>
 
@@ -150,10 +161,10 @@ export function SubprocessorsPageBody({
                 <th scope="col" className="fr-eyebrow px-4 py-3 text-[color:var(--fr-ink-55)]">
                   {copy.columnSends}
                 </th>
-                <th scope="col" className="fr-eyebrow px-4 py-3 text-[color:var(--fr-ink-55)]">
+                <th scope="col" className="fr-eyebrow hidden px-4 py-3 text-[color:var(--fr-ink-55)] sm:table-cell">
                   {copy.columnModel}
                 </th>
-                <th scope="col" className="fr-eyebrow px-4 py-3 text-[color:var(--fr-ink-55)]">
+                <th scope="col" className="fr-eyebrow hidden px-4 py-3 text-[color:var(--fr-ink-55)] sm:table-cell">
                   {copy.columnDefault}
                 </th>
               </tr>
@@ -166,14 +177,20 @@ export function SubprocessorsPageBody({
                 >
                   <td className="rounded-l-[6px] px-4 py-3 align-top font-semibold text-[color:var(--fr-ink)]">
                     {say(row.label)}
+                    <span className="mt-1 block text-[0.8125rem] font-normal text-[color:var(--fr-ink-70)] sm:hidden">
+                      {row.defaultOn ? copy.onByDefault : copy.offByDefault}
+                    </span>
                   </td>
-                  <td className="px-4 py-3 align-top text-[color:var(--fr-ink-70)]">
+                  <td className="px-4 py-3 align-top text-[color:var(--fr-ink-70)] max-sm:rounded-r-[6px]">
                     {say(row.sends)}
+                    <span className="fr-mono-data mt-1 block text-[0.8125rem] [overflow-wrap:anywhere] sm:hidden">
+                      {row.models.join(", ")}
+                    </span>
                   </td>
-                  <td className="fr-mono-data px-4 py-3 align-top text-[0.8125rem] text-[color:var(--fr-ink-70)]">
+                  <td className="fr-mono-data hidden px-4 py-3 align-top text-[0.8125rem] text-[color:var(--fr-ink-70)] sm:table-cell">
                     {row.models.join(", ")}
                   </td>
-                  <td className="rounded-r-[6px] px-4 py-3 align-top text-[color:var(--fr-ink-70)]">
+                  <td className="hidden rounded-r-[6px] px-4 py-3 align-top text-[color:var(--fr-ink-70)] sm:table-cell">
                     {row.defaultOn ? copy.yes : copy.no}
                   </td>
                 </tr>

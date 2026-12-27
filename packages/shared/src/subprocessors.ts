@@ -13,10 +13,10 @@ export const SUBPROCESSORS = [
     region: "stripeRegion",
   },
   {
-    name: "Supabase",
-    purpose: "supabasePurpose",
-    data: "supabaseData",
-    region: "supabaseRegion",
+    name: "Amazon Web Services",
+    purpose: "amazonPurpose",
+    data: "amazonData",
+    region: "amazonRegion",
   },
   {
     name: "Cloudflare",
@@ -24,12 +24,6 @@ export const SUBPROCESSORS = [
     purpose: "cloudflarePurpose",
     data: "cloudflareData",
     region: "cloudflareRegion",
-  },
-  {
-    name: "Amazon Web Services",
-    purpose: "amazonPurpose",
-    data: "amazonData",
-    region: "amazonRegion",
   },
   {
     name: "Resend",
