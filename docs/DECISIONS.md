@@ -11899,6 +11899,21 @@ A visit was drawn once for everybody going to it. With twelve people in three cr
 - There are no crews to set up. Who works together is in the bookings already, and changes from day to day.
 - The cases are in `packages/shared/vectors/planner-rows.json`, which every client tests.
 
+## D273 - a visit is booked, moved and taken off where the task is (amends D246)
+
+A task's page said "Book a time" and "Booked Wed 1 PM", and both left for the Planner. Whoever wanted one visit an hour later had to find it again between everybody else's, and then find the way back.
+
+- **"Book a time", "Book again" and the time a task is booked for open the visit's form over the task.** It is the Planner's own form, with the days that are full and the warnings. On a computer the time in the task list opens it too.
+- **The task stays behind it.** Saving or removing a visit comes back to the task, with Undo. The form has no link to the task there, since it is right behind.
+- **Every visit still ahead has its own line on the task's page, and opens its own form.** A job of three days used to say only when it starts. With more than four, the first three show and the rest are behind "Show 3 more". The server sends them as `visits`.
+- **A visit says who goes only when it isn't everybody on the task every time**: "Tue 9 AM, Dana and Sam", "Thu 9 AM, Dana". When those lines name everybody, the row with the people goes away, since each visit's form changes them.
+- **"Remove all 3 visits" counts visits, and leaves what is over.** It used to count each person, and took the days already worked off too.
+- **A visit whose day has passed is history.** It isn't pressed. "Book again" makes the next one, and the old one stays where it was.
+- **A new visit isn't put on a weekend by itself.** The form starts on the next day somebody works, by the rule of D265. A Saturday that is in view in the Planner, or pressed, is still taken as asked for. The server says which days those are, in `rest`.
+- **The visit being changed is the one that was pressed**, even when somebody moves it while the form is open. A visit is never booked a second time because the page behind learned of another time.
+- Somebody who can only read sees the same line, and it can't be pressed.
+- The Planner is for the whole week, and is opened from the task list.
+
 ## D266 - email moves from Resend to Amazon
 
 - **Why.** Resend's free plan stops at 100 emails a day for everybody together. One busy business can use that up with alerts about new texts, and then nobody can get a sign-in code. Amazon SES is $0.10 for 1,000 emails.

@@ -85,14 +85,14 @@ import kotlinx.coroutines.CancellationException
 
 private fun List<String>.toggled(value: String): List<String> = if (value in this) this - value else this + value
 
-/** Books a task, or changes a booking. [from] is the earliest day offered when no day was pressed. */
+/** Books a task, or changes a booking. [from] is the day in view, and the earliest one offered when none was pressed. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BookingSheet(
     /** The two weeks it was opened from. */
     opened: PlannerWeek,
     start: BookingStart,
-    from: String,
+    from: String?,
     busy: Boolean,
     error: String?,
     loadWeek: suspend (LocalDate) -> PlannerWeek,
@@ -101,7 +101,8 @@ internal fun BookingSheet(
     onBook: (BookingChoice, PlannerWeek) -> Unit,
     /** With true, the visits after it go too. */
     onRemove: (List<PlannerBooking>, Boolean) -> Unit,
-    onOpenTask: (String) -> Unit,
+    /** Null on the task's own page, which is right behind this. */
+    onOpenTask: ((String) -> Unit)?,
 ) {
     val locale = LocalAppLocale.current
     val editing = start.booking
@@ -130,9 +131,9 @@ internal fun BookingSheet(
     val named = task.takeIf { start.taskId != null }
     val (begins, ends) = typedTimes
         ?: week.usualTimes(task, people.firstOrNull(), dates)
-    val everyBooking = week.bookings.filter { it.task_id == taskId }
     val customer = task?.customerToText(dates, begins, editing)
     val visit = editing?.let(week::visitOf).orEmpty()
+    val left = week.visitsLeft(visit)
     val clash = week.clashOf(BookingChoice(taskId, people, dates, begins, ends), visit)
     val ready = taskId.isNotEmpty() && dates.isNotEmpty() && dates.all { it in week.days } && begins != ends
 
@@ -169,7 +170,7 @@ internal fun BookingSheet(
         named?.title ?: t("contactsTasks.planBookTask"),
         onDismiss,
         subtitle = named?.placeLine,
-        onTitle = named?.takeIf { !changed }?.let { { onOpenTask(it.id) } },
+        onTitle = onOpenTask?.takeIf { named != null && !changed }?.let { open -> { open(taskId) } },
         menu = {
             if (editing != null && task != null) {
                 VisitMenu(
@@ -178,8 +179,8 @@ internal fun BookingSheet(
                             .takeIf { !adding },
                         LineAction(t("contactsTasks.planRemove")) { onRemove(visit, false) },
                         LineAction(t("contactsTasks.planRemoveLater")) { onRemove(visit, true) }.takeIf { task.repeats },
-                        LineAction(t("contactsTasks.planRemoveAll", "count" to everyBooking.size.toString())) { onRemove(everyBooking, false) }
-                            .takeIf { !task.repeats && everyBooking.size > visit.size },
+                        LineAction(t("contactsTasks.planRemoveAll", "count" to left.size.toString())) { onRemove(left.flatten(), false) }
+                            .takeIf { !task.repeats && left.size > 1 },
                     ),
                     enabled = !busy,
                 )
@@ -257,13 +258,15 @@ internal fun BookingSheet(
         }
         if (task?.repeats == true) {
             // How it does is changed on its own page.
-            SelectTrigger(
-                text = task.repeat?.let { repeatSummary(it, locale) } ?: t("contactsTasks.repeats"),
-                label = null,
-                enabled = !busy && !changed,
-                fillWidth = true,
-                goesElsewhere = true,
-            ) { onOpenTask(task.id) }
+            onOpenTask?.let { open ->
+                SelectTrigger(
+                    text = task.repeat?.let { repeatSummary(it, locale) } ?: t("contactsTasks.repeats"),
+                    label = null,
+                    enabled = !busy && !changed,
+                    fillWidth = true,
+                    goesElsewhere = true,
+                ) { open(task.id) }
+            }
         } else {
             Column {
                 FieldLabel(t("contactsTasks.repeat"))
