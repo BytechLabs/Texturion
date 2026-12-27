@@ -12049,3 +12049,15 @@ A finished call read "4m 32s" beside "12m", which means twelve minutes ago.
 - Whose clock the time was picked on ("their time, from their area code") is said where the time is picked, not again on every row.
 - A text that was stopped keeps the time it was meant for, and says what stopped it in amber under it. It no longer says "Waiting" beside "it was not sent".
 - The phones write the time as the website does: "Tomorrow 8 AM", in the reader's language.
+
+## D287 - A settings card shows what it is set to, and opens when pressed (amends D212, D252)
+
+Automatic texts was four phone screens long and Calling two, because every card showed all its fields to somebody who came to look at one thing.
+
+- A card on these two pages starts as its title, its switch if it has one, and one line with what it is set to now: the words that go out, "The day before, 2 hours before" or "Off", "All at once, 45 seconds (about 8 rings)". The line is cut rather than wrapped.
+- **Pressing the card's name opens it and shuts it again, and only the switch switches.** The name used to turn the switch, so somebody who wanted a look could stop a text to customers without noticing. The arrow beside it turns with the card.
+- Turning the switch on opens the card, since the words are about to go out. So does a settings search that leads to it.
+- What a card is for is said once it is open. The line already shows it by example.
+- **What needs somebody is never folded away**: no business hours set, texts that can't go out yet, an away reply that names an emergency word nobody is alerted about. A card can't be shut over something it would lose: unsaved words, a recording, a save that failed.
+- Caller ID, and After hours without business hours, have no line and stay open: what they hold is as short as the line would be.
+- The card does all this itself, given the line to show, so any other long settings page can do the same.

@@ -9,8 +9,9 @@
  * being told has configured something they would never have chosen. The
  * sentence is the whole reason both controls share a card.
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderOpen } from "@/test/open-cards";
 import { phonesReached, RingCard, ringsIn } from "./ring-card";
 
 // #725: the effect note reads company and query context these tests do not mount.
@@ -34,7 +35,7 @@ function company(over: Record<string, unknown> = {}) {
 
 describe("#278 how the phones ring", () => {
   it("RC-1: the default is the product as it was, and it is the one selected", () => {
-    render(<RingCard company={company()} canEdit />);
+    renderOpen(<RingCard company={company()} canEdit />);
     expect(screen.getByRole("radio", { checked: true }).textContent).toMatch(
       /all at once/i,
     );
@@ -43,7 +44,7 @@ describe("#278 how the phones ring", () => {
   it("RC-2: seconds are shown as rings, because nobody thinks in seconds", () => {
     // Everybody has an intuition for "about five rings" and nobody has one for
     // "thirty seconds of ringing". The stored value is still seconds.
-    render(<RingCard company={company({ ring_seconds: 30 })} canEdit />);
+    renderOpen(<RingCard company={company({ ring_seconds: 30 })} canEdit />);
     expect(screen.getByLabelText("How long they ring").textContent).toMatch(
       /about 5 rings/i,
     );
@@ -52,14 +53,14 @@ describe("#278 how the phones ring", () => {
   it("RC-3: a short window with 'one at a time' says how many phones ring", () => {
     // Fifteen seconds and a cascade means the third and fourth crew members
     // are never dialled at all, and nothing else on this screen tells them.
-    render(
+    renderOpen(
       <RingCard company={company({ ring_strategy: "in_turn", ring_seconds: 15 })} canEdit />,
     );
     expect(screen.getByText("In 15 seconds, up to 2 phones ring.")).toBeInstanceOf(Element);
   });
 
   it("RC-3b: 'all at once' says nothing about it, because nobody is left out", () => {
-    render(<RingCard company={company()} canEdit />);
+    renderOpen(<RingCard company={company()} canEdit />);
     expect(screen.queryByText(/phones ring\./i)).toBeNull();
   });
 
@@ -78,12 +79,12 @@ describe("#278 how the phones ring", () => {
   it("RC-5: an odd stored window is shown, never silently rounded", () => {
     // A picker that quietly snaps somebody's 25 seconds to 30 is a picker
     // lying about what their line does.
-    render(<RingCard company={company({ ring_seconds: 25 })} canEdit />);
+    renderOpen(<RingCard company={company({ ring_seconds: 25 })} canEdit />);
     expect(screen.getByLabelText("How long they ring").textContent).toMatch(/25 seconds/);
   });
 
   it("RC-6: choosing sends exactly the one field", () => {
-    render(<RingCard company={company()} canEdit />);
+    renderOpen(<RingCard company={company()} canEdit />);
     fireEvent.click(screen.getAllByRole("radio")[1]);
     expect(updateMutate).toHaveBeenCalledWith(
       { ring_strategy: "in_turn" },
@@ -92,7 +93,7 @@ describe("#278 how the phones ring", () => {
   });
 
   it("RC-7: a member who cannot edit sees the state, not the controls", () => {
-    render(<RingCard company={company()} canEdit={false} />);
+    renderOpen(<RingCard company={company()} canEdit={false} />);
     for (const option of screen.getAllByRole("radio")) {
       expect((option as HTMLButtonElement).disabled).toBe(true);
     }

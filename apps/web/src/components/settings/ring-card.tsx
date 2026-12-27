@@ -109,6 +109,10 @@ export function RingCard({
   return (
     <SettingsCard id="phone-ringing"
       title={t("settingsMore.ringCardTitle")}
+      summary={[
+        t(RING_CHOICES.find((choice) => choice.value === active)?.label ?? "settingsMore.numberIdentityRingAll"),
+        t("settingsMore.numberRingLength", { seconds, rings: ringsIn(seconds) }),
+      ].join(", ")}
     >
       <ChoiceCards
         ariaLabel={t("settingsMore.ringCardTitle")}

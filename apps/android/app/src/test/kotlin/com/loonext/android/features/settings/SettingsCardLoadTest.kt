@@ -193,7 +193,7 @@ class SettingsCardLoadTest {
 
         failing = false
         press(en("common.retry"))
-        awaitText("See you tomorrow")
+        awaitText("The day before")
     }
 
     @Test
@@ -226,6 +226,8 @@ class SettingsCardLoadTest {
     private fun showReminders(json: String, first: SemanticsMatcher = dayBefore) {
         reminders = json
         render { ReminderRulesCard(it, "Ace Plumbing") }
+        awaitUntil("the card") { compose.onAllNodes(shutCard).fetchSemanticsNodes().isNotEmpty() }
+        compose.openCard()
         awaitUntil("the first reminder") { compose.onAllNodes(first).fetchSemanticsNodes().size == 1 }
     }
 

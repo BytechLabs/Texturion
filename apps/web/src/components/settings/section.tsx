@@ -9,14 +9,15 @@
  * whose every other card has been extracted.
  */
 
-import { ChevronLeft } from "lucide-react";
+import { ChevronDown, ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import { useId } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useState } from "react";
 
 import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { Switch } from "@/components/ui/switch";
+import { onSettingsAnchor } from "@/components/settings/settings-search";
 
 /**
  * Shared scaffolding for every settings detail page (G8): mobile back link
@@ -65,12 +66,38 @@ export interface CardSwitch {
   onCheckedChange: (next: boolean) => void;
 }
 
+/** Opened by pressing its title, by turning its switch on, or by a search for the card. */
+function useCardFold(id: string | undefined) {
+  const [isOpen, setIsOpen] = useState(false);
+  useEffect(
+    () => onSettingsAnchor((anchor) => {
+      if (anchor === id) setIsOpen(true);
+    }),
+    [id],
+  );
+  return [isOpen, setIsOpen] as const;
+}
+
+const CardHold = createContext<((change: 1 | -1) => void) | null>(null);
+
+/** Keeps the settings card around it open, while shutting it would lose something. */
+export function useKeepsCardOpen(isNeeded: boolean) {
+  const hold = useContext(CardHold);
+  useEffect(() => {
+    if (!isNeeded || !hold) return;
+    hold(1);
+    return () => hold(-1);
+  }, [hold, isNeeded]);
+}
+
 export function SettingsCard({
   id,
   title,
   description,
   toggle,
   note,
+  notice,
+  summary,
   children,
   footer,
   className,
@@ -82,13 +109,52 @@ export function SettingsCard({
   toggle?: CardSwitch;
   /** Under the title and its switch. */
   note?: React.ReactNode;
+  /** What needs somebody, shown whether the card is open or not. */
+  notice?: React.ReactNode;
+  /**
+   * What the card is set to now. With it the card starts shut and shows only this line. Leave it
+   * out while something in the card is unsaved, and the card can't be shut over it.
+   */
+  summary?: string;
   /** Leave it empty while the switch is off, and only the title and switch are drawn. */
   children?: React.ReactNode;
   footer?: React.ReactNode;
   className?: string;
 }) {
   const toggleId = useId();
+  const titleId = useId();
+  const lineId = useId();
   const hasHeader = Boolean(title || description);
+  const [isOpen, setIsOpen] = useCardFold(id);
+  const [holds, setHolds] = useState(0);
+  const hold = useCallback((change: 1 | -1) => setHolds((count) => count + change), []);
+  const canFold = Boolean(summary && children) && holds === 0;
+  const isFolded = canFold && !isOpen;
+  const flip = toggle && {
+    ...toggle,
+    onCheckedChange: (next: boolean) => {
+      // Turned on, it shows what goes out from now on.
+      setIsOpen(next);
+      toggle.onCheckedChange(next);
+    },
+  };
+  let heading: React.ReactNode = title;
+  if (canFold) {
+    // All of the header opens and shuts the card, except its switch.
+    heading = (
+      <button
+        type="button"
+        aria-expanded={!isFolded}
+        aria-describedby={isFolded ? lineId : undefined}
+        onClick={() => setIsOpen(isFolded)}
+        className="text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+      >
+        {title}
+      </button>
+    );
+  } else if (toggle && !summary) {
+    heading = <label htmlFor={toggleId}>{title}</label>;
+  }
   return (
     // §2.4 border-first, no card shadow. Interior rules use the softer
     // stone-100 divider (§2.1 border-subtle) so the header/footer splits almost
@@ -96,28 +162,44 @@ export function SettingsCard({
     <section id={id} className={cn("rounded-lg border bg-card", className)}>
       {hasHeader && (
         <div
-          className={cn("px-5 py-4 sm:px-6", children && "border-b border-border-subtle")}
+          className={cn("relative px-5 py-4 sm:px-6", children && !isFolded && "border-b border-border-subtle")}
         >
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-4">
+            <div className="min-w-0 flex-1 space-y-1">
               {/* Section heading — 18px/600, the confident §3.6 rung. */}
               {title && (
-                <h2 className="text-[1.0625rem] font-semibold tracking-tight">
-                  {toggle ? <label htmlFor={toggleId}>{title}</label> : title}
+                <h2 id={toggle && titleId} className="text-[1.0625rem] font-semibold tracking-tight">
+                  {heading}
                 </h2>
               )}
-              {description && (
+              {isFolded ? (
+                <p id={lineId} className="truncate text-sm text-muted-foreground">{summary}</p>
+              ) : description && (
                 <p className="text-sm text-muted-foreground">{description}</p>
               )}
             </div>
-            {toggle && (
-              <Switch id={toggleId} className="tap-target" {...toggle} />
+            {canFold && (
+              <ChevronDown
+                className={cn("size-4 shrink-0 text-muted-foreground", !isFolded && "rotate-180")}
+                strokeWidth={1.75}
+                aria-hidden
+              />
+            )}
+            {flip && (
+              <span className="relative z-10 flex">
+                <Switch id={toggleId} className="tap-target" aria-labelledby={titleId} {...flip} />
+              </span>
             )}
           </div>
-          {note}
+          {!isFolded && note}
+          {notice && <div className="relative z-10 pt-3">{notice}</div>}
         </div>
       )}
-      {children && <div className="px-5 py-5 sm:px-6">{children}</div>}
+      {children && !isFolded && (
+        <div className="px-5 py-5 sm:px-6">
+          <CardHold.Provider value={hold}>{children}</CardHold.Provider>
+        </div>
+      )}
       {footer && (
         <div className="border-t border-border-subtle bg-muted/30 px-5 py-3.5 sm:px-6">
           {footer}

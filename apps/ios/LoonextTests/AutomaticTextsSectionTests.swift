@@ -39,9 +39,10 @@ final class AutomaticTextsSectionTests: XCTestCase {
     }
 
     func testThePagesInBothThemes() async throws {
-        try await keepPage("automatic texts", height: 1900, company())
+        try await keepPage("automatic texts", height: 900, company())
+        try await keepPage("automatic texts one open", height: 1300, company(), open: "missed-call-text-back")
         try await keepPage(
-            "automatic texts more", height: 2700, company(#","hold_rating_ask_on_reply":false"#)
+            "automatic texts more", height: 1700, company(#","hold_rating_ask_on_reply":false"#)
         )
         let open = try company()
         let around = { (hours: Double) in
@@ -65,7 +66,9 @@ final class AutomaticTextsSectionTests: XCTestCase {
         }
     }
 
-    private func keepPage(_ name: String, height: CGFloat, _ company: CompanyView) async throws {
+    private func keepPage(
+        _ name: String, height: CGFloat, _ company: CompanyView, open anchor: String? = nil
+    ) async throws {
         try await keepPictures(
             name,
             height: height,
@@ -76,6 +79,7 @@ final class AutomaticTextsSectionTests: XCTestCase {
                 AutomaticTextsSectionView(
                     scope: scope(server), company: company, onCompanyUpdated: { _ in }, onOpenHours: {}
                 )
+                .environment(\.settingsAnchor, anchor)
             }
         }
     }

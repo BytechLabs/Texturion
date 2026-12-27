@@ -21,7 +21,44 @@ private struct ScrollToSettingKey: EnvironmentKey {
     static let defaultValue: @MainActor @Sendable (String) -> Void = { _ in }
 }
 
+/// What in a card would be lost by shutting it.
+@MainActor
+private final class CardHolds: ObservableObject {
+    @Published var holders: Set<UUID> = []
+}
+
+private struct CardHoldsKey: EnvironmentKey {
+    static let defaultValue: CardHolds? = nil
+}
+
+private struct KeepsCardOpen: ViewModifier {
+    let isNeeded: Bool
+
+    @State private var id = UUID()
+    @Environment(\.cardHolds) private var holds
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: isNeeded, initial: true) { _, isNeeded in
+                if isNeeded { holds?.holders.insert(id) } else { holds?.holders.remove(id) }
+            }
+            .onDisappear { holds?.holders.remove(id) }
+    }
+}
+
+extension View {
+    /// Keeps the settings card around it open, while shutting it would lose something.
+    func keepsCardOpen(when isNeeded: Bool) -> some View {
+        modifier(KeepsCardOpen(isNeeded: isNeeded))
+    }
+}
+
 extension EnvironmentValues {
+    fileprivate var cardHolds: CardHolds? {
+        get { self[CardHoldsKey.self] }
+        set { self[CardHoldsKey.self] = newValue }
+    }
+
     var settingsAnchor: String? {
         get { self[SettingsAnchorKey.self] }
         set { self[SettingsAnchorKey.self] = newValue }
@@ -112,7 +149,18 @@ struct SettingsCard<Content: View>: View {
     var description: String?
     var phoneNumber: String?
     var toggle: CardSwitch?
+    /// What the card is set to now. With it the card starts shut and shows only this line. Leave it
+    /// out while something in the card is unsaved, and the card can't be shut over it.
+    var summary: String?
+    /// What needs somebody, shown whether the card is open or not.
+    var notice: AnyView?
     @ViewBuilder let content: () -> Content
+
+    /// Whether it was opened or shut here. A search opens it until then.
+    @State private var isOpened: Bool?
+    @StateObject private var holds = CardHolds()
+    @Environment(\.settingsAnchor) private var settingsAnchor
+    @Environment(\.appLocale) private var appLocale
 
     init(
         title: String? = nil,
@@ -120,6 +168,8 @@ struct SettingsCard<Content: View>: View {
         description: String? = nil,
         phoneNumber: String? = nil,
         toggle: CardSwitch? = nil,
+        summary: String? = nil,
+        notice: AnyView? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.title = title
@@ -127,20 +177,43 @@ struct SettingsCard<Content: View>: View {
         self.description = description
         self.phoneNumber = phoneNumber
         self.toggle = toggle
+        self.summary = summary
+        self.notice = notice
         self.content = content
     }
 
+    /// Shut until its title is pressed, its switch is turned on, or a search leads to it.
+    private var isOpen: Bool { isOpened ?? (anchor != nil && anchor == settingsAnchor) }
+    private var canFold: Bool { summary != nil && holds.holders.isEmpty }
+    private var isFolded: Bool { canFold && !isOpen }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let toggle {
-                Toggle(isOn: Binding(get: { toggle.isOn }, set: { toggle.onChange($0) })) { header }
+            if canFold {
+                HStack(spacing: 12) {
+                    fold
+                    if let toggle {
+                        Toggle(title ?? "", isOn: isOn(toggle))
+                            .labelsHidden()
+                            .tint(BrandColor.accentMark)
+                            .disabled(!toggle.enabled)
+                    }
+                }
+            } else if let toggle {
+                Toggle(isOn: isOn(toggle)) { header }
                     .tint(BrandColor.accentMark)
                     .disabled(!toggle.enabled)
             } else {
                 header
             }
-            SpaceAboveUnlessEmpty(space: title == nil && description == nil ? 0 : 12) {
-                VStack(alignment: .leading, spacing: 0) { content() }
+            if let notice {
+                SpaceAboveUnlessEmpty(space: 12) { VStack(alignment: .leading, spacing: 0) { notice } }
+            }
+            if !isFolded {
+                SpaceAboveUnlessEmpty(space: title == nil && description == nil ? 0 : 12) {
+                    VStack(alignment: .leading, spacing: 0) { content() }
+                        .environment(\.cardHolds, holds)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -153,6 +226,40 @@ struct SettingsCard<Content: View>: View {
         .modifier(SettingsAnchorId(anchor: anchor))
     }
 
+    private func isOn(_ toggle: CardSwitch) -> Binding<Bool> {
+        Binding(
+            get: { toggle.isOn },
+            set: { next in
+                // Turned on, it shows what goes out from now on.
+                isOpened = next
+                toggle.onChange(next)
+            }
+        )
+    }
+
+    private static var reach: CGFloat { 16 }
+
+    /// Opens and shuts the card. It reaches to the card's edges, so only the switch switches.
+    private var fold: some View {
+        Button { isOpened = !isOpen } label: { foldLabel }
+        .buttonStyle(.plain)
+        .accessibilityHint(isFolded ? AppStrings.translate(appLocale, "common.open") : "")
+        .padding([.leading, .vertical], -Self.reach)
+    }
+
+    private var foldLabel: some View {
+        HStack(spacing: 12) {
+            header.frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.down")
+                .font(.scaled(IconSize.small))
+                .foregroundStyle(BrandColor.muted500)
+                .rotationEffect(.degrees(isOpen ? 180 : 0))
+                .accessibilityHidden(true)
+        }
+        .padding([.leading, .vertical], Self.reach)
+        .contentShape(Rectangle())
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
             if let title {
@@ -160,7 +267,12 @@ struct SettingsCard<Content: View>: View {
                     .font(.golos(15, weight: .semibold))
                     .foregroundStyle(BrandColor.ink)
             }
-            if let description {
+            if isFolded, let summary {
+                Text(summary)
+                    .font(.golos(14))
+                    .foregroundStyle(BrandColor.muted600)
+                    .lineLimit(1)
+            } else if let description {
                 Text(description)
                     .font(.golos(12))
                     .foregroundStyle(BrandColor.muted600)
