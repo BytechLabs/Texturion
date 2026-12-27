@@ -62,8 +62,7 @@ export const domainEn = {
      the first is what a Quebec tech says, the second is a translation of
      the English idiom. */
   onMyWayAction: "On my way",
-  onMyWayPrompt: "How long?",
-  onMyWayGatedNote: "Sends straight away, and follows the same rules as any text.",
+  onMyWayPrompt: "Text them you'll arrive in",
   /* #228 — before/after on a job's photos. Both phones have had these. */
   workPhaseBefore: "Before",
   workPhaseAfter: "After",
@@ -277,7 +276,7 @@ export const domainEn = {
   clockWorkspaceTime: "your workspace's time, because we don't know theirs",
   scheduledCancelled: "Cancelled. That text will not go out.",
   scheduledEmptyTitle: "Nothing is waiting to send.",
-  scheduledHoldCustomerReplied: "They replied after you scheduled this, so we held it rather than talk over them. Send it anyway, or cancel it.",
+  scheduledHoldCustomerReplied: "They wrote back first, so this text hasn't gone out.",
   scheduledHoldUsageCap: "The workspace spending cap has been reached.",
   scheduledHoldRateLimit: "The workspace has reached its hourly texting limit.",
   scheduledHoldQuietHours: "This text is waiting until the customer's quiet hours end.",
@@ -297,8 +296,8 @@ export const domainEn = {
   scheduledNothingWaiting: "Nothing is waiting to send. Anything you schedule shows up here.",
   scheduledPickerReassurance: "You can change or cancel it any time before it goes.",
   scheduledPresetCustom: "Pick a time",
-  scheduledPresetMonday: "Monday, 8:00am",
-  scheduledPresetTomorrow: "Tomorrow, 8:00am",
+  scheduledPresetMonday: "Monday, 8:00 AM",
+  scheduledPresetTomorrow: "Tomorrow, 8:00 AM",
   scheduledQuietHoursChoice: "You can send it anyway, or pick a time in their morning.",
   scheduledQuietHoursUnknown: "That time is inside this customer's quiet hours.",
 
@@ -424,8 +423,7 @@ export const domainFr: Translated<typeof domainEn> = {
   markupSave: "Terminé",
   markupUndo: "Annuler",
   onMyWayAction: "En route",
-  onMyWayPrompt: "Dans combien de temps ?",
-  onMyWayGatedNote: "S'envoie immédiatement, et suit les mêmes règles que n'importe quel texto.",
+  onMyWayPrompt: "Leur texter que vous arrivez dans",
   workPhaseBefore: "Avant",
   workPhaseAfter: "Après",
   workPhaseUnset: "Ni un avant ni un après",
@@ -588,7 +586,7 @@ export const domainFr: Translated<typeof domainEn> = {
   clockWorkspaceTime: "l'heure de votre espace de travail, car nous ne connaissons pas la sienne",
   scheduledCancelled: "Annulé. Ce texto ne partira pas.",
   scheduledEmptyTitle: "Rien n'attend d'être envoyé.",
-  scheduledHoldCustomerReplied: "Le client a répondu après votre programmation, alors nous avons retenu le message plutôt que de lui couper la parole. Envoyez-le quand même, ou annulez-le.",
+  scheduledHoldCustomerReplied: "Le client a écrit entre-temps, alors ce texto n'est pas parti.",
   scheduledHoldUsageCap: "Le plafond de dépenses de l’espace a été atteint.",
   scheduledHoldRateLimit: "L’espace a atteint sa limite horaire de textos.",
   scheduledHoldQuietHours: "Ce texto attend la fin des heures de tranquillité du client.",

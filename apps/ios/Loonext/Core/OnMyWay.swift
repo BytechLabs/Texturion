@@ -70,19 +70,52 @@ enum OnMyWay {
     /// The label on the choice, which is shorter than the sentence it sends.
     static func presetLabel(_ minutes: Int) -> String { "\(minutes) min" }
 
+    /// The last "On my way" from the crew, read from the texts, which are its only
+    /// record (D245). Nil when nobody sent one, or that visit is long over. A port of
+    /// `packages/shared/src/on-the-way.ts`, answering the same cases.
+    static func onTheWay(_ texts: [Message], now: Date) -> OnTheWay? {
+        var last: (by: String, at: Date, minutes: Int)?
+        for text in texts where text.direction == MessageDirection.outbound && text.status != MessageStatus.failed {
+            guard let by = text.sent_by_user_id, let at = parseWireTimestamp(text.created_at) else { continue }
+            if let last, at <= last.at { continue }
+            if let minutes = minutesSaid(in: text.body) { last = (by, at, minutes) }
+        }
+        guard let last else { return nil }
+        let there = last.at.addingTimeInterval(Double(last.minutes) * 60)
+        let past = now.timeIntervalSince(there)
+        guard past <= saidFor else { return nil }
+        let step = 5.0 * 60
+        let rounded = ((there.timeIntervalSince1970 + step / 2) / step).rounded(.down) * step
+        return OnTheWay(by: last.by, thereAt: Date(timeIntervalSince1970: rounded), isDriving: past <= lateArrival)
+    }
+
+    private static func minutesSaid(in body: String) -> Int? {
+        presets.first { minutes in
+            bodies.values.contains { body.contains(text(minutes, template: $0)) }
+        }
+    }
+
+    /// They said "about", so nobody is late yet, and the visit is still ahead.
+    private static let lateArrival: TimeInterval = 15 * 60
+
+    /// Until then it is about this visit; after it, about one that is over.
+    private static let saidFor: TimeInterval = 4 * 60 * 60
+
     /// What the clients call it, in one place.
     enum Copy {
         /// Not "ETA" — that is a word for dispatchers, not for a crew.
         static let action = "domain.onMyWayAction"
 
-        /// Shown while choosing, so the tap that sends is not a surprise.
-        /// Somebody expecting a picker and getting a sent message has texted a
-        /// customer by accident.
+        /// Over the choices. It says that pressing one texts the customer, because
+        /// somebody expecting a picker would have sent it by accident.
         static let prompt = "domain.onMyWayPrompt"
-
-        /// Said once, where the choice is made. The gates can still refuse this
-        /// — an opt-out is binding however fast the send is meant to be — and a
-        /// refusal with no warning reads as the button being broken.
-        static let gatedNote = "domain.onMyWayGatedNote"
     }
+}
+
+/// Who told the customer they are coming, when they said they'd be there, and whether they
+/// are still on the road.
+struct OnTheWay: Equatable {
+    let by: String
+    let thereAt: Date
+    let isDriving: Bool
 }

@@ -95,16 +95,6 @@ class TwoClocksTest {
     }
 
     @Test
-    fun `speaks the difference rather than punctuating it`() {
-        val spoken = TwoClocks.bothClocksSpoken(wall(at, vancouver), wall(at, toronto))
-        assertTrue(spoken, spoken.contains("which is"))
-        assertFalse(spoken, spoken.contains("·"))
-        // And says nothing extra when there is nothing to say, like its twin.
-        val here = wall(at, toronto)
-        assertEquals(here, TwoClocks.bothClocksSpoken(here, here))
-    }
-
-    @Test
     fun `ignores padding a formatter added on one side only`() {
         assertTrue(TwoClocks.sameClock(" Tue, 8:00 AM ", "Tue, 8:00 AM"))
     }
@@ -166,10 +156,6 @@ class TwoClocksTest {
         assertTrue(
             "the visible separator has drifted from the shared module",
             shared.contains("\${t} \${CLOCK_THERE}, \${here.trim()} \${CLOCK_HERE}"),
-        )
-        assertTrue(
-            "the spoken form has drifted from the shared module",
-            shared.contains("which is \${here.trim()}"),
         )
     }
 }

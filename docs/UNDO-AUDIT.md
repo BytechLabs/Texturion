@@ -65,6 +65,7 @@ toast on something that just vanished is the only way back.
 | Close a conversation | yes (leaves the open filter) | **undo** ¹ | undo | **undo** ¹ |
 | Assign / unassign | no | undo | re-pick | re-pick |
 | Complete a task (inline) | no | undo | tap again | tap again |
+| Take a customer off a task | no | undo | undo | undo |
 | Clear an inferred address | no | undo | re-enter | re-enter |
 | Merge two contacts (#695) | yes (the second record leaves the list) | **undo** ⁴ | **undo** ⁴ | **undo** ⁴ |
 | Bulk tag / untag contacts (#695) | no | undo | undo | undo |

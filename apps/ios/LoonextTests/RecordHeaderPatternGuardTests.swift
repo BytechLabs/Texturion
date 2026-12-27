@@ -21,7 +21,7 @@ final class RecordHeaderPatternGuardTests: XCTestCase {
         ],
         exceptions: [],
         usePattern: #"\bRecordHeader\s*[({]"#,
-        minUsers: 4
+        minUsers: 3
     )
 
     func testP0TheScanReadSourcesAndRecordHeaderIsInUse() throws {

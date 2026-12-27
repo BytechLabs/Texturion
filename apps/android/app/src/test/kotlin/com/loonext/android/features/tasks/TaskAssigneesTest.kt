@@ -1,6 +1,7 @@
 package com.loonext.android.features.tasks
 
 import com.loonext.android.core.model.Task
+import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.core.model.TaskProfile
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -35,6 +36,18 @@ class TaskAssigneesTest {
         assertEquals(listOf("u2"), old.assigneeIdList)
         val nobody = json.decodeFromString<Task>("""{$base,"assigned_user_id":null,"assignee_ids":[]}""")
         assertTrue(nobody.assigneeIdList.isEmpty())
+    }
+
+    @Test
+    fun `only somebody who chose otherwise is told whether they hear about a task`() {
+        fun task(subscribed: Boolean) =
+            json.decodeFromString<TaskDetail>("""{$base,"assignee_ids":["u2"],"subscribed":$subscribed}""")
+        for (theirs in listOf("u1", "u2")) {
+            assertNull(alertSign(task(true), theirs))
+            assertEquals(AlertSign.MUTED, alertSign(task(false), theirs))
+        }
+        assertNull(alertSign(task(false), "u9"))
+        assertEquals(AlertSign.FOLLOWING, alertSign(task(true), "u9"))
     }
 
     @Test

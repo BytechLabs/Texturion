@@ -106,25 +106,15 @@ final class ThreadTagsLogicTests: XCTestCase {
         XCTAssertEqual(galleryItemsFor(.files, mixed).map(\.id), ["b", "d"])
     }
 
-    func testFileNameFallsBackHonestlyWhenTheRecordHasNone() {
-        XCTAssertEqual(
-            galleryFileName(item("x", kind: "file", fileName: "quote.pdf")),
-            "quote.pdf"
-        )
-        XCTAssertEqual(
-            galleryFileName(item("x", kind: "file", source: "mms")),
-            "Text-message attachment"
-        )
-        XCTAssertEqual(
-            galleryFileName(item("x", kind: "file", source: "note", fileName: "  ")),
-            "Attachment"
-        )
+    func testAnItemWithoutAFileNameSaysWhatItIsInTheReadersLanguage() {
+        XCTAssertEqual(galleryItemLabel(item("x", kind: "file", fileName: "quote.pdf"), "en"), "quote.pdf")
+        XCTAssertEqual(galleryItemLabel(item("x", kind: "image"), "en"), "Photo")
+        XCTAssertEqual(galleryItemLabel(item("x", kind: "file", source: "note", fileName: "  "), "en"), "File")
+        XCTAssertEqual(galleryItemLabel(item("x", kind: "file"), "fr-CA"), "Fichier")
     }
 
-    func testSizeLabelCoversBytesKilobytesMegabytesAndTheUnknownCase() {
-        XCTAssertNil(gallerySizeLabel(nil))
-        XCTAssertEqual(gallerySizeLabel(312), "312 B")
-        XCTAssertEqual(gallerySizeLabel(48 * 1024), "48 KB")
-        XCTAssertEqual(gallerySizeLabel(Int(2.4 * 1024 * 1024)), "2.4 MB")
+    func testAGalleryIsReadForAConversationOrACustomer() {
+        XCTAssertEqual(GalleryScope.conversation("c1").owner, "conversations")
+        XCTAssertEqual(GalleryScope.contact("k1").owner, "contacts")
     }
 }

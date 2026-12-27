@@ -35,7 +35,7 @@ export function normalizePriority(value: string | null | undefined): TaskPriorit
 }
 
 /** Only the two that ask for attention are drawn on a row, card or pin. */
-export function isFlaggedPriority(value: string | null | undefined): boolean {
+export function isFlaggedPriority(value: string | null | undefined): value is "high" | "urgent" {
   return value === "high" || value === "urgent";
 }
 

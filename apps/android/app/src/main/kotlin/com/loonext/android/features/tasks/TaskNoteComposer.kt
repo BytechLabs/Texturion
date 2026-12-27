@@ -42,20 +42,31 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.features.compose.AttachmentMenu
+import com.loonext.android.features.compose.ComposerDrafts
+import com.loonext.android.features.compose.ComposerState
 import com.loonext.android.features.compose.MAX_NOTE_FILES
 import com.loonext.android.features.compose.MAX_NOTE_FILE_BYTES
+import com.loonext.android.features.compose.outboxFile
 import com.loonext.android.features.compose.rememberAttachmentPicker
+import com.loonext.android.features.thread.QueuedKind
+import com.loonext.android.features.thread.QueuedSend
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.rememberHaptics
-import com.loonext.android.ui.common.userMessage
+import java.time.Instant
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+private data class TaskNoteFile(val uri: Uri, val name: String, val size: Long, val mime: String) {
+    fun forOutbox(context: Context) = outboxFile(context, uri, name, mime)
+}
 
 /** Writes a note on a task, with files. It stays under the list it adds to. */
 @Composable
@@ -66,55 +77,61 @@ internal fun TaskNoteComposer(
     /** The thread the note goes in. Null keeps it on the task alone. */
     conversationId: String?,
     references: ReferenceSource?,
-    onPosted: () -> Unit,
+    meUserId: String,
+    onKept: () -> Unit,
 ) {
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
-    val submission = remember(graph, taskId) { graph.taskNoteUploads.forTask(taskId) }
-    val progress by submission.progress.collectAsStateWithLifecycle()
-    val posting = progress == TaskNoteProgress.Posting || progress is TaskNoteProgress.Uploading
+    val draft = remember(graph, taskId) { ComposerState("task:$taskId", ComposerDrafts(context.applicationContext), graph.appScope) }
+    var keeping by remember(taskId) { mutableStateOf(false) }
 
-    val savedText = submission.draft.text
+    val savedText = draft.text
     var bodyField by remember(taskId) {
         mutableStateOf(TextFieldValue(savedText, selection = TextRange(savedText.length)))
     }
     val body = bodyField.text
     var staged by remember(taskId) { mutableStateOf(listOf<TaskNoteFile>()) }
-    // The note that went without these files, so sending again adds them to it.
-    var noteMissingFiles by remember(taskId) { mutableStateOf<String?>(null) }
     var error by remember(taskId) { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(submission) { submission.draft.loadDraftOnce() }
+    LaunchedEffect(draft) { draft.loadDraftOnce() }
     LaunchedEffect(savedText) {
         if (bodyField.text != savedText) bodyField = TextFieldValue(savedText, selection = TextRange(savedText.length))
     }
-    LaunchedEffect(progress) {
-        when (val result = progress) {
-            is TaskNoteProgress.Posted -> {
-                if (!submission.consumeResult(result)) return@LaunchedEffect
-                staged = result.note.missing
-                noteMissingFiles = result.note.id.takeIf { staged.isNotEmpty() }
-                error = when (staged.size) {
-                    0 -> null
-                    1 -> AppStrings.translate(locale, "contactsTasks.noteUploadFailedOne")
-                    else -> AppStrings.translate(
-                        locale, "contactsTasks.noteUploadFailedMany", mapOf("count" to "${staged.size}"),
-                    )
-                }
-                onPosted()
+    /** Kept on the phone first, so no signal loses neither the words nor the photos (D226). */
+    fun post() {
+        val files = staged
+        val note = QueuedSend(
+            localId = UUID.randomUUID().toString(),
+            companyId = companyId,
+            conversationId = conversationId.orEmpty(),
+            body = body.trim(),
+            createdAt = Instant.now().toString(),
+            ownerUserId = meUserId,
+            kind = QueuedKind.NOTE,
+            taskId = taskId,
+        )
+        keeping = true
+        haptics.confirm()
+        graph.appScope.launch(Dispatchers.Main.immediate) {
+            val kept = graph.outbox.keep(note, files.map { it.forOutbox(context.applicationContext) })
+            keeping = false
+            if (!kept) {
+                error = AppStrings.translate(locale, "thread.noteCannotKeep")
+                return@launch
             }
-            is TaskNoteProgress.Failed -> {
-                if (submission.consumeResult(result)) error = result.cause.userMessage(locale)
-            }
-            else -> Unit
+            draft.clearForSend()
+            staged = emptyList()
+            error = null
+            onKept()
+            graph.outbox.flush()
         }
     }
 
     fun updateBody(value: TextFieldValue) {
         val field = value.copy(text = value.text.take(NOTE_BODY_MAX))
         bodyField = field
-        submission.draft.onTextChange(field.text)
+        draft.onTextChange(field.text)
         error = null
     }
 
@@ -150,11 +167,10 @@ internal fun TaskNoteComposer(
                 items(staged.size, key = { staged[it].uri.toString() }) { index ->
                     val file = staged[index]
                     AssistChip(
-                        enabled = !posting,
+                        enabled = !keeping,
                         onClick = {
                             haptics.tap()
                             staged = staged - file
-                            if (staged.isEmpty()) noteMissingFiles = null
                         },
                         label = {
                             Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -181,17 +197,9 @@ internal fun TaskNoteComposer(
                 modifier = Modifier.padding(vertical = 2.dp).announcesChanges(),
             )
         }
-        val upload = progress as? TaskNoteProgress.Uploading
-        if (upload != null) {
-            Text(
-                t("contactsTasks.noteUploading", "file" to "${upload.current}", "total" to "${upload.total}"),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         // #690: `#` offers a task, a customer or a conversation. A note is never a text to a customer.
         ReferencePickerFor(
-            source = references.takeUnless { posting },
+            source = references.takeUnless { keeping },
             value = bodyField,
             onValueChange = ::updateBody,
         )
@@ -207,7 +215,7 @@ internal fun TaskNoteComposer(
             ) {
                 Box {
                     IconButton(
-                        enabled = !posting && staged.size < MAX_NOTE_FILES,
+                        enabled = !keeping && staged.size < MAX_NOTE_FILES,
                         onClick = {
                             haptics.tap()
                             attachMenuOpen = true
@@ -222,7 +230,7 @@ internal fun TaskNoteComposer(
                     }
                     AttachmentMenu(
                         picker = attachmentPicker,
-                        enabled = !posting && staged.size < MAX_NOTE_FILES,
+                        enabled = !keeping && staged.size < MAX_NOTE_FILES,
                         expanded = attachMenuOpen,
                         dismiss = { attachMenuOpen = false },
                     )
@@ -230,7 +238,7 @@ internal fun TaskNoteComposer(
                 BasicTextField(
                     value = bodyField,
                     onValueChange = ::updateBody,
-                    enabled = !posting,
+                    enabled = !keeping,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     maxLines = 4,
@@ -254,13 +262,8 @@ internal fun TaskNoteComposer(
                 )
                 val sendInteraction = remember { MutableInteractionSource() }
                 IconButton(
-                    enabled = !posting && (body.isNotBlank() || staged.isNotEmpty()),
-                    onClick = {
-                        if (submission.send(companyId, taskId, conversationId, staged, noteMissingFiles)) {
-                            haptics.confirm()
-                            error = null
-                        }
-                    },
+                    enabled = !keeping && (body.isNotBlank() || staged.isNotEmpty()),
+                    onClick = ::post,
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,

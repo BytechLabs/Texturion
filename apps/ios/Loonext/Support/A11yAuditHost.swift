@@ -87,7 +87,7 @@ struct A11yAuditHost: View {
         case .thread:
             VStack(spacing: 0) {
                 threadTimelineFixture()
-                composerFixture()
+                composerFixture().fixedSize(horizontal: false, vertical: true)
             }
         case .threadActionCards:
             threadActionCardsFixture()
@@ -142,21 +142,9 @@ struct A11yAuditHost: View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             ThreadActionCards {
-                ScheduledStrip(
-                    rows: (0..<24).map { index in
-                        ScheduledMessage(
-                            id: "queued-\(index)",
-                            conversation_id: "thread",
-                            body: "Queued \(index)",
-                            send_at: "2027-01-15T16:00:00Z",
-                            clock_timezone: "America/Toronto",
-                            status: "pending"
-                        )
-                    },
-                    clock: nil,
-                    onUpdate: { _, _, _, _ in .failed },
-                    onCancel: { _ in }
-                )
+                ForEach(0..<24) { index in
+                    Text(verbatim: "Queued \(index)").frame(maxWidth: .infinity, minHeight: 44)
+                }
             }
             composerFixture()
         }

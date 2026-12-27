@@ -31,12 +31,6 @@ func answeredCallSessionId(of event: ConversationEvent) -> String? {
     return session
 }
 
-/// The caller named on a timeline call line, for the seeded title.
-func callLineCaller(of event: ConversationEvent, locale: String?) -> String {
-    if let caller = event.payload["caller"]?.stringValue, !caller.isBlank { return caller }
-    return AppStrings.translate(locale, "contactsTasks.callUnknownCaller")
-}
-
 /// "3h, Talked for 4m 32s": when it was, and how long they spoke.
 func taskCallMeta(_ call: TaskSourceCall, locale: String?) -> TimedText {
     timedText(locale: locale) { time in
@@ -67,20 +61,22 @@ struct CallTaskButton: View {
     /// #734: a menu item sets this true to start the same flow without the button
     /// being drawn; it is set back to false once the flow has started.
     var requested: Binding<Bool>?
+    /// With words where it stands on its own, and only its icon at the end of a line.
+    var withWords = false
 
     @State private var newTask: NewTaskContext?
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        Button(action: open) {
-            Image(systemName: "text.badge.plus")
-                .font(.scaled(IconSize.standard, weight: .medium))
-                .foregroundStyle(BrandColor.muted500)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+        VStack(spacing: 0) {
+            if withWords {
+                Button(AppStrings.translate(appLocale, "recordMenu.makeTask"), action: open)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+            } else {
+                iconButton
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(AppStrings.translate(appLocale, "thread.makeTaskFromCall"))
         .newTaskSheet($newTask, graph: graph, companyId: companyId)
         .onChange(of: requested?.wrappedValue ?? false) { _, wanted in
             if wanted {
@@ -90,15 +86,44 @@ struct CallTaskButton: View {
         }
     }
 
+    private var iconButton: some View {
+        Button(action: open) {
+            Image(systemName: "text.badge.plus")
+                .font(.scaled(IconSize.standard, weight: .medium))
+                .foregroundStyle(BrandColor.muted500)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(AppStrings.translate(appLocale, "thread.makeTaskFromCall"))
+    }
+
     private func open() {
-        newTask = NewTaskContext(
+        newTask = .call(
+            in: conversationId, with: callerName, callId: callId, sessionId: sessionId,
+            voicemail: voicemailDraft, locale: appLocale
+        )
+    }
+}
+
+extension NewTaskContext {
+    /// A task from a call, with what its voicemail asked for already in it.
+    static func call(
+        in conversationId: String,
+        with callerName: String,
+        callId: String? = nil,
+        sessionId: String?,
+        voicemail: VoicemailTaskDraft?,
+        locale: String?
+    ) -> NewTaskContext {
+        NewTaskContext(
             conversationId: conversationId,
             contactName: callerName,
-            title: voicemailDraft?.title
-                ?? AppStrings.translate(appLocale, "thread.callTaskTitle", ["name": callerName]),
-            callId: voicemailDraft?.call_id ?? callId,
+            title: voicemail?.title
+                ?? AppStrings.translate(locale, "thread.callTaskTitle", ["name": callerName]),
+            callId: voicemail?.call_id ?? callId,
             callSessionId: sessionId,
-            voicemailNotes: voicemailDraft.map { $0.description ?? "" }
+            voicemailNotes: voicemail.map { $0.description ?? "" }
         )
     }
 }

@@ -1177,6 +1177,61 @@ describe("POST /v1/messages/:id/retry (§7)", () => {
     expect(stubs.base.telnyx.calls).toHaveLength(1);
   });
 
+  describe("a text with a private link that the carrier gave up on", () => {
+    const NEW_ID = "00000000-0000-4000-8000-0000000000f7";
+    const LINK_ID = "00000000-0000-4000-8000-0000000000f8";
+    const failed: Partial<MessageRow> = {
+      status: "failed",
+      telnyx_message_id: "gone-already",
+      error_reason: "content_blocked",
+      error_code: "40002",
+      body: `Your quote: ${env.APP_ORIGIN}/q/[private link]`,
+      public_link_ids: [LINK_ID],
+    };
+
+    function resendStubs(row: Partial<MessageRow>, existing = false) {
+      const stubs = retryStubs(row);
+      const remint = stubRoute(rpcMatch(env, "api_remint_outbound_link"), () => true);
+      const gate = stubRoute(rpcMatch(env, "api_gate_public_link_send"), () => ({
+        message: messageRow({ id: NEW_ID, company_id: COMPANY_ID, conversation_id: CONVERSATION_ID }),
+        existing,
+      }));
+      const quotes = stubRoute(restMatch(env, "PATCH", "quotes"), () => [{ id: "quote-1" }]);
+      const requests = stubRoute(restMatch(env, "PATCH", "payment_requests"), () => []);
+      stubFetch(remint.route, gate.route, quotes.route, requests.route, ...stubs.all);
+      return { ...stubs, remint, gate, quotes, requests };
+    }
+
+    it("goes out as a new text with a link that works, and the quote follows it", async () => {
+      const stubs = resendStubs(failed);
+      const response = await postRetry();
+      expect(response.status).toBe(200);
+      expect(stubs.claim.calls).toHaveLength(0);
+      expect(stubs.gate.calls[0].body).toMatchObject({
+        p_body: failed.body,
+        // Two presses are one new text.
+        p_idempotency_key: MESSAGE_ID,
+      });
+      expect((stubs.base.telnyx.calls[0].body as { text: string }).text).toMatch(/\/q\/[A-Za-z0-9_-]{40,64}$/);
+      for (const moved of [stubs.quotes, stubs.requests]) {
+        expect(moved.calls[0].url.searchParams.get("message_id")).toBe(`eq.${MESSAGE_ID}`);
+        expect(moved.calls[0].body).toMatchObject({ message_id: NEW_ID });
+      }
+    });
+
+    it("isn't texted a second time by a second press", async () => {
+      const stubs = resendStubs(failed, true);
+      expect((await postRetry()).status).toBe(200);
+      expect(stubs.base.telnyx.calls).toHaveLength(0);
+    });
+
+    it("stays refused for somebody who asked for no more texts", async () => {
+      const stubs = resendStubs({ ...failed, error_reason: "opt_out" });
+      expect((await postRetry()).status).toBe(409);
+      expect(stubs.gate.calls).toHaveLength(0);
+    });
+  });
+
   it("409s a failed row that already has a carrier id (40300-style)", async () => {
     const stubs = retryStubs({
       status: "failed",

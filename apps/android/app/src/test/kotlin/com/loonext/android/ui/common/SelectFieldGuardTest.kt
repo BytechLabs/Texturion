@@ -14,7 +14,7 @@ class SelectFieldGuardTest {
 
     private val guard = PatternGuard(
         name = "SelectFieldGuardTest",
-        home = setOf("ui/common/SelectField.kt"),
+        home = setOf("ui/common/SelectField.kt", "ui/common/DropdownMenu.kt"),
         rules = listOf(
             regexRule(menu, Regex("""\bDropdownMenu\(""")),
         ),
@@ -26,7 +26,6 @@ class SelectFieldGuardTest {
             GuardException("features/contacts/ContactsTab.kt", menu, 1, "The page's overflow: actions."),
             GuardException("features/tasks/TasksTab.kt", menu, 1, "The page's overflow: actions."),
             GuardException("features/tasks/TaskFilterBar.kt", menu, 1, "The Filter button's list: any number of its boxes can be ticked."),
-            GuardException("features/thread/AttachmentsGalleryScreen.kt", menu, 1, "A file's report action."),
         ),
     )
 

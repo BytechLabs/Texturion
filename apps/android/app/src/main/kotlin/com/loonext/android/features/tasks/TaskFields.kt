@@ -1,6 +1,7 @@
 package com.loonext.android.features.tasks
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,10 +11,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Directions
-import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Place
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
@@ -39,12 +42,18 @@ import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.Tag
 import com.loonext.android.core.model.TaskLabel
 import com.loonext.android.core.model.TaskProfile
+import com.loonext.android.features.thread.LeadTone
+import com.loonext.android.features.thread.colors
+import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.RecordAction
+import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.rememberHaptics
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
 private const val ADDRESS_MAX_LENGTH = 200
+private const val CHECKLIST = "checklist"
 
 /** What a task says about itself, the same before it exists and after. */
 internal data class TaskFieldValues(
@@ -64,7 +73,7 @@ internal data class TaskFieldValues(
 internal class TaskFieldEdits(
     val onDue: (TaskDue?) -> Unit,
     val onAssignees: (List<String>) -> Unit,
-    /** Null when the text or call a task came from decides its customer. */
+    /** Null when the text or call a task came from decides its customer, and once a saved task has one. */
     val onCustomer: ((Contact?) -> Unit)?,
     val onAddress: (String) -> Unit,
     val onNotes: (String) -> Unit,
@@ -88,9 +97,14 @@ internal class TaskChoices(
 
 private enum class Picking { Due, People, Customer, Priority, Repeat, CustomRepeat, Tags }
 
+/** Typed where it stands, so choosing it from "More" brings its row out. */
+private enum class Typed { Address, Notes }
+
 /**
- * The New task form and the task's own screen both draw this. What every task is
- * asked for is always here, and the rest is a small button until it's used.
+ * The New task form and the task's own screen both draw this. Only what a task says is
+ * a row, and what is out of the ordinary comes first: that it is urgent, or waits on
+ * another task. What it doesn't say yet is a few buttons for the next thing to do, with
+ * the rest behind "More".
  */
 @Composable
 internal fun TaskFields(
@@ -102,9 +116,15 @@ internal fun TaskFields(
     /** The task exists, so each change saves by itself. */
     saved: Boolean = false,
     done: Boolean = false,
-    /** When somebody is going, or the way to book it. */
+    /** Left out once there is a checklist, and before the task exists. */
+    onAddChecklist: (() -> Unit)? = null,
+    /** The tasks that have to be done first. */
+    blockers: (@Composable () -> Unit)? = null,
+    /** When somebody is going. */
     booking: (@Composable () -> Unit)? = null,
-    /** The day somebody is going. It already says when, so a missing due date isn't asked for. */
+    /** Books the first visit. Null when there is one, or none to book. */
+    onBook: (() -> Unit)? = null,
+    /** The day somebody is going, which a repeat counts from. */
     bookedDay: LocalDate? = null,
     dueMarks: (@Composable () -> Unit)? = null,
     onOpenCustomer: (() -> Unit)? = null,
@@ -121,6 +141,7 @@ internal fun TaskFields(
     val focusManager = LocalFocusManager.current
     val haptics = rememberHaptics()
     var picking by remember { mutableStateOf<Picking?>(null) }
+    var typing by remember { mutableStateOf<Typed?>(null) }
     fun pick(field: Picking) {
         haptics.tap()
         // Text still being typed saves before a sheet covers it.
@@ -132,35 +153,45 @@ internal fun TaskFields(
     val due = values.due
     val countsFrom = due?.day ?: maxOf(bookedDay ?: today, today)
     val flagged = TaskPriority.isFlagged(values.priority)
+    val hasCrew = choices.people == null || choices.people.size > 1
+    // A task that isn't made yet has no visit to book, so the day it's due comes first.
+    val offersDue = due == null && !saved
 
     Column(modifier.fillMaxWidth()) {
-        booking?.invoke()
-        if (due != null || bookedDay == null) {
-            FieldRow(Icons.Outlined.CalendarToday, action = dueMarks) {
+        if (flagged) {
+            val ink = priorityInk(values.priority)
+            FieldRow(priorityIcon(values.priority), iconInk = ink) {
                 FieldButton(
-                    text = due?.let { t("contactsTasks.dueWhen", "when" to formatWhen(it.toWhen(now.zone), now, locale)) }
-                        ?: t("contactsTasks.addDueDate"),
-                    onClick = { pick(Picking.Due) },
-                    empty = due == null,
-                    color = if (!done && due?.isPast(now.toLocalDateTime()) == true) warningInk() else MaterialTheme.colorScheme.onSurface,
+                    text = t(TaskPriority.labelKey(values.priority)),
+                    onClick = { pick(Picking.Priority) },
+                    label = t("contactsTasks.priority"),
+                    color = ink,
+                    weight = FontWeight.SemiBold,
                 )
             }
         }
-        if (choices.people == null || choices.people.size > 1 || values.assigneeIds.size > 1) {
+        blockers?.invoke()
+        booking?.invoke()
+        if (due != null) {
+            val late = !done && due.isPast(now.toLocalDateTime())
+            FieldRow(Icons.Outlined.CalendarToday, late = late, action = dueMarks) {
+                FieldButton(
+                    text = t(if (late) "thread.leadWasDue" else "contactsTasks.dueWhen", "when" to formatWhen(due.toWhen(now.zone), now, locale)),
+                    onClick = { pick(Picking.Due) },
+                    color = if (late) LeadTone.LATE.colors().ink else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        if (values.assigneeIds.isNotEmpty() && (hasCrew || values.assigneeIds.size > 1)) {
             FieldRow(Icons.Outlined.Group) {
                 FieldButton(
-                    text = if (values.assigneeIds.isEmpty()) {
-                        t("contactsTasks.assignSomeone")
-                    } else {
-                        peopleText(values.assigneeIds, choices)
-                    },
+                    text = peopleText(values.assigneeIds, choices),
                     onClick = { pick(Picking.People) },
-                    empty = values.assigneeIds.isEmpty(),
-                    label = t("contactsTasks.assignee").takeIf { values.assigneeIds.isNotEmpty() },
+                    label = t("contactsTasks.assignee"),
                 )
             }
         }
-        CustomerRow(
+        if (values.customer != null) CustomerRow(
             customer = values.customer,
             onPick = edits.onCustomer?.let { { pick(Picking.Customer) } },
             onRemove = edits.onCustomer?.let { change -> { change(null) } },
@@ -168,7 +199,7 @@ internal fun TaskFields(
             onOpenConversation = onOpenConversation,
         )
         reminder?.invoke()
-        FieldRow(
+        if (values.address.isNotEmpty() || typing == Typed.Address) FieldRow(
             Icons.Outlined.Place,
             wideAction = if (values.address.isEmpty()) {
                 null
@@ -190,6 +221,7 @@ internal fun TaskFields(
                 maxLength = ADDRESS_MAX_LENGTH,
                 asTyped = !saved,
                 saveFailures = saveFailures,
+                startsFocused = typing == Typed.Address,
             )
             if (values.addressSource != null) {
                 Text(
@@ -200,28 +232,19 @@ internal fun TaskFields(
                 )
             }
         }
-        FieldRow(Icons.AutoMirrored.Outlined.Notes) {
+        if (values.notes.isNotEmpty() || typing == Typed.Notes) FieldRow(Icons.AutoMirrored.Outlined.Notes) {
             FieldText(
                 value = values.notes,
                 onSave = edits.onNotes,
-                label = t("contactsTasks.notesField"),
-                placeholder = t("contactsTasks.addNotes"),
+                label = t("contactsTasks.detailsField"),
+                placeholder = t("contactsTasks.addDetails"),
                 maxLength = TASK_DESCRIPTION_MAX,
                 multiline = true,
                 asTyped = !saved,
                 references = references,
                 saveFailures = saveFailures,
+                startsFocused = typing == Typed.Notes,
             )
-        }
-        if (flagged) {
-            FieldRow(Icons.Outlined.Flag) {
-                FieldButton(
-                    text = t(TaskPriority.labelKey(values.priority)),
-                    onClick = { pick(Picking.Priority) },
-                    label = t("contactsTasks.priority"),
-                    color = if (values.priority == TaskPriority.URGENT) MaterialTheme.colorScheme.error else warningInk(),
-                )
-            }
         }
         if (values.repeat != null) {
             FieldRow(Icons.Outlined.Repeat) {
@@ -241,20 +264,39 @@ internal fun TaskFields(
             }
         }
         FlowRow(
-            Modifier.padding(start = 18.dp, end = 18.dp, top = 4.dp),
+            Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (due == null && bookedDay != null) {
-                IconTextButton(Icons.Outlined.CalendarToday, t("contactsTasks.dueDate"), onClick = { pick(Picking.Due) })
+            if (onBook != null) IconTextButton(Icons.Outlined.EditCalendar, t("contactsTasks.bookTime"), onClick = onBook)
+            if (offersDue) {
+                IconTextButton(Icons.Outlined.CalendarToday, t("contactsTasks.addDueDate"), onClick = { pick(Picking.Due) })
             }
-            if (!flagged) {
-                IconTextButton(Icons.Outlined.Flag, t("contactsTasks.priority"), onClick = { pick(Picking.Priority) })
+            if (values.assigneeIds.isEmpty() && hasCrew) {
+                IconTextButton(Icons.Outlined.Group, t("contactsTasks.assignSomeone"), onClick = { pick(Picking.People) })
             }
             if (values.repeat == null) {
                 IconTextButton(Icons.Outlined.Repeat, t("contactsTasks.repeat"), onClick = { pick(Picking.Repeat) })
             }
-            if (values.labels.isEmpty()) {
-                IconTextButton(Icons.AutoMirrored.Outlined.Label, t("contactsTasks.tagAdd"), onClick = { pick(Picking.Tags) })
+            MoreDetails(
+                listOfNotNull(
+                    RecordAction(CHECKLIST, "contactsTasks.checklist", ActionGroup.STATE).takeIf { onAddChecklist != null },
+                    offer(Picking.Due, "contactsTasks.addDueDate").takeIf { due == null && !offersDue },
+                    offer(Picking.Customer, "contactsTasks.addCustomer").takeIf { values.customer == null && edits.onCustomer != null },
+                    offer(Typed.Address, "contactsTasks.addAnAddress").takeIf { values.address.isEmpty() && typing != Typed.Address },
+                    offer(Typed.Notes, "contactsTasks.addDetails").takeIf { values.notes.isEmpty() && typing != Typed.Notes },
+                    offer(Picking.Priority, "contactsTasks.priority").takeIf { !flagged },
+                    offer(Picking.Tags, "contactsTasks.tagAdd").takeIf { values.labels.isEmpty() },
+                ),
+            ) { chosen ->
+                val typed = Typed.entries.firstOrNull { it.name == chosen }
+                when {
+                    chosen == CHECKLIST -> onAddChecklist?.invoke()
+                    typed == null -> pick(Picking.valueOf(chosen))
+                    else -> {
+                        haptics.tap()
+                        typing = typed
+                    }
+                }
             }
         }
     }
@@ -321,38 +363,50 @@ internal fun TaskFields(
     }
 }
 
+private fun offer(detail: Enum<*>, label: String) = RecordAction(detail.name, label, ActionGroup.STATE)
+
+/** What few tasks need, out of the way until it's asked for. */
+@Composable
+private fun MoreDetails(offers: List<RecordAction>, onChoose: (String) -> Unit) {
+    if (offers.isEmpty()) return
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconTextButton(Icons.Outlined.Add, t("contactsTasks.addMore"), onClick = { open = true })
+        RecordMenu(expanded = open, onDismiss = { open = false }, actions = offers, onSelect = { chosen, _ -> onChoose(chosen) })
+    }
+}
+
 @Composable
 private fun CustomerRow(
-    customer: String?,
+    customer: String,
     onPick: (() -> Unit)?,
     onRemove: (() -> Unit)?,
     onOpen: (() -> Unit)?,
     onOpenConversation: (() -> Unit)?,
 ) {
-    if (customer == null && onPick == null) return
-    val press = if (customer == null) onPick else onOpen ?: onPick
+    val press = onOpen ?: onPick
     FieldRow(
         Icons.Outlined.Person,
         action = {
-            if (customer != null && onOpenConversation != null) {
+            if (onOpenConversation != null) {
                 RowIcon(Icons.AutoMirrored.Outlined.Chat, t("contactsTasks.openConversation"), onOpenConversation)
             }
-            if (customer != null && onRemove != null) {
+            if (onRemove != null) {
                 RowIcon(Icons.Outlined.Close, t("contactsTasks.removeCustomer"), onRemove)
             }
         },
     ) {
         if (press != null) {
-            FieldButton(customer ?: t("contactsTasks.addCustomer"), onClick = press, empty = customer == null)
+            FieldButton(customer, onClick = press)
         } else {
             val style = MaterialTheme.typography.bodyLarge
-            Text(customer.orEmpty(), style = style, modifier = Modifier.padding(vertical = fieldLinePadding(style)))
+            Text(customer, style = style, modifier = Modifier.padding(vertical = fieldLinePadding(style)))
         }
     }
 }
 
 @Composable
-private fun RowIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
+internal fun RowIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(TASK_TOUCH)) {
         Icon(
             icon,

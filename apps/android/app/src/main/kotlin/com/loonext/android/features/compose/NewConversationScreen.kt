@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,7 +34,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Schedule
@@ -74,6 +74,7 @@ import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.features.thread.ComposeBody
 import com.loonext.android.features.thread.MessagingRepository
+import com.loonext.android.features.thread.quietHoursOutcome
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.CenteredLoading
 import com.loonext.android.ui.common.CopyablePhoneNumber
@@ -85,6 +86,8 @@ import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
 import com.loonext.android.ui.theme.isDarkTheme
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.parseServerTime
+import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
@@ -97,6 +100,7 @@ private data class ComposeIntentKey(
     val recipient: String,
     val body: String,
     val photoIds: List<String>,
+    val sendAt: String?,
 )
 
 /**
@@ -212,7 +216,7 @@ private fun NewConversationLoaded(
     // #183 part 3: a Connected-Apps "Text with Loonext" tap seeds the recipient
     // with the tapped number, formatted; the user can still edit it. Seeded once.
     var recipientInput by remember {
-        mutableStateOf(prefillRecipient.orEmpty())
+        mutableStateOf(formatPhone(prefillRecipient))
     }
     var contactMatches by remember { mutableStateOf<List<Contact>>(emptyList()) }
     var fromNumberId by remember(numbers) {
@@ -229,6 +233,9 @@ private fun NewConversationLoaded(
     )
     var sending by remember { mutableStateOf(false) }
     var quietHoursPrompt by remember { mutableStateOf<ComposeBody?>(null) }
+    var sendLaterOpen by remember { mutableStateOf(false) }
+    var pickTimeOpen by remember { mutableStateOf(false) }
+    var quietSchedule by remember { mutableStateOf<ScheduleQuietHoursConfirmation?>(null) }
     var templatePickerOpen by remember { mutableStateOf(false) }
     /** #475: which saved reply is in the box, and what it said on arrival. */
     var templateUse by remember { mutableStateOf<TemplateUse?>(null) }
@@ -278,7 +285,9 @@ private fun NewConversationLoaded(
             cause.code == ApiErrorCode.QUIET_HOURS_CONFIRMATION_REQUIRED
         ) {
             // lastIntent keeps its key — the confirmed resend replays under it.
-            quietHoursPrompt = body
+            val at = parseServerTime(body.send_at)
+            if (at == null) quietHoursPrompt = body
+            else quietSchedule = ScheduleQuietHoursConfirmation(at, quietHoursOutcome(cause)?.localHour)
             return
         }
         scope.launch { snackbar.showSnackbar(cause.userMessage(locale)) }
@@ -299,12 +308,14 @@ private fun NewConversationLoaded(
         }
     }
 
-    fun send(confirmedQuietHours: Boolean = false, resend: ComposeBody? = null) {
+    fun send(confirmedQuietHours: Boolean = false, resend: ComposeBody? = null, at: Instant? = null) {
         if (resend == null && !canSend) return
         val photos = composer.photos
         val bodyText = composer.text.trim()
         val recipientKey = recipientE164 ?: return
-        val intentKey = ComposeIntentKey(recipientKey, bodyText, photos.map { it.id })
+        val intentKey = ComposeIntentKey(
+            recipientKey, bodyText, photos.map { it.id }, at?.toString() ?: resend?.send_at,
+        )
         val existing = lastIntent
         val key = if (existing != null && existing.first == intentKey) existing.second
         else UUID.randomUUID().toString()
@@ -323,6 +334,7 @@ private fun NewConversationLoaded(
             template_id = used?.templateId,
             template_edited = if (used != null) used.body.trim() != bodyText.trim() else null,
             contact_phone_e164 = alternateNumber,
+            send_at = at?.toString(),
         )
         dispatch(request, key)
     }
@@ -464,7 +476,8 @@ private fun NewConversationLoaded(
                             rawE164 != null && contactMatches.isEmpty() ->
                                 t("thread.noContactMatch")
 
-                            rawE164 != null ->
+                            // Written that way in the field, the line would only say it twice.
+                            rawE164 != null && recipientInput.trim() != formatPhone(rawE164) ->
                                 t("thread.willText", "number" to formatPhone(rawE164))
 
                             else -> null
@@ -501,13 +514,6 @@ private fun NewConversationLoaded(
                             }
                         }
                     }
-                }
-
-                // Consent attestation (canvas 3a, D4): the send itself records
-                // consent with the sender's name — shown as a statement of
-                // fact whenever this compose would start a brand-new contact.
-                if (selectedContact == null && rawE164 != null && validDestination) {
-                    ConsentCard()
                 }
 
                 // From-number picker (only when there's a real choice).
@@ -561,21 +567,9 @@ private fun NewConversationLoaded(
                             composer.photos.isNotEmpty(),
                             locale,
                         )
-                        val chars = composer.text.length
-                        val meta = when {
-                            meter.visible && chars > 0 -> t(
-                                "thread.charactersWithMeter",
-                                "meter" to meter.label,
-                                "count" to "$chars",
-                            )
-
-                            meter.visible -> meter.label
-                            chars > 0 -> t("thread.characters", "count" to "$chars")
-                            else -> null
-                        }
-                        if (meta != null) {
+                        if (meter.visible) {
                             Text(
-                                meta,
+                                meter.label,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 10.5.sp,
                                 ),
@@ -583,10 +577,6 @@ private fun NewConversationLoaded(
                                 else MaterialTheme.colorScheme.onSurfaceVariant
                                     .copy(alpha = 0.75f),
                             )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        SecondaryButton(onClick = { templatePickerOpen = true }, compact = true) {
-                            Text(t("thread.templates"))
                         }
                     }
                     // #393: a plain draft about to be SIGNED needs the preview
@@ -626,19 +616,30 @@ private fun NewConversationLoaded(
                         info = composer.mediaInfo,
                     )
                 }
-                Box {
-                    PaperIconButton(
-                        icon = Icons.Outlined.AttachFile,
-                        contentDescription = t("thread.addToMessage"),
-                        onClick = { attachMenuOpen = true },
-                        enabled = composer.photos.size < MAX_PHOTOS,
-                    )
-                    AttachmentMenu(
-                        picker = attachmentPicker,
-                        enabled = composer.photos.size < MAX_PHOTOS,
-                        expanded = attachMenuOpen,
-                        dismiss = { attachMenuOpen = false },
-                    )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box {
+                        PaperIconButton(
+                            icon = Icons.Outlined.AttachFile,
+                            contentDescription = t("thread.addToMessage"),
+                            onClick = { attachMenuOpen = true },
+                            enabled = composer.photos.size < MAX_PHOTOS,
+                        )
+                        AttachmentMenu(
+                            picker = attachmentPicker,
+                            enabled = composer.photos.size < MAX_PHOTOS,
+                            expanded = attachMenuOpen,
+                            dismiss = { attachMenuOpen = false },
+                        )
+                    }
+                    SecondaryButton(onClick = { templatePickerOpen = true }, compact = true) {
+                        Text(t("thread.savedReply"))
+                    }
+                    SecondaryButton(onClick = { sendLaterOpen = true }, enabled = canSend, compact = true) {
+                        Text(t("thread.sendLater"))
+                    }
                 }
 
                 // Destination local time (canvas order: after the message,
@@ -709,6 +710,45 @@ private fun NewConversationLoaded(
         )
     }
 
+    val sendLaterClock = recipientE164?.let { Nanp.sendLaterClock(it, selectedContact?.timezone) }
+    if (sendLaterOpen) {
+        SendLaterSheet(
+            clock = sendLaterClock,
+            onPick = { at ->
+                sendLaterOpen = false
+                send(at = at)
+            },
+            onPickCustom = {
+                sendLaterOpen = false
+                pickTimeOpen = true
+            },
+            onDismiss = { sendLaterOpen = false },
+        )
+    }
+    if (pickTimeOpen) {
+        SendLaterPicker(
+            clock = sendLaterClock,
+            onConfirm = { at ->
+                pickTimeOpen = false
+                send(at = at)
+            },
+            onDismiss = { pickTimeOpen = false },
+        )
+    }
+    quietSchedule?.let { pending ->
+        QuietHoursScheduleDialog(
+            localHour = pending.localHour,
+            onConfirm = {
+                quietSchedule = null
+                send(confirmedQuietHours = true, at = pending.sendAt)
+            },
+            onDismiss = {
+                quietSchedule = null
+                pickTimeOpen = true
+            },
+        )
+    }
+
     quietHoursPrompt?.let { pendingBody ->
         ConfirmDialog(
             title = t("thread.lateThereTitle"),
@@ -732,60 +772,6 @@ private fun NewConversationLoaded(
     }
 }
 
-/**
- * Consent attestation card (canvas 3a). Not a control: D4 records the
- * attestation implicitly on every gate-passing compose, so the card states
- * what sending does — a lime check mark and the recorded-with-your-name copy.
- */
-@Composable
-private fun ConsentCard(modifier: Modifier = Modifier) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Surface(
-                shape = RoundedCornerShape(7.dp),
-                color = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier
-                    .padding(top = 1.dp)
-                    .size(21.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Outlined.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onTertiary,
-                        modifier = Modifier.size(IconSize.Small),
-                    )
-                }
-            }
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Text(
-                    t("thread.consentAsked"),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.5.sp,
-                        lineHeight = 19.sp,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                )
-                Text(
-                    t("thread.consentRecorded"),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.5.sp,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
-    }
-}
 
 /** The To entry: paper pill, ink focus ring, tabular numerals. */
 @Composable

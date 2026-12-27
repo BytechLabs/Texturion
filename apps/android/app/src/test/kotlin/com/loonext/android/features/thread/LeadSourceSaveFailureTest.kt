@@ -19,7 +19,6 @@ import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.ConversationDetail
 import com.loonext.android.core.model.ConversationDetailContact
 import com.loonext.android.core.model.Page
-import com.loonext.android.features.compose.NoteFileUploader
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
@@ -107,7 +106,6 @@ class LeadSourceSaveFailureTest {
                         ThreadController(
                             repo = MessagingRepository(graph.api),
                             meRepo = graph.meRepo,
-                            uploader = NoteFileUploader(graph.api, origin),
                             appContext = app,
                             cache = graph.storeCache,
                             companyId = "c1",
@@ -122,11 +120,10 @@ class LeadSourceSaveFailureTest {
                         MaterialTheme {
                             ContactPanelSheet(
                                 graph = graph,
-                                companyId = "c1",
                                 controller = controller,
                                 members = emptyList(),
                                 onOpenConversation = null,
-                                onOpenTask = null,
+                                onManageTags = {},
                                 onOpenContact = null,
                                 onDismiss = {},
                             )

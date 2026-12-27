@@ -1,6 +1,5 @@
 package com.loonext.android.features.tasks
 
-import android.icu.text.ListFormatter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -93,7 +92,6 @@ import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.isDarkTheme
 import java.time.LocalDate
 import java.time.LocalTime
-import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -167,19 +165,6 @@ internal fun Planner(
         if (loaded?.first == at) loaded = at to next else refresh++
     }
 
-    fun nameOf(id: String) = week?.people?.firstOrNull { it.id == id }?.name
-        ?: AppStrings.translate(locale, "contactsTasks.teammate")
-
-    fun bookedMessage(choice: BookingChoice): String {
-        val days = choice.dates.singleOrNull()?.let { TimestampFormat.weekdayDate(LocalDate.parse(it), false, locale) }
-            ?: AppStrings.translate(locale, "contactsTasks.planDayCount", mapOf("count" to choice.dates.size.toString()))
-        if (choice.assigneeIds.isEmpty()) {
-            return AppStrings.translate(locale, "contactsTasks.planBookedNobody", mapOf("when" to days))
-        }
-        val names = ListFormatter.getInstance(Locale.forLanguageTag(locale)).format(choice.assigneeIds.map(::nameOf))
-        return AppStrings.translate(locale, "contactsTasks.planBooked", mapOf("who" to names, "when" to days))
-    }
-
     /** Shows [change] at once and sends it. Null when it could not be saved, and the week is put back. */
     suspend fun send(at: LocalDate, change: BookingChange): SavedBookings? {
         val before = loaded?.takeIf { it.first == at }?.second
@@ -211,13 +196,8 @@ internal fun Planner(
         // The sheet about the customer's text would cover Undo until its time ran out.
         snapshotFlow { correction }.first { it == null }
         snackbar.currentSnackbarData?.dismiss()
-        val news = listOfNotNull(
-            message,
-            AppStrings.translate(locale, "contactsTasks.planEveryTime").takeIf { saved.repeated },
-            saved.text?.let { textNews(it, locale) },
-        )
         snackbar.showUndo(
-            news.joinToString(" "),
+            saved.news(message, locale),
             AppStrings.translate(locale, "thread.undo"),
         ) { send(at, saved.undo) }
     }
@@ -243,7 +223,7 @@ internal fun Planner(
             }
             booking = null
             choice.dates.minOrNull()?.let { date = LocalDate.parse(it) }
-            save(current.changeFor(choice.copy(taskId = taskId), editing?.let(current::visitOf).orEmpty()), bookedMessage(choice))
+            save(current.changeFor(choice.copy(taskId = taskId), editing?.let(current::visitOf).orEmpty()), bookedMessage(choice, current, locale))
         }
     }
 

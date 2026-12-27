@@ -235,10 +235,10 @@ final class MessagingComposerBannerTests: XCTestCase {
         let copy = bannerCopy(.registrationSuspended)
         XCTAssertEqual(copy.title, "US texting is paused")
         // It must not send the reader hunting for a form to fill in.
-        XCTAssertFalse(copy.body.contains("resubmit"))
-        XCTAssertFalse(copy.body.contains("reviewing"))
+        XCTAssertEqual(copy.body?.contains("resubmit"), false)
+        XCTAssertEqual(copy.body?.contains("reviewing"), false)
         // And it says who is acting on it, because they cannot fix it.
-        XCTAssertTrue(copy.body.contains("we're on it"))
+        XCTAssertEqual(copy.body?.contains("we're on it"), true)
     }
 
     func testSuspensionStillOffersTheCall() {
@@ -379,19 +379,15 @@ final class MessagingComposerBannerTests: XCTestCase {
         // level, so a note-only member also never rings and never gets call
         // notifications — and until this line, nothing anywhere said so. The
         // composer banner is the one place they meet the restriction.
-        let copy = bannerCopy(.numberAccess)
-        XCTAssertTrue(
-            copy.body.lowercased().contains("ring"),
-            "the note-only banner must mention calls: \(copy.body)"
-        )
+        let body = bannerCopy(.numberAccess).body ?? ""
+        XCTAssertTrue(body.lowercased().contains("ring"), "the note-only banner must mention calls: \(body)")
     }
 
-    func testOnlyAnOptOutTheTeamRecordedCanBeRemovedHere() {
-        XCTAssertEqual(
-            bannerFix(.optedOut(carrierBlocked: false), role: MemberRole.member, capMultiplier: nil),
-            .removeOptOut
-        )
-        XCTAssertNil(bannerFix(.optedOut(carrierBlocked: true), role: MemberRole.owner, capMultiplier: nil))
+    func testAnOptOutTheTeamRecordedIsInTheHeader() {
+        XCTAssertTrue(ComposerBanner.optedOut(carrierBlocked: false).isInHeader)
+        // The customer ends this one, so the banner says how.
+        XCTAssertFalse(ComposerBanner.optedOut(carrierBlocked: true).isInHeader)
+        XCTAssertFalse(ComposerBanner.usageCap.isInHeader)
     }
 
     func testASubscriptionProblemIsFixedByWhoeverPays() {
@@ -417,8 +413,8 @@ final class MessagingComposerBannerTests: XCTestCase {
     }
 
     func testTheOwnerIsToldToRaiseTheCapNotThatItHasToBeRaised() {
-        XCTAssertTrue(bannerCopy(.usageCap, fix: .raiseCap).body.contains("Raise the cap"))
-        XCTAssertFalse(bannerCopy(.usageCap).body.contains("Raise the cap"))
+        XCTAssertEqual(bannerCopy(.usageCap, fix: .raiseCap).body?.contains("Raise the cap"), true)
+        XCTAssertEqual(bannerCopy(.usageCap).body?.contains("Raise the cap"), false)
     }
 }
 

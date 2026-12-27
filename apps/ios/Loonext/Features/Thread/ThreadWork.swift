@@ -1,0 +1,420 @@
+import Foundation
+import Observation
+
+/// Two lines of a phone, so the arrow after a long note's words is never cut off.
+private let noteWords = 76
+
+/// What the line under a customer's name says, with the one button for it (D245).
+struct LeadLine: Identifiable {
+    let id: String
+    /// It can wait, so it is said without a colour or a button.
+    var isQuiet = false
+    /// Somebody is expected at the customer's, rather than having something to finish.
+    var isVisit = false
+    let tone: LeadTone
+    let title: String
+    let detail: String
+    var step: NextStep?
+    /// The step is finishing the task, which the circle beside it in the list does too.
+    var isFinishing = false
+}
+
+/// A task of this conversation, and when it is.
+struct WorkTask: Identifiable {
+    let task: TaskItem
+    let when: TaskWhen?
+    let isLate: Bool
+    /// "Booked Thu 9 AM, Sam"
+    let line: String
+
+    var id: String { task.id }
+}
+
+/// What the line under the name needs while the conversation is open.
+@MainActor
+@Observable
+final class ThreadWorkState {
+    /// It changes by itself: a visit gets under way while the screen is open.
+    private(set) var now = Date()
+    /// The note they went to, which is not news any more.
+    var seenNote: String?
+    /// "On my way" went out, so it isn't offered again.
+    var saidOnMyWay = false
+
+    func keepTime() async {
+        while !Task.isCancelled {
+            now = Date()
+            try? await Task.sleep(for: .seconds(60))
+        }
+    }
+}
+
+/// Everything about a customer that is not a text: the money, the tasks and the notes,
+/// and which one of them needs somebody now. The line under the name and the list
+/// behind it both read this, so they can't disagree.
+///
+/// Mirrors `apps/web/src/components/thread/use-work.ts`.
+struct ThreadWork {
+    /// Nil when no money and no task is open, and nobody left a note to see.
+    let lead: LeadLine?
+    /// Open ones first, soonest first, then the done ones.
+    let tasks: [WorkTask]
+    /// Said yes to with no day yet. The money already lists it, with the way to book it.
+    let sold: Set<String>
+    let tasksFailed: Bool
+    /// Pinned ones first, finished ones last.
+    let notes: [Message]
+    /// To where it was written. From then on it is no news.
+    let openNote: @MainActor (_ noteId: String) -> Void
+}
+
+/// Who is looking, and what they may do from here.
+struct WorkViewer {
+    let userId: String
+    let memberNames: [String: String]
+    let canWrite: Bool
+    /// The customer can be texted from here, so "On my way" can go out.
+    let canText: Bool
+}
+
+extension ThreadWork {
+    @MainActor
+    init(
+        _ state: ThreadWorkState,
+        controller: ThreadController,
+        money: ThreadMoney,
+        viewer: WorkViewer,
+        locale: String?,
+        onShowNote: @escaping @MainActor (_ noteId: String) -> Void
+    ) {
+        let now = state.now
+        let words = LeadWords(
+            state: state, controller: controller, money: money, viewer: viewer, locale: locale
+        )
+        var all: [TaskItem] = []
+        if case .ready(let rows)? = controller.conversationTasks { all = rows }
+        let groups = groupTasks(all.filter { !$0.done }, now: now)
+        let open = groups.flatMap { group in
+            group.rows.map { words.task($0.task, when: $0.when, isLate: group.group == .overdue) }
+        }
+        let today = groups.first { $0.group == .today }?.rows ?? []
+
+        // A note that became a task is that task here, so it isn't said twice.
+        let taskNotes = Set(all.compactMap(\.message_id))
+        let kept = controller.notes.filter { !taskNotes.contains($0.id) }
+        var news = kept.first { $0.sent_by_user_id != viewer.userId }
+        if news?.id == state.seenNote { news = nil }
+
+        let facts = LeadFacts(
+            now: isoTimestamp(now),
+            seen_until: controller.seenUntil,
+            payments: money.payments.map(Self.fact),
+            quotes: money.quotes.map(Self.fact),
+            tasks: open.map { row in
+                let due = today.first { $0.id == row.id }
+                return LeadTask(
+                    id: row.id,
+                    today: due != nil,
+                    today_at: due?.when?.at.map(isoTimestamp),
+                    overdue: row.isLate
+                )
+            },
+            note: news.map { note in
+                LeadNote(
+                    id: note.id,
+                    created_at: note.created_at,
+                    lines_since: linesSince(note.created_at, controller.messages)
+                )
+            }
+        )
+        if let found = conversationLead(facts) {
+            if let news, found.id == news.id {
+                lead = words.note(news)
+            } else {
+                lead = words.line(found, tasks: open)
+            }
+        } else {
+            lead = nil
+        }
+        let finished = all.filter(\.done).map { words.task($0, when: taskWhen($0, now: now), isLate: false) }
+        tasks = open + finished
+        let toBook = Set(money.lines.compactMap(\.toBook))
+        sold = toBook.intersection(open.filter { $0.when == nil }.map(\.id))
+        if case .failed? = controller.conversationTasks { tasksFailed = true } else { tasksFailed = false }
+        notes = kept.enumerated()
+            .sorted { (noteRank($0.element), $0.offset) < (noteRank($1.element), $1.offset) }
+            .map(\.element)
+        openNote = { noteId in
+            state.seenNote = noteId
+            onShowNote(noteId)
+        }
+    }
+
+    private static func fact(_ row: PaymentRequest) -> LeadPayment {
+        LeadPayment(
+            id: row.id,
+            state: row.resolvedState.rawValue,
+            paid_at: row.paid_at,
+            late: isLate(row),
+            undelivered: row.failed_text != nil
+        )
+    }
+
+    private static func fact(_ quote: Quote) -> LeadQuote {
+        LeadQuote(
+            id: quote.id,
+            status: quote.shownStatus(),
+            to_book: quote.task?.booked == false,
+            can_send: quote.allowed_actions?.contains("send") == true,
+            can_remind: quote.allowed_actions?.contains("remind") == true,
+            undelivered: quote.failed_text != nil
+        )
+    }
+}
+
+/// About how many lines of a phone's screen were written after something.
+private func linesSince(_ at: String, _ messages: [Message]) -> Int {
+    messages.filter { $0.created_at > at }
+        .reduce(0) { $0 + linesOf($1.body, hasMedia: !$1.attachments.isEmpty) }
+}
+
+private func isoTimestamp(_ date: Date) -> String { ISO8601DateFormatter().string(from: date) }
+
+private func noteRank(_ note: Message) -> Int {
+    if note.done_at != nil { return 2 }
+    return note.pinned_at != nil ? 0 : 1
+}
+
+/// The start of a note in one line, or what is on it.
+func noteSnippet(_ note: Message, locale: String?) -> String {
+    let words = oneLine(note.body)
+    guard words.isEmpty else { return words }
+    let key: String
+    switch MediaKind.of(note.attachments.first?.content_type) {
+    case .image: key = "thread.photo"
+    case .video: key = "thread.videoAttachment"
+    default: key = "thread.fileAttachment"
+    }
+    return AppStrings.translate(locale, key)
+}
+
+/// What each kind of thing says on the line.
+@MainActor
+private struct LeadWords {
+    let state: ThreadWorkState
+    let controller: ThreadController
+    let money: ThreadMoney
+    let viewer: WorkViewer
+    let locale: String?
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(locale, key, vars)
+    }
+
+    private func name(_ userId: String?) -> String {
+        userId.flatMap { viewer.memberNames[$0] } ?? t("thread.teammate")
+    }
+
+    /// "Sam", "Sam and you", "Sam, Alex, and Dana".
+    private func crew(_ task: TaskItem) -> String? {
+        let names = task.assigneeIds.map { $0 == viewer.userId ? t("thread.you") : name($0) }
+        return names.isEmpty ? nil : listed(names, locale: locale)
+    }
+
+    /// An amount stays in one piece where the line has to wrap.
+    private func whole(_ amount: String) -> String {
+        amount.replacingOccurrences(of: " ", with: "\u{00A0}")
+    }
+
+    private func step(of id: String) -> NextStep? { money.lines.first { $0.id == id }?.main }
+
+    /// The text itself says that it failed and offers to send it again, so while it can be seen nothing else does.
+    private func canSee(_ messageId: String) -> Bool {
+        guard let text = controller.messages.first(where: { $0.id == messageId }) else { return false }
+        return linesSince(text.created_at, controller.messages) < linesInSight
+    }
+
+    private func undelivered(_ id: String, title: String, detail: String, _ failed: FailedText?) -> LeadLine {
+        var line = LeadLine(id: id, tone: .failed, title: title, detail: detail)
+        if let failed, failed.send_again, !canSee(failed.message_id) { line.step = step(of: id) }
+        return line
+    }
+
+    /// "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it.
+    func task(_ task: TaskItem, when: TaskWhen?, isLate: Bool) -> WorkTask {
+        let booked = isLate ? "thread.leadWasBooked" : "contactsTasks.bookedWhen"
+        let due = isLate ? "thread.leadWasDue" : "contactsTasks.dueWhen"
+        let day = when.map {
+            t(
+                $0.booked ? booked : due,
+                ["when": formatWhen($0, now: state.now, underHeading: false, locale: locale)]
+            )
+        }
+        let line = [day, crew(task)].compactMap { $0 }.joined(separator: ", ")
+        return WorkTask(task: task, when: when, isLate: isLate, line: line.capitalizedFirst)
+    }
+
+    func note(_ note: Message) -> LeadLine {
+        let words = "\(name(note.sent_by_user_id)): \(noteSnippet(note, locale: locale))"
+        let start = words.prefix(noteWords - 1).trimmingCharacters(in: .whitespaces)
+        return LeadLine(
+            id: note.id, tone: .note, title: words.count > noteWords ? start + "…" : words, detail: ""
+        )
+    }
+
+    func line(_ lead: Lead, tasks: [WorkTask]) -> LeadLine? {
+        if let row = money.payments.first(where: { $0.id == lead.id }) { return payment(lead.kind, row) }
+        if let row = money.quotes.first(where: { $0.id == lead.id }) { return quote(lead.kind, row) }
+        return tasks.first { $0.id == lead.id }.flatMap { task(lead, $0) }
+    }
+
+    private func payment(_ kind: LeadKind, _ row: PaymentRequest) -> LeadLine {
+        let said = ["amount": whole(row.amountLabel(locale: locale))]
+        if kind == .undelivered {
+            return undelivered(
+                row.id, title: t("thread.leadRequestFailed", said), detail: row.description, row.failed_text
+            )
+        }
+        if kind == .paid {
+            return LeadLine(id: row.id, tone: .good, title: t("thread.leadPaid", said), detail: row.description)
+        }
+        if kind == .disputed {
+            return LeadLine(id: row.id, tone: .late, title: t("thread.leadDisputed", said), detail: row.description)
+        }
+        // Everything they owe, so nobody takes the first amount for all of it.
+        let owed = money.payments.filter { $0.resolvedState == .requested || $0.can("mark_paid") }
+        if owed.count > 1 || kind.isQuiet {
+            let currency = row.billingCurrency
+            let sum = formatMoneyIn(
+                owed.reduce(0) { $0 + $1.amount_cents }, currency, audience: currency, locale: locale
+            )
+            return LeadLine(
+                // None of the amounts stands for all of them.
+                id: owed.count > 1 ? "owed" : row.id,
+                isQuiet: kind.isQuiet,
+                tone: kind.isQuiet ? .plain : .late,
+                title: t("payments.owes", ["amount": whole(sum)]),
+                detail: owed.count > 1
+                    ? t("thread.leadAndMore", ["what": row.description, "count": String(owed.count - 1)])
+                    : row.description
+            )
+        }
+        return LeadLine(
+            id: row.id,
+            tone: .late,
+            title: owedTitle(row, now: state.now, locale: locale),
+            detail: row.description,
+            step: step(of: row.id)
+        )
+    }
+
+    private func quote(_ kind: LeadKind, _ row: Quote) -> LeadLine {
+        let said = ["amount": whole(row.amountLabel(locale: locale))]
+        if kind == .undelivered {
+            return undelivered(
+                row.id, title: t("thread.leadQuoteFailed", said), detail: row.description, row.failed_text
+            )
+        }
+        if kind.isQuiet {
+            return LeadLine(
+                id: row.id, isQuiet: true, tone: .plain,
+                title: t("quotes.lineFor", said), detail: row.description
+            )
+        }
+        let title: String
+        switch kind {
+        case .toBook: title = "thread.leadSaidYes"
+        case .draft: title = "thread.leadNotSent"
+        default: title = "thread.leadNoAnswer"
+        }
+        return LeadLine(
+            id: row.id,
+            tone: kind == .toBook ? .good : .plain,
+            title: t(title, said),
+            detail: row.description,
+            step: step(of: row.id)
+        )
+    }
+
+    private func task(_ lead: Lead, _ row: WorkTask) -> LeadLine? {
+        let isVisit = row.when?.booked == true
+        if lead.kind.isQuiet {
+            return LeadLine(
+                id: row.id, isQuiet: true, isVisit: isVisit, tone: .plain,
+                title: row.task.title, detail: row.line
+            )
+        }
+        guard let when = row.when else { return nil }
+        let said = formatWhen(when, now: state.now, underHeading: false, locale: locale)
+        if lead.kind == .overdue {
+            return LeadLine(
+                id: row.id,
+                isVisit: isVisit,
+                tone: .late,
+                title: t(isVisit ? "thread.leadWasBooked" : "thread.leadWasDue", ["when": said]),
+                detail: row.task.title,
+                step: done(row.task),
+                isFinishing: true
+            )
+        }
+        let day = isVisit
+            ? said.prefix(1).uppercased() + said.dropFirst()
+            : t("contactsTasks.dueWhen", ["when": said])
+        let isMine = row.task.assigneeIds.isEmpty || row.task.assigneeIds.contains(viewer.userId)
+        // Whoever told them so in a text, which everybody here can see.
+        let coming = OnMyWay.onTheWay(controller.messages, now: state.now)
+        let goes = isMine && coming == nil && lead.under_way != true ? onMyWay() : nil
+        // Nobody has been there yet, so there is nothing to mark done.
+        let isAhead = isVisit && lead.under_way != true && coming == nil
+        return LeadLine(
+            id: row.id,
+            isVisit: isVisit,
+            tone: .today,
+            title: onTheWay(coming) ?? [day, crew(row.task)].compactMap { $0 }.joined(separator: ", "),
+            detail: row.task.title,
+            step: goes ?? (isAhead ? nil : done(row.task)),
+            isFinishing: goes == nil
+        )
+    }
+
+    /// Who is on the way there, and about when they said they'd arrive. Nil when nobody is.
+    private func onTheWay(_ coming: OnTheWay?) -> String? {
+        guard let coming, coming.isDriving else { return nil }
+        let time = TimestampFormat.briefClock(coming.thereAt, locale: locale)
+        if coming.by == viewer.userId { return t("thread.leadYouOnTheWay", ["time": time]) }
+        return t("thread.leadOnTheWay", ["name": name(coming.by), "time": time])
+    }
+
+    private func done(_ task: TaskItem) -> NextStep? {
+        guard viewer.canWrite, task.doneToggleAllowed else { return nil }
+        let label = t("contactsTasks.markDone")
+        let controller = controller
+        return NextStep(label: label, actions: [LineAction(id: "done", label: label) {
+            controller.toggleTaskDone(task)
+        }])
+    }
+
+    /// #520: "On my way, about 20 minutes", sent while walking to the van. On the day of
+    /// the work it is the button on the line: one press, then how far off they are, and
+    /// that press sends it. Nil once it went, or when they can't be texted.
+    private func onMyWay() -> NextStep? {
+        guard viewer.canText, !state.saidOnMyWay else { return nil }
+        let (state, controller) = (state, controller)
+        // The customer reads this one, so it is in their language.
+        let body = OnMyWay.bodyFor(
+            contact: controller.conversation?.contact.locale, company: controller.company?.locale
+        )
+        return NextStep(
+            label: t(OnMyWay.Copy.action),
+            actions: OnMyWay.presets.map { minutes in
+                LineAction(id: String(minutes), label: OnMyWay.presetLabel(minutes)) {
+                    state.saidOnMyWay = controller.sendText(
+                        body: OnMyWay.text(minutes, template: body), photos: []
+                    )
+                }
+            },
+            // It says that pressing one sends a text, so that is no surprise.
+            heading: t(OnMyWay.Copy.prompt)
+        )
+    }
+}

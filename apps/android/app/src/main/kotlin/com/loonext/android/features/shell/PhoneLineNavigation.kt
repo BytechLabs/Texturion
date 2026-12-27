@@ -31,11 +31,17 @@ internal fun selectedPhoneLine(numbers: List<PhoneNumberSummary>, rememberedId: 
     return lines.firstOrNull { it.id == rememberedId } ?: lines.firstOrNull()
 }
 
+/** "Main office, (415) 556-0100", or only the number until somebody names it. */
+internal fun phoneLineName(line: PhoneNumberSummary): String {
+    val number = formatPhone(line.number_e164)
+    return line.label?.trim()?.ifEmpty { null }?.let { "$it, $number" } ?: number
+}
+
 @Composable
 internal fun PhoneLineMenu(
     numbers: List<PhoneNumberSummary>,
     selected: PhoneNumberSummary?,
-    allowAll: Boolean,
+    allowAll: Boolean = false,
     onSelect: (String?) -> Unit,
     labelKey: String = "shell.phoneLine",
     allowCopy: Boolean = true,
@@ -47,10 +53,7 @@ internal fun PhoneLineMenu(
     val options = buildList<SelectOption<String?>> {
         if (allowAll) add(SelectOption(null, all))
         lines.forEach { line ->
-            val number = formatPhone(line.number_e164)
-            val label = line.label?.trim()?.takeIf { it.isNotEmpty() }
-            val title = label?.let { "$it, $number" } ?: number
-            add(SelectOption(line.id, title, copyValue = line.number_e164.takeIf { allowCopy }))
+            add(SelectOption(line.id, phoneLineName(line), copyValue = line.number_e164.takeIf { allowCopy }))
         }
     }
     SelectField(options = options, selected = selected?.id, onSelect = onSelect, label = t(labelKey))

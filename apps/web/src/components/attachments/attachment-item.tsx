@@ -2,23 +2,15 @@
 
 import { LoadError } from "@/components/ui/load-error";
 import {
-  Download,
   FileText,
   ImageOff,
-  Loader2,
-  MoreHorizontal,
   ShieldAlert,
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { RecordContextMenu, RecordHoverMenu } from "@/components/ui/record-menu";
 import { useT } from "@/i18n/provider";
 import {
   openWithFreshUrl,
@@ -27,10 +19,10 @@ import {
 } from "@/lib/api/attachments";
 import { ApiError } from "@/lib/api/error";
 import { Timestamp } from "@/components/ui/timestamp";
+import type { RecordAction } from "@/lib/record-actions/types";
 import { cn } from "@/lib/utils";
 
 import { useThumbnailReveal } from "@/components/thread/attachment-image";
-import { formatBytes } from "@/components/thread/gallery-grouping";
 
 import { attachmentLabel, isImageAttachment } from './derived-attachments';
 import type { AttachmentLike } from './derived-attachments';
@@ -50,9 +42,10 @@ export type { AttachmentLike } from "./derived-attachments";
  * union alike; it only needs the `AttachmentLike` columns.
  *
  * `meta`, when supplied, is a short origin tag appended to the sub-line
- * (Message / Note / Legacy in the task drawer). `onRemove`, when supplied,
- * renders a quiet trailing delete control (the D30 free-space path) — callers
- * gate it to rows the API can actually delete (generic only, never MMS).
+ * (Message / Note / Legacy in the task drawer). Pressing the row opens the file;
+ * holding it, or right-clicking, offers what else it can do. `onRemove` puts a
+ * delete there (the D30 free-space path): callers gate it to rows the API can
+ * actually delete (generic only, never MMS).
  */
 export function AttachmentItem({
   attachment,
@@ -63,23 +56,33 @@ export function AttachmentItem({
   meta?: string;
   onRemove?: () => void;
 }) {
+  const t = useT();
+  const [reporting, setReporting] = useState(false);
+  const label = attachmentLabel(attachment);
   const row = isImageAttachment(attachment) ? (
     <ImageAttachmentRow attachment={attachment} meta={meta} />
   ) : (
     <FileAttachmentRow attachment={attachment} meta={meta} />
   );
 
-  // #317: the actions menu is on EVERY attachment now, not only the deletable
-  // ones. Reporting matters most for the files nobody here chose — a customer's
-  // texted-in photo, which is exactly the arm that has no delete.
+  // #317: reporting is on every attachment, not only the deletable ones. It matters
+  // most for the files nobody here chose, like a customer's texted-in photo.
+  const actions: RecordAction[] = [
+    { id: "report", label: t("misc.reportFile"), icon: ShieldAlert, group: "primary", allowed: true, onSelect: () => setReporting(true) },
+    { id: "delete", label: t("common.delete"), icon: Trash2, group: "danger", destructive: true, allowed: onRemove !== undefined, onSelect: onRemove },
+  ];
   return (
-    <div className="flex items-center gap-1">
-      <div className="min-w-0 flex-1">{row}</div>
-      <AttachmentActions
-        attachment={attachment}
-        onRemove={onRemove}
-      />
-    </div>
+    <>
+      <RecordContextMenu actions={actions}>
+        <div className="group/message relative">
+          {row}
+          <span className="absolute right-2 top-1/2 -translate-y-1/2">
+            <RecordHoverMenu actions={actions} label={t("misc.attachmentActionsAria", { name: label })} />
+          </span>
+        </div>
+      </RecordContextMenu>
+      <ReportFileDialog file={reporting ? attachment : null} onClose={() => setReporting(false)} />
+    </>
   );
 }
 
@@ -90,7 +93,7 @@ export function AttachmentItem({
  * (#106) returns not_found on purpose — hiding its existence — so the only way
  * to get a 403 from the URL mint is a reported file.
  */
-function heldReason(error: unknown): string | null {
+export function heldReason(error: unknown): string | null {
   return error instanceof ApiError && error.code === "forbidden"
     ? error.message
     : null;
@@ -121,106 +124,40 @@ function HeldRow({ label, reason }: { label: string; reason: string }) {
   );
 }
 
-/**
- * The trailing controls, collapsed into one overflow menu.
- *
- * Report is on every attachment; Delete exists only where the API can actually
- * delete (generic rows, never a customer's MMS). Two trailing icon buttons on a
- * row this compact is clutter, and the second one arriving is exactly the
- * moment to collapse them — so both live behind the triple dot and the row
- * keeps one visual job.
- *
- * Reporting asks first. It affects everyone, and an accidental tap that pulls a
- * customer's photo from the whole crew's view is worth one deliberate beat —
- * but only one, because hesitation is how somebody ends up opening the file
- * instead of flagging it.
- */
-function AttachmentActions({
-  attachment,
-  onRemove,
-}: {
-  attachment: AttachmentLike;
-  onRemove?: () => void;
-}) {
+/** Asks before a file is held for everybody. One dialog, opened from a row's menu or a photo's. */
+export function ReportFileDialog({ file, onClose }: { file: AttachmentLike | null; onClose: () => void }) {
   const t = useT();
-  const [confirming, setConfirming] = useState(false);
   const report = useReportAttachment();
-  const label = attachmentLabel(attachment);
-
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+    <Dialog open={file !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-md">
+        <DialogTitle>{t("misc.reportFileTitle")}</DialogTitle>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {t("misc.reportFileBodyBefore")}{" "}
+          <span className="text-foreground">{file && attachmentLabel(file)}</span>{" "}
+          {t("misc.reportFileBodyAfter")}
+        </p>
+        {report.isError && <p className="text-sm text-destructive">{report.error.message}</p>}
+        <div className="mt-2 flex justify-end gap-2">
           <button
             type="button"
-            aria-label={t("misc.attachmentActionsAria", { name: label })}
-            className="tap-target flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 ease-out hover:bg-secondary hover:text-foreground"
+            onClick={onClose}
+            className="rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors duration-150 ease-out hover:bg-secondary"
           >
-            {report.isPending ? (
-              <Loader2 className="size-4 animate-spin" strokeWidth={1.75} aria-hidden />
-            ) : (
-              <MoreHorizontal className="size-4" strokeWidth={1.75} aria-hidden />
-            )}
+            {t("common.cancel")}
           </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setConfirming(true)}>
-            <ShieldAlert className="size-4" strokeWidth={1.75} aria-hidden />
-            {t("misc.reportFile")}
-          </DropdownMenuItem>
-          {onRemove && (
-            <DropdownMenuItem onSelect={onRemove}>
-              <Trash2 className="size-4" strokeWidth={1.75} aria-hidden />
-              {t("common.delete")}
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <Dialog open={confirming} onOpenChange={setConfirming}>
-        <DialogContent className="max-w-md">
-          <DialogTitle>{t("misc.reportFileTitle")}</DialogTitle>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {t("misc.reportFileBodyBefore")}{" "}
-            <span className="text-foreground">{label}</span>{" "}
-            {t("misc.reportFileBodyAfter")}
-          </p>
-          {report.isError && (
-            <p className="text-sm text-destructive">{report.error.message}</p>
-          )}
-          <div className="mt-2 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setConfirming(false)}
-              className="rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors duration-150 ease-out hover:bg-secondary"
-            >
-              {t("common.cancel")}
-            </button>
-            <button
-              type="button"
-              disabled={report.isPending}
-              onClick={() =>
-                report.mutate(
-                  { attachmentId: attachment.id },
-                  { onSuccess: () => setConfirming(false) },
-                )
-              }
-              className="rounded-md bg-destructive px-3 py-2 text-sm font-medium text-white transition-colors duration-150 ease-out hover:opacity-90 disabled:opacity-50"
-            >
-              {report.isPending
-                ? t("misc.reportingFile")
-                : t("misc.reportFileAction")}
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </>
+          <button
+            type="button"
+            disabled={report.isPending}
+            onClick={() => file && report.mutate({ attachmentId: file.id }, { onSuccess: onClose })}
+            className="rounded-md bg-destructive px-3 py-2 text-sm font-medium text-white transition-colors duration-150 ease-out hover:opacity-90 disabled:opacity-50"
+          >
+            {report.isPending ? t("misc.reportingFile") : t("misc.reportFileAction")}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
-}
-
-/** The "Image · 24 KB · Note" sub-line, dropping absent parts. */
-function subLine(parts: (string | null | undefined)[]): string {
-  return parts.filter((part): part is string => Boolean(part)).join(", ");
 }
 
 function ImageAttachmentRow({
@@ -244,7 +181,6 @@ function ImageAttachmentRow({
     "original",
   );
   const label = attachmentLabel(attachment);
-  const size = formatBytes(attachment.size_bytes);
 
   const imageHeld = heldReason(url.error);
   if (imageHeld) return <HeldRow label={label} reason={imageHeld} />;
@@ -272,7 +208,7 @@ function ImageAttachmentRow({
         onClick={() => setOpen(true)}
         disabled={!loaded}
         aria-label={t("misc.attachmentOpenAria", { name: label })}
-        className="flex w-full items-center gap-3 rounded-lg border border-border bg-background px-3 py-2 text-left transition-colors duration-150 ease-out hover:bg-app-hover disabled:cursor-default"
+        className="flex w-full items-center gap-3 rounded-lg border border-border bg-background px-3 py-2 text-left transition-colors duration-150 ease-out hover:bg-app-hover disabled:cursor-default md:pr-10"
       >
         <span className="relative size-10 shrink-0 overflow-hidden rounded-md border border-border bg-muted">
           {!loaded && (
@@ -296,7 +232,7 @@ function ImageAttachmentRow({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm text-foreground">{label}</span>
           <span className="block text-[11px] tabular-nums text-muted-foreground">
-            {subLine([t("misc.attachmentKindImage"), size, meta])},{" "}
+            {meta && `${meta}, `}
             <Timestamp at={attachment.created_at} style="short" />
           </span>
         </span>
@@ -337,10 +273,6 @@ function FileAttachmentRow({
   const t = useT();
   const url = useAttachmentUrl(attachment.id, true, "original");
   const label = attachmentLabel(attachment);
-  const size = formatBytes(attachment.size_bytes);
-  const typeLabel =
-    attachment.content_type?.split("/").pop()?.toUpperCase() ??
-    t("misc.attachmentKindFile");
 
   const fileHeld = heldReason(url.error);
   if (fileHeld) return <HeldRow label={label} reason={fileHeld} />;
@@ -372,23 +304,15 @@ function FileAttachmentRow({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm text-foreground">{label}</span>
         <span className="block text-[11px] tabular-nums text-muted-foreground">
-          {subLine([typeLabel, size, meta])},{" "}
+          {meta && `${meta}, `}
           <Timestamp at={attachment.created_at} style="short" />
         </span>
       </span>
-      <Download
-        className={cn(
-          "size-4 shrink-0 text-muted-foreground",
-          !href && "opacity-40",
-        )}
-        strokeWidth={1.75}
-        aria-hidden
-      />
     </>
   );
 
   const className =
-    "flex items-center gap-3 rounded-lg border border-border bg-background px-3 py-2.5 transition-colors duration-150 ease-out";
+    "flex items-center gap-3 rounded-lg border border-border bg-background px-3 py-2.5 transition-colors duration-150 ease-out md:pr-10";
 
   if (!href) {
     return (

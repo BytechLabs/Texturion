@@ -11,13 +11,13 @@ import org.junit.Test
  */
 class MessageMergeTest {
 
-    private fun message(id: String, status: String?, body: String = "hi") = Message(
+    private fun message(id: String, status: String?, body: String = "hi", at: String = "10:00:00") = Message(
         id = id,
         conversation_id = "c1",
         direction = "outbound",
         body = body,
         status = status,
-        created_at = "2026-07-26T10:00:00Z",
+        created_at = "2026-07-26T${at}Z",
     )
 
     @Test
@@ -60,5 +60,13 @@ class MessageMergeTest {
         val merged = mergeMessagesFirstPage(existing, fresh)
         assertEquals("sent", merged.first { it.id == "m1" }.status)
         assertEquals(2, merged.size)
+    }
+
+    @Test
+    fun `a note deleted by somebody else goes and older pages stay`() {
+        val existing = listOf("m4" to "13", "m3" to "12", "m2" to "11", "m1" to "10")
+            .map { (id, hour) -> message(id, null, at = "$hour:00:00") }
+        val merged = mergeMessagesFirstPage(existing, listOf(existing[0], existing[2]))
+        assertEquals(listOf("m4", "m2", "m1"), merged.map { it.id })
     }
 }

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   bothClocks,
-  bothClocksSpoken,
   CLOCK_CHOICE_DEFAULT,
   CLOCK_CHOICE_LABELS,
   instantForWallClock,
@@ -84,17 +83,6 @@ describe("two clocks (#539)", () => {
     const there = wall("2026-08-11T15:00:00Z", "America/St_Johns");
     const here = wall("2026-08-11T15:00:00Z", "America/Toronto");
     expect(bothClocks(there, here)).toContain(":30");
-  });
-
-  it("speaks the difference as a sentence, not as punctuation", () => {
-    // A middot is announced as "middle dot" or skipped entirely, and neither is
-    // a sentence.
-    const there = wall("2026-08-11T15:00:00Z", "America/Vancouver");
-    const here = wall("2026-08-11T15:00:00Z", "America/Toronto");
-    expect(bothClocksSpoken(there, here)).toContain("which is");
-    expect(bothClocksSpoken(there, here)).not.toContain("·");
-    // And says nothing extra when there is nothing to say, like its twin.
-    expect(bothClocksSpoken(there, there)).toBe(there);
   });
 
   it("ignores padding a formatter added on one side only", () => {

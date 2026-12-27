@@ -12,6 +12,30 @@ package com.loonext.android.core.i18n
 object PaymentsStrings : AppStrings.Section {
     override val en = mapOf(
         "payments.askAction" to "Ask for payment",
+        "payments.recordAction" to "New payment",
+        "payments.workDone" to "Work done",
+        "payments.alreadyPaid" to "Already paid",
+        "payments.stillOwed" to "Save as owed",
+        "payments.markPaid" to "Mark paid",
+        "payments.paidCash" to "Paid in cash",
+        "payments.paidCheque" to "Paid by cheque",
+        "payments.paidTransfer" to "Paid by transfer",
+        "payments.paidOther" to "Paid another way",
+        "payments.owes" to "{amount} owed",
+        "payments.lineIs" to "{state}, {amount}",
+        "payments.cancelRequest" to "No longer owed",
+        "payments.showMore" to "{count} more",
+        "payments.showLess" to "Show less",
+        "payments.moreFor" to "More for {what}",
+        "payments.byCard" to "Card",
+        "payments.byCash" to "Cash",
+        "payments.byCheque" to "Cheque",
+        "payments.byTransfer" to "Transfer",
+        "payments.byOther" to "Another way",
+        "payments.markedPaid" to "{amount} marked as paid.",
+        "payments.notPaid" to "Mark not paid",
+        "payments.recorded" to "{amount} recorded.",
+        "payments.changeFailed" to "That didn't save. Try again.",
         "payments.amountLabel" to "Amount",
         "payments.descriptionLabel" to "What for",
         "payments.theyWillReceive" to "They will receive:",
@@ -24,7 +48,6 @@ object PaymentsStrings : AppStrings.Section {
         "payments.refundedBack" to "{amount} went back to them.",
         "payments.disputedNote" to
             "Their bank has pulled this back. Stripe has emailed you what it needs.",
-        "payments.cancelAria" to "Cancel the {amount} request for {description}",
 
         /*
          * ── When the amount is refused ────────────────────────────────────────
@@ -69,11 +92,11 @@ object PaymentsStrings : AppStrings.Section {
         // #228 — the six states of a payment request, one word each. Masculine
         // singular: the badge sits beside the amount, so what it describes
         // reads as le paiement.
-        "payments.stateWaiting" to "Waiting",
+        "payments.stateWaiting" to "Owed",
         "payments.statePaid" to "Paid",
         "payments.stateRefunded" to "Refunded",
         "payments.stateDisputed" to "Disputed",
-        "payments.stateCancelled" to "Cancelled",
+        "payments.stateCancelled" to "No longer owed",
         "payments.stateExpired" to "Expired",
         "payments.payoutActionFinish" to "Finish setting up",
         "payments.payoutActionOpenStripe" to "Open Stripe",
@@ -104,6 +127,30 @@ object PaymentsStrings : AppStrings.Section {
 
     override val frCA = mapOf(
         "payments.askAction" to "Demander un paiement",
+        "payments.recordAction" to "Nouveau paiement",
+        "payments.workDone" to "Travaux effectués",
+        "payments.alreadyPaid" to "Déjà payé",
+        "payments.stillOwed" to "Noter comme dû",
+        "payments.markPaid" to "Marquer payé",
+        "payments.paidCash" to "Payé en argent comptant",
+        "payments.paidCheque" to "Payé par chèque",
+        "payments.paidTransfer" to "Payé par virement",
+        "payments.paidOther" to "Payé autrement",
+        "payments.owes" to "{amount} à payer",
+        "payments.lineIs" to "{state}, {amount}",
+        "payments.cancelRequest" to "N'est plus dû",
+        "payments.showMore" to "{count} de plus",
+        "payments.showLess" to "Afficher moins",
+        "payments.moreFor" to "Autres actions : {what}",
+        "payments.byCard" to "Carte",
+        "payments.byCash" to "Comptant",
+        "payments.byCheque" to "Chèque",
+        "payments.byTransfer" to "Virement",
+        "payments.byOther" to "Autre moyen",
+        "payments.markedPaid" to "{amount}, c'est payé.",
+        "payments.notPaid" to "Marquer non payé",
+        "payments.recorded" to "{amount} noté.",
+        "payments.changeFailed" to "L'enregistrement a échoué. Réessayez.",
         "payments.amountLabel" to "Montant",
         "payments.descriptionLabel" to "Pour quoi",
         "payments.theyWillReceive" to "Le client recevra :",
@@ -116,7 +163,6 @@ object PaymentsStrings : AppStrings.Section {
         "payments.refundedBack" to "{amount} leur a été remboursé.",
         "payments.disputedNote" to
             "Leur banque a repris ce paiement. Stripe vous a écrit pour la suite.",
-        "payments.cancelAria" to "Annuler la demande de {amount} pour {description}",
 
         // ── When the amount is refused ────────────────────────────────────────
         "payments.amountTooSmall" to
@@ -137,11 +183,11 @@ object PaymentsStrings : AppStrings.Section {
         "payments.payoutReadyTitle" to "Prêt à encaisser des paiements",
         "payments.payoutReadyDetail" to "Demandez un acompte ou un paiement final depuis n'importe quelle conversation. Cela arrive comme un texto ordinaire avec un lien, et l'argent va dans votre compte bancaire.",
         "payments.payoutActionSetUp" to "Configurer les paiements",
-        "payments.stateWaiting" to "En attente",
+        "payments.stateWaiting" to "À payer",
         "payments.statePaid" to "Payé",
         "payments.stateRefunded" to "Remboursé",
         "payments.stateDisputed" to "Contesté",
-        "payments.stateCancelled" to "Annulé",
+        "payments.stateCancelled" to "N'est plus dû",
         "payments.stateExpired" to "Expiré",
         "payments.payoutActionFinish" to "Terminer la configuration",
         "payments.payoutActionOpenStripe" to "Ouvrir Stripe",

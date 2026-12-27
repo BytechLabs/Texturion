@@ -57,6 +57,8 @@ data class Call(
     /** When the line was picked up — the #210 live-duration anchor. */
     val answered_at: String? = null,
     val started_at: String,
+    /** D258: somebody has talked to them since this missed call or voicemail. */
+    val returned: Boolean = false,
     /** Only on GET /v1/calls/:sessionId (the call's own page). */
     val ended_at: String? = null,
     val has_voicemail: Boolean? = null,

@@ -148,11 +148,17 @@ const fixedSurfaces = [
     ready: '[role="menu"]',
   },
   {
-    path: THREAD,
-    label: "conversation attachments",
+    path: `${THREAD}?panel=work`,
+    label: "conversation money, tasks and notes",
     auth: true,
-    open: ['role=button[name="More actions"]', 'role=menuitem[name="View attachments"]'],
-    ready: 'role=dialog[name="Attachments"]',
+    ready: 'role=button[name="Photos and files"]',
+  },
+  {
+    path: `${THREAD}?panel=work`,
+    label: "conversation photos and files",
+    auth: true,
+    open: ['role=button[name="Photos and files"]'],
+    ready: 'role=dialog[name="Photos and files"]',
   },
   {
     path: "/onboarding/name",

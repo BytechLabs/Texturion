@@ -8,22 +8,30 @@ import SwiftUI
 
 // MARK: - Marks on rows
 
-/// "High" / "Urgent" with a flag, in a label colour (never a fill, so it reads
+extension TaskPriority {
+    /// Urgent looks the same on a task as on a conversation.
+    var symbol: String { self == .urgent ? "exclamationmark.triangle" : "flag" }
+    var ink: Color { self == .urgent ? BrandColor.destructive : BrandColor.overdueAmber }
+}
+
+/// "High" / "Urgent" with its sign, in a label colour (never a fill, so it reads
 /// in both themes). Low, normal and none draw nothing.
 struct TaskPriorityMark: View {
     let priority: TaskPriority
+    /// On a coloured row, the row's own.
+    var ink: Color?
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
         if priority.isFlagged {
             HStack(spacing: 3) {
-                Image(systemName: "flag.fill")
+                Image(systemName: priority.symbol)
                     .font(.scaled(IconSize.small, weight: .semibold))
                 Text(AppStrings.translate(appLocale, priority.labelKey))
                     .font(.golos(11, weight: .semibold))
             }
-            .foregroundStyle(priority == .urgent ? BrandColor.destructive : BrandColor.overdueAmber)
+            .foregroundStyle(ink ?? priority.ink)
             .accessibilityElement(children: .combine)
         }
     }

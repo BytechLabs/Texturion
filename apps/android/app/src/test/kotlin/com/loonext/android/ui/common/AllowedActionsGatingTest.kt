@@ -14,14 +14,14 @@ import org.junit.Test
 class AllowedActionsGatingTest {
     private fun conversationIds(allowed: List<String>?, closed: Boolean = false) = conversationActions(
         ConversationActionsInput(
-            unread = false, closed = closed, pinned = false, deferred = false, muted = false,
-            followed = false, spam = false, blocked = false,
+            unread = false, closed = closed, waiting = false, urgent = false, pinned = false, hasReminder = false, muted = false,
+            followed = false, hears = true, spam = false, blocked = false,
             optOut = OptOutState(optedOut = false, carrierEnforced = false),
             viewer = RecordViewer.of(MemberRole.OWNER), hasMembers = true,
-            surface = ConversationSurface(canOpen = false, hasGallery = true, hasCatchUp = true, hasNewTask = true),
+            surface = ConversationSurface(canOpen = false, hasCatchUp = true),
             allowedActions = allowed,
         ),
-    ).visibleIds()
+    ).visible().flatMap { action -> action.inside.map { it.id }.ifEmpty { listOf(action.id) } }
 
     @Test
     fun `a null list allows everything and an empty one allows nothing`() {

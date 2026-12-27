@@ -1,0 +1,328 @@
+[
+  {
+    "name": "one that went is never left out",
+    "messages": [
+      {
+        "id": "a",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "delivered",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:00:00Z",
+        "attachments": []
+      },
+      {
+        "id": "b",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "delivered",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:10:00Z",
+        "attachments": []
+      }
+    ],
+    "resent": {}
+  },
+  {
+    "name": "one that didn't go stays while nobody sent it again",
+    "messages": [
+      {
+        "id": "a",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "failed",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:00:00Z",
+        "attachments": []
+      }
+    ],
+    "resent": {}
+  },
+  {
+    "name": "sent again and it went",
+    "messages": [
+      {
+        "id": "a",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "failed",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:00:00Z",
+        "attachments": []
+      },
+      {
+        "id": "b",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "delivered",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:10:00Z",
+        "attachments": []
+      }
+    ],
+    "resent": {
+      "a": "b"
+    }
+  },
+  {
+    "name": "sent again and still on its way",
+    "messages": [
+      {
+        "id": "a",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "failed",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:00:00Z",
+        "attachments": []
+      },
+      {
+        "id": "b",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "queued",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:10:00Z",
+        "attachments": []
+      }
+    ],
+    "resent": {
+      "a": "b"
+    }
+  },
+  {
+    "name": "sent again twice, and only the last one says it didn't go",
+    "messages": [
+      {
+        "id": "a",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "failed",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:00:00Z",
+        "attachments": []
+      },
+      {
+        "id": "b",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "failed",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:10:00Z",
+        "attachments": []
+      },
+      {
+        "id": "c",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "failed",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:20:00Z",
+        "attachments": []
+      }
+    ],
+    "resent": {
+      "a": "c",
+      "b": "c"
+    }
+  },
+  {
+    "name": "spaces around the words don't matter",
+    "messages": [
+      {
+        "id": "a",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "failed",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:00:00Z",
+        "attachments": []
+      },
+      {
+        "id": "b",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "delivered",
+        "body": " $240 flat. Want me to book you in? ",
+        "created_at": "2026-11-12T09:10:00Z",
+        "attachments": []
+      }
+    ],
+    "resent": {
+      "a": "b"
+    }
+  },
+  {
+    "name": "other words are another text",
+    "messages": [
+      {
+        "id": "a",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "failed",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:00:00Z",
+        "attachments": []
+      },
+      {
+        "id": "b",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "delivered",
+        "body": "$220 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:10:00Z",
+        "attachments": []
+      }
+    ],
+    "resent": {}
+  },
+  {
+    "name": "the customer saying the same isn't sending it again",
+    "messages": [
+      {
+        "id": "a",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "failed",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:00:00Z",
+        "attachments": []
+      },
+      {
+        "id": "b",
+        "conversation_id": "c1",
+        "direction": "inbound",
+        "status": "received",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:10:00Z",
+        "attachments": []
+      }
+    ],
+    "resent": {}
+  },
+  {
+    "name": "a note with the same words isn't either",
+    "messages": [
+      {
+        "id": "a",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "failed",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:00:00Z",
+        "attachments": []
+      },
+      {
+        "id": "b",
+        "conversation_id": "c1",
+        "direction": "note",
+        "status": "delivered",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:10:00Z",
+        "attachments": []
+      }
+    ],
+    "resent": {}
+  },
+  {
+    "name": "one that went before it doesn't stand for it",
+    "messages": [
+      {
+        "id": "a",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "delivered",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:00:00Z",
+        "attachments": []
+      },
+      {
+        "id": "b",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "failed",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:10:00Z",
+        "attachments": []
+      }
+    ],
+    "resent": {}
+  },
+  {
+    "name": "a photo that didn't go stays",
+    "messages": [
+      {
+        "id": "a",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "failed",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:00:00Z",
+        "attachments": [
+          {
+            "id": "p",
+            "content_type": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "b",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "delivered",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:10:00Z",
+        "attachments": []
+      }
+    ],
+    "resent": {}
+  },
+  {
+    "name": "no words to compare",
+    "messages": [
+      {
+        "id": "a",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "failed",
+        "body": "",
+        "created_at": "2026-11-12T09:00:00Z",
+        "attachments": []
+      },
+      {
+        "id": "b",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "delivered",
+        "body": "",
+        "created_at": "2026-11-12T09:10:00Z",
+        "attachments": []
+      }
+    ],
+    "resent": {}
+  },
+  {
+    "name": "the same words two days later are a new text",
+    "messages": [
+      {
+        "id": "a",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "failed",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-12T09:00:00Z",
+        "attachments": []
+      },
+      {
+        "id": "b",
+        "conversation_id": "c1",
+        "direction": "outbound",
+        "status": "delivered",
+        "body": "$240 flat. Want me to book you in?",
+        "created_at": "2026-11-14T09:10:00Z",
+        "attachments": []
+      }
+    ],
+    "resent": {}
+  }
+]

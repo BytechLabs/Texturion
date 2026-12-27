@@ -57,8 +57,65 @@ private struct DoneMark: View {
     }
 }
 
-/// What this task waits on, what waits on it, and the task it belongs to. Links are added
-/// from the task's menu.
+/// The tasks this one waits on. One that is done holds nothing up, and is back if somebody opens it again.
+func blockersOf(_ links: [TaskLink]) -> [TaskLink] {
+    links.filter { $0.relation == TaskRelation.blockedBy && !$0.done }
+}
+
+/// Pressing one opens the task. Holding it takes the link off.
+private struct LinkPress<Label: View>: View {
+    let link: TaskLink
+    let spoken: String
+    let onRemove: @MainActor (TaskLink) -> Void
+    @ViewBuilder let label: () -> Label
+
+    @Environment(\.appLocale) private var appLocale
+
+    private static var remove: [RecordAction] {
+        [RecordAction(id: "remove", labelKey: "taskRefs.removeLink", group: .danger, destructive: true)]
+    }
+
+    var body: some View {
+        Button {
+            AppRouter.shared.openTaskId = link.task_id
+        } label: {
+            HStack(spacing: 10) {
+                label()
+                Image(systemName: "chevron.right")
+                    .font(.scaled(IconSize.small, weight: .medium))
+                    .foregroundStyle(BrandColor.muted500)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(spoken)
+        // The line through it can't be heard.
+        .accessibilityValue(link.done ? AppStrings.translate(appLocale, "taskRefs.stateDone") : "")
+        .recordContextMenu(Self.remove) { _, _ in onRemove(link) }
+    }
+}
+
+/// What can't start until another task is done, said right under its name.
+struct TaskBlockers: View {
+    let links: [TaskLink]
+    let onRemove: @MainActor (TaskLink) -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        let blockedBy = AppStrings.translate(appLocale, TaskRelation.labelKey(TaskRelation.blockedBy))
+        ForEach(links) { link in
+            LinkPress(link: link, spoken: blockedBy + " " + link.title, onRemove: onRemove) {
+                TaskRow(icon: "pause.circle", iconColor: BrandColor.ink) {
+                    Text(blockedBy).font(.golos(15, weight: .semibold)) + Text(" " + link.title)
+                }
+            }
+        }
+    }
+}
+
+/// What waits on this task, and the task it belongs to. Links are added from the task's menu.
 struct TaskLinksSection: View {
     let links: [TaskLink]
     let onRemove: @MainActor (TaskLink) -> Void
@@ -84,28 +141,13 @@ struct TaskLinksSection: View {
     }
 
     private func linkRow(_ row: TaskLink) -> some View {
-        HStack(spacing: 10) {
-            DoneMark(done: row.done)
-            Button {
-                AppRouter.shared.openTaskId = row.task_id
-            } label: {
-                Text("\(taskNumberLabel(row.number)) \(row.title)")
-                    .font(.golos(15))
-                    .foregroundStyle(row.done ? BrandColor.muted600 : BrandColor.ink)
-                    .strikethrough(row.done)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            TaskRowIconButton(
-                title: AppStrings.translate(
-                    appLocale,
-                    "taskRefs.removeLink",
-                    ["task": "\(taskNumberLabel(row.number)) \(row.title)"]
-                ),
-                icon: "xmark"
-            ) { onRemove(row) }
+        LinkPress(link: row, spoken: row.title, onRemove: onRemove) {
+            Text(row.title)
+                .font(.golos(15))
+                .foregroundStyle(row.done ? BrandColor.muted600 : BrandColor.ink)
+                .strikethrough(row.done)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         }
     }
 }
@@ -130,10 +172,6 @@ struct LinkedTasksSection: View {
     let companyId: String
     let target: LinkedTasksTarget
     let onOpenTask: @MainActor (String) -> Void
-    /// #717: tasks a list beside this one already shows, so none appears
-    /// twice. Passing it also means this list continues that one, so it says
-    /// nothing at all rather than "none" when nothing is left.
-    var shownElsewhere: Set<String>? = nil
     /// #740: show this many rows, then "Show all". Nil shows every row.
     var limit: Int? = nil
 
@@ -144,23 +182,18 @@ struct LinkedTasksSection: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private var visibleTasks: [LinkedTask] {
-        guard let shownElsewhere else { return tasks }
-        return tasks.filter { !shownElsewhere.contains($0.id) }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if failed && tasks.isEmpty {
                 Text(AppStrings.translate(appLocale, "taskRefs.linkedLoadFailed"))
                     .font(.golos(13))
                     .foregroundStyle(BrandColor.muted500)
-            } else if loaded && tasks.isEmpty && shownElsewhere == nil {
+            } else if loaded && tasks.isEmpty {
                 Text(AppStrings.translate(appLocale, "taskRefs.linkedEmpty"))
                     .font(.golos(13))
                     .foregroundStyle(BrandColor.muted500)
             }
-            ForEach(limit == nil || showAll ? visibleTasks : Array(visibleTasks.prefix(limit ?? 0))) { task in
+            ForEach(limit == nil || showAll ? tasks : Array(tasks.prefix(limit ?? 0))) { task in
                 Button {
                     onOpenTask(task.id)
                 } label: {
@@ -189,12 +222,12 @@ struct LinkedTasksSection: View {
                 }
                 .buttonStyle(.plain)
             }
-            if let limit, !showAll, visibleTasks.count > limit {
+            if let limit, !showAll, tasks.count > limit {
                 Button(
                     AppStrings.translate(
                         appLocale,
                         "contactsTasks.showAll",
-                        ["count": String(visibleTasks.count)]
+                        ["count": String(tasks.count)]
                     )
                 ) { showAll = true }
                     .buttonStyle(.secondary)

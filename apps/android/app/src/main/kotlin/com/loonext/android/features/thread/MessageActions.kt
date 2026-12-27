@@ -20,10 +20,12 @@ import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,7 +44,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.Message
+import com.loonext.android.core.model.MessageDirection
+import com.loonext.android.core.model.MessageStatus
+import com.loonext.android.core.time.parseServerTime
+import java.time.ZoneId
 import com.loonext.android.features.compose.AttachmentPicker
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.MessageActionId
@@ -60,15 +67,21 @@ import com.loonext.android.core.time.TimestampFormat
 @Composable
 fun MessageActionsSheet(
     message: Message,
+    /** The customer, the teammate who wrote it, or the automation. */
+    authorName: String,
+    /** The customer's own zone, when it is known. */
+    theirZone: ZoneId?,
+    viewer: RecordViewer,
+    meUserId: String,
     onToggleDone: () -> Unit,
     onTogglePin: () -> Unit,
     onRetry: () -> Unit,
     onMakeTask: () -> Unit,
-    /** Null when the member may not write notes. */
-    onAddFiles: (() -> Unit)?,
+    onOpenTask: () -> Unit,
+    onEdit: () -> Unit,
+    onAddFiles: () -> Unit,
     onCopied: () -> Unit,
-    /** #691: null when the member lacks records.delete. */
-    onDelete: (() -> Unit)? = null,
+    onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -77,16 +90,15 @@ fun MessageActionsSheet(
         // #180 contract: sheet roots scroll so rows are reachable at ANY
         // viewport height (inert on tall screens).
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            // #720: the exact time with its zone; a bubble's own line shows only the clock.
             Text(
-                TimestampFormat.exact(message.created_at, LocalAppLocale.current),
-                style = MaterialTheme.typography.labelMedium,
+                messageDetails(message, authorName, theirZone, LocalAppLocale.current),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )
             // #712: the rows ARE the message's action list. The long-press sheet is
             // the only surface a bubble has, and it draws what messageActions says.
-            messageActions(message, RecordViewer(canWrite = onAddFiles != null, canDelete = onDelete != null))
+            messageActions(message, viewer, meUserId)
                 .visible()
                 .forEach { action ->
                     ActionRow(
@@ -101,6 +113,10 @@ fun MessageActionsSheet(
                                 clipboard.setText(AnnotatedString(message.body))
                                 onCopied()
                                 onDismiss()
+                            }
+                            MessageActionId.EDIT -> {
+                                haptics.tap()
+                                onEdit()
                             }
                             MessageActionId.DONE -> {
                                 haptics.confirm()
@@ -122,13 +138,17 @@ fun MessageActionsSheet(
                                 haptics.tap()
                                 onMakeTask()
                             }
+                            MessageActionId.OPEN_TASK -> {
+                                haptics.tap()
+                                onOpenTask()
+                            }
                             MessageActionId.ADD_FILES -> {
                                 haptics.tap()
-                                onAddFiles?.invoke()
+                                onAddFiles()
                             }
                             MessageActionId.DELETE -> {
                                 haptics.tap()
-                                onDelete?.invoke()
+                                onDelete()
                             }
                         }
                     }
@@ -136,6 +156,25 @@ fun MessageActionsSheet(
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+/** Who, when and whether it arrived: what a text leaves out, said in its menu (D245). */
+internal fun messageDetails(message: Message, authorName: String, theirZone: ZoneId?, locale: String): String {
+    val at = parseServerTime(message.created_at)
+    val theirs = theirZone?.takeIf { at != null && it.rules.getOffset(at) != ZoneId.systemDefault().rules.getOffset(at) }
+    return listOfNotNull(
+        authorName,
+        TimestampFormat.label(message.created_at, TimestampFormat.Style.CLOCK, locale),
+        if (at != null && theirs != null) {
+            AppStrings.translate(locale, "thread.sentTheirTime", mapOf("time" to TimestampFormat.clock(at, theirs, locale)))
+        } else {
+            null
+        },
+        AppStrings.translate(locale, "thread.delivered").takeIf {
+            message.direction == MessageDirection.OUTBOUND && message.status == MessageStatus.DELIVERED
+        },
+        message.edited_at?.let { AppStrings.translate(locale, "contactsTasks.commentEdited") },
+    ).joinToString(", ")
 }
 
 /** Where the files for a note come from. */
@@ -160,9 +199,11 @@ internal fun AddFilesSheet(picker: AttachmentPicker, onDismiss: () -> Unit) {
 
 private fun messageActionIcon(id: String): ImageVector = when (id) {
     MessageActionId.COPY_TEXT -> Icons.Outlined.ContentCopy
+    MessageActionId.EDIT -> Icons.Outlined.Edit
     MessageActionId.RETRY -> Icons.Outlined.Refresh
     MessageActionId.DONE -> Icons.Outlined.CheckCircle
     MessageActionId.MAKE_TASK -> Icons.Outlined.AddTask
+    MessageActionId.OPEN_TASK -> Icons.Outlined.TaskAlt
     MessageActionId.PIN -> Icons.Outlined.PushPin
     MessageActionId.ADD_FILES -> Icons.Outlined.AttachFile
     else -> Icons.Outlined.Delete

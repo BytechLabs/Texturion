@@ -90,23 +90,6 @@ enum TwoClocks {
         )
     }
 
-    /// The same two facts spelled out, for VoiceOver.
-    ///
-    /// A comma is only a pause, and "8:00 AM their time, 11:00 AM yours" does not say
-    /// that the two are the same moment.
-    static func bothClocksSpoken(
-        _ theirs: String,
-        _ mine: String? = nil,
-        locale: String? = nil
-    ) -> String {
-        let t = theirs.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let mine, !sameClock(t, mine) else { return t }
-        let m = mine.trimmingCharacters(in: .whitespacesAndNewlines)
-        return AppStrings.translate(
-            locale, "domain.twoClocksSpoken", ["there": t, "here": m]
-        )
-    }
-
     /// Which clock a typed time is being read in — the switch #539 asks for
     /// ("why cant i choose? let me switch?").
     ///

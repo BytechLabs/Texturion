@@ -2,7 +2,7 @@
 
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Flag, Plus, Repeat, X } from "lucide-react";
+import { Flag, Plus, Repeat, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import type { ReactElement } from "react";
 
@@ -49,9 +49,15 @@ import type { RepeatDraft, RepeatEndKind, RepeatKind, RepeatUnit, TaskScope } fr
 // Priority
 // ---------------------------------------------------------------------------
 
+/** Urgent looks the same on a task as on a conversation. */
+export const PRIORITY_SIGNS = {
+  urgent: { icon: TriangleAlert, ink: "text-destructive" },
+  high: { icon: Flag, ink: "text-warning" },
+} as const;
+
 /**
- * The flag on a row, card or map pin. Only high and urgent are drawn: a flag on
- * everything is a flag on nothing. The word travels with the icon so colour is
+ * The sign on a row, card or map pin. Only high and urgent are drawn: a sign on
+ * everything is a sign on nothing. The word travels with the icon so colour is
  * never the only signal.
  */
 export function PriorityMark({
@@ -63,16 +69,16 @@ export function PriorityMark({
 }) {
   const t = useT();
   if (!isFlaggedPriority(priority)) return null;
-  const urgent = priority === "urgent";
+  const { icon: Icon, ink } = PRIORITY_SIGNS[priority];
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 text-[11px] font-medium",
-        urgent ? "text-destructive" : "text-warning",
+        "inline-flex items-center gap-1 text-[11px] font-semibold",
+        ink,
         className,
       )}
     >
-      <Flag className="size-3" strokeWidth={2} fill="currentColor" aria-hidden />
+      <Icon className="size-3" strokeWidth={2} aria-hidden />
       {t(priorityLabelKey(priority))}
     </span>
   );

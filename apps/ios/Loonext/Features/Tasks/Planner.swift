@@ -195,11 +195,6 @@ struct Planner: View {
         TimestampFormat.weekdayAndDay(PlannerClock.day(day), locale: appLocale, timeZone: .gmt)
     }
 
-    /// "Thu Dec 24"
-    private func shortDay(_ day: String) -> String {
-        TimestampFormat.weekdayDate(PlannerClock.day(day), includeYear: false, locale: appLocale, timeZone: .gmt)
-    }
-
     // MARK: - Week and day
 
     private var weekBar: some View {
@@ -407,19 +402,8 @@ struct Planner: View {
         guard let week else { return nil }
         form = nil
         if let first = choice.dates.min() { date = first }
-        save(days.change(for: choice, editing: editing.map(days.visit) ?? []), in: week.days[0], message: bookedMessage(choice, in: week))
+        save(days.change(for: choice, editing: editing.map(days.visit) ?? []), in: week.days[0], message: week.bookedMessage(choice, locale: appLocale))
         return nil
-    }
-
-    private func bookedMessage(_ choice: BookingChoice, in week: PlannerWeek) -> String {
-        let when = choice.dates.count == 1
-            ? shortDay(choice.dates[0])
-            : text("contactsTasks.planDayCount", ["count": String(choice.dates.count)])
-        if choice.assigneeIds.isEmpty { return text("contactsTasks.planBookedNobody", ["when": when]) }
-        let names = choice.assigneeIds.map { id in
-            week.person(id)?.shownName(locale: appLocale) ?? text("contactsTasks.teammate")
-        }
-        return text("contactsTasks.planBooked", ["who": namesInWords(names, locale: appLocale), "when": when])
     }
 
     private func remove(_ bookings: [PlannerBooking], later: Bool) {
@@ -448,11 +432,9 @@ struct Planner: View {
                 show(saved.week)
                 correction = saved.correction
                 if let message {
-                    let everyTime = saved.repeated == true ? text("contactsTasks.planEveryTime") : nil
-                    let news = [message, everyTime, saved.text?.news(locale: appLocale)]
                     let undoable = Toast.undoable(
                         id: nextNotice(),
-                        text: news.compactMap { $0 }.joined(separator: " "),
+                        text: saved.news(message, locale: appLocale),
                         locale: appLocale
                     ) {
                         save(saved.undo, in: day, message: nil)
