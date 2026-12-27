@@ -144,7 +144,7 @@ struct ForYouFixture {
              "business_hours":{"leads":10,"answered":10,"median_seconds":240},
              "after_hours":{"leads":4,"answered":2,"median_seconds":5400},
              "by_number":[
-              {"phone_number_id":"n2","number_e164":"+14155560177","leads":5,"answered":4,"median_seconds":660},
+              {"phone_number_id":"n2","number_e164":"+14155560177","label":"Truck line","leads":5,"answered":4,"median_seconds":660},
               {"phone_number_id":"n1","number_e164":"+14155560100","leads":9,"answered":8,"median_seconds":300}],
              "by_member":null,"per_member_enabled":false,
              "baseline":{"leads":5,"answered":5,"median_seconds":10800},"baseline_unavailable":null,

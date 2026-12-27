@@ -57,7 +57,7 @@ struct MoneyOwedPanel: View {
         let isRequestLate = isLate(request)
         if request.reminded_at != nil, !request.can("remind") {
             return MenuRowNote(
-                text: AppStrings.translate(appLocale, "quotes.reminded"), symbol: "paperplane",
+                text: AppStrings.translate(appLocale, isRequestLate ? "payments.lateReminded" : "quotes.reminded"), symbol: "paperplane",
                 color: isRequestLate ? BrandColor.overdueAmber : BrandColor.muted600
             )
         }

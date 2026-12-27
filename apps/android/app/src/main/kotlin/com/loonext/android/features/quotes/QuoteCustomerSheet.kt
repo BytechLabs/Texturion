@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.AppStrings
@@ -153,10 +154,11 @@ fun QuoteCustomerSheet(
                         price == null -> t("quotes.sendQuote")
                         else -> t("quotes.sendFor", "amount" to price)
                     },
+                    textAlign = TextAlign.Center,
                 )
             }
             SecondaryButton(onClick = { save(sendNow = false) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Text(t("quotes.saveDraft"))
+                Text(t("quotes.saveDraft"), textAlign = TextAlign.Center)
             }
         }
     }

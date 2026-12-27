@@ -90,7 +90,7 @@ enum ThreadStrings {
             "quotes.sendFor":
                 "Send for {amount}",
             "quotes.addPrice": "Add another price",
-            "quotes.priceName": "Name",
+            "quotes.priceName": "Option",
             "quotes.priceNameOf": "Name of price {number}",
             "quotes.priceAmountOf": "Amount of price {number}",
             "quotes.removePrice": "Remove price {number}",
@@ -927,7 +927,7 @@ enum ThreadStrings {
             "quotes.sendFor":
                 "Envoyer pour {amount}",
             "quotes.addPrice": "Ajouter un autre prix",
-            "quotes.priceName": "Nom",
+            "quotes.priceName": "Option",
             "quotes.priceNameOf": "Nom du prix {number}",
             "quotes.priceAmountOf": "Montant du prix {number}",
             "quotes.removePrice": "Retirer le prix {number}",

@@ -151,35 +151,36 @@ private fun SatisfactionBody(
     Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 13.dp, bottom = 10.dp)) {
         // At large text the words go under the figure instead of beside it in a narrow column.
         FlowRow(itemVerticalAlignment = Alignment.Bottom) {
-            // #540: the mark, in place of the star. A star beside a score out of
-            // five was decoration — it said "this is a rating", which the words
-            // already say. The ring says how far up the scale the month landed,
-            // which is the fact a glance wants and cannot get from "4.2" without
-            // already knowing the ceiling.
-            ProportionRing(
-                value = (report.average ?: 0.0).toFloat(),
-                total = 5f,
-                label = t(
-                    "inbox.satisfactionRingAria",
-                    "score" to SatisfactionFormat.format(report.average),
-                    "count" to report.answered.toString(),
-                ),
-                color = accentMark(),
-                // #540: 26, not 18. At the smaller size a 4.6-out-of-5 arc
-                // and a closed circle are indistinguishable, so the mark
-                // carried nothing — it read as an icon that happened to be
-                // round. Web made this change and both phones kept the size
-                // its own comment rejects.
-                size = 26.dp,
-                modifier = Modifier.padding(bottom = 2.dp),
-            )
-            Text(
-                SatisfactionFormat.format(report.average),
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                modifier = Modifier.padding(start = 7.dp, end = 6.dp),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // #540: the mark, in place of the star. A star beside a score out of
+                // five was decoration — it said "this is a rating", which the words
+                // already say. The ring says how far up the scale the month landed,
+                // which is the fact a glance wants and cannot get from "4.2" without
+                // already knowing the ceiling.
+                ProportionRing(
+                    value = (report.average ?: 0.0).toFloat(),
+                    total = 5f,
+                    label = t(
+                        "inbox.satisfactionRingAria",
+                        "score" to SatisfactionFormat.format(report.average),
+                        "count" to report.answered.toString(),
+                    ),
+                    color = accentMark(),
+                    // #540: 26, not 18. At the smaller size a 4.6-out-of-5 arc
+                    // and a closed circle are indistinguishable, so the mark
+                    // carried nothing — it read as an icon that happened to be
+                    // round. Web made this change and both phones kept the size
+                    // its own comment rejects.
+                    size = 26.dp,
+                )
+                Text(
+                    SatisfactionFormat.format(report.average),
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    modifier = Modifier.padding(start = 7.dp, end = 6.dp),
+                )
+            }
             Text(
                 t("inbox.satisfactionOutOfFive", "count" to report.answered.toString()),
                 style = MaterialTheme.typography.bodySmall,

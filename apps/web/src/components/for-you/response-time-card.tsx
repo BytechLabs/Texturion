@@ -143,16 +143,20 @@ function Rows({ report, t }: { report: ResponseTimeReport; t: Translate }) {
         </>
       )}
       {/* #482: only when leads arrived on more than one number, slowest first. The server decides. */}
-      {numbers.map((number) => (
-        <Row key={number.phone_number_id} label={formatPhone(number.number_e164)} value={inWords(t, number.median_seconds)} />
-      ))}
-      {members?.map((member) => (
-        <Row
-          key={member.user_id}
-          label={member.name ?? t("inbox.responseMemberFallback")}
-          value={inWords(t, member.median_seconds)}
-        />
-      ))}
+      <div className={cn(hasBothHalves && numbers.length > 0 && "pt-2")}>
+        {numbers.map((number) => (
+          <Row key={number.phone_number_id} label={number.label ?? formatPhone(number.number_e164)} value={inWords(t, number.median_seconds)} />
+        ))}
+      </div>
+      <div className={cn((hasBothHalves || numbers.length > 0) && members?.length && "pt-2")}>
+        {members?.map((member) => (
+          <Row
+            key={member.user_id}
+            label={member.name ?? t("inbox.responseMemberFallback")}
+            value={inWords(t, member.median_seconds)}
+          />
+        ))}
+      </div>
       {hasBothHalves && report.split_truncated && (
         <p className="pt-1.5 text-[11px] text-app-muted-2">
           {t("inbox.responseSplitTruncated", { limit: report.split_row_limit })}

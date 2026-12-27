@@ -202,6 +202,8 @@ data class ResponseTimeNumber(
     val phone_number_id: String,
     /** The number a person would recognise, e.g. "+14165551234". */
     val number_e164: String,
+    /** What the crew calls it, when somebody named it. */
+    val label: String? = null,
     val leads: Int = 0,
     val answered: Int = 0,
     val median_seconds: Double? = null,

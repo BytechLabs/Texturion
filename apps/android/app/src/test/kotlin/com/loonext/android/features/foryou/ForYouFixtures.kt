@@ -115,7 +115,7 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
         recentCalls = listOf(
             Call(
                 id = "k1", call_session_id = "s1", caller_e164 = "+14155560134", contact_name = "Dana Whitcomb", conversation_id = "c1",
-                outcome = CallOutcome.ANSWERED, direction = "inbound", forward_seconds = 184, started_at = ago(90),
+                outcome = CallOutcome.ANSWERED, direction = "inbound", forward_seconds = 184, started_at = ago(30),
             ),
             Call(
                 id = "k2", call_session_id = "s2", caller_e164 = "+14155560155", contact_name = "Leo Martin", conversation_id = "c9",
@@ -139,7 +139,7 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
             business_hours = ResponseTimeSide(leads = 10, answered = 10, median_seconds = 240.0),
             after_hours = ResponseTimeSide(leads = 4, answered = 2, median_seconds = 5_400.0),
             by_number = listOf(
-                ResponseTimeNumber("n2", "+14155560177", leads = 5, answered = 4, median_seconds = 660.0),
+                ResponseTimeNumber("n2", "+14155560177", label = "Truck line", leads = 5, answered = 4, median_seconds = 660.0),
                 ResponseTimeNumber("n1", "+14155560100", leads = 9, answered = 8, median_seconds = 300.0),
             ),
             baseline = ResponseTimeBaseline(leads = 5, answered = 5, median_seconds = 10_800.0),
