@@ -15,6 +15,7 @@ const env = completeEnv();
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
 const MEMBER_ID = "0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a";
 const TASK_ID = "77777777-0000-4000-8000-000000000001";
+const LATER_SERIES = "77777777-0000-4000-8000-0000000000e1";
 const app = buildTestApp(plannerRoutes);
 
 let auth: TestAuth;
@@ -30,11 +31,12 @@ function planWith(customer_text: { customer: string; on: boolean } | null) {
   };
 }
 
-async function book(texts: string[], saved: object, asked?: object) {
+async function book(texts: string[], saved: object, asked?: object, there: object[] = []) {
   const sb = supabaseStub(env);
   sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
   sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => planWith({ customer: "Ana", on: false }));
   sb.on("GET", "/rest/v1/task_assignees", () => []);
+  sb.on("GET", "/rest/v1/task_schedule_blocks", () => there);
   sb.on("GET", "/rest/v1/conversations", () => [{ contact_phone_e164: "+14165550182", contacts: null }]);
   sb.on("POST", "/rest/v1/rpc/api_planner_save_repeating", () => ({ outcome: "ok", correction: null, ...saved }));
   stubFetch(jwksRoute(auth), sb.route);
@@ -126,12 +128,44 @@ describe("booking a visit", () => {
     });
   });
 
+  it("keeps the visit that is there when Book is pressed again after a lost answer, and Undo takes it away", async () => {
+    const there = "77777777-0000-4000-8000-0000000000d1";
+    const { sent, answer } = await book([], {}, undefined, [{
+      id: there, task_id: TASK_ID, assignee_id: MEMBER_ID, starts_at: "2027-01-07T14:00:00+00:00", ends_at: "2027-01-07T16:00:00+00:00", locked: false,
+    }]);
+    expect((sent as { p_blocks: { id: string }[] }).p_blocks.map(({ id }) => id)).toEqual([there]);
+    expect(answer).toMatchObject({ undo: { save: [], remove: [there] } });
+    const longer = await book([], {}, undefined, [{
+      id: there, task_id: TASK_ID, assignee_id: MEMBER_ID, starts_at: "2027-01-07T14:00:00+00:00", ends_at: "2027-01-07T19:00:00+00:00", locked: false,
+    }]);
+    expect((longer.sent as { p_blocks: { id: string }[] }).p_blocks[0].id).not.toBe(there);
+  });
+
+  it("tells nobody about an Undo that lands before they were told, and what a repeat said goes back", async () => {
+    const series = [{ id: LATER_SERIES, visits: null, assignee_ids: [MEMBER_ID] }];
+    vi.mocked(tellBooked).mockClear();
+    const { answer } = await book([], { series });
+    expect(answer).toMatchObject({ undo: { series, saved_at: "2027-01-05T17:00:00.000Z" } });
+    expect(tellBooked).toHaveBeenCalledOnce();
+
+    vi.setSystemTime("2027-01-05T17:00:04Z");
+    // The phones leave empty values out.
+    const { sent } = await book([], {}, { saved_at: "2027-01-05T17:00:00.000Z", series: [{ id: LATER_SERIES, assignee_ids: [MEMBER_ID] }] });
+    expect(sent).toMatchObject({ p_series: series });
+    expect(tellBooked).toHaveBeenCalledOnce();
+
+    vi.setSystemTime("2027-01-05T17:00:09Z");
+    await book([], {}, { saved_at: "2027-01-05T17:00:00.000Z" });
+    expect(tellBooked).toHaveBeenCalledTimes(2);
+  });
+
   it("makes the task repeat from the visit, and Undo takes that back too", async () => {
     const sb = supabaseStub(env);
     const repeat_undo = { task_id: TASK_ID, due_on: null, due_at: null };
     sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
     sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => planWith(null));
     sb.on("GET", "/rest/v1/task_assignees", () => []);
+    sb.on("GET", "/rest/v1/task_schedule_blocks", () => []);
     sb.on("GET", "/rest/v1/conversations", () => []);
     sb.on("POST", "/rest/v1/rpc/api_planner_save_with_repeat", () => ({ outcome: "ok", repeated: true, repeat_undo }));
     stubFetch(jwksRoute(auth), sb.route);

@@ -14,7 +14,7 @@ import { InlineWhen } from "./task-inline-edit";
 const { mutate, bookTask } = vi.hoisted(() => ({ mutate: vi.fn(), bookTask: vi.fn() }));
 
 vi.mock("@/lib/api/tasks", () => ({
-  useUpdateTask: () => ({ mutate }),
+  useUpdateTask: () => ({ mutateAsync: mutate }),
 }));
 const company = vi.hoisted(() => ({ data: undefined as { timezone: string } | undefined }));
 vi.mock("@/lib/api/companies", () => ({ useCompany: () => company }));
