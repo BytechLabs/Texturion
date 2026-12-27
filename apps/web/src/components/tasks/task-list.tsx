@@ -297,7 +297,8 @@ function TaskRowView({
               ? finished && <span className="px-1.5 text-[13px] tabular-nums">{upperFirst(formatWhen({ ...finished, at: null }, clock, t))}</span>
               : <InlineWhen task={task} clock={clock} underHeading={underHeading} />}
           </div>
-          <div className="contents md:col-start-2 md:row-start-2 md:flex md:min-w-0 md:flex-wrap md:items-center md:gap-x-2.5 md:gap-y-1">
+          {/* One box, so a sign that doesn't fit takes the name along instead of standing alone. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 empty:hidden md:col-start-2 md:row-start-2 md:gap-y-1">
             {place && <span className="truncate">{place}</span>}
             <TaskChecklistProgress task={task} />
             <PriorityMark priority={task.priority} />

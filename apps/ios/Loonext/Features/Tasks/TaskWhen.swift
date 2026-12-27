@@ -64,6 +64,14 @@ struct DatedTask: Identifiable, Sendable {
             locale, overdue ? "thread.leadWasDue" : "contactsTasks.dueWhen", ["when": said]
         )
     }
+
+    /// The same where visits stand among other work, so they say what they are: "Booked Fri 9 AM", "Was booked Dec 22".
+    func namedWhenWords(clock: TaskClock, locale: String?) -> String? {
+        guard let when, when.booked, !task.done else { return whenWords(clock: clock, locale: locale) }
+        let said = formatWhen(when, clock: clock, underHeading: false, locale: locale)
+        let key = when.day < clock.today ? "thread.leadWasBooked" : "contactsTasks.bookedWhen"
+        return AppStrings.translate(locale, key, ["when": said])
+    }
 }
 
 struct GroupedTasks: Identifiable, Sendable {

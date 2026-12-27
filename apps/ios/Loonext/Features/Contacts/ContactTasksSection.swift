@@ -126,7 +126,7 @@ private struct ContactTaskRow: View {
                     .foregroundStyle(row.task.done ? BrandColor.muted600 : BrandColor.ink)
                     .strikethrough(row.task.done)
                     .lineLimit(2)
-                if let when = row.whenWords(clock: clock, locale: appLocale) {
+                if let when = row.namedWhenWords(clock: clock, locale: appLocale) {
                     Text(when)
                         .font(.golos(13))
                         .foregroundStyle(row.isLate ? BrandColor.overdueAmber : BrandColor.muted600)
