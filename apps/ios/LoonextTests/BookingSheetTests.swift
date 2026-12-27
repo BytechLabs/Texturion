@@ -366,6 +366,23 @@ final class BookingSheetTests: XCTestCase {
         try await keepPictures("work that came back", height: 480) { _ in taskPage(values) }
     }
 
+    /// The customer's row on the day of the visit: before the text, on the way, and when it never arrived.
+    func testOnTheDayTheCustomerCanBeToldFromTheTask() async throws {
+        let clock = TaskClock(in: .current)
+        let today = VisitAhead(id: "b0", when: TaskWhen(day: clock.today, at: Date(), booked: true), crew: [])
+        var values = TaskFieldValues(
+            booked: today.when, visits: [today], customer: TaskCustomer(contactId: "c1", name: "Priya Shah"), address: "14 Birch Lane"
+        )
+        let choices = [10, 20, 30, 45].map { OnMyWayChoice(minutes: $0, text: "On my way - about \($0) minutes.") }
+        values.onMyWay = choices
+        try await keepPictures("on my way from the task", height: 420) { _ in taskPage(values) }
+        values.told = ToldCustomer(words: "Text not delivered", hasFailed: true)
+        try await keepPictures("on my way that never arrived", height: 440) { _ in taskPage(values) }
+        values.onMyWay = []
+        values.told = ToldCustomer(words: "Sam arrives about 9:20 AM")
+        try await keepPictures("on the way to a task", height: 440) { _ in taskPage(values) }
+    }
+
     private func taskPage(_ values: TaskFieldValues) -> some View {
         var actions = TaskFieldActions(
             setDue: { _ in }, setPeople: { _ in }, setAddress: { _ in }, setNotes: { _ in }, setPriority: { _ in },
@@ -373,6 +390,8 @@ final class BookingSheetTests: XCTestCase {
         )
         if !values.isDone { actions.book = { _ in } }
         actions.again = { _ in }
+        actions.sayOnMyWay = { _ in }
+        actions.openConversation = {}
         return TaskFields(
             values: values,
             actions: actions,
