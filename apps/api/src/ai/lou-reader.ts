@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Client } from "pg";
+import { Client, types } from "pg";
 
 import { roleHasCapability } from "@loonext/shared";
 
@@ -260,6 +260,19 @@ export function louScoped(query: LouQuery, pass: string): { text: string; values
   return { text, values: [...query.values, scope] };
 }
 
+/** The database's number for the type of a day with no time of day. */
+const DAY_TYPE = 1082;
+
+/**
+ * How a value of each type is read. A day with no time stays the day as written,
+ * `2027-03-15`. The driver would make it midnight on the server's clock, which is the
+ * evening before in a workspace to the west of it: a wrong day, shown to a person.
+ */
+const LOU_TYPES = {
+  getTypeParser: ((oid: number, format?: "text" | "binary") =>
+    oid === DAY_TYPE ? (value: string) => value : types.getTypeParser(oid, format as "text")) as typeof types.getTypeParser,
+};
+
 /**
  * One connection, one read-only transaction, one select, and the connection
  * goes back. The pass is set for that transaction alone, so it cannot reach
@@ -278,7 +291,7 @@ export const louTransaction: LouTransaction = async (connectionString, pass, que
     await client.query("begin transaction read only");
     await client.query("select set_config('lou.pass', $1, true)", [pass]);
     const scoped = louScoped(query, pass);
-    const result = await client.query<LouRow>(scoped.text, scoped.values);
+    const result = await client.query<LouRow>({ text: scoped.text, values: scoped.values, types: LOU_TYPES });
     await client.query("commit");
     return result.rows;
   } catch (error) {
