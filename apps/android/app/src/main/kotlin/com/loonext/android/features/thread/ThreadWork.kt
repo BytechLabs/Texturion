@@ -240,12 +240,13 @@ internal fun rememberThreadWork(
         seenUntil = controller.seenUntil,
         payments = money.payments.map { LeadPayment(it.id, it.state.wire, it.paid_at, isLate(it), undelivered = it.failed_text != null) },
         quotes = money.quotes.map {
+            val at = now.toInstant().toEpochMilli()
             LeadQuote(
                 id = it.id,
-                status = it.shownStatus(now.toInstant().toEpochMilli()),
+                status = it.shownStatus(at),
                 toBook = it.task?.booked == false,
                 canSend = it.allowed_actions?.contains("send") == true,
-                canRemind = it.allowed_actions?.contains("remind") == true,
+                canRemind = it.allowed_actions?.contains("remind") == true && it.nextReminder(at) == null,
                 undelivered = it.failed_text != null,
             )
         },
@@ -324,7 +325,9 @@ private class LeadWords(
         return tasks.firstOrNull { it.task.id == lead.id }?.let { task(lead, it) }
     }
 
-    private fun stepOf(lineId: String): NextStep? = money.lines.firstOrNull { it.id == lineId }?.main
+    private fun lineOf(lineId: String): MoneyLine? = money.lines.firstOrNull { it.id == lineId }
+
+    private fun stepOf(lineId: String): NextStep? = lineOf(lineId)?.main
 
     private fun undelivered(id: String, title: String, detail: String, failed: FailedText?) = LeadLine(
         id = id,
@@ -379,7 +382,9 @@ private class LeadWords(
         val said = "amount" to amount(row.amount_cents, row.money)
         if (kind == LeadKind.UNDELIVERED) return undelivered(row.id, t("thread.leadQuoteFailed", said), row.description, row.failed_text)
         if (kind.quiet) {
-            return LeadLine(row.id, quiet = true, tone = LeadTone.PLAIN, title = t("quotes.lineFor", said), detail = row.description)
+            // Where it stands says whether to chase them. The work is one press away.
+            val stands = lineOf(row.id)?.state ?: row.description
+            return LeadLine(row.id, quiet = true, tone = LeadTone.PLAIN, title = t("quotes.lineFor", said), detail = stands)
         }
         val toBook = kind == LeadKind.TO_BOOK
         return LeadLine(

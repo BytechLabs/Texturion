@@ -86,7 +86,7 @@ declare
     'public.thread_inbound_message(uuid, uuid, text, text, text, text, integer, integer, text, text)'::regprocedure,
     'public.thread_inbound_message(uuid, uuid, text, text, text, text, integer, integer, jsonb)'::regprocedure,
     -- Interactive sends apply the matching spend checks inline (P0-3c).
-    'public.gate_outbound_send(uuid, uuid, uuid, text, text, integer)'::regprocedure,
+    'public.gate_outbound_send(uuid, uuid, uuid, text, text, integer, text)'::regprocedure,
     -- Emergency acknowledgments use their own daily cap.
     'public.claim_emergency_ack(uuid, uuid, text, integer, integer, integer, boolean)'::regprocedure
   ];

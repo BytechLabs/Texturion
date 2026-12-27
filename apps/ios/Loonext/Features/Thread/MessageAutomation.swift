@@ -12,6 +12,7 @@ let messageAutomations: [String] = [
     "missed_call_text",
     "job_rating",
     "reminder",
+    "quote_reminder",
 ]
 
 /// Each automation's catalogue key. A `switch` over the wire value keeps the
@@ -25,6 +26,7 @@ private func automationKey(_ automation: String?) -> String? {
     case "missed_call_text": return "thread.automationMissedCallText"
     case "job_rating": return "thread.automationJobRating"
     case "reminder": return "thread.automationReminder"
+    case "quote_reminder": return "thread.automationQuoteReminder"
     default: return nil
     }
 }

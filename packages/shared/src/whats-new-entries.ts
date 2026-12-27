@@ -40,8 +40,8 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   },
   {
     date: "2026-12-27",
-    title: "whatsNew.yesOnThePhoneTitle",
-    body: "whatsNew.yesOnThePhoneBody",
+    title: "whatsNew.quotesFollowUpTitle",
+    body: "whatsNew.quotesFollowUpBody",
     href: "/inbox",
   },
   {

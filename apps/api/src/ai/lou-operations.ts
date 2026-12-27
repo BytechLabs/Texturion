@@ -82,6 +82,7 @@ import {
   createForOneSchema as quotesCreateForOneSchema,
   declineSchema as quotesDeclineSchema,
   editDraftSchema as quotesEditDraftSchema,
+  remindersSchema as quotesRemindersSchema,
 } from "../routes/quotes";
 import {
   restoreSchema as scheduledMessagesRestoreSchema,
@@ -281,6 +282,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/quotes", "customer_or_money", "conversations.send", "Write a quote as a draft.", quotesCreateForOneSchema),
   row("POST /v1/quotes/:id/send", "customer_or_money", "conversations.send", "Text a quote to the customer.", null),
   row("POST /v1/quotes/:id/remind", "customer_or_money", "conversations.send", "Text the customer a reminder about a quote.", null),
+  row("POST /v1/quotes/:id/reminders", "customer_or_money", "conversations.send", "Start or stop the reminders a quote sends by itself.", quotesRemindersSchema),
   row("POST /v1/scheduled-messages", "customer_or_money", "conversations.send", "Schedule a text to a customer for later.", scheduledMessagesScheduleSchema),
   row("PATCH /v1/scheduled-messages/:id", "customer_or_money", "conversations.send", "Change a scheduled text: its words or its time.", scheduledMessagesUpdateSchema),
   row("DELETE /v1/scheduled-messages/:id", "customer_or_money", "conversations.send", "Cancel a scheduled text.", null),
@@ -335,7 +337,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
     reaches: {
       by: "choice",
       field: "kind",
-      values: { message: ["visit_time"], call: ["visit_time"], conversation: ["visit_time", "texts_return"], voicemail: [], contact: [], file: [] },
+      values: { task: ["visit_time"], message: ["visit_time"], call: ["visit_time"], conversation: ["visit_time", "texts_return"], voicemail: [], contact: [], file: [] },
     },
   }),
 ];
@@ -509,19 +511,38 @@ export function louOperationsFor(role: MemberRole): LouOperation[] {
   return LOU_OPERATIONS.filter((operation) => roleHasCapability(role, operation.capability));
 }
 
+type Schema = Record<string, unknown>;
+
+/** "This or nothing", and a list of fixed values, each as one short line instead of a list of schemas. */
+function asOneType(schema: Schema): Schema {
+  const { anyOf, ...rest } = schema;
+  if (!Array.isArray(anyOf)) return schema;
+  const options = anyOf as Schema[];
+  const some = options.filter((option) => option.type !== "null");
+  const [only] = some;
+  if (options.length === 2 && some.length === 1 && typeof only?.type === "string") {
+    const values = Array.isArray(only.enum) ? { enum: [...only.enum, null] } : {};
+    return { ...rest, ...only, ...values, type: [only.type, "null"] };
+  }
+  if (only && some.every((option) => "const" in option && option.type === only.type) && some.length === options.length) {
+    return { ...rest, type: only.type, enum: some.map((option) => option.const) };
+  }
+  return schema;
+}
+
 /**
- * A format already says "a UUID" or "a time". The pattern zod adds beside it is a few
- * hundred characters the model pays to read and learns nothing from.
+ * The same shape in fewer words, since the model pays to read every one. A format already
+ * says "a UUID" or "a time", and the pattern zod adds beside it says nothing more.
  */
-function withoutFormatPatterns(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(withoutFormatPatterns);
+function shortened(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(shortened);
   if (typeof value !== "object" || value === null) return value;
-  const kept: Record<string, unknown> = {};
+  const kept: Schema = {};
   for (const [key, inner] of Object.entries(value)) {
     if (key === "pattern" && "format" in value) continue;
-    kept[key] = withoutFormatPatterns(inner);
+    kept[key] = shortened(inner);
   }
-  return kept;
+  return asOneType(kept);
 }
 
 /** The shape with these fields gone, wherever an object lists them. */
@@ -548,7 +569,7 @@ function withoutFields(value: unknown, names: ReadonlySet<string>): unknown {
 function shapeOf(schema: z.ZodType | null, left: ReadonlySet<string>): Record<string, unknown> | null {
   if (schema === null) return null;
   const { $schema: _, ...shape } = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });
-  return withoutFields(withoutFormatPatterns(shape), left) as Record<string, unknown>;
+  return withoutFields(shortened(shape), left) as Schema;
 }
 
 /**

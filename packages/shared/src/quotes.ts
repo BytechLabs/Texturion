@@ -36,6 +36,7 @@
 import { formatMoney } from './billing-currency';
 import type { BillingCurrency } from './billing-currency';
 import type { Locale } from "./locale";
+import { instantForWallClock, wallClockInZone } from "./two-clocks";
 
 
 /** How long a price holds unless somebody says otherwise. */
@@ -197,6 +198,38 @@ export function canRemindAboutQuote(
     ...[quote.sent_at, quote.reminded_at].map((at) => (at ? Date.parse(at) : 0)),
   );
   return now.getTime() - last >= QUOTE_REMINDER_GAP_MS;
+}
+
+/** Days after a quote went out on which it reminds the customer by itself (D290). */
+export const QUOTE_REMINDER_DAYS = [3, 7] as const;
+
+/** The hour it does, on the customer's clock. */
+const QUOTE_REMINDER_HOUR = 10;
+
+/** A reminder this close to the end of the offer would only rush them. */
+const QUOTE_REMINDER_LAST_CALL_MS = 24 * 60 * 60 * 1000;
+
+/** The first reminder after `after`, or null when none is left. */
+export function nextQuoteReminderAt(
+  quote: { sent_at: string; expires_at: string },
+  timezone: string,
+  after: Date,
+): Date | null {
+  const sent = wallClockInZone(new Date(quote.sent_at), timezone);
+  if (!sent) return null;
+  const latest = Date.parse(quote.expires_at) - QUOTE_REMINDER_LAST_CALL_MS;
+  for (const days of QUOTE_REMINDER_DAYS) {
+    const day = new Date(Date.UTC(sent.year, sent.month - 1, sent.day + days));
+    const at = instantForWallClock({
+      year: day.getUTCFullYear(),
+      month: day.getUTCMonth() + 1,
+      day: day.getUTCDate(),
+      hour: QUOTE_REMINDER_HOUR,
+      minute: 0,
+    }, timezone);
+    if (at && at > after && at.getTime() <= latest) return at;
+  }
+  return null;
 }
 
 /**

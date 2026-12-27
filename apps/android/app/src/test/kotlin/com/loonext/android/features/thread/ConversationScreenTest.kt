@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
@@ -335,6 +336,43 @@ class ConversationScreenTest {
         press("Undo")
         waitFor("Quote for $1,850")
         assertTrue(server.sent.toString(), server.sent.any { it.startsWith("POST /v1/quotes/q1/undo-acceptance") })
+    }
+
+    @Test fun `a quote that reminds them by itself waits quietly, says when, and is stopped from its menu`() {
+        val row = quote().replaceFirst("{", """{"auto_remind":true,"next_reminder_at":"${from(48.0)}",""")
+        server.answer("POST /v1/quotes/q1/reminders", quote())
+        show(Given(firstTexts, happened, quotes = listOf(row)))
+        waitFor("Quote for $1,850")
+        assertFalse("nobody has to chase it", shows("no answer yet"))
+        shoot("thread-quote-reminds")
+        press("Quote for $1,850")
+        waitFor("What happened")
+        press("Quote for $1,850")
+        waitFor("Stop reminders")
+        shoot("thread-quote-reminds-menu")
+        server.answer("GET /v1/quotes", """{"data":[${quote()}],"next_cursor":null}""")
+        press("Stop reminders")
+        waitFor("Reminders stopped")
+        waitFor("no answer yet")
+        shoot("thread-quote-reminds-stopped")
+        assertTrue(server.sent.toString(), server.sent.any { it.startsWith("POST /v1/quotes/q1/reminders") && "false" in it })
+    }
+
+    @Test fun `a quote written here starts as the last one did`() {
+        server.answer("GET /v1/quotes/last-choice", """{"auto_remind":true}""")
+        show(Given(firstTexts, tasks = listOf(task("t2", "Send the invoice"))))
+        waitFor("Sounds good")
+        pressName()
+        press("Send a quote or ask for a payment")
+        press("New quote")
+        compose.onNode(hasText("Amount") and hasSetTextAction()).performTextInput("1850")
+        compose.onNode(hasText("The work") and hasSetTextAction()).performTextInput("Replace the water heater")
+        waitUntil { compose.onAllNodes(hasText("Remind them after 3 and 7 days") and isOn()).fetchSemanticsNodes().isNotEmpty() }
+        shoot("thread-new-quote")
+        server.answer("POST /v1/quotes", quote("draft"))
+        press("Remind them after 3 and 7 days")
+        press("Save draft")
+        waitUntil { server.sent.any { it.startsWith("POST /v1/quotes {") && "\"auto_remind\":false" in it } }
     }
 
     @Test fun `picture of a task that is late`() {

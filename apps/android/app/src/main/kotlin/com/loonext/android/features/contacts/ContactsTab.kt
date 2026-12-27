@@ -15,6 +15,7 @@ import com.loonext.android.ui.common.EmptyState
 import com.loonext.android.ui.common.SearchField
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.ActiveFilterChips
+import com.loonext.android.ui.common.CheckRow
 import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.ListFilterButton
 import com.loonext.android.ui.common.RefreshBox
@@ -46,7 +47,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -54,7 +54,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -1612,7 +1611,7 @@ private fun ImportConsentSheet(onDismiss: () -> Unit, onAttested: () -> Unit) {
         CheckRow(
             t(ContactImport.Copy.ATTESTATION),
             checked = attested,
-            onCheck = { attested = it },
+            onCheckedChange = { attested = it },
             modifier = Modifier.padding(top = 12.dp),
         )
         SheetButtons(onDismiss) {
@@ -1646,22 +1645,6 @@ private fun ImportSheet(
             content()
         }
         footer?.invoke(this)
-    }
-}
-
-/** The whole row is the box's touch target, and says whether it is ticked. */
-@Composable
-private fun CheckRow(label: String, checked: Boolean, onCheck: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheck),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Checkbox(checked = checked, onCheckedChange = null)
-        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -1758,7 +1741,7 @@ internal fun ImportColumnsSheet(
         SkipTheRest(columns.size - answered) {
             answers = ImportColumns.skipTheRest(columns.map { it.index }, answers)
         }
-        CheckRow(t("contactsTasks.replaceExistingDetails"), replaceDetails, onCheck = { replaceDetails = it })
+        CheckRow(t("contactsTasks.replaceExistingDetails"), replaceDetails, onCheckedChange = { replaceDetails = it })
         if (!complete) {
             // The button below is off, and this says which of the two things is missing. Only two
             // answers alike is a mistake.
@@ -1949,7 +1932,7 @@ internal fun ImportPropertiesSheet(
         SkipTheRest(properties.size - answers.size) {
             answers = ImportColumns.skipTheRest(properties.map { it.name }, answers)
         }
-        CheckRow(t("contactsTasks.replaceExistingDetails"), replaceDetails, onCheck = { replaceDetails = it })
+        CheckRow(t("contactsTasks.replaceExistingDetails"), replaceDetails, onCheckedChange = { replaceDetails = it })
         if (!complete) ImportHint(t(ContactImport.Properties.UNANSWERED_HINT))
         SheetButtons(onDismiss) {
             Button(

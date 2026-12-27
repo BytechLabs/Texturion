@@ -1,8 +1,9 @@
 import { Hono } from "hono";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppEnv } from "../context";
 import { ApiError, errorResponse } from "../http/errors";
+import { runQuoteReminderJob } from "../messaging/quote-reminders";
 import { FakeRest } from "../telnyx/test-support";
 import { completeEnv, requireString, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
@@ -75,7 +76,7 @@ function buildHarness(
       number_e164: "+14155550100",
       status: options.numberStatus ?? "active",
     },
-    companies: { name: "Northline Plumbing" },
+    companies: { name: "Northline Plumbing", owner_user_id: OWNER_ID },
   });
   rest.insert("quotes", {
     id: QUOTE_ID,
@@ -94,6 +95,9 @@ function buildHarness(
     message_id: null,
     reminded_at: null,
     replaces_quote_id: null,
+    auto_remind: false,
+    next_reminder_at: null,
+    conversations: { contact_phone_e164: "+14155550199", contacts: null },
     ...options.quote,
   });
 
@@ -106,7 +110,9 @@ function buildHarness(
   rest.rpc("api_evaluate_flags", () => ({}));
   rest.rpc("api_mint_public_link", () => "link-token-0001");
   rest.rpc("api_revoke_public_link", () => null);
+  const gates: Record<string, unknown>[] = [];
   rest.rpc("api_gate_public_link_send", (args) => {
+    gates.push(args);
     if (options.optedOut) return { outcome: "opted_out" };
     // The real RPC inserts the row atomically with the gate; the double does
     // the same, because dispatch immediately updates it by id.
@@ -149,14 +155,16 @@ function buildHarness(
     env,
     rest,
     telnyxCalls,
+    gates,
     send: () => post("send"),
     remind: () => post("remind"),
+    reminders: (on: boolean) => post("reminders", { on }),
   };
 
-  function post(action: string) {
+  function post(action: string, body?: unknown) {
     return app.request(
       `/v1/quotes/${QUOTE_ID}/${action}`,
-      { method: "POST", headers: { "Content-Type": "application/json" } },
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) },
       env,
     );
   }
@@ -354,5 +362,112 @@ describe("D223 POST /quotes/:id/remind", () => {
     const harness = buildHarness({ ...options, quote: waiting });
     expect((await harness.remind()).status).toBeGreaterThanOrEqual(400);
     expect(harness.rest.rows("quotes")[0].reminded_at).toBeNull();
+  });
+});
+
+describe("D290 a quote that reminds by itself", () => {
+  const DAY = 86_400_000;
+  /** Just after ten in the morning at the customer's, in San Francisco. */
+  const NOW = new Date("2026-06-10T17:05:00.000Z");
+  const due = {
+    status: "sent",
+    auto_remind: true,
+    created_by: OWNER_ID,
+    sent_at: new Date(NOW.getTime() - 3 * DAY).toISOString(),
+    expires_at: new Date(NOW.getTime() + 11 * DAY).toISOString(),
+    next_reminder_at: "2026-06-10T17:00:00.000Z",
+  };
+
+  function dueHarness(options: Parameters<typeof buildHarness>[0] = {}) {
+    const harness = buildHarness({ ...options, quote: { ...due, ...options.quote } });
+    harness.rest.rpc("api_claim_due_quote_reminders", () => harness.rest.rows("quotes"));
+    return { ...harness, run: () => runQuoteReminderJob(harness.env, NOW), quote: () => harness.rest.rows("quotes")[0] };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("plans the first one when the quote goes out, and only when it was asked for", async () => {
+    const asked = buildHarness({ quote: { auto_remind: true, expires_at: due.expires_at } });
+    await expect((await asked.send()).json()).resolves.toMatchObject({ next_reminder_at: "2026-06-13T17:00:00.000Z" });
+
+    const not = buildHarness({ quote: { auto_remind: false, expires_at: due.expires_at } });
+    await expect((await not.send()).json()).resolves.toMatchObject({ next_reminder_at: null });
+  });
+
+  it("texts the customer, says it went out by itself, and plans the last one", async () => {
+    const harness = dueHarness();
+    await expect(harness.run()).resolves.toBe(1);
+    expect(harness.telnyxCalls).toHaveLength(1);
+    expect(harness.telnyxCalls[0].text).toContain("is still open");
+    expect(harness.gates[0]).toMatchObject({
+      p_automation: "quote_reminder",
+      p_idempotency_key: `quote-reminder:${QUOTE_ID}:${due.next_reminder_at}`,
+    });
+    expect(harness.quote()).toMatchObject({ reminded_at: NOW.toISOString(), next_reminder_at: "2026-06-14T17:00:00.000Z" });
+  });
+
+  it("leaves out one when somebody texted the customer in the last day", async () => {
+    const harness = dueHarness();
+    harness.rest.insert("messages", {
+      id: "99999999-9999-4999-8999-999999999999",
+      company_id: COMPANY_ID,
+      conversation_id: CONVERSATION_ID,
+      direction: "outbound",
+      created_at: new Date(NOW.getTime() - 3_600_000).toISOString(),
+    });
+    await expect(harness.run()).resolves.toBe(0);
+    expect(harness.telnyxCalls).toHaveLength(0);
+    expect(harness.quote()).toMatchObject({ reminded_at: null, next_reminder_at: "2026-06-14T17:00:00.000Z" });
+  });
+
+  it("doesn't send one that is days late", async () => {
+    const harness = dueHarness({ quote: { next_reminder_at: new Date(NOW.getTime() - 2 * DAY).toISOString() } });
+    await expect(harness.run()).resolves.toBe(0);
+    expect(harness.telnyxCalls).toHaveLength(0);
+    expect(harness.quote().next_reminder_at).toBe("2026-06-14T17:00:00.000Z");
+  });
+
+  it("waits for the morning at the customer's", async () => {
+    const harness = dueHarness();
+    const night = new Date("2026-06-11T04:00:00Z");
+    harness.rest.rows("quotes")[0].next_reminder_at = "2026-06-11T03:55:00.000Z";
+    await expect(runQuoteReminderJob(harness.env, night)).resolves.toBe(0);
+    expect(harness.telnyxCalls).toHaveLength(0);
+    expect(harness.quote().next_reminder_at).toBe("2026-06-11T15:00:00.000Z");
+  });
+
+  it("gives the quote back to the crew when the customer opted out or the carrier refuses", async () => {
+    for (const carrierDown of [false, true]) {
+      const harness = dueHarness({ carrierDown });
+      if (!carrierDown) {
+        harness.rest.insert("opt_outs", { company_id: COMPANY_ID, phone_e164: "+14155550199", revoked_at: null });
+      }
+      await expect(harness.run()).resolves.toBe(0);
+      expect(harness.quote()).toMatchObject({ reminded_at: null, next_reminder_at: null });
+    }
+  });
+
+  it("says nothing to somebody who answered since it was picked up", async () => {
+    const harness = dueHarness();
+    harness.rest.rpc("api_claim_due_quote_reminders", () => {
+      const picked = structuredClone(harness.rest.rows("quotes"));
+      harness.quote().status = "accepted";
+      return picked;
+    });
+    await expect(harness.run()).resolves.toBe(0);
+    expect(harness.telnyxCalls).toHaveLength(0);
+  });
+
+  it("stops and starts again", async () => {
+    const harness = dueHarness();
+    await expect((await harness.reminders(false)).json()).resolves.toMatchObject({ next_reminder_at: null });
+    // The next quote still starts as this one did.
+    expect(harness.quote().auto_remind).toBe(true);
+    await expect((await harness.reminders(true)).json()).resolves.toMatchObject({ next_reminder_at: "2026-06-14T17:00:00.000Z" });
   });
 });

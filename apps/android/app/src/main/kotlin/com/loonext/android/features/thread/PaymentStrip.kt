@@ -106,9 +106,11 @@ internal fun paymentLine(
     // What the title leaves out: how it was paid, that they were reminded.
     val reminded = owed && failed == null && row.reminded_at != null && !row.can("remind")
     val note = when {
-        state == PaymentState.PAID -> paidByKey(row.paid_by)?.let { "${t(it)}, " }
-        state == PaymentState.DISPUTED -> t("payments.disputedNote") + " "
-        reminded -> t("quotes.reminded") + ", "
+        state == PaymentState.PAID -> paidByKey(row.paid_by)?.let { t(it) }
+        state == PaymentState.REFUNDED && refunded != null ->
+            t("payments.refundedBack", "amount" to formatMoney(refunded, row.money, locale = locale))
+        state == PaymentState.DISPUTED -> t("payments.disputedNote")
+        reminded -> t("quotes.reminded")
         else -> null
     }
     return MoneyLine(
@@ -141,7 +143,8 @@ internal fun paymentLine(
                 t("payments.refundedPart", "refunded" to formatMoney(refunded, row.money, locale = locale), "amount" to amount)
             else -> t("payments.lineIs", "state" to t(Payments.label(state)), "amount" to amount)
         },
-        detail = note.orEmpty() + row.description,
+        state = note,
+        detail = row.description,
         main = main,
         more = more,
     )

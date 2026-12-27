@@ -57,6 +57,9 @@ export interface MoneyLine {
   /** The task they said yes to, while nobody has booked it. */
   toBook?: string;
   title: string;
+  /** Where it stands, on a line of its own so it never reads as part of the work. */
+  state?: string;
+  /** The work. */
   detail: string;
   main?: NextAction;
   /** Everything else, in the menu. */
@@ -200,7 +203,8 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
   // Work they said yes to is green until it is booked, what is late is amber and what never
   // arrived is red, also where the conversation leads with something else.
   const tone = lead?.tone ?? (line.toBook ? "good" : (line.tone === "late" || line.tone === "failed" ? line.tone : undefined));
-  const { title, detail } = lead && !lead.quiet ? lead : line;
+  const { title, detail, state }: Pick<MoneyLine, "title" | "detail" | "state"> = lead && !lead.quiet ? lead : line;
+  const quiet = tone ? "opacity-80" : "text-app-muted";
   const Icon = line.icon;
   // Beside a row of amounts a button gets pressed for the wrong amount, so an amount keeps
   // it in the menu unless the conversation leads with it.
@@ -231,7 +235,8 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
           {title}
           {more.length > 0 && <ChevronDown className="-mr-4.5 ml-1 inline size-3.5 align-[-2px] opacity-60" strokeWidth={1.75} aria-hidden />}
         </span>
-        <span className={cn("line-clamp-2 break-words text-[13px]", tone ? "opacity-80" : "text-app-muted")}>{detail}</span>
+        {state && <span className={cn("block text-[13px]", quiet)}>{state}</span>}
+        <span className={cn("break-words text-[13px]", state ? "line-clamp-1" : "line-clamp-2", quiet)}>{detail}</span>
       </span>
     </>
   );

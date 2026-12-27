@@ -132,6 +132,7 @@ export const threadEn = {
   automationMissedCallText: "Missed-call text",
   automationJobRating: "Rating request",
   automationReminder: "Task reminder",
+  automationQuoteReminder: "Quote reminder",
 
   // --- The timeline (message-list.tsx) --------------------------------------
   conversationLoadFailed: "We couldn't load this conversation.",
@@ -937,6 +938,7 @@ export const threadFr: Translated<typeof threadEn> = {
   automationMissedCallText: "Texto d’appel manqué",
   automationJobRating: "Demande d’évaluation",
   automationReminder: "Rappel de tâche",
+  automationQuoteReminder: "Rappel de devis",
 
   // --- The timeline ---------------------------------------------------------
   conversationLoadFailed: "Impossible de charger cette conversation.",
