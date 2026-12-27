@@ -3,7 +3,7 @@
 **Status: CURRENT DIRECTION (D266).** The click path for sending everyday email through Amazon.
 
 D266. Alerts and other everyday emails go through Amazon SES. Sign-in codes, billing
-and security emails stay on Resend. Until step 6 is done, everything goes through Resend.
+and security emails stay on Resend for now, and follow later. Until step 6 is done, everything goes through Resend.
 
 ## What it can cost
 
@@ -17,7 +17,8 @@ on top.
 
 ## Steps
 
-1. Create a **new** AWS account at <https://aws.amazon.com> with the normal sign-up, not
+1. This is a project of its own, apart from the one with the database, so that neither can
+   pause the other. Create a **new** AWS account at <https://aws.amazon.com> with the normal sign-up, not
    the advanced one. An account you already have can't get a spend limit. Move it to the
    Paid Plan, then open **AWS Settings → Billing → Cost by project → Set limit** and
    enter 20.
