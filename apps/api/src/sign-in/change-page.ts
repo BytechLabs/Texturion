@@ -26,8 +26,8 @@ const WORDS: Record<"en" | "fr-CA", Record<Step, [title: string, line: string]>>
 };
 
 const BUTTON = {
-  en: { ask: "Change my email", open: "Open Loonext" },
-  "fr-CA": { ask: "Changer mon adresse", open: "Ouvrir Loonext" },
+  en: { ask: "Confirm", open: "Open Loonext" },
+  "fr-CA": { ask: "Confirmer", open: "Ouvrir Loonext" },
 };
 
 /** The page behind the link in an address change email. */
