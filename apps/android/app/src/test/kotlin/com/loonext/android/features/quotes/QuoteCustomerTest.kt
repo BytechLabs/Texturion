@@ -133,7 +133,7 @@ class QuoteCustomerTest {
     @Test
     fun `a price that can't be texted still opens where it waits`() {
         show(dark = true, locale = "fr-CA")
-        compose.onNodeWithText("Nouveau").performClick()
+        compose.onNodeWithText("Créer").performClick()
         compose.onNodeWithText("Faire un devis").performClick()
         waitFor("Devis pour Dana Whitfield")
         server.answers["POST /v1/quotes/q1/send"] =

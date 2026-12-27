@@ -140,7 +140,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
           }
           actions={
             // Without their pictures the three buttons share one row on a phone, in French too.
-            <div className="flex flex-wrap gap-1.5 sm:gap-2 max-sm:[&_svg]:hidden max-sm:[&>*]:px-2!">
+            <div className="flex flex-wrap gap-1.5 sm:gap-2 max-sm:[&_svg:not(.lucide-chevron-down)]:hidden max-sm:[&>*]:px-2!">
               {/* Opens the conversation, or starts one when nothing stops us texting them. */}
               {canText && (
                 <Button asChild size="sm">

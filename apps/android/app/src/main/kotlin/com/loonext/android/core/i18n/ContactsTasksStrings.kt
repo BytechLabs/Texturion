@@ -1222,7 +1222,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.addContact" to "Ajouter le client",
         "contactsTasks.adding" to "Ajout…",
         "contactsTasks.add" to "Ajouter",
-        "contactsTasks.new" to "Nouveau",
+        "contactsTasks.new" to "Créer",
         "contactsTasks.done" to "Terminé",
         "contactsTasks.working" to "Traitement…",
         "contactsTasks.saveFailed" to

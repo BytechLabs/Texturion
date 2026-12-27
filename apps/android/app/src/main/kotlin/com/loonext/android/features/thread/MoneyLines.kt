@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,6 +40,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.features.compose.NoteAmber
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.MenuArrow
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.touchTarget
@@ -207,10 +209,14 @@ private fun Line(line: MoneyLine, lead: LeadLine?) {
 internal fun NextStepButton(step: NextStep, tone: LeadTone) {
     var open by remember { mutableStateOf(false) }
     val one = step.actions.singleOrNull()
+    val words: @Composable RowScope.() -> Unit = {
+        Text(step.label)
+        if (one == null) MenuArrow()
+    }
     val press = { one?.onSelect?.invoke() ?: run { open = true } }
     Box {
         if (tone == LeadTone.PLAIN) {
-            SecondaryButton(onClick = press, enabled = !step.busy, compact = true) { Text(step.label) }
+            SecondaryButton(onClick = press, enabled = !step.busy, compact = true, content = words)
         } else {
             val colors = tone.colors()
             val inked = tone == LeadTone.TODAY || tone == LeadTone.FAILED
@@ -223,7 +229,8 @@ internal fun NextStepButton(step: NextStep, tone: LeadTone) {
                     contentColor = if (inked) colors.fill else MaterialTheme.colorScheme.onPrimary,
                 ),
                 modifier = Modifier.touchTarget().heightIn(min = 36.dp),
-            ) { Text(step.label) }
+                content = words,
+            )
         }
         ActionMenu(open, { open = false }, step.actions, step.heading) { it.short }
     }
