@@ -2239,6 +2239,7 @@ export interface CallDetail extends Call {
 }
 
 export interface SearchContactHit extends ContactSummary {
+  opted_out?: boolean;
   matched_line?: string | null;
   conversation?: {
     id: string;

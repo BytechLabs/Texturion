@@ -122,6 +122,7 @@ import {
   unwrap,
   unwrapOptional,
 } from "./core/http";
+import { optedOutPhones } from "./core/opt-outs";
 import { changeManualOptOut } from "./core/manual-opt-out";
 import {
   assertConversationPatchAllowed,
@@ -322,25 +323,6 @@ async function findConversation(
 
 export const conversationsRoutes = new Hono<AppEnv>();
 
-/** Which customers on this page don't want texts, so the list can say it before somebody writes one. */
-async function optedOutPhones(
-  db: ReturnType<typeof getDb>,
-  companyId: string,
-  rows: { contact: { phone_e164: string } }[],
-): Promise<Set<string>> {
-  if (rows.length === 0) return new Set();
-  const found = unwrap<{ phone_e164: string }[]>(
-    await db
-      .from("opt_outs")
-      .select("phone_e164")
-      .eq("company_id", companyId)
-      .is("revoked_at", null)
-      .in("phone_e164", [...new Set(rows.map((row) => row.contact.phone_e164))]),
-    "opt-out lookup",
-  );
-  return new Set(found.map((row) => row.phone_e164));
-}
-
 conversationsRoutes.get("/conversations", requireCapability("conversations.read"), async (c) => {
   const textableOnly = c.req.query("textable") === "true";
   if (textableOnly && !roleHasCapability(c.get("role"), "conversations.send")) {
@@ -421,7 +403,7 @@ conversationsRoutes.get("/conversations", requireCapability("conversations.read"
   // read for the page, scoped to the caller; the RPC is left alone.
   const [flagged, optedOut] = await Promise.all([
     withMemberFlags(db, companyId, c.get("userId"), rows as { id: string; last_message_at: string }[]),
-    optedOutPhones(db, companyId, rows as { contact: { phone_e164: string } }[]),
+    optedOutPhones(db, companyId, (rows as { contact: { phone_e164: string } }[]).map((row) => row.contact.phone_e164)),
   ]);
   // #722: what this member may do to each row, from the row already in hand.
   const role = c.get("role");

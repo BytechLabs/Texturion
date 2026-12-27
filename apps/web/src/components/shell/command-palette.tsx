@@ -45,6 +45,7 @@ import { useMembers } from "@/lib/api/team";
 import type { ConversationStatus } from "@/lib/api/types";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
+import { ContactSigns } from "@/components/blocked/contact-signs";
 import { threadHref } from "@/lib/inbox/thread-href";
 
 /** ts_headline snippets carry <b> markers; the palette renders plain text. */
@@ -468,11 +469,12 @@ export function CommandPalette() {
                     {contactDisplayName(contact)}
                   </span>
                   {contact.name && (
-                    <span className="ml-2 text-muted-foreground tabular-nums">
+                    <span className="block text-muted-foreground tabular-nums sm:ml-2 sm:inline">
                       {formatPhone(contact.phone_e164)}
                     </span>
                   )}
                 </span>
+                <ContactSigns contact={contact} />
                 <CopyablePhoneNumber number={contact.phone_e164} iconOnly inRow className="p-1.5" />
               </CommandItem>
             ))}

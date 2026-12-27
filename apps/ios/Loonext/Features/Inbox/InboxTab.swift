@@ -2644,9 +2644,14 @@ private struct SearchResultsPane: View {
                 HStack(spacing: 11) {
                     InitialsAvatar(name: name, size: 38)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(name)
-                            .font(.golos(13.5, weight: .semibold))
-                            .foregroundStyle(BrandColor.ink)
+                        HStack(spacing: 6) {
+                            Text(name)
+                                .font(.golos(13.5, weight: .semibold))
+                                .foregroundStyle(BrandColor.ink)
+                                .lineLimit(1)
+                            if controller.blockedPhones.contains(contact.phone_e164) { BlockedBadge() }
+                            if contact.opted_out == true { OptedOutBadge() }
+                        }
                         Text(contact.matched_line ?? formatPhone(contact.phone_e164))
                             .font(.golos(11.5))
                             .monospacedDigit()
