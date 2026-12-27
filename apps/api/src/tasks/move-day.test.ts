@@ -83,6 +83,15 @@ describe("moving a day", () => {
     expect(dayMove(stored, { from: TUESDAY }, NOW).full).toEqual([THURSDAY]);
   });
 
+  it("with no day asked for, gives nobody work on their day off", () => {
+    const stored = plan([visit("1", "paint", "sam", TUESDAY, 9, 11), visit("2", "sink", "dana", TUESDAY, 9, 11)]);
+    const [dana, mia, sam] = stored.members;
+    const away = { ...stored, members: [dana, mia, { ...sam, availability: { [WEDNESDAY]: { start: null, end: null, breaks: [] } } }] };
+    expect(landing(away, { from: TUESDAY })).toEqual([`sink ${WEDNESDAY} 09:00 11:00 dana`, `paint ${THURSDAY} 09:00 11:00 sam`]);
+    expect(landing(away, { from: TUESDAY, to: WEDNESDAY })).toHaveLength(2);
+    expect(dayMove(away, { from: TUESDAY, to: WEDNESDAY }, NOW).visits.map(({ warning }) => warning?.reason)).toContain("off");
+  });
+
   it("goes where it is asked to, even on a day off, and says so", () => {
     const { visits } = dayMove(plan([visit("1", "paint", "sam", TUESDAY, 9, 11)]), { from: TUESDAY, to: "2026-12-12" }, NOW);
     expect(visits).toMatchObject([{ date: "2026-12-12", start: "09:00" }]);

@@ -21,6 +21,7 @@ import type { MessageKey, Translate } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useMe } from "@/lib/api/me";
 import { useRecordActivity } from "@/lib/api/record-activity";
+import { sendEach } from "@/lib/api/send-each";
 import { useTaskActivity } from "@/lib/api/task-activity";
 import { useTaskLinks } from "@/lib/api/task-links";
 import {
@@ -211,7 +212,8 @@ function TaskDetailLoaded({
 
   const save = (changes: UpdateTaskInput, failure: MessageKey = "tasks.updateFailed") =>
     scoped((scope) =>
-      update.mutate(
+      sendEach(
+        update,
         { taskId: task.id, ...changes, ...(scope ? { scope } : {}) },
         { onError: failed(failure), onSuccess: (row) => showBookingCorrection(row.correction) },
       ),
@@ -229,24 +231,24 @@ function TaskDetailLoaded({
   const removeCustomer = () => {
     const was = { contact_id: task.contact?.id, conversation_id: task.conversation_id };
     const onError = failed("tasks.updateFailed");
-    update.mutate({ taskId: task.id, contact_id: null, conversation_id: null }, {
+    sendEach(update, { taskId: task.id, contact_id: null, conversation_id: null }, {
       onError,
       onSuccess: () => undoableToast({
         message: t("tasks.customerRemoved"),
         undoLabel: t("thread.undo"),
-        onUndo: () => update.mutate({ taskId: task.id, ...was }, { onError }),
+        onUndo: () => sendEach(update, { taskId: task.id, ...was }, { onError }),
       }),
     });
   };
 
   const doAgain = (months: number) => {
     const onError = failed("tasks.againFailed");
-    update.mutate({ taskId: task.id, repeat: againRequest(months) }, {
+    sendEach(update, { taskId: task.id, repeat: againRequest(months) }, {
       onError,
       onSuccess: () => undoableToast({
         message: t("tasks.againSet"),
         undoLabel: t("thread.undo"),
-        onUndo: () => update.mutate({ taskId: task.id, repeat: null }, { onError }),
+        onUndo: () => sendEach(update, { taskId: task.id, repeat: null }, { onError }),
       }),
     });
   };
@@ -340,7 +342,7 @@ function TaskDetailLoaded({
           on: Boolean(task.confirmed_at),
           disabled: confirmation.isPending,
           toggle: () =>
-            confirmation.mutate({ taskId: task.id, confirmed: !task.confirmed_at }, { onError: failed("tasks.updateFailed") }),
+            sendEach(confirmation, { taskId: task.id, confirmed: !task.confirmed_at }, { onError: failed("tasks.updateFailed") }),
         }
       : undefined,
     following: noAccess
@@ -464,15 +466,16 @@ function TaskDetailLoaded({
             priority={task.priority}
             onPriority={(priority) => save({ priority })}
             labels={(task.labels ?? []).map((label) => ({ key: label.id, name: label.name }))}
-            onAddLabel={(tag) => scoped((scope) => addLabel.mutate({ taskId: task.id, tag_id: tag.id, scope }, { onError: failed("tasks.labelAddFailed") }))}
-            onNewLabel={(name) => scoped((scope) => addLabel.mutate({ taskId: task.id, name, scope }, { onError: failed("tasks.labelAddFailed") }))}
-            onRemoveLabel={(tagId) => scoped((scope) => removeLabel.mutate({ taskId: task.id, tagId, scope }, { onError: failed("tasks.labelRemoveFailed") }))}
+            onAddLabel={(tag) => scoped((scope) => sendEach(addLabel, { taskId: task.id, tag_id: tag.id, scope }, { onError: failed("tasks.labelAddFailed") }))}
+            onNewLabel={(name) => scoped((scope) => sendEach(addLabel, { taskId: task.id, name, scope }, { onError: failed("tasks.labelAddFailed") }))}
+            onRemoveLabel={(tagId) => scoped((scope) => sendEach(removeLabel, { taskId: task.id, tagId, scope }, { onError: failed("tasks.labelRemoveFailed") }))}
             repeat={task.repeat && !task.repeat.stopped ? draftFromRepeat(task.repeat) : null}
             repeatSaved
             // A repeat always reaches this task and the ones after it, so it never asks which.
             onRepeat={(repeat, firstDue) => {
               const from = firstDue ?? due;
-              update.mutate(
+              sendEach(
+                update,
                 {
                   taskId: task.id,
                   ...(firstDue && dueRequest(firstDue, clock)),
@@ -511,7 +514,7 @@ function TaskDetailLoaded({
                   items={task.attachments}
                   names={names}
                   onLabel={roleHasCapability(role, "conversations.note")
-                    ? (noteId, phase, was) => labelPhotos.mutate({ noteId, phase, was }, { onError: failed("tasks.photosLabelFailed") })
+                    ? (noteId, phase, was) => sendEach(labelPhotos, { noteId, phase, was }, { onError: failed("tasks.photosLabelFailed") })
                     : undefined}
                 />
                 {task.allowed_actions?.includes("share_photos") && (

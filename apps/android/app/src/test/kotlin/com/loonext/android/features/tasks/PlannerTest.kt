@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -54,14 +57,17 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.TemporalAdjusters
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlinx.coroutines.cancelAndJoin
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -76,6 +82,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowLooper
 
 private const val NEW_TASK =
     """{"id":"gutter","company_id":"co_1","title":"Fit gutter","created_by_user_id":"usr_1","created_at":"2026-12-01T08:00:00Z","updated_at":"2026-12-01T08:00:00Z"}"""
@@ -140,12 +147,17 @@ class PlannerTest {
         left = 1,
     )
     @Volatile private var saveFails = false
+    /** Keeps the server from answering that a task was made. */
+    @Volatile private var hold = CountDownLatch(0)
+    private var closed by mutableStateOf(false)
     @Volatile private var repeated = false
     @Volatile private var correction: BookingCorrection? = null
     private val undo = BookingChange(
         remove = listOf("undo-this"),
         assignees = listOf(TaskPeople("paint", listOf("dana"))),
         reminders = listOf(TaskReminder("paint", on = true)),
+        series = JsonArray(listOf(buildJsonObject { put("id", "s1") })),
+        saved_at = "2026-12-24T17:00:00.000Z",
     )
     private val sent = CopyOnWriteArrayList<Pair<String, String>>()
     private val undone = CopyOnWriteArrayList<String>()
@@ -192,6 +204,7 @@ class PlannerTest {
                 MockResponse(body = json.encodeToString(SavedBookings(week, undo, correction = correction, repeated = repeated)))
             }
             "POST /v1/tasks" -> {
+                hold.await()
                 week = week.copy(tasks = week.tasks + PlannerTask("gutter", "Fit gutter"))
                 MockResponse(code = 201, body = NEW_TASK)
             }
@@ -219,7 +232,13 @@ class PlannerTest {
 
     @After
     fun tearDown() {
-        runBlocking { graph.appScope.coroutineContext.job.cancelAndJoin() }
+        // A save still running finishes on the main thread, which this is.
+        val job = graph.appScope.coroutineContext.job
+        job.cancel()
+        while (!job.isCompleted) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(5)
+        }
         server.close()
     }
 
@@ -227,7 +246,8 @@ class PlannerTest {
         compose.setContent {
             LoonextTheme {
                 CompositionLocalProvider(LocalWorkspaceZone provides ZoneId.of(timezone)) {
-                    Planner(graph, "co_1", role, me, timezone, onClose = {}, onOpenTask = { opened += it })
+                    if (!closed) Planner(graph, "co_1", role, me, timezone, onClose = {}, onOpenTask = { opened += it })
+                    TaskNoticeHost(graph, onOpenTask = {})
                 }
             }
         }
@@ -706,6 +726,30 @@ class PlannerTest {
 
         assertEquals(listOf("POST /v1/tasks", "PUT /v1/planner/bookings"), sent.map { it.first })
         assertEquals(listOf("gutter" to "sam"), change(1).save.map { it.task_id to it.assignee_id })
+    }
+
+    @Test
+    fun `a booking goes through when the planner is closed right away, and is said on the screen behind`() {
+        show()
+        compose.onNodeWithContentDescription("Book a task").performClick()
+        waitFor("Search or type a new task")
+        compose.onNode(hasSetTextAction()).performTextReplacement("Fit gutter")
+        waitFor("Use “Fit gutter”")
+        compose.onNodeWithText("Use “Fit gutter”").performClick()
+        waitFor("Who")
+        compose.onAllNodes(hasText("Sam"))[1].performScrollTo().performClick()
+        hold = CountDownLatch(1)
+        inSheet("Book").performClick()
+        waitForSent(1)
+        closed = true
+        compose.waitForIdle()
+        hold.countDown()
+
+        waitFor("Booked Sam for")
+        assertEquals(listOf("gutter" to "sam"), change(1).save.map { it.task_id to it.assignee_id })
+        compose.onNodeWithText("Undo").performClick()
+        waitForSent(3)
+        assertEquals(undo, change(2))
     }
 
     @Test

@@ -21,11 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.BookingCorrection
-import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.scheduled.ScheduledSend
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.features.thread.ScheduledTextChange
@@ -34,7 +34,7 @@ import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 
 internal fun correctionLine(notice: BookingCorrection, locale: String): String =
     notice.recipient?.let { AppStrings.translate(locale, "contactsTasks.correctionQueued", mapOf("name" to it)) }
@@ -48,12 +48,12 @@ internal fun correctionLine(notice: BookingCorrection, locale: String): String =
 @Composable
 internal fun BookingCorrectionSheet(
     notice: BookingCorrection,
-    api: ApiClient,
+    graph: AppGraph,
     companyId: String,
     onClose: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val repository = remember(api) { MessagingRepository(api) }
+    val repository = remember(graph) { MessagingRepository(graph.api) }
     val locale = LocalAppLocale.current
     var draft by remember(notice.id) { mutableStateOf(notice.body) }
     var saving by remember(notice.id) { mutableStateOf(false) }
@@ -63,14 +63,15 @@ internal fun BookingCorrectionSheet(
 
     fun closeAfter(change: suspend () -> Unit) {
         saving = true
-        scope.launch {
+        graph.finish {
             try {
                 change()
-                onClose()
+                if (scope.isActive) onClose()
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
                 error = cause.userMessage(locale)
+                if (!scope.isActive) graph.taskNotices.tryEmit(TaskNotice(cause.userMessage(locale)))
             } finally {
                 saving = false
             }

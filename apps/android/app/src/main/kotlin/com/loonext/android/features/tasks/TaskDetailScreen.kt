@@ -195,7 +195,7 @@ internal fun TaskDetailScreen(
     }
 
     editor.correction?.let { queued ->
-        BookingCorrectionSheet(queued, graph.api, companyId, onClose = editor::correctionHandled)
+        BookingCorrectionSheet(queued, graph, companyId, onClose = editor::correctionHandled)
     }
 
     val shown = task
