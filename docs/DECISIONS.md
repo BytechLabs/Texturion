@@ -12126,3 +12126,13 @@ A finished task said when it had been due. A customer calls about the hallway, o
 
 - **The text names the visit they were told about**: "Your appointment on Tuesday, January 5 at 9:00 AM was canceled." It is the time in the last text they got, in their language.
 - **Deleting several tasks at once says how many customers get such a text**, in the notice that has "Undo". With one task the notice always said it. With ten nobody knew that texts were going out.
+
+## D307 - whoever says "On my way" goes on the visit (amends D245 and D296)
+
+A visit can be booked before anybody is chosen for it. Everybody may then press "On my way" (D296), and the task said two things at once: "nobody yet" in amber, and "Sam arrives about 9:20 AM" under it. The Planner said only the first, so the office could send a second person.
+
+- **Pressing it puts them on today's visit when nobody was chosen for it.** From then on the task, the Planner, For you and their calendar all say who goes. The customer hears nothing more, and a yes they gave stays.
+- **It only fills an empty place.** With somebody on the visit, with a visit of their own at this customer today, or with two that nobody is on, nothing changes.
+- **It is still no status.** "On the road" is read from the text, as before. Who goes is a fact about the plan, and somebody driving there is the best answer to it.
+- **The text comes first.** It is sent before the visit is touched, and goes out even if the visit can't be changed.
+- The server does this for every text that says it, so the conversation, the task and all three apps behave the same.
