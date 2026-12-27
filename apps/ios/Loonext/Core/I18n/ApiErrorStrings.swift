@@ -254,6 +254,8 @@ enum ApiErrorStrings {
             "apiRefusals.personLeft": "This person is no longer on the team.",
             "apiRefusals.teamAdminInviteNeedsEmail":
                 "An admin can only be invited by email.",
+            "apiRefusals.teamInviteNeedsPlan":
+                "Invites by email need an active plan. You can share a link instead.",
             "apiRefusals.teamInvitePlanChanged":
                 "Your plan changed. Try the invite again.",
             "apiRefusals.teamInviteScheduledSeatLimit":
@@ -685,6 +687,8 @@ enum ApiErrorStrings {
             "apiRefusals.personLeft": "Cette personne ne fait plus partie de l’équipe.",
             "apiRefusals.teamAdminInviteNeedsEmail":
                 "Un administrateur ne peut être invité que par courriel.",
+            "apiRefusals.teamInviteNeedsPlan":
+                "Les invitations par courriel exigent un forfait actif. Vous pouvez plutôt partager un lien.",
             "apiRefusals.teamInvitePlanChanged":
                 "Votre forfait a changé. Réessayez d’envoyer l’invitation.",
             "apiRefusals.teamInviteScheduledSeatLimit":

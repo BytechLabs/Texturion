@@ -148,22 +148,9 @@ Cloudflare token in this project can read zone settings.
 | SPF (sending) | `send.loonext.com` | ✅ `v=spf1 include:amazonses.com ~all` — Resend sends through SES, and this subdomain is the envelope sender, so SPF is checked here rather than at the root |
 | SPF (root) | `loonext.com` | ✅ `v=spf1 include:_spf.mx.cloudflare.net ~all` — Cloudflare Email Routing, for inbound. Not a Resend path and correctly does not list SES |
 | DKIM | `resend._domainkey.loonext.com` | ✅ present, 1024-bit RSA. Aligns on `loonext.com`, which is what `RESEND_FROM` (`noreply@loonext.com`) sends as |
-| DMARC | `_dmarc.loonext.com` | ❌ **ABSENT** |
+| DMARC | `_dmarc.loonext.com` | ✅ `p=quarantine`, reports to `dmarc@loonext.com` (since 2026-12-27) |
 
-**The gap is DMARC, and it is a founder action** — adding a TXT record needs
-zone access this project's tokens do not have. Start at monitor-only, which
-changes nothing about delivery and begins collecting reports:
-
-```
-_dmarc.loonext.com  TXT  "v=DMARC1; p=none; rua=mailto:dmarc@loonext.com"
-```
-
-Why it matters even below Gmail/Yahoo's 5,000/day bulk threshold: without a
-policy, a receiver deciding what to do with mail that fails alignment has
-nothing from us to go on, and we get no aggregate reports — so the first sign
-of a deliverability problem would be a customer saying they never got the
-grace-period warning. SPF and DKIM both pass and align today, so `p=none`
-should show clean reports immediately; tighten to `quarantine` once it does.
+Tighten DMARC to `p=reject` once the reports show Resend and Amazon both aligned.
 
 Re-check any time with:
 
@@ -218,6 +205,8 @@ the Worker to pick up a new secret; re-hit `/health` after.
 | `TELNYX_VOICE_CONNECTION_ID` | n/a — an application **id**, not a credential; nothing to leak. Changes only if you recreate the Call-Control app ([04](./04-telnyx.md) §1) | `wrangler secret put TELNYX_VOICE_CONNECTION_ID` (only after recreating the app) |
 | `POSTHOG_API_KEY` | PostHog → Project Settings → roll the project API key | `wrangler secret put POSTHOG_API_KEY` |
 | `RESEND_API_KEY` | Resend → API Keys → new key, revoke old | `wrangler secret put RESEND_API_KEY` |
+| `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY` | AWS, project loonext.email → IAM → Users → `loonext-email-sender` → create a new access key, then deactivate and delete the old one | `wrangler secret put` both |
+| `SES_EVENTS_KEY` | `openssl rand -hex 32` | `wrangler secret put SES_EVENTS_KEY`, then update the stack `loonext-email` with the same value under `EventsKey` |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare → API Tokens | Update the GitHub Actions secret |
 | Supabase **ES256 signing key** | Supabase → Auth → Signing Keys → rotate | JWKS auto-updates (~10 min edge cache); no Worker change |
 
