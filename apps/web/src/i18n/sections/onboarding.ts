@@ -443,6 +443,12 @@ export const onboardingEn = {
   openingInvite: "Opening your invite…",
   invitedTitle: "You're invited",
   invitedBody: "Sign in with the email this invite was sent to.",
+  invitedByTo: "{name} invited you to join {company}",
+  createAccountToJoin: "Create an account to join",
+  haveAccountLogIn: "I have an account",
+  signupToJoin: "You join your team right after.",
+  inviteLinkGone: "It was used, replaced or ran out. Ask whoever sent it for a new one.",
+  loginToAccept: "Log in to accept",
   inviteLinkExpiredBody:
     "We can email you a code instead. Use the email this invite was sent to.",
   inviteEmailCode: "Email me a code",
@@ -912,6 +918,12 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   invitedTitle: "Vous êtes invité",
   invitedBody:
     "Connectez-vous avec l'adresse courriel à laquelle cette invitation a été envoyée.",
+  invitedByTo: "{name} vous invite à rejoindre {company}",
+  createAccountToJoin: "Créer un compte pour rejoindre",
+  haveAccountLogIn: "J'ai un compte",
+  signupToJoin: "Vous rejoignez votre équipe juste après.",
+  inviteLinkGone: "Il a été utilisé, remplacé ou a expiré. Demandez-en un nouveau à la personne qui vous l'a envoyé.",
+  loginToAccept: "Se connecter pour accepter",
   inviteLinkExpiredBody:
     "Nous pouvons plutôt vous envoyer un code. Utilisez l'adresse courriel à laquelle cette invitation a été envoyée.",
   inviteEmailCode: "M'envoyer un code",

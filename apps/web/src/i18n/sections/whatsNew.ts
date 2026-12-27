@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  inviteWithALinkTitle: "Invite somebody with a link",
+  inviteWithALinkBody: "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
   olderIphonesTitle: "Loonext runs on iPhones with iOS 17 and later",
   olderIphonesBody: "The app used to need iOS 26. Now a crew member with an older iPhone, such as an XS or XR, can install it too.",
   whatTheyNeedFirstTitle: "See what a customer needs first",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   leadSourcesCardBody: "In Settings, Numbers, press a number and say whether it's on the truck, in the ad or somewhere else. Its calls and texts are counted for you, and For you shows which source brings the most customers.",
   setupInTheAppTitle: "Set up a business from your phone",
   setupInTheAppBody: "Set up a business in the Android and iPhone apps: its name, a number, the plan and US registration. If the carriers ever need something from you, your phone says so and opens the page to fix it.",
-  moreOnThePhoneTitle: "Do more from your phone",
-  moreOnThePhoneBody: "Pick several contacts or conversations, then tag or delete them together. Add files to a note you saved, unblock a number in Settings, and fix a paused text right where you write it.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  inviteWithALinkTitle: "Invitez quelqu’un avec un lien",
+  inviteWithALinkBody: "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
   olderIphonesTitle: "Loonext marche sur les iPhone dès iOS 17",
   olderIphonesBody: "L’app exigeait iOS 26. Quelqu’un de l’équipe qui a un iPhone plus ancien, comme un XS ou un XR, peut maintenant l’installer aussi.",
   whatTheyNeedFirstTitle: "Voyez d’abord ce qu’il faut au client",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   leadSourcesCardBody: "Dans Paramètres, Numéros, choisissez un numéro et dites s’il est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients.",
   setupInTheAppTitle: "Configurez une entreprise sur votre téléphone",
   setupInTheAppBody: "Configurez une entreprise dans les apps Android et iPhone : nom, numéro, forfait et inscription américaine. Si les opérateurs ont besoin de vous, votre téléphone vous le dit et ouvre la bonne page.",
-  moreOnThePhoneTitle: "Faites-en plus sur votre téléphone",
-  moreOnThePhoneBody: "Choisissez plusieurs clients ou conversations, puis étiquetez-les ou supprimez-les ensemble. Ajoutez des fichiers à une note, débloquez un numéro et réglez un texto bloqué sur place.",
 };
