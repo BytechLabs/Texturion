@@ -79,7 +79,7 @@ export function AddressList({ contact }: { contact: ContactDetail }) {
               group: "primary",
               allowed: !entry.is_primary,
               disabled: update.isPending,
-              onSelect: () => update.mutate({ addressId: entry.id, is_primary: true }, { onError }),
+              onSelect: () => void update.mutateAsync({ addressId: entry.id, is_primary: true }).catch(onError),
             },
             {
               id: "remove",
@@ -88,7 +88,7 @@ export function AddressList({ contact }: { contact: ContactDetail }) {
               allowed: true,
               destructive: true,
               disabled: remove.isPending,
-              onSelect: () => remove.mutate(entry.id, { onError }),
+              onSelect: () => void remove.mutateAsync(entry.id).catch(onError),
             },
           ]}
         />

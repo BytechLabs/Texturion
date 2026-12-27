@@ -1,5 +1,5 @@
 /** @vitest-environment happy-dom */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AddressList } from "./address-list";
@@ -7,14 +7,14 @@ import type { ContactDetail } from "@/lib/api/types";
 
 const { toastError, refuse } = vi.hoisted(() => ({
   toastError: vi.fn(),
-  refuse: (_input: unknown, options?: { onError?: (error: Error) => void }) => options?.onError?.(new Error("Failed to fetch")),
+  refuse: () => Promise.reject(new Error("Failed to fetch")),
 }));
 
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 vi.mock("@/lib/api/contacts", () => ({
   useAddContactAddress: () => ({ isPending: false, mutateAsync: vi.fn() }),
-  useUpdateContactAddress: () => ({ isPending: false, mutate: refuse }),
-  useRemoveContactAddress: () => ({ isPending: false, mutate: refuse }),
+  useUpdateContactAddress: () => ({ isPending: false, mutateAsync: refuse }),
+  useRemoveContactAddress: () => ({ isPending: false, mutateAsync: refuse }),
 }));
 
 
@@ -85,7 +85,7 @@ describe("#291 the address list", () => {
     expect(menu("99 Oak Ave")).toEqual(["Make it the main one", "Remove 99 Oak Ave"]);
   });
 
-  it.each(["Make it the main one", "Remove 99 Oak Ave"])("AL-4: says so when \"%s\" fails", (action) => {
+  it.each(["Make it the main one", "Remove 99 Oak Ave"])("AL-4: says so when \"%s\" fails", async (action) => {
     toastError.mockClear();
     render(
       <AddressList
@@ -96,6 +96,6 @@ describe("#291 the address list", () => {
     );
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions for 99 Oak Ave" }), { key: "Enter" });
     fireEvent.click(screen.getByRole("menuitem", { name: action }));
-    expect(toastError).toHaveBeenCalledExactlyOnceWith("Couldn't save that. Try again.");
+    await waitFor(() => expect(toastError).toHaveBeenCalledExactlyOnceWith("Couldn't save that. Try again."));
   });
 });

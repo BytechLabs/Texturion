@@ -82,7 +82,7 @@ describe("a reminder", () => {
     // The inbox doesn't hold it: a conversation with a reminder has left it.
     client.setQueryData(inbox, { pages: [{ data: [], next_cursor: null }], pageParams: [undefined] });
     client.setQueryData(pinned, { data: [] });
-    client.setQueryData(detail, { id: CONVERSATION, snoozed_until: "2026-12-30T14:00:00Z" });
+    client.setQueryData(detail, { id: CONVERSATION, snoozed_until: new Date(Date.now() + 3 * 86_400_000).toISOString() });
   });
 
   it("brings the conversation back to the inbox when it is cancelled", async () => {

@@ -8,8 +8,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 import { useTheme } from "next-themes"
-import { useEffect } from "react"
-import type { RefObject } from "react"
+import { useSyncExternalStore } from "react"
 import { Toaster as Sonner } from 'sonner';
 import type { ToasterProps } from 'sonner';
 
@@ -20,24 +19,40 @@ export const TOAST_SHORTCUT = {
   cap: "Alt+T",
 };
 
-/** On a phone, notices stand above this instead of over it: the box people write in next. */
-export function useNoticesAbove(ref: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const box = ref.current
-    if (!box || typeof ResizeObserver === "undefined") return
-    const root = document.documentElement
-    const observer = new ResizeObserver(() => {
-      root.style.setProperty("--notices-above", `${box.offsetHeight}px`)
-    })
-    observer.observe(box)
-    return () => {
-      observer.disconnect()
-      root.style.removeProperty("--notices-above")
-    }
-  }, [ref])
+/** Where notices start on a small screen, from the top. Null: at the bottom, as everywhere else. */
+let noticesTop: number | null = null
+const topWatchers = new Set<() => void>()
+
+function setNoticesTop(top: number | null) {
+  if (top === noticesTop) return
+  noticesTop = top
+  for (const changed of topWatchers) changed()
 }
 
-function Toaster(props: ToasterProps) {
+/**
+ * On a phone the bottom of a conversation is its newest text and the box to
+ * answer it, so while one is open notices stand at the top of it.
+ */
+export function showNoticesAtTopOf(conversation: HTMLElement): () => void {
+  if (typeof ResizeObserver === "undefined") return () => {}
+  const observer = new ResizeObserver(() => {
+    const isSmall = window.matchMedia("(max-width: 1023.98px)").matches
+    setNoticesTop(isSmall ? Math.round(conversation.getBoundingClientRect().top) : null)
+  })
+  observer.observe(conversation)
+  return () => {
+    observer.disconnect()
+    setNoticesTop(null)
+  }
+}
+
+function watchNoticesTop(changed: () => void) {
+  topWatchers.add(changed)
+  return () => void topWatchers.delete(changed)
+}
+
+function Toaster({ position, ...props }: ToasterProps) {
+  const top = useSyncExternalStore(watchNoticesTop, () => noticesTop, () => null)
   const { theme = "system" } = useTheme()
   const t = useT();
   const label = t("shell.recentNotifications");
@@ -51,7 +66,7 @@ function Toaster(props: ToasterProps) {
       // The tab bar (56px and the safe area) stays until `lg`, past the width
       // where sonner stops counting as a phone. Messages stay clear of a
       // `SelectionBar` too.
-      className="toaster group [--toast-bottom:calc(env(safe-area-inset-bottom)+4.75rem+var(--notices-above,0px))] in-[body:has([data-slot=selection-bar])]:[--toast-bottom:calc(env(safe-area-inset-bottom)+8.5rem)] lg:[--toast-bottom:24px] lg:in-[body:has([data-slot=selection-bar])]:[--toast-bottom:5rem]"
+      className="toaster group [--toast-bottom:calc(env(safe-area-inset-bottom)+4.75rem)] in-[body:has([data-slot=selection-bar])]:[--toast-bottom:calc(env(safe-area-inset-bottom)+8.5rem)] lg:[--toast-bottom:24px] lg:in-[body:has([data-slot=selection-bar])]:[--toast-bottom:5rem]"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
@@ -59,8 +74,9 @@ function Toaster(props: ToasterProps) {
         error: <OctagonXIcon className="size-4" />,
         loading: <Loader2Icon className="size-4 animate-spin" />,
       }}
-      offset={{ bottom: "var(--toast-bottom)" }}
-      mobileOffset={{ bottom: "var(--toast-bottom)", left: "1rem", right: "1rem" }}
+      position={top === null ? position : "top-left"}
+      offset={{ top: (top ?? 0) + 8, bottom: "var(--toast-bottom)" }}
+      mobileOffset={{ top: (top ?? 0) + 8, bottom: "var(--toast-bottom)", left: "1rem", right: "1rem" }}
       // `--app-r-…` are set only inside the signed-in app.
       toastOptions={{
         classNames: {
