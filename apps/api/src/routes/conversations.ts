@@ -213,7 +213,7 @@ export function conversationListFilterKeys(): string[] {
   return Object.keys(listQuerySchema.shape);
 }
 
-const patchSchema = z
+export const patchSchema = z
   .object({
     status: z.enum(["new", "open", "waiting", "closed"]).optional(),
     assigned_user_id: z.uuid().nullable().optional(),
@@ -263,7 +263,7 @@ const patchSchema = z
 // /v1/attachments) against the returned note id, so the body may be empty at
 // create time. The client enforces "text OR at least one staged file"; the
 // server has no attachment context here, so there is no body-required refine.
-const noteSchema = z.object({
+export const noteSchema = z.object({
   body: z.string().max(4096),
   // TASKS-V2 (D17 D-D): an optional link to a task in THIS conversation. A
   // note composed from the task drawer sets this so the note appears both
@@ -290,7 +290,7 @@ const replySuggestionSchema = z
   })
   .strict();
 
-const attachTagSchema = z
+export const attachTagSchema = z
   .object({
     tag_id: z.uuid().optional(),
     name: z.string().trim().min(1).max(80).optional(),
@@ -459,7 +459,7 @@ interface BulkResult {
   error?: string;
 }
 
-const bulkSchema = z
+export const bulkSchema = z
   .object({
     action: z.enum([
       "mark_read",
@@ -2494,7 +2494,7 @@ conversationsRoutes.delete(
  */
 const SNOOZE_MAX_DAYS = 365;
 
-const snoozeSchema = z.object({
+export const snoozeSchema = z.object({
   until: z.iso.datetime({ offset: true }),
   /** Why it was deferred, for the list that shows what you deferred. */
   note: z.string().trim().min(1).max(120).optional(),
