@@ -39,7 +39,7 @@
  */
 import { LouToolRefusalError } from "./lou-loop";
 import type { LouTool } from "./lou-loop";
-import { louEverydayWord, louSpeaksOfRecords, louWordProblems } from "./lou-words";
+import { louEverydayWord, louKindWord, louSpeaksOfRecords, louWordProblems } from "./lou-words";
 import type { LouHeard, LouVoice } from "./lou-words";
 
 /** The most lookups one request keeps. The loop allows fewer calls than this. */
@@ -440,8 +440,8 @@ function tableOf(lookup: LouLookup): string | null {
 
 /** Who wrote a value, as far as its own row says. When the row does not say, nobody is named. */
 function writtenBy(lookup: LouLookup, row: Row, column: string): LouWrittenBy {
-  // A search says so for every row it finds.
-  if (row.written_by === "crew" || row.written_by === "customer") return row.written_by;
+  // A search says so for the words of every row it finds. The customer's name beside them is nobody's words.
+  if (row.written_by === "crew" || row.written_by === "customer") return column === "words" ? row.written_by : "unknown";
   // A value read through a link is another record's, and that record's row is not here to say.
   if (column.includes(".")) return "unknown";
   const table = tableOf(lookup);
@@ -637,7 +637,7 @@ const NONE_OF = /^none (L\d{1,2})$/;
 
 /** The columns a lookup's rows have, for telling the model which it may reference. Names of ours, never a record's words. */
 function columnsOf(lookup: LouLookup | undefined): string {
-  const names = Object.keys(lookup?.rows[0] ?? {}).filter((name) => /^[a-z][a-z0-9_.]*$/.test(name) && !isId(name));
+  const names = [...new Set((lookup?.rows ?? []).flatMap((row) => Object.keys(row)))].filter((name) => /^[a-z][a-z0-9_.]*$/.test(name) && !isId(name));
   return names.length === 0 ? "" : ` Its rows have: ${names.join(", ")}.`;
 }
 
@@ -743,14 +743,14 @@ const NAMING_CHARS = 80;
 /**
  * The words that tell a row from the others: those of its short text values, apart from
  * everyday ones. A value that is one word, such as a priority of "urgent", is the row's own
- * however everyday the word is.
+ * however everyday the word is, unless it only says what kind of record the row is.
  */
 function namingWords(row: Row, into: Set<string>): void {
   for (const value of Object.values(row)) {
     if (!isWords(value) || value.length > NAMING_CHARS) continue;
     const words = value.toLowerCase().normalize("NFC").match(WORD) ?? [];
     for (const word of words) {
-      for (const piece of word.split(/['’]/)) if (piece.length >= 3 && (words.length === 1 || !louEverydayWord(piece))) into.add(piece);
+      for (const piece of word.split(/['’]/)) if (piece.length >= 3 && !(words.length === 1 ? louKindWord(piece) : louEverydayWord(piece))) into.add(piece);
     }
   }
 }
@@ -770,7 +770,11 @@ function misnamed(wrote: string, sentence: readonly Pointed[], ledger: LouLedger
     const rows = new Set(sentence.filter((one) => one.ref === ref).map((one) => Number(one.row) - 1));
     const shown = new Set<string>();
     const others = new Set<string>();
-    for (const [index, row] of lookup.rows.entries()) namingWords(row, rows.has(index) ? shown : others);
+    for (const [index, row] of lookup.rows.entries()) {
+      if (!rows.has(index)) namingWords(row, others);
+      // Any word of the row shown is its own, also one from a long text of it.
+      else for (const value of Object.values(row)) if (isWords(value)) for (const word of value.toLowerCase().normalize("NFC").match(WORD) ?? []) for (const piece of word.split(/['’]/)) shown.add(piece);
+    }
     for (const word of typed) if (others.has(word) && !shown.has(word)) return ref;
   }
   return null;
@@ -888,8 +892,8 @@ export function louRender(template: string, ledger: LouLedger): LouRendered {
         .split(",")
         .map((column) => column.trim())
         .filter((column) => column.length > 0);
-      const first = lookup.rows[0] ?? {};
-      if (columns.length === 0 || columns.some((column) => !Object.hasOwn(first, column))) {
+      // A found record says whose it is only when it is somebody's, so a column may be one that only some rows have.
+      if (columns.length === 0 || columns.some((column) => !lookup.rows.some((row) => Object.hasOwn(row, column)))) {
         return problem(`[[rows ${ref}: ...]] names a column that ${ref} did not return.${columnsOf(lookup)}`);
       }
       if (columns.some((column) => hidden(lookup, column))) return problem(`[[rows ${ref}: ...]] lists an id, which means nothing to a person.`);
@@ -898,7 +902,8 @@ export function louRender(template: string, ledger: LouLedger): LouRendered {
       const shown = lookup.rows.slice(0, LOU_FACTS_ROWS_SHOWN);
       for (const row of shown) {
         parts.push(server("\n- "));
-        for (const [at, column] of columns.entries()) {
+        // A row that has no such column shows nothing for it: it was not asked of that row, so nothing is said.
+        for (const [at, column] of columns.filter((one) => Object.hasOwn(row, one)).entries()) {
           if (at > 0) parts.push(server(", "));
           parts.push(valuePart(lookup, row, column, showing));
         }

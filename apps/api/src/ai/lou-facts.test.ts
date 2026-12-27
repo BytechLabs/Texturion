@@ -475,6 +475,29 @@ describe("filling an answer in from the lookups", () => {
       expect(shown("The urgent task is due [[L1.1.due_at]].", ledger)).toContain("The urgent task is due");
     });
 
+    it("lets a found text be said to be its customer's, when the search says whose it is", () => {
+      const ledger = new LouLedger(TORONTO);
+      ledger.record("search", { about: "Casey cancel" }, {
+        found: [
+          { kind: "contact", written_by: "unknown", words: "Casey Lund" },
+          { kind: "message", written_by: "customer", words: "Please cancel my appointment, we sold the house.", customer: "Casey Lund" },
+          { kind: "message", written_by: "customer", words: "Yes, Thursday works.", customer: "Avery Stone" },
+        ],
+      });
+      expect(shown("Casey texted to cancel: [[L1.2.words]]", ledger, ["Why did Casey cancel?"])).toContain("“Please cancel my appointment, we sold the house.”");
+      // The same sentence beside another customer's text is Lou's own pairing.
+      expect(refused("Casey texted to cancel: [[L1.3.words]]", ledger, ["Why did Casey cancel?"])).toHaveLength(1);
+      // A list takes a column that only some rows have, and shows nothing for the others.
+      expect(shown("[[rows L1: customer, words]]", ledger)).toBe(
+        "- “Casey Lund”\n- “Casey Lund”, “Please cancel my appointment, we sold the house.”\n- “Avery Stone”, “Yes, Thursday works.”",
+      );
+      expect(refused("[[rows L1: task]]", ledger)[0]).toContain("Its rows have: kind, written_by, words, customer.");
+      // What kind of record a row is tells none from another.
+      expect(shown("Found the customer [[L1.1.words]].", ledger)).toContain("“Casey Lund”");
+      // The customer's name beside a text is nobody's words, and the text is the customer's.
+      expect(partsOf("[[L1.2.customer]] wrote [[L1.2.words]]", ledger).flatMap((part) => (part.kind === "record" ? [part.writtenBy] : []))).toEqual(["unknown", "customer"]);
+    });
+
     it("is not said by a sentence that moves to another row and shows one value of it", () => {
       const ledger = paired();
       expect(refused("The first is [[L1.1.title]]. It is due [[L1.2.due_at]].", ledger)).toEqual([

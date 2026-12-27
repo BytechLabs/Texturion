@@ -351,6 +351,15 @@ export function louEverydayWord(word: string): boolean {
   return common(lower) || STATE.has(lower) || RECORDS.has(lower) || COUNT_WORDS.has(lower) || ABSOLUTES.has(lower) || NOT_A_NAME.has(lower);
 }
 
+/** What kind of thing a record is, or who wrote it: said of any row, it tells none from another. */
+const KINDS = list("message messages call calls contact contacts text texts note notes comment comments member members unknown inbound outbound");
+
+/** A word for a kind of record, which names no one record. */
+export function louKindWord(word: string): boolean {
+  const lower = word.toLowerCase().normalize("NFC");
+  return RECORDS.has(lower) || KINDS.has(lower);
+}
+
 interface Sentence {
   readonly from: number;
   readonly to: number;

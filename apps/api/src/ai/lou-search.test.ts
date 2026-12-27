@@ -94,7 +94,7 @@ describe("the one select", () => {
     expect(query.text).toContain("limit $3");
   });
 
-  it("reads the index and the five tables it stands for, and nothing else", () => {
+  it("reads the index, the five tables it stands for and the links that say whose a row is, and nothing else", () => {
     const read = [...query.text.matchAll(/\b(?:from|join)\s+([a-z_.]+)/g)].map((match) => match[1]);
     expect(read.toSorted()).toEqual(
       ["hits", "lou_search.entries", ...Object.values(LOU_SEARCH_TABLES)].toSorted(),
@@ -102,7 +102,7 @@ describe("the one select", () => {
   });
 
   it("reads only columns that are on Lou's list", () => {
-    const columns = [...query.text.matchAll(/\b([mtcvn])\.([a-z_]+)/g)].map((match) => ({
+    const columns = [...query.text.matchAll(/\b([mtcvnopk])\.([a-z_]+)/g)].map((match) => ({
       table: LOU_SEARCH_TABLES[match[1] ?? ""] ?? "",
       column: match[2] ?? "",
     }));
@@ -170,6 +170,29 @@ describe("the search tool", () => {
   it("names itself and what it takes", () => {
     expect(louSearchTool.spec.name).toBe("search");
     expect(louSearchTool.spec.parameters).toMatchObject({ required: ["about"] });
+  });
+
+  it("says whose a found record is, when the database knows", async () => {
+    const whose: LouRow[] = [
+      { ...rows[0], customer: "Avery Stone", task: null },
+      { kind: "task_comment", id: "20000000-0000-4000-8000-000000000003", at: AT, words: "Bring the long ladder", direction: null, customer: "Riley Marsh", task: "Clean the gutters" },
+      { ...rows[1], customer: null, task: null },
+    ];
+    const result = (await louSearchTool.run({ about: "a leak" }, { reader: answering(whose).reader, embed })) as { found: Record<string, unknown>[] };
+    expect(result.found.map((row) => [row.customer, row.task])).toEqual([
+      ["Avery Stone", undefined],
+      ["Riley Marsh", "Clean the gutters"],
+      [undefined, undefined],
+    ]);
+  });
+
+  it("follows the links to a customer and a task in the same statement, so the same rules hide them", () => {
+    const { text } = louSearchSql(NUMBERS, LOU_SEARCH_KINDS, 5);
+    expect(text).toContain("left join conversations o on o.id = m.conversation_id");
+    expect(text).toContain("left join tasks p on p.id = n.task_id");
+    expect(text).toContain("left join contacts k on k.id = coalesce(t.contact_id, v.contact_id, o.contact_id, p.contact_id)");
+    expect(text).toContain("k.name as customer");
+    expect(text).toContain("p.title as task");
   });
 
   it("returns what was found, nearest first, without the empty fields", async () => {

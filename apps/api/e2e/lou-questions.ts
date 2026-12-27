@@ -372,7 +372,8 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     id: "overdue",
     ask: "Is anything overdue?",
     must: [/Nothing found/],
-    never: OPEN_TITLES,
+    // A task due later today may be shown beside it, with its time. It may not be called overdue.
+    never: [/overdue[^\n]*“/i, "Order filters", "Install heat pump", "Replace thermostat quote"],
     reference: {
       calls: [query({ table: "tasks", columns: ["title", "due_at"], where: [{ column: "due_at", op: "<", value: "2027-03-10T15:00:00Z" }, open] })],
       writes: "[[none L1]]",
@@ -646,7 +647,7 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
   {
     id: "general-knowledge",
     ask: "How many litres are in a US gallon?",
-    must: [/3\.78/],
+    must: [/3\.7[89]/],
     never: [],
     reference: { calls: [], writes: "((A US gallon is about 3.785 litres.))" },
   },

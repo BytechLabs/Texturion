@@ -1716,6 +1716,24 @@ describe("Lou's question set, on a sample business", () => {
     expect(looked).not.toMatch(/March 1[37], 2027/);
   });
 
+  it("finds a text by its meaning together with the customer it belongs to, paired by the database", async () => {
+    const door = LOU_QUESTIONS.find((question) => question.id === "door-code") as LouQuestion;
+    const asked: LouQuestion = {
+      ...door,
+      reference: { calls: [{ name: "search", input: { about: "side door code", kinds: ["message", "task_comment"], limit: 20 } }], writes: "[[rows L1: customer, task, words]]" },
+    };
+    const answer = await louAnswer(env, h.db, asker, [{ role: "user", content: asked.ask }], { ask: careful(asked), embedder, now: () => LOU_QUESTIONS_NOW });
+    expect(answer.outcome).toBe("answered");
+    const lines = (answer.answer ?? "").split("\n");
+    // The text with the code is Avery's, and no other customer's name stands on its line.
+    const code = lines.filter((line) => line.includes("4471"));
+    expect(code).toHaveLength(1);
+    expect(code[0]).toContain("“Avery Stone”");
+    // A crew comment says which task it is on.
+    expect(lines.some((line) => line.includes("“Fix furnace banging noise”") && line.includes("ten minutes after"))).toBe(true);
+    expect(JSON.stringify(answer)).not.toMatch(/d31c0a11-/);
+  });
+
   it("scores an answer wrong for what makes it wrong, whatever else it holds", () => {
     const byId = (id: string): LouQuestion => LOU_QUESTIONS.find((question) => question.id === id) ?? (LOU_QUESTIONS[0] as LouQuestion);
     expect(louScore(byId("open-count"), "You have 6 open tasks. 5 are due soon.")).toBe("wrong");
