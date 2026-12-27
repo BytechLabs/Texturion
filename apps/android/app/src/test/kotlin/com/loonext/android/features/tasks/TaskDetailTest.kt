@@ -569,12 +569,17 @@ class TaskDetailTest {
         server.answer("GET /v1/attachments/f1/url", """{"url":"https://x.test/f1.jpg","expires_at":"$opensUntil"}""")
         server.answer("GET /v1/attachments/f2/url", """{"url":"https://x.test/f2.jpg","expires_at":"$opensUntil"}""")
         showPhotos()
+        val before = hasText("Before") and hasClickAction() and isEnabled() and !crewPhoto
+        fun pressBefore() {
+            waitUntil { compose.onAllNodes(before).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(before).performClick()
+        }
         for (file in listOf("jpg", "Before", "After")) assertTrue(file, !shows(file))
         waitUntil { compose.onAllNodes(crewPhoto and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(crewPhoto).performClick()
-        compose.onNode(hasText("Before") and hasClickAction() and !crewPhoto).performClick()
+        pressBefore()
         waitForSent()
-        compose.onNode(hasText("Before") and hasClickAction() and !crewPhoto).performClick()
+        pressBefore()
         waitForSent(2)
         assertEquals(
             listOf(
