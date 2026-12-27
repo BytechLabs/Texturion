@@ -117,6 +117,8 @@ struct OutstandingQuotesPanel: View {
 
     @Environment(\.appLocale) private var appLocale
     @State private var showsAll = false
+    /// Said yes, and has several prices to pick from.
+    @State private var choosing: Quote?
 
     private var rows: [Quote] {
         let oldestFirst = quotes.sorted { ($0.sent_at ?? "\u{FFFF}") < ($1.sent_at ?? "\u{FFFF}") }
@@ -138,10 +140,22 @@ struct OutstandingQuotesPanel: View {
                 ShowAllRow(count: quotes.count) { showsAll = true }
             }
         }
+        .sheet(item: $choosing) { quote in
+            AcceptedPriceSheet(quote: quote) { option in
+                choosing = nil
+                chaser?.take(.saidYes, on: quote, name: name(on: quote), option: option, locale: appLocale)
+            } onDismiss: {
+                choosing = nil
+            }
+        }
+    }
+
+    private func name(on quote: Quote) -> String? {
+        menuRowName(quote.contact?.name, quote.contact?.phone_e164)
     }
 
     private func row(_ quote: Quote) -> some View {
-        let who = menuRowName(quote.contact?.name, quote.contact?.phone_e164)
+        let who = name(on: quote)
         return MenuRow(
             title: who ?? quote.description,
             detail: who == nil ? nil : quote.description,
@@ -161,7 +175,11 @@ struct OutstandingQuotesPanel: View {
         guard let chaser else { return [] }
         return chaser.steps(for: quote).map { step in
             LineAction(id: step.id, label: label(step)) {
-                chaser.take(step, on: quote, name: name, locale: appLocale)
+                if step == .saidYes, quote.options != nil {
+                    choosing = quote
+                } else {
+                    chaser.take(step, on: quote, name: name, locale: appLocale)
+                }
             }
         }
     }

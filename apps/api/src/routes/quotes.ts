@@ -2,8 +2,8 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
 
-import { canRemindAboutQuote, effectiveQuoteStatus, estimateSegments, isQuoteOutstanding, QUOTE_STATUSES, quoteSms, roleHasCapability, stateMachines } from '@loonext/shared';
-import type { MemberRole, QuoteState } from '@loonext/shared';
+import { canRemindAboutQuote, chosenQuoteWork, effectiveQuoteStatus, estimateSegments, highestQuotePrice, isQuoteOutstanding, lowestQuotePrice, QUOTE_OPTION_NAME_MAX, QUOTE_OPTIONS_MAX, QUOTE_STATUSES, quoteSms, roleHasCapability, stateMachines } from '@loonext/shared';
+import type { MemberRole, QuoteOption, QuoteState } from '@loonext/shared';
 
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -53,7 +53,7 @@ import { workspaceCurrency } from "./payments";
  */
 
 const QUOTE_COLUMNS =
-  "id,conversation_id,contact_id,amount_cents,currency,description," +
+  "id,conversation_id,contact_id,amount_cents,currency,description,options,chosen_option," +
   "status,expires_at,sent_at,viewed_at,decided_at,decided_by_name,decided_by_user_id,decline_reason,created_by,created_at,updated_at," +
   `sending_at,message_id,reminded_at,replaces_quote_id,auto_remind,next_reminder_at,${CARRIED_BY_EMBED}`;
 
@@ -75,6 +75,7 @@ interface QuoteRow extends QuoteState, CarriedRow {
   amount_cents: number;
   currency: string;
   description: string;
+  options: QuoteOption[] | null;
   updated_at: string;
   sending_at: string | null;
   sent_at: string | null;
@@ -160,6 +161,14 @@ export const createSchema = z.object({
    */
   currency: z.enum(["usd", "cad"]).optional(),
   description: z.string().trim().min(1).max(2000),
+  /**
+   * Two or three prices for the customer to pick from (D282). `amount_cents` is
+   * then the lowest of them, whatever was sent.
+   */
+  options: z.array(z.object({
+    name: z.string().trim().min(1).max(QUOTE_OPTION_NAME_MAX),
+    amount_cents: z.number().int().positive().max(100_000_000),
+  }).strict()).min(2).max(QUOTE_OPTIONS_MAX).nullable().optional(),
   /** ISO 8601. Required: a quote with no expiry binds the business forever. */
   expires_at: z.iso.datetime(),
   /** The quote this one stands in for, withdrawn once this one is sent (D223). */
@@ -169,8 +178,17 @@ export const createSchema = z.object({
 });
 
 export const editDraftSchema = createSchema.omit({ conversation_id: true, contact_id: true, replaces_quote_id: true }).partial().strict();
+/** Which price they said yes to, counted from 0. Only a quote with several asks. */
+export const acceptSchema = z.object({ option: z.number().int().min(0).max(QUOTE_OPTIONS_MAX - 1).optional() });
 export const remindersSchema = z.object({ on: z.boolean() });
 export const declineSchema = z.object({ reason: z.string().trim().min(1).max(500) });
+
+/** The columns the prices are kept in. */
+function pricesOf(options: QuoteOption[] | null | undefined, amountCents: number | undefined) {
+  return options
+    ? { options, amount_cents: lowestQuotePrice(options) }
+    : { options: null, ...(amountCents === undefined ? {} : { amount_cents: amountCents }) };
+}
 
 /**
  * Release a send's claim after a send that did not happen. The quote stays a
@@ -236,8 +254,8 @@ async function requireQuoteTextAccess(c: Context<AppEnv>) {
   const id = pathUuid(c, "id");
   const companyId = c.get("companyId");
   const db = getDb(getEnv(c.env));
-  const [quote] = unwrap<Pick<QuoteRow, "id" | "conversation_id" | "message_id" | "description" | "status" | "decided_by_user_id">[]>(
-    await db.from("quotes").select("id,conversation_id,message_id,description,status,decided_by_user_id")
+  const [quote] = unwrap<Pick<QuoteRow, "id" | "conversation_id" | "message_id" | "description" | "options" | "status" | "decided_by_user_id">[]>(
+    await db.from("quotes").select("id,conversation_id,message_id,description,options,status,decided_by_user_id")
       .eq("company_id", companyId).eq("id", id).limit(1),
     "quote lookup",
   );
@@ -283,6 +301,10 @@ async function letGoOfLostText(db: ReturnType<typeof getDb>, companyId: string, 
 quotesRoutes.patch("/quotes/:id", requireCapability("conversations.send"), async (c) => {
   const { db, companyId, id } = await requireQuoteTextAccess(c);
   const changes = await parseJsonBody(c, editDraftSchema);
+  // An app that knows one price only writes one, and the others would no longer add up.
+  const priced = changes.options || changes.amount_cents !== undefined
+    ? { ...changes, ...pricesOf(changes.options, changes.amount_cents) }
+    : changes;
   const now = new Date();
   if (changes.expires_at && Date.parse(changes.expires_at) <= now.getTime()) {
     return errorResponse(c, "validation_failed", "Choose a future expiry for this quote.", {
@@ -291,7 +313,7 @@ quotesRoutes.patch("/quotes/:id", requireCapability("conversations.send"), async
   }
 
   const lost = await lostTextOf(db, companyId, id);
-  const unsent = db.from("quotes").update({ ...changes, message_id: null, updated_at: now.toISOString() })
+  const unsent = db.from("quotes").update({ ...priced, message_id: null, updated_at: now.toISOString() })
     .eq("company_id", companyId).eq("id", id).eq("status", "draft").is("sending_at", null);
   const [updated] = unwrap<unknown>(
     await (lost ? unsent.eq("message_id", lost.message_id) : unsent.is("message_id", null)).select(QUOTE_COLUMNS),
@@ -363,6 +385,14 @@ quotesRoutes.post("/quotes/:id/decline", requireCapability("conversations.send")
 /** The customer said yes on the phone, so there is no link to say it from. */
 quotesRoutes.post("/quotes/:id/accept", requireCapability("conversations.send"), async (c) => {
   const { db, companyId, id, quote } = await requireQuoteTextAccess(c);
+  // Apps from before D282 send no body.
+  const { option } = acceptSchema.catch({}).parse(await c.req.json().catch(() => ({})));
+  const chosen = option === undefined ? undefined : quote.options?.[option];
+  if (quote.options && !chosen) {
+    return errorResponse(c, "validation_failed", "Choose which price they said yes to.", {
+      key: "apiRefusals.quotePriceNeeded",
+    });
+  }
   const userId = c.get("userId");
   const accepted = unwrap<boolean>(await db.rpc("api_record_quote_decision", {
     p_company_id: companyId,
@@ -373,13 +403,18 @@ quotesRoutes.post("/quotes/:id/accept", requireCapability("conversations.send"),
     p_name: null,
     p_reason: null,
     p_country: null,
+    p_option: chosen ? option : null,
   }), "quote yes on the phone");
   if (!accepted) {
     return errorResponse(c, "conflict", "This quote can no longer be accepted.", {
       key: "apiRefusals.quoteAcceptUnavailable",
     });
   }
-  await startQuotedWork(c, { companyId, actorId: userId, quote });
+  await startQuotedWork(c, {
+    companyId,
+    actorId: userId,
+    quote: chosen ? { ...quote, description: chosenQuoteWork(quote.description, chosen) } : quote,
+  });
   return c.json({ accepted: true });
 });
 
@@ -628,7 +663,7 @@ quotesRoutes.post("/quotes", requireCapability("conversations.send"), async (c) 
         company_id: companyId,
         conversation_id: conversationId,
         contact_id: conversation.contact_id,
-        amount_cents: body.amount_cents,
+        ...pricesOf(body.options, body.amount_cents),
         currency,
         description: body.description,
         status: "draft",
@@ -863,6 +898,7 @@ quotesRoutes.post(
           amount_cents: row.amount_cents,
           currency: row.currency,
           description: row.description,
+          ...(row.options ? { highest_cents: highestQuotePrice(row.options) } : {}),
         },
       },
     ]).catch((error: unknown) => {

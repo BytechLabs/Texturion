@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { SubmitEvent } from "react";
 
-import { DEFAULT_LOCALE, isLocale } from "@loonext/shared";
-import type { Locale } from "@loonext/shared";
+import { chosenQuoteWork, DEFAULT_LOCALE, isLocale } from "@loonext/shared";
+import type { Locale, QuoteOption } from "@loonext/shared";
 
 import { DocumentLanguage } from "@/components/marketing/document-language";
+import { ChoiceCards } from "@/components/ui/choice-cards";
 import { publicEnv } from "@/env";
 import { makeTranslate } from "@/i18n/provider";
 
@@ -53,6 +54,8 @@ interface QuoteView {
   amount_cents: number;
   currency: string;
   description: string;
+  /** The prices they can pick from. Null for one price. */
+  options?: QuoteOption[] | null;
   status: string;
   expires_at: string;
   can_accept: boolean;
@@ -104,6 +107,7 @@ export function QuotePage({
   const t = makeTranslate(locale);
   const decisionHeading = useRef<HTMLHeadingElement>(null);
   const [name, setName] = useState("");
+  const [option, setOption] = useState<number | null>(null);
   useEffect(() => {
     if (state === "accepted" || state === "declined") decisionHeading.current?.focus();
   }, [state]);
@@ -126,6 +130,8 @@ export function QuotePage({
     );
   }
 
+  const options = quote.options ?? null;
+  const picked = options && option !== null ? options[option] : undefined;
   const accepted = state === "accepted" || quote.status === "accepted";
 
   if (accepted) {
@@ -142,8 +148,8 @@ export function QuotePage({
         */}
         <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
           {t("quotes.acceptedDetail", {
-            amount: formatAmount(quote.amount_cents, quote.currency, locale),
-            description: quote.description,
+            amount: formatAmount(picked?.amount_cents ?? quote.amount_cents, quote.currency, locale),
+            description: picked ? chosenQuoteWork(quote.description, picked) : quote.description,
           })}
         </p>
       </main>
@@ -169,7 +175,7 @@ export function QuotePage({
   async function accept(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const credential = quote && "accept_token" in quote ? quote.accept_token : null;
-    if (!credential || name.trim().length === 0 || busy) return;
+    if (!credential || name.trim().length === 0 || busy || (options && !picked)) return;
     setState("sending");
     const base = publicEnv.NEXT_PUBLIC_API_URL.replace(/\/$/, "");
     try {
@@ -178,13 +184,17 @@ export function QuotePage({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: name.trim() }),
+          body: JSON.stringify({ name: name.trim(), ...(picked && { option }) }),
         },
       );
       if (response.status === 422) {
         setState("invalidName");
       } else if (response.status === 409) {
         const decision = await response.json() as { status?: string };
+        if (decision.status === "accepted") {
+          globalThis.location.reload();
+          return;
+        }
         setState(decision.status === "withdrawn" ? "withdrawn" : "failed");
       } else {
         setState(response.ok ? "accepted" : "failed");
@@ -207,28 +217,54 @@ export function QuotePage({
     }
   }
 
+  let acceptLabel = t("quotes.acceptAction");
+  if (state === "sending") acceptLabel = t("quotes.accepting");
+  else if (picked) acceptLabel = t("quotes.acceptPrice", { amount: formatAmount(picked.amount_cents, quote.currency, locale) });
+
   return (
     <main lang={locale} className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-6 py-12">
       <DocumentLanguage locale={locale} />
       {/* The business, first: a stranger's first question is who this is from. */}
       <h1 className="text-[15px] text-muted-foreground">{quote.business_name}</h1>
 
-      {/*
-        The amount, largest. *Prioritize Intent* — the page is built around the
-        one decision, and the figure is what the decision is about. Tabular
-        numerals so it reads as money rather than as text.
-      */}
-      <p className="mt-1 text-5xl font-semibold tracking-tight tabular-nums">
-        {formatAmount(quote.amount_cents, quote.currency, locale)}
-      </p>
+      {options ? (
+        <p className="mt-1 text-2xl leading-snug font-semibold tracking-tight">{quote.description}</p>
+      ) : (
+        <>
+          {/*
+            The amount, largest. *Prioritize Intent* — the page is built around the
+            one decision, and the figure is what the decision is about. Tabular
+            numerals so it reads as money rather than as text.
+          */}
+          <p className="mt-1 text-5xl font-semibold tracking-tight tabular-nums">
+            {formatAmount(quote.amount_cents, quote.currency, locale)}
+          </p>
 
-      <p className="mt-3 text-[15px] leading-relaxed text-foreground">
-        {quote.description}
-      </p>
+          <p className="mt-3 text-[15px] leading-relaxed text-foreground">
+            {quote.description}
+          </p>
+        </>
+      )}
 
       {quote.can_accept ? (
         <>
           <form className="mt-8 flex flex-col gap-3" onSubmit={(event) => { void accept(event); }}>
+            {/* Side by side, none picked for them: which one is the decision (D282). */}
+            {options && (
+              <ChoiceCards
+                large
+                className="mt-0 mb-3 divide-y divide-border border-y border-border"
+                ariaLabel={t("quotes.choosePrice")}
+                value={option === null ? null : String(option)}
+                onChange={(next) => setOption(Number(next))}
+                disabled={busy}
+                options={options.map((choice, index) => ({
+                  value: String(index),
+                  label: choice.name,
+                  aside: formatAmount(choice.amount_cents, quote.currency, locale),
+                }))}
+              />
+            )}
             <label className="flex flex-col gap-1.5 text-[15px] font-medium">
               {t("quotes.acceptNameLabel")}
               <input
@@ -252,10 +288,10 @@ export function QuotePage({
             )}
             <button
               type="submit"
-              disabled={busy || name.trim().length === 0}
+              disabled={busy || name.trim().length === 0 || (options !== null && !picked)}
               className="inline-flex min-h-[52px] items-center justify-center gap-1 rounded-app-ctrl bg-primary px-6 text-[16px] font-medium text-primary-foreground transition-colors duration-150 ease-out hover:opacity-90 disabled:opacity-60"
             >
-              {state === "sending" ? t("quotes.accepting") : t("quotes.acceptAction")}
+              {acceptLabel}
             </button>
           </form>
 
@@ -272,7 +308,7 @@ export function QuotePage({
 
           {/* A fact, once, quietly. Not a countdown — see the header. */}
           <p className="mt-4 text-[13px] text-muted-foreground">
-            {t("quotes.priceHolds", { date: formatExpiry(quote.expires_at, locale) })}
+            {t(options ? "quotes.pricesHold" : "quotes.priceHolds", { date: formatExpiry(quote.expires_at, locale) })}
           </p>
 
           {state === "failed" && (

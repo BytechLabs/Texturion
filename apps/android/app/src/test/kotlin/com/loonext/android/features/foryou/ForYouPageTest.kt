@@ -432,6 +432,24 @@ class ForYouPageTest {
     }
 
     @Test
+    fun `a yes to one of several prices asks which one first`() {
+        open()
+        press("Quotes to follow up")
+        scrollTo("New deck boards")
+        press("New deck boards")
+        press("They said yes")
+        assertShown("Which price did they say yes to?")
+        compose.keepPicture("for you, which price")
+        press("Cedar")
+        press("They said yes")
+        waitForSent("POST /v1/quotes/q1/accept")
+        assertTrue(server.sent.single { "q1/accept" in it }.endsWith("""{"option":1}"""))
+        assertGone("Which price did they say yes to?")
+        compose.waitUntil(10_000) { pressed.isNotEmpty() }
+        assertEquals(listOf("Priya Natarajan said yes"), pressed)
+    }
+
+    @Test
     fun `money somebody was never asked for is asked again from its row`() {
         val day = fullDay()
         val owed = day.moneyOwed!!

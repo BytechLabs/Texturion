@@ -1079,6 +1079,7 @@ function s26World() {
 describe("S26, messaging caps", () => {
   it("seeds past the gates apps/api runs, at their own numbers", async () => {
     const migrations = repoPath("supabase/migrations");
+    // The last one that writes it out. A later one only patches what the database holds.
     const latest = readdirSync(migrations)
       .filter((name) => name.endsWith(".sql"))
       .toSorted()
