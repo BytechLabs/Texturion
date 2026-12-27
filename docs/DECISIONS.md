@@ -11914,6 +11914,12 @@ A task's page said "Book a time" and "Booked Wed 1 PM", and both left for the Pl
 - Somebody who can only read sees the same line, and it can't be pressed.
 - The Planner is for the whole week, and is opened from the task list.
 
+## D275 - a quote or a payment is chased from For you (amends D259, D262, D270)
+
+- **A row offers what its line in the conversation does next.** A quote or a payment request that never arrived says "Not delivered" and has "Send again" in its menu, where only the conversation had it. It isn't offered when sending again can't help, such as to a landline.
+- **"They said yes" is on every quote with no answer**, because somebody going down that list with the phone in hand hears the answer there. It asks nothing first, and Undo takes it back, as in the conversation.
+- "They said no" stays in the conversation. It asks for a reason.
+
 ## D266 - email moves from Resend to Amazon
 
 - **Why.** Resend's free plan stops at 100 emails a day for everybody together. One busy business can use that up with alerts about new texts, and then nobody can get a sign-in code. Amazon SES is $0.10 for 1,000 emails.
@@ -11954,3 +11960,11 @@ Quotes are won by whoever follows up, and following up meant opening For you eve
 - **A quote that will remind them is nobody's next step.** Its line says "reminder Wed", "Send a reminder" moves into its menu beside "Stop reminders", it no longer leads the conversation as unanswered, and it leaves "Quotes with no answer" in For you. It comes back there when the last reminder has gone, or when one couldn't be sent.
 - The conversation says that the text went by itself: "Sent automatically: Quote reminder".
 - It counts as a text like any other, and the same rules decide whether it may go.
+
+## D276 - a reminder that never arrived says so (amends D259, D274)
+
+Since D259 a quote or a payment request whose text never arrived says "not delivered". A reminder that never arrived said "Reminded", so the business waited for somebody who had heard nothing.
+
+- **The last text counts.** A reminder that arrived carries the link too, so the quote or the request is no longer "not delivered". One that didn't arrive says "reminder not delivered", in the conversation and in For you, with "Send again" as the next step. When neither arrived, it says "not delivered" as before.
+- **It says nothing once they opened the quote after it.**
+- **A quote whose text or reminder never arrived stops reminding by itself**, and is back in "Quotes with no answer". Sending it again counts as the reminder, so the next one waits its day.

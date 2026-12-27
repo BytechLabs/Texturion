@@ -550,17 +550,18 @@ export function useConversationPinnedMessages(conversationId: string) {
  * id) are retryable; carrier-finalized failures 409 (SPEC §7). The returned
  * row (back to queued) replaces the failed one in the thread cache.
  */
-export function useRetryMessage(conversationId: string) {
+/** Sends a text that didn't go once more, from its conversation or from a list of many. */
+export function useRetryMessage() {
   const t = useT();
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (messageId: string) =>
+    mutationFn: ({ messageId }: { conversationId: string; messageId: string }) =>
       apiFetch<Message>(`/v1/messages/${messageId}/retry`, {
         method: "POST",
         companyId,
       }),
-    onSuccess: (message) => {
+    onSuccess: async (message, { conversationId }) => {
       queryClient.setQueryData<ThreadData>(
         keys.thread(companyId, conversationId),
         (thread) =>
@@ -568,10 +569,13 @@ export function useRetryMessage(conversationId: string) {
             { ...message, attachments: message.attachments ?? [] },
           ]),
       );
-      // It may have carried a quote or a payment request.
-      for (const queryKey of [keys.quotes.all(companyId), keys.payments.requests(companyId, conversationId)]) {
-        void queryClient.invalidateQueries({ queryKey });
-      }
+      // It may have carried a quote or a payment request. Until those are read again it is still on its way,
+      // or their lines would say "Not delivered" once more and ask to be pressed twice.
+      await Promise.all([
+        keys.quotes.all(companyId),
+        keys.payments.requests(companyId, conversationId),
+        keys.payments.owed(companyId),
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
     onError: (error) => {
       // The retry was fully silent before — surface the failure (e.g. a §7 409

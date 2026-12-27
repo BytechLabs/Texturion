@@ -42,7 +42,7 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
     )
     fun quote(id: String, who: String, what: String, cents: Int, status: String, days: Long) = Quote(
         id = id, conversation_id = "c-$id", amount_cents = cents, currency = "usd", description = what, status = status,
-        sent_at = ago(days * 24 * 60), allowed_actions = listOf("remind"), contact = QuoteContact(who, "+14155560151"),
+        sent_at = ago(days * 24 * 60), allowed_actions = listOf("remind", "accept"), contact = QuoteContact(who, "+14155560151"),
     )
     return ForYouContent(
         forYou = ForYou(
@@ -94,7 +94,7 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
         quotes = listOf(
             quote("q1", "Priya Natarajan", "New deck boards", 280_000, QuoteStatus.VIEWED, 5),
             quote("q2", "Ada Bell", "Paint the hallway", 64_000, QuoteStatus.SENT, 2),
-            quote("q3", "Tom Reyes", "Fix the gate", 32_000, QuoteStatus.VIEWED, 6).copy(reminded_at = ago(60), allowed_actions = emptyList()),
+            quote("q3", "Tom Reyes", "Fix the gate", 32_000, QuoteStatus.VIEWED, 6).copy(reminded_at = ago(60), allowed_actions = listOf("accept")),
             quote("q4", "Nina Cole", "Stain the fence", 41_000, QuoteStatus.SENT, 1).copy(failed_text = FailedText("m4", send_again = true)),
         ),
         recentCalls = listOf(

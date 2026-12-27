@@ -2,6 +2,10 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  reminderLostTitle: "Know when a reminder didn’t arrive",
+  reminderLostBody: "A reminder about a quote or a payment that never reached your customer now says so, in the conversation and in For you. Press “Send again” to try once more.",
+  chaseFromForYouTitle: "Chase a quote from For you",
+  chaseFromForYouBody: "Press a quote with no answer to note that they said yes, or to send it again when it never arrived. A payment request that didn’t get through can be sent again there too.",
   bookFromTheTaskTitle: "Book a visit without leaving the task",
   bookFromTheTaskBody: "A task now shows every visit still ahead. Press one to change the time or who goes, or press “Book a time” for the first one. A visit comes off in the same place, and Undo puts it back.",
   crewsShareARowTitle: "A crew is one row in the Planner",
@@ -22,13 +26,13 @@ export const whatsNewEn = {
   taskChecklistsBody: "List what there is to do, and the crew ticks it off on site. A repeating task starts with a fresh list every time. With no signal, your ticks, notes and photos are kept and saved later.",
   anyTextLaterTitle: "Write any text now, send it in the morning",
   anyTextLaterBody: "Send later now works for the first text to a new customer, and for photos and files. The text waits in the conversation, where you can change it, send it now or stop it.",
-  quoteFromTheirPageTitle: "Read a customer’s page at a glance",
-  quoteFromTheirPageBody: "What you know is on top with one Edit button, then their tasks, photos, calls and history. Press New to send a quote, even if you never texted them. Paid in cash or by cheque? Mark it as paid.",
-  planTheWeekTitle: "Plan the whole week from your phone",
-  planTheWeekBody: "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  reminderLostTitle: "Sachez quand un rappel n’est pas arrivé",
+  reminderLostBody: "Un rappel de devis ou de paiement qui n’a jamais atteint votre client le dit maintenant, dans la conversation et dans Pour vous. Touchez « Renvoyer » pour réessayer.",
+  chaseFromForYouTitle: "Relancez un devis depuis Pour vous",
+  chaseFromForYouBody: "Touchez un devis sans réponse pour noter un oui, ou pour le renvoyer s’il n’est jamais arrivé. Une demande de paiement qui n’est pas passée se renvoie au même endroit.",
   bookFromTheTaskTitle: "Planifiez une visite sans quitter la tâche",
   bookFromTheTaskBody: "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va, ou « Planifier une visite » pour la première. Une visite se retire au même endroit, et « Annuler » la remet.",
   crewsShareARowTitle: "Une équipe tient sur une ligne dans le Planificateur",
@@ -49,8 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   taskChecklistsBody: "Notez ce qu’il y a à faire, et l’équipe le coche sur place. Une tâche répétitive repart chaque fois avec une liste neuve. Sans réseau, vos coches, notes et photos sont enregistrées plus tard.",
   anyTextLaterTitle: "Écrivez maintenant, envoyez demain matin",
   anyTextLaterBody: "L’envoi plus tard fonctionne aussi pour le premier texto à un nouveau client, et pour les photos et fichiers. Le texto attend dans la conversation : modifiez-le, envoyez-le ou arrêtez-le.",
-  quoteFromTheirPageTitle: "La fiche d’un client, d’un coup d’œil",
-  quoteFromTheirPageBody: "Ce que vous savez est en haut, puis ses tâches, photos, appels et activités. Appuyez sur Nouveau pour un devis, même sans lui avoir jamais écrit. Payé comptant ou par chèque? Marquez-le comme payé.",
-  planTheWeekTitle: "Planifiez toute la semaine sur votre téléphone",
-  planTheWeekBody: "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre.",
 };

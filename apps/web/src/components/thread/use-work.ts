@@ -25,6 +25,7 @@ import { nextReminder, useQuotes } from "@/lib/api/quotes";
 import { useConversationTasks, useToggleTaskDone } from "@/lib/api/tasks";
 import type { ChecklistTask, ConversationDetail, Message } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
+import { failedTitle } from "@/lib/failed-text";
 import { useNow } from "@/lib/use-now";
 
 /** Two lines of a phone, so the arrow after a long note's words is never cut off. */
@@ -185,7 +186,7 @@ export function useWork({
       return {
         id: about,
         tone: "failed",
-        title: t(payment ? "thread.leadRequestFailed" : "thread.leadQuoteFailed", { amount: money(undelivered, t) }),
+        title: t(failedTitle(payment ? "request" : "quote", undelivered.failed_text), { amount: money(undelivered, t) }),
         detail: undelivered.description,
         action: undelivered.failed_text?.send_again && !canSee(undelivered.failed_text.message_id) ? moneyStep(about) : undefined,
       };

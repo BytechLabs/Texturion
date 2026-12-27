@@ -8,7 +8,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.loonext.android.core.model.FailedText
-import com.loonext.android.features.foryou.OutstandingQuoteRow
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuoteContact
@@ -165,6 +164,18 @@ class QuoteRowTest {
     }
 
     @Test
+    fun `a reminder that never arrived says so`() {
+        val lost = FailedText("m1", send_again = true, reminder = true)
+        show(quote(QuoteStatus.VIEWED, listOf("remind", "accept")).copy(failed_text = lost))
+        compose.onNodeWithText("Quote for $480, reminder not\u00A0delivered").assertExists()
+        more()
+        compose.onNodeWithText("Send a reminder").assertDoesNotExist()
+        compose.onNodeWithText("They said yes").assertExists()
+        compose.onNodeWithText("Send again").performClick()
+        assertEquals(listOf("again m1"), pressed)
+    }
+
+    @Test
     fun `nothing is offered to somebody who only watches`() {
         show(quote(QuoteStatus.ACCEPTED, listOf("revise"), QuoteTask("t1")), canAct = false, canCharge = true)
         compose.onNodeWithText("Book the work").assertDoesNotExist()
@@ -177,34 +188,6 @@ class QuoteRowTest {
         val waiting = quote(QuoteStatus.ACCEPTED, task = QuoteTask("t1"))
         assertTrue(isWorthShowing(waiting, now))
         assertFalse(isWorthShowing(waiting.copy(task = QuoteTask("t1", booked = true)), now))
-    }
-
-    @Test
-    fun `the list says who it is for, and the row reminds them`() {
-        compose.setContent {
-            LoonextTheme {
-                OutstandingQuoteRow(
-                    quote(QuoteStatus.SENT, listOf("remind")),
-                    sending = false,
-                    onOpen = { pressed += "open" },
-                    onRemind = { pressed += "remind" },
-                )
-            }
-        }
-        compose.onNodeWithText("Maria Alvarez").performClick()
-        compose.onNodeWithText("Send a reminder").performClick()
-        assertEquals(listOf("remind"), pressed)
-    }
-
-    @Test
-    fun `the list says when they have been reminded`() {
-        compose.setContent {
-            LoonextTheme {
-                OutstandingQuoteRow(quote(QuoteStatus.SENT, remindedAt = Instant.now().toString()), false, {}, {})
-            }
-        }
-        compose.onNodeWithText("Reminded").performClick()
-        compose.onNodeWithText("Send a reminder").assertDoesNotExist()
     }
 
     @Test

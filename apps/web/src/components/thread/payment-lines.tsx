@@ -20,6 +20,7 @@ import { useRetryMessage } from "@/lib/api/messages";
 import { usePaymentRequests } from "@/lib/api/payments";
 import type { PaymentRequest } from "@/lib/api/payments";
 import { useActiveCompany } from "@/lib/company/provider";
+import { failedTitle } from "@/lib/failed-text";
 import { useNow } from "@/lib/use-now";
 
 const DAY_MS = 86_400_000;
@@ -83,7 +84,7 @@ export function usePaymentLines(conversationId: string): MoneyLine[] {
   const canAct = roleHasCapability(role, "conversations.send");
   const requests = usePaymentRequests(conversationId);
   const actions = usePaymentActions();
-  const retry = useRetryMessage(conversationId);
+  const retry = useRetryMessage();
   const now = useNow();
 
   return (requests.data?.payment_requests ?? []).filter((row) => isWorthShowing(row)).map((row): MoneyLine => {
@@ -92,7 +93,7 @@ export function usePaymentLines(conversationId: string): MoneyLine[] {
     const failed = row.failed_text;
     const ways = owed ? paidWays(t, (way) => actions.markPaid(row, way)) : [];
     const again: LineAction[] = failed?.send_again && canAct
-      ? [{ id: "again", label: t("thread.sendAgain"), onSelect: () => retry.mutate(failed.message_id) }]
+      ? [{ id: "again", label: t("thread.sendAgain"), onSelect: () => retry.mutate({ conversationId, messageId: failed.message_id }) }]
       : [];
     // Paid anyway, while the text that asked for it goes out again.
     const more: LineAction[] = again.length > 0 ? ways : [];
@@ -136,7 +137,7 @@ function toneOf(state: PaymentRequestState): MoneyLine["tone"] {
 /** "$450 owed for 6 days", "$450 paid", "Refunded, $450". */
 function titleOf(row: PaymentRequest, owed: boolean, now: number, t: Translate): string {
   if (row.failed_text) {
-    return t("thread.leadRequestFailed", { amount: formatMoney(row.amount_cents, row.currency, row.currency, t.locale).replaceAll(" ", "\u00A0") });
+    return t(failedTitle("request", row.failed_text), { amount: formatMoney(row.amount_cents, row.currency, row.currency, t.locale).replaceAll(" ", "\u00A0") });
   }
   if (owed || row.state === "requested") return owedTitle(row, now, t);
   const amount = formatMoney(row.amount_cents, row.currency, row.currency, t.locale);

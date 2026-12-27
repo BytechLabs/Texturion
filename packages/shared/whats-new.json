@@ -10,6 +10,32 @@
   ],
   "entries": [
     {
+      "id": "reminderLost",
+      "date": "2026-12-27",
+      "href": "/for-you",
+      "en": {
+        "title": "Know when a reminder didn’t arrive",
+        "body": "A reminder about a quote or a payment that never reached your customer now says so, in the conversation and in For you. Press “Send again” to try once more."
+      },
+      "fr": {
+        "title": "Sachez quand un rappel n’est pas arrivé",
+        "body": "Un rappel de devis ou de paiement qui n’a jamais atteint votre client le dit maintenant, dans la conversation et dans Pour vous. Touchez « Renvoyer » pour réessayer."
+      }
+    },
+    {
+      "id": "chaseFromForYou",
+      "date": "2026-12-27",
+      "href": "/for-you",
+      "en": {
+        "title": "Chase a quote from For you",
+        "body": "Press a quote with no answer to note that they said yes, or to send it again when it never arrived. A payment request that didn’t get through can be sent again there too."
+      },
+      "fr": {
+        "title": "Relancez un devis depuis Pour vous",
+        "body": "Touchez un devis sans réponse pour noter un oui, ou pour le renvoyer s’il n’est jamais arrivé. Une demande de paiement qui n’est pas passée se renvoie au même endroit."
+      }
+    },
+    {
       "id": "bookFromTheTask",
       "date": "2026-12-27",
       "href": "/tasks",

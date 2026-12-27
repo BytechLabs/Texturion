@@ -36,6 +36,7 @@ export const quotesEn = {
   undoAcceptance: "Undo their yes",
   undoAcceptanceDetail: "The customer will be able to answer the quote again before it expires.",
   markAccepted: "They said yes",
+  nameSaidYes: "{name} said yes",
   markDeclined: "They said no",
   declineReason: "Why they said no",
   declineCrewDetail: "The customer will no longer be able to accept this quote.",
@@ -79,6 +80,7 @@ export const quotesEn = {
   /* D223 — the customer gets a text, so the button says so. */
   remind: "Send a reminder",
   reminded: "Reminded",
+  reminderLost: "Reminder not delivered",
   /* D274 — the ones that go out by themselves. */
   remindChoice: "Remind them after {first} and {last} days",
   reminderOn: "reminder {day}",
@@ -124,6 +126,7 @@ export const quotesFr: Translated<typeof quotesEn> = {
   undoAcceptance: "Annuler son oui",
   undoAcceptanceDetail: "Le client pourra répondre de nouveau avant l’expiration du devis.",
   markAccepted: "Le client a dit oui",
+  nameSaidYes: "{name} a dit oui",
   markDeclined: "Le client a dit non",
   declineReason: "Raison du non",
   declineCrewDetail: "Le client ne pourra plus accepter ce devis.",
@@ -156,6 +159,7 @@ export const quotesFr: Translated<typeof quotesEn> = {
   showAll: "Tout afficher ({count})",
   remind: "Envoyer un rappel",
   reminded: "Rappel envoyé",
+  reminderLost: "Rappel non livré",
   remindChoice: "Envoyer un rappel après {first} et {last} jours",
   reminderOn: "rappel {day}",
   stopReminders: "Arrêter les rappels",

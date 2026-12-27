@@ -549,7 +549,7 @@ func quoteLine(
         rank: rank,
         symbol: symbol,
         tone: tone,
-        title: t(failed == nil ? quoteTitle(status) : "thread.leadQuoteFailed", ["amount": money]),
+        title: t(failed?.quoteTitle ?? quoteTitle(status), ["amount": money]),
         detail: [state.map { t($0) }, reminderDay.map { t("quotes.reminderOn", ["day": $0]) }, quote.description]
             .compactMap { $0 }.joined(separator: ", "),
         main: next.first.map { first in

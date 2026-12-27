@@ -542,6 +542,8 @@ export const threadEn = {
   leadQuoteFailed: "Quote for {amount}, not\u00A0delivered",
   leadRequestFailed: "Request for {amount}, not\u00A0delivered",
   leadNoAnswer: "Quote for {amount}, no answer yet",
+  leadQuoteReminderFailed: "Quote for {amount}, reminder not\u00A0delivered",
+  leadOwedReminderFailed: "{amount} owed, reminder not\u00A0delivered",
   leadOwedDay: "{amount} owed for 1 day",
   leadOwedDays: "{amount} owed for {days} days",
   /** Under everything somebody owes, when that is more than one amount. */
@@ -1351,6 +1353,8 @@ export const threadFr: Translated<typeof threadEn> = {
   leadQuoteFailed: "Devis de {amount}, non\u00A0livré",
   leadRequestFailed: "Demande de {amount}, non\u00A0livrée",
   leadNoAnswer: "Devis de {amount}, sans réponse",
+  leadQuoteReminderFailed: "Devis de {amount}, rappel non\u00A0livré",
+  leadOwedReminderFailed: "{amount} à payer, rappel non\u00A0livré",
   leadOwedDay: "{amount} dus depuis 1 jour",
   leadOwedDays: "{amount} dus depuis {days} jours",
   leadAndMore: "{what}, et {count} de plus",

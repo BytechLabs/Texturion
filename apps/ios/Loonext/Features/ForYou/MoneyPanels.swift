@@ -46,10 +46,10 @@ struct MoneyOwedPanel: View {
     }
 
     private func note(_ request: PaymentRequest) -> MenuRowNote? {
-        if changer?.remindingId == request.id {
+        if changer?.textingId == request.id {
             return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.sending"))
         }
-        if request.failed_text != nil { return notDelivered(appLocale) }
+        if let failed = request.failed_text { return notDelivered(failed, appLocale) }
         let isRequestLate = isLate(request)
         if request.reminded_at != nil, !request.can("remind") {
             return MenuRowNote(
@@ -68,8 +68,14 @@ struct MoneyOwedPanel: View {
     private func actions(_ request: PaymentRequest) -> [LineAction] {
         guard let changer else { return [] }
         var all: [LineAction] = []
-        // They never got the request, so a reminder of it says nothing. Sending it again is in the conversation.
-        if request.can("remind"), request.failed_text == nil {
+        if let failed = request.failed_text {
+            // They never got the request, so a reminder of it says nothing. It is sent again instead.
+            if failed.send_again, changer.canText {
+                all.append(LineAction(id: "again", label: AppStrings.translate(appLocale, "thread.sendAgain")) {
+                    changer.settle(request, .sendAgain(messageId: failed.message_id), locale: appLocale)
+                })
+            }
+        } else if request.can("remind") {
             all.append(LineAction(id: "remind", label: AppStrings.translate(appLocale, "quotes.remind")) {
                 changer.settle(request, .remind, locale: appLocale)
             })
@@ -82,9 +88,9 @@ struct MoneyOwedPanel: View {
 }
 
 /// The text that carried it never arrived, said the way the conversation says it.
-private func notDelivered(_ locale: String) -> MenuRowNote {
+private func notDelivered(_ failed: FailedText, _ locale: String) -> MenuRowNote {
     MenuRowNote(
-        text: AppStrings.translate(locale, "inbox.rowNotDelivered"),
+        text: AppStrings.translate(locale, failed.note),
         symbol: "exclamationmark.circle", color: BrandColor.destructive
     )
 }
@@ -92,9 +98,7 @@ private func notDelivered(_ locale: String) -> MenuRowNote {
 /// Quotes nobody has answered yet, oldest first: one sent this morning needs nothing (#287).
 struct OutstandingQuotesPanel: View {
     let quotes: [Quote]
-    /// The quote whose reminder is on its way out.
-    let reminding: String?
-    let onRemind: @MainActor (Quote) -> Void
+    let chaser: QuoteChaser?
     let onOpenConversation: @MainActor (String) -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -124,8 +128,8 @@ struct OutstandingQuotesPanel: View {
             detail: who == nil ? nil : quote.description,
             amount: quote.amountLabel(locale: appLocale),
             note: note(quote),
-            isBusy: reminding == quote.id,
-            actions: canRemind(quote) ? [reminder(quote)] : [],
+            isBusy: chaser?.busyId == quote.id,
+            actions: actions(quote, name: who),
             onOpen: { onOpenConversation(quote.conversation_id) }
         )
     }
@@ -134,15 +138,27 @@ struct OutstandingQuotesPanel: View {
         quote.failed_text == nil && quote.allowed_actions?.contains("remind") == true
     }
 
-    /// "Send a reminder" texts the customer (D223).
-    private func reminder(_ quote: Quote) -> LineAction {
-        LineAction(id: "remind", label: AppStrings.translate(appLocale, "quotes.remind")) { onRemind(quote) }
+    private func actions(_ quote: Quote, name: String?) -> [LineAction] {
+        guard let chaser else { return [] }
+        return chaser.steps(for: quote).map { step in
+            LineAction(id: step.id, label: label(step)) {
+                chaser.take(step, on: quote, name: name, locale: appLocale)
+            }
+        }
+    }
+
+    private func label(_ step: QuoteChaser.Step) -> String {
+        switch step {
+        case .sendAgain: return AppStrings.translate(appLocale, "thread.sendAgain")
+        case .remind: return AppStrings.translate(appLocale, "quotes.remind")
+        case .saidYes: return AppStrings.translate(appLocale, "quotes.markAccepted")
+        }
     }
 
     /// What decides whether to chase, never the deadline.
     private func note(_ quote: Quote) -> MenuRowNote {
-        if reminding == quote.id { return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.sending")) }
-        if quote.failed_text != nil { return notDelivered(appLocale) }
+        if chaser?.textingId == quote.id { return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.sending")) }
+        if let failed = quote.failed_text { return notDelivered(failed, appLocale) }
         if quote.reminded_at != nil, !canRemind(quote) {
             return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.reminded"), symbol: "paperplane")
         }
