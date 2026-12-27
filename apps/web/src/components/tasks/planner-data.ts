@@ -65,6 +65,10 @@ export interface PlannerTask {
   due: string | null;
   done: boolean;
   booked: boolean;
+  /** It ran for several days the week before and has nothing booked since, so it is waiting too. */
+  goes_on?: boolean;
+  /** The day of its last visit, while it waits for the next one. */
+  last_day?: string | null;
   /** It is booked again by itself each time it comes round. */
   repeats: boolean;
   /** How it repeats. */
@@ -135,10 +139,21 @@ export interface DayMove {
 }
 
 /** A day, a time and somebody for every task still to book, worked out by the server. */
+export interface FilledVisit {
+  task_id: string;
+  title: string;
+  date: string;
+  start: string;
+  end: string;
+  assignee_ids: string[];
+  /** The same weekday, hours and people as in the last week this job ran. */
+  carried?: boolean;
+}
+
 interface FilledWeek {
   /** Who the tasks nobody is on went to. Null when every task already has somebody. */
   people: string[] | null;
-  visits: { task_id: string; title: string; date: string; start: string; end: string; assignee_ids: string[] }[];
+  visits: FilledVisit[];
   save: SavedBooking[];
   /** Tasks whose customer is told they are booked. */
   texts: string[];
@@ -359,8 +374,22 @@ export function needsLook(week: PlannerWeek, date: string): boolean {
 
 /** Tasks waiting for a day, the first ones due first. */
 export function tasksToBook(week: PlannerWeek): PlannerTask[] {
-  return week.tasks.filter((task) => !task.done && !task.booked)
+  return week.tasks.filter((task) => !task.done && (!task.booked || task.goes_on))
     .toSorted((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+}
+
+/** A job's visits, once for each hours and people, with the first and the last of the days in a row. */
+export function visitRuns(visits: readonly FilledVisit[]): { visit: FilledVisit; runs: [first: string, last: string][] }[] {
+  const alike = new Map<string, { visit: FilledVisit; runs: [string, string][] }>();
+  for (const visit of visits) {
+    const key = [visit.start, visit.end, ...visit.assignee_ids].join(" ");
+    const runs: [string, string][] = alike.get(key)?.runs ?? [];
+    const run = runs.at(-1);
+    if (run && shiftDay(run[1], 1) === visit.date) run[1] = visit.date;
+    else runs.push([visit.date, visit.date]);
+    alike.set(key, { visit, runs });
+  }
+  return [...alike.values()];
 }
 
 /**
@@ -388,7 +417,7 @@ function applied(week: PlannerWeek, change: BookingChange): PlannerWeek {
   const booked = new Set(change.save.map((booking) => booking.task_id));
   return {
     ...week,
-    tasks: week.tasks.map((task) => (booked.has(task.id) ? { ...task, booked: true } : task)),
+    tasks: week.tasks.map((task) => (booked.has(task.id) ? { ...task, booked: true, goes_on: false } : task)),
     bookings: [
       ...week.bookings.filter((booking) => !replaced.has(booking.id)),
       ...change.save.map((booking) => ({ ...booking, warning: null })),
@@ -492,7 +521,7 @@ export function useFilledWeek(from: string, people: string[] | undefined) {
   return useQuery({
     queryKey: [...keys.tasks.plannerWeeks(companyId), "fill", from, people],
     queryFn: ({ signal }) => apiFetch<FilledWeek>("/v1/planner/fill", {
-      companyId, searchParams: { from, people: people?.join(",") }, signal,
+      companyId, searchParams: { from, people: people?.join(","), carry: true }, signal,
     }),
     placeholderData: keepPreviousData,
     // What it says is about to be saved, so it is always asked again.

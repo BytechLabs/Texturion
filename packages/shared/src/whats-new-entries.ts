@@ -16,6 +16,12 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   },
   {
     date: "2026-12-27",
+    title: "whatsNew.weekCarriesOnTitle",
+    body: "whatsNew.weekCarriesOnBody",
+    href: "/tasks/planner",
+  },
+  {
+    date: "2026-12-27",
     title: "whatsNew.clocksThatStoppedTitle",
     body: "whatsNew.clocksThatStoppedBody",
     href: "/tasks",
@@ -79,17 +85,5 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     title: "whatsNew.inviteWithALinkTitle",
     body: "whatsNew.inviteWithALinkBody",
     href: "/settings/team",
-  },
-  {
-    date: "2026-12-27",
-    title: "whatsNew.textsThatDidNotSendTitle",
-    body: "whatsNew.textsThatDidNotSendBody",
-    href: "/inbox",
-  },
-  {
-    date: "2026-12-27",
-    title: "whatsNew.olderIphonesTitle",
-    body: "whatsNew.olderIphonesBody",
-    href: null,
   },
 ];

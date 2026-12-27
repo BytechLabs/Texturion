@@ -540,6 +540,43 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertTrue(week.hasWork(["ben"], on: "2026-12-24", taskId: week.bookings[0].task_id))
     }
 
+    func testAJobThatRanAllWeekWaitsForMoreDaysUntilItHasThem() {
+        var week = makeWeek()
+        for index in week.tasks.indices where week.tasks[index].id == "roof" { week.tasks[index].goes_on = true }
+        XCTAssertTrue(week.toBook.contains { $0.id == "roof" })
+        let after = week.applying(week.change(for: choice("roof", ["ana"], ["2026-12-24"])))
+        XCTAssertFalse(after.toBook.contains { $0.id == "roof" })
+    }
+
+    func testVisitsWithTheSameHoursAndPeopleAreOneLine() {
+        func visit(_ date: String, _ start: String = "08:00", _ people: [String] = ["ana", "ben"]) -> FilledVisit {
+            FilledVisit(
+                task_id: "roof", title: "Mend the roof", date: date, start: start, end: "16:00", assignee_ids: people,
+                carried: true
+            )
+        }
+        let visits = [
+            visit("2026-12-28"), visit("2026-12-29"), visit("2026-12-30", "09:00"), visit("2026-12-31"),
+            visit("2027-01-01", "08:00", ["ana"]),
+        ]
+        XCTAssertEqual(
+            visits.alike.map { $0.map(\.date) },
+            [["2026-12-28", "2026-12-29", "2026-12-31"], ["2026-12-30"], ["2027-01-01"]]
+        )
+        XCTAssertEqual(
+            PlannerClock.runs(visits.alike[0].map(\.date)),
+            ["2026-12-28" ... "2026-12-29", "2026-12-31" ... "2026-12-31"]
+        )
+    }
+
+    func testVisitsPastTheWeekOnScreenAreCounted() {
+        let week = makeWeek()
+        let visits = [week.days[6], week.days[7]].map {
+            FilledVisit(task_id: $0, title: "Mend the roof", date: $0, start: "08:00", end: "10:00", assignee_ids: [])
+        }
+        XCTAssertEqual(FilledWeek(people: nil, visits: visits, save: [], texts: [], left: 0).later(than: week), 1)
+    }
+
     func testATaskLeftOutOfBookingEverythingIsNotSaved() {
         let bookings = ["t1", "t2"].map {
             SavedBooking(id: "b-\($0)", task_id: $0, assignee_id: "sam", date: "2026-12-29", start: "09:00", end: "11:00")

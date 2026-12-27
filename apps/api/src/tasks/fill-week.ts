@@ -1,6 +1,6 @@
 import { assignedPlan, crewTime } from "./dispatch";
 import type { DispatchDay, DispatchPlan, DispatchTask, StoredPlan } from "./dispatch";
-import { instantAt, isWeekend, loosePlan, plannerWeek, USUAL_END, USUAL_START, wallClock } from "./planner";
+import { goesOn, hearsAbout, hoursOn, instantAt, isWeekend, loosePlan, plannerWeek, USUAL_END, USUAL_START, wallClock, wallTime } from "./planner";
 import type { BookingToSave } from "./planner";
 
 /** How long a visit is when nobody has said. */
@@ -8,12 +8,17 @@ const USUAL_MINUTES = 120;
 /** What one save takes. */
 const MOST_BOOKINGS = 200;
 const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
 const ms = Date.parse;
 
 export interface FilledWeek {
   /** Who the tasks nobody is on went to. Null when every task already has somebody. */
   people: string[] | null;
-  visits: { task_id: string; title: string; date: string; start: string; end: string; assignee_ids: string[] }[];
+  visits: {
+    task_id: string; title: string; date: string; start: string; end: string; assignee_ids: string[];
+    /** The same weekday, hours and people as in the last week this job ran. */
+    carried: boolean;
+  }[];
   /** What to send to save it. */
   save: (BookingToSave & { id: string })[];
   /** Tasks whose customer is told they are booked. */
@@ -40,11 +45,51 @@ function daysToTry(days: DispatchDay[], due: string | null): DispatchDay[] {
   return [...before.toReversed(), ...after];
 }
 
+interface Visit {
+  date: string;
+  time: number;
+  minutes: number;
+  crew: string[];
+}
+
+const daysLater = (date: string, days: number) => new Date(ms(date) + days * DAY).toISOString().slice(0, 10);
+
+/**
+ * A job that ran for several days comes again: every visit of the last seven days it ran, on the same weekday, at the
+ * same hour, with the same people. Whoever is away or busy then stays out of it, and so does a day with nobody left.
+ */
+function lastWeekAgain(stored: StoredPlan, taskId: string, recent: StoredPlan["blocks"], now: number): Visit[] {
+  const { timezone, days, members } = stored;
+  const ran = recent.flatMap(({ task_id, assignee_id: id, starts_at, ends_at }) => {
+    if (task_id !== taskId || !id || !members.some((member) => member.id === id)) return [];
+    return [{ ...wallClock(ms(starts_at), timezone), id, minutes: (ms(ends_at) - ms(starts_at)) / MINUTE }];
+  });
+  const last = ran.map(({ date }) => date).toSorted().at(-1) ?? "";
+  const week = ran.filter(({ date }) => date > daysLater(last, -7));
+  if (new Set(week.map(({ date }) => date)).size < 2) return [];
+
+  const visits = new Map<string, Visit>();
+  for (const { id, minutes, ...was } of week) {
+    let { date } = was;
+    while (date < days[0].date) date = daysLater(date, 7);
+    const day = days.find((candidate) => candidate.date === date);
+    const time = instantAt(date, was.time, timezone);
+    if (!day || time === null || time < now || hoursOn(stored, day, id).off) continue;
+    const until = time + minutes * MINUTE;
+    if (stored.blocks.some((block) => block.assignee_id === id && ms(block.starts_at) < until && ms(block.ends_at) > time)) continue;
+    const key = `${time} ${minutes}`;
+    visits.set(key, { date, time, minutes, crew: [...(visits.get(key)?.crew ?? []), id] });
+  }
+  return [...visits.values()].toSorted((a, b) => a.time - b.time);
+}
+
 /**
  * Books every task that has no visit yet. Whoever is on a task goes. The others are shared between `people`: whoever has
- * been going on visits, unless somebody chose.
+ * been going on visits, unless somebody chose. With `carriesOn`, a job that ran for days goes on as it was.
  */
-export function fillWeek(stored: StoredPlan, recent: StoredPlan["blocks"], people: string[] | undefined, now: number): FilledWeek {
+export function fillWeek(
+  stored: StoredPlan, recent: StoredPlan["blocks"], people: string[] | undefined, now: number, carriesOn = false,
+): FilledWeek {
   const { today, tasks: listed } = plannerWeek(stored, now);
   const shown = new Map(listed.map((task) => [task.id, task]));
   const plan = withUsualHours(loosePlan(assignedPlan(stored)));
@@ -55,7 +100,8 @@ export function fillWeek(stored: StoredPlan, recent: StoredPlan["blocks"], peopl
   const crewPool = people ?? (usual.length > 0 ? usual : everybody);
 
   const dueOf = (task: DispatchTask) => shown.get(task.id)?.due ?? null;
-  const waiting = plan.tasks.filter((task) => !task.done && shown.get(task.id)?.booked === false)
+  const waiting = plan.tasks
+    .filter((task) => !task.done && (shown.get(task.id)?.booked === false || (carriesOn && goesOn(task, stored))))
     .toSorted((a, b) => (dueOf(a) ?? "9999").localeCompare(dueOf(b) ?? "9999") || (a.due_at ?? "9999").localeCompare(b.due_at ?? "9999"));
   const days = plan.days.filter((day) => day.date >= today);
 
@@ -73,7 +119,37 @@ export function fillWeek(stored: StoredPlan, recent: StoredPlan["blocks"], peopl
   const bookedOn = (id: string) => plan.blocks.filter((block) => block.assignee_id === id).length;
 
   const filled: FilledWeek = { people: null, visits: [], save: [], texts: [], left: 0 };
+  /** False when that is more than one save takes. */
+  const book = (task: DispatchTask, visits: Visit[], carried: boolean): boolean => {
+    if (filled.save.length + visits.flatMap(({ crew }) => crew).length > MOST_BOOKINGS) return false;
+    for (const { date, time, minutes, crew } of visits) {
+      const until = time + minutes * MINUTE;
+      const { time: start } = wallClock(time, plan.timezone);
+      const { time: end } = wallClock(until, plan.timezone);
+      for (const assignee_id of crew) {
+        const id = crypto.randomUUID();
+        filled.save.push({ id, task_id: task.id, assignee_id, date, start, end });
+        const visit = Boolean(task.address);
+        plan.blocks.push({
+          id, task_id: task.id, assignee_id, locked: false, visit, address_confirmed: visit,
+          starts_at: new Date(time).toISOString(), ends_at: new Date(until).toISOString(),
+        });
+      }
+      filled.visits.push({ task_id: task.id, title: task.title, date, start, end, assignee_ids: crew, carried });
+    }
+    const text = shown.get(task.id)?.customer_text;
+    if (text?.on && hearsAbout(text, wallTime(wallClock(visits[0].time, plan.timezone)))) filled.texts.push(task.id);
+    return true;
+  };
+
+  // These keep their hours, so everything else goes in between.
+  const carried = new Set<string>();
+  for (const task of carriesOn ? waiting : []) {
+    const visits = lastWeekAgain(stored, task.id, recent, now);
+    if (visits.length > 0 && book(task, visits, true)) carried.add(task.id);
+  }
   for (const task of waiting) {
+    if (carried.has(task.id)) continue;
     const minutes = task.dispatch_estimate ?? USUAL_MINUTES;
     const crew = onIt(task);
     if (crew.length === 0) filled.people = crewPool;
@@ -83,25 +159,8 @@ export function fillWeek(stored: StoredPlan, recent: StoredPlan["blocks"], peopl
       if (time === null) return [];
       return [{ going, time, day: order.indexOf(wallClock(time, plan.timezone).date) }];
     }).toSorted((a, b) => a.day - b.day || a.time - b.time || bookedOn(a.going[0]) - bookedOn(b.going[0]));
-    if (!best || filled.save.length + best.going.length > MOST_BOOKINGS) {
-      filled.left += 1;
-      continue;
-    }
-    const until = best.time + minutes * MINUTE;
-    const { date, time: start } = wallClock(best.time, plan.timezone);
-    const { time: end } = wallClock(until, plan.timezone);
-    for (const assignee_id of best.going) {
-      const id = crypto.randomUUID();
-      filled.save.push({ id, task_id: task.id, assignee_id, date, start, end });
-      const visit = Boolean(task.address);
-      plan.blocks.push({
-        id, task_id: task.id, assignee_id, locked: false, visit, address_confirmed: visit,
-        starts_at: new Date(best.time).toISOString(), ends_at: new Date(until).toISOString(),
-      });
-    }
-    filled.visits.push({ task_id: task.id, title: task.title, date, start, end, assignee_ids: best.going });
-    const text = shown.get(task.id)?.customer_text;
-    if (text?.on && `${date}T${start}` > text.from) filled.texts.push(task.id);
+    const visit = best && { date: wallClock(best.time, plan.timezone).date, time: best.time, minutes, crew: best.going };
+    if (!visit || !book(task, [visit], false)) filled.left += 1;
   }
   filled.visits = filled.visits.toSorted((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
   return filled;

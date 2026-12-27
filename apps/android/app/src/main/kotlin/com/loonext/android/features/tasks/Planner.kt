@@ -814,7 +814,7 @@ private fun ToBookLine(week: PlannerWeek, onBookAll: (() -> Unit)?, onPick: (Pla
                 )
             }
             if (onBookAll != null) {
-                SecondaryButton(onClick = { if (one != null) onPick(one) else onBookAll() }, compact = true) {
+                SecondaryButton(onClick = { if (one != null && !one.goes_on) onPick(one) else onBookAll() }, compact = true) {
                     Text(t(if (one != null) "contactsTasks.planBook" else "contactsTasks.planBookAll"))
                 }
             }
@@ -902,12 +902,21 @@ private fun ToBookRow(task: PlannerTask, today: String, onOpen: () -> Unit) {
 /** The day a task is due, with the triangle once that has passed. */
 @Composable
 internal fun DueLine(task: PlannerTask, today: String) {
-    val day = TimestampFormat.weekdayDate(LocalDate.parse(task.due ?: return), false, LocalAppLocale.current)
-    if (task.isOverdue(today)) {
+    val isLate = task.isOverdue(today)
+    val date = if (isLate) task.due else task.last_day ?: task.due
+    val day = TimestampFormat.weekdayDate(LocalDate.parse(date ?: return), false, LocalAppLocale.current)
+    if (isLate) {
         WarningLine(t("inbox.forYouWhyOverdueSince", "when" to day), warningInk())
     } else {
         Text(
-            t("contactsTasks.planDue", "day" to day),
+            t(
+                when {
+                    task.last_day == null -> "contactsTasks.planDue"
+                    task.last_day < today -> "contactsTasks.planLastVisit"
+                    else -> "contactsTasks.planBookedUntil"
+                },
+                "day" to day,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -84,10 +84,10 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   const several = adding || likelyPeople(week, start).length > 1;
 
   /** The ones still to book, late first. What has a day already comes up when it is searched for. */
-  const choices = [...tasksToBook(week), ...week.tasks.filter(({ booked, done }) => booked && !done)].map((candidate) => {
+  const choices = [...tasksToBook(week), ...week.tasks.filter(({ booked, goes_on, done }) => booked && !goes_on && !done)].map((candidate) => {
     const next = candidate.booked && week.bookings.find((booking) => booking.task_id === candidate.id && booking.date >= week.today);
     return {
-      value: candidate.id, label: candidate.title, isOnlyFound: candidate.booked,
+      value: candidate.id, label: candidate.title, isOnlyFound: candidate.booked && !candidate.goes_on,
       description: next ? t("tasks.bookedWhen", { when: formatScheduleDay(next.date, t.locale) }) : <DueLine task={candidate} today={week.today} />,
     };
   });
