@@ -209,7 +209,6 @@ export const tasksEn = {
   hideDone: "Hide done",
   nothingDone: "Nothing is done yet.",
   markedDone: "Marked done.",
-  openInPlanner: "Booked {when}. Open in Planner",
   directions: "Directions",
   directionsFirst: "Directions to the first {count}",
 
@@ -726,7 +725,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   hideDone: "Masquer les tâches terminées",
   nothingDone: "Rien n'est encore terminé.",
   markedDone: "Tâche terminée.",
-  openInPlanner: "Planifiée : {when}. Ouvrir dans le planificateur",
   directions: "Itinéraire",
   directionsFirst: "Itinéraire des {count} premières",
 

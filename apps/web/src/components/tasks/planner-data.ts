@@ -9,7 +9,7 @@ import { apiFetch } from "@/lib/api/client";
 import { keys } from "@/lib/api/keys";
 import type { BookingCorrection, BusinessHours, TaskRepeat } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
-import { browserTimezone, formatScheduleDay, formatTimestamp } from "@/lib/format/time";
+import { browserTimezone, formatScheduleDay, formatTimestamp, formatWallTimes } from "@/lib/format/time";
 
 import { dayKey, mondayOf, shiftDay, todayInZone } from "./day-keys";
 import { showBookingCorrection } from "./task-correction-toast";
@@ -53,7 +53,8 @@ export interface PlannerPerson {
   own_hours: boolean;
   /** Days they are away, from today or the first day loaded on. */
   time_off: TimeOff[];
-  days: Record<string, { off: boolean; start: string; end: string; free: string }>;
+  /** `rest` is a weekend nobody said they work. */
+  days: Record<string, { off: boolean; rest?: boolean; start: string; end: string; free: string }>;
 }
 
 export interface PlannerTask {
@@ -190,13 +191,14 @@ export function usualTimes(week: PlannerWeek, task: PlannerTask | undefined, ass
   return { start: day.free, end: addMinutes(day.free, task?.minutes ?? USUAL_MINUTES) };
 }
 
-/** The first day this person still has time in, looking from `from`. */
-export function nextWorkingDay(week: PlannerWeek, assigneeId: string | undefined, from: string): string {
+/** The first day this person still has time in, from `from` or today on. A day of rest counts only when it is `from`. */
+export function nextWorkingDay(week: PlannerWeek, assigneeId: string | undefined, from?: string): string {
   const people = whoseTime(week, assigneeId);
-  return week.days.find((date) => date >= from && people.some(({ days }) => {
+  const first = from ?? week.today;
+  return week.days.find((date) => date >= first && people.some(({ days }) => {
     const day = days[date];
-    return day && !day.off && day.free < day.end;
-  })) ?? from;
+    return day && !day.off && (!day.rest || date === from) && day.free < day.end;
+  })) ?? first;
 }
 
 /** Everybody booked on the same task at the same time: one visit, which is moved and changed together. */
@@ -204,6 +206,12 @@ export function visitOf(week: PlannerWeek, booking: PlannerBooking): PlannerBook
   if (booking.assignee_id === null) return [booking];
   return week.bookings.filter((other) => other.id === booking.id || (other.assignee_id !== null &&
     other.task_id === booking.task_id && other.date === booking.date && other.start === booking.start && other.end === booking.end));
+}
+
+/** All that can be taken off with a visit: it, and every one of the task's from today on. */
+export function visitsLeft(week: PlannerWeek, visit: readonly PlannerBooking[]): { bookings: PlannerBooking[]; count: number } {
+  const bookings = week.bookings.filter((booking) => visit.includes(booking) || (booking.task_id === visit[0]?.task_id && booking.date >= week.today));
+  return { bookings, count: bookings.filter((booking) => visitOf(week, booking)[0].id === booking.id).length };
 }
 
 /** From midnight, and past it when the end is the next morning. */
@@ -274,6 +282,11 @@ export function changeFor(week: PlannerWeek, choice: BookingChoice, editing: Pla
     ...(repeat && { repeat: { task_id: choice.taskId, unit: repeat.unit, every: repeat.every } }),
     ...(text !== undefined && { reminders: [{ task_id: choice.taskId, on: text }], texts: text ? [choice.taskId] : [] }),
   };
+}
+
+/** Takes visits off. With `later`, the ones after them go too. */
+export function removalOf(bookings: PlannerBooking[], later: boolean): BookingChange {
+  return { save: [], remove: bookings.map((booking) => booking.id), ...(later && { later }) };
 }
 
 export function warningText(warning: PlannerWarning, t: Translate): string {
@@ -372,8 +385,13 @@ function applied(week: PlannerWeek, change: BookingChange): PlannerWeek {
   };
 }
 
-/** "Sam is booked for Thursday, Jan 2." */
-export function bookedMessage(t: Translate, week: PlannerWeek, { assigneeIds, dates }: Pick<BookingChoice, "assigneeIds" | "dates">): string {
+/** "Booked Sam for Thu, Jan 2.", or where the visit in `was` went: "Moved to Thu, Jan 2, 9 – 11 AM." */
+export function bookedMessage(
+  t: Translate, week: PlannerWeek, { assigneeIds, dates, start, end }: Omit<BookingChoice, "taskId">, was?: PlannerBooking,
+): string {
+  if (was && dates.length === 1 && (was.date !== dates[0] || was.start !== start || was.end !== end)) {
+    return t("tasks.planMoved", { when: `${formatScheduleDay(dates[0], t.locale)}, ${formatWallTimes(start, end, t.locale)}` });
+  }
   const when = dates.length === 1 ? formatScheduleDay(dates[0], t.locale) : t("tasks.planDayCount", { count: dates.length });
   if (assigneeIds.length === 0) return t("tasks.planBookedNobody", { when });
   const names = assigneeIds.map((id) => week.people.find((person) => person.id === id)?.name ?? t("tasks.teammate"));

@@ -90,11 +90,26 @@ class PlannerDataTest {
     }
 
     @Test
+    fun `a crew's visit is taken off as one, and what is over stays`() {
+        val over = booked.copy(id = "b0", date = "2026-01-05")
+        val both = booked.copy(id = "b2", assignee_id = "dana")
+        val open = booked.copy(id = "b3", assignee_id = null)
+        val all = week.copy(bookings = listOf(over, booked, both, open))
+        val left = all.visitsLeft(all.visitOf(booked)).map { visit -> visit.map { it.id } }
+        assertEquals(listOf(listOf("b1", "b2"), listOf("b3")), left)
+    }
+
+    @Test
     fun `the day offered is the first one with time left`() {
         assertEquals(THU, week.nextWorkingDay("sam", WED))
         assertEquals(WED, week.nextWorkingDay("dana", WED))
         assertEquals(SAT, week.nextWorkingDay("dana", SAT))
         assertEquals(WED, week.nextWorkingDay(null, WED))
+        // A weekend nobody said they work counts only when it is asked for.
+        val rested = dana.copy(days = mapOf(WED to free.copy(rest = true), THU to free.copy(rest = true), FRI to free))
+        val alone = week.copy(people = listOf(rested))
+        assertEquals(FRI, alone.nextWorkingDay("dana", null))
+        assertEquals(THU, alone.nextWorkingDay("dana", THU))
     }
 
     @Test
@@ -211,6 +226,18 @@ class PlannerDataTest {
         assertEquals(null to null, sent(null))
         assertEquals(listOf(TaskReminder("faucet", on = false)) to emptyList<String>(), sent(false))
         assertEquals(listOf(TaskReminder("faucet", on = true)) to listOf("faucet"), sent(true))
+    }
+
+    @Test
+    fun `the notice says where a visit went`() {
+        val visit = PlannerBooking("b", "paint", "sam", THU, "10:00", "11:00")
+        val stays = BookingChoice("paint", emptyList(), listOf(THU), "10:00", "11:00")
+        fun said(choice: BookingChoice, was: PlannerBooking? = visit) =
+            bookedMessage(choice, week, "en", was).replace(Regex("[\\u2009\\u202F]"), " ")
+        assertEquals("Moved to Fri Dec 25, 10 – 11 AM.", said(stays.copy(dates = listOf(FRI))))
+        assertEquals("Moved to Thu Dec 24, 1 – 2 PM.", said(stays.copy(start = "13:00", end = "14:00")))
+        assertEquals("Booked for Thu Dec 24. Nobody is going yet.", said(stays))
+        assertEquals("Booked for Fri Dec 25. Nobody is going yet.", said(stays.copy(dates = listOf(FRI)), was = null))
     }
 
     @Test

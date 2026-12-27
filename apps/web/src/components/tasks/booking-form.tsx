@@ -18,7 +18,7 @@ import { formatScheduleDay } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
 import { BookingDaysGrid } from "./booking-days-grid";
-import { addMinutes, areAllOff, clashOf, customerToText, hasWork, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf } from "./planner-data";
+import { addMinutes, areAllOff, clashOf, customerToText, hasWork, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf, visitsLeft } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
 import { DueLine, WarningLine } from "./planner-views";
 import { useZoneElsewhere } from "./task-clock";
@@ -55,7 +55,8 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   /** `taskId` is what was typed when it's a new task. `week` has every day that was looked at. */
   onBook: (choice: BookingChoice, week: PlannerWeek) => void;
   onRemove: (bookings: PlannerBooking[], later: boolean) => void;
-  onOpenTask: (taskId: string) => void;
+  /** Left out on the task's own page, which is right behind this. */
+  onOpenTask?: (taskId: string) => void;
 }) {
   const t = useT();
   const zone = useZoneElsewhere();
@@ -67,7 +68,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   const [taskId, setTaskId] = useState(editing?.task_id ?? start.taskId ?? "");
   const [people, setPeople] = useState(() => likelyPeople(week, start));
   const [dates, setDates] = useState(() =>
-    [editing?.date ?? start.date ?? nextWorkingDay(week, people[0], start.from ?? week.today)]);
+    [editing?.date ?? start.date ?? nextWorkingDay(week, people[0], start.from)]);
   const [typedTimes, setTypedTimes] = useState(editing ? { start: editing.start, end: editing.end } : null);
   const [text, setText] = useState<boolean>();
   const [later, setLater] = useState(false);
@@ -88,12 +89,12 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   });
   const task = week.tasks.find((candidate) => candidate.id === taskId);
   const times = typedTimes ?? usualTimes(week, task, people[0], dates);
-  const everyBooking = week.bookings.filter((booking) => booking.task_id === taskId);
   const chosen = week.people.filter((person) => people.includes(person.id));
   const customer = customerToText(task, dates, times.start, editing);
   /** How a task that already repeats does it is changed on its own page. */
   const repeat = task?.repeats ? undefined : USUAL_REPEATS.find(({ label }) => label === repeatKey);
   const visit = editing ? visitOf(week, editing) : [];
+  const left = visitsLeft(week, visit);
   const clash = clashOf(week, { taskId, assigneeIds: people, dates, ...times }, visit);
   /** What the form was opened for. Its name leads to its own page. */
   const named = start.taskId || editing ? task : undefined;
@@ -105,7 +106,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
       <DialogHeader>
         <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">
-          {named && !changed ? (
+          {named && !changed && onOpenTask ? (
             <button type="button" title={t("tasks.planOpenTask")} onClick={() => onOpenTask(named.id)}
               className="rounded-sm text-inherit hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
               {named.title}<ChevronRight className="ml-1 inline size-4 align-[-2px] text-app-muted" strokeWidth={1.75} aria-hidden />
@@ -179,7 +180,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
           <div role="status" className="empty:hidden min-[360px]:col-span-2">{clash && <WarningLine warning={clash} className="mt-0" />}</div>
         </div>
         {task?.repeats
-          ? <button type="button" disabled={changed} onClick={() => onOpenTask(task.id)}
+          ? onOpenTask && <button type="button" disabled={changed} onClick={() => onOpenTask(task.id)}
               className={cn(SELECT_TRIGGER_CLASS, "min-h-9 w-full text-left whitespace-normal hover:bg-app-hover")}>
               {task.repeat ? repeatSummary(task.repeat, t) : t("tasks.repeats")}
               <ChevronRight className="size-4" strokeWidth={1.75} aria-hidden />
@@ -218,8 +219,8 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
                 </DropdownMenuItem>}
                 <DropdownMenuItem onSelect={() => onRemove(visit, false)}>{t("tasks.planRemove")}</DropdownMenuItem>
                 {task.repeats && <DropdownMenuItem onSelect={() => onRemove(visit, true)}>{t("tasks.planRemoveLater")}</DropdownMenuItem>}
-                {!task.repeats && everyBooking.length > visit.length && <DropdownMenuItem onSelect={() => onRemove(everyBooking, false)}>
-                  {t("tasks.planRemoveAll", { count: everyBooking.length })}
+                {!task.repeats && left.count > 1 && <DropdownMenuItem onSelect={() => onRemove(left.bookings, false)}>
+                  {t("tasks.planRemoveAll", { count: left.count })}
                 </DropdownMenuItem>}
               </DropdownMenuContent>
             </DropdownMenu>

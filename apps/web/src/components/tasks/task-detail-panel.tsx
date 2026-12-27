@@ -2,13 +2,11 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { roleHasCapability } from "@loonext/shared";
-import { Bell, BellOff, BellPlus, CalendarClock, Loader2, MoreHorizontal } from "lucide-react";
-import Link from "next/link";
+import { Bell, BellOff, BellPlus, Loader2, MoreHorizontal } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { TaskAttachments } from "@/components/attachments/task-attachments";
-import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { LoadError } from "@/components/ui/load-error";
@@ -43,7 +41,9 @@ import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import { threadHref } from "@/lib/inbox/thread-href";
 import { cn } from "@/lib/utils";
 
-import { FieldLink, FieldRow, FieldText } from "./field-row";
+import { BookTaskDialog } from "./book-task-dialog";
+import type { VisitStart } from "./book-task-dialog";
+import { FieldRow, FieldText } from "./field-row";
 import { findConversation } from "./find-conversation";
 import { ReferenceChips } from "./reference-text";
 import { ShareJobPhotos } from "./share-job-photos";
@@ -66,8 +66,11 @@ import { draftFromRepeat, draftToRequest, needsScopeChoice } from "./task-planni
 import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
 import { TaskSource } from "./task-source";
-import { formatWhen, hasVisitAhead, taskGroup, taskWhen } from "./task-when";
+import { TaskVisits } from "./task-visits";
+import { taskGroup, taskWhen } from "./task-when";
 import { useSetTaskReminders, useTaskFollow } from "./use-task-mutations";
+import { useVisitCrews } from "./use-visit-crews";
+import { visitsAhead } from "./visits-ahead";
 
 const TITLE_MAX_LENGTH = 500;
 
@@ -281,8 +284,11 @@ function TaskDetailLoaded({
   const clock = useTaskClock();
   const due = taskDue(task, clock);
   const booked = task.scheduled_at ? taskWhen({ ...task, due_at: null, due_on: null }, clock) : null;
-  /** It was visited, and is still not done. */
-  const isVisitOver = booked !== null && !task.done && !hasVisitAhead(task, clock);
+  const canBook = !noAccess && roleHasCapability(role, "conversations.note");
+  const visits = visitsAhead(task, clock);
+  const crews = useVisitCrews(task, visits);
+  /** Set while its visit is being booked, or changed. */
+  const [booking, setBooking] = useState<{ visit?: VisitStart } | null>(null);
   const marks = (
     <span className="flex items-center gap-1.5">
       <TaskCalendarHold task={task} />
@@ -394,6 +400,7 @@ function TaskDetailLoaded({
       />
 
       <TaskLinkPicker taskId={task.id} relation={linking} onClose={() => setLinking(null)} />
+      {booking && <BookTaskDialog taskId={task.id} title={task.title} visit={booking.visit} isOnItsPage onClose={() => setBooking(null)} />}
 
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 pb-5">
         <div className="space-y-2">
@@ -401,21 +408,9 @@ function TaskDetailLoaded({
           <TaskFields
             key={undone}
             blockers={!noAccess && <TaskBlockers taskId={task.id} />}
-            bookHref={noAccess || booked || task.done ? undefined : `/tasks/planner?book=${task.id}`}
+            onBook={!canBook || booked || task.done ? undefined : () => setBooking({})}
             booking={!noAccess && booked && (
-              <FieldRow
-                icon={CalendarClock}
-                late={isVisitOver}
-                action={isVisitOver ? (
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={`/tasks/planner?book=${task.id}`}>{t("tasks.bookAgain")}</Link>
-                  </Button>
-                ) : marks}
-              >
-                <FieldLink href={`/tasks/planner?day=${booked.day}`}>
-                  {t(isVisitOver ? "thread.leadWasBooked" : "tasks.bookedWhen", { when: formatWhen(booked, clock, t) })}
-                </FieldLink>
-              </FieldRow>
+              <TaskVisits task={task} visits={visits} crewText={crews.text} clock={clock} marks={marks} onBook={canBook ? (visit) => setBooking({ visit }) : undefined} />
             )}
             bookedDay={booked?.day}
             dueMarks={!booked && marks}
@@ -423,6 +418,7 @@ function TaskDetailLoaded({
             overdue={isOverdue(task, clock)}
             onDue={(next) => save(dueRequest(next, clock), "tasks.dueChangeFailed")}
             assigneeIds={taskAssigneeIds(task)}
+            peopleAreOnVisits={crews.coverAll}
             onAssignees={(ids) => save({ assignee_ids: ids }, "tasks.reassignFailed")}
             customer={taskCustomer(task, t)}
             onCustomer={noAccess || fromSource || task.contact ? undefined : (contact) => { if (contact) void saveCustomer(contact); }}

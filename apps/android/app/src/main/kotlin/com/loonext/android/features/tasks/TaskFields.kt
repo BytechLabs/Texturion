@@ -93,7 +93,9 @@ internal class TaskChoices(
     val profiles: List<TaskProfile> = emptyList(),
     val loadTags: suspend () -> List<Tag>,
     val searchCustomers: suspend (String) -> List<Contact>,
-)
+) {
+    val hasCrew = people == null || people.size > 1
+}
 
 private enum class Picking { Due, People, Customer, Priority, Repeat, CustomRepeat, Tags }
 
@@ -122,6 +124,8 @@ internal fun TaskFields(
     blockers: (@Composable () -> Unit)? = null,
     /** When somebody is going. */
     booking: (@Composable () -> Unit)? = null,
+    /** Every visit names who goes, and that is everybody. */
+    peopleAreOnVisits: Boolean = false,
     /** Books the first visit. Null when there is one, or none to book. */
     onBook: (() -> Unit)? = null,
     /** The day somebody is going, which a repeat counts from. */
@@ -153,7 +157,7 @@ internal fun TaskFields(
     val due = values.due
     val countsFrom = due?.day ?: maxOf(bookedDay ?: today, today)
     val flagged = TaskPriority.isFlagged(values.priority)
-    val hasCrew = choices.people == null || choices.people.size > 1
+    val hasCrew = choices.hasCrew
     // A task that isn't made yet has no visit to book, so the day it's due comes first.
     val offersDue = due == null && !saved
 
@@ -182,7 +186,7 @@ internal fun TaskFields(
                 )
             }
         }
-        if (values.assigneeIds.isNotEmpty() && (hasCrew || values.assigneeIds.size > 1)) {
+        if (!peopleAreOnVisits && values.assigneeIds.isNotEmpty() && (hasCrew || values.assigneeIds.size > 1)) {
             FieldRow(Icons.Outlined.Group) {
                 FieldButton(
                     text = peopleText(values.assigneeIds, choices),
@@ -417,15 +421,18 @@ internal fun RowIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
-/** "You", "Sam and Maria" or "Sam and 3 more". */
-@Composable
-private fun peopleText(ids: List<String>, choices: TaskChoices): String {
-    val teammate = t("contactsTasks.teammate")
-    val you = t("contactsTasks.you")
+/** Everybody by name, where [you] is whoever is looking. */
+internal fun peopleNames(ids: List<String>, choices: TaskChoices, you: String, teammate: String): List<String> {
     val known = taskAssigneeNames(ids, choices.profiles) { id ->
         choices.people?.firstOrNull { it.user_id == id }?.display_name?.ifBlank { null }
     }
-    val names = ids.mapIndexed { index, id -> if (id == choices.meUserId) you else known[index] ?: teammate }
+    return ids.mapIndexed { index, id -> if (id == choices.meUserId) you else known[index] ?: teammate }
+}
+
+/** "You", "Sam and Maria" or "Sam and 3 more". */
+@Composable
+private fun peopleText(ids: List<String>, choices: TaskChoices): String {
+    val names = peopleNames(ids, choices, you = t("contactsTasks.you"), teammate = t("contactsTasks.teammate"))
     return when (names.size) {
         1 -> names.single()
         2, 3 -> names.dropLast(1).joinToString(", ") + t("contactsTasks.andJoiner") + names.last()

@@ -466,7 +466,7 @@ private fun taskLine(time: TaskWhen?, late: Boolean, crew: List<String>, now: Zo
 }
 
 /** "Sam", "Sam and you", "Sam, Alex, and Dana". */
-private fun joinNames(names: List<String>, locale: String): String? =
+internal fun joinNames(names: List<String>, locale: String): String? =
     names.takeIf { it.isNotEmpty() }?.let { ListFormatter.getInstance(Locale.forLanguageTag(locale)).format(it) }
 
 /** The start of a note in one line, or what is on it. */

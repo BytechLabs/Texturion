@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { ComponentProps } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/error";
 
-import { BookTaskDialog } from "./book-task-dialog";
+import { BookTaskDialog, visitAhead } from "./book-task-dialog";
 import { dayKey, mondayOf, shiftDay, todayInZone } from "./day-keys";
 
 const { apiFetch, openTask, toastError } = vi.hoisted(() => ({ apiFetch: vi.fn(), openTask: vi.fn(), toastError: vi.fn() }));
@@ -46,11 +47,11 @@ afterEach(() => {
   toastError.mockReset();
 });
 
-function show() {
+function show(props: Partial<ComponentProps<typeof BookTaskDialog>> = {}) {
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <BookTaskDialog taskId="t1" onClose={onClose} />
+      <BookTaskDialog taskId="t1" {...props} onClose={onClose} />
     </QueryClientProvider>,
   );
   return onClose;
@@ -71,6 +72,79 @@ it("keeps what was chosen when it can't be saved", async () => {
   await waitFor(() => expect(toastError).toHaveBeenCalledWith("Couldn't save that."));
   expect(onClose).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Book" })).toBeInstanceOf(Element);
+});
+
+describe("a visit that is booked", () => {
+  const visit = { date: shiftDay(today, 1), time: "13:00" };
+  const booking = { id: "b1", task_id: "t1", assignee_id: "sam", date: visit.date, start: "13:00", end: "15:00", warning: null };
+  const morning = { ...booking, id: "b0", start: "08:00", end: "09:00" };
+  const bookedWeek = { ...week, tasks: [{ ...week.tasks[0], booked: true }], bookings: [morning, booking] };
+
+  function answer(planned: object) {
+    apiFetch.mockImplementation((path: string, options: { method?: string } = {}) => {
+      if (options.method === "PUT") return saving();
+      return Promise.resolve(path === "/v1/planner" ? planned : { timezone: "UTC" });
+    });
+  }
+  const sentBody = () => {
+    const [, sent] = apiFetch.mock.calls.find(([, options]) => options?.method === "PUT") ?? [];
+    return sent.body;
+  };
+
+  it("is changed, not booked a second time", async () => {
+    answer(bookedWeek);
+    const onClose = show({ visit });
+    fireEvent.click(await screen.findByRole("button", { name: "Dana" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(sentBody()).toMatchObject({ save: [{ id: "b1", assignee_id: "dana", start: "13:00" }], remove: [] });
+  });
+
+  it("can be taken off", async () => {
+    answer(bookedWeek);
+    const onClose = show({ visit });
+    fireEvent.keyDown(await screen.findByRole("button", { name: "More actions" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove this visit" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(sentBody()).toMatchObject({ save: [], remove: ["b1"] });
+  });
+
+  it("stays the one being changed when the week no longer has it", async () => {
+    answer(bookedWeek);
+    saving = () => new Promise(() => {});
+    show({ visit });
+    fireEvent.click(await screen.findByRole("button", { name: "Dana" }));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "15:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sentBody()).toMatchObject({ save: [{ id: "b1", start: "15:00" }] }));
+    expect(screen.queryByRole("button", { name: "Book" })).toBeNull();
+  });
+
+  it("is booked again when somebody else took it off in the meantime", async () => {
+    answer({ ...week });
+    show({ visit });
+    await expect(screen.findByRole("button", { name: "Book" })).resolves.toBeInstanceOf(Element);
+  });
+
+  it("leads to its page only when that isn't right behind it", async () => {
+    answer(bookedWeek);
+    show({ visit, isOnItsPage: true });
+    await screen.findByRole("button", { name: "Save" });
+    expect(screen.queryByRole("button", { name: "Repipe the bath" })).toBeNull();
+    cleanup();
+    show({ visit });
+    fireEvent.click(await screen.findByRole("button", { name: "Repipe the bath" }));
+    expect(openTask).toHaveBeenCalledWith("t1");
+  });
+
+  it.each([
+    ["one still to come", { scheduled_at: "2026-12-28T21:00:00Z", done: false }, { date: "2026-12-28", time: "13:00" }],
+    ["one that is over", { scheduled_at: "2026-12-26T21:00:00Z", done: false }, undefined],
+    ["one on a task that is done", { scheduled_at: "2026-12-28T21:00:00Z", done: true }, undefined],
+    ["no visit", { scheduled_at: null, done: false }, undefined],
+  ])("is on the business's clock: %s", (_, task, expected) => {
+    expect(visitAhead(task, { now: new Date("2026-12-27T20:00:00Z"), timeZone: "America/Los_Angeles" })).toEqual(expected);
+  });
 });
 
 it("says so when the week can't be read, and tries again", async () => {
