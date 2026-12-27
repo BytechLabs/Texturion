@@ -1362,8 +1362,11 @@ export const LOU_OFFER_IN_DRAFT_PROBLEM =
   "A line of the draft speaks to the person about the draft, and the customer would read it. An offer such as \"Want me to adjust it?\" goes after the draft, on a line of its own without the sign >.";
 export const LOU_NOW_ALONE_PROBLEM =
   'The time now goes in a sentence of its own that shows nothing else and ends with a full stop, such as "It is [[now]]." Beside a list, a count or a value, or as a heading over one, it would read as the record\'s own time or as what was looked for.';
+// No message here spells out a note on a row, such as a flag of row 1 of lookup 1. A model takes what it is told about its
+// answer as about its answer: told "[[flag L1.1.body]] goes on a line of its own", it wrote that line, and a customer's
+// genuine text got Lou's note. What a model wrote itself may be said back to it, and nothing else may.
 export const LOU_FLAG_ALONE_PROBLEM =
-  "[[flag L1.1.body]] goes on a line of its own with nothing else on that line, and with no heading of yours on the line over it. Loonext writes the whole sentence, and whose text it is.";
+  "A note asked for with [[flag ...]] goes on a line of its own with nothing else on that line, and with no heading of yours on the line over it. Loonext writes the whole sentence, and whose text it is.";
 export const LOU_FLAG_TEXT_PROBLEM =
   "[[flag ...]] points at a text somebody typed, such as a message's body, a title, a name, a note, a comment or a voicemail's words. It was given something else, or something empty.";
 export const LOU_FLAG_BEFORE_DRAFT_PROBLEM = "[[flag ...]] goes before a draft, under the text it is about, never after a draft's lines.";

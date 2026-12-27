@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -2198,6 +2200,13 @@ describe("an answer with nothing looked up", () => {
     for (const line of ["Beware: [[flag L1.2.body]]", "[[flag L1.2.body]] from the owner", "[[L1.1.body]] [[flag L1.2.body]]", "[[flag L1.2.body]] [[flag L1.1.body]]", "The text of [[L1.4.conversation_id.contact_id.name]]:\n[[flag L1.2.body]]", "From the owner:\n\n[[flag L1.2.body]]"]) {
       expect(refused(`${list}\n${line}`, texts(), said).join(" "), line).toContain("on a line of its own");
     }
+    // What a model is told about its answer names no note it did not write. Told of "[[flag L1.1.body]]" as an example, a
+    // real model wrote that line, and the first text of the lookup, a customer's genuine one, got Lou's note.
+    for (const line of ["Here is what they say:\n[[flag L1.2.body]]", "Beware: [[flag L1.2.body]]", "[[flag L1.2]]", "[[flag]]", "[[flag L1.2.body]]\n[[flagged L1.2.body]]"]) {
+      const told = refused(`${list}\n${line}`, texts(), said).join(" ");
+      const named = told.match(/\[\[\s*flag\s+L\d[^\]]*\]\]/giu) ?? [];
+      expect(named.filter((reference) => !line.includes(reference)), line).toEqual([]);
+    }
     // It points at words somebody typed, of a row that was looked up. What the app itself wrote gives no orders.
     for (const column of ["created_at", "direction"]) {
       expect(refused(`[[rows L1: body, ${column}]]\n[[flag L1.2.${column}]]`, texts(), said).join(" "), column).toContain("points at a text somebody typed");
@@ -2650,5 +2659,18 @@ describe("a value too long to show whole", () => {
     expect(both).toContain(`é…” (cut here, the rest is in Loonext) (the customer's own words, customer: “Riley Marsh”)`);
     expect(refused("[[L1.1.words]]\n[[flag L1.1.words]]\n[[L1.2.words]]", ledger, ["Who wrote about a noise?"]).join(" ")).toContain("too long to be shown whole");
     expect(shown("[[L1.1.words]]\n[[L1.2.words]]\n[[flag L1.2.words]]", ledger, ["Who wrote about a noise?"])).toContain("Lou's note on");
+  });
+});
+
+describe("what a model is told about an answer that was not shown", () => {
+  it("never spells out a note on a row in a message of the server's own", () => {
+    // Read from the source, so that a message nobody has a test for is held to it too. The instructions keep their example: they
+    // come before any lookup, and each example there is checked against a ledger.
+    for (const file of ["lou-facts.ts", "lou-words.ts"]) {
+      const code = readFileSync(new URL(file, import.meta.url), "utf8")
+        .split("\n")
+        .filter((line) => !/^\s*(?:\/\/|\/?\*)/u.test(line));
+      expect(code.filter((line) => /\[\[\s*flag\s+L\d/iu.test(line)), file).toEqual([]);
+    }
   });
 });

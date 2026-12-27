@@ -2013,7 +2013,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       return;
     }
     problem(
-      "A reference in double square brackets was not one of the eight kinds: [[L1.1.title]], [[rows L1: title, due_at]], [[count L1]], [[sum L1: amount_cents]], [[none L1]], [[now]], [[convert 5 gallons to litres]], [[flag L1.1.body]]. Nothing else goes inside them.",
+      "A reference in double square brackets was not one of the eight kinds: [[L1.1.title]], [[rows L1: title, due_at]], [[count L1]], [[sum L1: amount_cents]], [[none L1]], [[now]], [[convert 5 gallons to litres]], and [[flag ...]] with the reference of a text you have shown. Nothing else goes inside them.",
     );
   };
 
