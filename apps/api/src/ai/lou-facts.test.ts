@@ -583,7 +583,7 @@ describe("filling an answer in from the lookups", () => {
       expect(shown("[[L1.1.description]] is [[L1.1.status]].", requests)).toContain("is “open”");
       expect(shown("[[L1.1.description]] is open: [[L1.1.status]].", requests)).toContain("is open: “open”");
       // Still, now and here say more than they join: that it was so before, that it changed, where it is.
-      for (const more of ["[[L1.1.description]] is still open: [[L1.1.status]].", "[[L1.1.amount_cents]] is now yours.", "[[L1.1.amount_cents]] is yours.", "[[L1.1.amount_cents]] is here."]) {
+      for (const more of ["[[L1.1.description]] is still open: [[L1.1.status]].", "[[L1.1.amount_cents]] is now yours.", "[[L1.1.amount_cents]] is yours.", "[[L1.1.amount_cents]] is here.", "[[L1.1.description]] is now [[L1.1.status]]."]) {
         expect(refused(more, requests).join(" "), more).toMatch(/your own words only join/);
       }
       // The name of a column shown says it: "due" beside a due time, "done" beside when it was done.
@@ -1758,6 +1758,15 @@ describe("a draft, which a customer would read", () => {
     const paid = new LouLedger(TORONTO);
     paid.record("query", { table: "payment_requests", columns: ["description", "status", "contact_id.name"] }, { rows: [{ description: "Duct cleaning", status: "paid", "contact_id.name": "Riley Marsh" }], more: false });
     expect(shown("[[L1.1.description]]\n\n> Hi Riley, the request shows as [[L1.1.status]], so it is paid. Thanks!", paid, ["Draft a thank-you to Riley."])).toContain("so it is paid.");
+    // Under a draft that fills in money, the record's status stands with its name, as beside any amount.
+    paid.record("query", { table: "payment_requests", columns: ["description", "amount_cents", "contact_id.name"] }, { rows: [{ description: "Duct cleaning", amount_cents: 18_000, currency: "cad", status: "paid", "contact_id.name": "Riley Marsh" }], more: false });
+    expect(shown("[[L2.1.description]]\n\n> Hi Riley, that was [[L2.1.amount_cents]].", paid, ["Draft a note to Riley with the amount."])).toContain(
+      "> Hi Riley, that was $180.00.\nFilled in from (contact name: “Riley Marsh”, status: “paid”)",
+    );
+    // A record with no name of its own is at least one of what was looked for.
+    const bare = new LouLedger(TORONTO);
+    bare.record("query", { table: "tasks", columns: ["number", "due_at"] }, { rows: [{ number: 12, due_at: "2026-12-28T19:30:00.000Z" }], more: false });
+    expect(shown("Task number [[L1.1.number]].\n\n> Hi, see you [[L1.1.due_at]].", bare, ["Draft a text."])).toContain("p.m.\nFilled in from (tasks, all of them)");
     expect(refused("[[L1.1.description]]\n\n> Hi Riley, it is all settled.", paid, ["Draft a thank-you to Riley."]).join(" ")).toMatch(claim);
     // With nothing looked up too.
     expect(refused("> Hi Jordan, the bill is settled.", new LouLedger(TORONTO), asked).join(" ")).toMatch(claim);
@@ -1845,7 +1854,7 @@ describe("an answer with nothing looked up", () => {
     expect(shown("De quel client parlez-vous ?", new LouLedger(MONTREAL))).toBe("De quel client parlez-vous ?");
     expect(shown("Désolé, je ne peux pas.", new LouLedger(MONTREAL))).toBe("Désolé, je ne peux pas.");
     // An opening word holds nothing of what follows it. An offer says what Lou or the person can do, or asks them to say something.
-    for (const one of ["Sure thing.", "Just as you say.", "Let me draft it.", "Okay then.", "If so, fine.", "To be clear, it went through.", "Sorry, it failed."]) {
+    for (const one of ["Sure thing.", "Just as you say.", "Let me draft it.", "Okay then.", "If so, fine.", "To be clear, it went through.", "Sorry, it failed.", "Thanks, it went through.", "Hello, all settled."]) {
       expect(refused(one, ledger, ["Can you draft it?"]).join(" "), one).toMatch(nothingLooked);
       expect(refused(`${one} The task is [[L1.1.title]].`, withTasks(), ["Can you draft it?"]).length, one).toBeGreaterThan(0);
     }

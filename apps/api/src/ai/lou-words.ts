@@ -261,10 +261,10 @@ const STOPPED = /[.!]["”»)\s]*$/u;
  * will, would or may.
  */
 export function louSpeaksToPerson(sentence: string): boolean {
-  const [first] = tokens(sentence).map((word) => word.replaceAll("’", "'"));
+  const said = tokens(sentence).map((word) => word.replaceAll("’", "'"));
+  const [first] = said;
   if (first === undefined) return true;
   if (/\?["”»)\s]*$/u.test(sentence)) return true;
-  const said = tokens(sentence).map((word) => word.replaceAll("’", "'"));
   if (OWN_WHOLE.has(said.join(" "))) return true;
   if (SPEAKS_TO.has(first) || ASKS_TO_SAY.test(sentence.trim().replaceAll("’", "'"))) return true;
   if (OVER_A_DRAFT.has(first.split("'")[0] ?? "")) return !STOPPED.test(sentence);

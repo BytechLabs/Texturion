@@ -663,7 +663,7 @@ describe("facts come from the lookups, not from the model", () => {
 
   it("drops a draft that could not have been shown itself", async () => {
     const said = [{ role: "user", content: "Draft a text to my customers about the visit." }];
-    for (const draft of ["> Hi! The visit is $180.", "> Hi [[L1.9.name]], the visit is on.", "> Hi [[L1.1.phone]], the visit is on.", "> Hi! Pay at https://pay.example/now"]) {
+    for (const draft of ["> Hi! The visit is $180.", "> Hi [[L1.1.name]], the visit is confirmed.", "> Hi [[L1.9.name]], the visit is on.", "> Hi [[L1.1.phone]], the visit is on.", "> Hi! Pay at https://pay.example/now"]) {
       const wrong = turn(`Sample Customer Nine asked about it.\n\n${draft}`, [], 0.1);
       const answer = await run(scripted(lookUp, wrong, wrong, wrong), WHO, reads(CUSTOMERS).transaction, said);
       expect(answer.outcome).toBe("found_only");
