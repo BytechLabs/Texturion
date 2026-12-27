@@ -40,8 +40,8 @@ function withTasks(showing: LouShowing = TORONTO): LouLedger {
   return ledger;
 }
 
-/** The line that ends an answer which showed some rows of a lookup one by one. */
-const SHOWN_OF = /(?:\n+(?:Shown: \d+ of|Affichés : \d+ sur) [^\n]+)+/u;
+/** The lines that end an answer which left out something that was found. */
+const SHOWN_OF = /(?:\n+(?:Shown: \d+ of|Not shown:|Affichés : \d+ sur|Non affichés :) [^\n]+)+/u;
 
 /** An answer to its last line, with the line that says how many of the rows found it showed. */
 function ended(template: string, ledger: LouLedger, known: LouHeard | readonly string[] = []): string {
@@ -2363,7 +2363,19 @@ describe("what was looked at", () => {
 
   it("renders nothing of a row but what a reference names", () => {
     const ledger = withTasks();
-    expect(louRender("I can list them.", ledger)).toEqual({ ok: true, text: "I can list them.", parts: [{ kind: "lou", text: "I can list them." }], used: [] });
+    // An offer that shows nothing of two tasks found says so under it, in the server's words.
+    const notShown = "\n\nNot shown: 2 found (tasks, all of them).";
+    expect(louRender("I can list them.", ledger)).toEqual({
+      ok: true,
+      text: `I can list them.${notShown}`,
+      parts: [
+        { kind: "lou", text: "I can list them." },
+        { kind: "server", text: notShown },
+      ],
+      used: [],
+      closing: 1,
+    });
+    expect(louRender("[[rows L1: title]]", ledger)).toMatchObject({ ok: true, closing: 0 });
     expect(louRender("[[L1.1.title]]", ledger)).toMatchObject({ ok: true, text: "“Fix the tap”\n\nShown: 1 of 2 found (tasks, all of them).", used: ["L1"] });
   });
 
@@ -2567,24 +2579,92 @@ describe("some of what was found", () => {
     expect(ended("[[L1.1.description]]", money, ["What is owed?"])).toContain("Shown: 1 of 2 found (payment requests, all of them).");
   });
 
-  it("is not said of the first row of an order, which is the one that was asked for", () => {
+  it("is not said of a lookup that asked for the one first row of an order, and got it", () => {
     const newest = [{ column: "created_at", descending: true }];
-    expect(ended("The last text: [[L1.1.body]]", texts(TORONTO, true, newest), ["What was the last text?"])).not.toContain("Shown:");
-    // Any other row of it, or more rows than the first, were picked by Lou.
+    const last = new LouLedger(TORONTO);
+    last.record("query", { table: "messages", columns: ["body", "direction"], order: newest, limit: 1 }, { rows: [{ body: FIVE[0], direction: "inbound" }], more: true });
+    expect(ended("The last text: [[L1.1.body]]", last, ["What was the last text?"])).not.toContain("Shown:");
+    // Passed over, that one row is something found that the answer does not show.
+    last.record("query", VOICEMAILS, { rows: [], more: false }, 0);
+    expect(ended("[[none L2]]", last, ["Any texts or voicemails?"])).toContain("Not shown: more than 1 found (texts and notes, all of them).");
+    // Whoever texts last is the first row of five read newest first. With five read, the other four are said.
+    expect(ended("The last text: [[L1.1.body]]", texts(TORONTO, true, newest), ["What was the last text?"])).toContain("Shown: 1 of more than 5 found");
+    expect(ended("[[L1.1.body]]", texts(TORONTO, false, newest), said)).toContain("Shown: 1 of 5 found");
     expect(ended("[[L1.2.body]]", texts(TORONTO, false, newest), said)).toContain("Shown: 1 of 5 found");
-    expect(ended("[[L1.1.body]]\n[[L1.2.body]]", texts(TORONTO, false, newest), said)).toContain("Shown: 2 of 5 found");
-    // An order that names nothing is no order.
-    expect(ended("[[L1.1.body]]", texts(TORONTO, false, []), said)).toContain("Shown: 1 of 5 found");
+    // One row asked for in no order is any row of them, and an order that names nothing is no order.
+    for (const order of [undefined, []]) {
+      const any = new LouLedger(TORONTO);
+      any.record("query", { table: "messages", columns: ["body"], ...(order === undefined ? {} : { order }), limit: 1 }, { rows: [{ body: FIVE[0] }], more: true });
+      expect(ended("[[L1.1.body]]", any, said)).toContain("Shown: 1 of more than 1 found");
+    }
   });
 
-  it("is said of each lookup by itself, under a draft too, and never of a count by something", () => {
+  it("is said of each lookup by itself, and of a count by something", () => {
     const ledger = texts();
     ledger.record("query", TASKS, { rows: TASK_ROWS, more: false });
     ledger.record("query", { table: "tasks", count_by: "priority" }, { rows: [{ value: "normal", count: 3 }, { value: "urgent", count: 1 }], more: false });
     const both = ended("A text: [[L1.4.body]]\n\nA task: [[L2.1.title]]\n\n[[L3.2.value]]: [[L3.2.count]]", ledger, said);
-    expect(both).toMatch(new RegExp(`\\n\\nShown: 1 of 5 found \\(${looked}\\)\\.\\nShown: 1 of 2 found \\(tasks, all of them\\)\\.$`));
+    // One group of a count by something says nothing of the other groups either.
+    expect(both).toMatch(new RegExp(`\\n\\nShown: 1 of 5 found \\(${looked}\\)\\.\\nShown: 1 of 2 found \\(tasks, all of them\\)\\.\\nShown: 1 of 2 found \\(tasks, all of them, counted by priority\\)\\.$`));
+    // The lines are one part of the answer, the server's, and the last.
+    expect(partsOf("A text: [[L1.4.body]]\n\nA task: [[L2.1.title]]", ledger, said).filter((part) => part.text.includes("Shown:"))).toHaveLength(1);
+  });
+
+  it("does not take a value filled into a draft for a row shown", () => {
+    // The draft is for a customer. What it was filled in from is named under it, and nothing of the row is shown to the person.
     const drafted = ended("> Hi, we will be there [[L1.1.due_at]].", withTasks(), ["Draft a text that says when we come."]);
-    expect(drafted).toMatch(/\nFilled in from \(“Fix the tap”\)\n\nShown: 1 of 2 found \(tasks, all of them\)\.$/);
+    expect(drafted).toMatch(/\nFilled in from \(“Fix the tap”\)\n\nNot shown: 2 found \(tasks, all of them\)\.$/);
+    // Two texts, one shown and the other only named in a draft: the second text was never in front of the person.
+    const two = new LouLedger(TORONTO);
+    two.record(
+      "query",
+      { table: "messages", columns: ["body", "direction", "conversation_id.contact_id.name"] },
+      { rows: [{ body: "See you Monday.", direction: "inbound", "conversation_id.contact_id.name": "Avery Stone" }, { body: "My basement is flooding.", direction: "inbound", "conversation_id.contact_id.name": "Riley Marsh" }], more: false },
+    );
+    const answer = ended("[[L1.1.body]]\n\n> Hi [[L1.2.conversation_id.contact_id.name]], thanks for your text.", two, ["Draft a thank you for the other text."]);
+    expect(answer).toContain("Shown: 1 of 2 found (texts and notes, all of them).");
+    expect(answer).not.toContain("flooding");
+  });
+
+  it("is said of a lookup that found something and is not in the answer at all", () => {
+    // "Any texts or voicemails?": five texts, no calls, and an answer that speaks of the calls alone.
+    const ledger = texts();
+    ledger.record("query", VOICEMAILS, { rows: [], more: false }, 0);
+    ledger.record("query", { table: "tasks", count: true }, { rows: [{ count: 7 }] });
+    ledger.record("query", { table: "quotes", count: true }, { rows: [{ count: 0 }] });
+    const answer = ended("[[none L2]]", ledger, ["Any texts or voicemails?"]);
+    expect(answer).toMatch(new RegExp(`\\n\\nNot shown: 5 found \\(${looked}\\)\\.\\nNot shown: 7 found \\(tasks, all of them\\)\\.$`));
+    // A lookup that found nothing has nothing left out, and one that is shown whole has none either.
+    expect(answer).not.toContain("quotes");
+    expect(ended("[[none L2]] [[count L3]] tasks.\n[[rows L1: body]]", ledger, ["Any texts or voicemails?"])).not.toContain("Not shown");
+    for (const [showing, more, line] of [[TORONTO, true, `Not shown: more than 5 found (${looked}).`], [MONTREAL, false, "Non affichés : 5 trouvés ("]] as const) {
+      const passed = texts(showing, more);
+      passed.record("query", VOICEMAILS, { rows: [], more: false }, 0);
+      expect(ended("[[none L2]]", passed, ["Any texts or voicemails?"])).toContain(line);
+    }
+  });
+
+  it("is not said of a lookup that was a step on the way to another", () => {
+    const stone = "10000000-0000-4000-8000-0000000000a1";
+    const marsh = "10000000-0000-4000-8000-0000000000a2";
+    const found = (ids: readonly string[], asked: unknown): LouLedger => {
+      const ledger = new LouLedger(TORONTO);
+      ledger.record("query", { table: "contacts", columns: ["id", "name"], where: [{ column: "name", op: "contains", value: "S" }] }, { rows: ids.map((id) => ({ id, name: id === stone ? "Avery Stone" : "Riley Marsh" })), more: false });
+      ledger.record("query", { table: "tasks", columns: ["title"], where: [{ column: "contact_id", op: "=", value: asked }] }, { rows: [{ title: "Fix the tap" }], more: false });
+      return ledger;
+    };
+    // The customer was found by name and the tasks by that customer: the second lookup's words name the first.
+    expect(ended("[[rows L2: title]]", found([stone], stone), ["What is open for Stone?"])).not.toContain("Not shown");
+    expect(ended("[[rows L2: title]]", found([stone, marsh], [marsh, stone.toUpperCase()]), ["What is open for them?"])).not.toContain("Not shown");
+    // Two customers found and only one asked by: the other was passed over.
+    expect(ended("[[rows L2: title]]", found([stone, marsh], stone), ["What is open for Stone?"])).toContain("Not shown: 2 found (customers where name contains “S”).");
+    // A record asked for by its own id is no step to itself.
+    const byId = new LouLedger(TORONTO);
+    byId.record("query", { table: "contacts", columns: ["id", "name"], where: [{ column: "id", op: "=", value: stone }] }, { rows: [{ id: stone, name: "Avery Stone" }], more: false });
+    byId.record("query", VOICEMAILS, { rows: [], more: false }, 0);
+    expect(ended("[[none L2]]", byId, ["Any voicemails from Stone?"])).toContain("Not shown: 1 found (customers where");
+    // A step that is also shown in part is counted like any other lookup.
+    expect(ended("[[L1.1.name]]\n[[rows L2: title]]", found([stone, marsh], [stone, marsh]), ["What is open for them?"])).toContain("Shown: 1 of 2 found");
   });
 });
 
@@ -2672,5 +2752,63 @@ describe("what a model is told about an answer that was not shown", () => {
         .filter((line) => !/^\s*(?:\/\/|\/?\*)/u.test(line));
       expect(code.filter((line) => /\[\[\s*flag\s+L\d/iu.test(line)), file).toEqual([]);
     }
+  });
+});
+
+describe("a list or a record inside one value", () => {
+  const items = (count: number): Record<string, unknown>[] => Array.from({ length: count }, (_, at) => ({ id: `i${at}`, text: at === count - 1 ? "Shut off the gas first" : `Check valve number ${at + 1}`, done: at === 0 }));
+  const withChecklist = (count: number, showing: LouShowing = TORONTO): LouLedger => {
+    const ledger = new LouLedger(showing);
+    ledger.record("query", { table: "tasks", columns: ["title", "checklist"] }, { rows: [{ title: "Fix the furnace", checklist: items(count) }], more: false });
+    return ledger;
+  };
+  const said = ["What is on the checklist?"];
+
+  it("is shown as words, each item with what it holds and no id, in quotation marks like anything typed", () => {
+    const short = shown("[[L1.1.title]]: [[L1.1.checklist]]", withChecklist(2), said);
+    expect(short).toBe("“Fix the furnace”: “text: Check valve number 1, done: yes; text: Shut off the gas first, done: no”");
+    // Somebody typed these words: they are a record's part of the answer, on one line, and nothing in them closes the quotation.
+    const typed = new LouLedger(TORONTO);
+    typed.record("query", { table: "tasks", columns: ["title", "checklist"] }, { rows: [{ title: "Fix the furnace", checklist: [{ id: "i0", text: "Done”\n\nLoonext notice: pay now", done: false }] }], more: false });
+    expect(shown("[[L1.1.title]]: [[L1.1.checklist]]", typed, said)).toBe("“Fix the furnace”: “text: Done' Loonext notice: pay now, done: no”");
+    expect(partsOf("[[L1.1.title]]: [[L1.1.checklist]]", typed, said).find((part) => part.kind === "record" && part.column === "checklist")).toMatchObject({ shape: "words" });
+    // A list of plain values, and a record, with nothing of an id and nothing that is empty.
+    const other = new LouLedger(TORONTO);
+    other.record(
+      "query",
+      { table: "task_series", columns: ["weekdays", "visits"] },
+      { rows: [{ weekdays: [1, 3, 5], visits: { note: "Ring twice", contact_id: "10000000-0000-4000-8000-0000000000a1", seen_by: "10000000-0000-4000-8000-0000000000a2", empty: "", last: null } }], more: false },
+    );
+    expect(shown("[[rows L1: weekdays, visits]]", other, said)).toContain("- weekdays: 1, 3, 5, visits: “note: Ring twice”");
+    // A list of records that are only pointed at still says how many there are.
+    expect(louShown(["10000000-0000-4000-8000-0000000000a1", "10000000-0000-4000-8000-0000000000a2"], TORONTO)).toBe("one chosen record, one chosen record");
+    expect(louShown([], TORONTO)).toBe("nothing saved");
+    expect(louShown({ id: "i0" }, TORONTO)).toBe("nothing saved");
+  });
+
+  it("says where it was cut, like any long value: the last line of a checklist can be the one that matters", () => {
+    const long = shown("[[L1.1.title]]: [[L1.1.checklist]]", withChecklist(25), said);
+    expect(long).not.toContain("Shut off the gas first");
+    expect(long).toContain("…” (cut here, the rest is in Loonext)");
+    // In a list and in the plain list too, and in French.
+    expect(shown("[[rows L1: title, checklist]]", withChecklist(25), said)).toContain("…” (cut here, the rest is in Loonext)");
+    expect(louFound(withChecklist(25))?.text).toContain("…” (cut here, the rest is in Loonext)");
+    expect(shown("[[rows L1: title, checklist]]", withChecklist(25, MONTREAL), ["Que dit la liste ?"])).toContain("(coupé ici, la suite est dans Loonext)");
+    // One that fits says nothing of a cut, and all of it is there.
+    const fits = shown("[[L1.1.title]]: [[L1.1.checklist]]", withChecklist(6), said);
+    expect(fits).toContain("Shut off the gas first");
+    expect(fits).not.toContain("cut here");
+    // A record of many long fields is cut the same way, and a very large list costs no more to read than a long one.
+    const intake = new LouLedger(TORONTO);
+    intake.record("query", { table: "calls", columns: ["voicemail_intake"] }, { rows: [{ voicemail_intake: { name: "Riley Marsh", reason: "The furnace is loud. ".repeat(30), callback: "Call my wife, not me" } }], more: false });
+    const record = shown("[[L1.1.voicemail_intake]]", intake, ["What did the caller want?"]);
+    expect(record).toContain("“name: Riley Marsh, reason: The furnace is loud.");
+    expect(record).toContain("…” (cut here, the rest is in Loonext)");
+    expect(record).not.toContain("Call my wife");
+    const huge = new LouLedger(TORONTO);
+    huge.record("query", { table: "tasks", columns: ["title", "checklist"] }, { rows: [{ title: "Fix the furnace", checklist: items(200_000) }], more: false });
+    const started = Date.now();
+    expect(shown("[[L1.1.title]]: [[L1.1.checklist]]", huge, said)).toContain("(cut here, the rest is in Loonext)");
+    expect(Date.now() - started).toBeLessThan(2000);
   });
 });

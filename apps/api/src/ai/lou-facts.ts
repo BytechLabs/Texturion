@@ -186,6 +186,8 @@ interface Words {
   readonly cutHere: string;
   /** Ends an answer that showed some rows of a lookup one by one: how many of how many found. */
   readonly shownOf: (shown: number, found: string, looked: string) => string;
+  /** The same for a lookup that found something of which the answer shows nothing. */
+  readonly notShown: (found: string, looked: string) => string;
   readonly nothing: string;
   /** For a value of another record, reached through a link: none is linked, or the linked one is not there to read, such as one in the Trash. */
   readonly nothingThere: string;
@@ -268,6 +270,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     moreThan: (count) => `more than ${count}`,
     cutHere: " (cut here, the rest is in Loonext)",
     shownOf: (shown, found, looked) => `Shown: ${shown} of ${found} found (${looked}).`,
+    notShown: (found, looked) => `Not shown: ${found} found (${looked}).`,
     nothing: "nothing saved",
     nothingThere: "nothing to show",
     yes: "yes",
@@ -336,6 +339,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     moreThan: (count) => `plus de ${count}`,
     cutHere: " (coupé ici, la suite est dans Loonext)",
     shownOf: (shown, found, looked) => `Affichés : ${shown} sur ${found} trouvés (${looked}).`,
+    notShown: (found, looked) => `Non affichés : ${found} trouvés (${looked}).`,
     nothing: "rien d'enregistré",
     nothingThere: "rien à afficher",
     yes: "oui",
@@ -420,6 +424,47 @@ function tidied(text: string): string {
   return text.slice(0, LOU_VALUE_READ).replaceAll(HIDDEN, " ").replaceAll(MARKS, "'").split(/\s+/).join(" ").trim();
 }
 
+/**
+ * A list or a record inside one value, as words: every item of a list, and of a record what
+ * each field holds, with no id. A checklist reads `text: Shut off the gas, done: no; text: ...`.
+ * It is one value like any other: shown to the same length, and said to be cut where it is.
+ * It stops reading once it holds more than is ever read of a value.
+ */
+function listed(value: unknown, showing: LouShowing, room = { left: LOU_VALUE_READ + 1 }): string {
+  if (room.left <= 0) return "";
+  if (Array.isArray(value)) {
+    const items: string[] = [];
+    for (const one of value) {
+      if (room.left <= 0) break;
+      const item = listed(one, showing, room);
+      if (item !== "") items.push(item);
+    }
+    return items.join(value.some((one) => typeof one === "object" && one !== null) ? "; " : ", ");
+  }
+  if (isRecord(value)) {
+    const fields: string[] = [];
+    for (const [key, held] of Object.entries(value)) {
+      if (room.left <= 0) break;
+      // No id of a field is shown. In a list, a record that is only pointed at still counts as one of them.
+      if (isId(key) || (typeof held === "string" && UUID.test(held))) continue;
+      const item = listed(held, showing, room);
+      if (item !== "") fields.push(`${said(key)}: ${item}`);
+    }
+    return fields.join(", ");
+  }
+  if (value === null || value === undefined || value === "") return "";
+  const text = isWords(value) ? value.slice(0, room.left) : louShown(value, showing);
+  room.left -= text.length;
+  return text;
+}
+
+/** Whether a value holds words somebody typed, also inside a list or a record. */
+function holdsWords(value: unknown): boolean {
+  if (isWords(value)) return value !== "";
+  if (Array.isArray(value)) return value.some((one) => holdsWords(one));
+  return isRecord(value) && Object.entries(value).some(([key, held]) => !isId(key) && holdsWords(held));
+}
+
 function isWords(value: unknown): value is string {
   return typeof value === "string" && !TIME.test(value) && !DAY.test(value) && !UUID.test(value);
 }
@@ -469,15 +514,12 @@ export function louShown(value: unknown, showing: LouShowing, column = "", row: 
     }
     return new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
   }
-  if (Array.isArray(value)) {
-    return value
-      .slice(0, 20)
-      .map((one) => louShown(one, showing))
-      .join(", ");
+  if (Array.isArray(value) || isRecord(value)) {
+    const all = folded(listed(value, showing));
+    return all === "" ? words.nothing : all;
   }
   if (typeof value === "boolean") return value ? words.yes : words.no;
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : words.nothing;
-  if (isRecord(value)) return folded(JSON.stringify(value), 200);
   // Words, or a whole number too long for a number. Anything else that could come here has no way to be written for a person.
   const shown = typeof value === "string" || typeof value === "bigint" ? folded(value.toString()) : "";
   return shown === "" ? words.nothing : shown;
@@ -765,7 +807,8 @@ export function louKept<C>(
 }
 
 export type LouRendered =
-  | { readonly ok: true; readonly text: string; readonly parts: readonly LouPart[]; readonly used: readonly string[] }
+  /** `closing` is how many parts at the end are the server's lines on what was found and is not in the answer. */
+  | { readonly ok: true; readonly text: string; readonly parts: readonly LouPart[]; readonly used: readonly string[]; readonly closing: number }
   /** `problems` are words for the model, written here. They quote nothing from a record. */
   | { readonly ok: false; readonly problems: readonly string[]; readonly used: readonly string[] };
 
@@ -833,11 +876,29 @@ function hidden(lookup: LouLookup, column: string): boolean {
  * bound, and a search hands over only the start of a record's words. The end can be the part
  * that matters, so a value that was cut is never taken for one shown whole.
  */
-function isCut(lookup: LouLookup, row: Row, column: string): boolean {
-  const value = row[column];
+function isCut(lookup: LouLookup, row: Row, column: string, showing: LouShowing): boolean {
+  const held = row[column];
+  // A checklist of twenty-five lines is one value, and its last line can be the one that matters.
+  const value = Array.isArray(held) || isRecord(held) ? listed(held, showing) : held;
   if (!isWords(value)) return false;
   if (lookup.tool === "search" && column === "words" && louSearchWordsCut(value)) return true;
   return value.length > LOU_VALUE_READ || tidied(value).length > LOU_VALUE_CHARS;
+}
+
+/**
+ * Whether a lookup was only a step on the way: every row of it holds an id that another
+ * lookup then asked by, as when a customer is found by name and the tasks by that customer.
+ */
+function steppedOn(lookup: LouLookup, lookups: readonly LouLookup[]): boolean {
+  const asked = new Set<string>();
+  for (const other of lookups) {
+    if (other === lookup || !Array.isArray(other.input.where)) continue;
+    for (const condition of other.input.where) {
+      if (!isRecord(condition)) continue;
+      for (const value of Array.isArray(condition.value) ? condition.value : [condition.value]) if (typeof value === "string" && UUID.test(value)) asked.add(value.toLowerCase());
+    }
+  }
+  return lookup.rows.length > 0 && lookup.rows.every((row) => Object.values(row).some((value) => typeof value === "string" && UUID.test(value) && asked.has(value.toLowerCase())));
 }
 
 /** One value of one row, as a part that says where it is from. */
@@ -848,7 +909,7 @@ function columnShown(lookup: LouLookup, column: string): string {
 
 function valuePart(lookup: LouLookup, row: Row, column: string, showing: LouShowing): Extract<LouPart, { kind: "record" }> {
   const value = row[column];
-  const words = isWords(value) && value !== "";
+  const words = holdsWords(value);
   return {
     kind: "record",
     text: louShown(value, showing, columnShown(lookup, column), row),
@@ -1805,12 +1866,11 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       if (!Object.hasOwn(row, column)) { problem(`[[${reference}]] names a column that ${ref} did not return.${columnsOf(lookup)}`); return; }
       used.add(ref);
       valued.add(ref);
-      rowsShown.set(ref, (rowsShown.get(ref) ?? new Set<number>()).add(Number(index)));
       backs(lookup, [column], [row]);
       if (drafting) {
         if (!draftMayFill(lookup, row, column)) { problem(louDraftFillProblem(reference)); return; }
         // A customer would be sent a text that stops in the middle, and nothing of the server's stands in a draft to say so.
-        if (isCut(lookup, row, column)) { problem(louDraftCutProblem(reference)); return; }
+        if (isCut(lookup, row, column, showing)) { problem(louDraftCutProblem(reference)); return; }
         // The value alone: a record's name and its customer beside it would be sent to the customer with the rest.
         if (!says(row[column])) { problem(`[[${reference}]] is empty, and a draft cannot say so to a customer. Leave it out of the draft.`); return; }
         parts.push({ ...valuePart(lookup, row, column, showing), draft: true });
@@ -1819,8 +1879,10 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         return;
       }
       parts.push(shownPart(lookup, row, column, showing));
+      // A value filled into a draft shows the person nothing of its row: only what stands outside one counts.
+      rowsShown.set(ref, (rowsShown.get(ref) ?? new Set<number>()).add(Number(index)));
       sentence.push({ ref, row: index, column, at: parts.length - 1 });
-      if (isCut(lookup, row, column)) parts.push(server(WORDS[showing.locale].cutHere));
+      if (isCut(lookup, row, column, showing)) parts.push(server(WORDS[showing.locale].cutHere));
       else shownWhole.add(`${ref}.${index}.${column}`);
       // What the server writes beside the row goes after where the value was cut.
       placed.set(`${ref}.${index}`, parts.length - 1);
@@ -1864,7 +1926,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
           const lead = `${at > 0 ? ", " : ""}${bare ? "" : `${said(column)}: `}`;
           if (lead !== "") parts.push(server(lead));
           parts.push(shownPart(lookup, row, column, showing));
-          if (isCut(lookup, row, column)) parts.push(server(WORDS[showing.locale].cutHere));
+          if (isCut(lookup, row, column, showing)) parts.push(server(WORDS[showing.locale].cutHere));
           else shownWhole.add(`${ref}.${lookup.rows.indexOf(row) + 1}.${column}`);
         }
         // A line of a list is read by itself, so it says which record it is, and whose words a text is.
@@ -1967,7 +2029,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       if (!holds(row, column) || !FLAG_TEXTS.has(ownName(column))) { problem(LOU_FLAG_TEXT_PROBLEM); return; }
       // The note is no way to show a text, and no way to hide one: the person has the whole text above it, and reads it for themselves.
       const key = `${ref}.${index}.${column}`;
-      if (!shownWhole.has(key)) { problem(isCut(lookup, row, column) ? louFlagCutProblem(reference) : louFlagShownProblem(reference)); return; }
+      if (!shownWhole.has(key)) { problem(isCut(lookup, row, column, showing) ? louFlagCutProblem(reference) : louFlagShownProblem(reference)); return; }
       used.add(ref);
       nothing = true;
       // Said once of each text, however often it is pointed at.
@@ -2154,21 +2216,27 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   if (ledger.lookups.length > 0) spoken(heading);
   // Said with nothing shown after it, it is said of nothing.
   for (const word of standing) problem(louStandingProblem(word));
-  // Rows shown one by one say nothing of the rows that were not: of five texts found, two can stand there and read as all of
-  // them. A list says how many more there are, and a count or a sum is of every row. Without one, the server says it.
-  let ended = false;
-  for (const [ref, rows] of rowsShown) {
-    const lookup = ledger.get(ref);
-    if (lookup?.kind !== "rows" || everWhole.has(ref)) continue;
-    if (!lookup.more && rows.size >= lookup.rows.length) continue;
-    // The first row of an order is the one that was asked for: the last text, the next visit.
-    if (rows.size === 1 && rows.has(1) && Array.isArray(lookup.input.order) && lookup.input.order.length > 0) continue;
-    const found = lookup.more ? WORDS[showing.locale].moreThan(lookup.rows.length) : String(lookup.rows.length);
-    parts.push(server(`${ended ? "\n" : "\n\n"}${WORDS[showing.locale].shownOf(rows.size, found, ledger.words(lookup))}`));
-    ended = true;
+  // What was found and is not in the answer is said by the server, under it. Rows shown one by one say nothing of the rows
+  // that were not: of five texts found, two can stand there and read as all of them, and a lookup can be passed over whole.
+  // A list says how many more there are, and a count or a sum is of every row. Without one, this line says it.
+  const left: string[] = [];
+  for (const lookup of ledger.lookups) {
+    const { ref } = lookup;
+    const counted = lookup.kind === "count" ? (lookup.count ?? 0) : lookup.rows.length;
+    if (everWhole.has(ref) || counted === 0) continue;
+    const rows = rowsShown.get(ref) ?? new Set<number>();
+    if (!lookup.more && rows.size >= counted) continue;
+    // A lookup that asked for the one first row of an order got what was asked for: the last text, the next visit.
+    if (rows.size === 1 && lookup.input.limit === 1 && Array.isArray(lookup.input.order) && lookup.input.order.length > 0) continue;
+    // A lookup whose every row another lookup then asked by was a step on the way, and that lookup's words name it.
+    if (rows.size === 0 && steppedOn(lookup, ledger.lookups)) continue;
+    const found = lookup.more ? WORDS[showing.locale].moreThan(counted) : String(counted);
+    left.push(rows.size === 0 ? WORDS[showing.locale].notShown(found, ledger.words(lookup)) : WORDS[showing.locale].shownOf(rows.size, found, ledger.words(lookup)));
   }
+  if (left.length > 0) parts.push(server(`\n\n${left.join("\n")}`));
+  const closing = left.length > 0 ? 1 : 0;
   if (problems.length > 0) return { ok: false, problems, used: [...used] };
-  return { ok: true, text: louPartsText(parts, showing), parts, used: [...used] };
+  return { ok: true, text: louPartsText(parts, showing), parts, used: [...used], closing };
 }
 
 export type LouChecked =
@@ -2340,7 +2408,8 @@ export function louDraftKept(written: string, ledger: LouLedger, heard: LouHeard
   if (!rendered.ok) return [];
   const read = { texts: ledger.texts(), numbers: ledger.numbers(), lookups: ledger.lookups.length };
   if (voiced(only, "draft").some((draft) => louWordProblems("draft", draft, read, heard).length > 0)) return [];
-  return rendered.parts;
+  // Without the closing lines on what was left out: the plain list above the draft leaves nothing out.
+  return rendered.parts.slice(0, rendered.parts.length - rendered.closing);
 }
 
 export interface LouFound {
@@ -2393,7 +2462,7 @@ export function louFound(ledger: LouLedger, draft: readonly LouPart[] = []): Lou
       parts.push(server("\n- "));
       for (const [at, column] of columns.entries()) {
         parts.push(server(`${at > 0 ? ", " : ""}${said(columnShown(lookup, column))}: `), valuePart(lookup, row, column, showing));
-        if (isCut(lookup, row, column)) parts.push(server(words.cutHere));
+        if (isCut(lookup, row, column, showing)) parts.push(server(words.cutHere));
       }
     }
     const left = rest(lookup, shown.length, showing);
