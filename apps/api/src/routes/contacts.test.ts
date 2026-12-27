@@ -4415,6 +4415,39 @@ describe("GET /v1/contacts/export (D20 §3.1)", () => {
     expect(call.url.searchParams.get("or")).toContain("contact_addresses.not.is.null");
     expect(call.url.searchParams.get("contact_addresses.address")).toBe("ilike.*smi*");
   });
+
+  describe("a list narrowed to a custom field", () => {
+    async function exported(query: string, defs: unknown[] = [{ key: "system" }]) {
+      const sb = stubWithRole("admin");
+      sb.on("GET", "/rest/v1/contact_field_defs", () => defs);
+      sb.on("GET", "/rest/v1/contacts", () => []);
+      sb.on("GET", "/rest/v1/conversations", () => []);
+      stubFetch(jwksRoute(auth), sb.route);
+      const res = await apiRequest(app, env, await auth.token(), `/v1/contacts/export?${query}`, {
+        companyId: COMPANY_ID,
+      });
+      return { res, sb, body: await res.text() };
+    }
+
+    it("exports only the contacts with that answer, and the record says so", async () => {
+      const { res, sb } = await exported("field=system&value=Oil");
+      expect(res.status).toBe(200);
+      const [call] = sb.find("GET", "/rest/v1/contacts");
+      expect(call.url.searchParams.get("custom_fields->>system")).toBe("eq.Oil");
+      expect(sb.find("POST", "/rest/v1/audit_log")[0].body).toMatchObject({
+        after: { count: 0, filtered: true },
+      });
+    });
+
+    it.each([
+      ["a field nobody defined", "field=nonexistent&value=Oil", []],
+      ["a field with no answer named", "field=system", [{ key: "system" }]],
+    ])("refuses %s instead of exporting everybody", async (_, query, defs) => {
+      const { res, sb } = await exported(query, defs);
+      expect(res.status).toBe(422);
+      expect(sb.find("GET", "/rest/v1/contacts")).toHaveLength(0);
+    });
+  });
 });
 
 /**

@@ -1496,39 +1496,36 @@ async function listLegacyContacts(
 
 }
 
+/** The custom field the list is narrowed to. A misspelled one is an error, not an empty list. */
+async function fieldFilterOf(c: Context<AppEnv>, db: Db, companyId: string) {
+  const filterField = c.req.query("field")?.trim();
+  const filterValue = c.req.query("value");
+  if (!filterField) return {};
+  if (filterValue === undefined) {
+    throw new ApiError("validation_failed", "field: needs a value to filter on.");
+  }
+  const defs = unwrap<{ key: string }[]>(
+    await db
+      .from("contact_field_defs")
+      .select("key")
+      .eq("company_id", companyId)
+      .eq("key", filterField)
+      .limit(1),
+    "contact field definition",
+  );
+  if (defs.length === 0) {
+    throw new ApiError("validation_failed", `There is no "${filterField}" field on your contacts.`);
+  }
+  return { filterField, filterValue };
+}
+
 contactsRoutes.get("/contacts", requireCapability("conversations.read"), async (c) => {
   const limit = parseLimit(c, 25, 100);
   const rawQ = c.req.query("q")?.trim();
   const companyId = c.get("companyId");
   const db = getDb(getEnv(c.env));
 
-  // Check the field definition so a misspelled filter returns an error instead of an empty list.
-  const filterField = c.req.query("field")?.trim();
-  const filterValue = c.req.query("value");
-  if (filterField !== undefined && filterField !== "") {
-    if (filterValue === undefined) {
-      throw new ApiError(
-        "validation_failed",
-        "field: needs a value to filter on.",
-      );
-    }
-    const defs = unwrap<{ key: string }[]>(
-      await db
-        .from("contact_field_defs")
-        .select("key")
-        .eq("company_id", companyId)
-        .eq("key", filterField)
-        .limit(1),
-      "contact field definition",
-    );
-    if (defs.length === 0) {
-      throw new ApiError(
-        "validation_failed",
-        `There is no "${filterField}" field on your contacts.`,
-      );
-    }
-  }
-
+  const { filterField, filterValue } = await fieldFilterOf(c, db, companyId);
   const tagFilter = c.req.query("tag_id")?.trim();
   if (tagFilter !== undefined && tagFilter !== "" && !z.uuid().safeParse(tagFilter).success) {
     throw new ApiError("validation_failed", "tag_id: not a valid id.");
@@ -1668,9 +1665,9 @@ export const EXPORT_HEADER = [
 
 /**
  * GET /v1/contacts/export (D20 §3.1) — stream a UTF-8 CSV (BOM for Excel) of
- * the company's contacts respecting the current `q` filter ("export what I'm
- * looking at"), excluding soft-deleted. Needs `contacts.bulk`, like the import. The
- * `tags` column carries the contact's conversation tags, ';'-joined, so the
+ * the company's contacts respecting the search, tag and custom field the list
+ * is narrowed to ("export what I'm looking at"), excluding soft-deleted. Needs
+ * `contacts.bulk`, like the import. The `tags` column carries the contact's conversation tags, ';'-joined, so the
  * export round-trips with the importer's columns.
  *
  * Registered before `/contacts/:id` so the literal path is never captured by
@@ -1683,6 +1680,7 @@ contactsRoutes.get("/contacts/export", requireCapability("contacts.bulk"), async
   await assertExportWithinRateLimit(env, companyId, c.get("userId"));
   const db = getDb(env);
 
+  const { filterField, filterValue } = await fieldFilterOf(c, db, companyId);
   // #695: the export honours the list's tag filter, and an explicit selection
   // ("export these 12") as comma-separated ids.
   const tagFilter = c.req.query("tag_id")?.trim();
@@ -1741,6 +1739,7 @@ contactsRoutes.get("/contacts/export", requireCapability("contacts.bulk"), async
       .is("deleted_at", null)
       .is("merged_into", null);
     if (byTag) query = query.eq("contact_tags.tag_id", tagFilter);
+    if (filterField) query = query.eq(`custom_fields->>${filterField}`, filterValue);
     if (selectedIds) query = query.in("id", selectedIds);
     if (matches) {
       query = addressSearch
@@ -1865,7 +1864,7 @@ contactsRoutes.get("/contacts/export", requireCapability("contacts.bulk"), async
     targetType: "contact",
     after: {
       count: exportedCount,
-      filtered: Boolean(rawQ) || byTag || selectedIds !== null,
+      filtered: Boolean(rawQ) || byTag || filterField !== undefined || selectedIds !== null,
     },
   });
   alarmOnBulkContactAccess(c, env, db, {
