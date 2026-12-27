@@ -26,7 +26,6 @@ const eventSchema = z.object({
     mail: z.object({
       messageId: z.string(),
       destination: z.array(z.string()).default([]),
-      commonHeaders: z.object({ subject: z.string().optional() }).optional(),
     }),
     bounce: z.object({
       bounceType: z.string(),
@@ -72,7 +71,6 @@ amazonEmailWebhookRoute.post("/", async (c) => {
     // 'Permanent', 'Transient' or 'Undetermined'. Only the first one stops our email.
     p_bounce_type: outcome.bounceType ?? null,
     p_resend_id: detail.mail.messageId,
-    p_subject: detail.mail.commonHeaders?.subject ?? null,
   });
   if (error) throw new Error(`record_email_event failed: ${error.message}`);
 

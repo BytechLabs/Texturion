@@ -180,6 +180,15 @@ describe("the notice itself", () => {
     expect(email.text).toContain("Admins can manage");
   });
 
+  it("shows a workspace name as text, whatever is in it", async () => {
+    const w = world();
+    stubFetch(...w.routes);
+
+    await noticeCancellation(env, getDb(env), { ...company, name: "Smith & <b>Sons</b>" }, subscription);
+
+    expect(w.emails[0].html).toContain("Smith &amp; &lt;b&gt;Sons&lt;/b&gt;");
+  });
+
   it("records it in the log that cannot be rewritten", async () => {
     const w = world();
     stubFetch(...w.routes);
