@@ -52,6 +52,10 @@ begin
     -- limit is are never the Worker's to say
     -- (20261231235960_what_an_app_used_is_counted.sql; connected_app_counts.test.sql CN-1).
     and c.relname <> 'app_counts'
+    -- What we switch off (D275): the Worker presses off through a function and never
+    -- puts a switch back on, so it holds nothing on the table
+    -- (20261231235970_what_we_switch_off_is_a_row.sql; connected_app_switches.test.sql SW-1).
+    and c.relname <> 'app_switches'
     and not (
       has_table_privilege('service_role', c.oid, 'SELECT')
       and has_table_privilege('service_role', c.oid, 'INSERT')

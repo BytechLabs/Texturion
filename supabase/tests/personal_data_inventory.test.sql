@@ -181,7 +181,11 @@ declare
     'data_exports', 'usage_events', 'usage_alerts', 'egress_events',
     'company_ai_usage', 'call_records', 'provider_costs', 'billing_disputes',
     -- §6 no personal data
-    'alert_email_days', 'app_release_policy', 'company_modules', 'conversation_reads',
+    'alert_email_days', 'app_release_policy',
+    -- D275: our own off switches for connected apps. An app's id, a time, the
+    -- database sign-in that pressed it and our own reason; nobody's data.
+    'app_switches',
+    'company_modules', 'conversation_reads',
     'conversation_tags', 'feature_flags', 'feature_flag_overrides',
     'grace_notices', 'high_priority_push_budget', 'high_priority_push_days',
     'inbound_notification_days', 'live_updates_taken', 'message_mentions',
