@@ -5,7 +5,8 @@ import { XIcon } from "lucide-react"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
-import { keepOpenForCallBar } from "@/components/ui/call-bar-outside"
+import { NoticesInReach } from "@/components/ui/notices-in-reach"
+import { keepOpenForCallsAndNotices, keepOpenForNotices } from "@/components/ui/outside-press"
 
 /*
  * The sheet primitives without the app catalogue: the close label is a prop.
@@ -60,6 +61,7 @@ function SheetContent({
   closeLabel,
   onPointerDownOutside,
   onInteractOutside,
+  onEscapeKeyDown,
   ...props
 }: ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
@@ -72,8 +74,9 @@ function SheetContent({
       <SheetOverlay />
       <SheetPrimitive.Content
         data-slot="sheet-content"
-        onPointerDownOutside={keepOpenForCallBar(onPointerDownOutside)}
-        onInteractOutside={keepOpenForCallBar(onInteractOutside)}
+        onPointerDownOutside={keepOpenForCallsAndNotices(onPointerDownOutside)}
+        onInteractOutside={keepOpenForCallsAndNotices(onInteractOutside)}
+        onEscapeKeyDown={keepOpenForNotices(onEscapeKeyDown)}
         className={cn(
           "fixed z-50 flex flex-col gap-4 bg-background shadow-lg outline-none transition ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:duration-500",
           side === "right" &&
@@ -88,6 +91,7 @@ function SheetContent({
         )}
         {...props}
       >
+        <NoticesInReach />
         {children}
         {showCloseButton && (
           <SheetPrimitive.Close className="absolute top-0.5 right-0.5 grid size-11 place-items-center rounded-md opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden focus-visible:ring-inset disabled:pointer-events-none md:top-2 md:right-2 md:size-8 data-[state=open]:bg-secondary">
