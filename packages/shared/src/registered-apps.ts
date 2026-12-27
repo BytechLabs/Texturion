@@ -3,6 +3,7 @@ import { z } from "zod";
 import apps from "../data/registered-apps.json" with { type: "json" };
 import reserved from "../data/reserved-app-names.json" with { type: "json" };
 import { appMayHold } from "./app-scopes";
+import { once } from "./once";
 import { isOurOwnHost } from "./webhook-events";
 
 /**
@@ -86,34 +87,36 @@ function webhookHost(host: string): boolean {
   return publicHost(host) && host.split(".").length >= 3;
 }
 
-const appSchema = z.strictObject({
-  /** Our own name for the entry. It never changes, so history can point at it. */
-  id: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/),
-  /** Shown to people, with the app's picture. */
-  name: z.string().min(1).max(120),
-  /** One person's app, or a bot for the company. */
-  kind: z.enum(["person", "company"]),
-  /**
-   * `client_id_document`: a public client whose id is the address of a
-   * document its maker hosts. `client_secret`: a client that holds a secret,
-   * and is never accepted without it.
-   */
-  proves_itself_by: z.enum(["client_id_document", "client_secret"]),
-  client_id: z.string().min(1).max(300),
-  /** Where the browser may be sent back to. Matched as whole text. */
-  redirect_uris: z.array(z.string().max(300)).min(1).max(5),
-  /** The one place its tokens work. */
-  works_at: z.enum(["mcp", "public_api"]),
-  /** The most it can ever be allowed, whatever it asks for. */
-  largest_scopes: z.array(z.string()).min(1),
-  /** May subscribe webhooks through the API, and only to these hosts. */
-  subscribes_webhooks: z.boolean(),
-  webhook_hosts: z.array(z.string()).max(5),
-  /** We looked at it before it went on this list. */
-  reviewed: z.boolean(),
-});
+const appSchema = once(() =>
+  z.strictObject({
+    /** Our own name for the entry. It never changes, so history can point at it. */
+    id: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/),
+    /** Shown to people, with the app's picture. */
+    name: z.string().min(1).max(120),
+    /** One person's app, or a bot for the company. */
+    kind: z.enum(["person", "company"]),
+    /**
+     * `client_id_document`: a public client whose id is the address of a
+     * document its maker hosts. `client_secret`: a client that holds a secret,
+     * and is never accepted without it.
+     */
+    proves_itself_by: z.enum(["client_id_document", "client_secret"]),
+    client_id: z.string().min(1).max(300),
+    /** Where the browser may be sent back to. Matched as whole text. */
+    redirect_uris: z.array(z.string().max(300)).min(1).max(5),
+    /** The one place its tokens work. */
+    works_at: z.enum(["mcp", "public_api"]),
+    /** The most it can ever be allowed, whatever it asks for. */
+    largest_scopes: z.array(z.string()).min(1),
+    /** May subscribe webhooks through the API, and only to these hosts. */
+    subscribes_webhooks: z.boolean(),
+    webhook_hosts: z.array(z.string()).max(5),
+    /** We looked at it before it went on this list. */
+    reviewed: z.boolean(),
+  }),
+);
 
-export type RegisteredApp = z.infer<typeof appSchema>;
+export type RegisteredApp = z.infer<ReturnType<typeof appSchema>>;
 
 /** The floor for one entry, apart from the list it stands in. */
 function entryProblems(app: RegisteredApp): string[] {
@@ -178,7 +181,7 @@ export function registeredAppProblems(list: unknown): string[] {
   const problems: string[] = [];
   const seen = { id: new Set<string>(), client: new Set<string>(), name: new Set<string>() };
   for (const [index, entry] of list.entries()) {
-    const parsed = appSchema.safeParse(entry);
+    const parsed = appSchema().safeParse(entry);
     if (!parsed.success) {
       const fields = [...new Set(parsed.error.issues.map((issue) => issue.path.join(".") || "entry"))];
       problems.push(`app ${index + 1} is not an app: ${fields.join(", ")}`);
@@ -224,7 +227,7 @@ export function registeredApp(clientId: unknown): RegisteredApp | null {
   if (typeof clientId !== "string" || clientId === "") return null;
   const found = REGISTERED_APPS.filter((app) => (app as RegisteredApp | null)?.client_id === clientId);
   if (found.length !== 1) return null;
-  const parsed = appSchema.safeParse(found[0]);
+  const parsed = appSchema().safeParse(found[0]);
   if (!parsed.success || entryProblems(parsed.data).length > 0) return null;
   // The whole list has to be sound for a name or id to be unique in it.
   if (registeredAppProblems(REGISTERED_APPS).length > 0) return null;
@@ -414,19 +417,21 @@ function holdsAsWords(words: readonly string[], skeleton: string, insideAWord = 
   return false;
 }
 
-const reservedSchema = z.strictObject({
-  name: z.string().min(1).max(120),
-  /**
-   * `whole`: taken only as the whole name. `first_word`: also as the first
-   * word, for a name people have too, so "Lou, for Dana" is taken and "Lou's
-   * helper" is not. `word_start`: taken wherever its words show and at the
-   * start of any word, for a name that sits inside everyday words.
-   * `anywhere`: taken inside a word too.
-   */
-  match: z.enum(["whole", "first_word", "word_start", "anywhere"]),
-});
+const reservedSchema = once(() =>
+  z.strictObject({
+    name: z.string().min(1).max(120),
+    /**
+     * `whole`: taken only as the whole name. `first_word`: also as the first
+     * word, for a name people have too, so "Lou, for Dana" is taken and "Lou's
+     * helper" is not. `word_start`: taken wherever its words show and at the
+     * start of any word, for a name that sits inside everyday words.
+     * `anywhere`: taken inside a word too.
+     */
+    match: z.enum(["whole", "first_word", "word_start", "anywhere"]),
+  }),
+);
 
-export type ReservedAppName = z.infer<typeof reservedSchema>;
+export type ReservedAppName = z.infer<ReturnType<typeof reservedSchema>>;
 
 /** Names a company's own app may not carry, as the data file has them. */
 export const RESERVED_APP_NAMES: readonly Readonly<ReservedAppName>[] = Object.freeze(
@@ -438,7 +443,7 @@ export function reservedAppNameProblems(list: unknown): string[] {
   if (!Array.isArray(list) || list.length === 0) return ["the list of reserved names is empty or unreadable"];
   const problems: string[] = [];
   for (const [index, entry] of list.entries()) {
-    const parsed = reservedSchema.safeParse(entry);
+    const parsed = reservedSchema().safeParse(entry);
     if (!parsed.success) {
       problems.push(`reserved name ${index + 1} is not a reserved name`);
       continue;
@@ -479,7 +484,7 @@ export function isReservedAppName(name: unknown): boolean {
 
   const taken: { skeleton: string; match: ReservedAppName["match"] }[] = [];
   for (const entry of RESERVED_APP_NAMES) {
-    const parsed = reservedSchema.safeParse(entry);
+    const parsed = reservedSchema().safeParse(entry);
     if (parsed.success) {
       taken.push({ skeleton: appNameSkeleton(parsed.data.name), match: parsed.data.match });
     } else {

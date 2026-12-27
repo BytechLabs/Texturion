@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import rows from "../data/app-limits.json" with { type: "json" };
+import { once } from "./once";
 
 /**
  * D275: every limit on a connected app, as data.
@@ -18,59 +19,61 @@ import rows from "../data/app-limits.json" with { type: "json" };
  */
 export const EDGE_STEPS_PER_MINUTE = [10, 60, 300, 600] as const;
 
-const limitSchema = z.strictObject({
-  id: z.string().regex(/^[a-z][a-z0-9_]*$/),
-  unit: z.enum([
-    "requests",
-    "rows",
-    "texts",
-    "events",
-    "seconds",
-    "places",
-    "percent",
-    "connections",
-    "apps",
-    "addresses",
-    "changes",
-    "tries",
-    "failures",
-    "drafts",
-    "records",
-    "days",
-    "restarts",
-    "emails",
-  ]),
-  per: z.enum([
-    "10_seconds",
-    "minute",
-    "hour",
-    "day",
-    "24_hours",
-    "7_days",
-    "moment",
-    "draft",
-    "lookup",
-    "run",
-    "event",
-    "try",
-    "address",
-    "company",
-  ]),
-  starts_at: z.number().int().positive(),
-  /** A number, or "fixed" for a limit no row can change. */
-  highest: z.union([z.number().int().positive(), z.literal("fixed")]),
-  counted_for: z.string().regex(/^[a-z][a-z0-9_]*$/),
-  /**
-   * edge: the Worker's own counters, approximate and quick. database: counted
-   * exactly at the moment of use. queue: counted in the line of outgoing
-   * events. code: a bound on one call, with nothing to count.
-   */
-  counted_in: z.enum(["edge", "database", "queue", "code"]),
-  /** The lower value for a company in its first 14 days. */
-  first_14_days: z.number().int().positive().optional(),
-});
+const limitSchema = once(() =>
+  z.strictObject({
+    id: z.string().regex(/^[a-z][a-z0-9_]*$/),
+    unit: z.enum([
+      "requests",
+      "rows",
+      "texts",
+      "events",
+      "seconds",
+      "places",
+      "percent",
+      "connections",
+      "apps",
+      "addresses",
+      "changes",
+      "tries",
+      "failures",
+      "drafts",
+      "records",
+      "days",
+      "restarts",
+      "emails",
+    ]),
+    per: z.enum([
+      "10_seconds",
+      "minute",
+      "hour",
+      "day",
+      "24_hours",
+      "7_days",
+      "moment",
+      "draft",
+      "lookup",
+      "run",
+      "event",
+      "try",
+      "address",
+      "company",
+    ]),
+    starts_at: z.number().int().positive(),
+    /** A number, or "fixed" for a limit no row can change. */
+    highest: z.union([z.number().int().positive(), z.literal("fixed")]),
+    counted_for: z.string().regex(/^[a-z][a-z0-9_]*$/),
+    /**
+     * edge: the Worker's own counters, approximate and quick. database: counted
+     * exactly at the moment of use. queue: counted in the line of outgoing
+     * events. code: a bound on one call, with nothing to count.
+     */
+    counted_in: z.enum(["edge", "database", "queue", "code"]),
+    /** The lower value for a company in its first 14 days. */
+    first_14_days: z.number().int().positive().optional(),
+  }),
+);
 
-export type AppLimit = z.infer<typeof limitSchema>;
+export type AppLimit = z.infer<ReturnType<typeof limitSchema>>;
 
 const isStep = (value: number) =>
   (EDGE_STEPS_PER_MINUTE as readonly number[]).includes(value);
@@ -84,7 +87,7 @@ export function appLimitProblems(list: unknown): string[] {
   const problems: string[] = [];
   const seen = new Set<string>();
   for (const [index, entry] of list.entries()) {
-    const parsed = limitSchema.safeParse(entry);
+    const parsed = limitSchema().safeParse(entry);
     if (!parsed.success) {
       const fields = [...new Set(parsed.error.issues.map((issue) => issue.path.join(".") || "row"))];
       problems.push(`limit ${index + 1} is not a limit: ${fields.join(", ")}`);
@@ -137,7 +140,7 @@ export function appLimit(id: AppLimitId): AppLimit {
 function checked(limit: unknown): AppLimit {
   const problems = appLimitProblems([limit]);
   if (problems.length > 0) throw new Error(`not a limit: ${problems.join("; ")}`);
-  return limitSchema.parse(limit);
+  return limitSchema().parse(limit);
 }
 
 export interface EffectiveAppLimit {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import rows from "../data/app-scopes.json" with { type: "json" };
+import { once } from "./once";
 
 /**
  * D275: what a connected app may be allowed to do, as data.
@@ -88,15 +89,17 @@ export function appScopeKind(scope: unknown): AppScopeKind | null {
   return APP_SCOPE_KINDS[scope];
 }
 
-const scopeSchema = z.strictObject({
-  scope: z.string(),
-  /** An app for one person, such as an AI app, may hold it. */
-  person_app: z.boolean(),
-  /** A bot for the company may hold it. */
-  company_app: z.boolean(),
-});
+const scopeSchema = once(() =>
+  z.strictObject({
+    scope: z.string(),
+    /** An app for one person, such as an AI app, may hold it. */
+    person_app: z.boolean(),
+    /** A bot for the company may hold it. */
+    company_app: z.boolean(),
+  }),
+);
 
-export type AppScopeRow = z.infer<typeof scopeSchema>;
+export type AppScopeRow = z.infer<ReturnType<typeof scopeSchema>>;
 
 /** The floor for one row, apart from the list it stands in. */
 function scopeRowProblems(row: AppScopeRow): string[] {
@@ -124,7 +127,7 @@ export function appScopeProblems(list: unknown): string[] {
   const problems: string[] = [];
   const seen = new Set<string>();
   for (const [index, entry] of list.entries()) {
-    const parsed = scopeSchema.safeParse(entry);
+    const parsed = scopeSchema().safeParse(entry);
     if (!parsed.success) {
       const fields = [...new Set(parsed.error.issues.map((issue) => issue.path.join(".") || "row"))];
       problems.push(`permission ${index + 1} is not a permission: ${fields.join(", ")}`);
@@ -167,7 +170,7 @@ export function appMayHold(holder: AppHolder, scope: string): boolean {
   if (kind === null) return false;
   const listed = APP_SCOPES.filter((entry) => (entry as AppScopeRow | null)?.scope === scope);
   if (listed.length !== 1) return false;
-  const parsed = scopeSchema.safeParse(listed[0]);
+  const parsed = scopeSchema().safeParse(listed[0]);
   if (!parsed.success || scopeRowProblems(parsed.data).length > 0) return false;
   const row = parsed.data;
 
