@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -2705,6 +2706,11 @@ class IssueEvidenceScreenshotTest {
         pressText("More options")
     }
 
+    @Test @Config(qualifiers = "w390dp-h2400dp-xhdpi")
+    fun `automatic-texts one open`() = shootAutomaticTexts("automatic-texts-one-open", dark = false) {
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.Expand)).onFirst().performScrollTo().performClick()
+    }
+
     private fun shootAutomaticTexts(
         name: String,
         dark: Boolean,
@@ -2748,6 +2754,16 @@ class IssueEvidenceScreenshotTest {
     fun `calling-choice-note dark`() =
         shootCallingChoiceNote(dark = true)
 
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `calling-settings light`() =
+        shoot("calling-settings", dark = false, heightDp = 1100, settle = true) { callingChoiceNote() }
+
+    @Test @Config(qualifiers = "fr-rCA-w360dp-h1100dp-xhdpi")
+    fun `calling-settings in French`() =
+        shoot("calling-settings-fr", dark = true, heightDp = 1100, widthDp = 360, settle = true) {
+            CompositionLocalProvider(LocalAppLocale provides MessageLocale.FR_CA) { callingChoiceNote() }
+        }
+
     private fun shootCallingChoiceNote(dark: Boolean) {
         graph.storeCache.put(CacheKeys.settingChoices("co_1"), CALLING_CHOICE_SETTINGS)
         shoot(
@@ -2760,6 +2776,7 @@ class IssueEvidenceScreenshotTest {
     }
 
     private fun scrollToChoiceNote() {
+        pressText("Send to voicemail")
         val note = hasText("Sam Rivera chose this on", substring = true)
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.onAllNodes(note).fetchSemanticsNodes().isNotEmpty()

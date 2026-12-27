@@ -1,12 +1,12 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { makeTranslate } from "@/i18n/translate";
 import type { ReminderRule } from "@/lib/api/appointment-reminders";
+import { renderOpen } from "@/test/open-cards";
 import { ReminderRulesCard } from "./reminder-rules-card";
 
 const query: {
@@ -46,19 +46,19 @@ afterEach(() => {
 describe("ReminderRulesCard first paint", () => {
   it("draws the saved rules on the first render when the cache already has them", () => {
     query.data = rules("See you tomorrow at {job_time}");
-    const html = renderToStaticMarkup(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
+    const html = renderOpen(<ReminderRulesCard businessName="Ace Plumbing" canEdit />).container.innerHTML;
     expect(html).toContain("See you tomorrow at [time]");
     expect(html).not.toContain('data-slot="skeleton"');
   });
 
   it("still shows the skeleton while the first read is in flight", () => {
-    const html = renderToStaticMarkup(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
+    const html = renderOpen(<ReminderRulesCard businessName="Ace Plumbing" canEdit />).container.innerHTML;
     expect(html).toContain('data-slot="skeleton"');
   });
 
   it("re-seeds the draft when the server answers again", () => {
     query.data = rules("See you tomorrow");
-    const view = render(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
+    const view = renderOpen(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
     query.data = rules("We are on the way");
     view.rerender(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
     expect(view.container.querySelector("textarea")?.value).toBe("We are on the way");
@@ -72,7 +72,7 @@ describe("switching a reminder on or off", () => {
     { id: "r-1", offset_minutes: 1440, body: "See you {job_day}", enabled: true },
     { id: "r-2", offset_minutes: 120, body: "On our way", enabled: true },
   ];
-  const card = () => render(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
+  const card = () => renderOpen(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
 
   it("saves at once, folds to its row and keeps its words", async () => {
     query.data = { rules: TWO, suggested: SUGGESTED, cap: 2 };
@@ -147,7 +147,7 @@ describe("switching a reminder on or off", () => {
 
   it("can't be pressed by somebody who may not change it", () => {
     query.data = rules("See you tomorrow", false);
-    render(<ReminderRulesCard businessName="Ace Plumbing" canEdit={false} />);
+    renderOpen(<ReminderRulesCard businessName="Ace Plumbing" canEdit={false} />);
     expect(screen.getByRole<HTMLButtonElement>("switch").disabled).toBe(true);
   });
 });
@@ -155,7 +155,7 @@ describe("switching a reminder on or off", () => {
 describe("a failed load", () => {
   it("offers Try again instead of a skeleton that never ends", () => {
     query.isError = true;
-    const view = render(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
+    const view = renderOpen(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
     expect(view.container.querySelector('[data-slot="skeleton"]')).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: t("common.retry") }));
     expect(refetch).toHaveBeenCalledOnce();
@@ -163,7 +163,7 @@ describe("a failed load", () => {
 
   it("keeps an unsaved edit when a background refresh fails", () => {
     query.data = rules("See you tomorrow");
-    const view = render(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
+    const view = renderOpen(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
     fireEvent.change(view.container.querySelector("textarea")!, { target: { value: "Edited" } });
     query.isError = true;
     view.rerender(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);

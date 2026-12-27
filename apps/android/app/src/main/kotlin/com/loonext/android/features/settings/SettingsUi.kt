@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -37,25 +38,33 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -129,9 +138,22 @@ fun SettingsCard(
     anchor: String? = null,
     phoneNumber: String? = null,
     toggle: CardSwitch? = null,
+    /**
+     * What the card is set to now. With it the card starts shut and shows only this line. Leave it
+     * out while something in the card is unsaved, and the card can't be shut over it.
+     */
+    summary: String? = null,
+    /** What needs somebody, shown whether the card is open or not. */
+    notice: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val highlight = rememberAnchorHighlight(anchor)
+    val isSearchedFor = anchor != null && anchor == LocalSettingsAnchor.current
+    var isOpen by rememberSaveable(anchor, isSearchedFor) { mutableStateOf(isSearchedFor) }
+    val holds = remember { mutableIntStateOf(0) }
+    val canFold = summary != null && holds.intValue == 0
+    val isFolded = canFold && !isOpen
+    val bottom = if (title == null) 6.dp else 16.dp
     val fill by animateColorAsState(
         if (highlight.isOn) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface,
         animationSpec = tween(durationMillis = 400),
@@ -160,36 +182,63 @@ fun SettingsCard(
                 color = fill,
                 shape = MaterialTheme.shapes.large,
             )
-            // A number that copies brings its own space above and below: it is a touch target.
-            .padding(
-                start = 16.dp,
-                end = 16.dp,
-                bottom = if (title == null) 6.dp else 16.dp,
-                top = when {
-                    title == null -> 6.dp
-                    phoneNumber == null -> 16.dp
-                    else -> 4.dp
-                },
-            ),
+            .padding(bottom = if (isFolded) 0.dp else bottom),
     ) {
+        val flip = toggle?.let { switch ->
+            CardSwitch(switch.checked, switch.enabled) { next ->
+                // Turned on, it shows what goes out from now on.
+                isOpen = next
+                switch.onCheckedChange(next)
+            }
+        }
         Row(
-            if (toggle == null) {
-                Modifier
-            } else {
-                Modifier.toggleable(
-                    value = toggle.checked,
-                    enabled = toggle.enabled,
-                    role = Role.Switch,
-                    onValueChange = toggle.onCheckedChange,
+            Modifier
+                .clip(MaterialTheme.shapes.large)
+                .then(
+                    when {
+                        // All of the header opens and shuts the card, except its switch.
+                        canFold -> Modifier.folds(isOpen) { isOpen = !isOpen }
+                        // Held open, a press on the name does nothing rather than switch a text off.
+                        flip != null && summary == null -> Modifier.toggleable(
+                            value = flip.checked,
+                            enabled = flip.enabled,
+                            role = Role.Switch,
+                            onValueChange = flip.onCheckedChange,
+                        )
+                        else -> Modifier
+                    },
                 )
-            },
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    // A number that copies brings its own space above and below: it is a touch target.
+                    top = when {
+                        title == null -> 6.dp
+                        phoneNumber == null -> 16.dp
+                        else -> 4.dp
+                    },
+                    bottom = when {
+                        isFolded -> 16.dp
+                        canFold -> 12.dp
+                        else -> 0.dp
+                    },
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
                 if (title != null) {
                     CopyablePhoneNumber(phoneNumber, label = title, style = MaterialTheme.typography.titleMedium)
                 }
-                if (description != null) {
+                if (isFolded) {
+                    Text(
+                        summary.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                } else if (description != null) {
                     Text(
                         description,
                         style = MaterialTheme.typography.bodySmall,
@@ -198,25 +247,71 @@ fun SettingsCard(
                     )
                 }
             }
-            if (toggle != null) {
+            if (canFold) {
+                val turn by animateFloatAsState(if (isOpen) 180f else 0f)
+                Icon(
+                    Icons.Outlined.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.padding(start = 12.dp).size(IconSize.Default).rotate(turn),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (flip != null) {
                 Spacer(Modifier.width(12.dp))
-                Switch(checked = toggle.checked, onCheckedChange = null, enabled = toggle.enabled)
+                Switch(
+                    checked = flip.checked,
+                    onCheckedChange = flip.onCheckedChange.takeIf { summary != null },
+                    enabled = flip.enabled,
+                    modifier = if (summary != null) Modifier.semantics { contentDescription = title.orEmpty() } else Modifier,
+                )
             }
         }
+        if (notice != null) {
+            Column(
+                Modifier
+                    .padding(horizontal = 16.dp)
+                    .spaceUnlessEmpty(
+                        above = if (canFold) 0.dp else 12.dp,
+                        below = if (isFolded) 16.dp else if (canFold) 12.dp else 0.dp,
+                    ),
+                content = notice,
+            )
+        }
+        if (isFolded) return@Column
+        val hasSpaceAbove = !canFold && (description != null || (title != null && phoneNumber == null))
         Column(
-            Modifier.spaceAboveUnlessEmpty(
-                if (description != null || (title != null && phoneNumber == null)) 12.dp else 0.dp,
-            ),
-            content = content,
-        )
+            Modifier
+                .padding(horizontal = 16.dp)
+                .spaceUnlessEmpty(above = if (hasSpaceAbove) 12.dp else 0.dp),
+        ) {
+            CompositionLocalProvider(LocalCardHolds provides holds) { content() }
+        }
     }
 }
 
+private val LocalCardHolds = compositionLocalOf<MutableIntState?> { null }
+
+/** Keeps the settings card around it open, while shutting it would lose something. */
+@Composable
+internal fun KeepsCardOpen(isNeeded: Boolean) {
+    val holds = LocalCardHolds.current ?: return
+    DisposableEffect(holds, isNeeded) {
+        if (isNeeded) holds.intValue += 1
+        onDispose { if (isNeeded) holds.intValue -= 1 }
+    }
+}
+
+private fun Modifier.folds(isOpen: Boolean, onPress: () -> Unit) =
+    clickable(role = Role.Button, onClick = onPress).semantics {
+        if (isOpen) collapse { onPress(); true } else expand { onPress(); true }
+    }
+
 /** A switch that is off opens nothing, and its card should not leave room for it. */
-private fun Modifier.spaceAboveUnlessEmpty(space: Dp) = layout { measurable, constraints ->
+private fun Modifier.spaceUnlessEmpty(above: Dp, below: Dp = 0.dp) = layout { measurable, constraints ->
     val content = measurable.measure(constraints)
-    val above = if (content.height == 0) 0 else space.roundToPx()
-    layout(content.width, content.height + above) { content.place(0, above) }
+    val top = if (content.height == 0) 0 else above.roundToPx()
+    val bottom = if (content.height == 0) 0 else below.roundToPx()
+    layout(content.width, top + content.height + bottom) { content.place(0, top) }
 }
 
 /** A setting inside a card that search opens on its own, for a card that holds several. */

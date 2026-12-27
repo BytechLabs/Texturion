@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.loonext.android.features.compose.MergeFields
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
@@ -21,6 +22,22 @@ internal fun AwayReplyCard(
     onOpenHours: () -> Unit,
 ) {
     val locale = LocalAppLocale.current
+    val words = rememberMessageWords(AWAY_REPLY_TOKENS, company.name)
+    val defaultText = awayDefaultText(company)
+    val sent = company.away_message ?: defaultText
+
+    /** With the emergency alert off, the Emergency card says so. */
+    fun adviceOn(message: String) =
+        if (!company.emergency_keyword_enabled) {
+            null
+        } else {
+            awayEmergencyNotice(
+                emergencyEnabled = true,
+                awayMessage = message,
+                keywords = company.effectiveEmergencyWords,
+                locale = locale,
+            )
+        }
 
     CompanySwitchCard(
         anchor = "away-reply",
@@ -30,35 +47,31 @@ internal fun AwayReplyCard(
         onByDefault = false,
         label = t("settings.awayEnable"),
         onCompanyUpdated = onCompanyUpdated,
+        summary = MergeFields.messageInBox(sent, words),
+        notice = { on ->
+            // #721: with no hours set, only a closed date sends the reply.
+            if (on && !hasBusinessHours(company.business_hours)) {
+                ReachNote(t("settings.awayNoHours"))
+                SecondaryButton(onClick = onOpenHours, modifier = Modifier.padding(top = 8.dp)) {
+                    Text(t("settings.afterHoursSetHours"))
+                }
+            }
+            val savedAdvice = adviceOn(sent)
+            if (on && savedAdvice?.tone == AwayNoticeTone.Warn) EmergencyNotice(savedAdvice)
+        },
     ) { on ->
         if (!on) return@CompanySwitchCard
-        // #721: with no hours set, only a closed date sends the reply.
-        if (!hasBusinessHours(company.business_hours)) {
-            ReachNote(t("settings.awayNoHours"))
-            SecondaryButton(onClick = onOpenHours, modifier = Modifier.padding(vertical = 8.dp)) {
-                Text(t("settings.afterHoursSetHours"))
-            }
-        }
         AutoMessageForm(
             scope = scope,
             settingKey = "away_message",
             label = t("settings.awayMessageLabel"),
-            words = rememberMessageWords(AWAY_REPLY_TOKENS, company.name),
+            words = words,
             saved = company.away_message,
-            defaultText = awayDefaultText(company),
+            defaultText = defaultText,
             onCompanyUpdated = onCompanyUpdated,
         ) { message ->
-            // With the emergency alert off, the Emergency card says so.
-            if (company.emergency_keyword_enabled) {
-                EmergencyNotice(
-                    awayEmergencyNotice(
-                        emergencyEnabled = true,
-                        awayMessage = message,
-                        keywords = company.effectiveEmergencyWords,
-                        locale = locale,
-                    ),
-                )
-            }
+            // What needs changing stands above, whether the card is open or not.
+            EmergencyNotice(adviceOn(message)?.takeIf { it.tone == AwayNoticeTone.Hint })
         }
     }
 }

@@ -63,10 +63,21 @@ internal fun CompanySwitchCard(
     label: String,
     onCompanyUpdated: (CompanyView) -> Unit,
     supporting: String? = null,
+    /** What goes out while it is on, on the card's one line until it is opened. */
+    summary: String,
+    /** What needs somebody, given where the switch stands now. */
+    notice: (@Composable (on: Boolean) -> Unit)? = null,
     content: @Composable (on: Boolean) -> Unit,
 ) {
     val toggle = rememberCompanySwitch(scope, settingKey, saved, onCompanyUpdated)
-    SettingsCard(title = label, description = supporting, anchor = anchor, toggle = toggle) {
+    SettingsCard(
+        title = label,
+        description = supporting,
+        anchor = anchor,
+        toggle = toggle,
+        summary = summary.takeIf { toggle.checked },
+        notice = notice?.let { shown -> { shown(toggle.checked) } },
+    ) {
         SettingChoiceNote(scope, settingKey, JsonPrimitive(saved), onOffLabel(onByDefault))
         content(toggle.checked)
     }
