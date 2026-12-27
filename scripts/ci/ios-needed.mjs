@@ -8,9 +8,12 @@
  * a change to a server route or a public page shouldn't wait for one. The tests
  * also read files of the website, the server and packages/shared. Those paths come
  * from the tests themselves, so a new one counts without a list to keep.
+ *
+ * Of the migrations, the tests read the ones that define a function they ask for by name.
+ * Nearly every change to the server brings a migration, so only those count.
  */
 import { execFileSync } from "node:child_process";
-import { appendFileSync, readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -23,9 +26,13 @@ const ALWAYS = [
   "apps/ios",
   ".release-please-manifest.json",
   ".github/workflows/checks.yml",
-  ".github/scripts",
+  ".github/scripts/install-tool.sh",
+  ".github/scripts/ios-simulator.sh",
   "scripts/ci/ios-needed.mjs",
 ];
+
+const MIGRATIONS = "supabase/migrations";
+const ASKED_FUNCTION = /\b(?:latestMigration|migrations?)Defining\(\s*"(\w+)"/g;
 
 const isAtOrUnder = (path, place) => path === place || path.startsWith(`${place}/`);
 
@@ -36,18 +43,42 @@ export function pathsNamedIn(source) {
     .filter((path) => !isAtOrUnder(path, "apps/ios"));
 }
 
-export function pathsTheTestsRead(root = ROOT) {
-  const sources = TESTS.flatMap((dir) =>
+/** The database functions whose migrations the tests look up. */
+export function functionsNamedIn(source) {
+  return [...source.matchAll(ASKED_FUNCTION)].map(([, name]) => name);
+}
+
+function testSources(root) {
+  return TESTS.flatMap((dir) =>
     readdirSync(join(root, dir), { recursive: true, encoding: "utf8" })
       .filter((name) => name.endsWith(".swift"))
       .map((name) => readFileSync(join(root, dir, name), "utf8")),
   );
-  return [...new Set(sources.flatMap(pathsNamedIn))].toSorted((a, b) => a.localeCompare(b));
+}
+
+const sortedOnce = (names) => [...new Set(names)].toSorted((a, b) => a.localeCompare(b));
+
+export function pathsTheTestsRead(root = ROOT) {
+  return sortedOnce(testSources(root).flatMap(pathsNamedIn));
+}
+
+export function functionsTheTestsRead(root = ROOT) {
+  return sortedOnce(testSources(root).flatMap(functionsNamedIn));
+}
+
+/**
+ * Whether the tests notice this migration. `sql` is undefined when the file is gone, and
+ * then it counts, as it does when no test says which function it wants.
+ */
+export function migrationCounts(sql, functions) {
+  return sql === undefined || functions.length === 0 || functions.some((name) => sql.includes(name));
 }
 
 /** The first change the iPhone job can notice, or undefined when there is none. */
-export function firstThatCounts(changed, read) {
-  return changed.find((path) => [...ALWAYS, ...read].some((place) => isAtOrUnder(path, place)));
+export function firstThatCounts(changed, read, counts = () => true) {
+  return changed.find((path) =>
+    [...ALWAYS, ...read].some((place) => isAtOrUnder(path, place) && (place !== MIGRATIONS || counts(path))),
+  );
 }
 
 if (process.argv[1] === import.meta.filename) {
@@ -60,7 +91,11 @@ if (process.argv[1] === import.meta.filename) {
   )
     .split("\0")
     .filter(Boolean);
-  const reason = firstThatCounts(changed, pathsTheTestsRead());
+  const functions = functionsTheTestsRead();
+  const reason = firstThatCounts(changed, pathsTheTestsRead(), (path) => {
+    const file = join(ROOT, path);
+    return migrationCounts(existsSync(file) ? readFileSync(file, "utf8") : undefined, functions);
+  });
   console.log(reason ? `The iPhone job runs: ${reason} changed.` : "Nothing the iPhone app or its tests read has changed.");
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `run=${reason !== undefined}\n`);
