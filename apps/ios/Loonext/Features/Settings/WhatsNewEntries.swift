@@ -3,6 +3,11 @@
 let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     WhatsNewEntry(
         date: "2026-12-27",
+        title: "whatsNew.onMyWayFromTaskTitle",
+        body: "whatsNew.onMyWayFromTaskBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-27",
         title: "whatsNew.doThisAgainTitle",
         body: "whatsNew.doThisAgainBody"
     ),
@@ -55,10 +60,5 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2026-12-27",
         title: "whatsNew.quotesFollowUpTitle",
         body: "whatsNew.quotesFollowUpBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-27",
-        title: "whatsNew.forYouInOneListTitle",
-        body: "whatsNew.forYouInOneListBody"
     ),
 ]

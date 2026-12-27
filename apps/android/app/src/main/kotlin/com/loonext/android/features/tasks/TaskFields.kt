@@ -133,6 +133,10 @@ internal fun TaskFields(
     dueMarks: (@Composable () -> Unit)? = null,
     onOpenCustomer: (() -> Unit)? = null,
     onOpenConversation: (() -> Unit)? = null,
+    /** Tells them somebody is driving there. */
+    onMyWay: (@Composable () -> Unit)? = null,
+    /** What they were told about today. */
+    told: (@Composable () -> Unit)? = null,
     /** Whether the customer is reminded, under their name. */
     reminder: (@Composable () -> Unit)? = null,
     references: ReferenceSource? = null,
@@ -207,7 +211,9 @@ internal fun TaskFields(
             onRemove = edits.onCustomer?.let { change -> { change(null) } },
             onOpen = onOpenCustomer,
             onOpenConversation = onOpenConversation,
+            onMyWay = onMyWay,
         )
+        told?.invoke()
         reminder?.invoke()
         if (values.address.isNotEmpty() || typing == Typed.Address) FieldRow(
             Icons.Outlined.Place,
@@ -419,10 +425,12 @@ private fun CustomerRow(
     onRemove: (() -> Unit)?,
     onOpen: (() -> Unit)?,
     onOpenConversation: (() -> Unit)?,
+    onMyWay: (@Composable () -> Unit)?,
 ) {
     val press = onOpen ?: onPick
     FieldRow(
         Icons.Outlined.Person,
+        wideAction = onMyWay,
         action = {
             if (onOpenConversation != null) {
                 RowIcon(Icons.AutoMirrored.Outlined.Chat, t("contactsTasks.openConversation"), onOpenConversation)

@@ -86,8 +86,11 @@ enum OnMyWay {
         guard past <= saidFor else { return nil }
         let step = 5.0 * 60
         let rounded = ((there.timeIntervalSince1970 + step / 2) / step).rounded(.down) * step
-        return OnTheWay(by: last.by, thereAt: Date(timeIntervalSince1970: rounded), isDriving: past <= lateArrival)
+        return OnTheWay(by: last.by, thereAt: Date(timeIntervalSince1970: rounded), isDriving: isDriving(there, now: now))
     }
+
+    /// Whether somebody who said they'd be there at `thereAt` is still on the road.
+    static func isDriving(_ thereAt: Date, now: Date) -> Bool { now.timeIntervalSince(thereAt) <= lateArrival }
 
     private static func minutesSaid(in body: String) -> Int? {
         presets.first { minutes in
