@@ -53,9 +53,9 @@ const MAX_BULK_DELETE = 100;
 const kindSchema = z.enum(TRASH_KINDS);
 const sourceKindSchema = z.enum(["message", "call"]);
 
-const restoreSchema = z.object({ kind: kindSchema, id: z.uuid() });
+export const restoreSchema = z.object({ kind: kindSchema, id: z.uuid() });
 
-const bulkDeleteSchema = z.object({
+export const bulkDeleteSchema = z.object({
   ids: z.array(z.uuid()).min(1).max(MAX_BULK_DELETE),
 });
 
