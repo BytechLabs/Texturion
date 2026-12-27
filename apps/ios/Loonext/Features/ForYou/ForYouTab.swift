@@ -24,6 +24,8 @@ struct ForYouTab: View {
     @State private var loadedScope: QueueScope?
     @State private var lineSelection: QueueScope?
     @State private var refreshKey = 0
+    /// D277: whoever answered with a time says so in their row.
+    @State private var offers: [VisitOffer] = []
     @State private var invites: [Invite] = []
     @State private var decisions: ScheduleDecisions?
     @State private var recentCalls: [Call] = []
@@ -159,6 +161,7 @@ struct ForYouTab: View {
             }
         }
         .task(id: "\(companyId)#\(selectedLine?.id ?? "")#\(refreshKey)") { await reload() }
+        .task(id: "\(companyId)#\(refreshKey)") { await reloadOffers() }
         .task(id: "\(companyId)#\(refreshKey)") { await reloadSpamReview() }
         .task(id: "\(companyId)#\(refreshKey)") {
             if let mine = try? await graph.meApi.myInvites() { invites = mine }
@@ -267,6 +270,7 @@ struct ForYouTab: View {
     private func content(_ forYou: ForYou) -> ForYouContent {
         ForYouContent(
             forYou: forYou,
+            offers: offers,
             spamReview: spamReview,
             moneyOwed: moneyOwed,
             quotes: quotes,
@@ -331,6 +335,7 @@ struct ForYouTab: View {
     /// Awaited together, so the pull-to-refresh spinner settles when the page is current.
     private func refresh() async {
         await reload()
+        await reloadOffers()
         await reloadDecisions()
         await reloadRecentCalls()
         await reloadPipeline()
@@ -453,6 +458,10 @@ struct ForYouTab: View {
     }
 
     private var canWrite: Bool { MemberRole.has(membership?.role, Capability.conversationsNote) }
+
+    private func reloadOffers() async {
+        if let fresh = try? await VisitOffersApi(api: graph.api, companyId: companyId).offers() { offers = fresh }
+    }
 
     /// Only for somebody who may unmark one.
     private func reloadSpamReview() async {

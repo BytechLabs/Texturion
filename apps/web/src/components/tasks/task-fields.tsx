@@ -299,7 +299,7 @@ export function TaskFields({
             else setAdding(detail);
           }}
         >
-          {onBook && <PromptButton icon={CalendarClock} aria-haspopup="dialog" onClick={onBook}>{t(booking ? "tasks.planAddDay" : "tasks.bookTime")}</PromptButton>}
+          {onBook && <PromptButton icon={CalendarClock} aria-haspopup="dialog" onClick={onBook}>{t(bookedDay ? "tasks.planAddDay" : "tasks.bookTime")}</PromptButton>}
           {offersDue && (
             <DueField value={due} onCommit={onDue}><PromptButton icon={CalendarDays}>{t("tasks.addDueDate")}</PromptButton></DueField>
           )}

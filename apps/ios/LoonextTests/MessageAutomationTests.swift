@@ -68,7 +68,7 @@ final class MessageAutomationTests: XCTestCase {
         XCTAssertEqual(sentAutomaticallyLabel("something_new"), "Sent automatically")
         XCTAssertEqual(
             sentAutomaticallyLabel("reminder", fr),
-            "Envoyé automatiquement : Rappel de tâche"
+            "Envoyé automatiquement : Rendez-vous"
         )
     }
 

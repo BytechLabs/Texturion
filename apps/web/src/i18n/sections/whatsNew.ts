@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  customerPicksTitle: "Let your customer pick the time",
+  customerPicksBody: "Press “Let them pick” where you book a visit. Your customer gets one text with two or three free times and answers with a number. The visit is booked and they get a text that says so.",
   startWithNoSignalTitle: "No signal? Keep working",
   startWithNoSignalBody: "In the phone apps you can now add a task or text somebody new with no signal. It is saved on your phone and goes by itself once there is one. Until then it waits at the top of your list.",
   textsToSeveralTitle: "See who else got a text",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   thisWasNotMeBody: "When a workspace is closed, a number released, a lot deleted or a new owner offered, whoever runs it gets an email. One button signs everybody out and stops changes like that for 72 hours.",
   codeBeforePasswordTitle: "A code before a new password",
   codeBeforePasswordBody: "Changing your password or email address now asks for a code from your email or authenticator app first, so nobody can do it on a phone or computer you left open.",
-  askedBeforeTextingTitle: "You decide if a customer hears about it",
-  askedBeforeTextingBody: "Move, delete or restore a visit and nothing goes to the customer by itself. You see the text first and can change it. Then press Send or Don’t send. If you do neither, it waits in the conversation.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  customerPicksTitle: "Laissez votre client choisir l’heure",
+  customerPicksBody: "Touchez « Laisser choisir » en planifiant une visite. Votre client reçoit deux ou trois heures libres et répond par un numéro. La visite est planifiée et un texto le lui confirme.",
   startWithNoSignalTitle: "Pas de réseau ? Continuez",
   startWithNoSignalBody: "Dans les applis, ajoutez une tâche ou écrivez à quelqu’un de nouveau même sans réseau. C’est enregistré sur le téléphone et envoyé dès que le réseau revient. D’ici là, vous le voyez en haut de la liste.",
   textsToSeveralTitle: "Voyez qui d’autre a reçu un texto",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   thisWasNotMeBody: "Fermeture, numéro libéré, suppressions en masse, nouveau propriétaire : ceux qui gèrent l’espace reçoivent un courriel. Un bouton déconnecte tout le monde et bloque ces changements pendant 72 heures.",
   codeBeforePasswordTitle: "Un code avant un nouveau mot de passe",
   codeBeforePasswordBody: "Changer votre mot de passe ou votre adresse courriel demande maintenant un code reçu par courriel ou de votre application, pour que personne ne le fasse sur un appareil resté ouvert.",
-  askedBeforeTextingTitle: "Vous décidez si le client est averti",
-  askedBeforeTextingBody: "Déplacez, supprimez ou restaurez une visite : rien ne part tout seul. Vous voyez le texto et pouvez le modifier, puis touchez Envoyer ou Ne pas envoyer. Sans réponse, il attend dans la conversation.",
 };

@@ -53,6 +53,8 @@ extension ThreadMoney {
         _ state: ThreadMoneyState,
         /// #315: a view-only observer reads the money and is offered nothing.
         canAct: Bool,
+        /// Tasks whose customer was offered times (D277).
+        offered: Set<String>,
         locale: String?,
         /// Opens the planner with this task's booking up.
         onBook: @escaping @MainActor (_ taskId: String) -> Void,
@@ -74,6 +76,7 @@ extension ThreadMoney {
             quoteLine(
                 quote,
                 canAct: canAct,
+                isOffered: quote.task.map { offered.contains($0.id) } == true,
                 canUndo: canUndoAcceptance(quote),
                 isSending: state.quotes?.sendingId == quote.id,
                 canCharge: canCharge,

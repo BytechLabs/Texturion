@@ -77,6 +77,11 @@ begin
     perform pg_temp.want('NY-2 ' || kind, (select status from public.scheduled_messages where id = text_id), 'pending');
     delete from public.scheduled_messages where id = text_id;
   end loop;
+  -- So does the text that confirms the time a customer picked by themselves (D277).
+  insert into public.scheduled_messages(company_id, conversation_id, task_id, origin, body, send_at, clock_timezone, clock_source, expires_at, created_by, is_answer)
+  values (company, thread, roof, 'correction', 'You are booked', now(), 'America/Toronto', 'company', now() + interval '1 day', owner_id, true) returning id into text_id;
+  perform pg_temp.want('NY-2 answer', (select status from public.scheduled_messages where id = text_id), 'pending');
+  delete from public.scheduled_messages where id = text_id;
   raise notice 'NY-2 PASSED: their own texts and the automatic ones still go';
 
   -- NY-3  Send. It goes as whoever pressed it, in their words, and the reminders come with it.

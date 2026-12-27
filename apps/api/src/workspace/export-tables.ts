@@ -81,6 +81,12 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
     parent: "tasks",
   },
   {
+    table: "visit_offers",
+    fileName: "Offered times",
+    columns: "id,task_id,conversation_id,times,assignee_ids,created_by,created_at,expires_at,picked,booked_at",
+    parent: "tasks",
+  },
+  {
     table: "member_time_off",
     fileName: "Time off",
     columns: "id,user_id,starts_on,ends_on,created_by_user_id,created_at",

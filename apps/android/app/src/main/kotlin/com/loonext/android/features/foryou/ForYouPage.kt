@@ -50,6 +50,7 @@ import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuoteChaser
 import com.loonext.android.features.tasks.ASSIGNEE_ME
 import com.loonext.android.features.tasks.ASSIGNEE_NONE
+import com.loonext.android.features.tasks.VisitOffer
 import com.loonext.android.ui.common.AttentionDot
 import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.IconSize
@@ -65,6 +66,8 @@ import java.time.ZonedDateTime
 /** What the page shows. Whatever hasn't loaded, or never will, is null or empty and draws nothing. */
 internal data class ForYouContent(
     val forYou: ForYou,
+    /** Times customers were texted for a visit. */
+    val offers: List<VisitOffer> = emptyList(),
     val spamReview: List<SpamReviewItem> = emptyList(),
     val moneyOwed: MoneyOwed? = null,
     val quotes: List<Quote> = emptyList(),
@@ -227,6 +230,7 @@ internal fun ForYouPage(
         item(key = "needs") {
             NeedsYouList(
                 needs = content.forYou.needsYou(now),
+                offers = content.offers,
                 notSent = content.forYou.waitingNotSent,
                 emptyTitle = t(if (oneLine) "inbox.forYouLineEmpty" else "inbox.forYouAllCaughtUp"),
                 onOpenConversation = actions.openConversation,

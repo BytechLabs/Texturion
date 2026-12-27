@@ -3,6 +3,7 @@ package com.loonext.android.features.foryou
 import com.loonext.android.features.shell.phoneLineName
 import com.loonext.android.features.tasks.ASSIGNEE_ME
 import com.loonext.android.features.tasks.ASSIGNEE_NONE
+import com.loonext.android.features.tasks.VisitOffersApi
 import com.loonext.android.ui.common.RefreshBox
 import com.loonext.android.core.dashboard.DashboardLayout
 import com.loonext.android.core.dashboard.DashboardLayouts
@@ -127,6 +128,12 @@ fun ForYouTab(
             graph.forYouRepo.forYou(companyId, selectedLine?.id)
         }
     }
+    // D277: whoever answered with a time says so in their row. Without these the rows are as they were.
+    val offers = rememberCacheFirst(
+        cache = graph.storeCache,
+        key = CacheKeys.everyVisitOffer(companyId),
+        refreshKey = refreshKey,
+    ) { VisitOffersApi(graph.api, companyId).all() }
     val scheduleDecisions = rememberCacheFirst(
         cache = graph.storeCache,
         key = CacheKeys.scheduleDecisions(companyId),
@@ -545,6 +552,7 @@ fun ForYouTab(
             ForYouPage(
                 content = ForYouContent(
                     forYou = loaded.value,
+                    offers = offers.valueOrNull().orEmpty(),
                     spamReview = spamReview.valueOrNull().orEmpty(),
                     moneyOwed = moneyOwed.valueOrNull(),
                     quotes = outstandingQuotes.valueOrNull()?.data.orEmpty(),

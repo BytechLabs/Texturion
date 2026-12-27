@@ -58,7 +58,7 @@ class MessageAutomationTest {
         assertEquals("Sent automatically", sentAutomaticallyLabel(null))
         assertEquals("Sent automatically", sentAutomaticallyLabel("something_new"))
         assertEquals(
-            "Envoyé automatiquement : Rappel de tâche",
+            "Envoyé automatiquement : Rendez-vous",
             sentAutomaticallyLabel("reminder", fr),
         )
     }

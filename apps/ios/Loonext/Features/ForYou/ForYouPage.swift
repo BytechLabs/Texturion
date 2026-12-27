@@ -3,6 +3,8 @@ import SwiftUI
 /// What the page shows. Whatever hasn't loaded, or never will, is nil or empty and draws nothing.
 struct ForYouContent {
     let forYou: ForYou
+    /// Times customers were texted for a visit (D277).
+    var offers: [VisitOffer] = []
     var spamReview: [SpamReviewItem] = []
     var moneyOwed: MoneyOwed?
     var quotes: [Quote] = []
@@ -189,6 +191,7 @@ struct ForYouPage<Banner: View, Referral: View>: View {
         }
         NeedsYouList(
             needs: content.forYou.needsYou(clock),
+            picked: content.offers.pickedByConversation,
             notSent: content.forYou.waitingNotSent,
             emptyTitle: oneLine
                 ? AppStrings.translate(appLocale, "inbox.forYouLineEmpty")

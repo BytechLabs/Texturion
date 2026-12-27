@@ -793,6 +793,7 @@ private fun ThreadLoaded(
             onClose = { bookingTask = null },
             onOpenTask = { onOpenTask?.invoke(it) },
             onChanged = controller::booked,
+            onOffered = controller::offered,
         )
     }
 
@@ -864,6 +865,7 @@ private fun ThreadLoaded(
         canWrite = canWrite,
         canText = canContactPhone && banner == null,
         onText = { controller.sendText(it, emptyList()) },
+        onBookTask = { bookingTask = it },
         onShowNote = ::jumpTo,
     )
     val workTasks = work.tasks.associateBy { it.task.id }

@@ -49,6 +49,16 @@ struct WaitingCustomer {
     var isUntaken = false
     /// Whose customer this is, when that person is off today. Blank without a name.
     var offToday: String?
+
+    /// The call nobody took, the text they never got, the time they picked for a visit, or the last thing they wrote.
+    func why(picked: VisitOffer?, clock: TaskClock, locale: String?) -> String {
+        if let missed {
+            return AppStrings.translate(locale, missed.voicemail ? "thread.sysLeftVoicemail" : "thread.sysMissedCall")
+        }
+        if said?.failed == true { return AppStrings.translate(locale, "inbox.forYouTextFailed") }
+        guard let picked else { return messagePreview(said, locale: locale) }
+        return AppStrings.translate(locale, "inbox.forYouNotBooked", ["picked": picked.line(clock: clock, locale: locale)])
+    }
 }
 
 extension ForYouTask {

@@ -23,6 +23,7 @@ export type LeadKind =
   | "disputed"
   | "today"
   | "undelivered"
+  | "picked"
   | "to_book"
   | "owed"
   | "overdue"
@@ -30,12 +31,13 @@ export type LeadKind =
   | "paid"
   | "draft"
   | "unanswered"
+  | "offered"
   | "next"
   | "asked"
   | "sent";
 
 /** These can wait: said quietly, with no colour and no button. */
-export const QUIET_LEADS: ReadonlySet<LeadKind> = new Set(["next", "asked", "sent"]);
+export const QUIET_LEADS: ReadonlySet<LeadKind> = new Set(["offered", "next", "asked", "sent"]);
 
 export interface Lead {
   kind: LeadKind;
@@ -61,7 +63,7 @@ export interface LeadFacts {
   quotes: readonly {
     id: string;
     status: string;
-    /** They said yes and the work has no day. */
+    /** They said yes, and the work has no day and no times offered for it. */
     to_book: boolean;
     can_send: boolean;
     can_remind: boolean;
@@ -75,6 +77,12 @@ export interface LeadFacts {
     today: boolean;
     today_at: string | null;
     overdue: boolean;
+  }[];
+  /** Times they were texted for a visit (D277), while the task still waits for one. */
+  offers?: readonly {
+    task_id: string;
+    /** They answered with one that couldn't be booked by itself. */
+    picked: boolean;
   }[];
   /** The newest note somebody else wrote, and how many lines came after it. */
   note: { id: string; created_at: string; lines_since: number } | null;
@@ -93,11 +101,17 @@ export function conversationLead(facts: LeadFacts): Lead | null {
     ? facts.note
     : undefined;
 
+  const offered = (picked: boolean) => {
+    const offer = facts.offers?.find((entry) => entry.picked === picked);
+    return offer && { id: offer.task_id };
+  };
+
   const candidates: [LeadKind, { id: string } | undefined][] = [
     ["disputed", facts.payments.find((payment) => payment.state === "disputed")],
     ["today", work],
     // They were never asked, whatever else the payment or the quote says. The list under it starts with the same one.
     ["undelivered", facts.payments.find((payment) => payment.undelivered) ?? facts.quotes.find((quote) => quote.undelivered)],
+    ["picked", offered(true)],
     ["to_book", facts.quotes.find((quote) => quote.to_book)],
     ["owed", facts.payments.find((payment) => payment.late)],
     ["overdue", facts.tasks.find((task) => task.overdue)],
@@ -105,6 +119,7 @@ export function conversationLead(facts: LeadFacts): Lead | null {
     ["paid", facts.payments.find((payment) => payment.state === "paid" && after(payment.paid_at, facts.seen_until))],
     ["draft", facts.quotes.find((quote) => quote.status === "draft" && quote.can_send)],
     ["unanswered", facts.quotes.find((quote) => quote.can_remind)],
+    ["offered", offered(false)],
     ["next", facts.tasks[0]],
     ["asked", facts.payments.find((payment) => payment.state === "requested")],
     ["sent", facts.quotes.find((quote) => quote.status === "sent" || quote.status === "viewed")],

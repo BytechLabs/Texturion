@@ -74,6 +74,9 @@ internal class TaskEditor(
     /** A repeating task's change waits here for which ones it reaches. Null gives it up. */
     var scopeAsk by mutableStateOf<CompletableDeferred<TaskScope?>?>(null)
         private set
+    /** The time their customer picked is being booked. */
+    var bookingPicked by mutableStateOf(false)
+        private set
     private var deleting = false
     private var checklistChanges = 0
 
@@ -252,6 +255,30 @@ internal class TaskEditor(
                 changeChecklist(ChecklistChange(add = listOf(line), at = at))
             },
         )
+    }
+
+    /** D277: the time the customer answered with, when that couldn't be booked by itself. */
+    fun bookPicked(offerId: String) {
+        if (bookingPicked) return
+        bookingPicked = true
+        change { _, _ ->
+            try {
+                val offers = VisitOffersApi(graph.api, companyId).book(offerId).offers
+                graph.askToText(companyId, locale, listOf(taskId), offers)
+                if (offers.isEmpty()) notice(AppStrings.translate(locale, "contactsTasks.offerBooked"))
+            } finally {
+                bookingPicked = false
+                refresh()
+            }
+        }
+    }
+
+    suspend fun stopWaiting(offerId: String) {
+        try {
+            VisitOffersApi(graph.api, companyId).end(offerId)
+        } finally {
+            refresh()
+        }
     }
 
     fun toggleConfirmed() = change(
