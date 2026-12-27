@@ -45,3 +45,13 @@ export const SUBPROCESSORS = [
     region: "posthogRegion",
   },
 ] as const;
+
+/** Who still has a copy from before we moved. It goes once the copy is deleted (issue 1501). */
+export const FORMER_SUBPROCESSORS = [
+  {
+    name: "Supabase",
+    purpose: "supabasePurpose",
+    data: "supabaseData",
+    region: "supabaseRegion",
+  },
+] as const;

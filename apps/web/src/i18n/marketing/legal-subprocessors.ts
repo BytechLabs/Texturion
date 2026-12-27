@@ -10,7 +10,7 @@ export const legalSubprocessorsEn = {
   breadcrumbLabel: "Sub-processors",
   lastUpdated: "December 27, 2026",
   summary:
-    "{vendorCount} vendors process data on our behalf so Loonext can run, from the SMS carrier to payments, hosting, email, and analytics. Each is limited to what its job requires, and message content stays out of our error and analytics tools. {featureCount} features send message content or voicemail audio to an AI model, and they are named in full below. The database is in the United States, and stored files are in eastern North America. AI inference runs on Cloudflare's global network and cannot be confined to a country. When this list changes, this page and the date above change with it.",
+    "{vendorCount} vendors process data on our behalf so Loonext can run, from the SMS carrier to payments, hosting, email, and analytics. Each is limited to what its job requires, and message content stays out of our error and analytics tools. {featureCount} features send message content or voicemail audio to an AI model, and they are named in full below. The database is in the United States, and stored files are in eastern North America. Supabase, which we used before, keeps a copy until we delete it. AI inference runs on Cloudflare's global network and cannot be confined to a country. When this list changes, this page and the date above change with it.",
   sectionList: "Current sub-processors",
   sectionAi: "AI features",
   sectionChanges: "Changes",
@@ -50,8 +50,10 @@ export const legalSubprocessorsEn = {
   posthogData:
     "Event names, counts, and UUIDs, no message content; cookieless on marketing pages. Error and crash diagnostics from the website, the API and the Android and iPhone apps, with PII scrubbed: no message bodies, names, email addresses or phone numbers",
   posthogRegion: "United States",
-  formerVendor:
-    "We used Supabase before. It keeps a full copy of the data from before our move, in the United States, until we delete it.",
+  formerHeading: "No longer used, but still has a copy",
+  supabasePurpose: "Our database and file storage before we moved",
+  supabaseData: "A full copy of the data from before the move, until we delete it",
+  supabaseRegion: "United States. AWS us-east-1",
   openStreetMap: "On the web and Android, maps load tiles from the OpenStreetMap Foundation. Automatic lookup of saved street addresses is paused.",
   listNote:
     "We keep message content out of PostHog by design, see our {security} and {privacy}.",
@@ -95,7 +97,7 @@ export const legalSubprocessorsFr: Translated<typeof legalSubprocessorsEn> = {
   breadcrumbLabel: "Sous-traitants",
   lastUpdated: "27 décembre 2026",
   summary:
-    "{vendorCount} fournisseurs traitent des données en notre nom pour faire fonctionner Loonext, du transport des textos aux paiements, à l'hébergement, au courriel et aux analyses. Chacun est limité à ce que son travail exige, et le contenu des messages reste hors de nos outils d'erreurs et d'analyse. {featureCount} fonctions envoient du contenu de message ou de l'audio de messagerie vocale à un modèle d'IA; elles sont toutes nommées ci-dessous. La base de données est aux États-Unis et les fichiers stockés sont dans l'est de l'Amérique du Nord. L'inférence de l'IA s'exécute sur le réseau mondial de Cloudflare et ne peut pas être confinée à un pays. Lorsque cette liste change, cette page et la date ci-dessus changent aussi.",
+    "{vendorCount} fournisseurs traitent des données en notre nom pour faire fonctionner Loonext, du transport des textos aux paiements, à l'hébergement, au courriel et aux analyses. Chacun est limité à ce que son travail exige, et le contenu des messages reste hors de nos outils d'erreurs et d'analyse. {featureCount} fonctions envoient du contenu de message ou de l'audio de messagerie vocale à un modèle d'IA; elles sont toutes nommées ci-dessous. La base de données est aux États-Unis et les fichiers stockés sont dans l'est de l'Amérique du Nord. Supabase, que nous utilisions auparavant, garde une copie jusqu'à ce que nous la supprimions. L'inférence de l'IA s'exécute sur le réseau mondial de Cloudflare et ne peut pas être confinée à un pays. Lorsque cette liste change, cette page et la date ci-dessus changent aussi.",
   sectionList: "Sous-traitants actuels",
   sectionAi: "Fonctions d'IA",
   sectionChanges: "Modifications",
@@ -135,8 +137,11 @@ export const legalSubprocessorsFr: Translated<typeof legalSubprocessorsEn> = {
   posthogData:
     "Noms d'événements, quantités et UUID, sans contenu de message; sans témoins sur les pages publiques. Diagnostics d'erreur et de plantage du site Web, de l'API et des applications Android et iPhone, dont les renseignements personnels ont été retirés : sans corps de message, nom, adresse courriel ni numéro de téléphone",
   posthogRegion: "États-Unis",
-  formerVendor:
-    "Nous utilisions Supabase auparavant. Elle garde, aux États-Unis, une copie complète des données d'avant notre déménagement, jusqu'à ce que nous la supprimions.",
+  formerHeading: "N'est plus utilisé, mais garde une copie",
+  supabasePurpose: "Notre base de données et nos fichiers avant notre déménagement",
+  supabaseData:
+    "Une copie complète des données d'avant le déménagement, jusqu'à ce que nous la supprimions",
+  supabaseRegion: "États-Unis. AWS us-east-1",
   openStreetMap: "Sur le Web et Android, les cartes chargent des tuiles de l’OpenStreetMap Foundation. La recherche automatique d’adresses postales enregistrées est suspendue.",
   listNote:
     "Nous gardons volontairement le contenu des messages hors de PostHog; consultez notre {security} et notre {privacy}.",
