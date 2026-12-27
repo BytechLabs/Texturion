@@ -131,17 +131,17 @@ describe("D279 a voicemail nobody has heard", () => {
 
   it("says so and plays in the row, and keeps its player while it turns heard", () => {
     const { rerender } = render(<CallRow call={voicemail} />);
-    expect(screen.getByText("New voicemail")).toBeTruthy();
+    expect(screen.getByText("New voicemail")).not.toBeNull();
     expect(screen.getByText("Maria Alvarez").className).toContain("font-semibold");
     rerender(<CallRow call={{ ...voicemail, voicemail_heard: true }} />);
     expect(screen.queryByText("New voicemail")).toBeNull();
-    expect(screen.getByText("player")).toBeTruthy();
+    expect(screen.getByText("player")).not.toBeNull();
   });
 
   it("is a plain row with its words once somebody has heard it or got back to them", () => {
     for (const settled of [{ voicemail_heard: true }, { returned: true }]) {
       render(<CallRow call={{ ...voicemail, ...settled }} />);
-      expect(screen.getByText("The sink leaks again.")).toBeTruthy();
+      expect(screen.getByText("The sink leaks again.")).not.toBeNull();
       expect(screen.queryByText("player")).toBeNull();
       cleanup();
     }

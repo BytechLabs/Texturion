@@ -61,6 +61,7 @@ import type { CompanyVoiceState } from '../messaging/voice-webhook';
 import { TelnyxApiError, telnyxRequest } from "../telnyx/client";
 import {
   executionCtxOf,
+  expectOk,
   parseCursor,
   parseJsonBody,
   parseLimit,
@@ -168,21 +169,24 @@ export const callsRoutes = new Hono<AppEnv>();
  */
 async function markVoicemailHeard(c: Context<AppEnv>, callId: string): Promise<void> {
   const env = getEnv(c.env);
-  const marked = Promise.resolve(
-    getDb(env)
-      .from("calls")
-      .update({ voicemail_heard_at: new Date().toISOString() })
-      .eq("company_id", c.get("companyId"))
-      .eq("id", callId)
-      .is("voicemail_heard_at", null),
-  )
-    .then((result) => {
-      if (result.error) throw new Error(`voicemail heard mark failed: ${result.error.message}`);
-    })
-    .catch((error: unknown) => reportHandledFailure(env, "voicemail-heard-mark", error));
+  const mark = async () => {
+    try {
+      expectOk(
+        await getDb(env)
+          .from("calls")
+          .update({ voicemail_heard_at: new Date().toISOString() })
+          .eq("company_id", c.get("companyId"))
+          .eq("id", callId)
+          .is("voicemail_heard_at", null),
+        "voicemail heard mark",
+      );
+    } catch (error) {
+      await reportHandledFailure(env, "voicemail-heard-mark", error);
+    }
+  };
   const ctx = executionCtxOf(c);
-  if (ctx) ctx.waitUntil(marked);
-  else await marked;
+  if (ctx) ctx.waitUntil(mark());
+  else await mark();
 }
 
 /**

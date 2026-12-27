@@ -10,8 +10,8 @@ import { makeTranslate } from "@/i18n/translate";
 
 import {
   callEndReason,
-  callOutcomeLabel,
   callerName,
+  callOutcomeLabel,
   callsToReturn,
   foldCalls,
   formatCallDuration,
