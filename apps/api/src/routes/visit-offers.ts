@@ -92,14 +92,27 @@ async function taskToOffer(c: Context<AppEnv>, taskId: string) {
 
 type TaskToOffer = Awaited<ReturnType<typeof taskToOffer>>;
 
-async function offerTexts({ db, companyId, plan, conversationId }: TaskToOffer, startsAt: string[]) {
-  const { view, fromNumber } = await loadQuoteSendView(db, companyId, conversationId);
+/** How often this work comes back, once it was done before: the first time there is nothing to refer to. */
+async function comesBackEvery({ db, companyId, task }: TaskToOffer) {
+  if (task.series?.kind !== "after_done") return null;
+  const found = unwrap<{ occurrence_no: number | null }[]>(
+    await db.from("tasks").select("occurrence_no").eq("company_id", companyId).eq("id", task.id).limit(1),
+    "offered task",
+  );
+  return (found[0]?.occurrence_no ?? 1) > 1 ? task.series : null;
+}
+
+async function offerTexts(offered: TaskToOffer, startsAt: string[]) {
+  const { db, companyId, plan, conversationId } = offered;
+  const [{ view, fromNumber }, comesBack] = await Promise.all([
+    loadQuoteSendView(db, companyId, conversationId), comesBackEvery(offered),
+  ]);
   const { timezone } = await resolveDestinationClock(db, {
     companyId, phoneE164: view.contact_phone_e164, contactTimezone: view.contacts?.timezone ?? null, companyTimezone: plan.timezone,
   });
   const texts = visitOfferTexts({
     locale: resolveLocale(view.contacts?.locale ?? null, view.companies.locale ?? null),
-    businessName: view.companies.name, startsAt, timeZone: timezone, businessTimeZone: plan.timezone,
+    businessName: view.companies.name, startsAt, timeZone: timezone, businessTimeZone: plan.timezone, comesBack,
   });
   return { ...texts, view, fromNumber };
 }

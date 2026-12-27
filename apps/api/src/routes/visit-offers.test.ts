@@ -39,13 +39,15 @@ interface Options {
   booked?: Record<string, unknown>;
   hasTask?: boolean;
   contactZone?: string;
+  /** Which time the work comes back, a year after it was done. */
+  occurrence?: number;
 }
 
 function harness(options: Options = {}) {
   const env = completeEnv();
   const rest = new FakeRest(env);
   for (const table of ["companies", "conversations", "messages", "visit_offers", "opt_outs", "feature_flag_overrides", "messaging_registrations",
-    "contacts", "company_members", "push_subscriptions", "task_schedule_blocks", "notification_prefs"]) rest.table(table);
+    "contacts", "company_members", "push_subscriptions", "task_schedule_blocks", "notification_prefs", "tasks"]) rest.table(table);
   rest.insert("companies", { id: COMPANY, name: "Northline Plumbing", country: "CA", timezone: "America/Toronto" });
   rest.insert("conversations", {
     id: CONVERSATION, company_id: COMPANY, phone_number_id: LINE, contact_phone_e164: "+14165550148",
@@ -54,6 +56,7 @@ function harness(options: Options = {}) {
     contacts: { locale: null, timezone: options.contactZone ?? null },
   });
   rest.insert("visit_offers", { id: OFFER, company_id: COMPANY, conversation_id: CONVERSATION, message_id: null });
+  rest.insert("tasks", { id: TASK, company_id: COMPANY, occurrence_no: options.occurrence ?? null });
   const calls: Record<string, Record<string, unknown>[]> = {};
   const rpc = (name: string, answer: (args: Record<string, unknown>) => unknown) => {
     calls[name] = [];
@@ -73,6 +76,7 @@ function harness(options: Options = {}) {
       id: TASK, title: "Water heater, gate 4471", due_on: null, due_at: null, dispatch_estimate: null, windows: [], assigned_user_id: SAM,
       assignee_ids: [SAM], conversation_id: CONVERSATION, address: null, lat: null, lng: null, updated_at: "2027-01-01T00:00:00Z",
       done: false, scheduled_count: 0,
+      ...(options.occurrence ? { repeats: true, series: { id: "series", kind: "after_done", unit: "year", every: 1 } } : {}),
     }],
   }));
   rpc("api_busy_times", () => options.busy ?? []);
@@ -160,6 +164,11 @@ describe("POST /visit-offers/preview", () => {
     expect((await preview({ times: times.toReversed() })).json).toEqual({
       assignee_ids: [SAM], text: TEXT, times: [TIMES[0], { ...TIMES[1], busy: true }],
     });
+  });
+
+  it("says why it asks once the work has been done before, and not the first time", async () => {
+    expect((await harness({ occurrence: 2 }).preview()).json.text).toContain("Northline Plumbing: it's time for your yearly visit. Reply");
+    expect((await harness({ occurrence: 1 }).preview()).json.text).toContain("Northline Plumbing: when can we come by? Reply");
   });
 
   it("names the zone for a customer on another clock", async () => {

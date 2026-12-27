@@ -29,6 +29,19 @@ describe("the texts about times a customer can pick", () => {
     expect(estimateSegments(text).segments).toBeLessThanOrEqual(2);
   });
 
+  it("says why it asks when the work comes back", () => {
+    const opening = (every: number, unit: "week" | "month" | "year", locale: "en" | "fr-CA" = "en") =>
+      visitOfferTexts({ ...toronto, locale, startsAt, comesBack: { every, unit } }).text.split("\n")[0];
+    expect(opening(1, "year")).toBe("Brightside Plumbing: it's time for your yearly visit. Reply with the number that suits you.");
+    expect(opening(12, "month")).toContain("your yearly visit.");
+    expect(opening(6, "month")).toContain("it's time for your 6-month visit.");
+    expect(opening(2, "week")).toContain("it's time for your next visit.");
+    expect(opening(1, "year", "fr-CA")).toBe(
+      "Brightside Plumbing : c'est le moment de votre visite annuelle. Répondez avec le numéro de votre choix.",
+    );
+    expect(opening(3, "month", "fr-CA")).toContain("votre visite trimestrielle.");
+  });
+
   it("names the time zone when the business is on another clock", () => {
     const { text, booked } = visitOfferTexts({ ...toronto, locale: "en", startsAt, timeZone: "America/Chicago" });
     expect(text).toContain("1: Tue, Jan 5 at 7:00 AM, Central Time");
