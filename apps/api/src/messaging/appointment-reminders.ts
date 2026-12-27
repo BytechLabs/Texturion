@@ -17,6 +17,7 @@
  */
 import {
   APPOINTMENT_CONFIRMED_EVENT,
+  companyLocalDate,
   copyFor,
   EN_COPY,
   FR_CA_COPY,
@@ -32,6 +33,7 @@ import { insertConversationEvents } from "../routes/core/events";
 import { unwrap, unwrapOptional } from "../routes/core/http";
 import {
   lastSendableInstantBefore,
+  nextSendableInstant,
   resolveDestinationClock,
 } from "./destination-clock";
 import { loadAutomaticTextSettings } from "./automatic-text-settings";
@@ -97,6 +99,54 @@ export function planReminders(input: {
       send_at: planned.at.toISOString(),
     }));
 }
+
+/** How long before the visit a reminder must arrive to be worth sending. */
+const REMINDER_LEAD_MS = 3_600_000;
+
+/**
+ * The hour a reminder may go when its own hour is in the customer's night.
+ *
+ * #237's fourth acceptance criterion: "No reminder ever fires after a STOP or
+ * OUTSIDE THE LEGAL SEND WINDOW." The STOP half is asked again at fire time.
+ * This half has to be settled here, because nobody is there to answer it when
+ * an offset lands wherever the arithmetic puts it.
+ *
+ * Later the same morning when that still leaves the customer an hour, so "the
+ * day before" stays the day before. Otherwise back to the evening before: two
+ * hours ahead of a 7am job is 5am, and 8am is after the van.
+ */
+function sendableReminderInstant(
+  clock: { timezone: string; region: string | null },
+  at: Date,
+  visitAt: Date,
+): Date | null {
+  const opens = nextSendableInstant(clock.timezone, clock.region, at);
+  if (opens === null) return at;
+  if (
+    companyLocalDate(clock.timezone, opens) === companyLocalDate(clock.timezone, at) &&
+    visitAt.getTime() - opens.getTime() >= REMINDER_LEAD_MS
+  ) {
+    return opens;
+  }
+  return lastSendableInstantBefore(clock.timezone, clock.region, at);
+}
+
+/**
+ * "Today" and "tomorrow" in a rule are written for the hour the rule names. When
+ * the night moved the text to another day they would be wrong, so they become the
+ * visit's own day.
+ */
+function namesTheVisitDay(
+  body: string,
+  days: { visitDay: string | null; meant: string | null; sent: string | null },
+): string {
+  if (days.meant === days.sent) return body;
+  const word = days.meant === days.visitDay ? TODAY : TOMORROW;
+  return body.replaceAll(word, "{job_day}");
+}
+
+const TODAY = /(?<!\p{L})(?:today|aujourd['’]hui)(?!\p{L})/giu;
+const TOMORROW = /(?<!\p{L})(?:tomorrow|demain)(?!\p{L})/giu;
 
 /**
  * Regenerate one job's reminders against the current rules.
@@ -185,7 +235,7 @@ export async function syncTaskReminders(
     const [y, m, d] = day.split("-").map(Number);
     dueAt = new Date(zonedToInstant({ y, m, d }, { h: 0, mi: 0 }, clock.timezone));
   }
-  let planned: PlannedReminder[] = [];
+  const planned: PlannedReminder[] = [];
   if (dueAt !== null && !task.reminders_off && clock && task.conversation_id) {
     const workspaceLocale = resolveLocale(null, task.companies?.locale);
     const contactLocale = resolveLocale(task.conversations?.contacts?.locale, workspaceLocale);
@@ -195,62 +245,49 @@ export async function syncTaskReminders(
       const stock = stockReminders.find((defaultRule) => defaultRule.offset_minutes === stockOffset);
       return stock ? { ...rule, body: stock.body } : rule;
     });
-    const rendered = new Map<string, string>();
-    for (const rule of localizedRules) {
-      if (rendered.has(rule.body)) continue;
-      const ctx = await resolveSendMergeFields(db, rule.body, {
-        companyId: input.companyId,
-        conversationId: task.conversation_id,
-        jobTaskId: input.taskId,
-        userId: input.userId,
-        timeZone: clock.timezone,
-        locale: STOCK_REMINDER_OFFSETS.has(rule.body) ? contactLocale : workspaceLocale,
-        now,
-      });
-      rendered.set(rule.body, applySendMergeFields(rule.body, {
-        ...ctx,
-        contactName: task.conversations?.contacts?.name,
-        businessName: task.companies?.name,
-      }));
-    }
-    planned = planReminders({
-      dueAt,
-      rules: localizedRules,
-      now,
-      render: (body) => rendered.get(body) ?? body,
-    });
-
-    // #237's fourth acceptance criterion: "No reminder ever fires after a STOP
-    // or OUTSIDE THE LEGAL SEND WINDOW."
-    //
-    // The STOP half is free — the firing job runs `runPreSendGates` at fire
-    // time. The quiet-hours half is not, and this is where it would have been
-    // missed: #233 asks the question at SCHEDULE time, in the route, because a
-    // person is there to answer it. Nobody is there when a reminder is
-    // computed, and an offset lands wherever the arithmetic puts it: two hours
-    // before a 7am job is 5am.
-    //
-    // Moved BACKWARD, never forward. `nextSendableInstant` defers to 8am, which
-    // is right for a message with no deadline and wrong for this one — 8am is
-    // after the 7am van. Earlier is always still before the job.
-    planned = planned
-      .map((reminder) => {
-        const at = new Date(reminder.send_at);
-        const legal = lastSendableInstantBefore(
-          clock.timezone,
-          clock.region ?? null,
-          at,
-        );
-        return legal === null
-          ? null
-          : { ...reminder, send_at: legal.toISOString() };
-      })
-      .filter((reminder): reminder is PlannedReminder => reminder !== null)
+    // Planned with the owner's words still unfilled: which day they may name
+    // depends on when the text can go.
+    const moved = planReminders({ dueAt, rules: localizedRules, now, render: (body) => body }).flatMap((reminder) => {
+      const at = new Date(reminder.send_at);
+      const legal = sendableReminderInstant(clock, at, dueAt);
+      if (legal === null) return [];
+      const visitDay = day ?? companyLocalDate(clock.timezone, dueAt);
+      return [{
+        ...reminder,
+        stock: STOCK_REMINDER_OFFSETS.has(reminder.body),
+        body: namesTheVisitDay(reminder.body, {
+          visitDay,
+          meant: companyLocalDate(clock.timezone, at),
+          sent: companyLocalDate(clock.timezone, legal),
+        }),
+        send_at: legal.toISOString(),
+      }];
+    })
       // Shifting back can land in the past — a job booked this morning for
       // 7am tomorrow has no legal slot left for its 2-hour reminder. The
       // future filter runs again rather than being trusted from before the
       // shift, because the shift is what can invalidate it.
       .filter((reminder) => new Date(reminder.send_at).getTime() > now.getTime());
+
+    for (const { stock, ...reminder } of moved) {
+      const ctx = await resolveSendMergeFields(db, reminder.body, {
+        companyId: input.companyId,
+        conversationId: task.conversation_id,
+        jobTaskId: input.taskId,
+        userId: input.userId,
+        timeZone: clock.timezone,
+        locale: stock ? contactLocale : workspaceLocale,
+        now,
+      });
+      planned.push({
+        ...reminder,
+        body: applySendMergeFields(reminder.body, {
+          ...ctx,
+          contactName: task.conversations?.contacts?.name,
+          businessName: task.companies?.name,
+        }),
+      });
+    }
   }
 
   const result = unwrap<{ outcome: string; added?: number; removed?: number }>(
@@ -296,7 +333,7 @@ export async function syncTaskReminders(
  */
 export async function confirmAppointmentFromReply(
   db: SupabaseClient,
-  input: { companyId: string; conversationId: string; body: string },
+  input: { companyId: string; conversationId: string; messageId: string; body: string },
 ): Promise<string | null> {
   if (!isAppointmentConfirmation(input.body)) return null;
 
@@ -330,6 +367,7 @@ export async function confirmAppointmentFromReply(
   );
   // 'already' is a customer replying twice, or replying to both reminders.
   // They confirmed once; saying so twice in the timeline would be noise.
+  if (result.outcome === "already") await countReplyAsRead(db, input, taskId);
   if (result.outcome !== "confirmed") return null;
 
   // #554: through the TYPED helper, so a type the union cannot express is a
@@ -355,6 +393,37 @@ export async function confirmAppointmentFromReply(
       payload: { task_id: taskId },
     },
   ]);
+  await countReplyAsRead(db, input, taskId);
 
   return taskId;
+}
+
+/**
+ * A reminder waits when the customer wrote after it was planned, so it can't
+ * talk over them. The yes a reminder asked for is no such thing, so the visit's
+ * other reminders go out as planned. Anything written after the yes still holds.
+ */
+async function countReplyAsRead(
+  db: SupabaseClient,
+  input: { companyId: string; messageId: string },
+  taskId: string,
+): Promise<void> {
+  const reply = unwrapOptional<{ created_at: string }>(
+    await db
+      .from("messages")
+      .select("created_at")
+      .eq("company_id", input.companyId)
+      .eq("id", input.messageId)
+      .maybeSingle(),
+    "confirming reply lookup",
+  );
+  if (!reply) return;
+  const { error } = await db
+    .from("scheduled_messages")
+    .update({ inbound_watermark: reply.created_at })
+    .eq("company_id", input.companyId)
+    .eq("task_id", taskId)
+    .eq("origin", "reminder")
+    .in("status", ["pending", "held"]);
+  if (error) throw new Error(`confirmed reminders still wait: ${error.message}`);
 }
