@@ -2330,7 +2330,7 @@ final class SettingsLogicTests: XCTestCase {
         // #192: the effective template is absent and not custom until set.
         XCTAssertNil(company.mctb_effective_message)
         XCTAssertFalse(company.mctb_message_is_custom)
-        // D297: nobody is asked anything until an owner turns it on.
+        // D301: nobody is asked anything until an owner turns it on.
         XCTAssertFalse(company.front_desk_enabled)
         // #393: signing is OFF unless the server says otherwise — D4's reversal
         // is the default. This is the assertion that catches a plain `Bool`

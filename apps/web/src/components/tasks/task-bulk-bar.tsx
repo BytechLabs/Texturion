@@ -29,7 +29,7 @@ import { useBulkTasks } from "@/lib/api/tasks";
 import type { BulkTasksBody } from "@/lib/api/tasks";
 import { useActiveMembers } from "@/lib/api/team";
 import type { Task } from "@/lib/api/types";
-import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
+import { useCanDeleteRecords, useDeletedToast } from "@/lib/hooks/use-records-delete";
 import type { BulkDone } from "@/lib/inbox/bulk-selection";
 import { bulkResultMessage } from "@/lib/inbox/bulk-selection";
 
@@ -118,6 +118,7 @@ export function TaskBulkBar({
   const tags = useTags().data?.data ?? [];
   const people = useActiveMembers();
   const bulk = useBulkTasks();
+  const announceDeleted = useDeletedToast();
   const [assigning, setAssigning] = useState(false);
   const allSelected = tasks.every((task) => selection.has(task.id));
   const openIds = new Set(tasks.map((task) => task.id));
@@ -126,7 +127,10 @@ export function TaskBulkBar({
   function run(body: Omit<BulkTasksBody, "ids" | "filter">) {
     bulk.mutate({ ...body, ids: [...selection] }, {
       onSuccess: (result) => {
-        toast.success(bulkResultMessage(BULK_DONE[body.action], result, t));
+        const message = bulkResultMessage(BULK_DONE[body.action], result, t);
+        const deleted = body.action === "delete" ? result.applied : [];
+        if (deleted.length > 0) announceDeleted(message, deleted.map(({ id }) => ({ kind: "task", id })));
+        else toast.success(message);
         onSelectionChange(null);
       },
       onError: () => toast.error(t("tasks.bulkFailed")),

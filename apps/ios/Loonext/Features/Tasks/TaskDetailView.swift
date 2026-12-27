@@ -509,25 +509,7 @@ private struct TaskDetailQuestions: ViewModifier {
                 // Closed without a choice.
                 if !isAsking { model.answerScope(nil) }
             }
-            .confirmationDialog(
-                text("contactsTasks.deleteScopeTitle"), isPresented: $model.asksDeleteScope, titleVisibility: .visible
-            ) {
-                Button(text("contactsTasks.deleteScopeThis"), role: .destructive) {
-                    model.askThenDelete(scope: TaskScope.this)
-                }
-                Button(text("contactsTasks.deleteScopeFuture"), role: .destructive) {
-                    model.askThenDelete(scope: TaskScope.future)
-                }
-                Button(text("common.cancel"), role: .cancel) {}
-            }
-            .confirmDialog(
-                text("contactsTasks.deleteTaskTitle"),
-                item: $model.confirmingDelete,
-                message: { AppStrings.translate(appLocale, "contactsTasks.deleteTaskBody", ["summary": $0.summary]) },
-                confirmLabel: text("contactsTasks.deleteTask")
-            ) { deletion in
-                model.delete(scope: deletion.scope)
-            }
+            .deleteScopeDialog(isPresented: $model.asksDeleteScope) { model.delete(scope: $0) }
     }
 
     private func text(_ key: String) -> String {
@@ -535,6 +517,8 @@ private struct TaskDetailQuestions: ViewModifier {
     }
 
     private func closeIfDeleted() {
-        if model.isDeleted { onClose() }
+        guard model.isDeleted else { return }
+        model.sayDeleted()
+        onClose()
     }
 }

@@ -274,6 +274,7 @@ const SUITES = [
   "email_sends",
   "alert_email_days",
   "quote_reminders",
+  "deleted_tasks_come_back",
   "visit_offers",
   "front_desk",
 ];

@@ -19,6 +19,9 @@ export const trashEn = {
   linkedJobLoadFailed: "Couldn't check the linked task.",
   linkedTask: "Linked to the task “{title}”",
   includesTask: "Includes the task “{title}”",
+  /** A task that repeats, deleted with the ones after it. */
+  includesLaterOne: "Includes the one after it",
+  includesLaterMany: "Includes the {count} after it",
   // For a server that doesn't send the title yet.
   linkedJob: "Linked task #{number}",
   includesJob: "Includes task #{number}",
@@ -79,6 +82,7 @@ export const trashEn = {
   kindContact: "Contact",
   kindFile: "File",
   kindPhoto: "Photo",
+  kindTask: "Task",
   contactDeleted: "Contact moved to Trash",
   unknownContact: "Unknown contact",
   messageCountOne: "{count} message",
@@ -114,6 +118,7 @@ export const trashEn = {
   purgeContact: "The contact {who} can't be brought back.",
   purgePhoto: "This photo can't be brought back.",
   purgeFile: "The file “{name}” can't be brought back.",
+  purgeTask: "The task “{title}” can't be brought back.",
   /** Nobody and nothing to name. */
   purgeUnnamed: "This can't be brought back.",
   deleteForeverType: "Type {word} to confirm",
@@ -135,6 +140,8 @@ export const trashFr: Translated<typeof trashEn> = {
   linkedJobLoadFailed: "Impossible de vérifier la tâche liée.",
   linkedTask: "Lié à la tâche « {title} »",
   includesTask: "Inclut la tâche « {title} »",
+  includesLaterOne: "Inclut la suivante",
+  includesLaterMany: "Inclut les {count} suivantes",
   linkedJob: "Tâche liée nº {number}",
   includesJob: "Inclut la tâche nº {number}",
 
@@ -193,6 +200,7 @@ export const trashFr: Translated<typeof trashEn> = {
   kindContact: "Contact",
   kindFile: "Fichier",
   kindPhoto: "Photo",
+  kindTask: "Tâche",
   contactDeleted: "Contact déplacé dans la corbeille",
   unknownContact: "Contact inconnu",
   messageCountOne: "{count} message",
@@ -228,6 +236,7 @@ export const trashFr: Translated<typeof trashEn> = {
   purgeContact: "Le contact {who} ne pourra pas être récupéré.",
   purgePhoto: "Cette photo ne pourra pas être récupérée.",
   purgeFile: "Le fichier « {name} » ne pourra pas être récupéré.",
+  purgeTask: "La tâche « {title} » ne pourra pas être récupérée.",
   purgeUnnamed: "Cet élément ne pourra pas être récupéré.",
   deleteForeverType: "Tapez {word} pour confirmer",
   confirmWord: "SUPPRIMER",

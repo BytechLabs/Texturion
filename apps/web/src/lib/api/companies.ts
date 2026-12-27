@@ -165,7 +165,7 @@ export interface CompanyPatch extends Partial<AutomaticTextSettings> {
   /** FEATURE-GAPS voice wave — missed-call text-back (O/A). */
   mctb_enabled?: boolean;
   mctb_message?: string | null;
-  /** D297 (O/A): ask somebody new the owner's questions. Null asks the product's own. */
+  /** D301 (O/A): ask somebody new the owner's questions. Null asks the product's own. */
   front_desk_enabled?: boolean;
   front_desk_questions?: AskedQuestion[] | null;
   /** #393 (O/A): sign the first outbound message to a contact with the business

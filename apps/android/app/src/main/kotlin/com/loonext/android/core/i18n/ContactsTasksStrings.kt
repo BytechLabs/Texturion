@@ -275,10 +275,8 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.bulkLabelAddedMany" to "Tagged {count} tasks",
         "contactsTasks.bulkLabelRemovedOne" to "Removed the tag from {count} task",
         "contactsTasks.bulkLabelRemovedMany" to "Removed the tag from {count} tasks",
-        "contactsTasks.bulkDeletedOne" to "Deleted {count} task",
-        "contactsTasks.bulkDeletedMany" to "Deleted {count} tasks",
-        "contactsTasks.bulkDeleteTitle" to "Delete the selected tasks?",
-        "contactsTasks.bulkDeleteBody" to "They are removed for everyone. The conversations and their messages stay.",
+        "contactsTasks.bulkDeletedOne" to "{count} task moved to Trash",
+        "contactsTasks.bulkDeletedMany" to "{count} tasks moved to Trash",
 
         // Bookings
         "contactsTasks.confirmed" to "Confirmed",
@@ -326,7 +324,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.addedFile" to "Added a file",
         "contactsTasks.addedFiles" to "Added {count} files",
         "contactsTasks.labelAddFailed" to "Couldn't add that tag. Try again.",
-        "contactsTasks.taskDeleted" to "Task deleted.",
+        "contactsTasks.taskDeleted" to "Task moved to Trash",
         "contactsTasks.newTaskTitleLabel" to "What needs doing?",
         "contactsTasks.newTaskTitlePlaceholder" to "Fix Maria's sink tomorrow 9am",
         "contactsTasks.newTaskTitleRequired" to "Give the task a title.",
@@ -343,17 +341,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.deleteTask" to "Delete task",
         "contactsTasks.deleteForbidden" to
             "Only an admin or the owner can delete tasks.",
-        "contactsTasks.deleteTaskTitle" to "Delete this task?",
-        "contactsTasks.deleteTaskBody" to
-            "This task has {summary}. Deleting it removes the task and its activity " +
-            "for everyone. This can't be undone.",
-        "contactsTasks.deleteSummaryNote" to "a note",
-        "contactsTasks.deleteSummaryNotes" to "{count} notes",
-        "contactsTasks.deleteSummaryFile" to "a file",
-        "contactsTasks.deleteSummaryFiles" to "{count} files",
-        "contactsTasks.deleteSummaryAnd" to "{first} and {second}",
         "contactsTasks.andJoiner" to " and ",
-        "contactsTasks.keepTask" to "Keep task",
         "contactsTasks.taskTitlePlaceholder" to "Task title",
         "contactsTasks.calendarHold" to "Calendar needs a decision",
         "contactsTasks.dueTime" to "Time",
@@ -1155,10 +1143,8 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.bulkLabelAddedMany" to "{count} tâches étiquetées",
         "contactsTasks.bulkLabelRemovedOne" to "Étiquette retirée de {count} tâche",
         "contactsTasks.bulkLabelRemovedMany" to "Étiquette retirée de {count} tâches",
-        "contactsTasks.bulkDeletedOne" to "{count} tâche supprimée",
-        "contactsTasks.bulkDeletedMany" to "{count} tâches supprimées",
-        "contactsTasks.bulkDeleteTitle" to "Supprimer les tâches sélectionnées ?",
-        "contactsTasks.bulkDeleteBody" to "Elles sont retirées pour tout le monde. Les conversations et leurs textos restent.",
+        "contactsTasks.bulkDeletedOne" to "{count} tâche mise à la corbeille",
+        "contactsTasks.bulkDeletedMany" to "{count} tâches mises à la corbeille",
 
         // Rendez-vous
         "contactsTasks.confirmed" to "Confirmée",
@@ -1206,7 +1192,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.addedFile" to "A ajouté un fichier",
         "contactsTasks.addedFiles" to "A ajouté {count} fichiers",
         "contactsTasks.labelAddFailed" to "Impossible d'ajouter cette étiquette. Réessayez.",
-        "contactsTasks.taskDeleted" to "Tâche supprimée.",
+        "contactsTasks.taskDeleted" to "Tâche mise à la corbeille",
         "contactsTasks.newTaskTitleLabel" to "Que faut-il faire ?",
         "contactsTasks.newTaskTitlePlaceholder" to "Réparer l'évier de Maria demain à 9h",
         "contactsTasks.newTaskTitleRequired" to "Donnez un titre à la tâche.",
@@ -1223,17 +1209,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.deleteTask" to "Supprimer la tâche",
         "contactsTasks.deleteForbidden" to
             "Seul un administrateur ou le propriétaire peut supprimer des tâches.",
-        "contactsTasks.deleteTaskTitle" to "Supprimer cette tâche ?",
-        "contactsTasks.deleteTaskBody" to
-            "Cette tâche contient {summary}. La supprimer retire la tâche et son " +
-            "activité pour tout le monde. Cette action est irréversible.",
-        "contactsTasks.deleteSummaryNote" to "une note",
-        "contactsTasks.deleteSummaryNotes" to "{count} notes",
-        "contactsTasks.deleteSummaryFile" to "un fichier",
-        "contactsTasks.deleteSummaryFiles" to "{count} fichiers",
-        "contactsTasks.deleteSummaryAnd" to "{first} et {second}",
         "contactsTasks.andJoiner" to " et ",
-        "contactsTasks.keepTask" to "Conserver la tâche",
         "contactsTasks.taskTitlePlaceholder" to "Titre de la tâche",
         "contactsTasks.calendarHold" to "Décision de calendrier requise",
         "contactsTasks.dueTime" to "Heure",

@@ -247,6 +247,8 @@ export async function maybeSendAwayReply(
     conversationId: string;
     fromE164: string;
     triggerBody: string;
+    /** Whether this business counts that text as an emergency. */
+    emergency: boolean;
     atUtc: Date;
   },
 ): Promise<void> {
@@ -266,6 +268,7 @@ export async function maybeSendAwayReply(
     to: line.to,
     body: line.awayReply,
     triggerBody: args.triggerBody,
+    emergency: args.emergency,
     clearance,
     throttleSeconds: line.throttleSeconds,
   });

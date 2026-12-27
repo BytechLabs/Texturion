@@ -2253,14 +2253,17 @@ describe("DELETE /v1/tasks/:id — soft-delete + role gate", () => {
     const del = stubRoute(rpcMatch(env, "delete_task"), () => ({
       outcome: options.outcome ?? "deleted",
     }));
+    const audit = stubRoute(restMatch(env, "POST", "audit_log"), () => []);
     return {
       lookup,
       del,
+      audit,
       all: [
         jwksRoute(auth),
         membersRoute(options.role ?? "admin"),
         lookup.route,
         del.route,
+        audit.route,
         ...reminderRoutes(),
       ],
     };
@@ -2276,13 +2279,16 @@ describe("DELETE /v1/tasks/:id — soft-delete + role gate", () => {
       memberApp,
     );
     expect(response.status).toBe(204);
-    // The atomic RPC ran once with the task + actor; the route writes nothing
-    // else (the RPC owns the task + attachment soft-deletes + the event).
+    // The atomic RPC ran once with the task + actor. Beside it the route only
+    // writes the history (the RPC owns the task, its files and the event).
     expect(stubs.del.calls).toHaveLength(1);
     expect(stubs.del.calls[0].body).toMatchObject({
       p_company_id: COMPANY_ID,
       p_task_id: TASK_ID,
       p_actor_user_id: auth.subject,
+    });
+    expect(stubs.audit.calls[0].body).toMatchObject({
+      action: "record.deleted", target_type: "task", target_id: TASK_ID,
     });
   });
 

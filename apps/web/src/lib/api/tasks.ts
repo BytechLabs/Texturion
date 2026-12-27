@@ -14,6 +14,7 @@ import { nextCursorParam } from "./pagination";
 import type { TaskListFilters } from "./task-filters";
 import { taskListKeyFilters, taskSearchParams } from './task-params';
 import type { TaskListRequest } from './task-params';
+import { refreshAfterRecordChange } from "./trash";
 import type { RepeatRequest, TaskScope } from "@/components/tasks/task-planning";
 import type {
   AddressProvenance,
@@ -166,7 +167,11 @@ export function useBulkTasks() {
         companyId,
         body,
       }),
-    onSuccess: () => {
+    onSuccess: (_result, { action }) => {
+      if (action === "delete") {
+        refreshAfterRecordChange(queryClient, companyId);
+        return;
+      }
       void queryClient.invalidateQueries({
         queryKey: keys.tasks.lists(companyId),
         refetchType: "active",
@@ -822,6 +827,7 @@ export function useDeleteTask(conversationId: string) {
     },
     onSettled: () => {
       invalidateTasks(queryClient, companyId);
+      void queryClient.invalidateQueries({ queryKey: [companyId, "trash"] });
       // #81: clear the source message's Task chip (has_task / promoted_task) in
       // the actor's own thread immediately — otherwise an archived task's chip
       // lingers and re-opens a now-removed task. Mirrors the create path.

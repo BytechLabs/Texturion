@@ -1,13 +1,17 @@
 "use client";
 
 import { ListSkeleton } from "@/components/ui/list-skeleton";
-import { FileText, ImageIcon, MessageSquare, MessagesSquare, Phone, StickyNote, Trash2, UserRound, Voicemail } from "lucide-react";
+import { FileText, ImageIcon, ListChecks, MessageSquare, MessagesSquare, Phone, StickyNote, Trash2, UserRound, Voicemail } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SettingsCard } from "@/components/settings/section";
+import { dayInZone } from "@/components/tasks/day-keys";
+import { useTaskClock } from "@/components/tasks/task-clock";
+import { showBookingCorrection } from "@/components/tasks/task-correction-toast";
+import { formatWhen, taskWhen } from "@/components/tasks/task-when";
 import { WarnBadge } from "@/components/settings/warn-badge";
 import { LoadError } from "@/components/ui/load-error";
 import { Button } from "@/components/ui/button";
@@ -48,6 +52,7 @@ const KIND_ICON: Record<TrashRow["kind"] | "note" | "photo", LucideIcon> = {
   file: FileText,
   note: StickyNote,
   photo: ImageIcon,
+  task: ListChecks,
 };
 
 function iconKind(row: TrashRow): keyof typeof KIND_ICON {
@@ -212,6 +217,19 @@ function TrashedWords({ row, words }: { row: TrashRow; words: string }) {
   );
 }
 
+/** "Booked Sat 10 AM": what tells two deleted tasks of one name apart. */
+function TaskTime({ task }: { task: Extract<TrashRow, { kind: "task" }>["task"] }) {
+  const t = useT();
+  const clock = useTaskClock();
+  const when = taskWhen(task, clock);
+  if (!when) return null;
+  const isPast = when.day < dayInZone(clock.now, clock.timeZone);
+  const words = when.booked
+    ? (isPast ? "thread.leadWasBooked" : "tasks.bookedWhen")
+    : (isPast ? "thread.leadWasDue" : "tasks.dueWhen");
+  return <p>{t(words, { when: formatWhen(when, clock, t) })}</p>;
+}
+
 /** What one deleted thing was, and the way back. */
 function TrashDetails({
   row,
@@ -237,7 +255,7 @@ function TrashDetails({
         ? t("trash.you")
         : (members.data?.data.find((m) => m.user_id === row.deleted_by_user_id)
             ?.display_name ?? t("trash.someone")));
-  const when = formatTimestamp(row.deleted_at, { style: "long", t });
+  const when = formatTimestamp(row.deleted_at, { style: "clock", t });
   const kind = kindLabel(row, t);
   const who = whoLabel(row, t);
   const words = wordsOf(row);
@@ -278,6 +296,10 @@ function TrashDetails({
                 : t(job.trashed ? "trash.includesJob" : "trash.linkedJob", { number: job.number })}
             </p>
           ))}
+          {row.kind === "task" && <TaskTime task={row.task} />}
+          {row.kind === "task" && row.task.later > 0 && (
+            <p>{t(row.task.later === 1 ? "trash.includesLaterOne" : "trash.includesLaterMany", { count: row.task.later })}</p>
+          )}
           <p className="text-muted-foreground">
             {deletedBy
               ? t("trash.deletedByLine", { when, who: deletedBy })
@@ -295,8 +317,9 @@ function TrashDetails({
             onClick={() => {
               setError(null);
               restore.mutate([{ kind: row.kind, id: row.id }], {
-                onSuccess: ({ scheduledMissed }) => {
+                onSuccess: ({ scheduledMissed, corrections }) => {
                   toast.success(restoreNotice(t, scheduledMissed));
+                  for (const correction of corrections) showBookingCorrection(correction);
                   onClose();
                 },
                 onError: (cause) =>

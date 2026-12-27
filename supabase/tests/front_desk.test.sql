@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 begin;
 
--- D297: the front desk asks somebody new the owner's questions, one at a time.
+-- D301: the front desk asks somebody new the owner's questions, one at a time.
 create function pg_temp.hear(p_company uuid, p_conversation uuid, p_body text, p_leave boolean default false, p_asks boolean default false)
 returns boolean language plpgsql as $$
 declare

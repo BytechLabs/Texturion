@@ -1,4 +1,4 @@
--- D297: when somebody new writes and nobody answers, the owner's own questions
+-- D301: when somebody new writes and nobody answers, the owner's own questions
 -- go out one at a time. Off until an owner turns it on.
 alter table public.companies
   add column front_desk_enabled boolean not null default false,

@@ -137,7 +137,7 @@ export interface AutomatedCopy {
    * `onMyWayText`.
    */
   onMyWay: string;
-  /** D297: what the front desk asks when the owner wrote nothing else, and its thank you. */
+  /** D301: what the front desk asks when the owner wrote nothing else, and its thank you. */
   frontDeskAddress: string;
   frontDeskPhoto: string;
   frontDeskName: string;

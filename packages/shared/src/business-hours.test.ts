@@ -181,3 +181,29 @@ describe("isAfterHours with no hours set", () => {
     expect(isAfterHours("America/Toronto", {}, wednesdayNoon, shortDay)).toBe(true);
   });
 });
+
+describe("a shift that runs past midnight", () => {
+  const TZ = "America/Toronto";
+  const fridayNight = { fri: { open: "18:00", close: "02:00" } };
+  // Summer time, so local time is UTC minus four. 2026-07-03 is a Friday.
+  const at = (utc: string) => new Date(utc);
+
+  it.each([
+    ["Friday 7 PM", "2026-07-03T23:00:00Z", false],
+    ["Saturday 1 AM", "2026-07-04T05:00:00Z", false],
+    ["Saturday 2 AM", "2026-07-04T06:00:00Z", true],
+    ["Friday 1 AM", "2026-07-03T05:00:00Z", true],
+    ["Saturday 7 PM", "2026-07-04T23:00:00Z", true],
+  ])("%s", (_when, utc, closed) => {
+    expect(isAfterHours(TZ, fridayNight, at(utc))).toBe(closed);
+  });
+
+  it("follows the date the shift began on", () => {
+    const night = at("2026-07-04T05:00:00Z"); // Saturday 1 AM
+    expect(isAfterHours(TZ, fridayNight, night, [{ from: "2026-07-04", to: "2026-07-04", hours: null }])).toBe(false);
+    expect(isAfterHours(TZ, fridayNight, night, [{ from: "2026-07-03", to: "2026-07-03", hours: null }])).toBe(true);
+    expect(isAfterHours(TZ, {}, night, [
+      { from: "2026-07-03", to: "2026-07-03", hours: { open: "18:00", close: "02:00" } },
+    ])).toBe(false);
+  });
+});

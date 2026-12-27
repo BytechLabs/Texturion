@@ -682,7 +682,7 @@ data class CompanyView(
     /** Server-resolved template that will actually send (custom else default). */
     val mctb_effective_message: String? = null,
     val mctb_message_is_custom: Boolean = false,
-    /** D297: somebody new is asked these when nobody answers. */
+    /** D301: somebody new is asked these when nobody answers. */
     val front_desk_enabled: Boolean = false,
     val front_desk_effective_questions: List<AskedQuestion> = emptyList(),
     /** What a question of each kind starts as. Empty for one only the owner can write. */

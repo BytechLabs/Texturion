@@ -111,7 +111,7 @@ const TENANT_TABLES = new Set([
   "task_subscribers", "task_notify_windows",
   // #689 C: who is on a task.
   "task_assignees", "task_schedule_blocks", "member_time_off", "visit_offers",
-  // D297: one round of the front desk's questions.
+  // D301: one round of the front desk's questions.
   "front_desk_runs",
   // #690: references, relations and the per-workspace task counter.
   "record_references", "task_links", "task_counters",
@@ -256,14 +256,6 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
   "messaging/receipt-reconcile.ts::messages": {
     count: 1,
     why: "Finds a bounded batch across workspaces. The claim uses each row's company ID.",
-  },
-  // #294: not a table read at all. `db.storage.from("attachments")` is the
-  // BUCKET api, and the scanner cannot tell the two `.from()` calls apart. The
-  // path it signs came out of a row two statements earlier that WAS scoped by
-  // company_id, so nothing here widens what the caller could already reach.
-  "routes/job-photos.ts::attachments": {
-    count: 1,
-    why: "the storage bucket, not the table; the path came from a company-scoped row above it",
   },
   "attachments/sweep.ts::egress_events": {
     count: 1,

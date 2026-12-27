@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { showNoticesAtTopOf } from "@/components/ui/sonner";
 import { useT } from "@/i18n/provider";
 import { useConversationEvents } from "@/lib/api/conversations";
 import {
@@ -490,6 +491,10 @@ export function MessageList({
     watcher.observe(el);
     if (waitingRef.current) watcher.observe(waitingRef.current);
     return () => watcher.disconnect();
+  }, [listPending]);
+
+  useEffect(() => {
+    if (!listPending && scrollRef.current) return showNoticesAtTopOf(scrollRef.current);
   }, [listPending]);
 
   // A window shorter than the viewport never scrolls, so it asks on its own.

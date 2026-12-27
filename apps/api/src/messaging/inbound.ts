@@ -482,6 +482,7 @@ export async function finishThreadedInbound(
       await confirmAppointmentFromReply(db, {
         companyId,
         conversationId: threaded.conversation_id,
+        messageId: threaded.message_id,
         body,
       });
     } catch (error_) {
@@ -648,7 +649,7 @@ export async function finishThreadedInbound(
       }
     }
   }
-  // D297: somebody new is asked the owner's questions, starting a minute from
+  // D301: somebody new is asked the owner's questions, starting a minute from
   // now. The first one carries the away reply, so that isn't sent here as well.
   let isAsking = false;
   if (carrier && threaded.created && company?.front_desk_enabled) {
@@ -682,6 +683,7 @@ export async function finishThreadedInbound(
         conversationId: threaded.conversation_id,
         fromE164,
         triggerBody: body,
+        emergency,
         atUtc: new Date(),
       });
     } catch (error_) {
@@ -711,6 +713,7 @@ export async function finishThreadedInbound(
       from: toE164,
       to: fromE164,
       triggerBody: body,
+      emergency,
     });
   }
 

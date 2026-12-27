@@ -54,7 +54,7 @@ internal fun addableQuestions(questions: List<AskedQuestion>): List<String> = wh
     else -> QUESTION_KINDS.keys.filter { kind -> kind == OWN_QUESTION || questions.none { it.kind == kind } }
 }
 
-/** Whether somebody new is asked what the crew needs to know, and in which words (D297). */
+/** Whether somebody new is asked what the crew needs to know, and in which words (D301). */
 @Composable
 internal fun FrontDeskCard(
     scope: SettingsScope,

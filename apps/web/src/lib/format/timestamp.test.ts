@@ -38,7 +38,7 @@ describe("#720 formatTimestamp", () => {
     expect(label("2026-11-11T13:00:00Z", "schedule")).toBe("Wed 8 AM");
     expect(label("2026-11-20T13:00:00Z", "schedule")).toBe("Nov 20, 8 AM");
     expect(label("2027-01-04T13:00:00Z", "schedule")).toBe("Jan 4, 8 AM");
-    expect(label("2026-11-11T13:00:00Z", "schedule", fr)).toBe("mer. 08 h");
+    expect(label("2026-11-11T13:00:00Z", "schedule", fr)).toBe("mer. 08\u{A0}h");
   });
 
   it("TS-2: yesterday and tomorrow say so, with the time when there is room", () => {

@@ -7,6 +7,8 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.newCustomerQuestionsBody" to "Somebody new texts and nobody can answer? They can be asked for the address, a photo and their name, one text at a time. Turn it on under Settings, Automatic texts. You choose the questions.",
         "whatsNew.customerPicksTitle" to "Let your customer pick the time",
         "whatsNew.customerPicksBody" to "Press “Let them pick” where you book a visit. Your customer gets one text with two or three free times and answers with a number. The visit is booked and they get a text that says so.",
+        "whatsNew.deletedTasksComeBackTitle" to "Bring back a deleted task",
+        "whatsNew.deletedTasksComeBackBody" to "Deleted a task by mistake? Press Undo, or open the Trash within 30 days and restore it. It comes back with its notes, photos and visits, and a customer who was told it’s canceled hears that it’s on again.",
         "whatsNew.onMyWayFromTaskTitle" to "Say you’re on your way from the task",
         "whatsNew.onMyWayFromTaskBody" to "On the day of a visit, open the task and press On my way beside the customer’s name. Pick how many minutes, and they get the text. The task then tells everybody who is on the way, and about when.",
         "whatsNew.doThisAgainTitle" to "Yearly work comes back by itself",
@@ -25,8 +27,6 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.bookFromTheTaskBody" to "A task now shows every visit still ahead. Press one to change the time or who goes, or press “Book a time” for the first one. A visit comes off in the same place, and Undo puts it back.",
         "whatsNew.crewsShareARowTitle" to "A crew is one row in the Planner",
         "whatsNew.crewsShareARowBody" to "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together.",
-        "whatsNew.visitSaysWhereTitle" to "Every visit says where to go",
-        "whatsNew.visitSaysWhereBody" to "The Planner shows whose visit it is and the street, so nobody has to open the task to find out. Press the task’s name to see the rest.",
     )
 
     override val frCA = mapOf(
@@ -34,6 +34,8 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.newCustomerQuestionsBody" to "Un nouveau client texte et personne ne peut répondre? On peut lui demander l’adresse, une photo et son nom, un texto à la fois. Activez-le dans Réglages, Textos automatiques. Vous choisissez les questions.",
         "whatsNew.customerPicksTitle" to "Laissez votre client choisir l’heure",
         "whatsNew.customerPicksBody" to "Touchez « Laisser choisir » en planifiant une visite. Votre client reçoit deux ou trois heures libres et répond par un numéro. La visite est planifiée et un texto le lui confirme.",
+        "whatsNew.deletedTasksComeBackTitle" to "Récupérez une tâche supprimée",
+        "whatsNew.deletedTasksComeBackBody" to "Tâche supprimée par erreur ? Touchez Annuler, ou restaurez-la depuis la corbeille dans les 30 jours. Elle revient avec ses notes, photos et visites, et le client averti de l’annulation apprend que c’est maintenu.",
         "whatsNew.onMyWayFromTaskTitle" to "Dites « En route » depuis la tâche",
         "whatsNew.onMyWayFromTaskBody" to "Le jour de la visite, ouvrez la tâche et touchez En route à côté du nom du client. Choisissez les minutes et le client reçoit le texto. La tâche dit ensuite à tout le monde qui est en route, et vers quelle heure.",
         "whatsNew.doThisAgainTitle" to "L’entretien annuel revient tout seul",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.bookFromTheTaskBody" to "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va, ou « Planifier une visite » pour la première. Une visite se retire au même endroit, et « Annuler » la remet.",
         "whatsNew.crewsShareARowTitle" to "Une équipe tient sur une ligne dans le Planificateur",
         "whatsNew.crewsShareARowBody" to "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
-        "whatsNew.visitSaysWhereTitle" to "Chaque visite dit où aller",
-        "whatsNew.visitSaysWhereBody" to "Le Planificateur montre pour qui est la visite et la rue, sans avoir à ouvrir la tâche. Appuyez sur le nom de la tâche pour voir le reste.",
     )
 }

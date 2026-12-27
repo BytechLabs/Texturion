@@ -65,6 +65,10 @@ describe("the sentence of an audit row", () => {
     ["Sam Rivera moved the conversation with Maria Alvarez to the Trash", {
       action: "record.deleted", target_type: "conversation", target_name: "Maria Alvarez",
     }],
+    [`Sam Rivera moved "Swap the faucet" to the Trash`, {
+      action: "record.deleted", target_type: "task", target_name: "Swap the faucet",
+    }],
+    ["Sam Rivera erased a task for good", { action: "record.purged", target_type: "task" }],
     ["Loonext erased a voicemail from a customer after 30 days in the Trash", {
       action: "record.purged", target_type: "voicemail", actor_user_id: null, actor_name: null,
       after: { by: "trash_expiry" },

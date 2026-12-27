@@ -97,7 +97,7 @@ describe("the outbound gate cannot be bypassed (#331)", () => {
     expect(dispatchers).toEqual([
       // Away reply and missed-call text-back both come through here.
       "messaging/auto-send.ts",
-      // D297: the owner's questions, a minute after somebody new wrote.
+      // D301: the owner's questions, a minute after somebody new wrote.
       "messaging/front-desk.ts",
       // The missed-call text-back's own dispatch.
       "messaging/missed-call.ts",

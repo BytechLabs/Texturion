@@ -14,6 +14,7 @@ const { apiFetch } = vi.hoisted(() => ({
   apiFetch: vi.fn<(path: string, options?: { method?: string; body?: unknown }) => Promise<unknown>>(),
 }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
 vi.mock("@/lib/company/provider", () => ({
   useCompanyId: () => "c-1",

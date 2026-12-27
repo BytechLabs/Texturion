@@ -20,6 +20,12 @@ struct TrashDetails: Codable, Sendable {
     var linked_tasks: [TrashLinkedTask]? = nil
     var file_name: String? = nil
     var content_type: String? = nil
+    var title: String? = nil
+    /// The later ones of a task's repeat that were deleted with it, and come back with it.
+    var later: Int? = nil
+    var scheduled_at: String? = nil
+    var due_on: String? = nil
+    var due_at: String? = nil
 }
 
 struct TrashRow: Codable, Sendable {
@@ -35,6 +41,7 @@ struct TrashRow: Codable, Sendable {
     var voicemail: TrashDetails? = nil
     var contact: TrashDetails? = nil
     var file: TrashDetails? = nil
+    var task: TrashDetails? = nil
 
     /// A call and its voicemail share one id, so the id alone is not a key.
     var rowKey: String { "\(kind):\(id)" }
@@ -48,6 +55,7 @@ struct TrashRow: Codable, Sendable {
         case "voicemail": return voicemail
         case "contact": return contact
         case "file": return file
+        case "task": return task
         default: return nil
         }
     }
@@ -59,7 +67,7 @@ struct TrashRepository: Sendable {
     func list(companyId: String, cursor: String? = nil, limit: Int = 50) async throws -> Page<TrashRow> {
         try await api.get(
             "/v1/trash",
-            query: ["cursor": cursor, "limit": String(limit), "include": "files"],
+            query: ["cursor": cursor, "limit": String(limit), "include": "files,tasks"],
             companyId: companyId
         )
     }
@@ -113,6 +121,8 @@ enum TrashText {
             return AppStrings.translate(locale, note ? "trash.kindNote" : "trash.kindMessage")
         case "call":
             return AppStrings.translate(locale, "trash.kindCall")
+        case "task":
+            return AppStrings.translate(locale, "trash.kindTask")
         default:
             return AppStrings.translate(locale, "trash.kindVoicemail")
         }
@@ -136,9 +146,13 @@ enum TrashText {
         trimmed(row.file?.file_name)
     }
 
-    /// Whose it is. A file on a task without a customer goes by its own name.
+    private static func taskTitle(_ row: TrashRow) -> String? {
+        trimmed(row.task?.title)
+    }
+
+    /// Whose it is. A task, and a file on a task without a customer, goes by its own name.
     static func whoLabel(_ row: TrashRow, locale: String?) -> String {
-        if let who = customerLabel(row) ?? fileName(row) { return who }
+        if let who = taskTitle(row) ?? customerLabel(row) ?? fileName(row) { return who }
         return row.kind == "file"
             ? kindLabel(row, locale: locale)
             : AppStrings.translate(locale, "trash.unknownContact")
@@ -149,6 +163,9 @@ enum TrashText {
         if isPhoto(row) { return AppStrings.translate(locale, "trash.purgePhoto") }
         if let name = fileName(row) {
             return AppStrings.translate(locale, "trash.purgeFile", ["name": name])
+        }
+        if let title = taskTitle(row) {
+            return AppStrings.translate(locale, "trash.purgeTask", ["title": title])
         }
         guard let who = customerLabel(row), let key = purgeKey(row) else {
             return AppStrings.translate(locale, "trash.purgeUnnamed")
@@ -183,6 +200,27 @@ enum TrashText {
         )
     }
 
+    /// "Booked Sat 10 AM": what tells two deleted tasks of one name apart. Nil when nobody gave it a time.
+    static func timeLine(_ row: TrashRow, clock: TaskClock, locale: String?) -> String? {
+        guard let task = row.task,
+              let when = taskWhen(
+                  scheduledAt: task.scheduled_at, dueOn: task.due_on, dueAt: task.due_at, clock: clock
+              )
+        else { return nil }
+        let isPast = when.day < clock.today
+        let booked = isPast ? "thread.leadWasBooked" : "contactsTasks.bookedWhen"
+        let due = isPast ? "thread.leadWasDue" : "contactsTasks.dueWhen"
+        let said = formatWhen(when, clock: clock, underHeading: false, locale: locale)
+        return AppStrings.translate(locale, when.booked ? booked : due, ["when": said])
+    }
+
+    /// "Includes the 3 after it": the ones of its repeat that come back with it. Nil when it is alone.
+    static func laterLine(_ row: TrashRow, locale: String?) -> String? {
+        guard let later = row.task?.later, later > 0 else { return nil }
+        let key = later == 1 ? "trash.includesLaterOne" : "trash.includesLaterMany"
+        return AppStrings.translate(locale, key, ["count": String(later)])
+    }
+
     /// SF Symbol for what the row is.
     static func symbol(_ row: TrashRow) -> String {
         switch row.kind {
@@ -191,6 +229,7 @@ enum TrashText {
         case "conversation": return "bubble.left.and.bubble.right"
         case "message": return row.details?.direction == MessageDirection.note ? "note.text" : "bubble.left"
         case "call": return "phone"
+        case "task": return "checklist"
         default: return "recordingtape"
         }
     }
@@ -219,6 +258,8 @@ enum TrashText {
             let kind = kindLabel(row, locale: locale)
             if customerLabel(row) == nil { return isPhoto(row) && fileName(row) != nil ? kind : "" }
             return isPhoto(row) ? kind : fileName(row) ?? kind
+        case "task":
+            return customerLabel(row) ?? ""
         case "conversation":
             let count = details?.message_count ?? 0
             let key = count == 1 ? "trash.messageCountOne" : "trash.messageCountMany"

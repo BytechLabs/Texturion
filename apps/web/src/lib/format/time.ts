@@ -7,6 +7,21 @@ import type { Locale } from "@loonext/shared";
 import { makeTranslate } from '@/i18n/translate';
 import type { Translate } from '@/i18n/translate';
 
+/** "9 h 30" is one time, so it never breaks over two lines. */
+const unbroken = (text: string) => text.replaceAll(/(?<=\d) h(?: (?=\d))?/g, (joint) => joint.replaceAll(" ", "\u{A0}"));
+
+type Moment = Parameters<Intl.DateTimeFormat["formatRange"]>[0];
+
+class UnbrokenTimes extends Intl.DateTimeFormat {
+  override format(date?: Date | number) {
+    return unbroken(super.format(date));
+  }
+
+  override formatRange(start: Moment | bigint, end: Moment | bigint) {
+    return unbroken(super.formatRange(start as Date, end as Date));
+  }
+}
+
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
 /** One date formatter per locale, zone and options: building one costs far more than using it. */
@@ -18,7 +33,7 @@ export function getFormatter(
   const key = `${locale}|${timeZone}|${JSON.stringify(options)}`;
   let formatter = formatters.get(key);
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone });
+    formatter = new UnbrokenTimes(locale, { ...options, timeZone });
     formatters.set(key, formatter);
   }
   return formatter;

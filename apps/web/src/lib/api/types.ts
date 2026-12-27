@@ -576,7 +576,7 @@ export interface CompanyView {
   mctb_effective_message: string;
   /** #192: true when the owner's own text is in effect. */
   mctb_message_is_custom: boolean;
-  /** D297: somebody new is asked these when nobody answers. */
+  /** D301: somebody new is asked these when nobody answers. */
   front_desk_enabled: boolean;
   front_desk_effective_questions: AskedQuestion[];
   /** What a question of each kind starts as. Empty for one only the owner can write. */

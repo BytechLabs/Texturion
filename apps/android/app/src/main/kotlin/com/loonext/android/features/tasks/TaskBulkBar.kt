@@ -17,13 +17,12 @@ import com.loonext.android.core.model.Tag
 import com.loonext.android.core.model.Task
 import com.loonext.android.features.inbox.bulkResultMessage
 import com.loonext.android.ui.common.ActionGroup
-import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.SelectionBar
 import com.loonext.android.ui.common.SelectionMainAction
 
-private enum class BulkChoice { People, Priority, Tags, Delete }
+private enum class BulkChoice { People, Priority, Tags }
 
 private object BulkTaskMenu {
     const val SELECT_ALL = "select-all"
@@ -97,7 +96,7 @@ internal fun BoxScope.TaskBulkBar(
                     BulkTaskMenu.PRIORITY -> choosing = BulkChoice.Priority
                     BulkTaskMenu.TAGS -> choosing = BulkChoice.Tags
                     BulkTaskMenu.NOT_DONE -> send(BulkTaskChange("mark_undone"))
-                    BulkTaskMenu.DELETE -> choosing = BulkChoice.Delete
+                    BulkTaskMenu.DELETE -> send(BulkTaskChange("delete"))
                 }
             },
         )
@@ -126,15 +125,6 @@ internal fun BoxScope.TaskBulkBar(
             selectedLabelIds = picked.map { task -> task.labels.map { it.id } },
             onAdd = { send(BulkTaskChange("add_label", tagId = it.id)) },
             onRemove = { send(BulkTaskChange("remove_label", tagId = it.id)) },
-            onDismiss = { choosing = null },
-        )
-
-        BulkChoice.Delete -> ConfirmDialog(
-            title = t("contactsTasks.bulkDeleteTitle"),
-            body = t("contactsTasks.bulkDeleteBody"),
-            confirmLabel = t("common.delete"),
-            destructive = true,
-            onConfirm = { send(BulkTaskChange("delete")) },
             onDismiss = { choosing = null },
         )
 

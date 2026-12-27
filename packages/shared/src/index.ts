@@ -808,7 +808,7 @@ export {
   visitOfferTexts,
   type VisitOfferTexts,
 } from "./visit-offers";
-// D297: the front desk's questions, when it stops, and what an answer fills in.
+// D301: the front desk's questions, when it stops, and what an answer fills in.
 export {
   FRONT_DESK_CUSTOMERS_A_DAY,
   FRONT_DESK_DEFAULT_QUESTIONS,

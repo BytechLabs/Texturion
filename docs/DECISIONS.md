@@ -12071,7 +12071,28 @@ The crew works from the task on the day: the address, Directions, the checklist 
 - A task that is only due today doesn't have it: nobody said they were coming.
 - **On the website the task's number is in its menu**, as the heading, and no longer a line of its own under the title. The phones have it in the bar at the top.
 
-## D297 - the front desk asks what the crew needs to know
+## D300 - a deleted task comes back (amends D150)
+
+A text, a call, a customer and a file each waited in the Trash for 30 days. A task didn't. It was gone at once, its files were erased after 15 minutes, and the only protection was a question in front of it. The one thing a crew works from all day was the one thing nobody could get back.
+
+- **A task goes to the Trash like everything else, at once, with "Undo" and "View Trash"**, from the task, from its row, and when several are picked. The question in front of it is gone. Only a task that repeats asks something, because "delete" means two things there: this one, or this and the ones after it.
+- **It comes back whole**: its notes, photos, checklist, people, visits, reminders and shared photo links. The later ones of its repeat that went with it come back too, and the Trash says how many.
+- **The customer hears both.** Whoever was told about a visit gets "Your appointment was canceled." after ten minutes, and nothing when it is undone before that. Brought back later, they get a text that it is on again, and the notice says so.
+- **It never was gone, so nothing says that it was.** The conversation and the task's history lose the line about the deletion.
+- **The Trash shows when it was booked or due.** Several tasks share a name and a customer, and the time tells them apart.
+- **What took its place stays.** Where a repeat had made the next one meanwhile, that one goes again unless somebody has worked with it. Where the same text was made into a task again, both stay, each with its own tick.
+- **A task whose conversation is in the Trash comes back with that**, and isn't listed twice. One whose text or call was erased for good can't come back.
+- Only an owner or an admin deletes and restores, as before. Tasks deleted in the 30 days before this are in the Trash too, without the files that were already erased.
+- An app from before this doesn't ask for tasks, so its Trash looks as it did.
+
+## D297 - a reminder names the right day, and a yes lets the next one go (amends D158)
+
+- **A reminder that falls in the customer's night goes at the first allowed hour of the same day**, when that is still an hour before the visit. "The day before" then stays the day before. Only when it can't does it go the evening before, as D158 says.
+- **When the night moves a text to another day, "today" and "tomorrow" in it become the visit's day**, in the owner's own words too. A text at 7 PM that says "today" about 8 AM the next morning sends a customer home for nothing.
+- **"C" to one reminder doesn't hold the next.** A reminder waits when the customer wrote after it was planned, so it can't talk over them. The yes it asked for is no such thing. Anything they write after that still holds it.
+
+
+## D301 - the front desk asks what the crew needs to know
 
 Somebody new texts at eight in the evening that their shower leaks. The away reply says when the crew is back, and in the morning somebody still has to ask where it is, what it looks like and who they are. The next business has often answered by then.
 

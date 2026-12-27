@@ -57,7 +57,7 @@ interface HeardText {
 }
 
 /**
- * A customer's text arrived at a workspace whose front desk is on (D297).
+ * A customer's text arrived at a workspace whose front desk is on (D301).
  * True while the front desk is talking with them, so nothing else answers.
  */
 export async function frontDeskHears(env: Env, db: SupabaseClient, text: HeardText): Promise<boolean> {
@@ -288,6 +288,8 @@ async function leaveToAwayReply(
       conversationId,
       fromE164: run.phone_e164,
       triggerBody: said.at(-1)?.body ?? "",
+      // An emergency ends the questions when it arrives, so this is none.
+      emergency: false,
       atUtc: now,
     });
   }

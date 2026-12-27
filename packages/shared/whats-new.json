@@ -36,6 +36,19 @@
       }
     },
     {
+      "id": "deletedTasksComeBack",
+      "date": "2026-12-27",
+      "href": "/tasks",
+      "en": {
+        "title": "Bring back a deleted task",
+        "body": "Deleted a task by mistake? Press Undo, or open the Trash within 30 days and restore it. It comes back with its notes, photos and visits, and a customer who was told it’s canceled hears that it’s on again."
+      },
+      "fr": {
+        "title": "Récupérez une tâche supprimée",
+        "body": "Tâche supprimée par erreur ? Touchez Annuler, ou restaurez-la depuis la corbeille dans les 30 jours. Elle revient avec ses notes, photos et visites, et le client averti de l’annulation apprend que c’est maintenu."
+      }
+    },
+    {
       "id": "onMyWayFromTask",
       "date": "2026-12-27",
       "href": "/tasks",
