@@ -56,7 +56,7 @@ begin
   select string_agg(proname, ', ' order by proname) into v_helpers
   from pg_proc where pronamespace = 'sign_in'::regnamespace
     and not has_function_privilege('auth_server', oid, 'execute');
-  if v_helpers is distinct from 'add_identity, add_person, confirm, drop_factor, has_second_factor, is_banned, keep_code, one_at_a_time, open_session, person, remember_place, signed_in' then
+  if v_helpers is distinct from 'add_identity, add_person, confirm, drop_factor, has_second_factor, is_banned, keep_code, keep_used_link, one_at_a_time, open_session, person, remember_place, signed_in' then
     raise exception 'SI-3 FAILED: auth_server is kept from %', v_helpers;
   end if;
   select string_agg(p.proname || ' by ' || r.rolname, ', ') into v_others
@@ -276,6 +276,7 @@ begin
   end if;
   select string_agg(place || ' ' || proved, ', ') into v_places from sign_in.places where user_id = v_user;
   if v_places is distinct from 'here true' or sign_in.email_asked_for('ed new') is not null
+     or sign_in.became_of_link('ed new') is not null
      or exists (select 1 from sign_in.codes where user_id = v_user) then
     raise exception 'SI-12 FAILED: places %, or a code is left', v_places;
   end if;
@@ -296,6 +297,28 @@ begin
     raise exception 'SI-13 FAILED: an old token opened the session';
   end if;
   raise notice 'SI-13 PASSED: an old token ends the session';
+end $$;
+
+-- SI-14. A used link is forgotten with the account and when its time is over.
+do $$
+declare
+  v_user uuid := sign_in.add_person('gus@sign-in.test', '{}', true, false);
+  s uuid := (sign_in.open_session(v_user, 'password', '', '') ->> 'session_id')::uuid;
+begin
+  perform sign_in.change_email(v_user, s, 'gus.new@sign-in.test', 'gus old', 'gus new', 600, 60);
+  perform sign_in.use_code('email_change', null, null, 'gus new', 5, null, '', '');
+  if sign_in.became_of_link('gus new') is distinct from 'half' then
+    raise exception 'SI-14 FAILED: a used link says %', sign_in.became_of_link('gus new');
+  end if;
+  update sign_in.used_links set expires_at = now() - interval '1 second' where user_id = v_user;
+  if sign_in.became_of_link('gus new') is not null then
+    raise exception 'SI-14 FAILED: an old link still says something';
+  end if;
+  delete from auth.users where id = v_user;
+  if exists (select 1 from sign_in.used_links where user_id = v_user) then
+    raise exception 'SI-14 FAILED: a link outlived its account';
+  end if;
+  raise notice 'SI-14 PASSED: a used link is forgotten in time';
 end $$;
 
 rollback;
