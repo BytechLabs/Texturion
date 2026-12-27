@@ -28,6 +28,9 @@ export type ComposerDraftMode = "sms" | "note";
 /** The new-conversation screen's draft rides a fixed slot. */
 export const NEW_CONVERSATION_DRAFT = "new";
 
+/** Texts this browser refused to store. They last as long as the page. */
+const unstored = new Map<string, readonly UnansweredText[]>();
+
 /** Whose drafts are open. Null while signed out, when nothing is read or kept. */
 let owner: string | null = null;
 
@@ -38,12 +41,14 @@ let owner: string | null = null;
 export function openComposerDraftsFor(userId: string): void {
   if (owner === userId) return;
   owner = userId;
+  unstored.clear();
   removeStored((key) => !STORED_PREFIXES.some((prefix) => key.startsWith(`${prefix}${userId}:`)));
 }
 
 /** Signing out: remove every draft and unfinished send, and keep no more. */
 export function closeComposerDrafts(): void {
   owner = null;
+  unstored.clear();
   removeStored(() => true);
 }
 
@@ -316,7 +321,6 @@ export function saveFailedSend(
     // Full or blocked storage. The retry then mints a fresh key, which is the
     // behaviour that shipped before this existed — degraded, not broken.
   }
-  tellWatchers();
 }
 
 export function clearFailedSend(conversationId: string): void {
@@ -325,7 +329,6 @@ export function clearFailedSend(conversationId: string): void {
   } catch {
     // As above.
   }
-  tellWatchers();
 }
 
 interface StoredSendMedia {
@@ -334,13 +337,15 @@ interface StoredSendMedia {
   base64: string;
 }
 
-export interface StoredSendAttempt extends StoredFailedSend {
+/** A text that was sent from here and has no answer yet, or didn't go out. */
+export interface UnansweredText {
+  key: string;
   body: string;
   media: StoredSendMedia[];
   templateId?: string;
   templateEdited?: boolean;
-  /** It did not go out and other words are in the box, so it waits in the conversation. */
-  waiting?: true;
+  /** It did not go out. Without this it is on its way, or the page closed before the answer. */
+  failed?: true;
   /** Why the server refused it. */
   reason?: string;
 }
@@ -352,10 +357,10 @@ function sendAttemptKey(userId: string, conversationId: string): string {
 /** Who shows texts that did not go out, and the conversation that is open there, if one is. */
 const attemptWatchers = new Map<() => void, string | undefined>();
 
-/** Calls back when a text fails or stops waiting, in this tab or another. */
+/** Calls back when a text leaves, fails or arrives, in this tab or another. */
 export function watchUnsentTexts(listener: () => void, openConversationId?: string): () => void {
   const onStorage = (event: StorageEvent) => {
-    if (event.key?.startsWith(SEND_ATTEMPT_PREFIX) || event.key?.startsWith(FAILED_SEND_PREFIX)) listener();
+    if (event.key?.startsWith(SEND_ATTEMPT_PREFIX)) listener();
   };
   attemptWatchers.set(listener, openConversationId);
   window.addEventListener("storage", onStorage);
@@ -365,11 +370,11 @@ export function watchUnsentTexts(listener: () => void, openConversationId?: stri
   };
 }
 
-function isSendAttempt(value: unknown): value is StoredSendAttempt {
-  const row = value as StoredSendAttempt | null;
+function isUnansweredText(value: unknown): value is UnansweredText {
+  const row = value as UnansweredText | null;
   return typeof row === "object" && row !== null &&
     typeof row.body === "string" && typeof row.key === "string" && row.key !== "" &&
-    typeof row.signature === "string" && Array.isArray(row.media) &&
+    Array.isArray(row.media) &&
     row.media.length <= MMS_MAX_MEDIA_ITEMS &&
     row.media.every((file) =>
       file && typeof file.name === "string" && typeof file.content_type === "string" &&
@@ -378,14 +383,17 @@ function isSendAttempt(value: unknown): value is StoredSendAttempt {
     );
 }
 
-/** Every text this person sent here that has no answer: the box's own, then those that wait. */
-function loadSendAttempts(userId: string, conversationId: string): StoredSendAttempt[] {
+/** Every text this person sent here that isn't known to have gone out, oldest first. */
+export function loadUnansweredTexts(userId: string, conversationId: string): readonly UnansweredText[] {
+  const key = sendAttemptKey(userId, conversationId);
+  const inMemory = unstored.get(key);
+  if (inMemory) return inMemory;
   try {
-    const raw = storage()?.getItem(sendAttemptKey(userId, conversationId));
+    const raw = storage()?.getItem(key);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
-    // One attempt on its own is how it was kept before several could wait.
-    return (Array.isArray(parsed) ? parsed : [parsed]).filter(isSendAttempt);
+    // One on its own is how it was kept before there could be several.
+    return (Array.isArray(parsed) ? parsed : [parsed]).filter(isUnansweredText);
   } catch {
     return [];
   }
@@ -395,73 +403,56 @@ function tellWatchers(): void {
   for (const changed of attemptWatchers.keys()) changed();
 }
 
-function writeSendAttempts(
-  userId: string,
-  conversationId: string,
-  attempts: readonly StoredSendAttempt[],
-): boolean {
+function writeUnansweredTexts(userId: string, conversationId: string, texts: readonly UnansweredText[]): void {
+  if (owner === null) return;
+  const key = sendAttemptKey(userId, conversationId);
+  unstored.delete(key);
   try {
-    const store = storage();
-    if (!store) return false;
-    const key = sendAttemptKey(userId, conversationId);
-    if (attempts.length === 0) store.removeItem(key);
-    else store.setItem(key, JSON.stringify(attempts));
+    const store = browserStorage();
+    // First, so that a refused write can't leave the older list behind.
+    store?.removeItem(key);
+    if (texts.length > 0) {
+      if (!store) throw new Error("No storage");
+      store.setItem(key, JSON.stringify(texts));
+    }
   } catch {
-    return false;
+    // Full or blocked: it must still be on screen until it has gone out.
+    unstored.set(key, texts);
   }
   tellWatchers();
-  return true;
 }
 
-/** The attempt the box stands for. */
-export function loadSendAttempt(userId: string, conversationId: string): StoredSendAttempt | null {
-  return loadSendAttempts(userId, conversationId).find((attempt) => !attempt.waiting) ?? null;
-}
-
-/** The texts that wait in the conversation, oldest first. */
-export function loadUnsentTexts(userId: string, conversationId: string): StoredSendAttempt[] {
-  return loadSendAttempts(userId, conversationId).filter((attempt) => attempt.waiting);
-}
-
-/** The words of the last text here that did not go out, wherever it waits. Null when all did. */
-export function unsentWords(conversationId: string): string | null {
+/** The words of the last text here that is on its way or did not go out. Null when all went. */
+export function unsentWords(conversationId: string, sendingKeys: readonly (string | undefined)[] = []): string | null {
   if (owner === null) return null;
-  const failed = loadFailedSend(conversationId);
-  return loadSendAttempts(owner, conversationId).findLast((attempt) => attempt.waiting || attempt.key === failed?.key)?.body ?? null;
+  return loadUnansweredTexts(owner, conversationId)
+    .findLast((text) => text.failed || sendingKeys.includes(text.key))?.body ?? null;
 }
 
-export function saveSendAttempt(
-  userId: string,
-  conversationId: string,
-  attempt: StoredSendAttempt,
-): boolean {
-  const waiting = loadUnsentTexts(userId, conversationId).filter((row) => row.key !== attempt.key);
-  return writeSendAttempts(userId, conversationId, [...waiting, attempt]);
+/** Out of the box and into the conversation, before it is sent. */
+export function addUnansweredText(userId: string, conversationId: string, text: UnansweredText): void {
+  writeUnansweredTexts(userId, conversationId, [...loadUnansweredTexts(userId, conversationId), text]);
 }
 
-/**
- * Out of the box and into the conversation. Again for one already there: why it
- * failed this time. True when the conversation is open, so it is on screen.
- */
-export function keepUnsentText(userId: string, conversationId: string, key: string, reason?: string): boolean {
-  const attempts = loadSendAttempts(userId, conversationId);
-  if (!attempts.some((attempt) => attempt.key === key)) return false;
-  writeSendAttempts(userId, conversationId, attempts.map((attempt) =>
-    attempt.key === key ? { ...attempt, waiting: true, reason } : attempt));
-  if (loadFailedSend(conversationId)?.key === key) clearFailedSend(conversationId);
+/** It did not go out, and why if the server said. True when the conversation is open, so it is on screen. */
+export function markTextFailed(userId: string, conversationId: string, key: string, reason?: string): boolean {
+  const texts = loadUnansweredTexts(userId, conversationId);
+  if (!texts.some((text) => text.key === key)) return false;
+  writeUnansweredTexts(userId, conversationId, texts.map((text) =>
+    text.key === key ? { ...text, failed: true, reason } : text));
   return [...attemptWatchers.values()].includes(conversationId);
 }
 
-export function clearSendAttempt(userId: string, conversationId: string, key: string): void {
-  const attempts = loadSendAttempts(userId, conversationId);
-  if (!attempts.some((attempt) => attempt.key === key)) return;
-  writeSendAttempts(userId, conversationId, attempts.filter((attempt) => attempt.key !== key));
+/** It went out, or somebody decided against it. */
+export function removeUnansweredText(userId: string, conversationId: string, key: string): void {
+  const texts = loadUnansweredTexts(userId, conversationId);
+  if (!texts.some((text) => text.key === key)) return;
+  writeUnansweredTexts(userId, conversationId, texts.filter((text) => text.key !== key));
 }
 
-/** Undo of deleting one that waited: back in the place it had. */
-export function putBackUnsentText(userId: string, conversationId: string, attempt: StoredSendAttempt, place: number): void {
-  const attempts = loadSendAttempts(userId, conversationId);
-  writeSendAttempts(userId, conversationId, attempts.toSpliced(place, 0, attempt));
+/** Undo of deleting one: back in the place it had. */
+export function putBackUnansweredText(userId: string, conversationId: string, text: UnansweredText, place: number): void {
+  writeUnansweredTexts(userId, conversationId, loadUnansweredTexts(userId, conversationId).toSpliced(place, 0, text));
 }
 
 /**

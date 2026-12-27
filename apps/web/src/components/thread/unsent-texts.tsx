@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Trash2 } from "lucide-react";
+import { Copy, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -10,46 +10,72 @@ import { RecordHoverMenu, RecordPressMenu } from "@/components/ui/record-menu";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
-import { useSendingKeys, useSendMessage } from "@/lib/api/messages";
+import { useMessages, useSendingKeys, useSendMessage } from "@/lib/api/messages";
 import { useActiveCompany } from "@/lib/company/provider";
 import {
-  clearSendAttempt,
-  loadUnsentTexts,
-  putBackUnsentText,
+  loadUnansweredTexts,
+  markTextFailed,
+  putBackUnansweredText,
+  removeUnansweredText,
+  restoreComposerDraft,
   watchUnsentTexts,
 } from "@/lib/messaging/composer-drafts";
-import type { StoredSendAttempt } from "@/lib/messaging/composer-drafts";
+import type { UnansweredText } from "@/lib/messaging/composer-drafts";
 import { cn } from "@/lib/utils";
 
-import { FAILED_FILL, OUTBOUND_FILL } from "./message-bubble";
+import { FAILED_FILL, SENDING_FILL } from "./message-bubble";
 
 interface UnsentTextsState {
-  texts: StoredSendAttempt[];
+  texts: readonly UnansweredText[];
   /** The key of one that failed since the conversation was opened. */
   justFailed: string | undefined;
 }
 
-/**
- * The texts of one conversation that did not go out and are no longer in the
- * message box. `isShown` is false while the end of the conversation isn't loaded.
- */
-export function useUnsentTexts(conversationId: string, isShown = true): UnsentTextsState {
+/** The server puts a text in the conversation before it answers, and then it stands there itself. */
+function useIsInConversation(conversationId: string, sendingKey: string | undefined): boolean {
   const { userId } = useActiveCompany();
-  const [state, setState] = useState<UnsentTextsState>({ texts: [], justFailed: undefined });
-  useEffect(() => {
-    setState({ texts: loadUnsentTexts(userId, conversationId), justFailed: undefined });
-    if (!isShown) return;
-    return watchUnsentTexts(() => setState((before) => {
-      const texts = loadUnsentTexts(userId, conversationId);
-      const added = texts.find((text) => before.texts.every(({ key }) => key !== text.key));
-      return { texts, justFailed: added?.key ?? before.justFailed };
-    }), conversationId);
-  }, [userId, conversationId, isShown]);
-  return state;
+  const messages = useMessages(conversationId);
+  const newest = messages.data?.pages
+    .flatMap((page) => page.data)
+    .find((message) => message.direction === "outbound" && message.sent_by_user_id === userId)?.id;
+  const [start, setStart] = useState({ sendingKey, newest });
+  if (start.sendingKey !== sendingKey) setStart({ sendingKey, newest });
+  return sendingKey !== undefined && start.sendingKey === sendingKey && start.newest !== newest;
 }
 
 /**
- * What did not go out, where it would have been said, as the phones show their
+ * The texts of one conversation that are on their way or did not go out.
+ * `isShown` is false while the end of the conversation isn't loaded.
+ */
+export function useUnsentTexts(conversationId: string, isShown = true): UnsentTextsState {
+  const { userId } = useActiveCompany();
+  const sending = useSendingKeys(conversationId);
+  const [state, setState] = useState<UnsentTextsState>({ texts: [], justFailed: undefined });
+  const sendingRef = useRef(sending);
+  sendingRef.current = sending;
+  useEffect(() => {
+    // The page was closed before the answer came, so nobody knows. Sending it again is safe.
+    for (const text of loadUnansweredTexts(userId, conversationId)) {
+      if (!text.failed && !sendingRef.current.includes(text.key)) markTextFailed(userId, conversationId, text.key);
+    }
+    setState({ texts: loadUnansweredTexts(userId, conversationId), justFailed: undefined });
+    if (!isShown) return;
+    return watchUnsentTexts(() => setState((before) => {
+      const texts = loadUnansweredTexts(userId, conversationId);
+      const failed = texts.find((text) => text.failed && before.texts.every(({ key, failed: known }) => key !== text.key || !known));
+      return { texts, justFailed: failed?.key ?? before.justFailed };
+    }), conversationId);
+  }, [userId, conversationId, isShown]);
+
+  const isInConversation = useIsInConversation(conversationId, sending[0]);
+  return {
+    ...state,
+    texts: state.texts.filter((text) => sending.includes(text.key) ? !isInConversation : text.failed),
+  };
+}
+
+/**
+ * A text from the moment it is sent, where it is said, as the phones show their
  * outbox (#234). Sending one again keeps its key, so a text that did arrive the
  * first time isn't sent twice.
  */
@@ -60,46 +86,62 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
   const t = useT();
   const { userId } = useActiveCompany();
   const send = useSendMessage(conversationId);
-  const sending = useSendingKeys(conversationId);
+  const sendingKeys = useSendingKeys(conversationId);
+  // Those that go out again with one press, also while they wait for the one before.
+  const [again, setAgain] = useState<string[]>([]);
+  const isSending = (text: UnansweredText) => sendingKeys.includes(text.key) || again.includes(text.key);
+  const sending = texts.filter(isSending);
+  const failed = texts.filter((text) => !isSending(text));
 
-  // Shown here instead of a notice, so it has to be in view.
-  const endRef = useRef<HTMLDivElement>(null);
+  // It has to be in view: it replaces a notice.
+  const failedRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (justFailed) endRef.current?.scrollIntoView({ block: "nearest" });
+    if (justFailed) failedRef.current?.scrollIntoView({ block: "nearest" });
   }, [justFailed]);
-
-  const isSending = texts.some((text) => sending.includes(text.key));
+  const sendingRef = useRef<HTMLDivElement>(null);
+  const lastSending = sending.at(-1)?.key;
+  useEffect(() => {
+    if (lastSending) sendingRef.current?.scrollIntoView({ block: "nearest" });
+  }, [lastSending]);
 
   /** In the order they were written. Without a signal the rest would fail too, so they wait. */
   async function sendAgain() {
-    for (const text of texts) {
+    setAgain(failed.map((text) => text.key));
+    for (const text of failed) {
       try {
         await send.mutateAsync({
           body: text.body,
           media: text.media.map(({ content_type, base64 }) => ({ content_type, base64 })),
           idempotencyKey: text.key,
-          draftSignature: text.signature,
           templateId: text.templateId,
           templateEdited: text.templateEdited,
         });
       } catch (error) {
-        if (!(error instanceof ApiError)) return;
+        if (!(error instanceof ApiError)) break;
       }
+      setAgain((keys) => keys.filter((key) => key !== text.key));
     }
+    setAgain([]);
   }
 
-  function remove(text: StoredSendAttempt) {
-    const place = texts.indexOf(text);
-    clearSendAttempt(userId, conversationId, text.key);
+  /** Back into the box, unless something else is being written there. */
+  function edit(text: UnansweredText) {
+    if (restoreComposerDraft(conversationId, text.body, "sms")) removeUnansweredText(userId, conversationId, text.key);
+    else toast.info(t("thread.finishCurrentDraft"));
+  }
+
+  function remove(text: UnansweredText) {
+    const place = loadUnansweredTexts(userId, conversationId).findIndex(({ key }) => key === text.key);
+    removeUnansweredText(userId, conversationId, text.key);
     undoableToast({
       message: t("thread.unsentDeleted"),
       undoLabel: t("thread.undo"),
-      onUndo: () => putBackUnsentText(userId, conversationId, text, place),
+      onUndo: () => putBackUnansweredText(userId, conversationId, text, place),
     });
   }
 
   // What any text has, as far as it makes sense for one that never left.
-  const actionsFor = (text: StoredSendAttempt): RecordAction[] => [
+  const actionsFor = (text: UnansweredText): RecordAction[] => [
     {
       id: "copy-text",
       label: t("thread.copyText"),
@@ -116,6 +158,15 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
       },
     },
     {
+      id: "edit",
+      label: t("thread.editFailedDraft"),
+      icon: Pencil,
+      group: "primary",
+      // Its photos can't go back into the box, so those texts are sent again or deleted.
+      allowed: canSend && text.media.length === 0,
+      onSelect: () => edit(text),
+    },
+    {
       id: "delete",
       label: t("common.delete"),
       icon: Trash2,
@@ -126,52 +177,66 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
     },
   ];
 
+  const bubble = (text: UnansweredText, fill: string) => (
+    <div
+      className={cn(
+        "max-w-[82%] whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2.5 text-[16px] leading-[1.45] md:max-w-[min(85%,34rem)] md:text-[14px]",
+        "group-data-[state=open]/message:ring-2 group-data-[state=open]/message:ring-app-ink/40",
+        fill,
+      )}
+    >
+      {text.body}
+      {text.media.length > 0 && (
+        <span className={cn("block", text.body.trim() !== "" && "text-[13px] opacity-75")}>
+          {text.media.length === 1
+            ? t("thread.oneAttachment")
+            : t("thread.manyAttachments", { count: text.media.length })}
+        </span>
+      )}
+    </div>
+  );
+
   return (
     <div className="mx-auto flex w-full max-w-[42rem] flex-col items-end gap-1.5 pt-2">
-      <ul className="flex w-full flex-col items-end gap-2">
-        {texts.map((text) => (
-          <li key={text.key} className="flex w-full flex-col items-end gap-1">
-            <RecordPressMenu actions={isSending ? [] : actionsFor(text)}>
-              <div className="group/message flex w-full flex-row-reverse items-center gap-0.5">
-                <div
-                  className={cn(
-                    "max-w-[82%] whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2.5 text-[16px] leading-[1.45] md:max-w-[min(85%,34rem)] md:text-[14px]",
-                    "group-data-[state=open]/message:ring-2 group-data-[state=open]/message:ring-app-ink/40",
-                    isSending ? OUTBOUND_FILL : FAILED_FILL,
-                  )}
-                >
-                  {text.body}
-                  {text.media.length > 0 && (
-                    <span className={cn("block", text.body.trim() !== "" && "text-[13px] opacity-75")}>
-                      {text.media.length === 1
-                        ? t("thread.oneAttachment")
-                        : t("thread.manyAttachments", { count: text.media.length })}
-                    </span>
-                  )}
-                </div>
-                {!isSending && <RecordHoverMenu actions={actionsFor(text)} label={t("thread.moreActions")} />}
-              </div>
-            </RecordPressMenu>
-            {!isSending && text.reason && (
-              <span className="px-1 text-right text-[13px] text-app-clay">{text.reason}</span>
-            )}
-          </li>
-        ))}
-      </ul>
-      <div ref={endRef} className="flex min-h-8 items-center gap-2 px-1 text-[13px]">
-        {isSending ? (
-          <span role="status" className="text-app-muted">{t("thread.deliverySending")}</span>
-        ) : (
-          <>
+      {failed.length > 0 && (
+        <>
+          <ul className="flex w-full flex-col items-end gap-2">
+            {failed.map((text) => (
+              <li key={text.key} className="flex w-full flex-col items-end gap-1">
+                <RecordPressMenu actions={actionsFor(text)}>
+                  <div className="group/message flex w-full flex-row-reverse items-center gap-0.5">
+                    {bubble(text, FAILED_FILL)}
+                    <RecordHoverMenu actions={actionsFor(text)} label={t("thread.moreActions")} />
+                  </div>
+                </RecordPressMenu>
+                {text.reason && (
+                  <span className="px-1 text-right text-[13px] text-app-clay">{text.reason}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div ref={failedRef} className="flex min-h-8 items-center gap-2 px-1 text-[13px]">
             <span role={justFailed ? "alert" : "status"} className="text-app-clay">{t("thread.outboxNotSent")}</span>
             {canSend && (
               <Button type="button" variant="outline" size="sm" className="text-app-ink" onClick={() => void sendAgain()}>
                 {t("thread.sendAgain")}
               </Button>
             )}
-          </>
-        )}
-      </div>
+          </div>
+        </>
+      )}
+      {sending.length > 0 && (
+        <>
+          <ul className="flex w-full flex-col items-end gap-2">
+            {sending.map((text) => (
+              <li key={text.key} className="flex w-full flex-col items-end">{bubble(text, SENDING_FILL)}</li>
+            ))}
+          </ul>
+          <div ref={sendingRef} role="status" className="flex min-h-8 items-center px-1 text-[13px] text-app-muted">
+            {t("thread.deliverySending")}
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -73,7 +73,8 @@ vi.mock("@/lib/api/conversations", () => ({
   useMarkConversationRead: () => ({ mutate: mocks.markRead }),
   readCoveredThrough: mocks.readCoveredThrough,
 }));
-vi.mock("@/lib/api/messages", () => ({ useMessages: mocks.useMessages }));
+vi.mock("@/lib/api/messages", () => ({ useSendingKeys: () => [],
+  useMessages: mocks.useMessages }));
 vi.mock("@/lib/api/usage", () => ({ useUsage: mocks.useUsage }));
 vi.mock("@/lib/api/me", () => ({
   useMe: () => ({ data: { user_id: VIEWER_ID, display_name: "Robin" } }),

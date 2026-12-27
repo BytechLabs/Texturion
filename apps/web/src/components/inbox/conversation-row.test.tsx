@@ -8,7 +8,7 @@ import { keys } from "@/lib/api/keys";
 import type { ConversationListItem } from "@/lib/api/types";
 
 import {
-  clearSendAttempt, closeComposerDrafts, keepUnsentText, openComposerDraftsFor, saveFailedSend, saveSendAttempt,
+  addUnansweredText, closeComposerDrafts, markTextFailed, openComposerDraftsFor, removeUnansweredText,
 } from "@/lib/messaging/composer-drafts";
 import { ConversationRow } from "./conversation-row";
 
@@ -90,19 +90,12 @@ it("shows a text that is stuck here in place of the last message", () => {
     </QueryClientProvider>,
   );
   const label = () => screen.getByRole("link").getAttribute("aria-label");
-  act(() => { saveSendAttempt("user-1", ROW.id, { key: "k", signature: "s", body: "On my way.", media: [] }); });
+  act(() => { addUnansweredText("user-1", ROW.id, { key: "k", body: "On my way.", media: [] }); });
   expect(label()).not.toContain("Not sent");
-  act(() => { keepUnsentText("user-1", ROW.id, "k"); });
+  act(() => { markTextFailed("user-1", ROW.id, "k"); });
   expect(label()).toContain(". Not sent. On my way.");
-  act(() => clearSendAttempt("user-1", ROW.id, "k"));
+  act(() => removeUnansweredText("user-1", ROW.id, "k"));
   expect(label()).not.toContain("Not sent");
-
-  // The same when it went back into the message box.
-  act(() => {
-    saveSendAttempt("user-1", ROW.id, { key: "k2", signature: "s", body: "Be there soon.", media: [] });
-    saveFailedSend(ROW.id, { key: "k2", signature: "s" });
-  });
-  expect(label()).toContain(". Not sent. Be there soon.");
   act(closeComposerDrafts);
 });
 

@@ -175,7 +175,8 @@ function ConversationRowView({
     : null;
 
   // What this person sent from here and the server never got.
-  const unsent = useSyncExternalStore(watchUnsentTexts, () => unsentWords(conversation.id), () => null);
+  const sendingKeys = useSendingKeys(conversation.id);
+  const unsent = useSyncExternalStore(watchUnsentTexts, () => unsentWords(conversation.id, sendingKeys), () => null);
   const previewText = unsent ?? (snippet
     ? previewLine(snippet, t)
     : firstTextLabel(conversation, t) ?? (conversation.contact.name
@@ -196,7 +197,7 @@ function ConversationRowView({
 
   const tagNames = conversation.tags.map((tag) => tag.name).join(", ");
   const notDelivered = conversation.last_outbound_failed_at ? t("inbox.rowNotDelivered") : null;
-  const isSending = useSendingKeys(conversation.id).length > 0;
+  const isSending = sendingKeys.length > 0;
   const unsentState = isSending ? t("thread.deliverySending") : t("thread.outboxNotSent");
   const deliveryFailure = unsent === null ? notDelivered : unsentState;
   const isNote = unsent === null && snippet?.direction === "note";
@@ -328,12 +329,6 @@ function ConversationRowView({
           aria-hidden
           className="mt-0.5 flex items-start gap-1 text-[13px] leading-snug text-app-muted"
         >
-          {deliveryFailure && (
-            <span className={cn("flex shrink-0 items-center gap-1 font-medium", unsent !== null && isSending ? "text-app-muted" : "text-destructive")}>
-              {(unsent === null || !isSending) && <TriangleAlert className="size-3" aria-hidden />}
-              {deliveryFailure}
-            </span>
-          )}
           {isNote && (
             <Lock
               className="mt-0.5 size-3 shrink-0 text-app-amber"
@@ -356,6 +351,12 @@ function ConversationRowView({
             <Clock className="mt-0.5 size-3 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
           )}
           <span className={cn("min-w-0 break-words", compact ? "line-clamp-1" : "line-clamp-2")}>
+            {deliveryFailure && (
+              <span className={cn("mr-1 whitespace-nowrap font-medium", unsent !== null && isSending ? "text-app-muted" : "text-destructive")}>
+                {(unsent === null || !isSending) && <TriangleAlert className="mr-1 inline size-3 align-[-1px]" aria-hidden />}
+                {deliveryFailure}
+              </span>
+            )}
             {previewText}
           </span>
         </span>}

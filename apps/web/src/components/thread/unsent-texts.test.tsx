@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api/error";
+import { keys } from "@/lib/api/keys";
 import type { Message } from "@/lib/api/types";
-import { openComposerDraftsFor } from "@/lib/messaging/composer-drafts";
+import { openComposerDraftsFor, saveDraft } from "@/lib/messaging/composer-drafts";
 import { Composer } from "./composer";
 import { UnsentTexts, useUnsentTexts } from "./unsent-texts";
 
@@ -45,8 +46,10 @@ function Thread({ canSend = true }: { canSend?: boolean }) {
   );
 }
 
+let client: QueryClient;
+
 function openThread(canSend?: boolean) {
-  const client = new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <TooltipProvider><Thread canSend={canSend} /></TooltipProvider>
@@ -113,7 +116,6 @@ it("keeps a text that failed in the conversation while the next one is written a
   expect(conversation().getByText("On my way.")).toBeInstanceOf(Element);
   expect(conversation().getByRole("alert").textContent).toBe("Not sent");
   expect(toast.error).not.toHaveBeenCalled();
-  expect(scrollIntoView).toHaveBeenCalledOnce();
 
   await pressSend(2);
   await answer(1, "Do you have a dog?");
@@ -218,6 +220,7 @@ it("says so in a notice once the conversation was left", async () => {
   first.unmount();
   await fail(0, new Error("Network lost"));
   expect(toast.error).toHaveBeenCalledOnce();
+  scrollIntoView.mockClear();
 
   openThread();
   expect(conversation().getByRole("status").textContent).toBe("Not sent");
@@ -245,56 +248,89 @@ it("can only be deleted while this customer can't be texted", async () => {
   expect(conversation().queryByText("On my way.")).toBeNull();
 });
 
-it("goes to the end of the conversation once a text has gone out", async () => {
+it("shows a text in the conversation from the moment it is sent", async () => {
   openThread();
   type("On my way.");
   await pressSend(1);
-  expect(onSent).not.toHaveBeenCalled();
-  await answer(0, "On my way.");
-  await waitFor(() => expect(onSent).toHaveBeenCalledOnce());
-});
-
-/** A text that failed goes back into the empty box. */
-async function failInTheBox() {
-  type("On my way.");
-  await pressSend(1);
-  await fail(0, new Error("Network lost"));
-  await waitFor(() => expect(box().value).toBe("On my way."));
-}
-
-it("doesn't bring a failed text back after it was scheduled", async () => {
-  const first = openThread();
-  await failInTheBox();
-  fireEvent.keyDown(screen.getByRole("button", { name: "Send later" }), { key: "ArrowDown" });
-  fireEvent.click((await screen.findAllByRole("menuitem"))[0]);
-  await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
-  await waitFor(() => expect(box().value).toBe(""));
-  first.unmount();
-
-  openThread();
   expect(box().value).toBe("");
+  expect(conversation().getByText("On my way.")).toBeInstanceOf(Element);
+  expect(conversation().getByRole("status").textContent).toBe("Sending…");
+  expect(onSent).toHaveBeenCalledOnce();
+  await answer(0, "On my way.");
   expect(conversation().queryByText("On my way.")).toBeNull();
 });
 
-it("doesn't bring a failed text back after it was deleted from the box", async () => {
-  const first = openThread();
-  await failInTheBox();
+it("keeps a text that failed in the conversation, not in the box", async () => {
+  openThread();
+  type("On my way.");
+  await pressSend(1);
+  await fail(0, new Error("Network lost"));
+  expect(box().value).toBe("");
+  expect(conversation().getByRole("alert").textContent).toBe("Not sent");
+  expect(scrollIntoView).toHaveBeenCalled();
+});
+
+it("shows it once when the conversation has it before the answer comes", async () => {
+  openThread();
+  type("On my way.");
+  await pressSend(1);
+  const arrived = { id: "message-0", body: "On my way.", status: "queued", direction: "outbound", sent_by_user_id: "user-1", created_at: "2026-12-01T15:00:00Z", attachments: [] };
+  act(() => {
+    client.setQueryData(keys.thread("company-1", ID), { pages: [{ data: [arrived], next_cursor: null }], pageParams: [undefined] });
+  });
+  await waitFor(() => expect(conversation().queryByText("On my way.")).toBeNull());
+});
+
+it("shows one that is on its way beside one that did not go out", async () => {
+  openThread();
+  await failWhileTypingTheNext();
+  await pressSend(2);
+  expect(conversation().getByRole("alert").textContent).toBe("Not sent");
+  expect(conversation().getByRole("status").textContent).toBe("Sending…");
+  expect(conversation().getAllByRole("listitem").map((row) => row.textContent)).toEqual(["On my way.", "Do you have a dog?"]);
+});
+
+it("goes back into the box to be changed, unless something is written there", async () => {
+  openThread();
+  await failWhileTypingTheNext();
+  const edit = async () => {
+    fireEvent.contextMenu(conversation().getByText("On my way."));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
+  };
+  await edit();
+  expect(toast.info).toHaveBeenCalledOnce();
+  expect(box().value).toBe("Do you have a dog?");
   type("");
-  first.unmount();
+  await edit();
+  expect(box().value).toBe("On my way.");
+  expect(conversation().queryByText("On my way.")).toBeNull();
+  await pressSend(2);
+  expect(sent()[1].key).not.toBe(sent()[0].key);
+});
+
+it("doesn't leave the words of an older version's sent text in the box too", () => {
+  saveDraft(ID, "On my way.", "sms");
+  localStorage.setItem(`loonext:composer-send-attempt:user-1:${ID}`, JSON.stringify({ key: "k", signature: "s", body: "On my way.", media: [] }));
+  openThread();
+  expect(box().value).toBe("");
+  expect(conversation().getByText("On my way.")).toBeInstanceOf(Element);
+});
+
+it("sends a photo again as it was", async () => {
+  const view = openThread();
+  type("The part.");
+  fireEvent.change(view.container.querySelector('input[type="file"]')!, {
+    target: { files: [new File(["Report"], "service-report.txt", { type: "text/plain" })] },
+  });
+  await screen.findByText("service-report.txt");
+  await pressSend(1);
+  view.unmount();
 
   openThread();
   expect(box().value).toBe("");
-});
-
-it("keeps a text on its way when the empty box is typed in and cleared", async () => {
-  const first = openThread();
-  type("On my way.");
-  await pressSend(1);
-  await waitFor(() => expect(box().value).toBe(""));
-  type("D");
-  type("");
-  first.unmount();
-
-  openThread();
-  expect(box().value).toBe("On my way.");
+  fireEvent.click(conversation().getByRole("button", { name: "Send again" }));
+  await waitFor(() => expect(sent()).toHaveLength(2));
+  const requests = apiFetch.mock.calls.filter(([path]) => path === "/v1/messages/send").map(([, request]) => request);
+  expect(requests[1].body).toEqual(requests[0].body);
+  expect(requests[1].idempotencyKey).toBe(requests[0].idempotencyKey);
 });

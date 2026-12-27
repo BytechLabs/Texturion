@@ -261,8 +261,6 @@ export const threadEn = {
   // --- The composer (composer.tsx) ------------------------------------------
   fileFallbackName: "File",
   removeAria: "Remove {name}",
-  unsentNotice:
-    "We couldn’t confirm this send. Press send to try again. It won’t send twice.",
   sendsAs: "Sends as:",
   draftWithLou: "Draft with Lou",
   finishWithLou: "Finish with Lou",
@@ -1063,9 +1061,6 @@ export const threadFr: Translated<typeof threadEn> = {
   // --- The composer ---------------------------------------------------------
   fileFallbackName: "Fichier",
   removeAria: "Retirer {name}",
-  unsentNotice:
-    "L’envoi n’a pas été confirmé. Appuyez sur Envoyer pour réessayer. " +
-    "Le message ne partira pas deux fois.",
   sendsAs: "Sera envoyé ainsi :",
   draftWithLou: "Rédiger avec Lou",
   finishWithLou: "Terminer avec Lou",
