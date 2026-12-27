@@ -8,7 +8,7 @@ export const legalSubprocessorsEn = {
     "The third-party vendors Loonext uses to run the service, what each one processes, and the region it operates in, from the SMS carrier to payments, hosting, email, and analytics.",
   title: "Sub-processors",
   breadcrumbLabel: "Sub-processors",
-  lastUpdated: "November 19, 2026",
+  lastUpdated: "December 27, 2026",
   summary:
     "{vendorCount} vendors process data on our behalf so Loonext can run, from the SMS carrier to payments, hosting, email, and analytics. Each is limited to what its job requires, and message content stays out of our error and analytics tools. {featureCount} features send message content or voicemail audio to an AI model, and they are named in full below. Data lives in the United States, with one named exception: AI inference runs on Cloudflare's global network and cannot be confined to a country. When this list changes, this page and the date above change with it.",
   sectionList: "Current sub-processors",
@@ -37,7 +37,11 @@ export const legalSubprocessorsEn = {
     "Request metadata (IP, headers); message content and voicemail audio sent to Workers AI for the features listed below",
   cloudflareRegion:
     "Global edge network. AI inference is not confined to any one country (see below)",
-  resendPurpose: "Transactional email (notifications, billing, invites)",
+  amazonNote: "Amazon SES",
+  amazonPurpose: "Transactional email (notifications, billing, invites)",
+  amazonData: "Recipient email address and email content",
+  amazonRegion: "United States",
+  resendPurpose: "Transactional email, including sign-in codes",
   resendData: "Recipient email address and email content",
   resendRegion: "United States",
   firebaseNote: "Firebase Cloud Messaging",
@@ -89,7 +93,7 @@ export const legalSubprocessorsFr: Translated<typeof legalSubprocessorsEn> = {
     "Les fournisseurs tiers que Loonext utilise pour exploiter le service, les données que chacun traite et la région où il exerce ses activités, du transport des textos aux paiements, à l'hébergement, au courriel et aux analyses.",
   title: "Sous-traitants",
   breadcrumbLabel: "Sous-traitants",
-  lastUpdated: "19 novembre 2026",
+  lastUpdated: "27 décembre 2026",
   summary:
     "{vendorCount} fournisseurs traitent des données en notre nom pour faire fonctionner Loonext, du transport des textos aux paiements, à l'hébergement, au courriel et aux analyses. Chacun est limité à ce que son travail exige, et le contenu des messages reste hors de nos outils d'erreurs et d'analyse. {featureCount} fonctions envoient du contenu de message ou de l'audio de messagerie vocale à un modèle d'IA; elles sont toutes nommées ci-dessous. Les données résident aux États-Unis, à une exception près : l'inférence de l'IA s'exécute sur le réseau mondial de Cloudflare et ne peut pas être confinée à un pays. Lorsque cette liste change, cette page et la date ci-dessus changent aussi.",
   sectionList: "Sous-traitants actuels",
@@ -119,7 +123,11 @@ export const legalSubprocessorsFr: Translated<typeof legalSubprocessorsEn> = {
     "Métadonnées des requêtes (adresse IP et en-têtes); contenu des messages et audio de messagerie vocale envoyés à Workers AI pour les fonctions ci-dessous",
   cloudflareRegion:
     "Réseau périphérique mondial. L'inférence de l'IA n'est confinée à aucun pays (voir ci-dessous)",
-  resendPurpose: "Courriels transactionnels (avis, facturation et invitations)",
+  amazonNote: "Amazon SES",
+  amazonPurpose: "Courriels transactionnels (avis, facturation et invitations)",
+  amazonData: "Adresse du destinataire et contenu du courriel",
+  amazonRegion: "États-Unis",
+  resendPurpose: "Courriels transactionnels, y compris les codes de connexion",
   resendData: "Adresse du destinataire et contenu du courriel",
   resendRegion: "États-Unis",
   firebaseNote: "Firebase Cloud Messaging",

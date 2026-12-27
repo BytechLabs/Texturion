@@ -43,9 +43,8 @@ on top.
    pnpm exec wrangler secret put SES_SECRET_ACCESS_KEY
    ```
 
-Before step 6, add Amazon to `packages/shared/src/subprocessors.ts` and
-`docs/DATA-INVENTORY.md`, and release that. The public list has to name Amazon before it
-gets the first address.
+Before step 6, check that a release has gone out with Amazon on the public list of
+sub-processors, and that the region it names there is the one in the stack's Outputs.
 
 ## Checking it
 
