@@ -467,7 +467,7 @@ export function SegmentMeterLabel({
             {meter.label}
           </span>
         </TooltipTrigger>
-        <TooltipContent side="right" className="max-w-64">
+        <TooltipContent side="right" className="max-w-sm">
           {t("settingsMore.usageCounting")}
         </TooltipContent>
       </Tooltip>
