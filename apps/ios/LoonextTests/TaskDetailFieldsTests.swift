@@ -50,12 +50,31 @@ final class TaskDetailFieldsTests: XCTestCase {
         XCTAssertFalse(rows(try task()).isVisitOver)
     }
 
+    /// Three visits, on 24, 26 and 28 December.
+    private func visits(_ crews: [[String]]) -> String {
+        let all = zip([24, 26, 28], crews).map { day, crew in
+            #"{"id":"b\#(day)","starts_at":"\#(encodeDueAt(at(day, 9)))","assignee_ids":\#(crew)}"#
+        }
+        return #""scheduled_at":"\#(encodeDueAt(at(24, 9)))","assignee_ids":["u1","u2"],"visits":[\#(all.joined(separator: ","))]"#
+    }
+
     func testEveryVisitStillAheadHasALineOfItsOwn() throws {
-        let days = [24, 26, 28].map { "\"\(encodeDueAt(at($0, 9)))\"" }
-        let json = "\"scheduled_at\":\(days[0]),\"visits\":[\(days.joined(separator: ","))]"
-        XCTAssertEqual(rows(try task(json)).laterVisits.map(\.day), ["2026-12-26", "2026-12-28"])
-        XCTAssertEqual(rows(try task(json, done: true)).laterVisits, [])
-        XCTAssertEqual(rows(try task("\"scheduled_at\":\(days[0])")).laterVisits, [])
+        let json = visits([["u1", "u2"], ["u2", "u1"], ["u1", "u2"]])
+        let shown = rows(try task(json))
+        XCTAssertEqual(shown.visits.map(\.id), ["b24", "b26", "b28"])
+        XCTAssertEqual(shown.visits.map(\.when.day), ["2026-12-24", "2026-12-26", "2026-12-28"])
+        XCTAssertFalse(shown.visits.crewsDiffer(from: shown.people))
+        XCTAssertEqual(rows(try task(json, done: true)).visits, [])
+        XCTAssertEqual(rows(try task("\"scheduled_at\":\"\(encodeDueAt(at(24, 9)))\"")).visits.map(\.id), [nil])
+    }
+
+    func testVisitsSayWhoGoesWhenItIsNotEverybodyEveryTime() throws {
+        let shown = rows(try task(visits([["u1", "u2"], ["u2"], []])))
+        XCTAssertTrue(shown.visits.crewsDiffer(from: shown.people))
+        XCTAssertTrue(shown.visits.nameEverybody(of: shown.people))
+        let words = shown.visits.map { $0.crewText(meUserId: "u1", locale: MessageLocale.en) }
+        XCTAssertEqual(words, [listed(["you", "Ben"], locale: MessageLocale.en), "Ben", "nobody yet"])
+        XCTAssertFalse(Array(shown.visits.dropFirst(2)).nameEverybody(of: shown.people))
     }
 
     /// Its visit is on a number they can't see, so there is nothing to press.

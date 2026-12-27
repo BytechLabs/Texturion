@@ -326,6 +326,16 @@ data class TaskReminderState(
     val next_send_at: String? = null,
 )
 
+/** One visit to the customer, however many are going. */
+@Serializable
+data class TaskVisit(
+    /** One of its bookings. Null for a visit known only by its time. */
+    val id: String? = null,
+    val starts_at: String,
+    /** Empty when nobody is going yet. */
+    val assignee_ids: List<String> = emptyList(),
+)
+
 /** GET /v1/tasks/:id. viewer_level 'none' withholds conversation content. */
 @Serializable
 data class TaskDetail(
@@ -351,8 +361,8 @@ data class TaskDetail(
     val due_on: String? = null,
     val due_time_set: Boolean? = null,
     val scheduled_at: String? = null,
-    /** When each visit still ahead starts, soonest first. Withheld at 'none'. */
-    val visits: List<String> = emptyList(),
+    /** The visits still ahead, soonest first. Withheld at 'none'. */
+    val visits: List<TaskVisit> = emptyList(),
     val calendar_hold: Boolean = false,
     val created_by_user_id: String,
     val created_at: String,

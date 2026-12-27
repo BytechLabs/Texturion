@@ -16,8 +16,8 @@ struct TaskReminder: Equatable {
 /// What a task says about itself, before and after it exists.
 struct TaskFieldValues {
     var booked: TaskWhen?
-    /// The visits after that one.
-    var laterVisits: [TaskWhen] = []
+    /// Every visit still ahead, that one first. None once the task is done.
+    var visits: [VisitAhead] = []
     /// Its visit is over, and it is still open.
     var isVisitOver = false
     var due: TaskDue?
@@ -41,8 +41,8 @@ struct TaskFieldValues {
 
 /// What pressing each row does. A nil one leaves its row, or that part of it, out.
 struct TaskFieldActions {
-    /// Changes the visit starting then, or books another. Nil for a task that is done, and for somebody who can only read.
-    var book: (@MainActor (_ visit: Date?) -> Void)?
+    /// Changes that visit, or books another. Nil for a task that is done, and for somebody who can only read.
+    var book: (@MainActor (VisitAhead?) -> Void)?
     let setDue: @MainActor (TaskDue?) -> Void
     let setPeople: @MainActor ([String]) -> Void
     /// Nil when the text or call a task came from decides its customer.
@@ -107,7 +107,7 @@ struct TaskFields: View {
             priority
             blockers
             when
-            if showsPeople { people }
+            if showsPeople, !peopleAreOnVisits { people }
             customer
             if !values.address.isEmpty || typing == .address { address }
             if !values.notes.isEmpty || typing == .notes { notes }
@@ -148,13 +148,23 @@ struct TaskFields: View {
 
     private var isBooked: Bool { values.booked != nil }
 
+    /// The visits say who goes, because it isn't everybody on the task every time.
+    private var namesCrews: Bool { hasCrew && values.visits.crewsDiffer(from: values.people) }
+    private var peopleAreOnVisits: Bool { namesCrews && values.visits.nameEverybody(of: values.people) }
+
+    private var nextCrew: String? {
+        guard namesCrews else { return nil }
+        return values.visits.first?.crewText(meUserId: choices.meUserId, locale: appLocale)
+    }
+
     /// Pressing it changes the visit. One that is over stays as it was.
     @ViewBuilder
     private func bookedRow(_ booked: TaskWhen) -> some View {
         let isOver = values.isVisitOver
-        let title = text(isOver ? "thread.leadWasBooked" : "contactsTasks.bookedWhen", ["when": words(booked)])
-        if !isOver, let book = actions.book {
-            pressable("calendar.badge.clock", title) { book(booked.at) }
+        let day = text(isOver ? "thread.leadWasBooked" : "contactsTasks.bookedWhen", ["when": words(booked)])
+        let title = [day, nextCrew].compactMap { $0 }.joined(separator: ", ")
+        if let next = values.visits.first, let book = actions.book {
+            pressable("calendar.badge.clock", title) { book(next) }
         } else {
             let ink = isOver ? LeadTone.late.ink : BrandColor.ink
             TaskRow(icon: "calendar.badge.clock", iconColor: isOver ? ink : BrandColor.muted600) {
@@ -177,7 +187,10 @@ struct TaskFields: View {
                         .controlSize(.small)
                 }
             }
-            LaterVisits(visits: values.laterVisits, clock: clock, onOpen: actions.book)
+            LaterVisits(
+                visits: Array(values.visits.dropFirst()), namesCrews: namesCrews, meUserId: choices.meUserId,
+                clock: clock, onOpen: actions.book
+            )
         }
         if let due = values.due {
             TaskRowWithActions(isLate: values.isOverdue) {

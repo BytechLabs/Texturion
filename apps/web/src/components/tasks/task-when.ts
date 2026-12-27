@@ -116,6 +116,7 @@ export function formatTaskClock(at: Date, { timeZone }: Pick<TaskClock, "timeZon
 /** "9 AM", "Fri 9 AM" or "Jan 8, 9 AM", worded to follow "Due" or "Booked". `underHeading` leaves out a day the heading already says. */
 /** For a day that starts a line. */
 export const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+export const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase() + text.slice(1);
 
 export function formatWhen(
   when: TaskWhen,

@@ -11,10 +11,15 @@ extension TaskDetail {
 
     func booking(_ clock: TaskClock) -> TaskWhen? { visitWhen(scheduled_at, clock: clock) }
 
-    /// The visits after the next one. A task that is done shows only when it was booked.
-    func laterVisits(_ clock: TaskClock) -> [TaskWhen] {
-        guard !done, !isHidden, let next = booking(clock), next.day >= clock.today, let from = next.at else { return [] }
-        return (visits ?? []).compactMap { visitWhen($0, clock: clock) }.filter { ($0.at ?? from) > from }
+    /// The visits still to come, soonest first. A task that is done has none, and one that is over stays as it was.
+    func visitsAhead(_ clock: TaskClock, nameOf: (String) -> String?) -> [VisitAhead] {
+        guard !done, !isHidden, let next = booking(clock), next.day >= clock.today else { return [] }
+        let known = (visits ?? []).compactMap { visit -> VisitAhead? in
+            guard let when = visitWhen(visit.starts_at, clock: clock) else { return nil }
+            let crew = taskAssigneeFaces(ids: visit.assignee_ids, profiles: assignees, roster: nameOf)
+            return VisitAhead(id: visit.id, when: when, crew: crew)
+        }
+        return known.isEmpty ? [VisitAhead(id: nil, when: next, crew: assigneeFaces(roster: nameOf))] : known
     }
 }
 
@@ -30,7 +35,7 @@ extension TaskFieldValues {
         let isOverdue = !task.done && due?.isPast(clock) == true
         self.init(
             booked: booked,
-            laterVisits: task.laterVisits(clock),
+            visits: task.visitsAhead(clock, nameOf: nameOf),
             isVisitOver: !task.done && booked.map { $0.day < clock.today } == true,
             due: due,
             isOverdue: isOverdue,

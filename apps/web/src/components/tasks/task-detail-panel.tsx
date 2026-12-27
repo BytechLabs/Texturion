@@ -69,6 +69,8 @@ import { TaskSource } from "./task-source";
 import { TaskVisits } from "./task-visits";
 import { taskGroup, taskWhen } from "./task-when";
 import { useSetTaskReminders, useTaskFollow } from "./use-task-mutations";
+import { useVisitCrews } from "./use-visit-crews";
+import { visitsAhead } from "./visits-ahead";
 
 const TITLE_MAX_LENGTH = 500;
 
@@ -283,6 +285,8 @@ function TaskDetailLoaded({
   const due = taskDue(task, clock);
   const booked = task.scheduled_at ? taskWhen({ ...task, due_at: null, due_on: null }, clock) : null;
   const canBook = !noAccess && roleHasCapability(role, "conversations.note");
+  const visits = visitsAhead(task, clock);
+  const crews = useVisitCrews(task, visits);
   /** Set while its visit is being booked, or changed. */
   const [booking, setBooking] = useState<{ visit?: VisitStart } | null>(null);
   const marks = (
@@ -406,7 +410,7 @@ function TaskDetailLoaded({
             blockers={!noAccess && <TaskBlockers taskId={task.id} />}
             onBook={!canBook || booked || task.done ? undefined : () => setBooking({})}
             booking={!noAccess && booked && (
-              <TaskVisits task={task} clock={clock} marks={marks} onBook={canBook ? (visit) => setBooking({ visit }) : undefined} />
+              <TaskVisits task={task} visits={visits} crewText={crews.text} clock={clock} marks={marks} onBook={canBook ? (visit) => setBooking({ visit }) : undefined} />
             )}
             bookedDay={booked?.day}
             dueMarks={!booked && marks}
@@ -414,6 +418,7 @@ function TaskDetailLoaded({
             overdue={isOverdue(task, clock)}
             onDue={(next) => save(dueRequest(next, clock), "tasks.dueChangeFailed")}
             assigneeIds={taskAssigneeIds(task)}
+            peopleAreOnVisits={crews.coverAll}
             onAssignees={(ids) => save({ assignee_ids: ids }, "tasks.reassignFailed")}
             customer={taskCustomer(task, t)}
             onCustomer={noAccess || fromSource || task.contact ? undefined : (contact) => { if (contact) void saveCustomer(contact); }}

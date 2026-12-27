@@ -9,6 +9,8 @@ struct BookTaskSheet: View {
     let taskId: String
     /// When the visit to change starts. Without one, the task is booked.
     var visitAt: Date?
+    /// Its booking, where that is known: two people can start at the same time and finish at another.
+    var bookingId: String?
     /// Nil on the task's own page, which is right behind this.
     var onOpenTask: (@MainActor (String) -> Void)?
     /// What was booked, in words, and how to take it back.
@@ -70,7 +72,7 @@ struct BookTaskSheet: View {
         failure = nil
         do {
             let loaded = try await loadWeek(monday)
-            visit = visitAt.flatMap { loaded.booking(of: taskId, at: $0, clock: clock) }
+            visit = visitAt.flatMap { loaded.booking(bookingId, of: taskId, at: $0, clock: clock) }
             week = loaded
         } catch {
             if !Task.isCancelled { failure = error.userMessage }

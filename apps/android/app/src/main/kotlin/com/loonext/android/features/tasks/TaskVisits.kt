@@ -18,33 +18,57 @@ import com.loonext.android.features.thread.colors
 import com.loonext.android.ui.common.SecondaryButton
 import java.time.ZonedDateTime
 
-/** With more visits than this, only the next one and [LATER_SHOWN] later ones show at first. */
+/** With more visits than this, only [SHOWN_AT_FIRST] of them show until the rest are asked for. */
 private const val MOST_SHOWN = 4
-private const val LATER_SHOWN = 2
+private const val SHOWN_AT_FIRST = 3
 
-/** When the visit a task has ahead of it starts. One that is over stays as it was, and the next is booked. */
-internal fun visitAhead(task: TaskDetail, now: ZonedDateTime): ZonedDateTime? =
-    parseInstant(task.scheduled_at)?.atZone(now.zone)?.takeIf { !task.done && it.toLocalDate() >= now.toLocalDate() }
+/** A visit still to come: the booking to change, when it starts and who goes. */
+internal class VisitAhead(
+    /** Null for a visit known only by its time. */
+    val id: String?,
+    val at: ZonedDateTime,
+    val crew: List<String>,
+)
+
+/** The visits still to come, soonest first. A task that is done has none, and one that is over stays as it was. */
+internal fun visitsAhead(task: TaskDetail, now: ZonedDateTime): List<VisitAhead> {
+    val next = parseInstant(task.scheduled_at)?.atZone(now.zone) ?: return emptyList()
+    if (task.done || next.toLocalDate() < now.toLocalDate()) return emptyList()
+    return task.visits
+        .mapNotNull { visit -> parseInstant(visit.starts_at)?.let { VisitAhead(visit.id, it.atZone(now.zone), visit.assignee_ids) } }
+        .ifEmpty { listOf(VisitAhead(null, next, task.assigneeIdList)) }
+}
+
+/** Whether it isn't everybody on the task who goes every time. */
+internal fun crewsDiffer(people: List<String>, visits: List<VisitAhead>): Boolean =
+    visits.any { it.crew.toSet() != people.toSet() }
+
+/** Whether everybody on the task is named by a visit that shows from the start. */
+internal fun crewsNameEverybody(people: List<String>, visits: List<VisitAhead>): Boolean =
+    visits.size <= MOST_SHOWN && people.all { person -> visits.any { person in it.crew } }
 
 /** When the task is booked: a line for every visit still ahead, or the one that was last. */
 @Composable
 internal fun TaskVisits(
     task: TaskDetail,
+    visits: List<VisitAhead>,
     now: ZonedDateTime,
     /** What is known about the next visit, at the end of its line. */
     marks: (@Composable () -> Unit)?,
+    /** Names who goes. Null while everybody on the task goes every time. */
+    crewText: ((ids: List<String>) -> String)?,
     /** Changes that visit, or books another when there is none. Null for somebody who can only read. */
-    onBook: ((visit: ZonedDateTime?) -> Unit)?,
+    onBook: ((visit: VisitAhead?) -> Unit)?,
 ) {
-    val last = parseInstant(task.scheduled_at)?.atZone(now.zone) ?: return
-    val next = visitAhead(task, now)
+    val next = visits.firstOrNull()
     if (next != null) {
         FieldRow(Icons.Outlined.EditCalendar, action = marks) {
-            VisitLine(t("contactsTasks.bookedWhen", "when" to visitWords(next, now)), next, onBook)
-            LaterVisits(task.visits.mapNotNull { parseInstant(it)?.atZone(now.zone) }.filter { it > next }, now, onBook)
+            VisitLine(t("contactsTasks.bookedWhen", "when" to visitWords(next.at, now)), next, crewText, onBook)
+            LaterVisits(visits.drop(1), now, crewText, onBook)
         }
         return
     }
+    val last = parseInstant(task.scheduled_at)?.atZone(now.zone) ?: return
     val bookAgain: (@Composable () -> Unit)? = onBook?.let {
         { SecondaryButton(onClick = { it(null) }, compact = true) { Text(t("contactsTasks.bookAgain")) } }
     }
@@ -62,13 +86,14 @@ internal fun TaskVisits(
 
 @Composable
 private fun ColumnScope.LaterVisits(
-    later: List<ZonedDateTime>,
+    later: List<VisitAhead>,
     now: ZonedDateTime,
-    onBook: ((visit: ZonedDateTime?) -> Unit)?,
+    crewText: ((ids: List<String>) -> String)?,
+    onBook: ((visit: VisitAhead?) -> Unit)?,
 ) {
     var showsAll by rememberSaveable { mutableStateOf(false) }
-    val shown = if (showsAll || later.size < MOST_SHOWN) later else later.take(LATER_SHOWN)
-    shown.forEach { VisitLine(visitWords(it, now).replaceFirstChar(Char::titlecase), it, onBook) }
+    val shown = if (showsAll || later.size < MOST_SHOWN) later else later.take(SHOWN_AT_FIRST - 1)
+    shown.forEach { VisitLine(visitWords(it.at, now).replaceFirstChar(Char::titlecase), it, crewText, onBook) }
     if (shown.size < later.size) {
         FieldButton(
             text = t("contactsTasks.showMoreTasks", "count" to "${later.size - shown.size}"),
@@ -79,8 +104,15 @@ private fun ColumnScope.LaterVisits(
 }
 
 @Composable
-private fun VisitLine(words: String, at: ZonedDateTime, onBook: ((visit: ZonedDateTime?) -> Unit)?) =
-    FieldButton(text = words, onClick = onBook?.let { { it(at) } })
+private fun VisitLine(
+    day: String,
+    visit: VisitAhead,
+    crewText: ((ids: List<String>) -> String)?,
+    onBook: ((visit: VisitAhead?) -> Unit)?,
+) = FieldButton(
+    text = listOfNotNull(day, crewText?.invoke(visit.crew)).joinToString(", "),
+    onClick = onBook?.let { { it(visit) } },
+)
 
 @Composable
 private fun visitWords(at: ZonedDateTime, now: ZonedDateTime): String =

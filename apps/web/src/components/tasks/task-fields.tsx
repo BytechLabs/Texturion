@@ -57,6 +57,8 @@ export interface TaskFieldsProps {
   /** The day somebody is going, which a repeat counts from. */
   bookedDay?: string;
   assigneeIds: readonly string[];
+  /** Every visit names who goes, and that is everybody. */
+  peopleAreOnVisits?: boolean;
   onAssignees: (ids: string[]) => void;
   customer: { name: string; href?: string } | null;
   /** Left out when the text or call a task came from decides its customer, and once a saved task has one. */
@@ -100,7 +102,7 @@ type Detail = "checklist" | "due" | "customer" | "address" | "notes" | "priority
  * and after it exists.
  */
 export function TaskFields({
-  due, onDue, overdue, dueMarks, blockers, booking, bookedDay, assigneeIds, onAssignees, customer, onCustomer, threadLink, reminder, address,
+  due, onDue, overdue, dueMarks, blockers, booking, bookedDay, assigneeIds, peopleAreOnVisits = false, onAssignees, customer, onCustomer, threadLink, reminder, address,
   onAddress,  addressSource, notes, onNotes, onAddChecklist, priority, onPriority, labels, onAddLabel, onNewLabel, onRemoveLabel, repeat, onRepeat,
   repeatSaved = false, textingCustomer, onBook,
 }: TaskFieldsProps) {
@@ -152,7 +154,7 @@ export function TaskFields({
           </DueField>
         </FieldRow>
       )}
-      {assigneeIds.length > (hasTeammates ? 0 : 1) && (
+      {!peopleAreOnVisits && assigneeIds.length > (hasTeammates ? 0 : 1) && (
         <FieldRow icon={Users}>
           <AssigneeField ariaLabel={t("tasks.assignee")} value={assigneeIds} onCommit={onAssignees} />
         </FieldRow>

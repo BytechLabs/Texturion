@@ -7,7 +7,7 @@ import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { LoadError } from "@/components/ui/load-error";
 import { useT } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
-import type { Task } from "@/lib/api/types";
+import type { Task, TaskVisit } from "@/lib/api/types";
 import { browserTimezone, zonedWallClock } from "@/lib/format/time";
 
 import { BookingForm } from "./booking-form";
@@ -20,18 +20,20 @@ import { useTaskDrawer } from "./use-task-drawer";
 
 /** When a visit starts, on the business's clock. */
 export interface VisitStart {
+  /** Its booking, where that is known: two people can start at the same time and finish at another. */
+  id?: string;
   date: string;
   time: string;
 }
 
 /** The visit a task has ahead of it. One that is over stays as it was, and the next is booked. */
 export function visitAhead(task: Pick<Task, "scheduled_at" | "done">, clock: TaskClock): VisitStart | undefined {
-  return task.scheduled_at && !task.done && hasVisitAhead(task, clock) ? visitStart(task.scheduled_at, clock) : undefined;
+  return task.scheduled_at && !task.done && hasVisitAhead(task, clock) ? visitStart({ starts_at: task.scheduled_at }, clock) : undefined;
 }
 
-export function visitStart(at: string, clock: TaskClock): VisitStart | undefined {
-  const wall = zonedWallClock(at, clock.timeZone ?? browserTimezone() ?? "UTC");
-  return wall ? { date: wall.date, time: [wall.hour, wall.minute].map((part) => String(part).padStart(2, "0")).join(":") } : undefined;
+export function visitStart({ id, starts_at }: Pick<TaskVisit, "id" | "starts_at">, clock: TaskClock): VisitStart | undefined {
+  const wall = zonedWallClock(starts_at, clock.timeZone ?? browserTimezone() ?? "UTC");
+  return wall ? { id, date: wall.date, time: [wall.hour, wall.minute].map((part) => String(part).padStart(2, "0")).join(":") } : undefined;
 }
 
 /** Books a task, or changes its visit, over the page it was found on. So the customer is still there afterwards. */
@@ -54,7 +56,7 @@ export function BookTaskDialog({ taskId, title, visit, isOnItsPage = false, onCl
   /** What is being changed stays the same while this is open, whatever the week says next. */
   const [start, setStart] = useState<BookingStart | null>(null);
   if (start === null && week.data) {
-    const booking = visit && week.data.bookings.find((item) => item.task_id === taskId && item.date === visit.date && item.start === visit.time);
+    const booking = visit && week.data.bookings.find((item) => (visit.id ? item.id === visit.id : item.task_id === taskId && item.date === visit.date && item.start === visit.time));
     // Somebody may have moved it. Then there is no visit here to change, and it can be booked.
     if (booking) setStart({ booking });
     else if (!visit || !week.isFetching) setStart({ taskId });

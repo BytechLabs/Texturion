@@ -42,7 +42,8 @@ struct TaskDetailView: View {
             .modifier(TaskDetailQuestions(model: model, onClose: { dismiss() }))
             .sheet(item: $openBooking) { open in
                 BookTaskSheet(
-                    graph: graph, companyId: companyId, me: me, taskId: taskId, visitAt: open.visit, onSaved: booked
+                    graph: graph, companyId: companyId, me: me, taskId: taskId, visitAt: open.visit?.when.at,
+                    bookingId: open.visit?.id, onSaved: booked
                 )
             }
             .referencePickerSheet(
@@ -445,7 +446,7 @@ struct TaskDetailView: View {
 /// The visit whose form is open. Nil in it books another.
 private struct OpenBooking: Identifiable {
     let id = UUID()
-    let visit: Date?
+    let visit: VisitAhead?
 }
 
 /// What a change can ask before it goes through, and the text a customer gets about it.

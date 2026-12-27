@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 import type { ReactElement } from "react";
 
-import { MemberAvatar, useMemberNames } from "@/components/inbox/member-avatar";
+import { MemberAvatar } from "@/components/inbox/member-avatar";
 import {
   Popover,
   PopoverContent,
@@ -22,6 +22,7 @@ import {
   STACK_LIMIT,
   toggleAssignee,
 } from "./task-assignees";
+import { useCrewNames } from "./use-crew-names";
 
 /**
  * Up to three overlapping avatars, then "+N". The whole stack is one image to
@@ -107,13 +108,9 @@ export function AssigneeField({
   const t = useT();
   const me = useMe();
   const members = useActiveMembers();
-  const roster = useMemberNames();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string[]>([...value]);
-
-  // The viewer's own name is known before everyone else's.
-  const ownName = (userId: string) => (userId === me.data?.user_id ? me.data.display_name : "");
-  const names = value.map((userId) => (roster.get(userId) ?? ownName(userId)) || t("tasks.teammate"));
+  const names = useCrewNames()(value);
   const summary = assigneeSummary(names, t);
   const atMax = draft.length >= MAX_ASSIGNEES;
 

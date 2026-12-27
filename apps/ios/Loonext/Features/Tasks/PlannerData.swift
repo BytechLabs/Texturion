@@ -463,8 +463,10 @@ enum PlannerClock {
 }
 
 extension PlannerWeek {
-    /// The visit a task has at that time. Nil when somebody moved it since, and then it can be booked.
-    func booking(of taskId: String, at start: Date, clock: TaskClock) -> PlannerBooking? {
+    /// The visit with that id, or the one a task has at that time. Nil when somebody moved it since,
+    /// and then it can be booked.
+    func booking(_ id: String? = nil, of taskId: String, at start: Date, clock: TaskClock) -> PlannerBooking? {
+        if let id { return bookings.first { $0.id == id } }
         let day = clock.day(of: start)
         let parts = clock.calendar.dateComponents([.hour, .minute], from: start)
         let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)

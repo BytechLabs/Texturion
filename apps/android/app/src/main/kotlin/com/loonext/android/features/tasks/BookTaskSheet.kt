@@ -46,6 +46,8 @@ internal fun BookTaskSheet(
     title: String? = null,
     /** When the visit to change starts. Without one, the task is booked. */
     visitAt: ZonedDateTime? = null,
+    /** Its booking, where that is known: two people can start at the same time and finish at another. */
+    bookingId: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     val locale = LocalAppLocale.current
@@ -111,7 +113,11 @@ internal fun BookTaskSheet(
     val visit = remember(opened) {
         visitAt?.let { at ->
             opened.bookings.firstOrNull {
-                it.task_id == taskId && it.date == at.toLocalDate().toString() && LocalTime.parse(it.start) == at.toLocalTime().truncatedTo(ChronoUnit.MINUTES)
+                if (bookingId != null) {
+                    it.id == bookingId
+                } else {
+                    it.task_id == taskId && it.date == at.toLocalDate().toString() && LocalTime.parse(it.start) == at.toLocalTime().truncatedTo(ChronoUnit.MINUTES)
+                }
             }
         }
     }

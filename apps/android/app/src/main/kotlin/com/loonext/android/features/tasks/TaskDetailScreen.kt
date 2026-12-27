@@ -78,6 +78,7 @@ import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.calls.VoicemailPlayerRow
 import com.loonext.android.features.thread.QueuedKind
 import com.loonext.android.features.thread.asWaitingNote
+import com.loonext.android.features.thread.joinNames
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
@@ -232,7 +233,7 @@ internal fun TaskDetailScreen(
 }
 
 /** The visit whose form is open. Null in it books another. */
-private class OpenBooking(val visit: ZonedDateTime?)
+private class OpenBooking(val visit: VisitAhead?)
 
 @Composable
 private fun TaskDetailContent(
@@ -273,7 +274,8 @@ private fun TaskDetailContent(
             companyId = companyId,
             taskId = task.id,
             title = task.title,
-            visitAt = chosen.visit,
+            visitAt = chosen.visit?.at,
+            bookingId = chosen.visit?.id,
             timezone = me.company?.timezone,
             onClose = { booking = null },
             onOpenTask = null,
@@ -746,7 +748,7 @@ private fun TaskDetailFields(
     choices: TaskChoices,
     references: ReferenceSource,
     /** Null for somebody who can only read. */
-    onBook: ((visit: ZonedDateTime?) -> Unit)?,
+    onBook: ((visit: VisitAhead?) -> Unit)?,
     onOpenContact: ((contactId: String) -> Unit)?,
     onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
     onAddChecklist: (() -> Unit)?,
@@ -755,6 +757,16 @@ private fun TaskDetailFields(
     val now = workspaceNow()
     val due = taskDue(task, now.zone)
     val bookedAt = parseInstant(task.scheduled_at)
+    val visits = visitsAhead(task, now)
+    val you = t("thread.you")
+    val teammate = t("contactsTasks.teammate")
+    val nobody = t("contactsTasks.planNobody").replaceFirstChar(Char::lowercase)
+    val crewText: ((List<String>) -> String)? =
+        if (choices.hasCrew && crewsDiffer(task.assigneeIdList, visits)) {
+            { ids -> joinNames(peopleNames(ids, choices, you, teammate), locale) ?: nobody }
+        } else {
+            null
+        }
     val marks: (@Composable () -> Unit)? = if (task.calendar_hold || task.confirmed_at != null) {
         {
             Row(
@@ -800,7 +812,8 @@ private fun TaskDetailFields(
         onAddChecklist = onAddChecklist,
         onBook = onBook?.takeUnless { noAccess || task.done || bookedAt != null }?.let { { it(null) } },
         blockers = blockers,
-        booking = if (noAccess || bookedAt == null) null else ({ TaskVisits(task, now, marks, onBook) }),
+        booking = if (noAccess || bookedAt == null) null else ({ TaskVisits(task, visits, now, marks, crewText, onBook) }),
+        peopleAreOnVisits = crewText != null && crewsNameEverybody(task.assigneeIdList, visits),
         bookedDay = bookedAt?.atZone(now.zone)?.toLocalDate(),
         dueMarks = marks.takeIf { bookedAt == null },
         onOpenCustomer = task.contact?.let { contact -> onOpenContact?.let { open -> { open(contact.id) } } },

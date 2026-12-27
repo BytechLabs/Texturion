@@ -97,8 +97,8 @@ import { mayHoldReference, syncReferences } from "../tasks/references";
 import { assigneeIdsSchema, MAX_ASSIGNEES, requestedAssignees } from "../tasks/assignees";
 import { afterTaskCreated, afterTasksCompleted, notifyAssignedTask, notifyBulkAssignees, syncRemindersAfterWrite } from "../tasks/follow-ups";
 import type { TaskCompletion } from "../tasks/follow-ups";
-import { startsOf, VISITS_EMBED } from "../tasks/visits-ahead";
-import type { BookedVisit } from "../tasks/visits-ahead";
+import { VISITS_EMBED, visitsOf } from "../tasks/visits-ahead";
+import type { TaskBooking } from "../tasks/visits-ahead";
 import { notifyTaskChangeSafely } from '../tasks/notify';
 import type { TaskChange } from '../tasks/notify';
 import { PRIORITY_RANK, prioritySchema, repeatSchema, scopeSchema, withLabelsAndRepeat, withLabelsAndRepeatOne } from '../tasks/repeat';
@@ -2501,7 +2501,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     linked_contact: { id: string; name: string | null } | null;
     thread?: { contact: { id: string; name: string | null; deleted_at?: string | null } | null } | null;
     calendar_hold?: { link_state: string }[];
-    booked?: BookedVisit[];
+    booked?: TaskBooking[];
     // Null for a call-anchored task (D64).
     messages: { id: string; body: string; done_at: string | null } | null;
     [key: string]: unknown;
@@ -2616,7 +2616,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
   return c.json({
     ...identity,
     viewer_level: viewerLevel,
-    visits: startsOf(booked ?? []),
+    visits: visitsOf(booked ?? []),
     reminders,
     source_message: messages,
     source_call: publicSourceCall(source_call),

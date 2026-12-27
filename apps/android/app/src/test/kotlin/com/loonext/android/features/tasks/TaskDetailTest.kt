@@ -249,13 +249,21 @@ class TaskDetailTest {
         assertTrue(change.remove.isEmpty())
     }
 
+    /** What the server sends for visits on the coming mornings, each with who goes. */
+    private fun visits(vararg crews: List<String>): String {
+        val all = crews.mapIndexed { at, crew ->
+            val start = tomorrow.plusDays(at.toLong()).atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant()
+            """{"id":"b$at","starts_at":"$start","assignee_ids":${Json.encodeToString(crew)}}"""
+        }
+        return """"scheduled_at":"$nine","visits":[${all.joinToString()}]"""
+    }
+
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `every visit still ahead has a line that opens that visit`() {
         val days = (0L until 6).map { tomorrow.plusDays(it) }
         plan(*days.mapIndexed { at, day -> PlannerBooking("b$at", "t1", "usr_2", day.toString(), "09:00", "17:00") }.toTypedArray())
-        val starts = days.joinToString { "\"${it.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant()}\"" }
-        show(""""assignee_ids":["usr_2"],"scheduled_at":"$nine","visits":[$starts]""")
+        show(""""assignee_ids":["usr_2"]""", visits(*Array(days.size) { listOf("usr_2") }))
         compose.keepPicture("visits-of-a-long-job")
         press("Show 3 more")
         val third = TimestampFormat.shortWeekday(days[2], "en")
@@ -269,9 +277,21 @@ class TaskDetailTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `visits say who goes when it isn't everybody every time`() {
+        show(""""assignee_ids":["usr_1","usr_2"]""", visits(listOf("usr_1", "usr_2"), listOf("usr_2"), emptyList()))
+        compose.keepPicture("visits-of-two-people")
+        compose.onNodeWithText("Booked tomorrow 9 AM, you and Sam Okafor").assertExists()
+        compose.onNodeWithText("9 AM, Sam Okafor", substring = true).assertExists()
+        compose.onNodeWithText("9 AM, nobody yet", substring = true).assertExists()
+        // The visits name everybody already.
+        compose.onNodeWithContentDescription("Assignee", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `booking says whether the customer gets a text about it`() {
         plan(texts = CustomerText("Maria Alvarez", on = true, from = "2020-01-01T00:00"))
-        show()
+        show(""""assignee_ids":["usr_2"]""")
         press("Book a time")
         waitForText("Text Maria Alvarez about this visit")
         compose.keepPicture("book-with-a-text")
