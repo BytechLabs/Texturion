@@ -150,6 +150,18 @@ export function telnyxDestinations(options: {
  */
 export const TELNYX_TIMEOUT_MS = 20_000;
 
+/** Telnyx answered, and the fault was on its side. */
+const PASSING_STATUSES = new Set([500, 502, 503, 504]);
+
+/**
+ * How long a read waits before each further try. Only a GET is asked again:
+ * repeating a command could dial, text or buy twice. A 429 is left out, because
+ * more requests are what caused it, and so is a timeout, which has already used
+ * its twenty seconds. A fault that outlasts these waits is thrown as before, so
+ * a real outage still reaches PostHog.
+ */
+export const READ_RETRY_DELAYS_MS = [500, 2000] as const;
+
 /** One entry of a Telnyx `{ errors: [...] }` body (their JSON:API-ish shape). */
 export interface TelnyxErrorItem {
   code?: string;
@@ -235,6 +247,11 @@ export interface TelnyxRequestOptions {
    * stops a crashed-then-retried number order from buying a second number.
    */
   idempotencyKey?: string;
+  /**
+   * Answer after one try, for a read made while somebody is on the line and
+   * whose caller has its own way to try again.
+   */
+  once?: boolean;
 }
 
 /**
@@ -302,16 +319,25 @@ export async function telnyxRequest<T = unknown>(
   }
 
   const body = restrictTelnyxBody(env, options, withSeams(env, options.body));
-  // Bound the call so a stalled Telnyx endpoint can't hang the request/isolate.
-  const response = await fetchWithDeadline(
-    url.toString(),
-    {
-      method: options.method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    },
-    TELNYX_TIMEOUT_MS,
-  );
+  const send = () =>
+    // Bound the call so a stalled Telnyx endpoint can't hang the request/isolate.
+    fetchWithDeadline(
+      url.toString(),
+      {
+        method: options.method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      },
+      TELNYX_TIMEOUT_MS,
+    );
+  let response = await send();
+  if (options.method === "GET" && !options.once) {
+    for (const delayMs of READ_RETRY_DELAYS_MS) {
+      if (!PASSING_STATUSES.has(response.status)) break;
+      await new Promise<void>((resolve) => { setTimeout(resolve, delayMs); });
+      response = await send();
+    }
+  }
 
   if (!response.ok) {
     let errors: TelnyxErrorItem[] = [];
