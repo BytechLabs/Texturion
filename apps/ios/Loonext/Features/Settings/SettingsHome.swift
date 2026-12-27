@@ -674,7 +674,7 @@ private struct SettingsSectionRow: View {
     var body: some View {
         ItemRow(title: AppStrings.translate(appLocale, section.titleKey), onOpen: onOpen) {
             Image(systemName: section.icon)
-                .font(.scaled(IconSize.standard))
+                .font(.scaled(IconSize.standard, inside: 36))
                 .foregroundStyle(BrandColor.muted900)
                 .frame(width: 28)
                 .accessibilityHidden(true)

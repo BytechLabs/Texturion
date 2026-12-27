@@ -253,7 +253,7 @@ struct InCallView: View {
                     .font(.golos(15, weight: .semibold))
                 Spacer()
                 Image(systemName: "phone.down")
-                    .font(.scaled(19, weight: .medium))
+                    .font(.scaled(19, weight: .medium, inside: 44))
                     .frame(width: 44, height: 44)
                     .background(BrandColor.destructive.opacity(0.12), in: Circle())
             }
@@ -279,7 +279,7 @@ struct InCallView: View {
                     manager.hangup(call.id)
                 } label: {
                     Image(systemName: "phone.down")
-                        .font(.scaled(24, weight: .medium))
+                        .font(.scaled(24, weight: .medium, inside: 72))
                         .foregroundStyle(BrandColor.destructive)
                         .frame(width: 72, height: 72)
                         .background(BrandColor.destructiveContainer, in: Circle())
@@ -297,7 +297,7 @@ struct InCallView: View {
                     answerWithMicPreflight(call.id)
                 } label: {
                     Image(systemName: "phone")
-                        .font(.scaled(24, weight: .medium))
+                        .font(.scaled(24, weight: .medium, inside: 72))
                         .foregroundStyle(BrandColor.onLime)
                         .frame(width: 72, height: 72)
                         .background(BrandColor.lime, in: Circle())
@@ -420,7 +420,7 @@ private struct ControlToggle: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 Image(systemName: systemImage)
-                    .font(.scaled(20, weight: .regular))
+                    .font(.scaled(20, weight: .regular, inside: 60))
                     .foregroundStyle(on ? BrandColor.paper : BrandColor.ink)
                     .frame(width: 60, height: 60)
                     .background(

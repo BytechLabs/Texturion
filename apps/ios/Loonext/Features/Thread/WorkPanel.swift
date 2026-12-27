@@ -212,7 +212,7 @@ private struct WorkSection<Rows: View>: View {
 
     private var plus: some View {
         Image(systemName: "plus")
-            .font(.scaled(IconSize.large))
+            .font(.scaled(IconSize.large, inside: 44))
             .foregroundStyle(BrandColor.muted500)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())

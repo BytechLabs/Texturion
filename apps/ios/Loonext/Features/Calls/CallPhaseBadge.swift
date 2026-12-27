@@ -56,7 +56,7 @@ struct CallPhaseIcon: View {
 
     var body: some View {
         Image(systemName: phase.icon)
-            .font(.scaled(IconSize.standard, weight: .semibold))
+            .font(.scaled(IconSize.standard, weight: .semibold, inside: 40))
             .foregroundStyle(phase.badgeLabel)
             .frame(width: 40, height: 40)
             .background(phase.badgeFill, in: RoundedRectangle(cornerRadius: 12))
