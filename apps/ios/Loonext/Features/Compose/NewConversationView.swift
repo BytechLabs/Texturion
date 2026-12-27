@@ -103,6 +103,7 @@ private struct NewConversationLoaded: View {
     @State private var prefillApplied = false
     @State private var alternateNumber: String?
     @State private var contactMatches: [Contact] = []
+    @State private var blockedPhones: Set<String> = []
     @State private var fromNumberId: String?
     @State private var composer: ComposerState?
     @State private var sending = false
@@ -221,6 +222,10 @@ private struct NewConversationLoaded: View {
             onContactChange(fullContact)
         }
         // Contact search over the recipient input (debounced, ≥2 chars).
+        .task(id: companyId) {
+            guard let blocked = try? await repo.blockedSenders(companyId: companyId) else { return }
+            blockedPhones = Set(blocked.map(\.phone_e164))
+        }
         .task(id: recipientInput) {
             let q = recipientInput.trimmingCharacters(in: .whitespacesAndNewlines)
             if q.count < 2 {
@@ -525,6 +530,7 @@ private struct NewConversationLoaded: View {
                                         .font(.golos(13.5, weight: .semibold))
                                         .foregroundStyle(BrandColor.ink)
                                         .lineLimit(1)
+                                    if blockedPhones.contains(contact.phone_e164) { BlockedBadge() }
                                     if contact.opted_out { OptedOutBadge() }
                                 }
                                 // Without a name, the number is the title already.

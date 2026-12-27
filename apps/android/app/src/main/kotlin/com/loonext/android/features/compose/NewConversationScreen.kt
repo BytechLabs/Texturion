@@ -1,6 +1,7 @@
 package com.loonext.android.features.compose
 
 import com.loonext.android.features.contacts.Nanp as ContactNanp
+import com.loonext.android.ui.common.BlockedBadge
 import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.PaperIconButton
@@ -220,6 +221,11 @@ private fun NewConversationLoaded(
         mutableStateOf(formatPhone(prefillRecipient))
     }
     var contactMatches by remember { mutableStateOf<List<Contact>>(emptyList()) }
+    var blockedPhones by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(companyId) {
+        runCatching { repo.blockedSenders(companyId) }
+            .onSuccess { rows -> blockedPhones = rows.mapTo(mutableSetOf()) { it.phone_e164 } }
+    }
     var fromNumberId by remember(numbers) {
         mutableStateOf(numbers.firstOrNull()?.id)
     }
@@ -505,6 +511,7 @@ private fun NewConversationLoaded(
                                     if (index > 0) RowDivider()
                                     ContactMatchRow(
                                         contact = contact,
+                                        blocked = contact.phone_e164 in blockedPhones,
                                         onClick = {
                                             onContactChange(contact)
                                             recipientInput = ""
@@ -869,6 +876,7 @@ private fun RecipientChip(
 @Composable
 private fun ContactMatchRow(
     contact: Contact,
+    blocked: Boolean,
     onClick: () -> Unit,
 ) {
     Row(
@@ -892,6 +900,7 @@ private fun ContactMatchRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
+                if (blocked) BlockedBadge()
                 if (contact.opted_out) OptedOutBadge()
             }
             // Without a name, the number is the title already.

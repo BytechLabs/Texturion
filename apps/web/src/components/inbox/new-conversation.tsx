@@ -14,7 +14,7 @@ import { AttachmentChips, fileToBase64, MediaErrors, MergeFieldPreview, SegmentM
 import type { DraftAttachment } from '@/components/thread/composer';
 import { QuietHoursConfirm, SendLaterDialog, SendLaterMenuItems } from "@/components/thread/send-later-menu";
 import { TemplatePicker } from "@/components/thread/template-picker";
-import { OptedOutBadge } from "@/components/blocked/blocked-badge";
+import { ContactSigns } from "@/components/blocked/contact-signs";
 import { Button } from "@/components/ui/button";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -625,7 +625,7 @@ export function NewConversation() {
                         <span className="truncate font-medium">
                           {contactDisplayName(contact)}
                         </span>
-                        {contact.opted_out && <OptedOutBadge />}
+                        <ContactSigns contact={contact} />
                         {contact.name?.trim() && (
                           <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
                             {formatPhone(contact.phone_e164)}
