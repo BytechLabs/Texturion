@@ -11863,6 +11863,7 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 ## D299 - a text is in the conversation from the press on Send (website follows the phones)
 
 - **It never goes back into the box by itself.** It stands where it was said: paler with "Sending..." while it is on its way, dashed with "Not sent" when it didn't go. One "Send again" sends all that are waiting, in order, and a text that did arrive isn't sent twice.
+- **The next one can be sent while the one before is on its way.** They go in the order they were written, notes for the crew too.
 - **A dropped connection is tried once more by itself**, with the same key, before it says "Not sent".
 - **The menu every text has** copies it, puts it back into an empty box to change it, or deletes it, with Undo.
 - **The inbox row says the same**, without the time of the text before it.

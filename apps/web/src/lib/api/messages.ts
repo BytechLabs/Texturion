@@ -22,7 +22,7 @@ import { toast } from "sonner";
 import { isNetworkError } from "@/lib/observability/errors";
 import { apiFetch } from "./client";
 import { ApiError } from "./error";
-import { patchConversationLists } from "./conversations";
+import { patchConversationLists, writtenIn } from "./conversations";
 import { keys } from "./keys";
 import { flattenPages, nextCursorParam } from "./pagination";
 import { refreshAfterRecordChange } from "./trash";
@@ -260,6 +260,7 @@ export function useSendMessage(conversationId: string) {
   const t = useT();
   return useMutation({
     mutationKey: sendTextKey(conversationId),
+    scope: writtenIn(conversationId),
     mutationFn: (input: {
       body: string;
       media?: OutboundMedia[];

@@ -98,6 +98,7 @@ import { attachmentSignature, idempotencyKeyFor } from '@/lib/api/idempotency';
 import type { FailedAttempt } from '@/lib/api/idempotency';
 import { useMessages, useSendMessage } from '@/lib/api/messages';
 import type { OutboundMedia } from '@/lib/api/messages';
+import { sendEach } from "@/lib/api/send-each";
 import { useMe } from "@/lib/api/me";
 import { useMembers } from "@/lib/api/team";
 import { isFilePaste } from "@/lib/attachments/clipboard";
@@ -670,8 +671,7 @@ export function Composer({
   }), [conversationId, noteStage.files.length, textareaRef]);
   useEffect(() => onSendAgain(conversationId, (body) => {
     if (noteOnly) return;
-    if (draftRef.current.text.trim() !== "" || attachments.length > 0 || noteStage.files.length > 0 ||
-        send.isPending || createNote.isPending) {
+    if (draftRef.current.text.trim() !== "" || attachments.length > 0 || noteStage.files.length > 0) {
       toast.info(t("thread.finishCurrentDraft"));
       return;
     }
@@ -684,8 +684,7 @@ export function Composer({
     setText(body);
     textareaRef.current?.focus();
   }), [
-    attachments.length, conversationId, createNote.isPending, noteOnly,
-    noteStage.files.length, send.isPending, t, textareaRef,
+    attachments.length, conversationId, noteOnly, noteStage.files.length, t, textareaRef,
   ]);
   // #690: `#` in a NOTE offers tasks, customers and conversations. The picker
   // below is rendered for notes only; a text to a customer never gets one.
@@ -722,14 +721,12 @@ export function Composer({
 
   const mediaAdmission = useMmsAdmission(attachmentsRef, setAttachments, setMediaErrors, t);
 
-  const pending = send.isPending || createNote.isPending;
   // §3.1 derive-send-from-content: send enables purely on "field non-empty"
   // (or, for a text, an attachment). No manual send state.
-  const canSend =
-    !pending &&
-    (isNote
-      ? text.trim() !== "" || noteStage.files.length > 0
-      : !mediaAdmission.pending && (text.trim() !== "" || attachments.length > 0));
+  // What was sent before may still be on its way: it goes first.
+  const canSend = isNote
+    ? text.trim() !== "" || noteStage.files.length > 0
+    : !mediaAdmission.pending && (text.trim() !== "" || attachments.length > 0);
 
   const openFilePicker = () => fileRef.current?.click();
 
@@ -971,10 +968,10 @@ export function Composer({
   const schedule = useScheduleMessage();
   const scheduleAttempt = useRef<{ conversationId: string; content: string; sendAt: string; key: string } | null>(null);
 
-  /** The last note saved from here that may not have arrived. Saved again unchanged, it keeps its key. */
+  /** The note that went back into the box. Saved again unchanged, it keeps its key. */
   const failedNote = useRef<FailedAttempt | null>(null);
 
-  const saveNote = useCallback(async (draft: NoteDraft, key: string) => {
+  const saveNote = useCallback(async (draft: NoteDraft, attempt: FailedAttempt) => {
     const { body, mentions, files, phase } = draft;
     let note: Awaited<ReturnType<typeof createNote.mutateAsync>>;
     try {
@@ -982,13 +979,14 @@ export function Composer({
       // files below still go up (D28).
       note = await createNote.mutateAsync({
         body,
-        idempotencyKey: key,
+        idempotencyKey: attempt.key,
         mentionUserIds: resolveMentions(body, mentions),
         workPhase: phase,
       });
     } catch (error) {
       const refusal = error instanceof ApiError ? mentionAwareMessage(error, t) : null;
       if (restoreComposerDraft(conversationId, body, "note", mentions)) {
+        failedNote.current = attempt;
         noteStage.restore(files);
         setWorkPhase(phase);
         toast.error(refusal ?? t("thread.noteSaveFailed"));
@@ -1003,12 +1001,12 @@ export function Composer({
         duration: Infinity,
         closeButton: true,
         action: canRetry
-          ? { label: t("common.retry"), onClick: () => void saveNote(draft, key) }
+          ? { label: t("common.retry"), onClick: () => void saveNote(draft, attempt) }
           : { label: t("thread.copyText"), onClick: () => void navigator.clipboard.writeText(body) },
       });
       return;
     }
-    if (failedNote.current?.key === key) failedNote.current = null;
+    if (failedNote.current?.key === attempt.key) failedNote.current = null;
 
     // #431: only on success, and only once. A note that failed to save says
     // nothing about whether the words Lou wrote down were any good.
@@ -1042,15 +1040,14 @@ export function Composer({
     if (isNote) {
       const note = { body: draftText, mentions: picked, files: noteStage.files, phase: workPhase };
       const signature = JSON.stringify([conversationId, draftText, resolveMentions(draftText, picked), workPhase]);
-      const key = idempotencyKeyFor(failedNote.current, signature);
-      failedNote.current = { signature, key };
+      const attempt = { signature, key: idempotencyKeyFor(failedNote.current, signature) };
       // Cleared at once (fast by feel, G1), and back in the box when it fails.
       setText("");
       noteStage.clear();
       setPicked([]);
       setWorkPhase(null);
       clearDraftMentions(conversationId);
-      await saveNote(note, key);
+      await saveNote(note, attempt);
       return;
     }
     preparingSend.current = true;
@@ -1086,7 +1083,8 @@ export function Composer({
     textareaRef.current?.focus();
     onSent?.();
 
-    send.mutate(
+    sendEach(
+      send,
       {
         body: draftText,
         media: media.map(({ content_type, base64 }) => ({ content_type, base64 })),

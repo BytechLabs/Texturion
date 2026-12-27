@@ -70,7 +70,7 @@ export function useUnsentTexts(conversationId: string, isShown = true): UnsentTe
   const isInConversation = useIsInConversation(conversationId, sending[0]);
   return {
     ...state,
-    texts: state.texts.filter((text) => sending.includes(text.key) ? !isInConversation : text.failed),
+    texts: state.texts.filter((text) => sending.includes(text.key) ? !(isInConversation && text.key === sending[0]) : text.failed),
   };
 }
 
