@@ -31,8 +31,8 @@ const { addPhone, removePhone, toastError } = vi.hoisted(() => ({
 
 vi.mock("@/lib/api/contacts", () => ({
   useAddContactPhone: () => ({ isPending: false, mutateAsync: addPhone }),
-  useMakePrimaryContactPhone: () => ({ isPending: false, mutate: vi.fn() }),
-  useRemoveContactPhone: () => ({ isPending: false, mutate: removePhone }),
+  useMakePrimaryContactPhone: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useRemoveContactPhone: () => ({ isPending: false, mutateAsync: removePhone }),
 }));
 
 vi.mock("sonner", () => ({
@@ -50,7 +50,7 @@ function contact(phones: ContactDetail["phones"]): ContactDetail {
 beforeEach(() => {
   addPhone.mockReset();
   addPhone.mockResolvedValue({ data: { id: "p1" } });
-  removePhone.mockReset();
+  removePhone.mockReset().mockResolvedValue(undefined);
   toastError.mockReset();
 });
 
@@ -180,5 +180,13 @@ describe("#291 the other numbers", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions for (416) 555-0166" }), { key: "Enter" });
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove (416) 555-0166" }));
     expect(removePhone).toHaveBeenCalledWith("p2");
+  });
+
+  it("PL-8: says why a number couldn't be removed", async () => {
+    removePhone.mockRejectedValue(new ApiError("conflict", "There is a conversation with this number.", 409));
+    render(<PhoneList contact={contact([{ id: "p1", phone_e164: "+14165550177", label: null, created_at: "2026-08-01T09:00:00Z" }])} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions for (416) 555-0177" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove (416) 555-0177" }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledExactlyOnceWith("There is a conversation with this number."));
   });
 });
