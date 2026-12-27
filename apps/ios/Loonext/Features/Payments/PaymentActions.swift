@@ -30,24 +30,30 @@ final class PaymentChanger {
 
     private let payments: PaymentsApi
     let companyId: String
+    /// Whether this member may text customers at all.
+    let canText: Bool
     /// Runs after every try: a refusal means somebody got there first.
     private let onChanged: @MainActor () async -> Void
 
     /// The row being changed, so its buttons wait.
     private(set) var busyId: String?
-    /// The row whose reminder is on its way out.
-    private(set) var remindingId: String?
+    /// The row whose text is on its way out.
+    private(set) var textingId: String?
 
-    init(payments: PaymentsApi, companyId: String, onChanged: @escaping @MainActor () async -> Void) {
+    init(payments: PaymentsApi, companyId: String, canText: Bool, onChanged: @escaping @MainActor () async -> Void) {
         self.payments = payments
         self.companyId = companyId
+        self.canText = canText
         self.onChanged = onChanged
     }
 
     func settle(_ row: PaymentRequest, _ change: Change, locale: String?) {
         guard busyId == nil else { return }
         busyId = row.id
-        if case .remind = change { remindingId = row.id }
+        switch change {
+        case .remind, .sendAgain: textingId = row.id
+        case .paid, .unpaid, .cancel: break
+        }
         Task { @MainActor in
             do {
                 try await send(row.id, change)
@@ -57,7 +63,7 @@ final class PaymentChanger {
             }
             await onChanged()
             busyId = nil
-            remindingId = nil
+            textingId = nil
         }
     }
 

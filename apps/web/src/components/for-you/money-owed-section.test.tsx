@@ -12,7 +12,9 @@ const world = vi.hoisted(() => ({
   rows: [] as OwedPayment[],
   changes: [] as PaymentChange[],
   went: [] as string[],
+  resent: [] as unknown[],
   undo: null as (() => void) | null,
+  role: "member",
 }));
 
 vi.mock("@/lib/api/payments", () => ({
@@ -31,6 +33,10 @@ vi.mock("@/lib/api/payments", () => ({
     },
   }),
 }));
+vi.mock("@/lib/api/messages", () => ({
+  useRetryMessage: () => ({ isPending: false, mutate: (again: unknown) => world.resent.push(again) }),
+}));
+vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ role: world.role }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: (path: string) => world.went.push(path) }) }));
 vi.mock("sonner", () => ({
   toast: (_text: string, { action }: { action: { onClick: () => void } }) => {
@@ -66,6 +72,8 @@ beforeEach(() => {
   world.changes = [];
   world.undo = null;
   world.went = [];
+  world.resent = [];
+  world.role = "member";
 });
 afterEach(cleanup);
 
@@ -109,12 +117,30 @@ it("reminds a customer, and says when that has been done", () => {
   expect(screen.getByText("Reminded")).toBeInstanceOf(Element);
 });
 
-it("says a request never arrived, and offers no reminder of it", () => {
+const choices = () => {
+  fireEvent.keyDown(screen.getByRole("button", { name: /Maria/ }), { key: "Enter" });
+  return screen.getAllByRole("menuitem").map((item) => item.textContent);
+};
+
+it("says a request never arrived, and sends it again instead of a reminder", () => {
   world.rows = [owed({ failed_text: { message_id: "m1", send_again: true } })];
   render(<MoneyOwedSection />);
   expect(screen.getByText("Not delivered")).toBeInstanceOf(Element);
-  fireEvent.keyDown(screen.getByRole("button", { name: /Maria/ }), { key: "Enter" });
+  expect(choices().slice(0, 2)).toEqual(["Send again", "Paid in cash"]);
   expect(screen.queryByRole("menuitem", { name: "Send a reminder" })).toBeNull();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Send again" }));
+  expect(world.resent).toEqual([{ conversationId: "conv-42", messageId: "m1" }]);
+});
+
+it("doesn't offer to send again what can't arrive, or to somebody who can't text", () => {
+  world.rows = [owed({ failed_text: { message_id: "m1", send_again: false } })];
+  render(<MoneyOwedSection />);
+  expect(choices()[0]).toBe("Paid in cash");
+  cleanup();
+  world.role = "read_only";
+  world.rows = [owed({ failed_text: { message_id: "m1", send_again: true } })];
+  render(<MoneyOwedSection />);
+  expect(choices()[0]).toBe("Paid in cash");
 });
 
 it("opens the conversation from the row", () => {

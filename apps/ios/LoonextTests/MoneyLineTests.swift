@@ -109,11 +109,25 @@ final class MoneyLineTests: XCTestCase {
          "description":"Second half","status":"requested","allowed_actions":["mark_paid","remind","cancel"]\(lost)}
         """.utf8))
         let api = AppGraph(sessionStore: signedInStore(), transport: AnsweringServer([:])).api
-        let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co1") {}
+        let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co1", canText: true) {}
         let shown = paymentLine(row, changer: changer, locale: "en")
         XCTAssertEqual(shown.title, "Request for $450, not\u{00A0}delivered")
         XCTAssertEqual(shown.tone, .failed)
         XCTAssertEqual(shown.main?.label, "Send again")
         XCTAssertEqual(shown.more.map(\.id), paidByHand + ["cancel"])
+    }
+
+    /// The row on For you. Mirrors `outstanding-quotes-remind.test.tsx`.
+    func testForYouOffersWhatIsLeftToDoAboutAQuote() throws {
+        let api = AppGraph(sessionStore: signedInStore(), transport: AnsweringServer([:])).api
+        let quotes = QuotesApi(api: api)
+        let crew = QuoteChaser(quotes: quotes, companyId: "co1", canText: true) {}
+        let open = ["remind", "revise", "accept", "decline"]
+        XCTAssertEqual(crew.steps(for: try quote("sent", open)), [.remind, .saidYes])
+        XCTAssertEqual(crew.steps(for: try quote("sent", open, lost)), [.sendAgain(messageId: "m1"), .saidYes])
+        // Reminded already, so what's left is their answer.
+        XCTAssertEqual(crew.steps(for: try quote("viewed", ["revise", "accept"])), [.saidYes])
+        let watcher = QuoteChaser(quotes: quotes, companyId: "co1", canText: false) {}
+        XCTAssertEqual(watcher.steps(for: try quote("sent", [], lost)), [])
     }
 }

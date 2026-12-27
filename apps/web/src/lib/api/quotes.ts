@@ -198,9 +198,8 @@ function useQuoteText(action: "send" | "remind") {
   return useMutation({
     mutationFn: (quoteId: string) =>
       apiFetch<Quote>(`/v1/quotes/${quoteId}/${action}`, { method: "POST", companyId }),
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: keys.quotes.all(companyId) });
-    },
+    // Returned, so the button waits until the quote says what became of it.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.quotes.all(companyId) }),
   });
 }
 
@@ -231,20 +230,20 @@ export function useChangeQuoteDraft(conversationId: string) {
 
 export type QuoteDecisionAction = "accept" | "withdraw" | "decline" | "undo-acceptance";
 
-export function useQuoteDecision(conversationId: string) {
+export function useQuoteDecision() {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, action, reason }: { id: string; action: QuoteDecisionAction; reason?: string }) =>
+    mutationFn: ({ id, action, reason }: { id: string; conversationId: string; action: QuoteDecisionAction; reason?: string }) =>
       apiFetch<unknown>(`/v1/quotes/${id}/${action}`, {
         method: "POST",
         companyId,
         body: reason === undefined ? undefined : { reason },
       }),
-    onSuccess: async (_, { action }) => {
+    onSuccess: async (_, { action, conversationId }) => {
       // A yes makes a task, and taking it back removes it.
       const changed = action === "accept" || action === "undo-acceptance"
-        ? [...taskMetadataInvalidationKeys(companyId), ["source-tasks", companyId, conversationId]]
+        ? [...taskMetadataInvalidationKeys(companyId), ["source-tasks", companyId, conversationId], keys.pipelines(companyId)]
         : [];
       await Promise.all([
         keys.quotes.forConversation(companyId, conversationId),
