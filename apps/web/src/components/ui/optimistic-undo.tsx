@@ -28,6 +28,9 @@ import { toast } from "sonner";
 
 export const UNDO_DURATION_MS = 5000;
 
+/** About two lines of text beside one button, and beside two. A longer message gets the full width, over its buttons. */
+const FITS_BESIDE = { one: 64, two: 40 };
+
 export interface UndoableToastOptions {
   /** Past-tense, one clause: "Conversation closed", "Marked as spam". */
   message: string;
@@ -59,6 +62,9 @@ export function undoableToast({
   let undone = false;
   return toast(message, {
     duration: UNDO_DURATION_MS,
+    ...(message.length > (secondary ? FITS_BESIDE.two : FITS_BESIDE.one) && {
+      classNames: { toast: "flex-wrap", content: "basis-full!", ...(secondary && { actionButton: "ml-0!" }) },
+    }),
     action: {
       label: undoLabel,
       onClick: () => {
