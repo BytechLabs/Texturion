@@ -115,6 +115,14 @@ it("says a quote never arrived, and sends it again instead of a reminder", () =>
   expect(world.resent).toEqual([{ conversationId: "conv-42", messageId: "m1" }]);
 });
 
+it("says when only the reminder never arrived", () => {
+  world.rows = [quote({ failed_text: { message_id: "m1", send_again: true, reminder: true } })];
+  render(<OutstandingQuotesSection />);
+  expect(screen.getByText("Reminder not delivered")).toBeInstanceOf(Element);
+  openRow();
+  expect(items()).toEqual(["Send again", "They said yes", "Open the conversation"]);
+});
+
 it("opens the conversation at once when a quote can't be sent again or answered", () => {
   world.rows = [quote({ allowed_actions: ["edit"], failed_text: { message_id: "m1", send_again: false } })];
   render(<OutstandingQuotesSection />);

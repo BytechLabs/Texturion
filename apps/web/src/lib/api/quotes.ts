@@ -4,6 +4,7 @@ import { QUOTE_EXPIRY_DAYS } from "@loonext/shared";
 import type { QuoteStatus } from "@loonext/shared";
 
 import { useCompanyId } from "@/lib/company/provider";
+import type { FailedText } from "@/lib/failed-text";
 
 import { apiFetch } from "./client";
 import { keys, taskMetadataInvalidationKeys } from "./keys";
@@ -40,7 +41,7 @@ export interface Quote {
   decided_at: string | null;
   created_at: string;
   /** The text with it never arrived, and whether sending it again can help. */
-  failed_text?: { message_id: string; send_again: boolean } | null;
+  failed_text?: FailedText | null;
   /** D223: when the customer was last texted a reminder. */
   reminded_at?: string | null;
   /** D290: whether it reminds the customer by itself, and when it does next. */

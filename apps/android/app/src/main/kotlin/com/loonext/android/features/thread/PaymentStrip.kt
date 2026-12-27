@@ -132,7 +132,7 @@ internal fun paymentLine(
             else -> toneFor(state)
         },
         title = when {
-            failed != null -> t("thread.leadRequestFailed", "amount" to amount)
+            failed != null -> t(failed.requestTitle, "amount" to amount)
             owed || state == PaymentState.REQUESTED -> owedTitle(row, Instant.now())
             state == PaymentState.PAID -> t("thread.leadPaid", "amount" to amount)
             else -> t("payments.lineIs", "state" to t(Payments.label(state)), "amount" to amount)

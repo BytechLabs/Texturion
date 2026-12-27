@@ -325,12 +325,12 @@ private class LeadWords(
 
     private fun stepOf(lineId: String): NextStep? = lineOf(lineId)?.main
 
-    private fun undelivered(id: String, title: String, detail: String, failed: FailedText?) = LeadLine(
+    private fun undelivered(id: String, title: String, detail: String, failed: FailedText) = LeadLine(
         id = id,
         tone = LeadTone.FAILED,
         title = title,
         detail = detail,
-        step = if (failed?.send_again == true && !canSee(failed.message_id)) stepOf(id) else null,
+        step = if (failed.send_again && !canSee(failed.message_id)) stepOf(id) else null,
     )
 
     /** An amount stays in one piece where the line has to wrap. */
@@ -341,7 +341,7 @@ private class LeadWords(
     @Composable
     private fun payment(kind: LeadKind, row: PaymentRequest): LeadLine {
         val said = "amount" to amount(row.amount_cents, row.money)
-        if (kind == LeadKind.UNDELIVERED) return undelivered(row.id, t("thread.leadRequestFailed", said), row.description, row.failed_text)
+        if (kind == LeadKind.UNDELIVERED) row.failed_text?.let { return undelivered(row.id, t(it.requestTitle, said), row.description, it) }
         if (kind == LeadKind.PAID) {
             return LeadLine(row.id, tone = LeadTone.GOOD, title = t("thread.leadPaid", said), detail = row.description)
         }
@@ -376,7 +376,7 @@ private class LeadWords(
     @Composable
     private fun quote(kind: LeadKind, row: Quote): LeadLine {
         val said = "amount" to amount(row.amount_cents, row.money)
-        if (kind == LeadKind.UNDELIVERED) return undelivered(row.id, t("thread.leadQuoteFailed", said), row.description, row.failed_text)
+        if (kind == LeadKind.UNDELIVERED) row.failed_text?.let { return undelivered(row.id, t(it.quoteTitle, said), row.description, it) }
         if (kind.quiet) {
             // Where it stands says whether to chase them. The work is one press away.
             val stands = lineOf(row.id)?.state ?: row.description
