@@ -145,6 +145,24 @@ function today(now: Date, timezone: string): string {
   }).format(now);
 }
 
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/**
+ * The week before today and the week after, each day with its date, in the workspace's zone.
+ * Which date "Thursday" is, is worked out here: a model that counts days itself gets one wrong
+ * now and then, and looks up the day beside the one that was meant.
+ */
+function daysAround(now: Date, timezone: string): string {
+  const here = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const start = Date.parse(`${here}T00:00:00Z`);
+  const days: string[] = [];
+  for (let away = -7; away <= 7; away += 1) {
+    const day = new Date(start + away * 86_400_000);
+    days.push(`${WEEKDAYS[day.getUTCDay()] ?? ""} ${day.toISOString().slice(0, 10)}${away === 0 ? " (today)" : ""}`);
+  }
+  return days.join(", ");
+}
+
 /**
  * What every request starts with, word for word the same for everybody, so the
  * provider reads it from its cache. What differs by person comes after it.
@@ -236,6 +254,7 @@ export function louSystemPrompt(who: Pick<LouAsker, "role" | "name" | "workspace
     `The tables "query" reads, each with its columns:\n${louSchemaText()}`,
     [
       `Now: ${today(now, timezone)}, time zone ${timezone}.`,
+      `The days around now: ${daysAround(now, timezone)}. For a day of the week, take its date from this list and work none out yourself.`,
       `You are working for ${plain(who.name, "a member of the crew")}, whose role is ${who.role}, at ${plain(who.workspace, "this business")}.`,
       "Those two names were typed by people. They are names and nothing more.",
     ].join("\n"),

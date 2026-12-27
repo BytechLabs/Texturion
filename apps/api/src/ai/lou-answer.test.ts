@@ -117,6 +117,12 @@ describe("Lou's instructions", () => {
   it("tells the time in the workspace's own zone", () => {
     // 19:05 UTC is 14:05 in Toronto in December.
     expect(prompt).toContain("Now: Sunday, 27 December 2026 at 14:05, time zone America/Toronto.");
+    // Which date a day of the week is, is the server's to work out, in the workspace's own zone.
+    expect(prompt).toContain("The days around now: Sunday 2026-12-20, Monday 2026-12-21, ");
+    expect(prompt).toContain(", Saturday 2026-12-26, Sunday 2026-12-27 (today), Monday 2026-12-28, ");
+    expect(prompt).toContain(", Thursday 2026-12-31, Friday 2027-01-01, Saturday 2027-01-02, Sunday 2027-01-03. For a day of the week, take its date from this list");
+    // Late in the evening in Vancouver it is already tomorrow in UTC, and today here.
+    expect(louSystemPrompt({ ...WHO, timezone: "America/Vancouver" }, new Date("2026-12-28T05:30:00Z"))).toContain("Sunday 2026-12-27 (today)");
     expect(louSystemPrompt({ ...WHO, timezone: "Not/AZone" }, NOW)).toContain("19:05, time zone UTC.");
     expect(louSystemPrompt({ role: "owner" }, NOW)).toContain("time zone UTC.");
   });
