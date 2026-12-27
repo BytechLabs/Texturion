@@ -362,31 +362,47 @@ export function isAfterHours(
   exceptions?: readonly HoursException[] | null,
 ): boolean {
   const moment = companyLocalMoment(timezone, atUtc);
-  if (!moment) return false; // cannot place the instant → do not auto-send
-
-  // #402: a date exception replaces the weekday entirely. Consulted FIRST,
-  // because the whole point is that Christmas is not a working Thursday.
   const today = companyLocalDate(timezone, atUtc);
-  const exception = today === null ? null : exceptionFor(exceptions, today);
+  if (!moment || today === null) return false; // cannot place the instant → do not auto-send
+
+  const exception = exceptionFor(exceptions, today);
   // #721: no weekly hours means no after-hours rule. Only a closed date the
   // owner entered can make today after-hours.
   if (!exception && !hasBusinessHours(businessHours)) return false;
-  const day = exception ? exception.hours : businessHours[moment.weekday];
-  if (!day) return true; // closed all day — by weekday or by exception
 
+  const opened = windowOn(today, moment.weekday, businessHours, exceptions);
+  if (opened && moment.minutes >= opened.open && moment.minutes < opened.close) return false;
+
+  // The hours after midnight belong to the shift that began the evening before,
+  // on its own weekday or date exception: Friday 18:00 to 02:00 covers Saturday 01:00.
+  const eveBefore = windowOn(
+    new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10),
+    WEEKDAYS[(WEEKDAYS.indexOf(moment.weekday) + 6) % 7],
+    businessHours,
+    exceptions,
+  );
+  return !(eveBefore && moment.minutes + 1440 < eveBefore.close);
+}
+
+/**
+ * The window that opens on one local date, in minutes from its midnight, or null
+ * when the shop doesn't open that day. A window that runs past midnight closes
+ * after 1440. #402: a date exception replaces the weekday entirely, because
+ * Christmas is not a working Thursday.
+ */
+function windowOn(
+  date: string,
+  weekday: Weekday,
+  businessHours: BusinessHours,
+  exceptions?: readonly HoursException[] | null,
+): { open: number; close: number } | null {
+  const exception = exceptionFor(exceptions, date);
+  const day = exception ? exception.hours : businessHours[weekday];
+  if (!day) return null;
   const open = parseHhmm(day.open);
   const close = parseHhmm(day.close);
-  if (open === null || close === null || open === close) {
-    return true; // malformed or zero-length window → closed all day
-  }
-
-  const now = moment.minutes;
-  if (close > open) {
-    // Same-day window: open at [open, close).
-    return !(now >= open && now < close);
-  }
-  // Overnight window (e.g. 18:00–02:00): open at [open, 24:00) ∪ [00:00, close).
-  return !(now >= open || now < close);
+  if (open === null || close === null || open === close) return null; // malformed or zero length
+  return { open, close: close > open ? close : close + 1440 };
 }
 
 /**

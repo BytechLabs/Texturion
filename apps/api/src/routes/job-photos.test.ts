@@ -89,6 +89,8 @@ function visitor(options: {
   egressUsedBytes?: number;
   /** Bytes this link has already handed out. */
   linkUsedBytes?: number;
+  /** Paths with no object in Storage. */
+  gone?: string[];
 } = {}): SupabaseStub {
   const sb = supabaseStub(env);
   sb.on("POST", "/rest/v1/rpc/api_resolve_public_link", () =>
@@ -164,7 +166,10 @@ function visitor(options: {
   sb.on(
     "POST",
     /\/storage\/v1\/object\/sign\//,
-    () => ({ signedURL: "/object/sign/attachments/x?token=zzz" }),
+    (call) => (call.body as { paths: string[] }).paths.map((path) =>
+      options.gone?.includes(path)
+        ? { error: "Object not found", path, signedURL: null }
+        : { error: null, path, signedURL: `/object/sign/attachments/${path}?token=zzz` }),
   );
   return sb;
 }
@@ -527,13 +532,44 @@ describe("what the customer's page contains (#294)", () => {
     // Signed the preview, not the original.
     const signs = sb.find("POST", /\/storage\/v1\/object\/sign\//);
     expect(signs).toHaveLength(1);
-    expect(signs[0].url.pathname).toContain("preview.jpg");
+    expect(signs[0].body).toMatchObject({ paths: ["c/note/preview.jpg"] });
 
     // And claimed what actually leaves. Charging 25 MB for a 180 KB file would spend
     // an allowance on bytes nobody downloaded.
     const claim = sb.find("POST", "/rest/v1/rpc/claim_public_link_egress")[0]
       .body as { p_objects: { bytes: number }[] };
     expect(claim.p_objects.map((object) => object.bytes)).toEqual([180_000]);
+  });
+
+  it.each([
+    ["shows the whole photo when its small copy is gone", 0, ["c/note/att-1.jpg"]],
+    ["leaves that photo out once the link has no downloads left for it", PHOTO_LINK_EGRESS_BYTES - 200_000, []],
+  ])("%s", async (_, linkUsedBytes, shown) => {
+    const sb = visitor({
+      linkUsedBytes,
+      gone: ["c/note/preview.jpg"],
+      files: [
+        {
+          id: "att-1",
+          owner_id: NOTE_ID,
+          content_type: "image/jpeg",
+          storage_path: "c/note/att-1.jpg",
+          size_bytes: 25_000_000,
+          preview_path: "c/note/preview.jpg",
+          preview_bytes: 180_000,
+          quarantined_at: null,
+          created_at: "2026-08-08T15:00:05Z",
+        },
+      ],
+    });
+    stubFetch(sb.route);
+
+    const res = await publicApp.request(`/photos/${TOKEN}`, {}, env);
+
+    expect(res.status).toBe(200);
+    const { photos } = await res.json<{ photos: { url: string }[] }>();
+    expect(photos).toHaveLength(shown.length);
+    for (const [index, path] of shown.entries()) expect(photos[index].url).toContain(path);
   });
 
   it("#581/9: over the download cap it says exactly what a bad token says", async () => {

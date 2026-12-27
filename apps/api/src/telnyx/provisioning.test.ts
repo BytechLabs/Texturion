@@ -10,7 +10,7 @@ import {
   noticesCaptured,
   resetCaptures,
 } from "../test/capture-mock";
-import { completeEnv, stubFetch } from '../test/support';
+import { completeEnv, stubFetch, withoutRetryWaits } from '../test/support';
 import type { FetchRoute } from '../test/support';
 
 /**
@@ -467,14 +467,14 @@ describe("S2 no-inventory 400 (Telnyx code 10031) is not fatal", () => {
     );
     telnyx.on("GET", /^\/v2\/phone_numbers$/, () => ({ data: [] }));
 
-    const row = await provisionCompanyNumber(env, {
-      companyId: COMPANY_ID,
-      checkoutSessionId: CHECKOUT,
-    });
+    const row = await withoutRetryWaits(() =>
+      provisionCompanyNumber(env, { companyId: COMPANY_ID, checkoutSessionId: CHECKOUT }),
+    );
     // A transient 503 aborts the saga (the §11 cron retries) — it must NOT be
     // swallowed as "no inventory", so only the first (NDC) search runs.
     expect(row?.status).toBe("provision_failed");
-    expect(telnyx.callsTo("GET", /available_phone_numbers/)).toHaveLength(1);
+    const searches = telnyx.callsTo("GET", /available_phone_numbers/);
+    expect(new Set(searches.map((call) => call.query.toString())).size).toBe(1);
   });
 });
 
@@ -632,7 +632,7 @@ describe("failure handling (§4.3)", () => {
     );
 
     const stored = rest.rows("phone_numbers")[0] as unknown as PhoneNumberRow;
-    const row = await resumeProvisioning(env, stored);
+    const row = await withoutRetryWaits(() => resumeProvisioning(env, stored));
 
     // The failure is recorded, but the order id is KEPT so the next retry
     // re-GETs the SAME order — never orders a second number against a possibly
@@ -1938,7 +1938,7 @@ describe("D142 — the shared-account partition", () => {
       insertHeld(rest);
       telnyx.on("GET", /^\/v2\/phone_numbers\/pn-1$/, () => telnyxError(500, "10000"));
 
-      await expect(releaseCompanyNumbers(env, COMPANY_ID)).rejects.toThrow(/release failed/);
+      await expect(withoutRetryWaits(() => releaseCompanyNumbers(env, COMPANY_ID))).rejects.toThrow(/release failed/);
 
       expect(telnyx.callsTo("DELETE", /phone_numbers/)).toHaveLength(0);
       expect(rest.rows("phone_numbers")[0].status).toBe("suspended");
