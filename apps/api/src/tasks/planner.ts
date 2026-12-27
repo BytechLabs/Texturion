@@ -13,6 +13,8 @@ const QUARTER_HOUR = 15 * MINUTE;
 /** When a day starts if nobody has set any hours. */
 export const USUAL_START = "08:00";
 export const USUAL_END = "17:00";
+/** Until hours are set, nothing counts on somebody working a Saturday or a Sunday. */
+export const isWeekend = (date: string) => [0, 6].includes(new Date(date).getUTCDay());
 const FROM_MONDAY: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 /** A gap between two bookings shorter than this isn't offered. */
 const SHORTEST_GAP = 60 * MINUTE;
@@ -42,6 +44,8 @@ export interface PlannerBooking {
 
 export interface PlannerWeek {
   today: string;
+  /** The day to open on: today, or the next day with work in it once today has none left. */
+  opens_on: string;
   days: string[];
   people: {
     id: string;
@@ -57,6 +61,8 @@ export interface PlannerWeek {
   tasks: {
     id: string;
     title: string;
+    /** Whose it is and where, as far as is known: "Maria Alvarez" and "1214 Cypress Ave". */
+    place: string[];
     due: string | null;
     done: boolean;
     /** It has a visit today or later. One that is over puts the task back on the list to book. */
@@ -192,12 +198,24 @@ function savedBooking(block: StoredPlan["blocks"][number], timeZone: string): Om
   };
 }
 
+/** Somebody is still to work that day, or a visit is still to end. */
+function hasWorkLeft(plan: StoredPlan, day: DispatchDay, now: number): boolean {
+  const visits = plan.blocks.some((block) => ms(block.ends_at) > now &&
+    ms(block.starts_at) >= ms(day.start) && ms(block.starts_at) < ms(day.end));
+  return visits || plan.members.some(({ id }) => {
+    const { off, closes } = hoursOn(plan, day, id);
+    if (off || (!closes && isWeekend(day.date))) return false;
+    return (closes ? ms(closes) : instantAt(day.date, USUAL_END, plan.timezone) ?? ms(day.end)) > now;
+  });
+}
+
 export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
   const warned = warnings(assignedPlan(plan), now);
   const today = wallClock(now, plan.timezone).date;
   const textable = wallClock(visitTextSendAt(now, plan.timezone, null).getTime() + VISIT_TEXT_LEAD, plan.timezone);
   return {
     today,
+    opens_on: plan.days.find((day) => day.date >= today && hasWorkLeft(plan, day, now))?.date ?? today,
     days: plan.days.map((day) => day.date),
     people: plan.members.map(({ id, name, shifts = {}, time_off = [] }) => ({
       id, name, time_off,
@@ -214,7 +232,8 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
       })),
     })),
     tasks: plan.tasks.map((task) => ({
-      id: task.id, title: task.title, done: task.done, repeats: task.repeats ?? false,
+      id: task.id, title: task.title, place: [task.customer, task.street].filter((part) => part !== null && part !== undefined),
+      done: task.done, repeats: task.repeats ?? false,
       repeat: task.series ? publicRepeat(task.series) : null,
       booked: Boolean(task.last_visit_ends) && wallClock(ms(task.last_visit_ends ?? "") - 1, plan.timezone).date >= today,
       due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),

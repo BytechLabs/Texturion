@@ -127,6 +127,12 @@ begin
   if (select t -> 'customer_text' from jsonb_array_elements(
       public.api_dispatch_read(company, owner_id, monday::date, 14, null) -> 'tasks') t where t ->> 'id' = hall::text)
     is distinct from 'null' then raise exception 'A customer who opted out can be texted'; end if;
+
+  -- The Planner still says whose visit it is, and where.
+  update public.tasks set addr_street = ' 1214 Cypress Ave ', addr_city = 'San Rafael' where id = hall;
+  if (select concat_ws(', ', t ->> 'customer', t ->> 'street') from jsonb_array_elements(
+      public.api_dispatch_read(company, owner_id, monday::date, 14, null) -> 'tasks') t where t ->> 'id' = hall::text)
+    is distinct from 'Ana, 1214 Cypress Ave' then raise exception 'A visit does not say whose it is and where'; end if;
 end $$;
 
 rollback;

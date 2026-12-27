@@ -2,6 +2,10 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  visitSaysWhereTitle: "Every visit says where to go",
+  visitSaysWhereBody: "The Planner shows whose visit it is and the street, so nobody has to open the task to find out. Press the task’s name to see the rest.",
+  plannerOpensAheadTitle: "The Planner opens where the work is",
+  plannerOpensAheadBody: "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Book all keeps weekends free until you say you work them.",
   yesOnThePhoneTitle: "A yes on the phone counts too",
   yesOnThePhoneBody: "When a customer says yes to a quote in a call, press the quote and choose “They said yes”. The work is ready to book, and Undo takes back a slip.",
   forYouInOneListTitle: "For you is one short list",
@@ -27,6 +31,10 @@ export const whatsNewEn = {
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  visitSaysWhereTitle: "Chaque visite dit où aller",
+  visitSaysWhereBody: "Le Planificateur montre pour qui est la visite et la rue, sans avoir à ouvrir la tâche. Appuyez sur le nom de la tâche pour voir le reste.",
+  plannerOpensAheadTitle: "Le Planificateur s’ouvre là où il y a du travail",
+  plannerOpensAheadBody: "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi, pas une semaine finie. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
   yesOnThePhoneTitle: "Un oui au téléphone compte aussi",
   yesOnThePhoneBody: "Quand un client dit oui à un devis au téléphone, touchez le devis et choisissez « Le client a dit oui ». Le travail est prêt à planifier, et Annuler corrige une erreur.",
   forYouInOneListTitle: "Pour vous tient en une courte liste",

@@ -246,6 +246,11 @@ struct PlannerDayCard: View {
                     .font(.golos(15, weight: .medium))
                     .strikethrough(task.done)
                     .multilineTextAlignment(.leading)
+                if let place = task.placeLine {
+                    Text(place)
+                        .font(.golos(13))
+                        .multilineTextAlignment(.leading)
+                }
                 if !isSaidAbove, let warning = booking.warning?.text(locale: appLocale) {
                     PlannerWarningRow(text: warning)
                 }
