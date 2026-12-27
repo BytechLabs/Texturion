@@ -213,10 +213,11 @@ declare
   bad text;
   readable int;
 begin
-  -- public is the only schema it can enter, so the only one to fence.
+  -- public is the schema it reads rows in. lou_search holds the search index and
+  -- the kind of number it is made of, and has a suite of its own.
   select string_agg(nspname, ', ') into bad
   from pg_namespace
-  where nspname not in ('pg_catalog', 'information_schema', 'public')
+  where nspname not in ('pg_catalog', 'information_schema', 'public', 'lou_search')
     and nspname !~ '^pg_'
     and has_schema_privilege('lou_reader', oid, 'USAGE');
   if bad is not null then
@@ -230,6 +231,8 @@ begin
     and n.nspname not in ('pg_catalog', 'information_schema')
     and has_schema_privilege('lou_reader', n.oid, 'USAGE')
     and has_any_column_privilege('lou_reader', c.oid, 'SELECT')
+    -- The search index: its two rules are pinned in lou_search.test.sql (LS-6).
+    and not (n.nspname = 'lou_search' and c.relname = 'entries' and c.relkind = 'r' and c.relrowsecurity)
     and not (
       -- The one table with no workspace of its own: people's names, shown only
       -- for the crew list this role can see (LR-14).

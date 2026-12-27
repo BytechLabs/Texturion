@@ -267,6 +267,7 @@ const SUITES = [
   "task_checklist",
   "persons_numbers",
   "lou_reader",
+  "lou_search",
   "email_sends",
   "alert_email_days",
 ];
