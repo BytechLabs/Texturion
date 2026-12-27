@@ -102,10 +102,11 @@ export function louQuestionsSeedSql(runId: string): string {
     insert into public.tasks
       (id, company_id, title, created_by_user_id, contact_id, conversation_id, assigned_user_id, priority, due_at, due_on, done_at, done_by_user_id)
     values
-      ('${FURNACE}', '${SHOP}', 'Fix furnace banging noise', '${SAM}', '${AVERY}', '${AVERY_TALK}', '${ALEX}', 'high', '2027-03-11T14:00:00Z', null, null, null),
-      ('${THERMOSTAT}', '${SHOP}', 'Replace thermostat quote', '${SAM}', '${JORDAN}', '${JORDAN_TALK}', null, 'normal', null, null, null, null),
+      -- A task made from a text keeps no customer of its own, as the app writes it: its customer is its conversation's.
+      ('${FURNACE}', '${SHOP}', 'Fix furnace banging noise', '${SAM}', null, '${AVERY_TALK}', '${ALEX}', 'high', '2027-03-11T14:00:00Z', null, null, null),
+      ('${THERMOSTAT}', '${SHOP}', 'Replace thermostat quote', '${SAM}', null, '${JORDAN_TALK}', null, 'normal', null, null, null, null),
       ('${DUCTS}', '${SHOP}', 'Duct cleaning', '${SAM}', '${RILEY}', '${RILEY_TALK}', '${PRIYA}', 'normal', null, null, '2027-03-08T20:00:00Z', '${PRIYA}'),
-      ('${COOLER}', '${SHOP}', 'Repair walk-in cooler', '${SAM}', '${MORGAN}', '${MORGAN_TALK}', '${PRIYA}', 'urgent', '2027-03-10T18:00:00Z', null, null, null),
+      ('${COOLER}', '${SHOP}', 'Repair walk-in cooler', '${SAM}', null, '${MORGAN_TALK}', '${PRIYA}', 'urgent', '2027-03-10T18:00:00Z', null, null, null),
       ('${FILTERS}', '${SHOP}', 'Order filters', '${SAM}', null, null, '${SAM}', 'low', null, '2027-03-15', null, null),
       ('${HEAT_PUMP}', '${SHOP}', 'Install heat pump', '${SAM}', '${AVERY}', '${AVERY_TALK}', '${ALEX}', 'normal', '2027-03-18T13:00:00Z', null, null, null);
     insert into public.task_comments (company_id, task_id, author_user_id, body, created_at)
