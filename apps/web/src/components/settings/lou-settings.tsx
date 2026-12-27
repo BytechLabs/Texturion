@@ -18,7 +18,6 @@ import type { AiFeatureUsage, CompanyAiSettings } from "@/lib/api/types";
 import { useUsage } from "@/lib/api/usage";
 import { useActiveCompany } from "@/lib/company/provider";
 import { useDebouncedAutosave } from "@/lib/hooks/use-debounced-autosave";
-import { cn } from "@/lib/utils";
 
 /** Matches the column's CHECK constraint (migration 20260724120000). */
 const BUSINESS_DESCRIPTION_MAX = 280;

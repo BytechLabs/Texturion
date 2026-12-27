@@ -43,6 +43,7 @@ import com.loonext.android.features.thread.MoneyLines
 import com.loonext.android.features.thread.threadQuotes
 import com.loonext.android.features.thread.WaitingNote
 import com.loonext.android.features.settings.BillingCurrency
+import com.loonext.android.core.model.AskedQuestion
 import com.loonext.android.core.model.CompanyMfaSetup
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.TeamMfaProgress
@@ -2700,30 +2701,44 @@ class IssueEvidenceScreenshotTest {
         pressText("More options")
     }
 
+    @Test @Config(qualifiers = "w390dp-h2400dp-xhdpi")
+    fun `automatic-texts-add-question light`() = shootAutomaticTexts("automatic-texts-add-question", dark = false, questions = 2) {
+        pressText("Add a question")
+    }
+
     private fun shootAutomaticTexts(
         name: String,
         dark: Boolean,
         isOn: Boolean = true,
         locale: String = MessageLocale.EN,
+        questions: Int = 3,
         press: (() -> Unit)? = null,
     ) {
         extraJson["/v1/appointment-reminders"] = REMINDERS_JSON
         shoot(name, dark, heightDp = if (isOn || press != null) 2400 else 1200, widthDp = if (locale == MessageLocale.EN) 390 else 360, settle = true, afterShow = { press?.invoke() }) {
             CompositionLocalProvider(LocalAppLocale provides locale) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
-                    AutomaticTextsSection(settingsScope(), automaticTextsCompany(isOn), onCompanyUpdated = {}, onOpenHours = {})
+                    AutomaticTextsSection(settingsScope(), automaticTextsCompany(isOn, questions), onCompanyUpdated = {}, onOpenHours = {})
                 }
             }
         }
     }
 
-    private fun automaticTextsCompany(isOn: Boolean = true) = previewCompany().copy(
+    private fun automaticTextsCompany(isOn: Boolean = true, questions: Int = 3) = previewCompany().copy(
         business_hours = listOf("mon", "tue", "wed", "thu", "fri").associateWith { DayHours("08:00", "17:00") },
         mctb_enabled = isOn,
         away_enabled = isOn,
         emergency_keyword_enabled = isOn,
         emergency_effective_keywords = listOf("URGENT", "EMERGENCY", "911", "SOS"),
         rating_ask_enabled = isOn,
+        front_desk_enabled = isOn,
+        front_desk_effective_questions = listOf(
+            AskedQuestion("address", "What's the address?"),
+            AskedQuestion("photo", "Could you send a photo of what needs doing?"),
+            AskedQuestion("other", "Is your water shut off right now?"),
+        ).take(questions),
+        front_desk_default_texts = mapOf("name" to "What's your name?"),
+        front_desk_thanks = "Thanks. Northside Plumbing will get back to you.",
     )
 
     @Test fun `two-factor light`() = shoot("two-factor", dark = false) {

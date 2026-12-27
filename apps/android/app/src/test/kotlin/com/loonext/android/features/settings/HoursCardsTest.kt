@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -29,6 +30,7 @@ import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionSource
 import com.loonext.android.core.auth.SupabaseAuth
 import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.model.AskedQuestion
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.HoursException
@@ -275,6 +277,58 @@ class HoursCardsTest {
         render { MissedCallTextCard(it, company) { next -> company = next } }
         assertEquals(1, count(en("settings.textBackSwitch")))
         assertEquals(1, count("This is Northside Plumbing."))
+    }
+
+    private fun askingCompany(vararg questions: AskedQuestion) = company.copy(
+        front_desk_enabled = true,
+        front_desk_effective_questions = questions.toList(),
+        front_desk_default_texts = mapOf("address" to "What's the address?", "photo" to "Could you send a photo?", "name" to "What's your name?", "other" to ""),
+        front_desk_thanks = "Thanks. Northside Plumbing will get back to you.",
+    )
+
+    @Test
+    fun `new customers are asked nothing until the owner says so`() {
+        render { FrontDeskCard(it, company) { next -> company = next } }
+        assertEquals(0, count(en("settings.frontDeskAdd")))
+        press(en("settings.frontDeskLabel"))
+        awaitPatch("""{"front_desk_enabled":true}""")
+    }
+
+    @Test
+    fun `a question saves as it is typed, with the ones around it`() {
+        company = askingCompany(AskedQuestion("address", "What's the address?"), AskedQuestion("name", "What's your name?"))
+        render { FrontDeskCard(it, company) { next -> company = next } }
+        compose.onNodeWithText("What's the address?").performScrollTo().performTextReplacement("Where is it?")
+        awaitPatch("""{"front_desk_questions":[{"kind":"address","text":"Where is it?"},{"kind":"name","text":"What's your name?"}]}""")
+    }
+
+    @Test
+    fun `a removed question goes at once, and the last one stays`() {
+        company = askingCompany(AskedQuestion("address", "What's the address?"), AskedQuestion("name", "What's your name?"))
+        render { FrontDeskCard(it, company) { next -> company = next } }
+        compose.onNodeWithContentDescription("Remove “What's the address?”").performScrollTo().performClick()
+        awaitPatch("""{"front_desk_questions":[{"kind":"name","text":"What's your name?"}]}""")
+        assertEquals(0, boxes("Remove “What's your name?”"))
+    }
+
+    @Test
+    fun `the owner's own question is asked once it has words`() {
+        company = askingCompany(AskedQuestion("address", "What's the address?"))
+        render { FrontDeskCard(it, company) { next -> company = next } }
+        press(en("settings.frontDeskAdd"))
+        compose.onNodeWithText(en("settings.frontDeskOther")).performClick()
+        compose.onNodeWithText(en("settings.frontDeskOther")).performScrollTo().performTextInput("Gas or electric?")
+        awaitPatch("""{"front_desk_questions":[{"kind":"address","text":"What's the address?"},{"kind":"other","text":"Gas or electric?"}]}""")
+    }
+
+    @Test
+    fun `what can be added, and what is left out`() {
+        val address = AskedQuestion("address", "Where?")
+        val own = AskedQuestion("other", " ")
+        assertEquals(listOf("photo", "name", "other"), addableQuestions(listOf(address)))
+        assertEquals(listOf("photo", "name", "other"), addableQuestions(listOf(address, own)))
+        assertEquals(emptyList<String>(), addableQuestions(listOf(address, own, own)))
+        assertEquals(listOf(address), writtenQuestions(listOf(address.copy(text = " Where? "), own)))
     }
 
     @Test

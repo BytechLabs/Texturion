@@ -20,6 +20,11 @@ final class AutomaticTextsSectionTests: XCTestCase {
         "business_hours":{"mon":{"open":"08:00","close":"17:00"}},
         "mctb_enabled":true,"away_enabled":true,"away_message":"Back at eight.",
         "emergency_effective_keywords":["URGENT","SOS"],
+        "front_desk_enabled":true,"front_desk_effective_questions":[
+        {"kind":"address","text":"What's the address?"},
+        {"kind":"photo","text":"Could you send a photo of what needs doing?"}],
+        "front_desk_default_texts":{"name":"What's your name?","other":""},
+        "front_desk_thanks":"Thanks. Harbour Painting will get back to you.",
         "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"\(extra)}
         """
         return try JSONDecoder().decode(CompanyView.self, from: Data(json.utf8))
@@ -38,10 +43,20 @@ final class AutomaticTextsSectionTests: XCTestCase {
         )
     }
 
+    func testWhatCanBeAskedAndAdded() throws {
+        let address = AskedQuestion(kind: "address", text: "Where?")
+        let own = AskedQuestion(kind: "other", text: " ")
+        XCTAssertEqual(addableQuestions([address]), ["photo", "name", "other"])
+        XCTAssertEqual(addableQuestions([address, own]), ["photo", "name", "other"])
+        XCTAssertEqual(addableQuestions([address, own, own]), [])
+        XCTAssertEqual(writtenQuestions([AskedQuestion(kind: "address", text: " Where? "), own]), [address])
+        XCTAssertEqual(try company().front_desk_effective_questions?.map(\.kind), ["address", "photo"])
+    }
+
     func testThePagesInBothThemes() async throws {
-        try await keepPage("automatic texts", height: 1900, company())
+        try await keepPage("automatic texts", height: 2300, company())
         try await keepPage(
-            "automatic texts more", height: 2700, company(#","hold_rating_ask_on_reply":false"#)
+            "automatic texts more", height: 3100, company(#","hold_rating_ask_on_reply":false"#)
         )
         let open = try company()
         let around = { (hours: Double) in

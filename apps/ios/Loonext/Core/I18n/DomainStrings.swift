@@ -353,7 +353,6 @@ enum DomainStrings {
             "domain.autoTextsHoldUnverifiedCaption":
                 "A reminder repeats a time from your calendar, so it waits until that calendar was checked recently.",
             "domain.autoTextsRatingEnabled": "Ask how it went after a task",
-            "domain.autoTextsRatingPreview": "What the customer gets",
             "domain.autoTextsRatingDelay": "Wait before asking",
             "domain.autoTextsRatingExpiry": "Stop trying to ask how it went after",
             "domain.autoTextsRatingCooldown": "Ask the same customer again after",
@@ -836,7 +835,6 @@ enum DomainStrings {
             "domain.autoTextsHoldUnverifiedCaption":
                 "Un rappel répète une heure de votre calendrier : il attend que ce calendrier ait été vérifié récemment.",
             "domain.autoTextsRatingEnabled": "Demander comment ça s'est passé après une tâche",
-            "domain.autoTextsRatingPreview": "Ce que le client reçoit",
             "domain.autoTextsRatingDelay": "Attendre avant de demander",
             "domain.autoTextsRatingExpiry": "Cesser de demander comment ça s'est passé après",
             "domain.autoTextsRatingCooldown": "Redemander au même client après",

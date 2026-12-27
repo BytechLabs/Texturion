@@ -414,6 +414,12 @@ struct HoursException: Codable, Sendable, Equatable {
     var note: String?
 }
 
+/// One question for somebody new, in the words that go out. `kind` is address, photo, name or other.
+struct AskedQuestion: Codable, Sendable, Equatable {
+    let kind: String
+    var text: String
+}
+
 /// #749: the server marks likely spam and never sends a caller away.
 enum DefaultScreeningFlag: DefaultCodableProvider {
     static var defaultValue: String { "flag" }
@@ -636,6 +642,13 @@ struct CompanyView: Codable, Sendable {
     let mctb_effective_message: String?
     /// #192: true when the effective message is the owner's custom text.
     @Default<DefaultFalse> var mctb_message_is_custom: Bool
+    /// D295: somebody new is asked these when nobody answers.
+    @Default<DefaultFalse> var front_desk_enabled: Bool
+    let front_desk_effective_questions: [AskedQuestion]?
+    /// What a question of each kind starts as. Empty for one only the owner can write.
+    let front_desk_default_texts: [String: String]?
+    /// What they get after their last answer.
+    let front_desk_thanks: String?
     /// #393: whether the first text to a customer is signed with the business
     /// name. Default false — D4's 2026-07 reversal stands until an owner opts in.
     @Default<DefaultFalse> var first_message_identification: Bool
