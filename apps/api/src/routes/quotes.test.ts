@@ -80,7 +80,7 @@ describe("GET /v1/quotes", () => {
       });
       const body = await res.json<{ data: { allowed_actions: string[] }[] }>();
       expect(body.data[0].allowed_actions, role).toEqual(draftActions);
-      expect(body.data[1].allowed_actions, `${role}, sent`).toEqual(role === "member" ? ["remind", "revise", "withdraw", "decline"] : []);
+      expect(body.data[1].allowed_actions, `${role}, sent`).toEqual(role === "member" ? ["remind", "revise", "withdraw", "accept", "decline"] : []);
       vi.unstubAllGlobals();
     }
   });
@@ -373,18 +373,56 @@ describe("quote draft mutations", () => {
 });
 
 describe("quote decisions", () => {
-  it.each(["owner", "admin", "member", "read_only"])("only lets owners and admins undo acceptance (%s)", async (role) => {
+  it.each([
+    ["owner", null, true],
+    ["admin", null, true],
+    ["member", null, false],
+    ["member", "somebody here", true],
+    ["read_only", "somebody here", false],
+  ])("lets a %s take back a yes recorded by %s: %s", async (role, recordedBy, allowed) => {
     const sb = stubWithRole(role);
-    sb.on("GET", "/rest/v1/quotes", () => [row({ status: "accepted" })]);
+    sb.on("GET", "/rest/v1/quotes", () => [row({ status: "accepted", decided_by_user_id: recordedBy })]);
     sb.on("POST", "/rest/v1/rpc/api_undo_quote_acceptance", () => true);
     stubFetch(jwksRoute(auth), sb.route);
 
     const response = await apiRequest(app, env, await auth.token(), `/v1/quotes/${QUOTE_ID}/undo-acceptance`, {
       method: "POST", companyId: COMPANY_ID,
     });
-    const allowed = role === "owner" || role === "admin";
     expect(response.status).toBe(allowed ? 200 : 403);
     expect(sb.find("POST", "/rest/v1/rpc/api_undo_quote_acceptance")).toHaveLength(allowed ? 1 : 0);
+  });
+
+  it("records a yes heard on the phone, and makes the task to book", async () => {
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/quotes", () => [row({ message_id: "m-1", description: "Replace the heater" })]);
+    sb.on("POST", "/rest/v1/rpc/api_record_quote_decision", () => true);
+    sb.on("POST", "/rest/v1/rpc/create_task", () => ({ outcome: "created", task: { id: "t-1" } }));
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const response = await apiRequest(app, env, await auth.token(), `/v1/quotes/${QUOTE_ID}/accept`, {
+      method: "POST", companyId: COMPANY_ID,
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(sb.find("POST", "/rest/v1/rpc/api_record_quote_decision")[0]?.body).toMatchObject({
+      p_quote_id: QUOTE_ID, p_actor: auth.subject, p_decision: "accepted", p_link_id: null, p_name: null,
+    });
+    expect(sb.find("POST", "/rest/v1/rpc/create_task")[0]?.body).toMatchObject({
+      p_message_id: "m-1", p_title: "Replace the heater", p_actor_user_id: auth.subject,
+    });
+  });
+
+  it("makes no task when the quote was answered in the meantime", async () => {
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/quotes", () => [row({ message_id: "m-1" })]);
+    sb.on("POST", "/rest/v1/rpc/api_record_quote_decision", () => false);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const response = await apiRequest(app, env, await auth.token(), `/v1/quotes/${QUOTE_ID}/accept`, {
+      method: "POST", companyId: COMPANY_ID,
+    });
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({ error: { message_key: "apiRefusals.quoteAcceptUnavailable" } });
+    expect(sb.find("POST", "/rest/v1/rpc/create_task")).toHaveLength(0);
   });
 
   it("records a crew decline with its trimmed reason", async () => {

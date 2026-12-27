@@ -10,29 +10,16 @@
   ],
   "entries": [
     {
-      "id": "automaticTextsStartOff",
-      "date": "2026-12-28",
-      "href": "/settings/automatic-texts",
-      "en": {
-        "title": "Automatic texts are off until you turn them on",
-        "body": "“Text the customer back” in an emergency and “Ask how it went after a task” are now off, unless you had set them yourself. Your team still gets the emergency alert. Turn on what you want in Settings."
-      },
-      "fr": {
-        "title": "Les textos automatiques sont désactivés au départ",
-        "body": "La réponse au client en cas d’urgence et « Demander comment ça s’est passé » sont désactivées, sauf si vous les aviez réglées. Votre équipe reçoit toujours l’alerte. Activez ce que vous voulez dans les paramètres."
-      }
-    },
-    {
-      "id": "codeBeforeDeleting",
+      "id": "yesOnThePhone",
       "date": "2026-12-27",
-      "href": "/trash",
+      "href": "/inbox",
       "en": {
-        "title": "A code before anything is gone for good",
-        "body": "Deleting forever, erasing a customer, deleting more than 50 things in an hour and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes."
+        "title": "A yes on the phone counts too",
+        "body": "When a customer says yes to a quote in a call, press the quote and choose “They said yes”. The work is ready to book, and Undo takes back a slip."
       },
       "fr": {
-        "title": "Un code avant de supprimer pour de bon",
-        "body": "Un code, reçu par courriel ou donné par votre application d’authentification, est demandé pour supprimer définitivement, effacer un client, supprimer plus de 50 choses en une heure ou nommer un administrateur."
+        "title": "Un oui au téléphone compte aussi",
+        "body": "Quand un client dit oui à un devis au téléphone, touchez le devis et choisissez « Le client a dit oui ». Le travail est prêt à planifier, et Annuler corrige une erreur."
       }
     },
     {

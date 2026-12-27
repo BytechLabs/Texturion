@@ -16,6 +16,12 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   },
   {
     date: "2026-12-27",
+    title: "whatsNew.yesOnThePhoneTitle",
+    body: "whatsNew.yesOnThePhoneBody",
+    href: "/inbox",
+  },
+  {
+    date: "2026-12-27",
     title: "whatsNew.forYouInOneListTitle",
     body: "whatsNew.forYouInOneListBody",
     href: "/for-you",

@@ -161,6 +161,7 @@ internal fun rememberThreadMoney(
         onAskForPayment = if (account != null) ({ prefill = PaymentPrefill(it.amount_cents, it.description) }) else null,
         canCharge = canAct && account?.canCharge == true,
         onNotice = onNotice,
+        onUndoable = controller::offerUndo,
         onSent = controller::refreshAfterReconnect,
         onSendAgain = controller::sendAgain,
     )

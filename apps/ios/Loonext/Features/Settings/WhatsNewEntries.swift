@@ -13,6 +13,11 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     ),
     WhatsNewEntry(
         date: "2026-12-27",
+        title: "whatsNew.yesOnThePhoneTitle",
+        body: "whatsNew.yesOnThePhoneBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-27",
         title: "whatsNew.forYouInOneListTitle",
         body: "whatsNew.forYouInOneListBody"
     ),

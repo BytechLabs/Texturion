@@ -101,7 +101,7 @@ class ConversationScreenTest {
     private fun quote(status: String = "viewed", task: String = "null", cents: Int = 185_000) =
         """{"id":"q1","conversation_id":"c1","contact_id":"k1","amount_cents":$cents,"currency":"usd","description":"Replace the water heater",
             "status":"$status","effective_status":"$status","expires_at":"${from(200.0)}","sent_at":"${at(3, "11:00")}","created_at":"${at(3, "11:00")}",
-            "allowed_actions":${mapOf("viewed" to """["remind","revise","withdraw","decline"]""", "draft" to """["send","edit","delete"]""", "declined" to """["revise"]""", "withdrawn" to """["revise"]""")[status] ?: "[]"},"task":$task}"""
+            "allowed_actions":${mapOf("viewed" to """["remind","revise","accept","withdraw","decline"]""", "draft" to """["send","edit","delete"]""", "declined" to """["revise"]""", "withdrawn" to """["revise"]""")[status] ?: "[]"},"task":$task}"""
 
     /** One whose text never arrived. */
     private fun lost(textId: String) = quote("draft", cents = 125_000)
@@ -314,6 +314,27 @@ class ConversationScreenTest {
         waitFor("Undo")
         assertTrue("booked from here", shows("Booked Sam Rivera"))
         assertTrue("and still with the customer", shows("Send the invoice"))
+    }
+
+    @Test fun `a yes heard on the phone is noted from the quote, and a slip is taken back`() {
+        server.answer("POST /v1/quotes/q1/accept", """{"accepted":true}""")
+        server.answer("POST /v1/quotes/q1/undo-acceptance", """{"reopened":true}""")
+        show(Given(firstTexts, quotes = listOf(quote()), tasks = listOf(task("t2", "Send the invoice"))))
+        press("Quote for $1,850")
+        waitFor("Send the invoice")
+        press("Quote for $1,850")
+        waitFor("They said yes")
+        shoot("thread-quote-menu")
+        server.answer("GET /v1/quotes", """{"data":[${quote("accepted", """{"id":"t1","booked":false}""")}],"next_cursor":null}""")
+        press("They said yes")
+        waitFor("Undo")
+        waitFor("Said yes to $1,850")
+        assertTrue("the next step is right there", shows("Book the work"))
+        shoot("thread-quote-yes")
+        server.answer("GET /v1/quotes", """{"data":[${quote()}],"next_cursor":null}""")
+        press("Undo")
+        waitFor("Quote for $1,850")
+        assertTrue(server.sent.toString(), server.sent.any { it.startsWith("POST /v1/quotes/q1/undo-acceptance") })
     }
 
     @Test fun `picture of a task that is late`() {
