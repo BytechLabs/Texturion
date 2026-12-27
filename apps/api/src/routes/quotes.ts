@@ -132,7 +132,7 @@ function canTakeBackYes(row: Pick<QuoteRow, "status" | "decided_by_user_id">, ro
   return roleHasCapability(role, row.decided_by_user_id === null ? "settings.manage" : "conversations.send");
 }
 
-const createSchema = z.object({
+export const createSchema = z.object({
   conversation_id: z.uuid().optional(),
   /** Instead of a conversation: this customer's, started if they have none (D233). */
   contact_id: z.uuid().optional(),
@@ -164,8 +164,8 @@ const createSchema = z.object({
   replaces_quote_id: z.uuid().optional(),
 });
 
-const editDraftSchema = createSchema.omit({ conversation_id: true, contact_id: true, replaces_quote_id: true }).partial().strict();
-const declineSchema = z.object({ reason: z.string().trim().min(1).max(500) });
+export const editDraftSchema = createSchema.omit({ conversation_id: true, contact_id: true, replaces_quote_id: true }).partial().strict();
+export const declineSchema = z.object({ reason: z.string().trim().min(1).max(500) });
 
 /**
  * Release a send's claim after a send that did not happen. The quote stays a
@@ -575,6 +575,12 @@ quotesRoutes.get("/quotes/:id", requireCapability("conversations.read"), async (
   return c.json(withEffectiveStatus(row, new Date(), c.get("role")));
 });
 
+/** A new quote belongs to one conversation or to one customer, never both. */
+export const createForOneSchema = createSchema.refine(
+  (value) => (value.conversation_id === undefined) !== (value.contact_id === undefined),
+  { error: "Provide exactly one of conversation_id or contact_id." },
+);
+
 /**
  * Write one. `conversations.send` rather than `.note`: naming a price is
  * speaking for the business, which is the same authority as sending a text.
@@ -584,10 +590,7 @@ quotesRoutes.get("/quotes/:id", requireCapability("conversations.read"), async (
  * somebody typed it.
  */
 quotesRoutes.post("/quotes", requireCapability("conversations.send"), async (c) => {
-  const body = await parseJsonBody(c, createSchema.refine(
-    (value) => (value.conversation_id === undefined) !== (value.contact_id === undefined),
-    { error: "Provide exactly one of conversation_id or contact_id." },
-  ));
+  const body = await parseJsonBody(c, createForOneSchema);
   const companyId = c.get("companyId");
   const db = getDb(getEnv(c.env));
 
