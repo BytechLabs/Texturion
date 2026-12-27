@@ -138,6 +138,42 @@ different 10% rollouts do not land on the same tenth of the customer base.
   `registry.ts` fails CI once the date passes, on purpose: permanent flags are
   how a codebase becomes untestable.
 
+## The database at Amazon (D274)
+
+A release brings Amazon's database up to date in its own step, before the Worker goes out,
+so §3 counts there too.
+
+**Which database is in use** is one Worker secret. `SUPABASE_URL` equal to `API_ORIGIN`
+means Amazon, R2, our own sign-in and the live rooms. Supabase's address means the old way.
+
+**Going back to Supabase is only for the first minutes after the switch.** Its copy stops
+at the switch: whatever was written since is only at Amazon and would be missing.
+
+```bash
+cd apps/api
+npx wrangler secret put SUPABASE_URL   # Supabase's address again
+```
+
+It takes effect at once, without a deploy. Everybody signs in again, because each side only
+knows its own sign-ins. Later than that, mend it at Amazon.
+
+**Data was lost or damaged at Amazon.** The database can go back to any minute of the last
+14 days. That makes a second database beside the first, so nothing is overwritten:
+
+```bash
+aws rds restore-db-instance-to-point-in-time --region us-east-2 \
+  --source-db-instance-identifier loonext \
+  --target-db-instance-identifier loonext-restored \
+  --restore-time <2026-01-31T12:00:00Z> \
+  --db-parameter-group-name <the first one's> --vpc-security-group-ids <the first one's>
+```
+
+Without those two the new one takes Amazon's defaults: no rule about encrypted connections,
+and closed to Cloudflare. Then copy back the rows that are missing, or point both Hyperdrive settings at it. Then delete
+whichever is left over, because both count towards the spend limit.
+
+---
+
 ## Related
 
 - `docs/OPERATIONS.md` — the support scripts, and D71's update floor
