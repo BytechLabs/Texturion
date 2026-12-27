@@ -160,6 +160,11 @@ struct BookingChange: Codable, Equatable, Sendable {
     /// Do the same to the visits after this one, for a task that repeats.
     var later: Bool? = nil
     var `repeat`: BookingRepeat? = nil
+
+    /// Takes these off the schedule, and with `later` the visits after them.
+    static func removing(_ bookings: [PlannerBooking], later: Bool) -> BookingChange {
+        BookingChange(remove: bookings.map(\.id), later: later ? true : nil)
+    }
 }
 
 /// Makes a task repeat from its visit. Without a unit it is what Undo sends back:
@@ -184,7 +189,7 @@ struct BookingsRequest: Encodable, Sendable {
     let later: Bool?
     let `repeat`: BookingRepeat?
 
-    init(day: String, task: String?, change: BookingChange) {
+    init(day: String, task: String? = nil, change: BookingChange) {
         self.day = day
         self.task = task
         save = change.save
@@ -258,7 +263,6 @@ extension PlannerWeek {
 struct TimeOffRequest: Encodable, Sendable {
     let day: String
     let days = loadedDays
-    let task: String?
     let assignee_id: String
     let from: String
     let to: String
@@ -457,15 +461,22 @@ enum PlannerClock {
 }
 
 extension PlannerWeek {
-    static func query(day: String, task: String?) -> [String: String?] {
+    /// The visit a task has at that time. Nil when somebody moved it since, and then it can be booked.
+    func booking(of taskId: String, at start: Date, clock: TaskClock) -> PlannerBooking? {
+        let day = clock.day(of: start)
+        let parts = clock.calendar.dateComponents([.hour, .minute], from: start)
+        let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+        return bookings.first { $0.task_id == taskId && $0.date == day && $0.start == time }
+    }
+
+    static func query(day: String, task: String? = nil) -> [String: String?] {
         ["day": day, "days": String(loadedDays), "task": task]
     }
 
-    static func hoursBody(day: String, task: String?, assigneeId: String, hours: [DayForm]?) -> JSONValue {
+    static func hoursBody(day: String, assigneeId: String, hours: [DayForm]?) -> JSONValue {
         var body: [String: JSONValue] = [
             "day": .string(day), "days": .number(Double(loadedDays)), "assignee_id": .string(assigneeId), "hours": .null,
         ]
-        if let task { body["task"] = .string(task) }
         if let hours {
             var workingDays: [String: JSONValue] = [:]
             for day in hours where day.enabled {

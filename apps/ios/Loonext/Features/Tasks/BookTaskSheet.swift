@@ -1,39 +1,41 @@
 import SwiftUI
 
-/// Books a task over the page it was found on, so the customer is still there afterwards.
-/// A booking that can't be saved leaves the sheet as it was.
+/// Books a task, or changes its visit, over the page it was found on. So the customer is
+/// still there afterwards. What can't be saved leaves the sheet as it was.
 struct BookTaskSheet: View {
     let graph: AppGraph
     let companyId: String
     let me: Me
     let taskId: String
-    let onOpenTask: @MainActor (String) -> Void
+    /// When the visit to change starts. Without one, the task is booked.
+    var visitAt: Date?
+    /// Nil on the task's own page, which is right behind this.
+    var onOpenTask: (@MainActor (String) -> Void)?
     /// What was booked, in words, and how to take it back.
     let onSaved: @MainActor (_ news: String, _ undo: @escaping @MainActor () async throws -> Void) -> Void
 
     @State private var week: PlannerWeek?
+    /// The visit being changed, as it was when this opened. The page behind can learn of another meanwhile.
+    @State private var visit: PlannerBooking?
     @State private var failure: String?
     @State private var attempt = 0
+    /// Saved, with a text on its way that says so. It is shown first, since it would cover Undo.
+    @State private var correction: BookingCorrectionNotice?
+    @State private var tellWhenClosed: (@MainActor () -> Void)?
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dismiss) private var dismiss
 
-    private var monday: String {
-        let calendar = workspaceCalendar(timeZoneId: me.company?.timezone, base: Calendar(identifier: .gregorian))
-        return PlannerClock.monday(of: taskDateKey(Date(), calendar: calendar))
-    }
+    private var clock: TaskClock { TaskClock(in: workspaceCalendar(timeZoneId: me.company?.timezone).timeZone) }
+    private var monday: String { week?.days.first ?? PlannerClock.monday(of: clock.day(of: visitAt ?? Date())) }
 
     var body: some View {
         VStack(spacing: 0) {
-            if let week {
-                BookingSheet(
-                    week: week,
-                    start: BookingStart(taskId: taskId),
-                    loadWeek: loadWeek,
-                    onBook: { choice, days in await book(choice, in: days) },
-                    // Nothing is booked yet, so there is nothing to take off.
-                    onRemove: { _, _ in },
-                    onOpenTask: openTask
+            if let correction {
+                BookingCorrectionSheet(
+                    repository: MessagingRepository(api: graph.api), companyId: companyId, notice: correction
                 )
+            } else if let week {
+                sheet(week)
             } else if let failure {
                 LoadError(message: failure, variant: .card) { attempt += 1 }
                     .padding(18)
@@ -44,6 +46,18 @@ struct BookTaskSheet: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(BrandColor.canvas.ignoresSafeArea())
         .task(id: attempt) { await load() }
+        .onDisappear { tellWhenClosed?() }
+    }
+
+    private func sheet(_ week: PlannerWeek) -> some View {
+        BookingSheet(
+            week: week,
+            start: BookingStart(taskId: taskId, booking: visit),
+            loadWeek: loadWeek,
+            onBook: book,
+            onRemove: remove,
+            onOpenTask: onOpenTask == nil ? nil : openTask
+        )
     }
 
     private func loadWeek(_ day: String) async throws -> PlannerWeek {
@@ -55,19 +69,37 @@ struct BookTaskSheet: View {
     private func load() async {
         failure = nil
         do {
-            week = try await loadWeek(monday)
+            let loaded = try await loadWeek(monday)
+            visit = visitAt.flatMap { loaded.booking(of: taskId, at: $0, clock: clock) }
+            week = loaded
         } catch {
             if !Task.isCancelled { failure = error.userMessage }
         }
     }
 
     private func book(_ choice: BookingChoice, in days: PlannerWeek) async -> String? {
+        let visits = visit.map(days.visit) ?? []
+        return await finish(
+            days.change(for: choice, editing: visits),
+            message: days.bookedMessage(choice, locale: appLocale)
+        )
+    }
+
+    private func remove(_ bookings: [PlannerBooking], later: Bool) async -> String? {
+        await finish(
+            .removing(bookings, later: later),
+            message: AppStrings.translate(appLocale, "contactsTasks.planRemoved")
+        )
+    }
+
+    /// Returns what went wrong, if anything.
+    private func finish(_ change: BookingChange, message: String) async -> String? {
         do {
-            let saved = try await save(days.change(for: choice, editing: []))
-            onSaved(saved.news(days.bookedMessage(choice, locale: appLocale), locale: appLocale)) {
-                _ = try await save(saved.undo)
+            let saved = try await save(change)
+            tellWhenClosed = {
+                onSaved(saved.news(message, locale: appLocale)) { _ = try await save(saved.undo) }
             }
-            dismiss()
+            if let text = saved.correction { correction = text } else { dismiss() }
             return nil
         } catch {
             return error.userMessage
@@ -84,6 +116,6 @@ struct BookTaskSheet: View {
 
     private func openTask(_ taskId: String) {
         dismiss()
-        onOpenTask(taskId)
+        onOpenTask?(taskId)
     }
 }

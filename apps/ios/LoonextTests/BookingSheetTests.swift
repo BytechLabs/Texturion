@@ -36,7 +36,7 @@ final class BookingSheetTests: XCTestCase {
                 start: BookingStart(taskId: "t1", date: "2026-12-29"),
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
-                onRemove: { _, _ in },
+                onRemove: { _, _ in nil },
                 onOpenTask: { _ in }
             )
         }
@@ -46,8 +46,19 @@ final class BookingSheetTests: XCTestCase {
                 start: BookingStart(booking: week.bookings[0]),
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
-                onRemove: { _, _ in },
+                onRemove: { _, _ in nil },
                 onOpenTask: { _ in }
+            )
+        }
+        // From the task's own page. Its name opens nothing there, and its repeat is behind the sheet.
+        try await keepPictures("change a visit from its task", height: 844) { _ in
+            BookingSheet(
+                week: week,
+                start: BookingStart(taskId: "t1", booking: week.bookings[0]),
+                loadWeek: { _ in week },
+                onBook: { _, _ in nil },
+                onRemove: { _, _ in nil },
+                onOpenTask: nil
             )
         }
         try await keepPictures("move a day", height: 844) { _ in
@@ -121,7 +132,7 @@ final class BookingSheetTests: XCTestCase {
                 start: BookingStart(date: "2026-12-29"),
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
-                onRemove: { _, _ in },
+                onRemove: { _, _ in nil },
                 onOpenTask: { _ in }
             )
             .environment(\.workspaceZone, zone)
@@ -274,7 +285,7 @@ final class BookingSheetTests: XCTestCase {
                 start: BookingStart(taskId: "garage", assigneeIds: crew, date: date),
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
-                onRemove: { _, _ in },
+                onRemove: { _, _ in nil },
                 onOpenTask: { _ in }
             )
         }

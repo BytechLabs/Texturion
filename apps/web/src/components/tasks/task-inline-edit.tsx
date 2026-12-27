@@ -1,15 +1,19 @@
 "use client";
 
+import { roleHasCapability } from "@loonext/shared";
 import { CalendarPlus } from "lucide-react";
-import Link from "next/link";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { useT } from "@/i18n/provider";
 import { useUpdateTask } from "@/lib/api/tasks";
 import type { Task } from "@/lib/api/types";
+import { useActiveCompany } from "@/lib/company/provider";
 import { cn } from "@/lib/utils";
 
 import { AssigneeField } from "./assignee-field";
+import { BookTaskDialog, visitAhead } from "./book-task-dialog";
+import type { VisitStart } from "./book-task-dialog";
 import { DueField } from "./due-field";
 import { taskAssigneeIds } from "./task-assignees";
 import type { TaskClock } from "./task-clock";
@@ -48,16 +52,24 @@ interface WhenProps {
   underHeading?: boolean;
 }
 
-/** When the task happens, and the way to change it: a booking opens its day in Planner. */
+/** When the task happens, and the way to change it. */
 export function InlineWhen({ task, clock, underHeading }: WhenProps) {
   const t = useT();
+  const { role } = useActiveCompany();
+  /** Set while the visit is being changed. */
+  const [booking, setBooking] = useState<{ visit?: VisitStart } | null>(null);
   const when = taskWhen(task, clock);
   if (!when?.booked) return <InlineDue task={task} clock={clock} underHeading={underHeading} />;
   const full = formatWhen(when, clock, t);
+  const shown = underHeading ? formatWhen(when, clock, t, { underHeading }) : t("tasks.bookedWhen", { when: full });
+  if (!roleHasCapability(role, "conversations.note")) return <span className="px-1.5 text-[13px] tabular-nums text-app-muted">{shown}</span>;
   return (
-    <Link href={`/tasks/planner?day=${when.day}`} className={WHEN_CLASS} aria-label={t("tasks.openInPlanner", { when: full })}>
-      {underHeading ? formatWhen(when, clock, t, { underHeading }) : t("tasks.bookedWhen", { when: full })}
-    </Link>
+    <>
+      <button type="button" className={WHEN_CLASS} aria-label={t("tasks.bookedWhen", { when: full })} aria-haspopup="dialog" onClick={() => setBooking({ visit: visitAhead(task, clock) })}>
+        {shown}
+      </button>
+      {booking && <BookTaskDialog taskId={task.id} title={task.title} visit={booking.visit} onClose={() => setBooking(null)} />}
+    </>
   );
 }
 

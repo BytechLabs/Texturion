@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "bookFromTheTask",
+      "date": "2026-12-27",
+      "href": "/tasks",
+      "en": {
+        "title": "Book a visit without leaving the task",
+        "body": "On a task, press “Book a time”, or the time it is booked for, and choose who goes and when right there. Taking a visit off works the same way, and Undo puts it back."
+      },
+      "fr": {
+        "title": "Planifiez une visite sans quitter la tâche",
+        "body": "Dans une tâche, touchez « Planifier une visite », ou l’heure prévue, puis choisissez qui y va et quand, sans changer de page. Une visite se retire de la même façon, et « Annuler » la remet."
+      }
+    },
+    {
       "id": "crewsShareARow",
       "date": "2026-12-27",
       "href": "/tasks/planner",

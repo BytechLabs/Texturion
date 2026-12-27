@@ -445,8 +445,24 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(PlannerWarning(reason: "overlap", title: "Roof").text(locale: "fr-CA"), "Chevauche Roof")
     }
 
+    /// A task's page knows when its visit starts, and the form needs the booking itself.
+    func testATasksVisitIsFoundByWhenItStartsOnTheBusinessClock() throws {
+        let clock = TaskClock(in: try XCTUnwrap(TimeZone(identifier: "America/New_York")))
+        let start = try XCTUnwrap(parseWireTimestamp("2026-12-29T14:00:00Z"))
+        let bookings = ["2026-12-28", "2026-12-29"].map {
+            PlannerBooking(id: $0, task_id: "roof", assignee_id: "ana", date: $0, start: "09:00", end: "12:00")
+        }
+        let week = PlannerWeek(
+            today: "2026-12-27", days: ["2026-12-28", "2026-12-29"], people: [], tasks: [], bookings: bookings,
+            more_tasks: false
+        )
+        XCTAssertEqual(week.booking(of: "roof", at: start, clock: clock)?.id, "2026-12-29")
+        XCTAssertNil(week.booking(of: "roof", at: start.addingTimeInterval(1800), clock: clock))
+        XCTAssertNil(week.booking(of: "sink", at: start, clock: clock))
+    }
+
     func testCompanyHoursAreSentAsNull() {
-        let body = PlannerWeek.hoursBody(day: "2026-12-21", task: nil, assigneeId: "ana", hours: nil)
+        let body = PlannerWeek.hoursBody(day: "2026-12-21", assigneeId: "ana", hours: nil)
         XCTAssertEqual(body, .object([
             "day": .string("2026-12-21"), "days": .number(14), "assignee_id": .string("ana"), "hours": .null,
         ]))
@@ -454,7 +470,7 @@ final class PlannerDataTests: XCTestCase {
         let monday = DayForm(weekday: "mon", enabled: true, open: "07:00", close: "15:00")
         let sunday = DayForm(weekday: "sun", enabled: false, open: "09:00", close: "17:00")
         guard case .object(let own) = PlannerWeek.hoursBody(
-            day: "2026-12-21", task: nil, assigneeId: "ana", hours: [monday, sunday]
+            day: "2026-12-21", assigneeId: "ana", hours: [monday, sunday]
         ) else { return XCTFail("The hours are not an object") }
         XCTAssertEqual(own["hours"], .object(["mon": .object(["open": .string("07:00"), "close": .string("15:00")])]))
     }

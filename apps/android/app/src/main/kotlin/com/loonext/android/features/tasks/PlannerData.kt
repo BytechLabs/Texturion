@@ -274,7 +274,12 @@ internal data class BookingChoice(
 )
 
 /** Reads and saves weeks. [task] is always among the tasks read, booked or not. */
-internal class PlannerApi(private val api: ApiClient, private val companyId: String, private val task: String?) {
+internal class PlannerApi(
+    private val api: ApiClient,
+    private val companyId: String,
+    /** This one is in every answer, booked or not. */
+    private val task: String? = null,
+) {
 
     suspend fun week(monday: LocalDate): PlannerWeek = api.get(
         "/v1/planner",
@@ -551,6 +556,10 @@ internal fun PlannerWeek.changeFor(choice: BookingChoice, editing: List<PlannerB
         repeat = choice.repeat?.let { BookingRepeat(choice.taskId, it.unit, it.every) },
     )
 }
+
+/** Takes visits off. With [later], the ones after them go too. */
+internal fun removalOf(bookings: List<PlannerBooking>, later: Boolean) =
+    BookingChange(remove = bookings.map { it.id }, later = later.takeIf { it })
 
 /** The week as it will look once [change] is saved. */
 internal fun PlannerWeek.applying(change: BookingChange): PlannerWeek {

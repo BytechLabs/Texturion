@@ -101,7 +101,8 @@ internal fun BookingSheet(
     onBook: (BookingChoice, PlannerWeek) -> Unit,
     /** With true, the visits after it go too. */
     onRemove: (List<PlannerBooking>, Boolean) -> Unit,
-    onOpenTask: (String) -> Unit,
+    /** Null on the task's own page, which is right behind this. */
+    onOpenTask: ((String) -> Unit)?,
 ) {
     val locale = LocalAppLocale.current
     val editing = start.booking
@@ -169,7 +170,7 @@ internal fun BookingSheet(
         named?.title ?: t("contactsTasks.planBookTask"),
         onDismiss,
         subtitle = named?.placeLine,
-        onTitle = named?.takeIf { !changed }?.let { { onOpenTask(it.id) } },
+        onTitle = onOpenTask?.takeIf { named != null && !changed }?.let { open -> { open(taskId) } },
         menu = {
             if (editing != null && task != null) {
                 VisitMenu(
@@ -257,13 +258,15 @@ internal fun BookingSheet(
         }
         if (task?.repeats == true) {
             // How it does is changed on its own page.
-            SelectTrigger(
-                text = task.repeat?.let { repeatSummary(it, locale) } ?: t("contactsTasks.repeats"),
-                label = null,
-                enabled = !busy && !changed,
-                fillWidth = true,
-                goesElsewhere = true,
-            ) { onOpenTask(task.id) }
+            onOpenTask?.let { open ->
+                SelectTrigger(
+                    text = task.repeat?.let { repeatSummary(it, locale) } ?: t("contactsTasks.repeats"),
+                    label = null,
+                    enabled = !busy && !changed,
+                    fillWidth = true,
+                    goesElsewhere = true,
+                ) { open(task.id) }
+            }
         } else {
             Column {
                 FieldLabel(t("contactsTasks.repeat"))

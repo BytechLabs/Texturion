@@ -276,6 +276,11 @@ export function changeFor(week: PlannerWeek, choice: BookingChoice, editing: Pla
   };
 }
 
+/** Takes visits off. With `later`, the ones after them go too. */
+export function removalOf(bookings: PlannerBooking[], later: boolean): BookingChange {
+  return { save: [], remove: bookings.map((booking) => booking.id), ...(later && { later }) };
+}
+
 export function warningText(warning: PlannerWarning, t: Translate): string {
   switch (warning.reason) {
     case "overlap": {

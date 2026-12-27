@@ -5,13 +5,11 @@ struct Planner: View {
     let graph: AppGraph
     let companyId: String
     let me: Me
-    /// Opens with this task ready to book.
-    let initialTask: String?
     let onTask: @MainActor (String) -> Void
 
     @State private var date: String
-    /// The first answer says which day to open on, unless a day or a task was asked for.
-    @State private var hasOpened: Bool
+    /// The first answer says which day to open on.
+    @State private var hasOpened = false
     @State private var week: PlannerWeek?
     @State private var failure: String?
     @State private var refreshKey = 0
@@ -24,7 +22,6 @@ struct Planner: View {
     @State private var hoursFor: PlannerPerson?
     /// Opened once the time off sheet is closed, which would cover it.
     @State private var waitingHours: PlannerPerson?
-    @State private var offeredInitialTask = false
     @State private var correction: BookingCorrectionNotice?
     /// Shown once the sheet about the customer's text is closed, which would cover it.
     @State private var waitingNotice: ThreadNotice?
@@ -35,17 +32,12 @@ struct Planner: View {
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dismiss) private var dismiss
 
-    init(
-        graph: AppGraph, companyId: String, me: Me, day: String? = nil, initialTask: String? = nil,
-        onTask: @escaping @MainActor (String) -> Void
-    ) {
+    init(graph: AppGraph, companyId: String, me: Me, onTask: @escaping @MainActor (String) -> Void) {
         self.graph = graph
         self.companyId = companyId
         self.me = me
-        self.initialTask = initialTask
         self.onTask = onTask
-        _date = State(initialValue: day ?? Self.today(me))
-        _hasOpened = State(initialValue: day != nil || initialTask != nil)
+        _date = State(initialValue: Self.today(me))
     }
 
     private static func today(_ me: Me) -> String {
@@ -352,7 +344,7 @@ struct Planner: View {
 
     private func loadWeek(_ day: String) async throws -> PlannerWeek {
         try await graph.api.get(
-            "/v1/planner", query: PlannerWeek.query(day: day, task: initialTask), companyId: companyId
+            "/v1/planner", query: PlannerWeek.query(day: day), companyId: companyId
         )
     }
 
@@ -378,7 +370,6 @@ struct Planner: View {
             guard !Task.isCancelled, !saving.contains(asked) else { return }
             week = fresh
             openOnFirstDay(fresh)
-            offerInitialTask()
         } catch {
             guard !Task.isCancelled else { return }
             failure = error.userMessage
@@ -389,12 +380,6 @@ struct Planner: View {
         guard !hasOpened else { return }
         hasOpened = true
         date = fresh.openingDay(from: date)
-    }
-
-    private func offerInitialTask() {
-        guard !offeredInitialTask else { return }
-        offeredInitialTask = true
-        if let initialTask, canBook { form = BookingStart(taskId: initialTask) }
     }
 
     /// `days` has every day looked at in the sheet.
@@ -417,14 +402,15 @@ struct Planner: View {
         return nil
     }
 
-    private func remove(_ bookings: [PlannerBooking], later: Bool) {
-        guard let week else { return }
+    private func remove(_ bookings: [PlannerBooking], later: Bool) -> String? {
+        guard let week else { return nil }
         form = nil
         save(
-            BookingChange(remove: bookings.map(\.id), later: later ? true : nil),
+            .removing(bookings, later: later),
             in: week.days[0],
             message: text("contactsTasks.planRemoved")
         )
+        return nil
     }
 
     /// `day` is the Monday the change was made in. No message for an undo.
@@ -436,7 +422,7 @@ struct Planner: View {
             do {
                 let saved: SavedBookings = try await graph.api.put(
                     "/v1/planner/bookings",
-                    body: BookingsRequest(day: day, task: initialTask, change: change),
+                    body: BookingsRequest(day: day, change: change),
                     companyId: companyId
                 )
                 finishSaving(day)
@@ -471,7 +457,7 @@ struct Planner: View {
         let saved: SavedTimeOff = try await graph.api.post(
             "/v1/planner/time-off",
             body: TimeOffRequest(
-                day: day, task: initialTask, assignee_id: person.id, from: from, to: to, undo: undo
+                day: day, assignee_id: person.id, from: from, to: to, undo: undo
             ),
             companyId: companyId
         )
@@ -480,7 +466,7 @@ struct Planner: View {
     }
 
     private func deleteTimeOff(_ id: String, in day: String, undo: Bool) async throws {
-        var query = PlannerWeek.query(day: day, task: initialTask)
+        var query = PlannerWeek.query(day: day)
         query["undo"] = undo ? "true" : "false"
         let removed: RemovedTimeOff = try await graph.api.deleteReturning(
             "/v1/planner/time-off/\(id)", query: query, companyId: companyId
@@ -543,7 +529,7 @@ struct Planner: View {
         do {
             let saved: PlannerWeek = try await graph.api.put(
                 "/v1/planner/hours",
-                body: PlannerWeek.hoursBody(day: day, task: initialTask, assigneeId: person.id, hours: hours),
+                body: PlannerWeek.hoursBody(day: day, assigneeId: person.id, hours: hours),
                 companyId: companyId
             )
             show(saved)

@@ -3,7 +3,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { roleHasCapability } from "@loonext/shared";
 import { Bell, BellOff, BellPlus, CalendarClock, Loader2, MoreHorizontal } from "lucide-react";
-import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -43,7 +42,9 @@ import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import { threadHref } from "@/lib/inbox/thread-href";
 import { cn } from "@/lib/utils";
 
-import { FieldLink, FieldRow, FieldText } from "./field-row";
+import { BookTaskDialog, visitAhead } from "./book-task-dialog";
+import type { VisitStart } from "./book-task-dialog";
+import { FieldButton, FieldRow, FieldText } from "./field-row";
 import { findConversation } from "./find-conversation";
 import { ReferenceChips } from "./reference-text";
 import { ShareJobPhotos } from "./share-job-photos";
@@ -283,6 +284,11 @@ function TaskDetailLoaded({
   const booked = task.scheduled_at ? taskWhen({ ...task, due_at: null, due_on: null }, clock) : null;
   /** It was visited, and is still not done. */
   const isVisitOver = booked !== null && !task.done && !hasVisitAhead(task, clock);
+  const canBook = !noAccess && roleHasCapability(role, "conversations.note");
+  const visit = canBook ? visitAhead(task, clock) : undefined;
+  const bookedLine = booked && t(isVisitOver ? "thread.leadWasBooked" : "tasks.bookedWhen", { when: formatWhen(booked, clock, t) });
+  /** Set while its visit is being booked, or changed. */
+  const [booking, setBooking] = useState<{ visit?: VisitStart } | null>(null);
   const marks = (
     <span className="flex items-center gap-1.5">
       <TaskCalendarHold task={task} />
@@ -394,6 +400,7 @@ function TaskDetailLoaded({
       />
 
       <TaskLinkPicker taskId={task.id} relation={linking} onClose={() => setLinking(null)} />
+      {booking && <BookTaskDialog taskId={task.id} title={task.title} visit={booking.visit} isOnItsPage onClose={() => setBooking(null)} />}
 
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 pb-5">
         <div className="space-y-2">
@@ -401,20 +408,17 @@ function TaskDetailLoaded({
           <TaskFields
             key={undone}
             blockers={!noAccess && <TaskBlockers taskId={task.id} />}
-            bookHref={noAccess || booked || task.done ? undefined : `/tasks/planner?book=${task.id}`}
+            onBook={!canBook || booked || task.done ? undefined : () => setBooking({})}
             booking={!noAccess && booked && (
               <FieldRow
                 icon={CalendarClock}
                 late={isVisitOver}
-                action={isVisitOver ? (
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={`/tasks/planner?book=${task.id}`}>{t("tasks.bookAgain")}</Link>
-                  </Button>
+                action={isVisitOver && canBook ? (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setBooking({})}>{t("tasks.bookAgain")}</Button>
                 ) : marks}
               >
-                <FieldLink href={`/tasks/planner?day=${booked.day}`}>
-                  {t(isVisitOver ? "thread.leadWasBooked" : "tasks.bookedWhen", { when: formatWhen(booked, clock, t) })}
-                </FieldLink>
+                {visit ? <FieldButton onClick={() => setBooking({ visit })}>{bookedLine}</FieldButton>
+                  : <p className="px-2 py-2 text-base md:text-sm">{bookedLine}</p>}
               </FieldRow>
             )}
             bookedDay={booked?.day}

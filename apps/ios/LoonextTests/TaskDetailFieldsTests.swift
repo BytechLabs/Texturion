@@ -42,6 +42,21 @@ final class TaskDetailFieldsTests: XCTestCase {
         XCTAssertEqual(both.due, TaskDue(day: "2026-12-30"))
     }
 
+    func testAnOpenTasksVisitIsOverOnceItsDayHasPassed() throws {
+        let yesterday = "\"scheduled_at\":\"\(encodeDueAt(at(22, 9)))\""
+        XCTAssertTrue(rows(try task(yesterday)).isVisitOver)
+        XCTAssertFalse(rows(try task(yesterday, done: true)).isVisitOver)
+        XCTAssertFalse(rows(try task("\"scheduled_at\":\"\(encodeDueAt(at(23, 8)))\"")).isVisitOver)
+        XCTAssertFalse(rows(try task()).isVisitOver)
+    }
+
+    /// Its visit is on a number they can't see, so there is nothing to press.
+    func testAHiddenTaskKeepsItsVisitToItself() throws {
+        let hidden = rows(try task("\"viewer_level\":\"none\",\"scheduled_at\":\"\(encodeDueAt(at(22, 9)))\""))
+        XCTAssertNil(hidden.booked)
+        XCTAssertFalse(hidden.isVisitOver)
+    }
+
     func testOnlyAnOpenTaskIsLate() throws {
         XCTAssertTrue(rows(try task("\"due_on\":\"2026-12-22\"")).isOverdue)
         XCTAssertFalse(rows(try task("\"due_on\":\"2026-12-23\"")).isOverdue)

@@ -19,10 +19,12 @@ extension TaskFeedItem {
 
 extension TaskFieldValues {
     init(_ task: TaskDetail, clock: TaskClock, locale: String?, nameOf: (String) -> String?) {
+        let booked = task.isHidden ? nil : task.booking(clock)
         let due = task.due(clock)
         let isOverdue = !task.done && due?.isPast(clock) == true
         self.init(
-            booked: task.booking(clock),
+            booked: booked,
+            isVisitOver: !task.done && booked.map { $0.day < clock.today } == true,
             due: due,
             isOverdue: isOverdue,
             isHeld: task.calendar_hold == true,

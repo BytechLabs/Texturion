@@ -9,14 +9,8 @@ struct TaskDetailView: View {
     private let taskId: String
     private let onOpenConversation: (@MainActor (_ conversationId: String, _ messageId: String?) -> Void)?
 
-    private struct PlannerOpening: Identifiable {
-        /// The day a booked task is on. Nil opens ready to book this one.
-        let day: String?
-        var id: String { day ?? "" }
-    }
-
     @State private var model: TaskDetailModel
-    @State private var planner: PlannerOpening?
+    @State private var bookingOpen = false
     @State private var linkingOpen = false
     @State private var linkRelation = TaskRelation.blockedBy
     /// Set when a note is posted, until the list has it and scrolls to it.
@@ -46,13 +40,10 @@ struct TaskDetailView: View {
     var body: some View {
         screen
             .modifier(TaskDetailQuestions(model: model, onClose: { dismiss() }))
-            .fullScreenCover(item: $planner, onDismiss: { model.refresh() }) { opening in
-                Planner(
-                    graph: graph, companyId: companyId, me: me,
-                    day: opening.day, initialTask: opening.day == nil ? taskId : nil
-                ) { other in
-                    if other != taskId { AppRouter.shared.openTaskId = other }
-                }
+            .sheet(isPresented: $bookingOpen) {
+                BookTaskSheet(
+                    graph: graph, companyId: companyId, me: me, taskId: taskId, visitAt: visitAhead, onSaved: booked
+                )
             }
             .referencePickerSheet(
                 isPresented: $linkingOpen,
@@ -257,6 +248,26 @@ struct TaskDetailView: View {
         .id(model.resets)
     }
 
+    /// The visit it has ahead of it. One that is over stays as it was, and the next is booked.
+    private var visitAhead: Date? {
+        guard let booking = model.task?.booking(clock), booking.day >= clock.today else { return nil }
+        return booking.at
+    }
+
+    private func booked(_ news: String, undo: @escaping @MainActor () async throws -> Void) {
+        model.refresh()
+        AppRouter.shared.notice = Toast.undoable(id: AppRouter.newNoticeId(), text: news, locale: appLocale) {
+            Task {
+                do {
+                    try await undo()
+                    model.refresh()
+                } catch {
+                    AppRouter.shared.say(error.userMessage)
+                }
+            }
+        }
+    }
+
     private func fieldActions(_ task: TaskDetail) -> TaskFieldActions {
         var actions = TaskFieldActions(
             setDue: { model.setDue($0) },
@@ -276,13 +287,7 @@ struct TaskDetailView: View {
         guard !task.isHidden else { return actions }
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 
-        let booking = task.booking(clock)
-        if booking != nil || !task.done {
-            actions.openPlanner = { planner = PlannerOpening(day: booking?.day) }
-            if let booking, !task.done, booking.day < clock.today {
-                actions.bookAgain = { planner = PlannerOpening(day: nil) }
-            }
-        }
+        if !task.done, canWriteNotes { actions.book = { bookingOpen = true } }
         if let conversationId = task.conversation_id ?? task.customer_conversation_id, let onOpenConversation {
             actions.openConversation = { onOpenConversation(conversationId, nil) }
         }

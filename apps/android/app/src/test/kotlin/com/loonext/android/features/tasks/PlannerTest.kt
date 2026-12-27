@@ -221,11 +221,11 @@ class PlannerTest {
         server.close()
     }
 
-    private fun show(role: String = MemberRole.OWNER, me: String = "dana", bookTask: String? = null, timezone: String = "UTC") {
+    private fun show(role: String = MemberRole.OWNER, me: String = "dana", timezone: String = "UTC") {
         compose.setContent {
             LoonextTheme {
                 CompositionLocalProvider(LocalWorkspaceZone provides ZoneId.of(timezone)) {
-                    Planner(graph, "co_1", role, me, timezone, onClose = {}, onOpenTask = { opened += it }, bookTask = bookTask)
+                    Planner(graph, "co_1", role, me, timezone, onClose = {}, onOpenTask = { opened += it })
                 }
             }
         }
@@ -854,12 +854,5 @@ class PlannerTest {
         compose.onNodeWithContentDescription("Book a task").assertDoesNotExist()
         compose.onNodeWithText("Inspect sink leak").performClick()
         assertEquals(listOf("sink"), opened)
-    }
-
-    @Test
-    fun `opened from a task, the sheet is already up for it`() {
-        show(bookTask = "paint")
-        waitFor("Who")
-        inSheet("Book").assertExists()
     }
 }

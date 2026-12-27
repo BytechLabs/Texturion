@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  bookFromTheTaskTitle: "Book a visit without leaving the task",
+  bookFromTheTaskBody: "On a task, press “Book a time”, or the time it is booked for, and choose who goes and when right there. Taking a visit off works the same way, and Undo puts it back.",
   crewsShareARowTitle: "A crew is one row in the Planner",
   crewsShareARowBody: "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together.",
   visitSaysWhereTitle: "Every visit says where to go",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   quoteFromTheirPageBody: "Press New quote there, even if you never texted them. All their photos and files are on the page too, from every conversation and task. Paid in cash or by cheque? Mark it as paid.",
   planTheWeekTitle: "Plan the whole week from your phone",
   planTheWeekBody: "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free.",
-  tasksOneListTitle: "One simple Tasks list",
-  tasksOneListBody: "Your tasks are in one list, soonest first. Search by customer or address, and add one by typing “Fix Maria’s sink tomorrow 9am”. It replaces the board, calendar, map and saved views.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  bookFromTheTaskTitle: "Planifiez une visite sans quitter la tâche",
+  bookFromTheTaskBody: "Dans une tâche, touchez « Planifier une visite », ou l’heure prévue, puis choisissez qui y va et quand, sans changer de page. Une visite se retire de la même façon, et « Annuler » la remet.",
   crewsShareARowTitle: "Une équipe tient sur une ligne dans le Planificateur",
   crewsShareARowBody: "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
   visitSaysWhereTitle: "Chaque visite dit où aller",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   quoteFromTheirPageBody: "Appuyez sur Nouveau devis, même si vous ne lui avez jamais écrit. Ses photos et fichiers y sont tous réunis. Payé comptant ou par chèque? Marquez la demande comme payée.",
   planTheWeekTitle: "Planifiez toute la semaine sur votre téléphone",
   planTheWeekBody: "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre.",
-  tasksOneListTitle: "Une seule liste de tâches",
-  tasksOneListBody: "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou par adresse, et appuyez sur une ligne pour la modifier. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées.",
 };

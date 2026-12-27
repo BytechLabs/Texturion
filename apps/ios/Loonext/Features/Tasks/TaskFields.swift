@@ -16,6 +16,8 @@ struct TaskReminder: Equatable {
 /// What a task says about itself, before and after it exists.
 struct TaskFieldValues {
     var booked: TaskWhen?
+    /// Its visit is over, and it is still open.
+    var isVisitOver = false
     var due: TaskDue?
     /// Late, and still open.
     var isOverdue = false
@@ -37,9 +39,8 @@ struct TaskFieldValues {
 
 /// What pressing each row does. A nil one leaves its row, or that part of it, out.
 struct TaskFieldActions {
-    var openPlanner: (@MainActor () -> Void)?
-    /// Set once the visit is over and the task is still open.
-    var bookAgain: (@MainActor () -> Void)?
+    /// Books its visit, or changes the one it has. Nil for a task that is done, and for somebody who can only read.
+    var book: (@MainActor () -> Void)?
     let setDue: @MainActor (TaskDue?) -> Void
     let setPeople: @MainActor ([String]) -> Void
     /// Nil when the text or call a task came from decides its customer.
@@ -145,26 +146,33 @@ struct TaskFields: View {
 
     private var isBooked: Bool { values.booked != nil }
 
+    /// Pressing it changes the visit. One that is over stays as it was.
+    @ViewBuilder
+    private func bookedRow(_ booked: TaskWhen) -> some View {
+        let isOver = values.isVisitOver
+        let title = text(isOver ? "thread.leadWasBooked" : "contactsTasks.bookedWhen", ["when": words(booked)])
+        if !isOver, let book = actions.book {
+            pressable("calendar.badge.clock", title, action: book)
+        } else {
+            let ink = isOver ? LeadTone.late.ink : BrandColor.ink
+            TaskRow(icon: "calendar.badge.clock", iconColor: isOver ? ink : BrandColor.muted600) {
+                Text(title).foregroundStyle(ink)
+            }
+        }
+    }
+
     @ViewBuilder
     private var when: some View {
-        if let booked = values.booked, let openPlanner = actions.openPlanner {
-            TaskRowWithActions(isLate: actions.bookAgain != nil) {
-                pressable(
-                    "calendar.badge.clock",
-                    text(
-                        actions.bookAgain == nil ? "contactsTasks.bookedWhen" : "thread.leadWasBooked",
-                        ["when": words(booked)]
-                    ),
-                    color: actions.bookAgain == nil ? BrandColor.ink : LeadTone.late.ink,
-                    action: openPlanner
-                )
+        if let booked = values.booked {
+            TaskRowWithActions(isLate: values.isVisitOver) {
+                bookedRow(booked)
             } actions: {
-                if let bookAgain = actions.bookAgain {
-                    Button(text("contactsTasks.bookAgain"), action: bookAgain)
+                if !values.isVisitOver {
+                    dateMarks
+                } else if let book = actions.book {
+                    Button(text("contactsTasks.bookAgain"), action: book)
                         .buttonStyle(.secondary)
                         .controlSize(.small)
-                } else {
-                    dateMarks
                 }
             }
         }
@@ -347,8 +355,8 @@ struct TaskFields: View {
 
     private var offers: some View {
         WrappingRows(spacing: 8) {
-            if !isBooked, let openPlanner = actions.openPlanner {
-                Button(action: openPlanner) {
+            if !isBooked, let book = actions.book {
+                Button(action: book) {
                     TaskAddLabel(title: text("contactsTasks.bookTime"), icon: "calendar.badge.clock")
                 }
             }

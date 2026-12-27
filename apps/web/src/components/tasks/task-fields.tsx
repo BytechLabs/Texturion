@@ -85,8 +85,8 @@ export interface TaskFieldsProps {
   /** The repeat is saved, so it can be paused. */
   repeatSaved?: boolean;
   textingCustomer?: { name?: string | null };
-  /** Where to book the first visit. */
-  bookHref?: string;
+  /** Books the first visit. */
+  onBook?: () => void;
 }
 
 /** What a task can still say, chosen from "More". */
@@ -102,7 +102,7 @@ type Detail = "checklist" | "due" | "customer" | "address" | "notes" | "priority
 export function TaskFields({
   due, onDue, overdue, dueMarks, blockers, booking, bookedDay, assigneeIds, onAssignees, customer, onCustomer, threadLink, reminder, address,
   onAddress,  addressSource, notes, onNotes, onAddChecklist, priority, onPriority, labels, onAddLabel, onNewLabel, onRemoveLabel, repeat, onRepeat,
-  repeatSaved = false, textingCustomer, bookHref,
+  repeatSaved = false, textingCustomer, onBook,
 }: TaskFieldsProps) {
   const t = useT();
   const hasTeammates = useHasTeammates();
@@ -243,11 +243,7 @@ export function TaskFields({
             else setAdding(detail);
           }}
         >
-          {bookHref && (
-            <Button asChild variant="outline" size="sm">
-              <Link href={bookHref}><CalendarClock strokeWidth={1.75} aria-hidden />{t("tasks.bookTime")}</Link>
-            </Button>
-          )}
+          {onBook && <PromptButton icon={CalendarClock} onClick={onBook}>{t("tasks.bookTime")}</PromptButton>}
           {offersDue && (
             <DueField value={due} onCommit={onDue}><PromptButton icon={CalendarDays}>{t("tasks.addDueDate")}</PromptButton></DueField>
           )}

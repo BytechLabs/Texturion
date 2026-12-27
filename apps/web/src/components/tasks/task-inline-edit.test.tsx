@@ -8,15 +8,25 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Task } from "@/lib/api/types";
+import type * as BookTask from "./book-task-dialog";
 import { InlineWhen } from "./task-inline-edit";
 
-const { mutate } = vi.hoisted(() => ({ mutate: vi.fn() }));
+const { mutate, bookTask } = vi.hoisted(() => ({ mutate: vi.fn(), bookTask: vi.fn() }));
 
 vi.mock("@/lib/api/tasks", () => ({
   useUpdateTask: () => ({ mutate }),
 }));
 const company = vi.hoisted(() => ({ data: undefined as { timezone: string } | undefined }));
 vi.mock("@/lib/api/companies", () => ({ useCompany: () => company }));
+const member = vi.hoisted(() => ({ role: "member" }));
+vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => member }));
+vi.mock("./book-task-dialog", async (importOriginal) => ({
+  ...await importOriginal<typeof BookTask>(),
+  BookTaskDialog: (props: object) => {
+    bookTask(props);
+    return null;
+  },
+}));
 vi.mock("./assignee-field", () => ({ AssigneeField: () => null }));
 
 const task = {
@@ -46,9 +56,18 @@ it("says when a task is due, and lets that be pressed to change it", () => {
   expect(screen.getByRole("button", { name: "Due Nov 27, 2099" })).toBeInstanceOf(Element);
 });
 
-it("takes a booking to its day in Planner", () => {
-  render(<InlineWhen clock={clock} task={{ ...task, scheduled_at: "2099-11-27T18:00:00Z" }} />);
-  expect(screen.getByRole("link").getAttribute("href")).toBe("/tasks/planner?day=2099-11-27");
+it("opens the visit a task is booked for, to change it where it is", () => {
+  render(<InlineWhen clock={{ ...clock, timeZone: "America/Toronto" }} task={{ ...task, scheduled_at: "2099-11-27T18:00:00Z" }} />);
+  fireEvent.click(screen.getByRole("button", { name: /^Booked Nov 27, 2099/ }));
+  expect(bookTask).toHaveBeenCalledWith(expect.objectContaining({ taskId: "t1", visit: { date: "2099-11-27", time: "13:00" } }));
+});
+
+it("only says when the visit is to somebody who can only read", () => {
+  member.role = "read_only";
+  render(<InlineWhen clock={{ ...clock, timeZone: "America/Toronto" }} task={{ ...task, scheduled_at: "2099-11-27T18:00:00Z" }} />);
+  member.role = "member";
+  expect(screen.getByText(/^Booked Nov 27, 2099/)).toBeInstanceOf(Element);
+  expect(screen.queryByRole("button")).toBeNull();
 });
 
 describe("InlineWhen saves once", () => {

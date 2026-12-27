@@ -11897,3 +11897,14 @@ A visit was drawn once for everybody going to it. With twelve people in three cr
 - **The calendar in a form says which days are taken**: a dot under a day the people chosen have something on. When visits move, a day with no room for any of them can't be pressed, so they always go to the day that is marked. A visit that has to go further than the rest has its day written above it.
 - There are no crews to set up. Who works together is in the bookings already, and changes from day to day.
 - The cases are in `packages/shared/vectors/planner-rows.json`, which every client tests.
+
+## D273 - a visit is booked, moved and taken off where the task is (amends D246)
+
+A task's page said "Book a time" and "Booked Wed 1 PM", and both left for the Planner. Whoever wanted one visit an hour later had to find it again between everybody else's, and then find the way back.
+
+- **"Book a time", "Book again" and the time a task is booked for open the visit's form over the task.** It is the Planner's own form, with the days that are full and the warnings. On a computer the time in the task list opens it too.
+- **The task stays behind it.** Saving or removing a visit comes back to the task, with Undo. The form has no link to the task there, since it is right behind.
+- **A visit whose day has passed is history.** It isn't pressed. "Book again" makes the next one, and the old one stays where it was.
+- **The visit being changed is the one that was pressed**, even when somebody moves it while the form is open. A visit is never booked a second time because the page behind learned of another time.
+- Somebody who can only read sees the same line, and it can't be pressed.
+- The Planner is for the whole week, and is opened from the task list.

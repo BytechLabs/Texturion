@@ -10,9 +10,11 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -30,6 +32,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.IntentCompat
 import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.keepPicture
@@ -41,6 +44,9 @@ import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -178,6 +184,97 @@ class TaskDetailTest {
         press("Due tomorrow 11 PM $sign")
         compose.onNodeWithText("Eastern Time").assertExists()
         compose.keepPicture("due-elsewhere")
+    }
+
+    // Booking
+
+    private val tomorrow = LocalDate.now().plusDays(1)
+    private val nine = tomorrow.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant()
+
+    /** The two weeks around tomorrow, with this task's visit in them when it has one. */
+    private fun plan(visit: PlannerBooking? = null, correction: BookingCorrection? = null) {
+        val days = (0L until 14).map { mondayOf(tomorrow).plusDays(it).toString() }
+        val open = days.associateWith { PlannerDay(off = false, start = "08:00", end = "17:00", free = "08:00") }
+        val week = PlannerWeek(
+            today = LocalDate.now().toString(),
+            days = days,
+            people = listOf(PlannerPerson("usr_1", "Jordan", days = open), PlannerPerson("usr_2", "Sam", days = open)),
+            tasks = listOf(PlannerTask("t1", "Fix the sink", booked = visit != null, assignee_ids = listOf("usr_2"), place = listOf("Maria Alvarez", "14 Birch Lane"))),
+            bookings = listOfNotNull(visit),
+        )
+        server.answer("GET /v1/planner", Json.encodeToString(week))
+        server.answer("PUT /v1/planner/bookings", Json.encodeToString(SavedBookings(week, BookingChange(remove = listOf("undo-this")), correction = correction)))
+    }
+
+    private fun inSheet(text: String) = compose.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(hasTestTag("planner-sheet")))
+
+    private fun lastChange(): BookingChange {
+        assertTrue(server.sent.last(), server.sent.last().startsWith("PUT /v1/planner/bookings"))
+        return Json { ignoreUnknownKeys = true }.decodeFromString(server.sent.last().substringAfter("bookings "))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a task is booked on its own page, which is still there afterwards`() {
+        plan()
+        show(""""assignee_ids":["usr_2"]""")
+        press("Book a time")
+        waitForText("Who")
+        // Its page is right behind the sheet, so its name doesn't lead there.
+        compose.onNode(hasText("Fix the sink") and hasClickAction() and hasAnyAncestor(hasTestTag("planner-sheet"))).assertDoesNotExist()
+        compose.keepPicture("book-from-task")
+        inSheet("Book").performClick()
+        waitForText("Undo")
+        assertEquals(listOf("usr_2"), lastChange().save.map { it.assignee_id })
+        compose.onNodeWithText("Fix the sink").assertExists()
+        assertTrue(opened.isEmpty())
+        press("Undo")
+        waitForSent(2)
+        assertEquals(listOf("undo-this"), lastChange().remove)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `pressing when it is booked changes that visit`() {
+        plan(visit = PlannerBooking("b1", "t1", "usr_2", tomorrow.toString(), "09:00", "11:00"))
+        show(""""assignee_ids":["usr_2"],"scheduled_at":"$nine"""")
+        compose.onNode(hasText("Booked tomorrow 9", substring = true) and hasClickAction()).performClick()
+        waitForText("Who")
+        compose.keepPicture("change-from-task")
+        inSheet("Jordan").performClick()
+        inSheet("Save").performClick()
+        waitForText("Undo")
+        val change = lastChange()
+        assertEquals(listOf("b1" to "usr_1"), change.save.map { it.id to it.assignee_id })
+        assertTrue(change.remove.isEmpty())
+    }
+
+    @Test
+    fun `a visit is taken off where it is, and Undo waits for the text about it`() {
+        plan(
+            visit = PlannerBooking("b1", "t1", "usr_2", tomorrow.toString(), "09:00", "11:00"),
+            correction = BookingCorrection("text-1", "Your visit is off.", "Maria"),
+        )
+        show(""""scheduled_at":"$nine"""")
+        compose.onNode(hasText("Booked tomorrow 9", substring = true) and hasClickAction()).performClick()
+        waitForText("Who")
+        compose.onNodeWithContentDescription("More actions").performClick()
+        press("Remove this visit")
+        waitForText("Maria will get this text unless you stop it.")
+        assertEquals(listOf("b1"), lastChange().remove)
+        assertTrue(!shows("Undo"))
+        press("Close")
+        waitForText("Undo")
+    }
+
+    @Test
+    fun `a visit that is over stays as it was, and the next is booked`() {
+        plan()
+        show(""""scheduled_at":"${nine.minus(3, ChronoUnit.DAYS)}"""")
+        compose.onNode(hasText("Was booked", substring = true) and hasClickAction()).assertDoesNotExist()
+        press("Book again")
+        waitForText("Who")
+        inSheet("Book").assertExists()
     }
 
     @Test

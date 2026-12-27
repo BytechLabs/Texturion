@@ -8,9 +8,10 @@ struct BookingSheet: View {
     let loadWeek: @MainActor (String) async throws -> PlannerWeek
     /// Gets every day that was looked at too. Returns what went wrong, if anything.
     let onBook: @MainActor (BookingChoice, PlannerWeek) async -> String?
-    /// With true, the visits after it go too.
-    let onRemove: @MainActor ([PlannerBooking], Bool) -> Void
-    let onOpenTask: @MainActor (String) -> Void
+    /// With true, the visits after it go too. Returns what went wrong, if anything.
+    let onRemove: @MainActor ([PlannerBooking], Bool) async -> String?
+    /// Nil on the task's own page, which is right behind this.
+    let onOpenTask: (@MainActor (String) -> Void)?
 
     /// A task's id, or the title typed for a new one.
     @State private var taskId: String?
@@ -40,8 +41,8 @@ struct BookingSheet: View {
         start: BookingStart,
         loadWeek: @escaping @MainActor (String) async throws -> PlannerWeek,
         onBook: @escaping @MainActor (BookingChoice, PlannerWeek) async -> String?,
-        onRemove: @escaping @MainActor ([PlannerBooking], Bool) -> Void,
-        onOpenTask: @escaping @MainActor (String) -> Void
+        onRemove: @escaping @MainActor ([PlannerBooking], Bool) async -> String?,
+        onOpenTask: (@MainActor (String) -> Void)?
     ) {
         opened = week
         self.start = start
@@ -91,6 +92,7 @@ struct BookingSheet: View {
         task?.customerToText(on: dates, start: times.start, editing: start.booking)
     }
     private var alreadyRepeats: Bool { task?.repeats == true }
+    private var opensTask: Bool { onOpenTask != nil }
     private var ready: Bool {
         let loaded = week.days
         return taskId != nil && !dates.isEmpty && dates.allSatisfy(loaded.contains) && times.start != times.end
@@ -105,7 +107,7 @@ struct BookingSheet: View {
                         if week.people.count > 1 { whoSection }
                         daysSection
                         timesSection
-                        if let task, alreadyRepeats { repeatLink(task) } else { repeatSection }
+                        if !alreadyRepeats { repeatSection } else if opensTask, let task { repeatLink(task) }
                         if let customer { customerToggle(customer) }
                         if start.booking != nil, alreadyRepeats { laterToggle }
                         InlineError(failure)
@@ -161,10 +163,10 @@ struct BookingSheet: View {
 
     @ViewBuilder
     private func titleButton(_ task: PlannerTask) -> some View {
-        if changed {
+        if changed || !opensTask {
             titleLabel(task).accessibilityAddTraits(.isHeader)
         } else {
-            Button { onOpenTask(task.id) } label: { titleLabel(task) }
+            Button { onOpenTask?(task.id) } label: { titleLabel(task) }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityHint(text("contactsTasks.planOpenTask"))
@@ -178,7 +180,7 @@ struct BookingSheet: View {
                     .font(.golos(20, weight: .semibold))
                     .foregroundStyle(BrandColor.ink)
                     .multilineTextAlignment(.leading)
-                if !changed {
+                if !changed, opensTask {
                     Image(systemName: "chevron.right")
                         .font(.scaled(IconSize.small, weight: .semibold))
                         .foregroundStyle(BrandColor.muted600)
@@ -201,11 +203,11 @@ struct BookingSheet: View {
         let addKey = week.people.count > 1 ? "contactsTasks.planAddDayOrPerson" : "contactsTasks.planAddDay"
         return Menu {
             if !adding { Button(text(addKey)) { adding = true } }
-            Button(text("contactsTasks.planRemove")) { onRemove(visit, false) }
+            Button(text("contactsTasks.planRemove")) { remove(visit) }
             if alreadyRepeats {
-                Button(text("contactsTasks.planRemoveLater")) { onRemove(visit, true) }
+                Button(text("contactsTasks.planRemoveLater")) { remove(visit, later: true) }
             } else if all.count > visit.count {
-                Button(text("contactsTasks.planRemoveAll", ["count": String(all.count)])) { onRemove(all, false) }
+                Button(text("contactsTasks.planRemoveAll", ["count": String(all.count)])) { remove(all) }
             }
         } label: {
             Image(systemName: "ellipsis")
@@ -398,7 +400,7 @@ struct BookingSheet: View {
 
     /// How a task that already repeats does it is changed on its own page.
     private func repeatLink(_ task: PlannerTask) -> some View {
-        Button { onOpenTask(task.id) } label: {
+        Button { onOpenTask?(task.id) } label: {
             SelectTrigger(
                 text: task.repeat.map { taskRepeatSummary($0, locale: appLocale) } ?? text("contactsTasks.repeatingTask"),
                 fillsWidth: true, goesElsewhere: true
@@ -457,6 +459,14 @@ struct BookingSheet: View {
         saving = true
         Task {
             failure = await onBook(choice, week)
+            saving = false
+        }
+    }
+
+    private func remove(_ bookings: [PlannerBooking], later: Bool = false) {
+        saving = true
+        Task {
+            failure = await onRemove(bookings, later)
             saving = false
         }
     }

@@ -55,7 +55,8 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   /** `taskId` is what was typed when it's a new task. `week` has every day that was looked at. */
   onBook: (choice: BookingChoice, week: PlannerWeek) => void;
   onRemove: (bookings: PlannerBooking[], later: boolean) => void;
-  onOpenTask: (taskId: string) => void;
+  /** Left out on the task's own page, which is right behind this. */
+  onOpenTask?: (taskId: string) => void;
 }) {
   const t = useT();
   const zone = useZoneElsewhere();
@@ -105,7 +106,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
       <DialogHeader>
         <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">
-          {named && !changed ? (
+          {named && !changed && onOpenTask ? (
             <button type="button" title={t("tasks.planOpenTask")} onClick={() => onOpenTask(named.id)}
               className="rounded-sm text-inherit hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
               {named.title}<ChevronRight className="ml-1 inline size-4 align-[-2px] text-app-muted" strokeWidth={1.75} aria-hidden />
@@ -179,7 +180,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
           <div role="status" className="empty:hidden min-[360px]:col-span-2">{clash && <WarningLine warning={clash} className="mt-0" />}</div>
         </div>
         {task?.repeats
-          ? <button type="button" disabled={changed} onClick={() => onOpenTask(task.id)}
+          ? onOpenTask && <button type="button" disabled={changed} onClick={() => onOpenTask(task.id)}
               className={cn(SELECT_TRIGGER_CLASS, "min-h-9 w-full text-left whitespace-normal hover:bg-app-hover")}>
               {task.repeat ? repeatSummary(task.repeat, t) : t("tasks.repeats")}
               <ChevronRight className="size-4" strokeWidth={1.75} aria-hidden />
