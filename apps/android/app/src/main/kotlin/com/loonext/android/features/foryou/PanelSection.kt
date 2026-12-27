@@ -199,11 +199,11 @@ private fun LineHeading(label: String, figure: TimedText?, alert: String?, failu
     ) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            if (figureUnderneath) said()
             (failure ?: alert)?.let {
                 val ink = if (failure != null) missedInk() else warningInk()
                 Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = ink)
             }
-            if (figureUnderneath) said()
         }
         if (!figureUnderneath) said()
         Icon(

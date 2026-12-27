@@ -69,6 +69,7 @@ internal data class ForYouContent(
     val moneyOwed: MoneyOwed? = null,
     val quotes: List<Quote> = emptyList(),
     val recentCalls: List<Call> = emptyList(),
+    val blockedPhones: Set<String> = emptySet(),
     val responseTime: ResponseTimeReport? = null,
     val satisfaction: SatisfactionReport? = null,
     val pipeline: PipelineReportResponse? = null,
@@ -297,7 +298,7 @@ private fun panel(
         "recent_calls" -> {
             val calls = content.callsToShow()
             if (calls.isEmpty() && (content.recentCalls.isEmpty() || actions.openCalls == null)) return null
-            return { RecentCallsPanel(calls, actions.openConversation, actions.openCalls) }
+            return { RecentCallsPanel(calls, content.blockedPhones, actions.openConversation, actions.openCalls) }
         }
 
         // Once somebody picks a range these two stay, or an empty week would take the choice away with it.

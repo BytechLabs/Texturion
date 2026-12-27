@@ -241,6 +241,11 @@ fun ForYouTab(
         key = CacheKeys.recentCalls(companyId),
         refreshKey = refreshKey,
     ) { callsRepo.calls(companyId, limit = RECENT_CALLS_LOADED).data }
+    var blockedPhones by remember(companyId) { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(companyId, refreshKey) {
+        runCatching { MessagingRepository(graph.api).blockedSenders(companyId) }
+            .onSuccess { rows -> blockedPhones = rows.mapTo(mutableSetOf()) { it.phone_e164 } }
+    }
     // Coral dot on the bell — refreshed on the same ticks (the feed derives
     // from message/task/call activity). A miss keeps the last known count.
     // #201: the refetch goes through the shared mark guards, so a tick that
@@ -526,6 +531,7 @@ fun ForYouTab(
                     moneyOwed = moneyOwed.valueOrNull(),
                     quotes = outstandingQuotes.valueOrNull()?.data.orEmpty(),
                     recentCalls = recentCalls.valueOrNull().orEmpty(),
+                    blockedPhones = blockedPhones,
                     responseTime = responseTime.valueOrNull(),
                     satisfaction = satisfaction.valueOrNull(),
                     pipeline = pipeline.valueOrNull(),
