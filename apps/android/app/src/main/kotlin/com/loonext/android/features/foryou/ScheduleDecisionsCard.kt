@@ -14,7 +14,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +32,7 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.tasks.parseInstant
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.rememberMonthState
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -180,7 +180,7 @@ private fun MovedSchedulePicker(due: String?, zone: ZoneId, onDismiss: () -> Uni
     var pickedDate by remember { mutableStateOf<LocalDate?>(null) }
     val chosen = pickedDate
     if (chosen == null) {
-        val dates = rememberDatePickerState(initialSelectedDateMillis = starting.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+        val dates = rememberMonthState(initialSelectedDateMillis = starting.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
         DatePickerDialog(
             onDismissRequest = onDismiss,
             confirmButton = {

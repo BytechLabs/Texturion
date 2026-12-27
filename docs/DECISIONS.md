@@ -11854,3 +11854,10 @@ Texting a missed caller back is off until somebody turns it on, and it sat in Se
 - **The exact text is shown before anything is turned on.** It is our default with the business's name in it. The owner can change the words in Settings, and no longer has to write them first.
 - **Once put away, it stays away on that device.** A business with words of its own used the setting and turned it off, so it isn't offered there.
 - It is the only offer on Calls. Android's line at the end of the list, which said that the setting was on, is gone.
+
+## D281 - every month in the apps starts its weeks on Monday
+
+The Planner runs from Monday to Sunday, and the month somebody picks a day in started on Sunday on a phone set to America or Canada. A tap one column off booked the wrong day.
+
+- **Both phones start every month on Monday**, whatever the phone's region is. Dates are still written the phone's way. The website's date fields are the browser's own and follow the computer.
+- On Android the month is also in the app's language when that differs from the phone's.
