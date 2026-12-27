@@ -100,12 +100,10 @@ private data class Revising(val id: String, val open: Boolean)
 
 private data class PendingQuoteDecision(val id: String, val action: QuoteDecision)
 
-private fun canUndoAcceptance(quote: Quote, now: Long): Boolean =
-    quote.allowed_actions?.contains("undo_acceptance") == true &&
-        (parseServerTime(quote.expires_at)?.toEpochMilli() ?: 0L) > now
+private fun canUndoAcceptance(quote: Quote): Boolean = quote.allowed_actions?.contains("undo_acceptance") == true
 
 internal fun isWorthShowing(quote: Quote, now: Long): Boolean {
-    if (canUndoAcceptance(quote, now)) return true
+    if (canUndoAcceptance(quote) && (parseServerTime(quote.expires_at)?.toEpochMilli() ?: 0L) > now) return true
     // A yes stays until the work it promised has a day.
     if (quote.task?.booked == false) return true
     val status = quote.shownStatus(now)
@@ -502,7 +500,7 @@ internal fun quoteLine(
         // Away from "Send a reminder", which a slip would text the customer with.
         if (canAct && nextReminder != null) add(LineAction(t("quotes.stopReminders"), onSelect = onStopReminders))
         if (allowed("withdraw")) decide(QuoteDecision.Withdraw, t(QuoteDecision.Withdraw.label))
-        if (canUndoAcceptance(quote, now)) decide(QuoteDecision.Undo, t(QuoteDecision.Undo.label))
+        if (canUndoAcceptance(quote)) decide(QuoteDecision.Undo, t(QuoteDecision.Undo.label))
         if (allowed("delete")) add(LineAction(t("quotes.deleteDraft"), destructive = true, onSelect = onDelete))
     }
     val reminded = open && failed == null && quote.reminded_at != null && !allowed("remind") && nextReminder == null

@@ -518,6 +518,25 @@ begin
   if not exists (select 1 from public.tasks t where t.message_id = carried and t.deleted_at is null) then
     raise exception 'Undo must leave a task that has a day';
   end if;
+
+  -- The price ran out before they rang. Only somebody here can still take that yes, and undo it.
+  update public.quotes set expires_at = now() - interval '1 day' where id = offer;
+  update public.public_links set expires_at = now() - interval '1 day' where subject_id = offer;
+  if public.api_record_quote_decision(tenant, offer, 'accepted', null, view_id, 'Camille', null, 'CA') is distinct from false
+    or public.api_record_quote_decision(tenant, offer, 'declined', owner, null, null, 'Too late', null) is distinct from false
+    or public.api_record_quote_decision(tenant, offer, 'accepted', owner, null, null, null, null) is distinct from true then
+    raise exception 'After the last day a yes is taken from somebody here, and from nobody else';
+  end if;
+  if public.api_undo_quote_acceptance(tenant, offer, owner) is distinct from true then
+    raise exception 'A late yes could not be undone';
+  end if;
+  if (select q.status from public.quotes q where q.id = offer) is distinct from 'sent' then
+    raise exception 'Undo of a late yes must leave the offer as it was';
+  end if;
+  update public.quotes set status = 'accepted', decided_at = now(), decided_by_name = 'Camille' where id = offer;
+  if public.api_undo_quote_acceptance(tenant, offer, owner) is distinct from false then
+    raise exception 'A yes the customer gave themselves cannot be reopened once the price ran out';
+  end if;
 end $quote_decisions$;
 
 rollback;

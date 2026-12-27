@@ -153,6 +153,24 @@ class QuoteRowTest {
     }
 
     @Test
+    fun `they can still say yes once the price ran out`() {
+        show(quote(QuoteStatus.EXPIRED, listOf("revise", "accept")))
+        more()
+        compose.onNodeWithText("Quote again").assertExists()
+        compose.onNodeWithText("They said yes").performClick()
+        assertEquals(listOf("yes"), pressed)
+    }
+
+    @Test
+    fun `a yes to a price that ran out can be undone from its menu`() {
+        val yesterday = Instant.ofEpochMilli(now - 86_400_000).toString()
+        show(quote(QuoteStatus.ACCEPTED, listOf("undo_acceptance")).copy(expires_at = yesterday))
+        more()
+        compose.onNodeWithText("Undo their yes").performClick()
+        assertEquals(listOf("Undo"), pressed)
+    }
+
+    @Test
     fun `one whose text never arrived says so, and offers nothing else that sends`() {
         val lost = quote(QuoteStatus.DRAFT, listOf("send", "revise"))
         show(lost.copy(failed_text = FailedText("m1", send_again = true)))
