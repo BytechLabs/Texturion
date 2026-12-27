@@ -249,7 +249,7 @@ func scheduledWords(_ row: ScheduledMessage, locale: String, now: Date = Date())
     if at <= now { return AppStrings.translate(locale, "thread.scheduledGoingOut") }
     // "8 AM" stays on one line.
     return AppStrings.translate(locale, "thread.scheduledGoesOut", ["when": sendAtOf(row, locale: locale, inSentence: true)])
-        .replacingOccurrences(of: #"(\d) (AM|PM|h)\b"#, with: "$1\u{00A0}$2", options: .regularExpression)
+        .replacingOccurrences(of: #"(?<=\d) (?=(AM|PM|h)\b)"#, with: "\u{00A0}", options: .regularExpression)
 }
 
 /// "2 photos", or nil when the text is only words.
