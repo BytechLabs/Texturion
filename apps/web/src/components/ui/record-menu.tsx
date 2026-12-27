@@ -227,13 +227,13 @@ function useActionsAfterClose(actions: readonly RecordAction[]) {
   return {
     actions: actions.map((action) =>
       action.afterClose ? { ...action, onSelect: () => { waiting.current = action.onSelect; } } : action),
-    /** True when an action ran, and the focus is its own. */
+    /** True when an action ran and put the cursor somewhere. */
     closed(event: Event) {
-      const run = waiting.current;
+      const before = document.activeElement;
+      void waiting.current?.();
       waiting.current = undefined;
-      if (!run) return false;
+      if (document.activeElement === before) return false;
       event.preventDefault();
-      void run();
       return true;
     },
   };
