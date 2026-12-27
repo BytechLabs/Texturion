@@ -78,7 +78,7 @@ export function OutstandingQuotesSection() {
 /** What decides whether to chase: that it never arrived, that they were reminded, that they opened it, or that they haven't yet. */
 function QuoteNote({ quote, canRemind }: { quote: Quote; canRemind: boolean }) {
   const t = useT();
-  if (quote.failed_text) return <MenuRowSign says="failed" />;
+  if (quote.failed_text) return <MenuRowSign says={quote.failed_text.reminder ? "reminderLost" : "failed"} />;
   if (quote.reminded_at && !canRemind) return <MenuRowSign says="reminded" />;
   if (quote.effective_status === "viewed") return <MenuRowSign says="opened" />;
   return t("quotes.statusSent");

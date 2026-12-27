@@ -49,7 +49,7 @@ struct MoneyOwedPanel: View {
         if changer?.textingId == request.id {
             return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.sending"))
         }
-        if request.failed_text != nil { return notDelivered(appLocale) }
+        if let failed = request.failed_text { return notDelivered(failed, appLocale) }
         let isRequestLate = isLate(request)
         if request.reminded_at != nil, !request.can("remind") {
             return MenuRowNote(
@@ -88,9 +88,9 @@ struct MoneyOwedPanel: View {
 }
 
 /// The text that carried it never arrived, said the way the conversation says it.
-private func notDelivered(_ locale: String) -> MenuRowNote {
+private func notDelivered(_ failed: FailedText, _ locale: String) -> MenuRowNote {
     MenuRowNote(
-        text: AppStrings.translate(locale, "inbox.rowNotDelivered"),
+        text: AppStrings.translate(locale, failed.note),
         symbol: "exclamationmark.circle", color: BrandColor.destructive
     )
 }
@@ -158,7 +158,7 @@ struct OutstandingQuotesPanel: View {
     /// What decides whether to chase, never the deadline.
     private func note(_ quote: Quote) -> MenuRowNote {
         if chaser?.textingId == quote.id { return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.sending")) }
-        if quote.failed_text != nil { return notDelivered(appLocale) }
+        if let failed = quote.failed_text { return notDelivered(failed, appLocale) }
         if quote.reminded_at != nil, !canRemind(quote) {
             return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.reminded"), symbol: "paperplane")
         }

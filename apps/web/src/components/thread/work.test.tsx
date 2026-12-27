@@ -249,6 +249,21 @@ it("says when a request for money never arrived, and still takes that it was pai
   expect(screen.queryByRole("menuitem", { name: "Send again" })).toBeNull();
 });
 
+it("says that only the reminder never arrived", async () => {
+  const lost = { message_id: "m10", send_again: true, reminder: true };
+  const { bar, panel } = await show({
+    quotes: [quote({ status: "viewed", effective_status: "viewed", task: null, allowed_actions: ["remind", "accept"], failed_text: lost })],
+    payments: [owed({ failed_text: { ...lost, message_id: "m11" } })],
+    messages: chat,
+  });
+  await expect(panel.findByRole("button", { name: /^Quote for \$1,800, reminder not\sdelivered/ })).resolves.toBeInstanceOf(Element);
+  expect(panel.getByText("$450 owed, reminder not\u00A0delivered", { normalizer: (text) => text })).toBeInstanceOf(Element);
+  // The top line is the first one in the list.
+  expect(bar.getByText(/^\$450 owed, reminder not\sdelivered/)).toBeInstanceOf(Element);
+  fireEvent.click(bar.getByRole("button", { name: "Send again" }));
+  await waitFor(() => expect(apiFetch.mock.calls.map(([path]) => String(path)).some((path) => /messages\/m1[01]\/retry$/.test(path))).toBe(true));
+});
+
 it("doesn't repeat a note on a computer, where more of the conversation is in sight", async () => {
   const messages = [...chat, note("n1", -10)];
   const { panel } = await show({ messages, wide: true });

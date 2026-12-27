@@ -573,12 +573,13 @@ export function useRetryMessage() {
             { ...message, attachments: message.attachments ?? [] },
           ]),
       );
-      // It may have carried a quote or a payment request. Until those are read again it is still on its way,
-      // or their lines would say "Not delivered" once more and ask to be pressed twice.
+      // It may have carried a quote or a payment request, or be the last word to a waiting customer. Until those are
+      // read again it is still on its way, or their lines would say "Not delivered" and ask to be pressed twice.
       await Promise.all([
         keys.quotes.all(companyId),
         keys.payments.requests(companyId, conversationId),
         keys.payments.owed(companyId),
+        keys.forYou(companyId),
       ].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
     onError: (error) => {

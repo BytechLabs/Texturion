@@ -919,6 +919,23 @@ describe("what customers owe (D259)", () => {
     expect(data[0]).not.toHaveProperty("message");
   });
 
+  it("says when a reminder about it never arrived, also once it is late", async () => {
+    const lost = {
+      reminder_message_id: MESSAGE_ID,
+      reminder: { status: "failed", error_reason: "unreachable", error_code: "40012", created_at: new Date().toISOString() },
+    };
+    const harness = buildHarness({
+      requests: [owed(lost), owed({ ...lost, id: "55555555-0000-4000-8000-000000000229", status: "expired" })],
+    });
+    const response = await harness.request("/v1/payment-requests");
+    const { data } = await response.json<{ data: Record<string, unknown>[] }>();
+    for (const row of data) {
+      expect(row.failed_text).toEqual({ message_id: MESSAGE_ID, send_again: false, reminder: true });
+      expect(row).not.toHaveProperty("reminder_message_id");
+    }
+    expect(data).toHaveLength(2);
+  });
+
   it("marks one paid by hand, stops the link and says how in the thread", async () => {
     const harness = buildHarness({ requests: [owed()], role: "member" });
     harness.rest.rpc("member_number_levels", () => []);
@@ -1001,6 +1018,7 @@ describe("what customers owe (D259)", () => {
     const [text] = harness.rest.rows("messages");
     expect(text.body).toContain("a reminder that $450 for Deck stain is still unpaid");
     expect(text.body).toContain("/pay/");
+    expect(stored(harness).reminder_message_id).toBe(text.id);
 
     const again = await harness.request(`/v1/payment-requests/${REQUEST_ID}/remind`, post({}));
     expect(again.status).toBe(409);
