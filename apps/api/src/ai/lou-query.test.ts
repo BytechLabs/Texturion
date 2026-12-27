@@ -454,6 +454,12 @@ describe("when a task is due", () => {
     expect([at("<", "2027-05-28T00:00").text, at("<", "2027-05-28T00:00").values.slice(0, 2)]).toEqual(['select "title" from "tasks" where ("due_at" < $1 or "due_on" < $2::date) limit $3', ["2027-05-28T04:00:00.000Z", "2027-05-28"]]);
     expect(at("<=", "2027-05-28T00:00").text).toContain('("due_at" <= $1 or "due_on" < $2::date)');
     expect(at(">", "2027-05-28T09:00").text).toContain('("due_at" > $1 or "due_on" >= $2::date)');
+    // A day written through its last minute takes that day's tasks in, however the minute is spelled.
+    for (const end of ["2027-05-27T23:59:59", "2027-05-27T23:59", "2027-05-27T23:59:59-04:00", "2027-05-28T03:59:59Z", "2027-05-27T23:59:59.999"]) {
+      expect([end, at("<=", end).text, at("<=", end).values[1]]).toEqual([end, 'select "title" from "tasks" where ("due_at" <= $1 or "due_on" <= $2::date) limit $3', "2027-05-27"]);
+      expect(at(">", end).text).toContain('("due_at" > $1 or "due_on" > $2::date)');
+    }
+    expect(at("<=", "2027-05-27T23:58:59").text).toContain('"due_on" < $2::date');
     expect(at("=", "2027-05-28T09:00").text).toBe('select "title" from "tasks" where "due_at" = $1 limit $2');
     // Half past eleven at night in UTC is still the day before in Toronto.
     expect(at("<", "2027-05-28T03:30:00Z").values[1]).toBe("2027-05-27");

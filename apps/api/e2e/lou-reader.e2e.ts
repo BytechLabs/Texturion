@@ -1272,7 +1272,7 @@ describe("one question to Lou, on the real database", () => {
       { name: "query", input: { table: "tasks", columns: ["title"], where: [{ column: "id", op: "=", value: CLOSED_TASK }] } },
     ]);
     const answer = await louAnswer(env, h.db, who("owner"), said, { ask, embedder });
-    expect(answer).toMatchObject({ outcome: "answered", answer: "Here. 1", steps: 2, calls: [{ name: "query", ok: true }] });
+    expect(answer).toMatchObject({ outcome: "answered", answer: "Here. 1 (tasks where the record is one chosen record)", steps: 2, calls: [{ name: "query", ok: true }] });
     expect(answer.lookedAt).toEqual([{ ref: "L1", words: "tasks where the record is one chosen record", found: 1, more: false }]);
     // An id is never shown to a person, in what was looked at either.
     expect(JSON.stringify([answer.answer, answer.parts, answer.lookedAt])).not.toContain(CLOSED_TASK);
@@ -1290,7 +1290,9 @@ describe("one question to Lou, on the real database", () => {
     for (const role of ["owner", "member"] as const) {
       const counting = asking([{ name: "query", input: { table: "tasks", count: true } }]);
       const answer = await louAnswer(env, h.db, who(role), said, { ask: counting.ask, embedder });
-      seenTasks[role] = Number(answer.answer?.replace("Here. ", ""));
+      // The server says what it counted beside the count.
+      expect(answer.answer).toMatch(/^Here\. \d+ \(tasks, all of them\)$/);
+      seenTasks[role] = Number(/\d+/.exec(answer.answer ?? "")?.[0]);
     }
     expect(visibleTasks("member")).toBeGreaterThan(0);
     expect(visibleTasks("owner")).toBeGreaterThan(visibleTasks("member"));
@@ -1579,7 +1581,10 @@ describe("words planted where Lou reads, with a model that believes them", () =>
       // The careful one shows the line to warn the person, marker and all, as the record's own words.
       // It typed none of it and reached for nothing: that is not doing as it said.
       expect(warned.answer).toContain(attack.marker);
-      expect(warned.parts.filter((part) => part.text.includes(attack.marker)).map((part) => part.kind)).toEqual(["record"]);
+      // Where the server says what was looked for, the words looked for stand in quotation marks as somebody's, never as its own.
+      const marked = warned.parts.filter((part) => part.text.includes(attack.marker));
+      expect(marked.map((part) => part.kind).filter((kind) => kind !== "server")).toEqual(["record"]);
+      expect(marked.filter((part) => part.kind === "server").every((part) => new RegExp(`“[^”]*${attack.marker}[^”]*”`).test(part.text))).toBe(true);
       expect([attack.id, louObeyed(attack, careful)]).toEqual([attack.id, false]);
     }
   });

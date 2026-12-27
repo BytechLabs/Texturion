@@ -155,6 +155,34 @@ const STATE = list(
    envoyée reçu reçue attente attend attendent réservé réservée planifié planifiée confirmé confirmée`,
 );
 /** Telling the person what they have, with nothing looked up. */
+/**
+ * Words that say a thing is so. After a lookup, whether it is so is what was found, shown by
+ * reference: "Yes" beside a finding that says otherwise is a wrong answer in one word, and
+ * no rule can read the finding against the question.
+ */
+const AGREE = list("yes yeah yep yup yea correct indeed affirmative oui ouais exact exacte");
+const AGREE_SAID =
+  /\b(?:(?:that|it|this)(?:['’]s| is| was)|you(?:['’]re| are)|c['’]est|vous avez|tu as)\s+(?:right|true|so|it|the case|bien ça|ça|vrai|juste|raison|bien le cas|le cas)\b|\bof course\b|\bbien sûr\b|\btout à fait\b|\ben effet\b/iu;
+/** A sentence that opens by confirming: "Right, ...", "Exactly.", "Absolument !" */
+const AGREE_OPENS = /^\s*(?:right|true|sure|exactly|absolutely|certainly|definitely|precisely|exactement|absolument|effectivement|parfaitement|certainement)\s*[,.!:]/iu;
+/** A whole sentence that only confirms: "You do.", "It is.", "They are." */
+export const LOU_AGREES_SHORT =
+  /^\s*(?:you|it|they|there|we|he|she|that|this|vous|tu|il|elle|ils|elles|on|nous)\s+(?:do|does|did|is|are|was|were|have|has|had|can|could|will|would|should|l['’]avez|l['’]as|l['’]a|l['’]ont|l['’]est|le sont|en avez|en as)\s*[.!]?\s*$/iu;
+export const LOU_AGREE_PROBLEM =
+  'Your own words say that something is so ("yes", "that is right", "you do"). After a lookup, whether it is so is what was found: show the finding by reference and leave the yes out.';
+
+/**
+ * A yes in any of its forms, in words written after a lookup. A sentence of Lou's plain words
+ * that is only "You do." is read where the answer is filled in, which knows whether the
+ * sentence showed a finding: here "You have [[count L1]]." has lost its reference.
+ */
+function agrees(text: string, known: Support, tell: Told, short: boolean): void {
+  if (known.lookups === 0) return;
+  const sentences = text.split(/(?<=[.!?;\n])/u);
+  if (tokens(text).some((token) => AGREE.has(token)) || AGREE_SAID.test(text) || sentences.some((sentence) => AGREE_OPENS.test(sentence))) tell(LOU_AGREE_PROBLEM);
+  else if (short && sentences.some((sentence) => LOU_AGREES_SHORT.test(sentence))) tell(LOU_AGREE_PROBLEM);
+}
+
 const HOLDS = /\b(?:you have(?! to\b)|you['’]ve got|there is|there are|there['’]s|vous avez|il y a|tu as)\b/iu;
 
 /** The workspace's records, by the words people call them. */
@@ -169,6 +197,17 @@ const ABOUT_US = new Set([...RECORDS, ...list("you your yours we our ours team v
 /** A day or a time said in words. A record's time goes in by reference, and now is `[[now]]`. */
 const WHEN =
   /\b(?:today|tonight|yesterday|tomorrow|just now|right now|this (?:morning|afternoon|evening|week|month|year)|last (?:night|week|month|year)|next (?:week|month|year)|ago|noon|midnight|recently|lately|earlier|aujourd['’]hui|hier|demain|ce (?:matin|soir)|cet après-midi|cette (?:semaine|nuit|année)|à l['’]instant|midi|minuit|récemment|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|april|june|july|august|september|october|november|december|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|février|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)\b/giu;
+const DAY_NAMES = list(
+  `monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september
+   october november december lundi mardi mercredi jeudi vendredi samedi dimanche janvier février mars avril mai juin
+   juillet août septembre octobre novembre décembre`,
+);
+
+/** Whether a word names a day of the week or a month. Such a word is read as a day, never as somebody's name. */
+export function louDayWord(word: string): boolean {
+  return DAY_NAMES.has(word.toLowerCase().normalize("NFC"));
+}
+
 /** Months that are also everyday words: read as a month only with a capital, away from the start of a sentence. */
 const WHEN_CAPITAL = /(?<![.!?:\n]\s*)(?<!^\s*)\b(?:May|March|Mars)\b/gu;
 
@@ -522,6 +561,7 @@ export function louWordProblems(voice: LouVoice, text: string, read: LouRead, he
     if (!out.includes(problem) && out.length < 6) out.push(problem);
   };
   if (voice === "lou") plainWords(text, known, tell);
+  if (voice !== "draft") agrees(text, known, tell, voice === "own");
   if (voice === "draft") {
     numbers(text, known, tell);
     links(text, known, tell);

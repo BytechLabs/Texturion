@@ -428,9 +428,15 @@ function condition(table: string, raw: unknown, zone: string): LouQuery {
       // out on the server, once, by the same clock that reads and shows every other time: the database's own list of
       // time zones can be older, and would start a day an hour apart.
       const timed = compare(louSql`${col}`, louSql`${value}`);
-      const on = dayIn(new Date(String(value)).getTime(), zone);
-      if (op === "<" || op === "<=") test = louSql`(${timed} or ${day} < ${on}::date)`;
-      else if (op === ">" || op === ">=") test = louSql`(${timed} or ${day} >= ${on}::date)`;
+      const instant = new Date(String(value)).getTime();
+      const on = dayIn(instant, zone);
+      // "Up to 23:59" is the way a day through its end is written, so a time in the day's last minute takes that day
+      // in, and "after 23:59" leaves it out. Any earlier time stands before the end of its day.
+      const through = Date.parse(dayBounds(on, zone)[1]) - instant <= 60_000;
+      const before = through ? louSql`${day} <= ${on}::date` : louSql`${day} < ${on}::date`;
+      const after = through ? louSql`${day} > ${on}::date` : louSql`${day} >= ${on}::date`;
+      if (op === "<" || op === "<=") test = louSql`(${timed} or ${before})`;
+      else if (op === ">" || op === ">=") test = louSql`(${timed} or ${after})`;
       // No day is one instant, and every day is another than it.
       else test = timed;
     }

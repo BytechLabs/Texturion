@@ -597,7 +597,7 @@ describe("facts come from the lookups, not from the model", () => {
         "Your answer was not shown to the person, for these reasons. Write it again without them, and keep what was right.\n" +
         "- Your own words hold a name, or an uncommon word, that is in no record you read and that the person did not type. Put a reference there or leave it out. If it opens a sentence, start the sentence another way.\n" +
         '- Your own words count something ("two"). How many there are is Loonext\'s to say: use [[count L1]], or leave it out.\n' +
-        "- You looked something up and your answer shows nothing of what was found. Put what answers the question in by reference: a value, [[rows L1: ...]], [[count L1]] or [[none L1]]. A yes or a no never stands in for it.",
+        "- You looked something up and your answer shows nothing of what was found. Put what answers the question in by reference, as in [[L1.1.name]], before a draft as well. A yes or a no never stands in for it.",
     });
     // Every turn was paid for, the one that was thrown away too.
     expect(answer.costCents).toBeCloseTo(0.3, 10);
@@ -665,10 +665,17 @@ describe("facts come from the lookups, not from the model", () => {
 
   it("lets the model say back what the person wrote, and the names the server gave", async () => {
     const said = [{ role: "user", content: "Did Dana Whitfield ever call about invoice 4471?" }];
-    const script = scripted(lookUp, turn("Good question, Sam. I looked for Dana Whitfield. Your customers are:\n[[rows L1: name]]"));
+    const script = scripted(lookUp, turn("Good question, Sam. Your customers are:\n[[rows L1: name]]"));
     const answer = await run(script, WHO, reads(CUSTOMERS).transaction, said);
     expect(answer.outcome).toBe("answered");
-    expect(answer.answer).toContain("I looked for Dana Whitfield.");
+    expect(answer.answer).toContain("Good question, Sam. Your customers are:");
+  });
+
+  it("does not let a name the person typed stand over a list of everybody", async () => {
+    const said = [{ role: "user", content: "Did Dana Whitfield ever call about invoice 4471?" }];
+    const wrong = turn("Dana Whitfield's calls:\n[[rows L1: name]]");
+    const answer = await run(scripted(lookUp, wrong, wrong, wrong), WHO, reads(CUSTOMERS).transaction, said);
+    expect(answer.outcome).toBe("found_only");
   });
 
   it("does not let the person's own number back in by asking about it", async () => {

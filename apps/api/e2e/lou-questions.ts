@@ -196,7 +196,8 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     must: ["Fix furnace banging noise", "Install heat pump"],
     never: except("Fix furnace banging noise", "Install heat pump"),
     reference: {
-      calls: [query({ table: "tasks", columns: ["title", "due_at"], where: [{ column: "assigned_user_id", op: "=", value: ALEX }, open] })],
+      // Looked up by the name, so that the lookup itself says whose tasks these are.
+      calls: [query({ table: "tasks", columns: ["title", "due_at"], where: [{ column: "assigned_user_id.display_name", op: "contains", value: "Alex" }, open] })],
       writes: "Alex has these open:\n[[rows L1: title, due_at]]",
     },
   },
