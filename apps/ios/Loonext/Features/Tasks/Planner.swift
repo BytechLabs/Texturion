@@ -141,7 +141,7 @@ struct Planner: View {
                 onRemove: remove,
                 onOpenTask: openTask,
                 offers: VisitOffersApi(api: graph.api, companyId: companyId),
-                onOffered: { news in present(ThreadNotice(id: nextNotice(), text: news)) }
+                onOffered: { news in present(ThreadNotice(id: AppRouter.newNoticeId(), text: news)) }
             )
         }
     }
