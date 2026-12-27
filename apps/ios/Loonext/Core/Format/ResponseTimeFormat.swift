@@ -16,7 +16,11 @@ enum ResponseTimeFormat {
     static let arcMinSeconds: Double = 60
 
     /// Rounded, coarse, and honest: the largest unit that still tells the truth.
-    static func format(_ seconds: Double?) -> String {
+    static func format(_ seconds: Double?, locale: String?) -> String {
+        func say(_ key: String, _ count: Int) -> String {
+            AppStrings.translate(locale, key, ["count": String(count)])
+        }
+
         // No median is a real state — a window with no answered lead. Refuse to
         // invent a zero; "0 sec" would read as instant service for a workspace
         // that answered nothing.
@@ -26,7 +30,7 @@ enum ResponseTimeFormat {
         // Under a minute keeps its precision: it is the number worth bragging
         // about, and "under a minute" would round away the difference between a
         // fifty-second reply and a five-second one.
-        if total < 60 { return "\(total) sec" }
+        if total < 60 { return say("shell.callDurationSeconds", total) }
 
         // ROUNDING CARRIES. A rounded remainder can reach a whole unit of the
         // next size up: 3,599 seconds rounds to 60 minutes and 86,399 to 24
@@ -45,13 +49,13 @@ enum ResponseTimeFormat {
 
         if days > 0 {
             let rounded = hours >= 12 ? days + 1 : days
-            return rounded == 1 ? "1 day" : "\(rounded) days"
+            return say(rounded == 1 ? "inbox.responseDaysOne" : "inbox.responseDaysMany", rounded)
         }
         if hours > 0 {
-            if minutes == 0 { return hours == 1 ? "1 hr" : "\(hours) hr" }
-            return "\(hours) hr \(minutes) min"
+            let whole = say("shell.callDurationHours", hours)
+            return minutes == 0 ? whole : whole + " " + say("shell.callDurationMinutes", minutes)
         }
-        return minutes == 1 ? "1 min" : "\(minutes) min"
+        return say("shell.callDurationMinutes", minutes)
     }
 
     /// Which way the arc goes, or nil when there is no arc worth drawing.

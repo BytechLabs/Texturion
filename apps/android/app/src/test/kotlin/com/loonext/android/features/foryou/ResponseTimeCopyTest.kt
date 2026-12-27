@@ -86,29 +86,21 @@ class ResponseTimeCopyTest {
     }
 
     @Test
-    fun `explains a young workspace instead of comparing it to itself`() {
-        assertEquals(
-            "Your starting point lands once you have been here a fortnight",
-            responseNoArcReason(report(unavailable = "too_new"), locale),
-        )
-    }
-
-    @Test
-    fun `explains an empty first fortnight rather than claiming progress from zero`() {
-        assertEquals(
-            "No answered leads in your first two weeks, so there is nothing to compare",
-            responseNoArcReason(report(unavailable = "no_answered_leads"), locale),
-        )
+    fun `says nothing while there is nothing to compare to`() {
+        for (reason in listOf("too_new", "no_answered_leads", "collecting")) {
+            assertNull(responseComparison(report(unavailable = reason), locale))
+        }
+        assertNull(responseComparison(report(median = null, baseline = 270.0), locale))
     }
 
     @Test
     fun `says flat is flat`() {
-        assertEquals("About the same as when you started", responseNoArcReason(report(), locale))
+        assertEquals("About the same as when you started", responseComparison(report(baseline = 270.0), locale))
     }
 
     @Test
     fun `names one unanswered lead in the singular, because it often is one`() {
-        assertEquals("1 lead nobody answered", buildUnansweredLine(1, locale))
-        assertEquals("2 leads nobody answered", buildUnansweredLine(2, locale))
+        assertEquals("1 new customer nobody answered", buildUnansweredLine(1, locale))
+        assertEquals("2 new customers nobody answered", buildUnansweredLine(2, locale))
     }
 }

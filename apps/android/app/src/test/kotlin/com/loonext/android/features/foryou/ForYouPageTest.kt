@@ -233,6 +233,23 @@ class ForYouPageTest {
     }
 
     @Test
+    fun `the two reports open once, and show all they have`() {
+        open()
+        scrollTo("Response time")
+        press("Response time")
+        scrollTo("(415) 556-0177")
+        assertShown("Down from 3 hr when you started")
+        compose.keepPicture("for-you-response-time")
+        press("2 new customers nobody answered")
+        assertEquals(listOf("unanswered"), pressed)
+        scrollTo("Satisfaction")
+        press("Satisfaction")
+        scrollTo("2 stars")
+        assertGone("3 stars")
+        compose.keepPicture("for-you-satisfaction")
+    }
+
+    @Test
     fun `a reminder that is dealt with is ticked off`() {
         open()
         compose.onNodeWithContentDescription("Clear the reminder about Priya Natarajan").performClick()
@@ -616,7 +633,7 @@ class ForYouPageTest {
         open(fontScale = 2f)
         scrollTo("Satisfaction")
         press("Satisfaction")
-        scrollTo("out of 5, from 5 answers")
+        scrollTo("out of 5, from 12 answers")
         shoot("for-you-large-text-rating")
     }
 

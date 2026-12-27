@@ -29,14 +29,20 @@ final class ResponseTimeFormatTests: XCTestCase {
 
     func testSaysTheLargestUnitThatStillTellsTheTruth() {
         for (seconds, expected) in cases {
-            XCTAssertEqual(ResponseTimeFormat.format(seconds), expected, "\(seconds)")
+            XCTAssertEqual(ResponseTimeFormat.format(seconds, locale: "en"), expected, "\(seconds)")
         }
     }
 
+    func testSaysItInFrench() {
+        XCTAssertEqual(ResponseTimeFormat.format(5, locale: "fr-CA"), "5 s")
+        XCTAssertEqual(ResponseTimeFormat.format(5400, locale: "fr-CA"), "1 h 30 min")
+        XCTAssertEqual(ResponseTimeFormat.format(172800, locale: "fr-CA"), "2 jours")
+    }
+
     func testRefusesToInventAZeroWhenThereIsNoMedian() {
-        XCTAssertEqual(ResponseTimeFormat.format(nil), "—")
-        XCTAssertEqual(ResponseTimeFormat.format(Double.nan), "—")
-        XCTAssertEqual(ResponseTimeFormat.format(Double.infinity), "—")
+        XCTAssertEqual(ResponseTimeFormat.format(nil, locale: "en"), "—")
+        XCTAssertEqual(ResponseTimeFormat.format(Double.nan, locale: "en"), "—")
+        XCTAssertEqual(ResponseTimeFormat.format(Double.infinity, locale: "en"), "—")
     }
 
     func testDrawsNoArcForAChangeUnderAMinute() {

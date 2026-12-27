@@ -8,25 +8,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.TrendingDown
-import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.format.ResponseTimeFormat
@@ -34,7 +23,6 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ResponseTimeReport
-import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
@@ -51,9 +39,8 @@ import com.loonext.android.ui.common.plainText
  * panel leading with a bare median leads with the least persuasive thing it knows.
  *
  * Applying: Meaningful Highlights & Context — never just show the stat; package
- * it into a highlight the owner feels. Chunking — four things at most, with the
- * hours split and p90 behind disclosure. Loss Aversion — the unanswered leads are
- * named as leads nobody answered, with a way into the inbox, because a metric
+ * it into a highlight the owner feels. Loss Aversion — the unanswered leads are
+ * named as new customers nobody answered, with a way into the inbox, because a metric
  * that only congratulates is one nobody acts on.
  *
  * PARITY. Word-for-word identical copy to web's `response-time-card.tsx` and
@@ -78,7 +65,7 @@ fun responseArcSentence(report: ResponseTimeReport, locale: String): String? {
     val direction = ResponseTimeFormat.arcDirection(report.improved_by_seconds)
         ?: return null
     val then = report.baseline?.median_seconds ?: return null
-    val label = ResponseTimeFormat.format(then)
+    val label = ResponseTimeFormat.format(then, locale)
     return AppStrings.translate(
         locale,
         if (direction == "faster") "inbox.responseArcDown" else "inbox.responseArcUp",
@@ -86,26 +73,11 @@ fun responseArcSentence(report: ResponseTimeReport, locale: String): String? {
     )
 }
 
-/** Why there is no arc yet, said plainly rather than left blank. */
-fun responseNoArcReason(report: ResponseTimeReport, locale: String): String {
-    val progress = report.baseline_progress
-    if (report.baseline_unavailable == "collecting" && progress != null) {
-        return AppStrings.translate(
-            locale,
-            "inbox.responseBaselineCollecting",
-            mapOf("answered" to progress.answered.toString(), "required" to progress.required.toString()),
-        )
-    }
-    return AppStrings.translate(
-        locale,
-        when (report.baseline_unavailable) {
-            "too_new" -> "inbox.responseNoArcTooNew"
-            "no_answered_leads" -> "inbox.responseNoArcNoLeads"
-            // A baseline exists and the change is under a minute: the same
-            // performance measured twice, which is not a story.
-            else -> "inbox.responseNoArcSame"
-        },
-    )
+/** The arc, or that nothing much changed. Null while there is nothing to compare to (D284). */
+fun responseComparison(report: ResponseTimeReport, locale: String): String? {
+    val isCompared = report.baseline?.median_seconds != null && report.median_seconds != null
+    return responseArcSentence(report, locale)
+        ?: if (isCompared) AppStrings.translate(locale, "inbox.responseNoArcSame") else null
 }
 
 @Composable
@@ -124,9 +96,10 @@ fun ResponseTimeCard(
      */
     onOpenUnanswered: () -> Unit,
 ) {
+    val locale = LocalAppLocale.current
     PanelSection(
         t("inbox.responseTimeTitle"),
-        glance = report?.median_seconds?.let { plainText(ResponseTimeFormat.format(it)) },
+        glance = report?.median_seconds?.let { plainText(ResponseTimeFormat.format(it, locale)) },
         action = { ReportWindow(days, onWindow) },
     ) {
         when {
@@ -145,9 +118,9 @@ fun ResponseTimeCard(
     }
 }
 
-/** Nobody new got in touch: nothing to say, so no panel. */
+/** Nobody new wrote: nothing to say, so no panel. */
 internal val ResponseTimeReport.hasLeads: Boolean
-    get() = leads > 0 || (missed_callers?.total ?: 0) > 0
+    get() = leads > 0
 
 /** Segmented, not a menu: three choices are faster to hit, and the current one stays readable. */
 @Composable
@@ -164,31 +137,24 @@ internal fun ReportWindow(days: Int, onWindow: (Int) -> Unit) {
 }
 
 @Composable
-private fun NoLeadHeadline(report: ResponseTimeReport) {
-    val caption = MaterialTheme.typography.bodySmall
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.padding(14.dp)) {
-        Text(t("inbox.responseNoLeads", "days" to report.window.days.toString()), style = caption, color = muted)
-        if (report.baseline_progress != null) {
-            Text(responseNoArcReason(report, LocalAppLocale.current), style = caption, color = muted)
-        }
-    }
-}
+private fun NoLeadHeadline(report: ResponseTimeReport) = Text(
+    t("inbox.responseNoLeads", "days" to report.window.days.toString()),
+    style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.padding(14.dp),
+)
 
 @Composable
 private fun ResponseTimeBody(
     report: ResponseTimeReport,
     onOpenUnanswered: () -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
     val locale = LocalAppLocale.current
 
-    if (report.leads == 0) {
-        NoLeadHeadline(report)
-    } else Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 13.dp, bottom = 10.dp)) {
+    Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 13.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
-                ResponseTimeFormat.format(report.median_seconds),
+                ResponseTimeFormat.format(report.median_seconds, locale),
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontWeight = FontWeight.SemiBold,
                 ),
@@ -202,195 +168,100 @@ private fun ResponseTimeBody(
             )
         }
 
-        val arc = responseArcSentence(report, locale)
-        val direction = ResponseTimeFormat.arcDirection(report.improved_by_seconds)
-        if (arc == null) {
+        responseComparison(report, locale)?.let { said ->
+            // A workspace that got slower is TOLD: a metric that only reports improvement is one nobody believes.
+            val direction = ResponseTimeFormat.arcDirection(report.improved_by_seconds)
+            val color = when (direction) {
+                "faster" -> MaterialTheme.colorScheme.secondary
+                null -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> MaterialTheme.colorScheme.error
+            }
             Text(
-                responseNoArcReason(report, locale),
+                said,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = if (direction == null) null else FontWeight.Medium,
+                color = color,
                 modifier = Modifier.padding(top = 3.dp),
             )
-        } else {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 3.dp),
-            ) {
-                Icon(
-                    if (direction == "faster") {
-                        Icons.Outlined.TrendingDown
-                    } else {
-                        Icons.Outlined.TrendingUp
-                    },
-                    contentDescription = null,
-                    modifier = Modifier.size(IconSize.Small),
-                    // Olive for the good direction, and the theme's error tint
-                    // for the wrong one. A workspace that got slower is TOLD —
-                    // a metric that only reports improvement is one nobody
-                    // believes.
-                    tint = if (direction == "faster") {
-                        MaterialTheme.colorScheme.secondary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                )
-                Text(
-                    arc,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = if (direction == "faster") {
-                        MaterialTheme.colorScheme.secondary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                    modifier = Modifier.padding(start = 5.dp),
-                )
-            }
         }
     }
+    ResponseTimeRows(report, onOpenUnanswered)
+}
+
+/** What to do something about, then where the time goes. */
+@Composable
+private fun ResponseTimeRows(report: ResponseTimeReport, onOpenUnanswered: () -> Unit) {
+    val locale = LocalAppLocale.current
+    // Half of a split says what the figure above already does.
+    val hasBothHalves = report.business_hours.leads > 0 && report.after_hours.leads > 0
+    val members = report.by_member.orEmpty()
+    if (report.unanswered == 0 && !hasBothHalves && report.by_number.isEmpty() && members.isEmpty()) return
 
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-    // #540: a disclosure control that LOOKS like one.
-    //
-    // This was a Text with `.clickable` on it: no chevron, no rotation, and
-    // the same muted label style as the sentence above it — so the one
-    // control on the card that expands looked exactly like the copy that
-    // does not. The row directly above carries an arrow; this carried
-    // nothing, which is the inconsistency #540 means by "amateur".
-    //
-    // It also announced nothing. A clickable Text has no role and no
-    // expanded state, so TalkBack read the word and stopped; the web twin
-    // has been a real <button aria-expanded> all along.
-    //
-    // *Applying: the Safety principle — a control that expands uses the
-    // affordance everybody already knows.*
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .clickable { open = !open }
-            .semantics { role = Role.Button }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            if (open) t("inbox.responseHideDetails") else t("inbox.responseDetails"),
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Icon(
-            Icons.Outlined.ExpandMore,
-            contentDescription = null,
-            modifier = Modifier
-                .size(IconSize.Default)
-                // Points down when closed and up when open, so the glyph
-                // says which way the control goes rather than only that it
-                // is one.
-                .rotate(if (open) 180f else 0f),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    if (open) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-            if (report.unanswered > 0) InboxRow(buildUnansweredLine(report.unanswered, locale), onOpenUnanswered)
-            report.missed_callers?.takeIf { it.total > 0 }?.let { missed ->
-                InboxRow(
-                    t(
-                        "inbox.responseMissedCallers",
-                        "total" to missed.total.toString(),
-                        "reached" to missed.reached.toString(),
-                        "unreached" to missed.unreached.toString(),
-                    ),
-                    onOpenUnanswered,
-                )
-            }
+    Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+        if (report.unanswered > 0) {
+            OpenRow(buildUnansweredLine(report.unanswered, locale), onOpen = onOpenUnanswered)
+        }
+        if (hasBothHalves) {
             DetailRow(
-                t("inbox.responseSlowest"),
-                ResponseTimeFormat.format(report.p90_seconds),
+                t("inbox.responseDuringHours"),
+                ResponseTimeFormat.format(report.business_hours.median_seconds, locale),
             )
             DetailRow(
-                t(
-                    "inbox.responseDuringHours",
-                    "count" to report.business_hours.leads.toString(),
-                ),
-                ResponseTimeFormat.format(report.business_hours.median_seconds),
+                t("inbox.responseAfterHours"),
+                ResponseTimeFormat.format(report.after_hours.median_seconds, locale),
             )
+        }
+        // #482: which line is letting people down. Slowest first, and
+        // present only when there is more than one to compare.
+        report.by_number.forEach { number ->
+            DetailRow(formatPhone(number.number_e164), ResponseTimeFormat.format(number.median_seconds, locale))
+        }
+        members.forEach { member ->
             DetailRow(
-                t("inbox.responseAfterHours", "count" to report.after_hours.leads.toString()),
-                ResponseTimeFormat.format(report.after_hours.median_seconds),
+                member.name ?: t("inbox.responseMemberFallback"),
+                ResponseTimeFormat.format(member.median_seconds, locale),
             )
-            // #482: which line is letting people down. Slowest first, and
-            // present only when there is more than one to compare.
-            report.by_number.forEach { number ->
-                DetailRow(
-                    t(
-                        "inbox.responseByNumber",
-                        "number" to formatPhone(number.number_e164),
-                        "count" to (number.leads - number.answered).toString(),
-                    ),
-                    ResponseTimeFormat.format(number.median_seconds),
-                    phoneNumber = number.number_e164,
-                )
-            }
-            report.by_member?.forEach { member ->
-                DetailRow(
-                    t(
-                        "inbox.responseByMember",
-                        "name" to (member.name ?: t("inbox.responseMemberFallback")),
-                        "count" to member.answered.toString(),
-                    ),
-                    ResponseTimeFormat.format(member.median_seconds),
-                )
-            }
-            if (report.split_truncated) {
-                // Said out loud. A cap that reports nothing reads as "we looked
-                // at everything".
-                Text(
-                    t(
-                        "inbox.responseSplitTruncated",
-                        "limit" to report.split_row_limit.toString(),
-                        "total" to report.leads.toString(),
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
+        }
+        if (hasBothHalves && report.split_truncated) {
+            Text(
+                t("inbox.responseSplitTruncated", "limit" to report.split_row_limit.toString()),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }
 
-/** "2 leads nobody answered" — singular when it is one, because it often is. */
+/** "2 new customers nobody answered" — singular when it is one, because it often is. */
 fun buildUnansweredLine(count: Int, locale: String): String = AppStrings.translate(
     locale,
     if (count == 1) "inbox.responseUnansweredOne" else "inbox.responseUnansweredMany",
     mapOf("count" to count.toString()),
 )
 
-/** A figure somebody can act on. The leads themselves are in the list at the top of the page. */
+/** A line that opens what it counts or names. */
 @Composable
-private fun InboxRow(label: String, onOpen: () -> Unit) {
+internal fun OpenRow(label: String, value: String? = null, onOpen: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().minimumInteractiveComponentSize().clickable(onClick = onOpen),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        value?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 8.dp)) }
         Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(IconSize.Small))
     }
 }
 
 @Composable
-private fun DetailRow(label: String, value: String, phoneNumber: String? = null) {
+private fun DetailRow(label: String, value: String) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
-        CopyablePhoneNumber(
-            phoneNumber,
-            label = label,
+        Text(
+            label,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
