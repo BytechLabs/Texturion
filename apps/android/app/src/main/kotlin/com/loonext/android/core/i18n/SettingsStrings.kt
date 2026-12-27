@@ -753,7 +753,7 @@ private val BILLING_EN = mapOf(
     "settings.moneyBackConfirmBody" to
         "We end your plan and refund your whole first payment, usually within one business day. We keep your number for 30 days in case you come back.",
     "settings.moneyBackAsked" to
-        "You asked for your money back on {date}. We end your plan and refund the card you paid with, usually within one business day. Banks can take up to 10 days to show it.",
+        "You asked for your money back on {date}. We end your plan and refund the card you paid with, usually within one business day. Banks can take up to 10 days to show it. Changed your mind? Write to support@loonext.com.",
 
 
     "settings.cancelTitle" to "Cancel",
@@ -1096,7 +1096,7 @@ private val BILLING_FR = mapOf(
     "settings.moneyBackConfirmBody" to
         "Nous mettons fin à votre forfait et remboursons tout votre premier paiement, habituellement dans un jour ouvrable. Nous gardons votre numéro 30 jours, au cas où vous reviendriez.",
     "settings.moneyBackAsked" to
-        "Vous avez demandé votre remboursement le {date}. Nous mettons fin à votre forfait et remboursons la carte utilisée pour payer, habituellement dans un jour ouvrable. La banque peut prendre jusqu'à 10 jours pour l'afficher.",
+        "Vous avez demandé votre remboursement le {date}. Nous mettons fin à votre forfait et remboursons la carte utilisée pour payer, habituellement dans un jour ouvrable. La banque peut prendre jusqu'à 10 jours pour l'afficher. Vous avez changé d'avis? Écrivez à support@loonext.com.",
 
 
     "settings.cancelTitle" to "Résilier",

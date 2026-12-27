@@ -12118,6 +12118,7 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **The sender is a setting in the repository**, `EMAIL_FROM`, because Amazon's key may send from that one address.
 - **The test system sends no email.** Its guard checks each one and answers for Amazon. A second key of the live sender there could have used up the limit that sign-in codes need.
 - Resend keeps the last emails it sent until its account is closed. Until then the vendor list says so.
+
 ## D302 - a finished task says when it was done, and by whom (amends D174, D182)
 
 A finished task said when it had been due. A customer calls about the hallway, or the bill has to go out, and what somebody needs then is the day it was finished and who was there. The server knew both and nobody could see them.
