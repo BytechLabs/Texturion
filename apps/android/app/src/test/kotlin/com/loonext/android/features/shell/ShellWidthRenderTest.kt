@@ -112,6 +112,7 @@ class ShellWidthRenderTest {
     }
 
     @Test
+    @Config(sdk = [34])
     fun `a workspace with one number has nothing to pick above the list`() {
         val one = PhoneNumberSummary("service", "active", "CA", "+14165550101", created_at = "", label = "Service")
         compose.setContent {
