@@ -1,29 +1,19 @@
 package com.loonext.android.features.compose
 
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.Button
-import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.SegmentedSize
-import com.loonext.android.ui.common.Segment
-import com.loonext.android.ui.common.SegmentedControl
-import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
-import com.loonext.android.core.i18n.AppStrings
-import com.loonext.android.core.i18n.LocalAppLocale
-import com.loonext.android.core.i18n.t
-import com.loonext.android.core.time.TwoClocks
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -36,17 +26,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.DestinationClock
 import com.loonext.android.core.scheduled.ScheduledSend
+import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.TwoClocks
 import com.loonext.android.ui.common.AppSheet
+import com.loonext.android.ui.common.ConfirmDialog
+import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.Segment
+import com.loonext.android.ui.common.SegmentedControl
+import com.loonext.android.ui.common.SegmentedSize
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberMonthState
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
-import com.loonext.android.core.time.TimestampFormat
 import java.time.format.FormatStyle
 import kotlin.math.abs
 
@@ -194,7 +194,7 @@ fun SendLaterPicker(
 
     when (stage) {
         PickerStage.Date -> {
-            val dateState = rememberDatePickerState(
+            val dateState = rememberMonthState(
                 initialSelectedDateMillis = seedLocal.toLocalDate()
                     .atStartOfDay(ZoneOffset.UTC)
                     .toInstant()

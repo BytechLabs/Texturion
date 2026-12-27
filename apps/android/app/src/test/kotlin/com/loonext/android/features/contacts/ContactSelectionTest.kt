@@ -86,6 +86,8 @@ class ContactSelectionTest {
         pick("Dana Whitcomb", "Priya Nair")
         server.answer("POST /v1/contacts/bulk", applied("2"))
 
+        // The tags load after the contacts.
+        waitFor("Tags")
         compose.onNodeWithText("Tags").performClick()
         waitFor("VIP")
         compose.onNodeWithText("VIP").performClick()

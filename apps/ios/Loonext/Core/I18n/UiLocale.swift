@@ -94,6 +94,14 @@ enum UiLocale {
         Locale(identifier: resolved)
     }
 
+    /// The phone's calendar with weeks that start on Monday, as they do in the Planner. Every month
+    /// somebody picks a day in reads it from the environment.
+    static var mondayFirstCalendar: Calendar {
+        var calendar = Calendar.current
+        calendar.firstWeekday = 2
+        return calendar
+    }
+
     private static func isKnown(_ value: String?) -> Bool {
         value == MessageLocale.en || value == MessageLocale.frCA
     }
