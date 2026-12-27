@@ -184,7 +184,8 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     where: (table, conditions) => `${table} where ${conditions}`,
     and: " and ",
     countedBy: (looked, column) => `${looked}, counted by ${column}`,
-    search: (about, kinds) => `a search by meaning for “${about}”${kinds === "" ? "" : ` in ${kinds}`}`,
+    // A search always brings back the nearest things there are, so what it lists is not said to be about what was asked.
+    search: (about, kinds) => `the records nearest in meaning to “${about}”${kinds === "" ? "" : ` in ${kinds}`}, which may not be about it`,
     none: (looked) => `Nothing found for ${stopped(looked)}`,
     noneOf: (count) => `There are ${count} in all without that condition.`,
     noneAtAll: "There are none of any kind.",
@@ -239,7 +240,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     where: (table, conditions) => `${table} où ${conditions}`,
     and: " et ",
     countedBy: (looked, column) => `${looked}, comptés par ${column}`,
-    search: (about, kinds) => `une recherche par le sens de « ${about} »${kinds === "" ? "" : ` dans ${kinds}`}`,
+    search: (about, kinds) => `les fiches les plus proches par le sens de « ${about} »${kinds === "" ? "" : ` dans ${kinds}`}, qui n'en parlent peut-être pas`,
     none: (looked) => `Rien trouvé pour : ${stopped(looked)}`,
     noneOf: (count) => `Il y en a ${count} au total sans cette condition.`,
     noneAtAll: "Il n'y en a aucun.",

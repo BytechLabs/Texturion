@@ -361,7 +361,7 @@ describe("one question, start to finish", () => {
     expect(answer.costCents).toBeCloseTo(0.204, 10);
     expect(answer.calls).toEqual([{ name: "search", ok: true }]);
     expect(answer.answer).toBe("I found this: “Fix the leak under the sink”");
-    expect(answer.lookedAt).toEqual([{ ref: "L1", words: "a search by meaning for “a leak under the sink”", found: 1, more: false }]);
+    expect(answer.lookedAt).toEqual([{ ref: "L1", words: "the records nearest in meaning to “a leak under the sink”, which may not be about it", found: 1, more: false }]);
     expect(named("api_lou_spend_settle")[0]?.args.p_cents).toBeCloseTo(0.204 - LOU_REQUEST_CENTS, 10);
   });
 

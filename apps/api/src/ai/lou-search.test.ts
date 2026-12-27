@@ -44,6 +44,13 @@ function answering(rows: LouRow[] | Error) {
 const embed = async () => NUMBERS;
 
 describe("what the model may ask for", () => {
+  it("is refused with a condition sent along, which a search would have dropped", () => {
+    const takes = 'A search takes about, kinds and limit, and nothing else. To narrow by a column, use "query".';
+    for (const extra of ["where", "table", "columns", "filter", "since", "contact"]) {
+      expect(refusal({ about: "a leak under the sink", [extra]: "x" }), extra).toBe(takes);
+    }
+  });
+
   it("takes a question and fills in the rest", () => {
     expect(louSearchInput({ about: "  a leak under the sink " })).toEqual({
       about: "a leak under the sink",

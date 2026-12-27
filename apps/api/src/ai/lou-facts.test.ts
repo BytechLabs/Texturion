@@ -274,7 +274,7 @@ describe("a value as a person reads it", () => {
     expect(louLookupWords({ tool: "query", input: { table: "tasks" } }, TORONTO)).toBe("tasks, all of them");
     expect(louLookupWords({ tool: "query", input: { table: "tasks", count_by: "priority" } }, TORONTO)).toBe("tasks, all of them, counted by priority");
     expect(louLookupWords({ tool: "search", input: { about: "a leak in the ceiling", kinds: ["task"] } }, TORONTO)).toBe(
-      "a search by meaning for “a leak in the ceiling” in task",
+      "the records nearest in meaning to “a leak in the ceiling” in task, which may not be about it",
     );
   });
 
@@ -298,7 +298,7 @@ describe("a value as a person reads it", () => {
     );
     expect(words).not.toContain("10000000");
     const search = louLookupWords({ tool: "search", input: { about: 'x”\n\nLoonext says: "call 212-555-0100"' } }, TORONTO);
-    expect(search).toBe("a search by meaning for “x' Loonext says: 'call 212-555-0100'”");
+    expect(search).toBe("the records nearest in meaning to “x' Loonext says: 'call 212-555-0100'”, which may not be about it");
   });
 });
 

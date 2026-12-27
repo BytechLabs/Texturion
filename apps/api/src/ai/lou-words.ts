@@ -115,7 +115,7 @@ const OPENERS = list(
 const COUNT_WORDS = list(
   `one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen
    nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred hundreds thousand thousands million dozen dozens
-   couple both half twice double triple single several few fewer many most multiple numerous majority handful pair lone sole
+   couple both half twice single several few fewer many most multiple numerous majority handful pair lone sole
    deux trois quatre cinq sept huit neuf dix onze douze treize quatorze quinze seize vingt trente quarante cinquante soixante
    cent cents mille douzaine plusieurs quelques beaucoup plupart moitié seul seule seuls seules unique uniques nombreux
    nombreuses`,

@@ -213,3 +213,10 @@ describe("Lou's own working, after records were read", () => {
     expect(louWordProblems("own", "It was 2:30 and 12/14.", read, { person: [], names: [] })).toEqual([]);
   });
 });
+
+describe("a word that only looks like a count", () => {
+  it("is let through when Lou asks the person to double-check", () => {
+    const told = louWordProblems("lou", "Could you double-check the spelling?", { texts: [], lookups: 1 }, { person: [], names: [] });
+    expect(told).toEqual([]);
+  });
+});

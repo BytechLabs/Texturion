@@ -467,3 +467,74 @@ describe("when a task is due", () => {
     );
   });
 });
+
+describe("a request the query tool does not understand whole", () => {
+  const takes = "A query takes table, columns, where, order, limit, count and count_by, and nothing else. What it cannot read it does not run.";
+
+  it("is refused for a part under a name of its own, which would have narrowed nothing", () => {
+    for (const extra of ["filter", "filters", "conditions", "sort", "order_by", "orderBy", "group_by", "offset", "join", "select"]) {
+      expect(refusal({ table: "tasks", columns: ["title"], [extra]: [{ column: "done_at", op: "empty" }] }), extra).toBe(takes);
+    }
+    expect(refusal({ table: "tasks", columns: ["title"], where: [{ column: "title", operator: "=", value: "x" }] })).toBe(
+      "Each condition has a column, an op and a value, and nothing else.",
+    );
+    expect(refusal({ table: "tasks", columns: ["title"], where: [{ column: "title", op: "=", value: "x", or: [] }] })).toBe(
+      "Each condition has a column, an op and a value, and nothing else.",
+    );
+    expect(refusal({ table: "tasks", columns: ["title"], order: [{ column: "title", direction: "desc" }] })).toBe(
+      "Each order has a column, and descending when it is, and nothing else.",
+    );
+  });
+
+  it("is refused for a list that is not a list, and never read as no conditions", () => {
+    expect(refusal({ table: "tasks", columns: ["title"], where: { column: "done_at", op: "empty" } })).toBe("where is a list of conditions.");
+    expect(refusal({ table: "tasks", columns: ["title"], where: "done_at is null" })).toBe("where is a list of conditions.");
+    expect(refusal({ table: "tasks", columns: ["title"], order: "title" })).toBe("order is a list of columns to order by.");
+    expect(refusal({ table: "tasks", columns: ["title"], order: ["title"] })).toBe("Each order has a column, and descending when it is.");
+    expect(refusal({ table: "tasks", columns: ["title"], order: [1, 2, 3, 4].map(() => ({ column: "title" })) })).toBe("Order by at most 3 columns.");
+  });
+
+  it("reads yes and no however a model writes them, and refuses what is neither", () => {
+    const where = (value: unknown) => louQuerySql({ table: "tasks", columns: ["title"], where: [{ column: "done_at", op: "empty", value }] }).query.text;
+    expect(where(false)).toContain('"done_at" is not null');
+    expect(where("false")).toContain('"done_at" is not null');
+    expect(where(true)).toContain('"done_at" is null');
+    expect(where("true")).toContain('"done_at" is null');
+    for (const value of ["no", "not", 0, 1, null, "", []]) {
+      expect(refusal({ table: "tasks", columns: ["title"], where: [{ column: "done_at", op: "empty", value }] }), JSON.stringify(value)).toBe(
+        "empty takes true, for nothing there, or false, for something there.",
+      );
+    }
+    const order = (descending: unknown) => louQuerySql({ table: "tasks", columns: ["title"], order: [{ column: "created_at", descending }] }).query.text;
+    expect(order("true")).toContain('"created_at" desc nulls last');
+    expect(order(true)).toContain('"created_at" desc nulls last');
+    expect(order("false")).toContain('"created_at" asc nulls last');
+    expect(refusal({ table: "tasks", columns: ["title"], order: [{ column: "created_at", descending: "desc" }] })).toBe("descending is true or false.");
+    expect(louQuerySql({ table: "tasks", count: "true" }).query.text).toBe('select count(*)::int as count from "tasks"');
+    expect(refusal({ table: "tasks", count: "yes" })).toBe("count is true or false.");
+  });
+
+  it("takes a whole number of rows however it is written", () => {
+    expect(louQuerySql({ table: "tasks", columns: ["title"], limit: "1" }).limit).toBe(1);
+    expect(louQuerySql({ table: "tasks", columns: ["title"], limit: 500 }).limit).toBe(LOU_QUERY_ROWS);
+  });
+
+  it("does not compare a time, an id or a number with the word for nothing", () => {
+    for (const value of ["null", "NULL", "none", " undefined "]) {
+      expect(refusal({ table: "tasks", columns: ["title"], where: [{ column: "done_at", op: "=", value }] }), value).toBe(
+        "To ask for rows with nothing there, use the op empty.",
+      );
+      expect(refusal({ table: "tasks", columns: ["title"], where: [{ column: "assigned_user_id", op: "!=", value }] }), value).toBe(
+        "To ask for rows with nothing there, use the op empty.",
+      );
+    }
+    // A text may be that word.
+    expect(louQuerySql({ table: "tasks", columns: ["title"], where: [{ column: "title", op: "=", value: "none" }] }).query.values[0]).toBe("none");
+  });
+
+  it("reads a column named the way a condition names one", () => {
+    expect(louQuerySql({ table: "tasks", columns: [{ column: "title" }, { column: "contact_id.name" }] }).names).toEqual({ followed_2: "contact_id.name" });
+    expect(refusal({ table: "tasks", columns: [{ column: "title", as: "x" }] })).toMatch(/^There is no such column\./);
+    expect(refusal({ table: "tasks", columns: [{ name: "title" }] })).toMatch(/^There is no such column\./);
+  });
+});

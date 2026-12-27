@@ -126,6 +126,34 @@ function refuse(words: string): never {
   throw new LouToolRefusalError(words);
 }
 
+/**
+ * A lookup is run whole or not at all. A part of a request that this file does not read, or
+ * reads as something else than was meant, would give the model rows it takes for the answer
+ * to another question: a condition under a name of its own that narrows nothing, or "false"
+ * in quotation marks read as yes. So whatever is not understood is refused, in words that say
+ * what is.
+ */
+function only(given: object, allowed: readonly string[], words: string): void {
+  if (Object.keys(given).some((key) => !allowed.includes(key))) refuse(words);
+}
+
+/** Yes or no, as a model writes them. Anything else is refused with `words`. */
+function yesNo(value: unknown, words: string): boolean {
+  if (value === true || value === "true") return true;
+  if (value === false || value === "false") return false;
+  return refuse(words);
+}
+
+/** A list, or nothing when the request leaves it out. One thing that is not a list is refused. */
+function listOf(value: unknown, words: string): unknown[] {
+  if (value === undefined || value === null) return [];
+  return Array.isArray(value) ? value : refuse(words);
+}
+
+const QUERY_TAKES = "A query takes table, columns, where, order, limit, count and count_by, and nothing else. What it cannot read it does not run.";
+const CONDITION_TAKES = "Each condition has a column, an op and a value, and nothing else.";
+const NOTHING_THERE = new Set(["null", "none", "nil", "undefined", "empty"]);
+
 function tableOf(table: unknown): string {
   if (typeof table !== "string" || own(LOU_READABLE, table) === undefined) {
     return refuse(`There is no such table. The tables are: ${Object.keys(LOU_READABLE).join(", ")}.`);
@@ -138,7 +166,10 @@ function tableOf(table: unknown): string {
  * either end. What is left still has to be a name on the list.
  */
 function tidy(column: unknown): unknown {
-  return typeof column === "string" ? column.replaceAll(/^[\s[]+|[\s\]]+$/g, "") : column;
+  // Written the way a condition names its column: {"column": "title"}.
+  const name =
+    typeof column === "object" && column !== null && Object.keys(column).length === 1 && "column" in column ? column.column : column;
+  return typeof name === "string" ? name.replaceAll(/^[\s[]+|[\s\]]+$/g, "") : name;
 }
 
 function known(table: string, column: unknown): string {
@@ -237,7 +268,8 @@ const COMPARE: Readonly<Record<string, (left: LouQuery, right: LouQuery) => LouQ
 const STANDS = "That is part of due_at here: use due_at, which holds the time, or the day when no time is set.";
 
 function condition(table: string, raw: unknown, zone: string): LouQuery {
-  if (typeof raw !== "object" || raw === null) return refuse("Each condition has a column, an op and a value.");
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return refuse(CONDITION_TAKES);
+  only(raw, ["column", "op", "value"], CONDITION_TAKES);
   const { column, op, value } = raw as { column?: unknown; op?: unknown; value?: unknown };
   const { links, table: at, column: name, kind } = path(table, column);
   if (own(own(STANDS_FOR, at), name) !== undefined) return refuse(STANDS);
@@ -255,8 +287,9 @@ function condition(table: string, raw: unknown, zone: string): LouQuery {
   let test: LouQuery;
   switch (op as Operator) {
     case "empty": {
-      if (day === null) test = value === false ? louSql`${col} is not null` : louSql`${col} is null`;
-      else test = value === false ? louSql`(${col} is not null or ${day} is not null)` : louSql`(${col} is null and ${day} is null)`;
+      const nothing = value === undefined || yesNo(value, "empty takes true, for nothing there, or false, for something there.");
+      if (day === null) test = nothing ? louSql`${col} is null` : louSql`${col} is not null`;
+      else test = nothing ? louSql`(${col} is null and ${day} is null)` : louSql`(${col} is not null or ${day} is not null)`;
       break;
     }
     case "contains": {
@@ -277,6 +310,9 @@ function condition(table: string, raw: unknown, zone: string): LouQuery {
       const compare = COMPARE[op];
       if (compare === undefined) return refuse(`The ops are: ${OPERATORS.join(" ")}.`);
       const given = scalar(value);
+      if (typeof given === "string" && NOTHING_THERE.has(given.trim().toLowerCase()) && kind !== "text") {
+        return refuse("To ask for rows with nothing there, use the op empty.");
+      }
       if (day === null) {
         test = compare(louSql`${col}`, louSql`${given}`);
       } else {
@@ -310,10 +346,11 @@ export interface LouSelect {
 
 /** The select for one request, or a refusal in words the model can act on. `zone` is the workspace's time zone. */
 export function louQuerySql(input: Record<string, unknown>, zone = "UTC"): LouSelect {
+  only(input, ["table", "columns", "where", "order", "limit", "count", "count_by"], QUERY_TAKES);
   const table = tableOf(input.table);
   const from = louName(table);
 
-  const conditions = Array.isArray(input.where) ? input.where : [];
+  const conditions = listOf(input.where, "where is a list of conditions.");
   if (conditions.length > LOU_QUERY_CONDITIONS) {
     return refuse(`A query takes at most ${LOU_QUERY_CONDITIONS} conditions.`);
   }
@@ -336,11 +373,12 @@ export function louQuerySql(input: Record<string, unknown>, zone = "UTC"): LouSe
       names: {},
     };
   }
-  if (input.count === true) {
+  if (input.count !== undefined && yesNo(input.count, "count is true or false.")) {
     return { query: louSql`select count(*)::int as count from ${from}${where}`, limit: null, names: {} };
   }
 
   const asked = Array.isArray(input.columns) ? input.columns : [];
+  // One name alone is one column. Anything else that is not a list is no columns, and refused below.
   if (asked.length === 0 || asked.length > LOU_QUERY_COLUMNS) {
     return refuse(`Name one to ${LOU_QUERY_COLUMNS} columns. This table has: ${offered(table).join(", ")}.`);
   }
@@ -371,13 +409,17 @@ export function louQuerySql(input: Record<string, unknown>, zone = "UTC"): LouSe
     louSql`, `,
   );
 
-  const orders = Array.isArray(input.order) ? input.order.slice(0, 3) : [];
+  const orders = listOf(input.order, "order is a list of columns to order by.");
+  if (orders.length > 3) return refuse("Order by at most 3 columns.");
   const order =
     orders.length === 0
       ? louSql``
       : louSql` order by ${joined(
           orders.map((raw) => {
-            const { column, descending } = (raw ?? {}) as { column?: unknown; descending?: unknown };
+            if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return refuse("Each order has a column, and descending when it is.");
+            only(raw, ["column", "descending"], "Each order has a column, and descending when it is, and nothing else.");
+            const { column, descending } = raw as { column?: unknown; descending?: unknown };
+            const down = descending !== undefined && yesNo(descending, "descending is true or false.");
             if (typeof column === "string" && column.includes(".")) return refuse("Order by a column of the table itself.");
             const name = known(table, column);
             if (own(own(STANDS_FOR, table), name) !== undefined) return refuse(STANDS);
@@ -386,12 +428,14 @@ export function louQuerySql(input: Record<string, unknown>, zone = "UTC"): LouSe
               dayColumn === undefined
                 ? louSql`${louName(name)}`
                 : louSql`coalesce(${louName(name)}, ${louName(dayColumn)}::timestamp at time zone ${zone})`;
-            return descending === true ? louSql`${by} desc nulls last` : louSql`${by} asc nulls last`;
+            return down ? louSql`${by} desc nulls last` : louSql`${by} asc nulls last`;
           }),
           louSql`, `,
         )}`;
 
-  const rows = typeof input.limit === "number" && Number.isInteger(input.limit) ? input.limit : LOU_QUERY_DEFAULT_ROWS;
+  const given = typeof input.limit === "string" && /^\d{1,4}$/.test(input.limit) ? Number(input.limit) : input.limit;
+  // Anything else is the usual number of rows: the answer says when there are more, so nothing is taken for all of them.
+  const rows = typeof given === "number" && Number.isInteger(given) ? given : LOU_QUERY_DEFAULT_ROWS;
   const limit = Math.min(Math.max(rows, 1), LOU_QUERY_ROWS);
   // One more than asked, to say whether there are more without counting them all.
   return { query: louSql`select ${select} from ${from}${where}${order} limit ${limit + 1}`, limit, names };

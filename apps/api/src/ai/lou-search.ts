@@ -44,6 +44,10 @@ export interface LouSearchInput {
 
 /** What the model asked for, checked. Throws a refusal in plain words. */
 export function louSearchInput(input: Record<string, unknown>): LouSearchInput {
+  // A search narrows by nothing but these: a condition sent along would be dropped, and the model would take what came back for the answer to it.
+  if (Object.keys(input).some((key) => !["about", "kinds", "limit"].includes(key))) {
+    return refuse('A search takes about, kinds and limit, and nothing else. To narrow by a column, use "query".');
+  }
   const { about, kinds, limit } = input;
   if (typeof about !== "string" || about.trim().length < 3) {
     return refuse("about is what to look for, in a few words.");
