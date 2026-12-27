@@ -75,6 +75,7 @@ import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.RecordSign
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.wrappedGap
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -491,6 +492,7 @@ internal fun RepeatSheet(
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(wrappedGap()),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(t("contactsTasks.repeatEveryLabel"), style = MaterialTheme.typography.bodyLarge)
@@ -511,6 +513,7 @@ internal fun RepeatSheet(
                 val days = t("contactsTasks.repeatDays")
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(wrappedGap()),
                     modifier = Modifier.semantics { contentDescription = days },
                 ) {
                     DayOfWeek.entries.forEach { day ->
@@ -549,6 +552,7 @@ internal fun RepeatSheet(
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(wrappedGap()),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(t("contactsTasks.repeatEnds"), style = MaterialTheme.typography.bodyLarge)
