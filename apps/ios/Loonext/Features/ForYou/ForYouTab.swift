@@ -1359,6 +1359,7 @@ struct ForYouList: View {
                 )
                     .buttonStyle(.secondary)
                     .controlSize(.small)
+                    .fixedSize()
                     .padding(.trailing, 6)
             }
         }
