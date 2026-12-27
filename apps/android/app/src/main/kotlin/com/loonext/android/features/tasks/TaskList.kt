@@ -56,6 +56,7 @@ import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.pickedRowColor
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.spokenAs
+import java.time.ZoneId
 import java.time.ZonedDateTime
 
 private const val GROUP_PREVIEW = 20
@@ -335,11 +336,12 @@ internal fun taskTiming(
     locale: String,
     isLate: Boolean,
     underHeading: Boolean = false,
+    phone: ZoneId = ZoneId.systemDefault(),
 ): TimedText? {
     val key = if (isLate) "thread.leadWasDue" else "contactsTasks.dueWhen"
     fun due(text: String) = if (time.booked) text else AppStrings.translate(locale, key, mapOf("when" to text))
 
-    val shown = formatWhen(time, now, locale, underHeading && !isLate).ifEmpty { return null }
+    val shown = formatWhen(time, now, locale, underHeading && !isLate, phone).ifEmpty { return null }
     val visible = if (isLate && underHeading) shown.replaceFirstChar { it.uppercase() } else due(shown)
     return TimedText(visible, due(exactWhen(time, locale)))
 }

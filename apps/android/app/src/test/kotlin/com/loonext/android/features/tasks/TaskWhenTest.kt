@@ -40,7 +40,7 @@ class TaskWhenTest {
     @Test
     fun `a late task says so, and under Overdue its date is enough`() {
         fun words(task: Task, underHeading: Boolean = false) =
-            taskTiming(taskWhen(task, now)!!, now, MessageLocale.EN, isOverdue(task, now), underHeading)?.visible
+            taskTiming(taskWhen(task, now)!!, now, MessageLocale.EN, isOverdue(task, now), underHeading, phone = now.zone)?.visible
         assertEquals("Due Fri 3 PM", words(task("a", dueAt = at(25, 15))))
         assertEquals("Was due today 8 AM", words(task("a", dueAt = at(23, 8))))
         assertEquals("Today 8 AM", words(task("a", dueAt = at(23, 8)), underHeading = true))
