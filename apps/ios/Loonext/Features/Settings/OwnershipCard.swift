@@ -27,6 +27,7 @@ struct OwnershipCard: View {
 
     @State private var busy = false
     @State private var confirming: HandoverConfirm?
+    @State private var isChoosingBackup = false
     @State private var offerTo: Member?
     @State private var actionError: String?
     @State private var proof: HandoverProof?
@@ -140,19 +141,36 @@ struct OwnershipCard: View {
                         onCancel: { cancel() }
                     )
                 }
-                if isManaging {
-                    backupSection
-                    if state.canOffer {
-                        Button(AppStrings.translate(appLocale, "settingsMore.handOverTitle")) {
-                            offerTo = others.count == 1 ? others.first : nil
-                            actionError = nil
-                            confirming = HandoverConfirm(kind: HandoverKind.offer)
-                        }
-                        .buttonStyle(.secondary)
-                        .disabled(busy)
-                    }
-                }
+                if isManaging { ownerRows }
                 if state.canClaim { claimSection }
+            }
+        }
+    }
+
+    private var ownerRows: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ItemRow(
+                title: AppStrings.translate(appLocale, "settingsMore.backupOwner"),
+                detail: plainText(
+                    state.backup_member_id.map { name(for: $0) }
+                        ?? AppStrings.translate(appLocale, "settingsMore.nobody")
+                ),
+                onOpen: {
+                    actionError = nil
+                    isChoosingBackup = true
+                }
+            )
+            .sheet(isPresented: $isChoosingBackup) { backupSheet }
+            if state.canOffer {
+                RowDivider()
+                ItemRow(
+                    title: AppStrings.translate(appLocale, "settingsMore.handOverTitle"),
+                    onOpen: {
+                        offerTo = others.count == 1 ? others.first : nil
+                        actionError = nil
+                        confirming = HandoverConfirm(kind: HandoverKind.offer)
+                    }
+                )
             }
         }
     }
@@ -190,15 +208,11 @@ struct OwnershipCard: View {
         return options
     }
 
-    private var backupSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(AppStrings.translate(appLocale, "settingsMore.backupOwner"))
-                    .font(.golos(15, weight: .medium))
-                    .foregroundStyle(BrandColor.ink)
-                    .accessibilityHidden(true)
-                ReadOnlyLine(AppStrings.translate(appLocale, "settingsMore.backupOwnerExplain"))
-            }
+    private var backupSheet: some View {
+        SettingSheet(
+            title: AppStrings.translate(appLocale, "settingsMore.backupOwner"),
+            message: AppStrings.translate(appLocale, "settingsMore.backupOwnerExplain")
+        ) {
             SelectField(
                 options: backupOptions,
                 selected: state.backup_member_id,
@@ -208,6 +222,7 @@ struct OwnershipCard: View {
                     setBackup(id.flatMap { chosen in others.first { $0.id == chosen } })
                 }
             )
+            InlineError(actionError)
         }
     }
 
@@ -259,11 +274,12 @@ struct OwnershipCard: View {
             do {
                 _ = try await work()
                 confirming = nil
+                isChoosingBackup = false
                 scope.showMessage(done)
                 onChanged()
             } catch {
                 actionError = error.userMessage
-                if confirming == nil { scope.showMessage(error.userMessage) }
+                if confirming == nil, !isChoosingBackup { scope.showMessage(error.userMessage) }
             }
             busy = false
         }

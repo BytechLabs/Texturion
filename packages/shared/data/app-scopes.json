@@ -1,0 +1,72 @@
+[
+  {
+    "scope": "conversations:read",
+    "person_app": true,
+    "company_app": true
+  },
+  {
+    "scope": "messages:read",
+    "person_app": true,
+    "company_app": true
+  },
+  {
+    "scope": "contacts:read",
+    "person_app": true,
+    "company_app": true
+  },
+  {
+    "scope": "tasks:read",
+    "person_app": true,
+    "company_app": true
+  },
+  {
+    "scope": "calls:read",
+    "person_app": true,
+    "company_app": true
+  },
+  {
+    "scope": "planner:read",
+    "person_app": true,
+    "company_app": true
+  },
+  {
+    "scope": "quotes:read",
+    "person_app": true,
+    "company_app": true
+  },
+  {
+    "scope": "drafts:write",
+    "person_app": true,
+    "company_app": false
+  },
+  {
+    "scope": "contacts:write",
+    "person_app": false,
+    "company_app": true
+  },
+  {
+    "scope": "tasks:write",
+    "person_app": false,
+    "company_app": true
+  },
+  {
+    "scope": "planner:write",
+    "person_app": false,
+    "company_app": true
+  },
+  {
+    "scope": "messages:send",
+    "person_app": false,
+    "company_app": true
+  },
+  {
+    "scope": "messages:send_new",
+    "person_app": false,
+    "company_app": true
+  },
+  {
+    "scope": "webhooks:manage",
+    "person_app": false,
+    "company_app": true
+  }
+]

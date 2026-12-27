@@ -42,6 +42,7 @@ export function RoleSelect({
   value,
   onValueChange,
   t,
+  roles = ASSIGNABLE_ROLES,
   disabled,
   className = "w-full sm:w-40",
   ariaLabel,
@@ -52,6 +53,7 @@ export function RoleSelect({
   value: AssignableRole | "owner";
   onValueChange: (role: AssignableRole) => void;
   t: Translate;
+  roles?: readonly AssignableRole[];
   disabled?: boolean;
   className?: string;
   ariaLabel?: string;
@@ -65,7 +67,7 @@ export function RoleSelect({
     <SimpleSelect
       value={value}
       onValueChange={(next) => onValueChange(next as AssignableRole)}
-      options={ASSIGNABLE_ROLES.map((role) => ({
+      options={roles.map((role) => ({
         value: role,
         label: labels[role],
         description: blurbs[role],
