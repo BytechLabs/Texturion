@@ -84,7 +84,7 @@ struct RowSign: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.scaled(IconSize.standard))
+            .font(.scaled(IconSize.standard, inside: leadSize))
             .foregroundStyle(color)
             .frame(width: leadSize, height: leadSize)
             .background(BrandColor.avatarTint, in: Circle())

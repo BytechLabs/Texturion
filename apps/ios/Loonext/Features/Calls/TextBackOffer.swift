@@ -43,7 +43,7 @@ struct TextBackOffer: View {
                     isPutAway = true
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.scaled(IconSize.small, weight: .medium))
+                        .font(.scaled(IconSize.small, weight: .medium, inside: 44))
                         .foregroundStyle(BrandColor.muted600)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())

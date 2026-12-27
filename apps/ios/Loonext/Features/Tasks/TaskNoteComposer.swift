@@ -74,7 +74,7 @@ struct TaskNoteComposer: View {
                     )
                 } label: {
                     Image(systemName: "paperclip")
-                        .font(.scaled(IconSize.standard))
+                        .font(.scaled(IconSize.standard, inside: 44))
                         .foregroundStyle(BrandColor.muted600)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
@@ -105,7 +105,7 @@ struct TaskNoteComposer: View {
                     post()
                 } label: {
                     Image(systemName: "arrow.up")
-                        .font(.scaled(IconSize.standard, weight: .semibold))
+                        .font(.scaled(IconSize.standard, weight: .semibold, inside: 38))
                         .foregroundStyle(BrandColor.paper)
                         .frame(width: 38, height: 38)
                         .background(BrandColor.ink, in: Circle())

@@ -41,7 +41,7 @@ struct ContactFormEntry<Actions: View>: View {
             ContactDetailText(label: label, value: value, note: note)
             Menu { actions } label: {
                 Image(systemName: "ellipsis")
-                    .font(.scaled(IconSize.standard))
+                    .font(.scaled(IconSize.standard, inside: 44))
                     .foregroundStyle(BrandColor.muted600)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())

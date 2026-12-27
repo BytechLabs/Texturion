@@ -153,7 +153,7 @@ struct PinnedStack: View {
             PinsOpenStore.write(isOpen, conversationId: conversationId)
         } label: {
             Image(systemName: isOpen ? "chevron.up" : "chevron.down")
-                .font(.scaled(IconSize.small, weight: .medium))
+                .font(.scaled(IconSize.small, weight: .medium, inside: 48))
                 .foregroundStyle(BrandColor.muted500)
                 .frame(width: 48, height: 48)
                 .contentShape(Rectangle())
@@ -196,7 +196,7 @@ struct CatchUpHint: View {
             .buttonStyle(.plain)
             Button(action: onNotNow) {
                 Image(systemName: "xmark")
-                    .font(.scaled(IconSize.small, weight: .medium))
+                    .font(.scaled(IconSize.small, weight: .medium, inside: 44))
                     .foregroundStyle(BrandColor.muted600)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())

@@ -89,7 +89,7 @@ struct CallTaskButton: View {
     private var iconButton: some View {
         Button(action: open) {
             Image(systemName: "text.badge.plus")
-                .font(.scaled(IconSize.standard, weight: .medium))
+                .font(.scaled(IconSize.standard, weight: .medium, inside: 44))
                 .foregroundStyle(BrandColor.muted500)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
