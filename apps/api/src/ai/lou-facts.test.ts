@@ -184,6 +184,50 @@ describe("a tool whose results are kept", () => {
     expect(ran).toHaveLength(2);
   });
 
+  it("reads once what is asked twice, and hands over the same lookup", async () => {
+    const ledger = new LouLedger(TORONTO);
+    const ran: unknown[] = [];
+    const kept = louKept(
+      tool(async (input) => {
+        ran.push(input);
+        return input.count === true ? { rows: [{ count: 2 }] } : { rows: [{ body: "See you then." }], more: false };
+      }),
+      ledger,
+    );
+    const texts = { table: "messages", columns: ["body"], where: [{ column: "direction", op: "=", value: "inbound" }], limit: 15 };
+    const first = await kept.run(texts, context);
+    expect(first).toEqual({ lookup: "L1", rows: [{ row: "L1.1", body: "See you then." }], more: false });
+    // The same thing asked again, its fields in another order: not read, and not a second lookup.
+    const second = await kept.run({ limit: 15, where: [{ op: "=", value: "inbound", column: "direction" }], columns: ["body"], table: "messages" }, context);
+    expect(second).toEqual({ ...(first as object), again: "You asked exactly this before. It is L1, with the same rows and references, and was not read a second time." });
+    expect(ran).toHaveLength(1);
+    expect(ledger.lookups).toHaveLength(1);
+    // Anything different is its own lookup: another limit, another column, the columns in another order, a count.
+    await kept.run({ ...texts, limit: 5 }, context);
+    await kept.run({ ...texts, columns: ["body", "created_at"] }, context);
+    await kept.run({ ...texts, columns: ["created_at", "body"] }, context);
+    await kept.run({ table: "messages", count: true }, context);
+    expect(ledger.lookups.map((lookup) => lookup.ref)).toEqual(["L1", "L2", "L3", "L4", "L5"]);
+    // A count asked twice is the same count.
+    await expect(kept.run({ count: true, table: "messages" }, context)).resolves.toMatchObject({ lookup: "L5", count: 2, again: expect.stringContaining("It is L5,") });
+    expect(ran).toHaveLength(5);
+    // Another tool asking the same thing is another lookup.
+    expect(ledger.again("search", texts)).toBeUndefined();
+    expect(ledger.again("query", texts)).toMatchObject({ lookup: "L1" });
+  });
+
+  it("reads again a search that had nothing to look through, since nothing was kept of it", async () => {
+    const ledger = new LouLedger(TORONTO);
+    let ran = 0;
+    const kept = louKept(
+      { spec: { ...tool(async () => ({})).spec, name: "search" }, run: async () => ((ran += 1), { found: [] }) },
+      ledger,
+    );
+    await kept.run({ text: "the tap" }, context);
+    await expect(kept.run({ text: "the tap" }, context)).resolves.not.toHaveProperty("again");
+    expect(ran).toBe(2);
+  });
+
   it("says nothing of how much there is when that cannot be read", async () => {
     const ledger = new LouLedger(TORONTO);
     const kept = louKept(

@@ -610,15 +610,44 @@ function writtenBy(lookup: LouLookup, row: Row, column: string): LouWrittenBy {
   return "unknown";
 }
 
+/** A value as text that is the same whatever order its fields were written in. */
+function ordered(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map((one) => ordered(one)).join(",")}]`;
+  if (!isRecord(value)) return JSON.stringify(value) ?? "null";
+  const fields = Object.keys(value)
+    .filter((key) => value[key] !== undefined)
+    .toSorted((a, b) => a.localeCompare(b));
+  return `{${fields.map((key) => `${JSON.stringify(key)}:${ordered(value[key])}`).join(",")}}`;
+}
+
+/** One tool asked one thing: two lookups with the same answer here are the same lookup. */
+function asking(tool: string, input: Input): string {
+  return `${tool} ${ordered(input)}`;
+}
+
 /** Every lookup of one request, and what the model is handed for each. */
 export class LouLedger {
   readonly lookups: LouLookup[] = [];
   /** Lookups that did not work, through no fault of how they were asked. */
   failed = 0;
   readonly showing: LouShowing;
+  /** What the model was handed for each lookup, by the tool and what it asked. */
+  private readonly handedFor = new Map<string, unknown>();
 
   constructor(showing: LouShowing) {
     this.showing = showing;
+  }
+
+  /**
+   * What a lookup asked before in this request was handed, or undefined when it is new.
+   * A model sent back to write its answer again often asks the same thing again. Read a
+   * second time it would be a second lookup with the same rows, and the plain list would
+   * show them twice.
+   */
+  again(tool: string, input: Input): unknown {
+    const handed = this.handedFor.get(asking(tool, input));
+    if (!isRecord(handed)) return undefined;
+    return { ...handed, again: `You asked exactly this before. It is ${String(handed.lookup)}, with the same rows and references, and was not read a second time.` };
   }
 
   /**
@@ -649,7 +678,9 @@ export class LouLedger {
     const counted = !grouped && input.count === true && rows.length === 1 && typeof rows[0]?.count === "number" ? rows[0].count : null;
     if (counted !== null) {
       this.lookups.push({ ref, tool, input, kind: "count", rows: [], count: counted, more: false, of: null });
-      return { lookup: ref, count: counted };
+      const handed = { lookup: ref, count: counted };
+      this.handedFor.set(asking(tool, input), handed);
+      return handed;
     }
     const empty = rows.length === 0;
     this.lookups.push({ ref, tool, input, kind: grouped ? "groups" : "rows", rows, count: null, more, of: empty ? of : null });
@@ -667,6 +698,7 @@ export class LouLedger {
         `Nothing matched. ${without}That is not the same as there being none: look wider if your conditions may be too narrow. ` +
         `To tell the person, put [[none ${ref}]] in your answer, which says exactly what was looked for.`;
     }
+    this.handedFor.set(asking(tool, input), handed);
     return handed;
   }
 
@@ -788,6 +820,8 @@ export function louKept<C>(
       const followed = pointed(asked, ledger);
       // What is kept is the request as the tool understood it, so the words shown for it describe the lookup that ran.
       const input = tool.understood === undefined ? followed : tool.understood(followed, context);
+      const before = ledger.again(tool.spec.name, input);
+      if (before !== undefined) return before;
       let result: unknown;
       try {
         result = await tool.run(input, context);
