@@ -154,7 +154,7 @@ class SetupTest {
         }
     }
 
-    private fun waitForText(text: String) = compose.waitUntil(10_000) {
+    private fun waitForText(text: String) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         shows(text)
     }

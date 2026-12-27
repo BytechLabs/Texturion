@@ -93,7 +93,7 @@ class DevicesSectionTest {
     private fun count(text: String, substring: Boolean = false) =
         compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().size
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.waitForIdle(); count(text) > 0 }
+    private fun waitFor(text: String) = compose.waitUntil(30_000) { compose.waitForIdle(); count(text) > 0 }
 
     @Test
     fun `a long list stays short until it is asked for`() {

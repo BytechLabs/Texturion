@@ -132,6 +132,8 @@ resendWebhookRoute.post("/", async (c) => {
   } catch {
     return c.json({ error: "malformed payload" }, 400);
   }
+  // A subject can hold a sign-in code or a customer's name, and nothing here needs it.
+  delete event.data?.subject;
 
   // 2. LEDGER. Svix's message id is the dedupe key — Resend redelivers with
   // the same one, which is exactly what the PK conflict is for.
@@ -203,7 +205,6 @@ export async function processResendEvent(env: Env, event: ResendEvent): Promise<
       // one would silence a paying customer's crew over a bad week.
       p_bounce_type: event.data?.bounce?.type ?? null,
       p_resend_id: event.data?.email_id ?? null,
-      p_subject: event.data?.subject ?? null,
     });
     if (error) {
       throw new Error(`record_email_event failed: ${error.message}`);

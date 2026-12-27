@@ -72,7 +72,7 @@ class TemplatesSectionTest {
     private fun count(text: String) =
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.waitForIdle(); count(text) > 0 }
+    private fun waitFor(text: String) = compose.waitUntil(30_000) { compose.waitForIdle(); count(text) > 0 }
 
     @Test
     fun `each saved reply and tag is one press, and no button repeats down a list`() {

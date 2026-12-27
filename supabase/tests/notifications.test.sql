@@ -600,10 +600,28 @@ begin
   if v_result->'crew_notify_verdict'->>'emergency_claimed' is distinct from 'true' then
     raise exception 'The first emergency should bypass quiet hours: %', v_result;
   end if;
+  if v_result->'crew_notify_verdict'->>'emergency_email' is distinct from 'true' then
+    raise exception 'The first emergency should be emailed: %', v_result;
+  end if;
   v_result := public.thread_inbound_message(v_company, v_number, '+16135559722',
     'Urgent again', 'pending-inbound-emergency-repeat', 'UTC', 50, 50, true, 0);
   if v_result->'crew_notify_verdict'->>'emergency_claimed' is distinct from 'false' then
     raise exception 'A repeated emergency should respect quiet hours: %', v_result;
+  end if;
+  if v_result->'crew_notify_verdict'->>'allow_email' is distinct from 'false'
+     or v_result->'crew_notify_verdict'->>'allow_push' is distinct from 'true' then
+    raise exception 'A repeated emergency should be a push and no email: %', v_result;
+  end if;
+
+  for i in 1..19 loop
+    perform public.thread_inbound_message(v_company, v_number, '+161355530' || lpad(i::text, 2, '0'),
+      'Urgent', 'pending-inbound-emergency-day-' || i, 'UTC', 0, 0, true, 0);
+  end loop;
+  v_result := public.thread_inbound_message(v_company, v_number, '+16135553099',
+    'Urgent', 'pending-inbound-emergency-day-20', 'UTC', 0, 0, true, 0);
+  if v_result->'crew_notify_verdict'->>'allow_email' is distinct from 'false'
+     or v_result->'crew_notify_verdict'->>'emergency_claimed' is distinct from 'true' then
+    raise exception 'The 21st emergency of a day should be a push and no email: %', v_result;
   end if;
 end $$;
 
