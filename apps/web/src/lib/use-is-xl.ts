@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+const LG = "(min-width: 1024px)";
 const XL = "(min-width: 1280px)";
 /** Room for the menu, the inbox, a conversation still wide enough to read, and the panel. */
 const PANEL_BESIDE = "(min-width: 1360px)";
@@ -28,6 +29,11 @@ function useMatches(query: string): boolean {
     return () => mql.removeEventListener("change", update);
   }, [query]);
   return yes;
+}
+
+/** True at Tailwind's `lg` (>=1024px). */
+export function useIsLg(): boolean {
+  return useMatches(LG);
 }
 
 /** True at Tailwind's `xl` (>=1280px). */

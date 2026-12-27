@@ -4,8 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -82,6 +84,7 @@ class InboxSnackbarLayoutTest {
                         ),
                     )
                 }
+                var scheduledOpen by mutableStateOf(false)
                 val newConversation = "New conversation"
                 compose.setContent {
                     MaterialTheme {
@@ -107,16 +110,14 @@ class InboxSnackbarLayoutTest {
                                     onOpenTeam = {},
                                     modifier = modifier,
                                     phoneLineId = "line-a",
+                                    scheduledOpen = scheduledOpen,
+                                    onCloseScheduled = { scheduledOpen = false },
                                 )
                             }
                         }
                     }
                 }
-                val scheduledButton = "1 text waiting to send"
-                compose.waitUntil(timeoutMillis = 5000) {
-                    compose.onAllNodesWithContentDescription(scheduledButton).fetchSemanticsNodes().isNotEmpty()
-                }
-                compose.onNodeWithContentDescription(scheduledButton).performClick()
+                compose.runOnIdle { scheduledOpen = true }
                 compose.waitUntil(timeoutMillis = 5000) {
                     compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
                 }

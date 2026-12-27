@@ -4,13 +4,25 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ContactDetail, GalleryItem } from "@/lib/api/types";
 
-import { ContactHistory } from "./contact-history";
+import { ContactFolds } from "./contact-folds";
 
 const useAttachmentGallery = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/gallery", () => ({ useAttachmentGallery }));
 vi.mock("@/components/thread/attachment-viewer", () => ({
   AttachmentViewer: ({ label }: { label: string }) => <p>viewing {label}</p>,
 }));
+
+const empty = {
+  data: { pages: [{ data: [], next_cursor: null }], pageParams: [undefined] },
+  isError: false,
+  hasNextPage: false,
+};
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("tab=files") }));
+vi.mock("@/lib/api/calls", () => ({ useCalls: () => empty }));
+vi.mock("@/lib/api/conversations", () => ({ useConversations: () => empty }));
+vi.mock("@/components/calls/call-row", () => ({ CallRow: () => null }));
+vi.mock("@/components/inbox/conversation-row", () => ({ ConversationRow: () => null }));
+vi.mock("@/components/activity/activity-timeline", () => ({ ActivityTimeline: () => null }));
 
 const contact = {
   id: "contact-1",
@@ -44,7 +56,7 @@ function show(items: GalleryItem[], hasNextPage = false, over = {}) {
     refetch: vi.fn(),
     ...over,
   });
-  render(<ContactHistory contact={contact} pane="files" />);
+  render(<ContactFolds contact={contact} />);
 }
 
 afterEach(() => {
@@ -84,9 +96,9 @@ describe("a customer's files", () => {
     expect(screen.getByRole("button", { name: "See all photos and files" }).isConnected).toBe(true);
   });
 
-  it("says so when there is nothing, and when it could not load", () => {
+  it("has no row when there is nothing, and says when it could not load", () => {
     show([]);
-    expect(screen.getByText("No files yet").isConnected).toBe(true);
+    expect(screen.queryByRole("button", { name: "Photos and files" })).toBeNull();
     const refetch = vi.fn();
     show([], false, { isError: true, refetch });
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
