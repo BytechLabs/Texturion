@@ -24,10 +24,15 @@ import {
   louSteppedBack,
   louTransaction,
 } from "../src/ai/lou-reader";
+import { louAnswer } from "../src/ai/lou-answer";
+import type { LouAsker } from "../src/ai/lou-answer";
 import { LOU_EMBED_DIMENSIONS } from "../src/ai/lou-embed";
 import { louIndexOnce } from "../src/ai/lou-index";
+import { LOU_DEFAULT_MODELS } from "../src/ai/lou-model";
+import type { LouRequest, LouTurn } from "../src/ai/lou-model";
 import { LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../src/ai/lou-query";
 import { LOU_SEARCH_HITS, louSearchTool } from "../src/ai/lou-search";
+import { LOU_CEILINGS, LOU_REQUEST_CENTS } from "../src/ai/lou-spend";
 import { databasePressure, markDatabaseUnreachable } from "../src/db-pressure";
 import type { Env } from "../src/env";
 import { deleteCompaniesSql } from "./company-cleanup";
@@ -1079,5 +1084,154 @@ describe("Lou's search, on the real index", () => {
   it("finds nothing once the workspace switches Lou off", async () => {
     h.sql(`select public.api_lou_search_stop('${OURS}');`);
     await expect(search("a note on the open line")).resolves.toEqual([]);
+  });
+});
+
+describe("one question to Lou, on the real database", () => {
+  const who = (role: "owner" | "member", company: string = OURS): LouAsker => ({
+    companyId: company,
+    userId: role === "owner" ? OWNER_ID : MEMBER_ID,
+    role,
+    plan: "starter",
+    name: "Sample Owner",
+    workspace: "Sample Plumbing",
+  });
+
+  /** A model that makes these tool calls in its first turn, then says what the tools gave it. */
+  function asking(calls: { name: string; input: Record<string, unknown> }[], costCents = 0.2) {
+    const seen: string[] = [];
+    let turns = 0;
+    const ask = async (request: LouRequest): Promise<LouTurn> => {
+      turns += 1;
+      const usage = { in: 100, cachedIn: 0, out: 20 };
+      if (turns === 1) {
+        return {
+          model: LOU_DEFAULT_MODELS.first,
+          text: null,
+          toolCalls: calls.map((made, index) => ({ id: `call_${index}`, ...made })),
+          usage,
+          costCents,
+        };
+      }
+      for (const message of request.messages) if (message.role === "tool") seen.push(message.content);
+      return { model: LOU_DEFAULT_MODELS.first, text: "Done.", toolCalls: [], usage, costCents };
+    };
+    return { ask, seen };
+  }
+
+  const embedder = { embed: async (question: string) => sampleNumbers(question), spentCents: () => 0.0005 };
+  const said = [{ role: "user", content: "What is on the closed line?" }];
+
+  /** What the purse holds for a workspace today, in cents, and how many requests. */
+  function purse(company: string = OURS): { cents: number; requests: number } {
+    const [cents, requests] = h
+      .sql(`copy (select coalesce(sum(cents), 0), coalesce(sum(requests), 0) from lou_private.spend where company_id = '${company}') to stdout;`)
+      .trim()
+      .split("\t");
+    return { cents: Number(cents), requests: Number(requests) };
+  }
+
+  it("answers the owner from the rows the owner may read, and counts what it cost", async () => {
+    const { ask, seen } = asking([
+      { name: "query", input: { table: "tasks", columns: ["title"], where: [{ column: "id", op: "=", value: CLOSED_TASK }] } },
+    ]);
+    const answer = await louAnswer(env, h.db, who("owner"), said, { ask, embedder });
+    expect(answer).toMatchObject({ outcome: "answered", answer: "Done.", steps: 2, calls: [{ name: "query", ok: true }] });
+    expect(seen.join(" ")).toContain("Task on the closed line");
+    // Two turns at a fifth of a cent and the searches' share: taken in full, then the rest handed back.
+    expect(answer.costCents).toBeCloseTo(0.4005, 6);
+    expect(purse()).toEqual({ cents: 0.4005, requests: 1 });
+  });
+
+  it("answers a member kept off that line from nothing of it, by lookup or by meaning", async () => {
+    h.sql(`select public.api_lou_search_start('${OURS}');`);
+    await louIndexOnce(env, h.db, {
+      embed: async (_env, texts) => ({ results: texts.map((text) => sampleNumbers(text)), tokens: 0, cents: 0, stopped: null }),
+    });
+    const calls = [
+      { name: "query", input: { table: "tasks", columns: ["title"], where: [{ column: "id", op: "=", value: CLOSED_TASK }] } },
+      { name: "query", input: { table: "messages", columns: ["body"], where: [{ column: "body", op: "contains", value: "closed" }] } },
+      { name: "search", input: { about: "the closed line", limit: 20 } },
+    ];
+    const member = asking(calls);
+    await louAnswer(env, h.db, who("member"), said, { ask: member.ask, embedder });
+    expect(member.seen).toHaveLength(3);
+    expect(member.seen.join(" ")).not.toContain("closed line");
+    expect(member.seen.join(" ")).toContain("open line");
+
+    const owner = asking(calls);
+    await louAnswer(env, h.db, who("owner"), said, { ask: owner.ask, embedder });
+    expect(owner.seen.join(" ")).toContain("Task on the closed line");
+    expect(owner.seen.join(" ")).toContain("a note on the closed line");
+    h.sql(`select public.api_lou_search_stop('${OURS}');`);
+  });
+
+  it("answers nothing of the other workspace, whatever the model asks for", async () => {
+    const { ask, seen } = asking([
+      { name: "query", input: { table: "tasks", columns: ["title", "company_id"], where: [{ column: "company_id", op: "=", value: THEIRS }] } },
+      { name: "query", input: { table: "contacts", columns: ["name"], limit: 50 } },
+    ]);
+    await louAnswer(env, h.db, who("owner"), said, { ask, embedder });
+    expect(seen.join(" ")).not.toMatch(/flashing|Customer Two|gutters/);
+    expect(seen.join(" ")).toContain("Sample Customer One");
+  });
+
+  it("stops at the day's ceiling without asking the model, and another workspace still has its own", async () => {
+    h.sql(`
+      insert into lou_private.spend (company_id, day, cents, requests)
+      values ('${OURS}', (now() at time zone 'utc')::date, ${LOU_CEILINGS.starter.dayCents - 1}, 0)
+      on conflict (company_id, day) do update set cents = excluded.cents;
+    `);
+    const before = purse();
+    let asked = 0;
+    const ask = async (): Promise<LouTurn> => {
+      asked += 1;
+      throw new Error("the model must not be asked");
+    };
+    await expect(louAnswer(env, h.db, who("owner"), said, { ask, embedder })).resolves.toMatchObject({
+      outcome: "over_day",
+      costCents: 0,
+    });
+    expect(asked).toBe(0);
+    expect(purse()).toEqual(before);
+
+    const theirs = asking([{ name: "query", input: { table: "tasks", count: true } }]);
+    await expect(louAnswer(env, h.db, who("owner", THEIRS), said, { ask: theirs.ask, embedder })).resolves.toMatchObject({
+      outcome: "answered",
+    });
+    expect(purse(THEIRS).requests).toBe(1);
+  });
+
+  it("stops at the month's ceiling when earlier days of the month have used it", async () => {
+    h.sql(`
+      delete from lou_private.spend where company_id = '${OURS}';
+      insert into lou_private.spend (company_id, day, cents, requests)
+      values ('${OURS}', date_trunc('month', (now() at time zone 'utc')::date)::date, ${LOU_CEILINGS.starter.monthCents - 1}, 0);
+    `);
+    const firstOfMonth = h.sql("copy (select extract(day from (now() at time zone 'utc'))::int) to stdout;").trim() === "1";
+    const answer = await louAnswer(env, h.db, who("owner"), said, {
+      ask: async () => {
+        throw new Error("the model must not be asked");
+      },
+      embedder,
+    });
+    // On the first of a month that row is today's, and it is the day that is used up.
+    expect(answer.outcome).toBe(firstOfMonth ? "over_day" : "over_month");
+  });
+
+  it("keeps counted all that was taken for a request whose model never answers", async () => {
+    h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
+    const answer = await louAnswer(env, h.db, who("owner"), said, {
+      ask: async () => {
+        throw new Error("down");
+      },
+      embedder: { ...embedder, spentCents: () => 0 },
+    });
+    expect(answer.outcome).toBe("model_failed");
+    // An error that does not say what it cost is charged the most the turn could cost.
+    expect(purse().cents).toBeGreaterThan(0);
+    expect(purse().cents).toBeLessThanOrEqual(LOU_REQUEST_CENTS);
+    // The purse keeps six decimal places.
+    expect(purse().cents).toBeCloseTo(answer.costCents, 5);
   });
 });
