@@ -12062,3 +12062,9 @@ A text, a call, a customer and a file each waited in the Trash for 30 days. A ta
 - **A task whose conversation is in the Trash comes back with that**, and isn't listed twice. One whose text or call was erased for good can't come back.
 - Only an owner or an admin deletes and restores, as before. Tasks deleted in the 30 days before this are in the Trash too, without the files that were already erased.
 - An app from before this doesn't ask for tasks, so its Trash looks as it did.
+
+## D297 - a reminder names the right day, and a yes lets the next one go (amends D158)
+
+- **A reminder that falls in the customer's night goes at the first allowed hour of the same day**, when that is still an hour before the visit. "The day before" then stays the day before. Only when it can't does it go the evening before, as D158 says.
+- **When the night moves a text to another day, "today" and "tomorrow" in it become the visit's day**, in the owner's own words too. A text at 7 PM that says "today" about 8 AM the next morning sends a customer home for nothing.
+- **"C" to one reminder doesn't hold the next.** A reminder waits when the customer wrote after it was planned, so it can't talk over them. The yes it asked for is no such thing. Anything they write after that still holds it.
