@@ -1089,7 +1089,7 @@ private val BILLING_FR = mapOf(
         "et les gens qui appellent entendent que la ligne ne prend pas les appels.",
     "settings.pauseKeeps" to
         "Chaque texto qu'un client envoie arrive quand même, tout ce que vous avez " +
-        "planifié est retenu plutôt qu'abandonné et part à votre retour, et votre " +
+        "programmé est retenu plutôt qu'abandonné et part à votre retour, et votre " +
         "numéro et tout votre historique de messages restent exactement tels quels.",
 
     "settings.pausedHeading" to "En pause",

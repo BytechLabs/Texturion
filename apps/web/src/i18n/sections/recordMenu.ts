@@ -51,7 +51,7 @@ export const recordMenuFr: Translated<typeof recordMenuEn> = {
   copyNumber: "Copier le numéro",
   copyLink: "Copier le lien",
   linkCopied: "Lien copié",
-  cancelScheduled: "Annuler le texto planifié",
+  cancelScheduled: "Annuler le texto programmé",
   taskDeleteBody: "Cette tâche sera retirée pour toute votre équipe.",
   moreActionsFor: "Autres actions pour {name}",
   currentMark: "Actuel",

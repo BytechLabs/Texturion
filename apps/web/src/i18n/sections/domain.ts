@@ -462,7 +462,7 @@ export const domainFr: Translated<typeof domainEn> = {
 
   categoryAssignments: "Conversations et tâches qui me sont assignées",
   categoryTasks: "Changements aux tâches que je suis",
-  categoryScheduledTexts: "Textos planifiés retenus ou non envoyés",
+  categoryScheduledTexts: "Textos programmés retenus ou non envoyés",
   categorySendFailures: "Textos qui n’ont pas pu être livrés",
   categoryMentions: "Quand un collègue me mentionne",
   categoryMessagesAll: "Textos dans les autres conversations",

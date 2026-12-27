@@ -817,8 +817,8 @@ enum ApiErrorStrings {
             "apiRefusals.bookingConfirmationNeedsDate": "Fixez une date pour cette tâche ouverte avant de la confirmer.",
             "apiRefusals.bookingDuePrecision": "Indiquez une heure ou une date pour cette tâche.",
             "apiRefusals.remindersWorkspaceNotFound": "Cet espace de travail est introuvable.",
-            "apiRefusals.scheduledTextHorizon": "Vous pouvez planifier un texto jusqu’à {days} jours à l’avance.",
-            "apiRefusals.scheduledTextTooLong": "Un texto planifié peut contenir jusqu’à {max} caractères.",
+            "apiRefusals.scheduledTextHorizon": "Vous pouvez programmer un texto jusqu’à {days} jours à l’avance.",
+            "apiRefusals.scheduledTextTooLong": "Un texto programmé peut contenir jusqu’à {max} caractères.",
             "apiRefusals.scheduledTextQuietHours":
                 "Ce texto arrive vers {hour} h pendant les heures de silence du client. Confirmez pour le programmer quand même.",
             "apiRefusals.scheduledTextKeyUsed":
