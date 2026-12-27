@@ -81,6 +81,11 @@ extension XCTestCase {
                 .tint(BrandColor.olive)
                 .environment(\.appLocale, locale)
                 .environment(\.colorScheme, scheme)
+                // A picture is of the screen at rest, not of something still sliding in.
+                .transaction { change in
+                    change.animation = nil
+                    change.disablesAnimations = true
+                }
 
             let bounds = CGRect(x: 0, y: 0, width: 390, height: height)
             let window = UIWindow(frame: bounds)

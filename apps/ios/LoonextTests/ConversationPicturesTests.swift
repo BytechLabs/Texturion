@@ -196,7 +196,10 @@ final class ConversationPicturesTests: XCTestCase {
     }
 
     func testWritingANote() async throws {
-        ComposerDrafts().saveMode("c1", mode: .note)
+        let drafts = ComposerDrafts()
+        drafts.save("c1", text: "Bring the long ladder")
+        drafts.saveMode("c1", mode: .note)
+        defer { drafts.clear("c1") }
         try await keepConversation("conversation note", customer())
     }
 
