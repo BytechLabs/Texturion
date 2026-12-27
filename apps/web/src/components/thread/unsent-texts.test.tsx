@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api/error";
 import { keys } from "@/lib/api/keys";
 import type { Message } from "@/lib/api/types";
-import { addUnsavedNote, closeComposerDrafts, openComposerDraftsFor, saveDraft } from "@/lib/messaging/composer-drafts";
+import { addUnsavedNote, closeComposerDrafts, markTextFailed, openComposerDraftsFor, saveDraft } from "@/lib/messaging/composer-drafts";
 import { Composer } from "./composer";
 import { UnsentTexts, useUnsentTexts } from "./unsent-texts";
 
@@ -418,11 +418,27 @@ describe("a note for the crew", () => {
     await openNote();
     await save("Ask the office", 1);
     await refuse(0, new ApiError("validation_failed", "Too long.", 422));
-    expect(conversation().getByText("Too long.")).toBeInstanceOf(Element);
-    fireEvent.contextMenu(conversation().getByText("Ask the office"));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    expect(conversation().getByRole("alert").textContent).toBe("Too long.");
+    expect(conversation().queryByRole("button", { name: "Save again" })).toBeNull();
+    fireEvent.click(conversation().getByRole("button", { name: "Edit" }));
     expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Internal note" }).value).toBe("Ask the office");
     expect(conversation().queryByText("Ask the office")).toBeNull();
+  });
+
+  it("brings its photos back into the box, and leaves them out of what is saved again", async () => {
+    const photo = new File(["x"], "dog.jpg", { type: "image/jpeg" });
+    addUnsavedNote("user-1", ID, { key: "key-1", body: "Dog in the yard", mentions: [], workPhase: null, files: [photo] });
+    addUnsavedNote("user-1", ID, { key: "key-2", body: "Gate is open", mentions: [], workPhase: null, files: [] });
+    markTextFailed("user-1", ID, "key-1", "Too long.", true);
+    markTextFailed("user-1", ID, "key-2");
+    openThread();
+
+    fireEvent.click(await conversation().findByRole("button", { name: "Save again" }));
+    await waitFor(() => expect(saved()).toEqual([{ body: "Gate is open", key: "key-2" }]));
+    fireEvent.click(conversation().getByRole("button", { name: "Edit" }));
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Internal note" }).value).toBe("Dog in the yard");
+    expect(screen.getByText("dog.jpg")).toBeInstanceOf(Element);
+    expect(toast.info).not.toHaveBeenCalled();
   });
 
   it("is still a note after a reload, and says when its photos are gone", async () => {

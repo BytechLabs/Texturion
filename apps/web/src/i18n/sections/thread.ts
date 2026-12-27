@@ -293,6 +293,7 @@ export const threadEn = {
   noteSaveFailed: "That note didn't save. Try again.",
   noteNotSaved: "Not saved",
   noteSaveAgain: "Save again",
+  noteFilesGone: "Add its photos and files again.",
   unsavedNoteDeleted: "Note deleted.",
   noteFilesAllFailed:
     "Your note was saved, but its files didn't upload. Add them again from " +
@@ -1097,6 +1098,7 @@ export const threadFr: Translated<typeof threadEn> = {
   noteSaveFailed: "Cette note n'a pas été enregistrée. Réessayez.",
   noteNotSaved: "Non enregistrée",
   noteSaveAgain: "Enregistrer de nouveau",
+  noteFilesGone: "Ajoutez de nouveau ses photos et fichiers.",
   unsavedNoteDeleted: "Note supprimée.",
   noteFilesAllFailed:
     "Votre note est enregistrée, mais ses fichiers n'ont pas été " +

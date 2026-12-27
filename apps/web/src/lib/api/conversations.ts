@@ -1017,7 +1017,8 @@ export function useCreateNote(conversationId: string) {
     retry: (failures, error) => failures === 0 && isNetworkError(error),
     onError: (error, { idempotencyKey }) => {
       const reason = error instanceof ApiError ? mentionAwareMessage(error, t) : undefined;
-      if (markTextFailed(userId, conversationId, idempotencyKey, reason)) return;
+      const refused = error instanceof ApiError && !error.retryable ? true : undefined;
+      if (markTextFailed(userId, conversationId, idempotencyKey, reason, refused)) return;
       toast.error(reason ?? t("thread.noteSaveFailed"), {
         action: { label: t("misc.realtimeView"), onClick: () => router.push(`/inbox/${conversationId}`) },
       });
