@@ -149,6 +149,8 @@ export interface BulkTasksResult {
   applied: { id: string; previous: Record<string, unknown> }[];
   failed: { id: string; reason: string }[];
   capped: boolean;
+  /** How many customers get a text because their visit was deleted. */
+  customers_told?: number;
 }
 
 /**

@@ -98,7 +98,7 @@ struct ToastView: View {
         Text(notice.text)
             .font(.golos(12.5))
             .foregroundStyle(BrandColor.ink)
-            .lineLimit(2)
+            .lineLimit(4)
         if notice.actionLabel != nil || notice.trashLabel != nil {
             HStack(spacing: 8) {
                 // #710: a delete notice also leads to the Trash. Undo stays the main button, in the corner.

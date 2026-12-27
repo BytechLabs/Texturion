@@ -12147,3 +12147,187 @@ A finished task said when it had been due. A customer calls about the hallway, o
 - **The title is no longer struck through on the task's own page.** The tick and the line under it say it already, and the name has to be read there.
 - A tick made without a signal says when it was made, on every screen, and keeps that time once it is sent.
 - **The website's customer page shows their tasks by the same rules as the phones**, with visits and days without a time. It read an older list that knew neither. Tasks that are only mentioned in a note are no longer listed a second time there and in the conversation: the note names them, and pressing the name opens them. The phones never listed them.
+
+## D303 - a customer reads which visit is off (amends D300)
+
+"Your appointment was canceled." says nothing to somebody who has a visit on Tuesday and another on Friday. They call to ask, or nobody is home on the wrong day.
+
+- **The text names the visit they were told about**: "Your appointment on Tuesday, January 5 at 9:00 AM was canceled." It is the time in the last text they got, in their language.
+- **Deleting several tasks at once says how many customers get such a text**, in the notice that has "Undo". With one task the notice always said it. With ten nobody knew that texts were going out.
+
+## D305 - backups: any minute of 35 days, then one a week for 90 days (amends D274)
+
+- **Any minute of the last 35 days**, which is the most Amazon keeps. It was 14.
+- **One copy a week, kept for 90 days.** Damage found late can still be undone, and at most a week of work before it is lost. Month-end copies would lose up to a month. Each copy deletes itself.
+- **The copy from before the move deletes itself after 7 days.** It holds nothing the new database doesn't.
+- **The legal pages say it**: deleted data can be in a backup copy for about three months, and the copies are only used to recover the database or a customer's account.
+- **The daily check notices a missing copy**, not only a missing setting.
+- Stored files have no older versions. A deleted file is gone.
+
+## D306 - a passkey is offered once sign-in can ask for it (amends D125)
+
+The website's settings offered a passkey as the second step, and the sign-in page only ever asks for a code from an authenticator app. Somebody with a passkey alone would have been left with their recovery codes.
+
+- **No app offers one until the sign-in page, the confirmation before a risky action and our own sign-in all accept it**, on the website and both phones, in one release.
+- The phones already hide it, because the website doesn't name the apps yet. The website now does the same.
+- D125 stands: when passkeys come, they are a second step and never the password.
+
+## D309 - an iPhone build for testers can go out between releases (amends D50)
+
+- **When somebody waits to try a mend on their own iPhone**, `.github/workflows/testflight.yml` sends a branch to TestFlight. It is built from the last release plus the mend, so it asks nothing of the server that isn't live yet.
+- **It skips the checks a release runs**, and it is only for testers. Customers get what a person submits in App Store Connect, and that comes from a release.
+- **The mend goes to main as well**, or the next release would take it away.
+
+## D310 - no money-back guarantee (amends D106, D131, D205)
+
+The 30-day money-back guarantee is gone from the website, both apps and the terms, and so is the way to ask for it in the app.
+
+- **A payment isn't refunded**, the registration fee included. Cancelling stops the next bill, and the period that is paid for keeps working.
+- **Three things are refunded**: a charge made by mistake, the unused months of a year paid ahead (D106, now from the first day), and what the law requires. Nothing refunds by itself. Somebody asks by email and we do it in Stripe, so a refund for goodwill stays possible.
+- **Whoever signed up while it was promised keeps it.** The terms and the refunds page say so without a date, because the website and an installed phone app stop showing it on different days. That part can go 30 days after the last app that shows it.
+- **The line under the checkout button says it before anybody pays**: cancel any time, payments aren't refunded. A bank asks whether the customer was told.
+- **"What if it isn't for me?" is answered with what is true**: a month at a time, cancel in settings, and what happens to the number.
+- A referral still waits until the new business has paid for 30 days (D205). That is now its own rule.
+- `companies.money_back_asked_at` is no longer read. A later migration drops it, once no live server reads it.
+
+## D311 - an Android build for testers can go out between releases (amends D50)
+
+- **When somebody waits to try a mend on their own Android phone**, `.github/workflows/android-testers.yml` sends main to Google Play's internal testing track. The mend is merged first, because the signing keys are given to no other branch.
+- **It skips the checks a release runs**, and only the people on that track's list get it. Customers get what a person promotes in Play Console, and that comes from a release.
+- **Whoever starts it looks first whether main's app needs something from the server that isn't live yet.** If it does, the build waits for the release.
+
+## D315 - the iPhone's own calling system owns every call
+
+- **The system rings, takes the answer and shows the call that is going on**, on the lock screen, in the banner, in the Dynamic Island and in the status bar. Our app has no ringing screen and no second "Incoming call" banner. Two places to answer one call were two places to get it wrong.
+- **The in-call screen stays**, because iOS draws none while our app is open, and because the system has no button for a transfer or a note. It shows what the system holds. Mute, hold and End go through the system first.
+- **A locked phone shows only the slider.** Apple draws that for every calling app. Pressing the side button twice declines, and that reaches the caller.
+- **When the system refuses a ring, the phone stays quiet**, because a Focus is on or the number is blocked there. The team's other phones still ring.
+- **A call is one record from the first moment anybody knows of it**, and one place opens connections. A ring that vanished, an answer nobody heard and a call that couldn't be ended all came from two parts of the app each keeping their own idea of the call.
+- **The microphone is asked for before the first call**, once, when this phone can ring. A call answered on the lock screen can't stop to ask.
+
+## D318 - only the iPhone app waits for a Mac (amends D50)
+
+- **The website, the server and the Android app of a release go live once their own checks have passed.** GitHub has few Macs and gives a job up after about fifteen minutes without one. A release that had passed everything else stood still for that.
+- **The iPhone app goes to Apple only after its own tests passed on that very commit**, on the newest iOS and on iOS 17. When there was no Mac, starting those jobs again is enough, and the app goes out then.
+- **Started again, they ask for GitHub's Intel Macs**, which are free here, have the same Xcode and a line of their own. The build that goes to Apple asks for one at once.
+- **Nothing on main waits for a release.** A commit on top of one that isn't live yet is checked in full, and may be the one that ships it.
+
+## D314 - what a workspace's bot reads through the API (adds to D275)
+
+A bot is a connected app with no person behind it: a workspace's own app, or one of ours that connects for the whole company. It has the permissions and the phone numbers an owner gave it, and no role.
+
+- **Its numbers are the ones it sees.** A conversation, and its texts, on any other number are not there for it, hidden or not. A crew member's numbers work the other way round: everything is seen except what an owner hid.
+- **It reads the texts of a conversation, and never the crew's notes in it.** No permission of a bot names notes.
+- **It sees every customer.** A customer belongs to the workspace and to no number, as for a crew member with hidden numbers.
+- **It sees a task that belongs to no conversation, and a task of a conversation on its numbers.**
+- **A bot with no number left** still sees customers and the tasks of no conversation, and no conversation.
+- **Only a route written for apps answers one.** The four that read are open to a bot, and none to an app that acts for a person. Adding, changing and texting stay closed until a bot's name shows beside what it did.
+- An API key reads as before, as the person who made it.
+
+## D312 - a deleted file is kept for 90 days, locked (amends D305)
+
+- **Every deleted photo, voicemail and file is copied first**, into a second R2 bucket. Cloudflare's own rules on it refuse to change or delete a copy for 90 days, and then delete it.
+- **Only `loonext-keeper` can reach the copies.** The API hands it the files to delete through a queue. It has no address, and the API has no binding to the bucket. So nobody can delete a copy from an account.
+- **A file isn't deleted before its copy is checked**, and before Cloudflare has refused to delete that copy. If either fails, the file stays and is tried again.
+- **Erasing for good ends there too**: after 90 days, like the backups. The legal pages say so.
+- **Data exports get no copy.** They are copies themselves.
+
+## D279 - Calls says what is new, and one caller is one row (amends D174, D264)
+
+- **Somebody who rings three times in a row is one row**, "Missed 3 times", in Calls and on their own page. The same goes for calling them without an answer. Only calls nobody picked up fold, and only within a day, because they hold nothing but their time. A talk and a voicemail keep a row each.
+- **A voicemail nobody has heard is marked like an unread text**: the bold name with a dot by the time, and "New voicemail". It plays in the row, with what they want under it.
+- **The first person to play it, or to open the call with its words on the screen, makes it heard for the whole crew.** It is the business's voicemail, and two people calling the same customer back is what the mark prevents. Talking to them settles it too.
+- **A heard voicemail is a plain row** with its first words. It plays on the call's page.
+- The server notes it when the recording or the page is fetched, so no app can forget to. Voicemails from before this count as heard.
+- **Somebody who opted out says so in Calls too, and has no Call back.** The server refuses that call, so the button could only fail.
+
+## D280 - Calls offers to text missed callers back, with our words (amends D26, D162)
+
+Texting a missed caller back is off until somebody turns it on, and it sat in Settings where few people look. A missed call is the moment it matters.
+
+- **Calls has one offer**, "Text back missed calls", with a cross. An owner or admin sees it when somebody rang and nobody answered, the setting is off, and the text could go out: their number is ours and texting is approved.
+- **The exact text is shown before anything is turned on.** It is our default with the business's name in it. The owner can change the words in Settings, and no longer has to write them first.
+- **Once put away, it stays away on that device.** A business with words of its own used the setting and turned it off, so it isn't offered there.
+- It is the only offer on Calls. Android's line at the end of the list, which said that the setting was on, is gone.
+
+## D281 - every month in the apps starts its weeks on Monday
+
+The Planner runs from Monday to Sunday, and the month somebody picks a day in started on Sunday on a phone set to America or Canada. A tap one column off booked the wrong day.
+
+- **Both phones start every month on Monday**, whatever the phone's region is. Dates are still written the phone's way. The website's date fields are the browser's own and follow the computer.
+- On Android the month is also in the app's language when that differs from the phone's.
+
+## D285 - A call's length is one figure in words
+
+A finished call read "4m 32s" beside "12m", which means twelve minutes ago.
+
+- "58 sec", "4 min", "1 hr 20 min": seconds only under a minute, minutes from then on, always rounded down so it agrees with the clock the call showed. This replaces the seconds D38 and #570 kept under an hour.
+- The same words as the response time on For you, on every list, in the conversation, on tasks and in the Trash.
+- A call that is still going shows a clock, "4:32", on the website as on the phones.
+
+## D287 - A settings card shows what it is set to, and opens when pressed (amends D212, D252)
+
+Automatic texts was four phone screens long and Calling two, because every card showed all its fields to somebody who came to look at one thing.
+
+- A card on these two pages starts as its title, its switch if it has one, and one line with what it is set to now: the words that go out, "The day before, 2 hours before" or "Off", "All at once, 45 seconds (about 8 rings)". The line is cut rather than wrapped.
+- **Pressing the card's name opens it and shuts it again, and only the switch switches.** The name used to turn the switch, so somebody who wanted a look could stop a text to customers without noticing. The arrow beside it turns with the card.
+- Turning the switch on opens the card, since the words are about to go out. So does a settings search that leads to it.
+- What a card is for is said once it is open. The line already shows it by example.
+- **What needs somebody is never folded away**: no business hours set, texts that can't go out yet, an away reply that names an emergency word nobody is alerted about. A card can't be shut over something it would lose: unsaved words, a recording, a save that failed.
+- Caller ID, and After hours without business hours, have no line and stay open: what they hold is as short as the line would be.
+- The card does all this itself, given the line to show, so any other long settings page can do the same.
+
+## D316 - a text that goes out by itself starts off (amends D158, D162)
+
+- **We assume nothing about a business.** What customers get without a person writing it is that business's voice, so each automatic text is off until somebody who runs the workspace turns it on in Settings, under Automatic texts.
+- **Two were on for everyone**: the reply to a text about an emergency, and the question after a finished task. Both are off now, for new workspaces and for every existing one where nobody ever saved that setting. A workspace that did save it, or wrote the reply's words, keeps what it chose.
+- **An emergency still alerts the crew at once.** That alert goes to the team, not to the customer.
+- **An owner hears from us that the emergency reply went off**, not from a customer. For you shows an owner or admin the text that stopped, with "Turn on" and "Leave it off". Either answer takes it away for the whole workspace, and so does the switch in Settings. It never comes back, and there is no email or push. Where emergency words were off, or the reply was already off, nothing changed and nothing is said.
+- **The answers to STOP and HELP stay**, because carriers require them.
+- **Setup doesn't ask about them.** A new workspace would have to decide about texts it hasn't needed yet, and off is already the safe answer.
+- A new automatic text follows the same rule: off, and its words are there to read the moment it is switched on.
+
+## D299 - a text is in the conversation from the press on Send (website follows the phones)
+
+- **It never goes back into the box by itself.** It stands where it was said: paler with "Sending..." while it is on its way, dashed with "Not sent" when it didn't go. One "Send again" sends all that are waiting, in order, and a text that did arrive isn't sent twice.
+- **The next one can be sent while the one before is on its way.** They go in the order they were written, notes for the crew too.
+- **A dropped connection is tried once more by itself**, with the same key, before it says "Not sent".
+- **The menu every text has** copies it, puts it back into an empty box to change it, or deletes it, with Undo.
+- **The inbox row says the same**, without the time of the text before it.
+- A notice appears only when the conversation isn't open.
+- **The server is asked before a text is called "Not sent"** when the page closed or the connection dropped before the answer, and again when the connection is back. `GET /v1/conversations/:id/arrived` answers which of a person's own sends it has. The keys are never on a message.
+- **A note for the crew does the same**, in its own yellow: "Saving...", then "Not saved" with "Save again". It never shares a button with a text to the customer. One that can never be saved as it stands says why and has "Edit", which puts its words and files back in the box.
+
+## D308 - a code before anything is deleted for good
+
+Most of what somebody deletes can be put back from the Trash for 30 days. What is deleted for good can't, so that takes proof that it is really the person who signed in.
+
+- **It asks before "Delete forever", before a customer is erased, and once somebody has deleted more than 50 things in an hour or 150 in a day.** Customers, conversations, texts, calls, voicemails, tasks, comments and files count, and so do merged customers. Small things around them, such as tags and saved replies, don't. A conversation counts as one, with its calls and tasks. Ordinary deleting asks nothing.
+- **It asks before somebody becomes an admin**, by an invitation or a new role, because an admin can delete too. Everybody else is invited as before.
+- **The proof is the one that already guards closing a workspace**: the authenticator app for somebody who has had one for a week and since before this sign-in, and otherwise a code sent to the email address on the account.
+- **One proof lasts ten minutes**, for that sign-in and everything on this list, so that emptying the Trash asks once. It says who is asking, so it holds in all their workspaces. The codes are each sign-in's own as well.
+- **No screen handles it.** The server's refusal names what it wants proved, the app's one request path asks for it, and the same request goes out again. Another step is covered once its route asks.
+- **The typed word is gone from "Delete forever".** A code proves more than a word anybody can type, and two questions for one act are one too many. "ERASE" stays for erasing a customer, because one press there takes everything about a customer at once.
+- An app from before this shows the server's sentence, which says to update.
+
+## D325 - what a workspace's bot adds and changes, and under whose name (adds to D275 and D314)
+
+- **What a bot does is recorded under the bot.** A record names the app's connection where it would name a crew member, and never both. Whoever made the bot is not named, so its work stays its own when that person leaves.
+- **An app is the last one to change a record only until the next change.** Naming a crew member takes the app away. So does any change that doesn't name the app: a restore, an import, a merge, a purge. No list and no history puts down to an app what somebody else did after it. What Loonext keeps for itself, such as the place on the map, is not a change.
+- **Only an app of the same workspace can be named.** The database refuses any other.
+- **A bot adds a customer and changes one.** It doesn't take a customer out of the Trash: what the crew deleted stays deleted until one of them restores it. A customer who was purged from the Trash is gone, so a bot adds them as new, under its own name. A customer who was erased on request, or is being erased, is never added again by a bot, so a sync's next run doesn't bring them back. Someone in the workspace can add them.
+- **A bot is answered with what it may read.** A bot that may add customers and not read them gets back the customer's id, the number and the fields it sent. The answer is 201 when it added the customer and 200 when they were there already.
+- **Sending a customer as they already are changes nothing.** Nothing is written, so the customer isn't shown as changed by the bot.
+- **Every ask a bot makes to add or change a record is counted for the day**, for the app and for all of the workspace's apps together, before anything is looked up and whatever comes of it. A full count refuses the ask and says when it starts again. When the count can't be taken, nothing is looked up or written. An app that may add customers can tell from the answers whether a number is a customer's, which is why no answer is free.
+- **A customer's history says which app added them and which app made each change.** Taking a customer out of the Trash is never recorded as an app's doing.
+- **Wherever an app's name stands, the screen says it is an app.** The server says so beside every such name, so an app called like a crew member isn't taken for one. The three apps show this before any bot can be made. Until then they show such a line as done by Loonext.
+- Tasks and texts stay closed to a bot until they are recorded the same way. An API key adds and changes exactly as before, as the person who made it.
+
+## D320 - a record stays in its workspace, and points only at records there
+
+- **A row never moves to another workspace**, in any table with a `company_id`. Only `provider_costs` is left out: it holds what a call cost us, and a second notice about the same call may correct whose it was.
+- **It points only at records of its own workspace.** The database holds that for every foreign key, for files and for customers' links: a task's customer, a conversation's number, a label on a contact, a file on a note, what a customer's link opens. A write that points elsewhere is refused with the code of a foreign key. A file or a customer's link is also refused when what it names isn't there.
+- **An id in a plain column, an array or JSON has no key**, so whoever reads one looks it up inside the workspace, as they do today.
+- **These are triggers**, and not a second column in 83 foreign keys. The keys keep their names, their actions and the one column the server's embeds are written with, and the largest tables get no further index. A link that is written costs 0.03 to 0.1 ms.
+- **A link is looked at only when it is written.** Marking a text as read or renaming a task asks nothing.
+- **A migration that adds a table with a `company_id`, or a column that points at a workspace's record, needs one more line**: `select public.keep_in_company('public.<table>');`. It also looks at the rows that are there. `supabase/tests/links_stay_in_their_workspace.test.sql` names the one that forgot.
