@@ -266,7 +266,7 @@ it("shows a text whose answer never came when the page opens on another draft", 
   expect(box().value).toBe("Do you have a dog?");
   expect(conversation().getByText("On my way.")).toBeInstanceOf(Element);
   expect(conversation().queryByText("Not sent")).toBeNull();
-  expect(await conversation().findByText("Not sent")).toBeInstanceOf(Element);
+  await conversation().findByText("Not sent");
 });
 
 it("asks the server before it says that a text wasn't sent", async () => {

@@ -13,7 +13,7 @@ export interface StagedFile {
 }
 
 /** The photo itself, from this device. Nothing is uploaded for it. */
-function Thumbnail({ file, name }: { file: File; name: string }) {
+function Thumbnail({ file, name, onUnreadable }: { file: File; name: string; onUnreadable: () => void }) {
   const [src, setSrc] = useState<string>();
   useEffect(() => {
     const url = URL.createObjectURL(file);
@@ -22,7 +22,7 @@ function Thumbnail({ file, name }: { file: File; name: string }) {
   }, [file]);
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={name} className="size-14 rounded-md border border-app-note-ink/20 object-cover" />
+    <img src={src} alt={name} onError={onUnreadable} className="size-14 rounded-md border border-app-note-ink/20 object-cover" />
   );
 }
 
@@ -44,12 +44,15 @@ export function StagedFileChips({
   className?: string;
 }) {
   const t = useT();
+  // Not every browser can show every photo, such as an iPhone's own kind.
+  const [unreadable, setUnreadable] = useState<readonly File[]>([]);
   if (files.length === 0) return null;
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
       {files.map(({ id, file }) => {
         const name = file.name || t("thread.stagedFileFallbackName");
-        const isPhoto = file.type.startsWith("image/");
+        const isPhoto = file.type.startsWith("image/") && !unreadable.includes(file);
+        const onUnreadable = () => setUnreadable((before) => [...before, file]);
         return (
           <span
             key={id}
@@ -58,7 +61,7 @@ export function StagedFileChips({
               !isPhoto && "flex min-w-0 items-center gap-1.5 rounded-full border border-app-amber-line bg-app-amber-bg py-0.5 pl-2.5 pr-1 text-xs text-app-amber-ink",
             )}
           >
-            {isPhoto && !onMarkUp && <Thumbnail file={file} name={name} />}
+            {isPhoto && !onMarkUp && <Thumbnail file={file} name={name} onUnreadable={onUnreadable} />}
             {isPhoto && onMarkUp && (
               <button
                 type="button"
@@ -66,7 +69,7 @@ export function StagedFileChips({
                 aria-label={t("thread.stagedFileMarkUpAria", { name })}
                 className="block rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <Thumbnail file={file} name="" />
+                <Thumbnail file={file} name="" onUnreadable={onUnreadable} />
               </button>
             )}
             {!isPhoto && (

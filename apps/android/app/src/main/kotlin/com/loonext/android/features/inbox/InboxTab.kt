@@ -2388,25 +2388,16 @@ private fun ConversationRow(
             // that is only text. The clip shows whenever there is an attachment,
             // including alongside a caption, where the label alone would not
             // appear at all.
-            if (snippet.isNotEmpty() || row.last_outbound_failed_at != null) Row(
+            // In front of the words only when they are the ones that failed. Beside
+            // the customer's own words it would read as theirs.
+            val hasFailedText = row.last_outbound_failed_at != null
+            val failedIsLast = hasFailedText && row.last_message?.direction == "outbound"
+            if (snippet.isNotEmpty() || failedIsLast) Row(
                 Modifier.padding(top = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (row.last_outbound_failed_at != null) {
-                    Icon(
-                        Icons.Outlined.WarningAmber,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(IconSize.Small),
-                    )
-                    Text(
-                        t("inbox.rowNotDelivered"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        maxLines = 1,
-                    )
-                }
+                if (failedIsLast) FailedTextLabel(t("inbox.rowNotDelivered"))
                 if (row.last_message?.has_attachments == true) {
                     Icon(
                         Icons.Outlined.AttachFile,
@@ -2431,6 +2422,11 @@ private fun ConversationRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (hasFailedText && !failedIsLast) Row(
+                Modifier.padding(top = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) { FailedTextLabel(t("inbox.rowTextNotDelivered")) }
             if (outboxBlocked != null) {
                 Text(
                     if (outboxBlocked) t("thread.outboxNotSent") else t("thread.outboxQueued"),
@@ -2514,6 +2510,17 @@ private fun ConversationRow(
             }
         }
     }
+}
+
+@Composable
+private fun FailedTextLabel(words: String) {
+    Icon(
+        Icons.Outlined.WarningAmber,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.error,
+        modifier = Modifier.size(IconSize.Small),
+    )
+    Text(words, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
 }
 
 @Composable

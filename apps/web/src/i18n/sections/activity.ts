@@ -246,7 +246,7 @@ export const activityFr: Translated<typeof activityEn> = {
   optedOutStop: "Désabonnement par texto avec STOP",
   optedOutManual: "Désabonnement par un collègue",
   optedOutCarrier: "Désabonnement par l’opérateur",
-  optedOutImport: "Désabonnement depuis une liste importée",
+  optedOutImport: "Désabonnement par une liste importée",
   optedOut: "Désabonnement",
   optedIn: "Réabonnement",
   blocked: "Blocage",

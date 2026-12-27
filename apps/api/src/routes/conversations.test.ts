@@ -405,7 +405,7 @@ describe("GET /v1/conversations (cursor + filter composition)", () => {
       sb.on("GET", "/rest/v1/conversations", () => [conversationRow()]);
       sb.on("GET", "/rest/v1/messages", () => [{ idempotency_key: KEYS[0] }]);
       const res = await ask(sb, KEYS.join(","));
-      expect(await res.json()).toEqual({ data: [KEYS[0]] });
+      await expect(res.json()).resolves.toEqual({ data: [KEYS[0]] });
       const { searchParams } = sb.find("GET", "/rest/v1/messages")[0].url;
       expect(searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
       expect(searchParams.get("conversation_id")).toBe(`eq.${CONV_ID}`);

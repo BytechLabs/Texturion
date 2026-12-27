@@ -91,6 +91,8 @@ function Toaster({ position, ...props }: ToasterProps) {
       style={
         {
           fontFamily: "inherit",
+          // Inside the list beside the side bar.
+          "--width": "336px",
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",

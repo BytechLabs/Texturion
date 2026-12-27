@@ -141,8 +141,8 @@ const conversation: ConversationListItem = {
 };
 
 describe("ConversationRow delivery state", () => {
-  it.each([["en", "Not delivered"], ["fr-CA", "Non livré"]])(
-    "shows the failed send alongside a newer incoming preview in %s",
+  it.each([["en", "A text wasn't delivered"], ["fr-CA", "Un texto n'a pas été livré"]])(
+    "says that a text of ours failed under a newer one from the customer in %s",
     (locale, label) => {
       const queryClient = new QueryClient();
       const row = (lastOutboundFailedAt: string | null) => (
@@ -165,6 +165,24 @@ describe("ConversationRow delivery state", () => {
       expect(screen.queryByText(label)).toBeNull();
     },
   );
+
+  it("stands in front of the words when they are the ones that failed", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ConversationRow
+          conversation={{
+            ...conversation,
+            last_outbound_failed_at: timestamp,
+            last_message: { ...conversation.last_message!, direction: "outbound", body: "On our way" },
+          }}
+          active={false}
+          spamView={false}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("Not delivered")).toBeInstanceOf(Element);
+    expect(screen.queryByText("A text wasn't delivered")).toBeNull();
+  });
 });
 
 describe("a row beside the conversation it is for", () => {
