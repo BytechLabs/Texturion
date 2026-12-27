@@ -40,6 +40,11 @@ interface Options {
   businessHours?: Record<string, { open: string; close: string }> | null;
   escalateAfter?: number;
   onCall?: string | null;
+  /** The hours the line itself has, on top of the business's. */
+  line?: { timezone: string | null; business_hours: Record<string, { open: string; close: string }> | null };
+  pushEnabled?: boolean;
+  devices?: { id: string }[];
+  muted?: boolean;
 }
 
 function world(options: Options = {}) {
@@ -55,6 +60,13 @@ function world(options: Options = {}) {
       on_call_escalate_after_minutes: options.escalateAfter ?? 10,
     },
   ]);
+  sb.on("GET", "/rest/v1/phone_numbers", () =>
+    options.line ? [{ business_hours_exceptions: null, ...options.line }] : []);
+  sb.on("GET", "/rest/v1/notification_prefs", () => [{ push_enabled: options.pushEnabled ?? true }]);
+  sb.on("GET", "/rest/v1/push_subscriptions", () => []);
+  sb.on("GET", "/rest/v1/device_push_tokens", () => options.devices ?? [{ id: "phone-1" }]);
+  sb.on("GET", "/rest/v1/conversation_member_prefs", () =>
+    options.muted ? [{ user_id: ON_CALL, muted: true, muted_until: null, followed: false }] : []);
   sb.on("POST", "/rest/v1/rpc/api_on_call_now", () => options.onCall ?? null);
   sb.on("POST", "/rest/v1/alert_escalations", () => [{ id: "alert-1" }]);
 
@@ -64,11 +76,11 @@ function world(options: Options = {}) {
 
 const CREW = [ON_CALL, OTHER, THIRD];
 
-function route(db: ReturnType<typeof getDb>, now: Date, audience = CREW) {
+function route(db: ReturnType<typeof getDb>, now: Date, audience = CREW, phoneNumberId: string | null = null) {
   return routeAfterHoursAlert(db, {
     companyId: COMPANY,
     conversationId: CONVERSATION,
-    phoneNumberId: null,
+    phoneNumberId,
     kind: "missed_call",
     audience,
     now,
@@ -126,6 +138,34 @@ describe(routeAfterHoursAlert, () => {
 
     expect(result.userIds).toEqual(CREW);
     expect(result.reason).toBe("on_call_cannot_see_thread");
+  });
+
+  it.each([
+    ["turned notifications off", { pushEnabled: false }],
+    ["muted this customer", { muted: true }],
+    ["has no phone or browser signed in", { devices: [] }],
+  ])("tells everybody when the person on call %s", async (_, options) => {
+    const { sb, db } = world({ onCall: ON_CALL, ...options });
+
+    const result = await route(db, SATURDAY_NIGHT);
+
+    expect(result.userIds).toEqual(CREW);
+    expect(result.reason).toBe("on_call_cannot_be_alerted");
+    expect(sb.calls.some((call) => call.path === "/rest/v1/alert_escalations")).toBe(false);
+  });
+
+  it("goes by the hours of the line that was called", async () => {
+    const allWeek = { open: "00:00", close: "23:59" };
+    const line = {
+      timezone: null,
+      business_hours: Object.fromEntries(["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((day) => [day, allWeek])),
+    };
+    const { db } = world({ onCall: ON_CALL, line });
+    expect((await route(db, SATURDAY_NIGHT, CREW, OTHER)).reason).toBe("within_hours");
+
+    // Hours on the line alone are enough to know that it is night.
+    const own = world({ onCall: ON_CALL, businessHours: null, line: { timezone: null, business_hours: NINE_TO_FIVE } });
+    expect((await route(own.db, SATURDAY_NIGHT, CREW, OTHER)).reason).toBe("narrowed");
   });
 
   it("OC-E: an unknown clock wakes everybody", async () => {
