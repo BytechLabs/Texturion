@@ -732,7 +732,7 @@ export const shellFr: Translated<typeof shellEn> = {
 
   filterAll: "Tous",
   filterMissed: "Manqués",
-  filterVoicemail: "Messages vocaux",
+  filterVoicemail: "Boîte vocale",
   filterCalls: "Filtrer les appels",
   textBackOfferBody: "Quand personne ne répond, l'appelant reçoit ce texto.",
   textBackOn: "Les appels manqués reçoivent maintenant un texto",

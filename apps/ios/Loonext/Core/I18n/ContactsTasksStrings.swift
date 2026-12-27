@@ -1472,7 +1472,7 @@ enum ContactsTasksStrings {
                 "Les appels sonnent ici quand l'application est ouverte.",
             "contactsTasks.filterAll": "Tous",
             "contactsTasks.filterMissed": "Manqués",
-            "contactsTasks.filterVoicemail": "Messages vocaux",
+            "contactsTasks.filterVoicemail": "Boîte vocale",
             "contactsTasks.noMissedCalls": "Aucun appel manqué.",
             "contactsTasks.noVoicemailsYet": "Aucun message vocal pour l'instant.",
             "contactsTasks.noCallsYetLog":
