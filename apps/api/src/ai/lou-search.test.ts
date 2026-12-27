@@ -157,6 +157,7 @@ describe("the search tool", () => {
       task_id: null,
       task_number: 14,
       direction: null,
+      from_outside: false,
     },
   ];
 
@@ -197,9 +198,15 @@ describe("the search tool", () => {
     expect(louWrittenBy("message", "outbound")).toBe("crew");
     expect(louWrittenBy("message", "note")).toBe("crew");
     expect(louWrittenBy("call", null)).toBe("customer");
-    expect(louWrittenBy("task", null)).toBe("crew");
-    expect(louWrittenBy("contact", null)).toBe("crew");
     expect(louWrittenBy("task_comment", null)).toBe("crew");
+    // A task is the crew's only when it is known not to come from a text or a call.
+    expect(louWrittenBy("task", null, false)).toBe("crew");
+    expect(louWrittenBy("task", null, true)).toBe("unknown");
+    expect(louWrittenBy("task", null, null)).toBe("unknown");
+    expect(louWrittenBy("task", null)).toBe("unknown");
+    expect(louWrittenBy("task", null, "false")).toBe("unknown");
+    // A customer's name can be what a visitor typed.
+    expect(louWrittenBy("contact", null, false)).toBe("unknown");
     // Anything it cannot tell is not the crew's.
     expect(louWrittenBy("message", null)).toBe("unknown");
     expect(louWrittenBy("message", "sideways")).toBe("unknown");
@@ -213,6 +220,8 @@ describe("the search tool", () => {
       { kind: "message", id: "20000000-0000-4000-8000-000000000004", at: AT, words: said, direction: "inbound" },
       { kind: "message", id: "20000000-0000-4000-8000-000000000005", at: AT, words: "Gate code is on the fridge", direction: "note" },
       { kind: "call", id: "20000000-0000-4000-8000-000000000006", at: AT, words: "Call me back", direction: null },
+      { kind: "task", id: "20000000-0000-4000-8000-000000000007", at: AT, words: said, direction: null, from_outside: true },
+      { kind: "contact", id: "20000000-0000-4000-8000-000000000008", at: AT, words: said, direction: null, from_outside: false },
     ]);
     const result = (await louSearchTool.run({ about: "free visits" }, { reader, embed })) as {
       found: { written_by: string; note?: boolean }[];
@@ -221,7 +230,10 @@ describe("the search tool", () => {
       ["customer", false],
       ["crew", true],
       ["customer", false],
+      ["unknown", false],
+      ["unknown", false],
     ]);
+    expect(JSON.stringify(result)).not.toContain("from_outside");
   });
 
   it("embeds the question that was checked, not the one that was sent", async () => {
