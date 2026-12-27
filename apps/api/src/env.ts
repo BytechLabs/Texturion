@@ -1,7 +1,9 @@
+import type { LiveRoomDO } from "./live/room";
 import { isTollFreeDestination, trimTrailingCharacters } from "@loonext/shared";
 import { z } from "zod";
 
 import { deployPostureRefusals } from "./environments/policy";
+import { inUse } from "./moving";
 
 /**
  * The Workers rate-limiting binding surface (wrangler's "ratelimit" unsafe
@@ -13,8 +15,7 @@ export interface RateLimiter {
 }
 
 const rateLimiterSchema = z.custom<RateLimiter>(
-  (value) =>
-    typeof (value as RateLimiter | null | undefined)?.limit === "function",
+  (value) => typeof (value as RateLimiter | null | undefined)?.limit === "function",
 );
 
 /**
@@ -26,9 +27,7 @@ const rateLimiterSchema = z.custom<RateLimiter>(
  * guard at runtime and fail loudly (an exception) if it is absent in production.
  */
 const callSessionsSchema = z.custom<DurableObjectNamespace>(
-  (value) =>
-    typeof (value as DurableObjectNamespace | null | undefined)?.idFromName ===
-    "function",
+  (value) => typeof (value as DurableObjectNamespace | null | undefined)?.idFromName === "function",
 );
 
 /**
@@ -45,6 +44,24 @@ export interface WorkersAi {
     options?: Record<string, unknown>,
   ): Promise<unknown>;
 }
+
+/** The rooms live updates go out from, one Durable Object for each workspace. */
+const liveRoomsSchema = z.custom<DurableObjectNamespace<LiveRoomDO>>(
+  (value) => typeof (value as DurableObjectNamespace | null | undefined)?.idFromName === "function",
+);
+
+/** A Hyperdrive binding: a pooled way to one Postgres sign-in. */
+export interface HyperdriveBinding {
+  connectionString: string;
+}
+
+const hyperdriveSchema = z.custom<HyperdriveBinding>(
+  (value) => typeof (value as HyperdriveBinding | null | undefined)?.connectionString === "string",
+);
+
+const filesSchema = z.custom<R2Bucket>(
+  (value) => typeof (value as R2Bucket | null | undefined)?.put === "function",
+);
 
 const workersAiSchema = z.custom<WorkersAi>(
   (value) => typeof (value as WorkersAi | null | undefined)?.run === "function",
@@ -69,6 +86,37 @@ const envSchema = z.object({
   SUPABASE_URL: z.url(),
   SUPABASE_SECRET_KEY: z.string().min(1),
   SUPABASE_JWKS_URL: z.url(),
+  /**
+   * The server's own way into Postgres, as `api_server`, with query caching OFF:
+   * a screen has to show what was saved a moment ago. Unset, database calls go
+   * over HTTP to SUPABASE_URL instead (db.ts).
+   */
+  DB: hyperdriveSchema.optional(),
+  /**
+   * Every stored file, one R2 bucket with the old bucket's name first in each
+   * key. Needs `DB`, which holds the list of them (storage/files.ts). Unset,
+   * files go over HTTP to SUPABASE_URL instead.
+   */
+  FILES: filesSchema.optional(),
+  /**
+   * Sign-in's own way into Postgres, as `auth_server`, with query caching OFF. It can
+   * run the functions in the `sign_in` schema and read no table. Unset, people sign in
+   * at SUPABASE_URL instead (sign-in/routes.ts).
+   */
+  AUTH_DB: hyperdriveSchema.optional(),
+  /**
+   * With AUTH_DB: a JSON list of private P-256 keys, each a JWK with a `kid`. The first
+   * signs access tokens. Keep an old one after it for an hour when putting in a new one.
+   */
+  SIGN_IN_KEYS: z.string().min(1).optional(),
+  /**
+   * With AUTH_DB: what passwords, refresh tokens and authenticator secrets are protected
+   * with besides the database. Changing it signs everybody out and undoes every password.
+   */
+  SIGN_IN_SECRET: z.string().min(32).optional(),
+  /** "Continue with Google". Both, or the button says it isn't available. */
+  GOOGLE_SIGN_IN_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_SIGN_IN_CLIENT_SECRET: z.string().min(1).optional(),
   TELNYX_API_KEY: z.string().min(1),
   TELNYX_PUBLIC_KEY: z.string().min(1),
   /**
@@ -216,7 +264,10 @@ const envSchema = z.object({
    * A Turnstile widget used only by the website "Text us" button. Both or
    * neither: with one missing the button shares the sign-in captcha.
    */
-  TURNSTILE_WIDGET_SITE_KEY: z.string().regex(/^[A-Za-z0-9_-]+$/).optional(),
+  TURNSTILE_WIDGET_SITE_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .optional(),
   TURNSTILE_WIDGET_SECRET_KEY: z.string().min(1).optional(),
   /**
    * Web Push VAPID key pair as Worker secrets (SPEC §8). Standard encoding
@@ -479,6 +530,11 @@ const envSchema = z.object({
    */
   CALL_SESSIONS: callSessionsSchema.optional(),
   /**
+   * Live updates (live/room.ts). Needs `DB`, where they wait to go out. Unset,
+   * the apps get them from SUPABASE_URL instead.
+   */
+  LIVE_ROOMS: liveRoomsSchema.optional(),
+  /**
    * #214 task enrichment: the Cloudflare Workers AI binding (wrangler.jsonc
    * `"ai": { "binding": "AI" }`). OPTIONAL so every existing test fixture and
    * local dev boot without it — the enrichment endpoint degrades to "no
@@ -566,6 +622,13 @@ const envSchema = z.object({
    */
   PUBLIC_LINK_RATE_LIMITER: rateLimiterSchema.optional(),
 
+  /** How often one stored file may be opened from its links, keyed on the file. */
+  FILE_LINK_RATE_LIMITER: rateLimiterSchema.optional(),
+  /** GET /realtime/v1/websocket, keyed on the address it comes from. */
+  LIVE_CONNECT_RATE_LIMITER: rateLimiterSchema.optional(),
+  /** Passwords, codes and emails asked for under /auth/v1, keyed on the address they come from. */
+  SIGN_IN_RATE_LIMITER: rateLimiterSchema.optional(),
+
   /** Signed-out calendar feed and unsubscribe requests, per connection. */
   CALENDAR_FEED_RATE_LIMITER: rateLimiterSchema.optional(),
   UNSUBSCRIBE_RATE_LIMITER: rateLimiterSchema.optional(),
@@ -620,9 +683,7 @@ export function getEnv(bindings: Bindings): Env {
 
   const result = envSchema.safeParse(bindings);
   if (!result.success) {
-    const keys = [
-      ...new Set(result.error.issues.map((issue) => issue.path.join("."))),
-    ];
+    const keys = [...new Set(result.error.issues.map((issue) => issue.path.join(".")))];
     throw new Error(
       `Environment validation failed. Missing or invalid bindings: ${keys.join(", ")}`,
     );
@@ -631,13 +692,14 @@ export function getEnv(bindings: Bindings): Env {
   // D142: a well-formed configuration can still be the wrong one for where it
   // runs — a live Stripe key on the rig, a stub Telnyx host in production.
   // Refused here, before any request or cron can act on it.
-  const refusals = deployPostureRefusals(result.data);
+  const env = inUse(result.data);
+  const refusals = deployPostureRefusals(env);
   if (refusals.length > 0) {
     throw new Error(
       `Environment validation failed. Refused for this deployment: ${refusals.join("; ")}`,
     );
   }
 
-  validated.set(bindings, result.data);
-  return result.data;
+  validated.set(bindings, env);
+  return env;
 }

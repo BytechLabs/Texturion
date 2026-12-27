@@ -1323,5 +1323,5 @@ export {
 export * as stateMachines from "./state-machines/index";
 
 export { formatPhone } from "./phone-format";
-export { SUBPROCESSORS } from "./subprocessors";
+export { FORMER_SUBPROCESSORS, SUBPROCESSORS } from "./subprocessors";
 export { foldTapbacks, parseTapback, type Tapback } from "./tapback";

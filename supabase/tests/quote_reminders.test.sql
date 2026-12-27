@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 begin;
 
--- D274: a quote reminds the customer by itself, until they get in touch.
+-- D290: a quote reminds the customer by itself, until they get in touch.
 do $$
 declare
   owner_id uuid := gen_random_uuid();

@@ -66,7 +66,7 @@ await runScript("cancellation-report", async ({ args, db }) => {
   const rows =
     (await db.select(
       "cancellation_reasons",
-      "reason,detail,confirmed_at,created_at,companies!inner(plan,created_at)",
+      "reason,detail,confirmed_at,created_at,company_id",
       { created_at: `gte.${since}`, order: "created_at.desc" },
     )) ?? [];
   if (rows.length === 0) {
@@ -79,6 +79,10 @@ await runScript("cancellation-report", async ({ args, db }) => {
     return;
   }
 
+  const ids = [...new Set(rows.map((row) => row.company_id))];
+  const companies = await db.select("companies", "id,plan,created_at", { id: `in.(${ids.join(",")})` });
+  const companyOf = new Map(companies.map((company) => [company.id, company]));
+
   const byReason = new Map();
   for (const row of rows) {
     // A skipped question is a real answer and gets its own line rather than
@@ -87,8 +91,9 @@ await runScript("cancellation-report", async ({ args, db }) => {
     const entry = byReason.get(key) ?? { confirmed: 0, open: 0, tenures: [], plans: new Map() };
     if (row.confirmed_at) entry.confirmed += 1;
     else entry.open += 1;
-    entry.tenures.push(days(row.companies?.created_at, row.confirmed_at));
-    const plan = row.companies?.plan ?? "(none)";
+    const company = companyOf.get(row.company_id);
+    entry.tenures.push(days(company?.created_at, row.confirmed_at));
+    const plan = company?.plan ?? "(none)";
     entry.plans.set(plan, (entry.plans.get(plan) ?? 0) + 1);
     byReason.set(key, entry);
   }

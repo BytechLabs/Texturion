@@ -127,6 +127,13 @@ it("opens onboarding once the last digit is right", async () => {
   expect(router.replace).toHaveBeenCalledWith("/onboarding");
 });
 
+it("asks for a password when two people had signed up with the address", async () => {
+  await signUp();
+  auth.verifyOtp.mockResolvedValueOnce({ data: { session: { user: { has_password: false } } }, error: null });
+  await type("12345678");
+  expect(router.replace).toHaveBeenCalledWith("/update-password?next=%2Fonboarding");
+});
+
 it("sends a six-digit code from an earlier email when asked to", async () => {
   await signUp();
   const press = screen.getByRole<HTMLButtonElement>("button", { name: "Continue" });
