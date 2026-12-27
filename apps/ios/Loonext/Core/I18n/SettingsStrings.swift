@@ -1048,6 +1048,7 @@ private let settingsBillingFr: [String: String] = [
 /// the English table. Editing an English value below is editing what those
 /// guards compare against `packages/shared` — do it on purpose or not at all.
 private let settingsCoreEn: [String: String] = [
+    "misc.turnOn": "Turn on",
     "misc.ownershipDetailAcceptOffer":
         "You take on billing, the spending cap and your numbers, and the current owner becomes an admin. The offer expires {when}.",
     "misc.ownershipDetailBackupStanding":
@@ -1416,6 +1417,7 @@ private let settingsCoreEn: [String: String] = [
 /// The French for the block above. Same keys, same {tokens} — `AppStringsTests`
 /// checks both, in both directions.
 private let settingsCoreFr: [String: String] = [
+    "misc.turnOn": "Activer",
     "misc.ownershipDetailAcceptOffer":
         "Vous prenez en charge la facturation, le plafond de dépenses et vos numéros, et le propriétaire actuel devient administrateur. L'offre expire {when}.",
     "misc.ownershipDetailBackupStanding":
