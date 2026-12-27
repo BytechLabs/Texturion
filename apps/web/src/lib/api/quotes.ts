@@ -46,7 +46,7 @@ export interface Quote {
   failed_text?: { message_id: string; send_again: boolean } | null;
   /** D223: when the customer was last texted a reminder. */
   reminded_at?: string | null;
-  /** D274: whether it reminds the customer by itself, and when it does next. */
+  /** D290: whether it reminds the customer by itself, and when it does next. */
   auto_remind?: boolean;
   next_reminder_at?: string | null;
   /** Who it is for. Only the list answers it. */

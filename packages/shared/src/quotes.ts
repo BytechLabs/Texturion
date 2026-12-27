@@ -225,7 +225,7 @@ export function canRemindAboutQuote(
   return now.getTime() - last >= QUOTE_REMINDER_GAP_MS;
 }
 
-/** Days after a quote went out on which it reminds the customer by itself (D274). */
+/** Days after a quote went out on which it reminds the customer by itself (D290). */
 export const QUOTE_REMINDER_DAYS = [3, 7] as const;
 
 /** The hour it does, on the customer's clock. */

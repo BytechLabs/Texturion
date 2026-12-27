@@ -65,7 +65,7 @@ object Quotes {
     /** The expiry a crew member does not have to think about. */
     const val EXPIRY_DAYS = 14L
 
-    /** Days after sending that a quote reminds the customer by itself (D274). */
+    /** Days after sending that a quote reminds the customer by itself (D290). */
     val REMINDER_DAYS = listOf(3, 7)
 
     fun defaultExpiry(nowMillis: Long): String =
@@ -137,7 +137,7 @@ data class Quote(
     val failed_text: FailedText? = null,
     /** D223: when the customer was last texted a reminder. */
     val reminded_at: String? = null,
-    /** D274: whether it reminds the customer by itself, and when it does next. */
+    /** D290: whether it reminds the customer by itself, and when it does next. */
     val auto_remind: Boolean = false,
     val next_reminder_at: String? = null,
     /** Who it is for. */

@@ -252,7 +252,7 @@ describe("D282 a text with several prices", () => {
   });
 });
 
-describe("D274 when a quote reminds the customer by itself", () => {
+describe("D290 when a quote reminds the customer by itself", () => {
   const TORONTO = "America/Toronto";
   // Sent on a Wednesday at 9 PM there, which is Thursday in UTC.
   const offer = { sent_at: "2026-10-29T01:00:00Z", expires_at: "2026-11-12T01:00:00Z" };
