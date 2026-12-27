@@ -95,6 +95,11 @@ class PlannerDataTest {
         assertEquals(WED, week.nextWorkingDay("dana", WED))
         assertEquals(SAT, week.nextWorkingDay("dana", SAT))
         assertEquals(WED, week.nextWorkingDay(null, WED))
+        // A weekend nobody said they work counts only when it is asked for.
+        val rested = dana.copy(days = mapOf(WED to free.copy(rest = true), THU to free.copy(rest = true), FRI to free))
+        val alone = week.copy(people = listOf(rested))
+        assertEquals(FRI, alone.nextWorkingDay("dana", null))
+        assertEquals(THU, alone.nextWorkingDay("dana", THU))
     }
 
     @Test

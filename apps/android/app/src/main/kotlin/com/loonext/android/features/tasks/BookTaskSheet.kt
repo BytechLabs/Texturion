@@ -118,7 +118,7 @@ internal fun BookTaskSheet(
     BookingSheet(
         opened = opened,
         start = BookingStart(taskId = taskId, booking = visit),
-        from = opened.today,
+        from = null,
         busy = busy,
         error = error,
         loadWeek = planner::week,

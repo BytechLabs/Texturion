@@ -175,6 +175,17 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(week.nextWorkingDay("ana", from: "2027-02-01"), "2027-02-01")
     }
 
+    func testAWeekendNobodySaidTheyWorkIsOfferedOnlyWhenAskedFor() {
+        let days = ["2026-12-26", "2026-12-27", "2026-12-28"]
+        let working = Dictionary(uniqueKeysWithValues: days.map {
+            ($0, PlannerDay(off: false, start: "08:00", end: "17:00", free: "08:00", rest: $0 < "2026-12-28"))
+        })
+        let ana = PlannerPerson(id: "ana", name: "Ana", hours: [:], own_hours: false, days: working)
+        let week = PlannerWeek(today: days[0], days: days, people: [ana], tasks: [], bookings: [], more_tasks: false)
+        XCTAssertEqual(week.nextWorkingDay("ana"), "2026-12-28")
+        XCTAssertEqual(week.nextWorkingDay("ana", from: "2026-12-27"), "2026-12-27")
+    }
+
     func testOneDayStartsWhenThePersonIsFreeAndSeveralAreWholeDays() {
         let week = makeWeek()
         XCTAssertEqual(

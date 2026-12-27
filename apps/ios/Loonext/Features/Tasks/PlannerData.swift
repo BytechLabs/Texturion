@@ -45,6 +45,8 @@ struct PlannerDay: Decodable, Sendable {
     let start: String
     let end: String
     let free: String
+    /// A weekend nobody said they work.
+    var rest: Bool? = nil
 }
 
 /// Whole days, both ends included.
@@ -600,15 +602,17 @@ extension PlannerWeek {
         assigneeId == nil ? people : people.filter { $0.id == assigneeId }
     }
 
-    /// The first day this person still has time in, looking from `from`.
-    func nextWorkingDay(_ assigneeId: String?, from: String) -> String {
+    /// The first day this person still has time in, from `from` or today on.
+    /// A day of rest counts only when it is `from`.
+    func nextWorkingDay(_ assigneeId: String?, from: String? = nil) -> String {
         let anyOf = whoseTime(assigneeId)
+        let first = from ?? today
         return days.first { date in
-            date >= from && anyOf.contains { person in
-                guard let day = person.days[date] else { return false }
+            date >= first && anyOf.contains { person in
+                guard let day = person.days[date], date == from || day.rest != true else { return false }
                 return !day.off && day.free < day.end
             }
-        } ?? from
+        } ?? first
     }
 
     /// One day starts when the person is next free, or anybody is with nobody going yet.

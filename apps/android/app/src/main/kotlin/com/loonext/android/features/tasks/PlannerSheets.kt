@@ -85,14 +85,14 @@ import kotlinx.coroutines.CancellationException
 
 private fun List<String>.toggled(value: String): List<String> = if (value in this) this - value else this + value
 
-/** Books a task, or changes a booking. [from] is the earliest day offered when no day was pressed. */
+/** Books a task, or changes a booking. [from] is the day in view, and the earliest one offered when none was pressed. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BookingSheet(
     /** The two weeks it was opened from. */
     opened: PlannerWeek,
     start: BookingStart,
-    from: String,
+    from: String?,
     busy: Boolean,
     error: String?,
     loadWeek: suspend (LocalDate) -> PlannerWeek,

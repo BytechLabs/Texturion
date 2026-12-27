@@ -52,7 +52,7 @@ struct BookingSheet: View {
         self.onOpenTask = onOpenTask
         let likely = week.likelyPeople(start)
         let date = start.booking?.date ?? start.date
-            ?? week.nextWorkingDay(likely.first, from: start.from ?? week.today)
+            ?? week.nextWorkingDay(likely.first, from: start.from)
         _taskId = State(initialValue: start.booking?.task_id ?? start.taskId)
         _people = State(initialValue: likely)
         hadCrew = start.booking.map { week.visit(of: $0).count > 1 } ?? false

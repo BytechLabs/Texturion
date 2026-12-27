@@ -58,6 +58,14 @@ describe("what a booking starts with", () => {
     })];
     expect(nextWorkingDay(week([], people), "sam", "2026-12-21")).toBe("2026-12-23");
   });
+
+  it("offers a weekend nobody said they work only when it is asked for", () => {
+    const day = { off: false, start: "08:00", end: "17:00", free: "08:00" };
+    const people = [person("sam", { "2026-12-26": { ...day, rest: true }, "2026-12-27": { ...day, rest: true }, "2026-12-28": day })];
+    const saturday = { ...week([], people), today: "2026-12-26", days: ["2026-12-26", "2026-12-27", "2026-12-28"] };
+    expect(nextWorkingDay(saturday, "sam")).toBe("2026-12-28");
+    expect(nextWorkingDay(saturday, "sam", "2026-12-27")).toBe("2026-12-27");
+  });
 });
 
 describe("who shares a row", () => {

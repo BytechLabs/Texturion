@@ -53,7 +53,8 @@ export interface PlannerPerson {
   own_hours: boolean;
   /** Days they are away, from today or the first day loaded on. */
   time_off: TimeOff[];
-  days: Record<string, { off: boolean; start: string; end: string; free: string }>;
+  /** `rest` is a weekend nobody said they work. */
+  days: Record<string, { off: boolean; rest?: boolean; start: string; end: string; free: string }>;
 }
 
 export interface PlannerTask {
@@ -190,13 +191,14 @@ export function usualTimes(week: PlannerWeek, task: PlannerTask | undefined, ass
   return { start: day.free, end: addMinutes(day.free, task?.minutes ?? USUAL_MINUTES) };
 }
 
-/** The first day this person still has time in, looking from `from`. */
-export function nextWorkingDay(week: PlannerWeek, assigneeId: string | undefined, from: string): string {
+/** The first day this person still has time in, from `from` or today on. A day of rest counts only when it is `from`. */
+export function nextWorkingDay(week: PlannerWeek, assigneeId: string | undefined, from?: string): string {
   const people = whoseTime(week, assigneeId);
-  return week.days.find((date) => date >= from && people.some(({ days }) => {
+  const first = from ?? week.today;
+  return week.days.find((date) => date >= first && people.some(({ days }) => {
     const day = days[date];
-    return day && !day.off && day.free < day.end;
-  })) ?? from;
+    return day && !day.off && (!day.rest || date === from) && day.free < day.end;
+  })) ?? first;
 }
 
 /** Everybody booked on the same task at the same time: one visit, which is moved and changed together. */

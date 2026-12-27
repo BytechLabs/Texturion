@@ -11905,6 +11905,7 @@ A task's page said "Book a time" and "Booked Wed 1 PM", and both left for the Pl
 - **"Book a time", "Book again" and the time a task is booked for open the visit's form over the task.** It is the Planner's own form, with the days that are full and the warnings. On a computer the time in the task list opens it too.
 - **The task stays behind it.** Saving or removing a visit comes back to the task, with Undo. The form has no link to the task there, since it is right behind.
 - **A visit whose day has passed is history.** It isn't pressed. "Book again" makes the next one, and the old one stays where it was.
+- **A new visit isn't put on a weekend by itself.** The form starts on the next day somebody works, by the rule of D265. A Saturday that is in view in the Planner, or pressed, is still taken as asked for. The server says which days those are, in `rest`.
 - **The visit being changed is the one that was pressed**, even when somebody moves it while the form is open. A visit is never booked a second time because the page behind learned of another time.
 - Somebody who can only read sees the same line, and it can't be pressed.
 - The Planner is for the whole week, and is opened from the task list.

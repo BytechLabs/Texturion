@@ -68,7 +68,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   const [taskId, setTaskId] = useState(editing?.task_id ?? start.taskId ?? "");
   const [people, setPeople] = useState(() => likelyPeople(week, start));
   const [dates, setDates] = useState(() =>
-    [editing?.date ?? start.date ?? nextWorkingDay(week, people[0], start.from ?? week.today)]);
+    [editing?.date ?? start.date ?? nextWorkingDay(week, people[0], start.from)]);
   const [typedTimes, setTypedTimes] = useState(editing ? { start: editing.start, end: editing.end } : null);
   const [text, setText] = useState<boolean>();
   const [later, setLater] = useState(false);

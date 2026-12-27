@@ -51,7 +51,14 @@ internal data class PlannerBooking(
 )
 
 @Serializable
-internal data class PlannerDay(val off: Boolean, val start: String, val end: String, val free: String)
+internal data class PlannerDay(
+    val off: Boolean,
+    val start: String,
+    val end: String,
+    val free: String,
+    /** A weekend nobody said they work. */
+    val rest: Boolean = false,
+)
 
 /** Whole days, both ends included. */
 @Serializable
@@ -406,15 +413,16 @@ internal fun PlannerWeek.likelyPeople(start: BookingStart): List<String> {
 private fun PlannerWeek.whoseTime(assigneeId: String?): List<PlannerPerson> =
     if (assigneeId == null) people else people.filter { it.id == assigneeId }
 
-/** The first day this person still has time in, looking from [from]. */
-internal fun PlannerWeek.nextWorkingDay(assigneeId: String?, from: String): String {
+/** The first day this person still has time in, from [from] or today on. A day of rest counts only when it is [from]. */
+internal fun PlannerWeek.nextWorkingDay(assigneeId: String?, from: String?): String {
     val anyOf = whoseTime(assigneeId)
+    val first = from ?: today
     return days.firstOrNull { date ->
-        date >= from && anyOf.any { person ->
+        date >= first && anyOf.any { person ->
             val day = person.days[date]
-            day != null && !day.off && day.free < day.end
+            day != null && !day.off && (!day.rest || date == from) && day.free < day.end
         }
-    } ?: from
+    } ?: first
 }
 
 /** One day starts when the person is next free, or anybody is with nobody going yet. Several days are whole working days. */

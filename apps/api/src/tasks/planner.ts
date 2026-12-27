@@ -55,8 +55,11 @@ export interface PlannerWeek {
     own_hours: boolean;
     /** Days they are away, from today on. */
     time_off: { id: string; from: string; to: string }[];
-    /** By date: whether they're off, their working day, and when they're next free. */
-    days: Record<string, { off: boolean; start: string; end: string; free: string }>;
+    /**
+     * By date: whether they're off, their working day, and when they're next free.
+     * `rest` is a weekend nobody said they work, so it isn't offered unless asked for.
+     */
+    days: Record<string, { off: boolean; rest: boolean; start: string; end: string; free: string }>;
   }[];
   tasks: {
     id: string;
@@ -138,6 +141,11 @@ export function hoursOn(plan: StoredPlan, day: DispatchDay, assigneeId: string) 
     : { off: day.closed, opens: day.opens_at, closes: day.closes_at };
 }
 
+function isRest(plan: StoredPlan, day: DispatchDay, assigneeId: string): boolean {
+  const { off, closes } = hoursOn(plan, day, assigneeId);
+  return !off && !closes && isWeekend(day.date);
+}
+
 function nextFree(plan: StoredPlan, day: DispatchDay, assigneeId: string, now: number): string {
   const { opens, closes } = hoursOn(plan, day, assigneeId);
   const opensAt = opens ? ms(opens) : instantAt(day.date, USUAL_START, plan.timezone) ?? ms(day.start);
@@ -204,7 +212,7 @@ function hasWorkLeft(plan: StoredPlan, day: DispatchDay, now: number): boolean {
     ms(block.starts_at) >= ms(day.start) && ms(block.starts_at) < ms(day.end));
   return visits || plan.members.some(({ id }) => {
     const { off, closes } = hoursOn(plan, day, id);
-    if (off || (!closes && isWeekend(day.date))) return false;
+    if (off || isRest(plan, day, id)) return false;
     return (closes ? ms(closes) : instantAt(day.date, USUAL_END, plan.timezone) ?? ms(day.end)) > now;
   });
 }
@@ -225,6 +233,7 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
         const { off, opens, closes } = hoursOn(plan, day, id);
         return [day.date, {
           off,
+          rest: isRest(plan, day, id),
           start: opens ? wallClock(ms(opens), plan.timezone).time : USUAL_START,
           end: closes ? wallClock(ms(closes), plan.timezone).time : USUAL_END,
           free: nextFree(plan, day, id, now),
