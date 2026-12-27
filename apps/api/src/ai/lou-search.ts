@@ -174,9 +174,9 @@ function started(words: string): string {
   return letters.length > LOU_SEARCH_WORDS_CHARS ? `${letters.slice(0, LOU_SEARCH_WORDS_CHARS).join("")}${CUT}` : words;
 }
 
-/** Whether a search handed over the start of a record's words and not all of them. */
+/** Whether a search handed over the start of a record's words and not all of them: only then are they longer than the start, by the three dots. */
 export function louSearchWordsCut(words: unknown): boolean {
-  return typeof words === "string" && words.endsWith(CUT) && Array.from(words).length > LOU_SEARCH_WORDS_CHARS;
+  return typeof words === "string" && Array.from(words).length > LOU_SEARCH_WORDS_CHARS;
 }
 
 function found(row: Record<string, unknown>): Record<string, unknown> | null {

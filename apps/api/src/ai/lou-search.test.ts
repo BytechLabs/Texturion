@@ -292,6 +292,8 @@ describe("the search tool", () => {
     // Three dots a customer typed at the end of a text that fits are the customer's.
     expect(louSearchWordsCut(`${"é".repeat(LOU_SEARCH_WORDS_CHARS - 1)}…`)).toBe(false);
     expect(louSearchWordsCut(null)).toBe(false);
+    // Three hundred signs of two halves each are three hundred letters, and fit.
+    expect(louSearchWordsCut("🚒".repeat(LOU_SEARCH_WORDS_CHARS))).toBe(false);
   });
 
   it("embeds the question that was checked, not the one that was sent", async () => {

@@ -2610,6 +2610,10 @@ describe("a value too long to show whole", () => {
     const signs = new LouLedger(TORONTO);
     signs.record("query", { table: "messages", columns: ["body"] }, { rows: [{ body: `a${"🚒".repeat(300)}` }], more: false });
     expect(shown("[[L1.1.body]]", signs, said)).toContain(`a${"🚒".repeat(199)}…” (cut here`);
+    // A text of little but blank lines is read to a bound, and what is past the bound was cut too.
+    const blank = new LouLedger(TORONTO);
+    blank.record("query", { table: "messages", columns: ["body"] }, { rows: [{ body: `Call me.${"\n".repeat(4100)}It is urgent.` }], more: false });
+    expect(shown("[[L1.1.body]]", blank, said)).toContain("“Call me.…” (cut here, the rest is in Loonext)");
     // The notice is the server's part, right after the record's.
     const parts = partsOf("[[L1.1.body]]\n[[L1.2.body]]", texts(), said);
     expect(parts[1]).toEqual({ kind: "server", text: " (cut here, the rest is in Loonext)" });
