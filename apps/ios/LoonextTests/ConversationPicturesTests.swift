@@ -312,6 +312,28 @@ final class ConversationPicturesTests: XCTestCase {
         try await keepBehind("conversation quote reminds behind the line", answers) { open in self.behindTheLine(open) }
     }
 
+    func testAQuoteWithSeveralPrices() async throws {
+        let prices = quoted.replacingOccurrences(
+            of: #""task":null"#,
+            with: #""task":null,"options":[{"name":"New 50 gallon heater","amount_cents":185000},{"name":"New tankless heater","amount_cents":395000}]"#
+        )
+        let draft = prices.replacingOccurrences(of: "viewed", with: "draft")
+            .replacingOccurrences(of: #"["remind","revise","accept","decline","withdraw"]"#, with: #"["send","edit","delete"]"#)
+        let no = prices.replacingOccurrences(of: "viewed", with: "declined")
+            .replacingOccurrences(of: #"["remind","revise","accept","decline","withdraw"]"#, with: #"["revise"]"#)
+            .replacingOccurrences(of: #""task":null"#, with: #""decided_at":"\#(at(0, 8, 0))","task":null"#)
+        let tasks = [task("t2", "Order the filters")]
+        try await keepConversation(
+            "conversation quote with prices", customer(tasks: tasks, owesMoney: false, quotes: [prices])
+        )
+        for (name, row) in [("offered", prices), ("draft", draft), ("declined", no)] {
+            try await keepBehind(
+                "conversation quote with prices \(name) behind the line",
+                customer(tasks: tasks, owesMoney: false, quotes: [row])
+            ) { open in self.behindTheLine(open) }
+        }
+    }
+
     private func behindTheLine(_ open: OpenConversation) -> some View {
         ScrollView {
             WorkPanel(

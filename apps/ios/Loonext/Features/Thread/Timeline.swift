@@ -735,7 +735,9 @@ func quoteEventLine(_ event: ConversationEvent, actor: String, locale: String? =
         "thread.sysQuoteDetail",
         [
             "line": line,
-            "amount": formatMoneyIn(cents, currency, audience: currency, locale: locale),
+            "amount": quotePrice(
+                cents, to: event.payload["highest_cents"]?.intValue, currency, locale: locale
+            ),
             "description": description,
         ]
     )

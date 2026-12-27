@@ -12,7 +12,7 @@ struct QuoteCustomerSheet: View {
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dismiss) private var dismiss
-    @State private var amount = ""
+    @State private var prices = [TypedPrice()]
     @State private var work = ""
     /// Nil until somebody presses it.
     @State private var remindChoice: Bool?
@@ -24,9 +24,10 @@ struct QuoteCustomerSheet: View {
         AppStrings.translate(appLocale, key, vars)
     }
 
-    private var cents: Int? {
-        guard let typed = parsePaymentAmountToCents(amount, locale: appLocale), typed > 0 else { return nil }
-        return typed
+    private var read: ReadPrices { readPrices(prices, locale: appLocale) }
+
+    private var isTyped: Bool {
+        prices.contains { !$0.name.isEmpty || !$0.amount.isEmpty } || !trimmedWork.isEmpty
     }
 
     private var trimmedWork: String { work.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -35,17 +36,15 @@ struct QuoteCustomerSheet: View {
 
     private var sendLabel: String {
         if busy { return t("quotes.sending") }
-        guard let cents else { return t("quotes.sendQuote") }
-        let money = formatMoneyIn(cents, currency, audience: currency, locale: appLocale)
-        return t("quotes.sendFor", ["amount": money])
+        guard let price = read.label(currency, locale: appLocale) else { return t("quotes.sendQuote") }
+        return t("quotes.sendFor", ["amount": price])
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(t("quotes.amountLabel"), text: $amount)
-                        .keyboardType(.decimalPad)
+                    QuotePrices(prices: $prices)
                     TextField(t("quotes.descriptionLabel"), text: $work, axis: .vertical)
                     RemindChoice(isOn: Binding(get: { autoRemind }, set: { remindChoice = $0 }))
                 } footer: {
@@ -72,13 +71,15 @@ struct QuoteCustomerSheet: View {
             }
         }
         .task { lastReminded = (try? await quotes.lastReminded(companyId: companyId)) ?? false }
-        .onChange(of: [amount, work]) { problem = nil }
-        .interactiveDismissDisabled(busy || !amount.isEmpty || !trimmedWork.isEmpty)
+        .onChange(of: prices) { problem = nil }
+        .onChange(of: work) { problem = nil }
+        .interactiveDismissDisabled(busy || isTyped)
     }
 
     private func save(sendNow: Bool) async {
-        guard let cents else {
-            problem = t("quotes.needAmount")
+        let read = read
+        guard let cents = read.amountCents, read.missing == nil else {
+            problem = t(read.missing ?? "quotes.needAmount")
             return
         }
         guard !trimmedWork.isEmpty else {
@@ -91,7 +92,7 @@ struct QuoteCustomerSheet: View {
         do {
             let quote = try await quotes.create(
                 companyId: companyId, contactId: contactId,
-                amountCents: cents, description: trimmedWork, expiresAt: Quotes.defaultExpiry(),
+                amountCents: cents, options: read.options, description: trimmedWork, expiresAt: Quotes.defaultExpiry(),
                 autoRemind: autoRemind
             )
             if sendNow { await send(quote.id) }

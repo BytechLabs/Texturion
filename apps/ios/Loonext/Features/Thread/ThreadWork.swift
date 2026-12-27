@@ -312,7 +312,7 @@ private struct LeadWords {
     }
 
     private func quote(_ kind: LeadKind, _ row: Quote) -> LeadLine {
-        let said = ["amount": whole(row.amountLabel(locale: locale))]
+        let said = ["amount": row.amountLabel(locale: locale)]
         if kind == .undelivered {
             return undelivered(
                 row.id, title: t("thread.leadQuoteFailed", said), detail: row.description, row.failed_text

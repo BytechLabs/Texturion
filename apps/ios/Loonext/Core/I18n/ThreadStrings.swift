@@ -87,6 +87,15 @@ enum ThreadStrings {
             "quotes.quoteFor": "Quote for {name}",
             "quotes.sendFor":
                 "Send for {amount}",
+            "quotes.addPrice": "Add another price",
+            "quotes.priceName": "Name",
+            "quotes.priceNameOf": "Name of price {number}",
+            "quotes.priceAmountOf": "Amount of price {number}",
+            "quotes.removePrice": "Remove price {number}",
+            "quotes.needPriceNames": "Give each price a name. The customer picks between them.",
+            "quotes.priceRange": "{low} to {high}",
+            "quotes.leadSaidNoToPrices": "Said no to every price",
+            "quotes.whichPrice": "Which price did they say yes to?",
             "quotes.sending":
                 "Sending…",
             "quotes.saveDraft":
@@ -913,6 +922,15 @@ enum ThreadStrings {
             "quotes.quoteFor": "Devis pour {name}",
             "quotes.sendFor":
                 "Envoyer pour {amount}",
+            "quotes.addPrice": "Ajouter un autre prix",
+            "quotes.priceName": "Nom",
+            "quotes.priceNameOf": "Nom du prix {number}",
+            "quotes.priceAmountOf": "Montant du prix {number}",
+            "quotes.removePrice": "Retirer le prix {number}",
+            "quotes.needPriceNames": "Donnez un nom à chaque prix. Le client choisit entre eux.",
+            "quotes.priceRange": "{low} à {high}",
+            "quotes.leadSaidNoToPrices": "A dit non à tous les prix",
+            "quotes.whichPrice": "À quel prix le client a-t-il dit oui ?",
             "quotes.sending":
                 "Envoi…",
             "quotes.saveDraft":

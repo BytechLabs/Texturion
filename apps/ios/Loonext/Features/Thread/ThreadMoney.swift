@@ -20,6 +20,8 @@ final class ThreadMoneyState {
     var quoteToWithdraw: Quote?
     var quoteToUndo: Quote?
     var quoteToDecline: Quote?
+    /// They said yes to one of its prices, and somebody has to say which (D282).
+    var quoteToAccept: Quote?
     var quoteToDelete: Quote?
 
     func retry() {
@@ -117,7 +119,12 @@ private extension ThreadMoneyState {
             isAsking = true
         case .revise: form.revise(quote)
         case .edit: form.edit(quote)
-        case .saidYes: Task { await recordYes(quote, locale: locale) }
+        case .saidYes:
+            if quote.options == nil {
+                Task { await recordYes(quote, locale: locale) }
+            } else {
+                quoteToAccept = quote
+            }
         case .withdraw: quoteToWithdraw = quote
         case .decline: quoteToDecline = quote
         case .undo: quoteToUndo = quote
@@ -134,15 +141,21 @@ private extension ThreadMoneyState {
             undo: { Task { _ = await self.quotes?.setReminders(quote, on: true, locale: locale) } }
         )
     }
+}
 
+extension ThreadMoneyState {
     /// Heard on the phone. The line then offers to book the work, so a slip is only undone.
-    func recordYes(_ quote: Quote, locale: String?) async {
-        guard await quotes?.decide(quote, action: "accept", locale: locale) == true else { return }
+    @discardableResult
+    func recordYes(_ quote: Quote, option: Int? = nil, locale: String?) async -> Bool {
+        guard await quotes?.decide(quote, action: "accept", option: option, locale: locale) == true else {
+            return false
+        }
         AppRouter.shared.notice = Toast.undoable(
             id: AppRouter.newNoticeId(),
             text: AppStrings.translate(locale, "quotes.markAccepted"),
             locale: locale,
             undo: { Task { await self.quotes?.decide(quote, action: "undo-acceptance", locale: locale) } }
         )
+        return true
     }
 }

@@ -112,6 +112,12 @@ enum Quotes {
 
 // MARK: - The wire
 
+/// One of the prices a customer can pick from (D282).
+struct QuoteOption: Codable, Sendable, Equatable {
+    let name: String
+    let amount_cents: Int
+}
+
 /// One quote, as it stands right now.
 ///
 /// `effective_status` IS on the wire and is deliberately not what the UI reads —
@@ -120,6 +126,7 @@ struct Quote: Codable, Sendable, Identifiable {
     let id: String
     @Default<DefaultEmptyString> var conversation_id: String
     @Default<DefaultEmptyString> var contact_id: String
+    /// The lowest price while they can still pick one of `options`, then the one they picked (D282).
     @Default<DefaultZero> var amount_cents: Int
     /// The money THIS quote is in. A quote is denominated when it is written,
     /// and a workspace that later changes billing currency must not restate old
@@ -132,6 +139,10 @@ struct Quote: Codable, Sendable, Identifiable {
     var viewed_at: String?
     var decided_at: String?
     var created_at: String?
+    /// Two or three prices to pick between. Nil for a quote with one price.
+    var options: [QuoteOption]? = nil
+    /// Which of them they said yes to, counted from 0.
+    var chosen_option: Int? = nil
     /// #722: What this member may do to the quote now (send). Nil from an older API, and nil keeps the screen's own check.
     var allowed_actions: [String]? = nil
     var failed_text: FailedText? = nil
@@ -162,9 +173,14 @@ struct Quote: Codable, Sendable, Identifiable {
         BillingCurrency(rawValue: currency.lowercased()) ?? .usd
     }
 
+    /// The most it can come to, while they can still pick.
+    var highestCents: Int? {
+        chosen_option == nil ? options?.map(\.amount_cents).max() : nil
+    }
+
     /// The amount, through the money formatter rather than typed (#522).
     func amountLabel(locale: String?) -> String {
-        formatMoneyIn(amount_cents, billingCurrency, audience: billingCurrency, locale: locale)
+        quotePrice(amount_cents, to: highestCents, billingCurrency, locale: locale)
     }
 }
 
@@ -203,6 +219,27 @@ private struct LastQuoteChoice: Codable, Sendable {
 struct QuotesApi: Sendable {
     let api: ApiClient
 
+    private func offer(
+        _ amountCents: Int, _ options: [QuoteOption]?, description: String, expiresAt: String, autoRemind: Bool
+    ) -> [String: JSONValue] {
+        let prices = options.map { options in
+            JSONValue.array(options.map {
+                .object(["name": .string($0.name), "amount_cents": .number(Double($0.amount_cents))])
+            })
+        }
+        return [
+            // Cents, as an integer, named so. A float amount in dollars is
+            // how a money feature ships a rounding bug that only shows up
+            // on some amounts.
+            "amount_cents": .number(Double(amountCents)),
+            // Said for one price too, so changing a quote takes the others away.
+            "options": prices ?? .null,
+            "description": .string(description),
+            "expires_at": .string(expiresAt),
+            "auto_remind": .bool(autoRemind),
+        ]
+    }
+
     func forConversation(
         companyId: String,
         conversationId: String
@@ -230,22 +267,17 @@ struct QuotesApi: Sendable {
         companyId: String,
         conversationId: String,
         amountCents: Int,
+        options: [QuoteOption]?,
         description: String,
         expiresAt: String,
         autoRemind: Bool,
         /// The quote this one stands in for, withdrawn once this one is sent.
         replaces: String? = nil
     ) async throws -> Quote {
-        var body: [String: JSONValue] = [
-            "conversation_id": .string(conversationId),
-            // Cents, as an integer, named so. A float amount in dollars is
-            // how a money feature ships a rounding bug that only shows up
-            // on some amounts.
-            "amount_cents": .number(Double(amountCents)),
-            "description": .string(description),
-            "expires_at": .string(expiresAt),
-            "auto_remind": .bool(autoRemind),
-        ]
+        var body = offer(
+            amountCents, options, description: description, expiresAt: expiresAt, autoRemind: autoRemind
+        )
+        body["conversation_id"] = .string(conversationId)
         if let replaces { body["replaces_quote_id"] = .string(replaces) }
         return try await api.post("/v1/quotes", body: JSONValue.object(body), companyId: companyId)
     }
@@ -255,21 +287,16 @@ struct QuotesApi: Sendable {
         companyId: String,
         contactId: String,
         amountCents: Int,
+        options: [QuoteOption]?,
         description: String,
         expiresAt: String,
         autoRemind: Bool
     ) async throws -> Quote {
-        try await api.post(
-            "/v1/quotes",
-            body: JSONValue.object([
-                "contact_id": .string(contactId),
-                "amount_cents": .number(Double(amountCents)),
-                "description": .string(description),
-                "expires_at": .string(expiresAt),
-                "auto_remind": .bool(autoRemind),
-            ]),
-            companyId: companyId
+        var body = offer(
+            amountCents, options, description: description, expiresAt: expiresAt, autoRemind: autoRemind
         )
+        body["contact_id"] = .string(contactId)
+        return try await api.post("/v1/quotes", body: JSONValue.object(body), companyId: companyId)
     }
 
     /// Whether a new quote starts out reminding the customer by itself: as the last one did.
@@ -299,28 +326,28 @@ struct QuotesApi: Sendable {
         companyId: String,
         quoteId: String,
         amountCents: Int,
+        options: [QuoteOption]?,
         description: String,
         expiresAt: String,
         autoRemind: Bool
     ) async throws -> Quote {
-        try await api.patch(
-            "/v1/quotes/\(quoteId)",
-            body: JSONValue.object([
-                "amount_cents": .number(Double(amountCents)),
-                "description": .string(description),
-                "expires_at": .string(expiresAt),
-                "auto_remind": .bool(autoRemind),
-            ]),
-            companyId: companyId
+        let body = offer(
+            amountCents, options, description: description, expiresAt: expiresAt, autoRemind: autoRemind
         )
+        return try await api.patch("/v1/quotes/\(quoteId)", body: JSONValue.object(body), companyId: companyId)
     }
 
     func deleteDraft(companyId: String, quoteId: String) async throws {
         try await api.delete("/v1/quotes/\(quoteId)", companyId: companyId)
     }
 
-    func decide(companyId: String, quoteId: String, action: String, reason: String? = nil) async throws {
-        let body = reason.map { JSONValue.object(["reason": .string($0)]) }
+    /// `option` is the price they said yes to, on a quote with several.
+    func decide(
+        companyId: String, quoteId: String, action: String, reason: String? = nil, option: Int? = nil
+    ) async throws {
+        var body: JSONValue?
+        if let reason { body = .object(["reason": .string(reason)]) }
+        if let option { body = .object(["option": .number(Double(option))]) }
         let _: [String: Bool] = try await api.post(
             "/v1/quotes/\(quoteId)/\(action)", body: body, companyId: companyId
         )

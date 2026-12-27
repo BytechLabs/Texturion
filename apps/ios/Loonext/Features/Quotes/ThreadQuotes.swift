@@ -87,8 +87,8 @@ final class ThreadQuotesModel {
 
     /// The saved draft's id, or nil with the refusal in `notice`.
     func save(
-        quoteId: String?, replaces: String?, amountCents: Int, description: String, autoRemind: Bool,
-        locale: String?
+        quoteId: String?, replaces: String?, amountCents: Int, options: [QuoteOption]?, description: String,
+        autoRemind: Bool, locale: String?
     ) async -> String? {
         notice = nil
         busy = true
@@ -99,13 +99,13 @@ final class ThreadQuotesModel {
             if let quoteId {
                 saved = try await quotes.edit(
                     companyId: companyId, quoteId: quoteId,
-                    amountCents: amountCents, description: description, expiresAt: expires,
+                    amountCents: amountCents, options: options, description: description, expiresAt: expires,
                     autoRemind: autoRemind
                 )
             } else {
                 saved = try await quotes.create(
                     companyId: companyId, conversationId: conversationId,
-                    amountCents: amountCents, description: description, expiresAt: expires,
+                    amountCents: amountCents, options: options, description: description, expiresAt: expires,
                     autoRemind: autoRemind, replaces: replaces
                 )
             }
@@ -155,12 +155,16 @@ final class ThreadQuotesModel {
     }
 
     @discardableResult
-    func decide(_ quote: Quote, action: String, reason: String? = nil, locale: String?) async -> Bool {
+    func decide(
+        _ quote: Quote, action: String, reason: String? = nil, option: Int? = nil, locale: String?
+    ) async -> Bool {
         notice = nil
         sendingId = quote.id
         defer { sendingId = nil }
         do {
-            try await quotes.decide(companyId: companyId, quoteId: quote.id, action: action, reason: reason)
+            try await quotes.decide(
+                companyId: companyId, quoteId: quote.id, action: action, reason: reason, option: option
+            )
             await load()
             return true
         } catch {
@@ -202,7 +206,7 @@ final class ThreadQuotesModel {
 final class QuoteForm {
     /// A new one was asked for.
     var isNew = false
-    var amount = ""
+    var prices = [TypedPrice()]
     var work = ""
     /// Nil until somebody presses it.
     var remindChoice: Bool?
@@ -234,14 +238,14 @@ final class QuoteForm {
     func close() {
         editId = nil
         revising = nil
-        amount = ""
+        prices = [TypedPrice()]
         work = ""
         remindChoice = nil
         isNew = false
     }
 
     private func fill(from quote: Quote) {
-        amount = typedAmount(quote.amount_cents)
+        prices = typedPrices(of: quote)
         work = quote.description
         remindChoice = quote.auto_remind
     }
@@ -254,7 +258,7 @@ struct ThreadQuotesHost: ViewModifier {
     let companyId: String
     let conversationId: String
     let quoteChangedTick: Int
-    /// Why a press on a line did nothing. The form and the decline sheet say it themselves.
+    /// Why a press on a line did nothing. The form and the sheets say it themselves.
     let onNotice: @MainActor (String) -> Void
     @Bindable var money: ThreadMoneyState
 
@@ -279,6 +283,13 @@ struct ThreadQuotesHost: ViewModifier {
                 confirmLabel: t("quotes.undoAcceptance")
             ) { quote in
                 Task { await money.quotes?.decide(quote, action: "undo-acceptance", locale: appLocale) }
+            }
+            .sheet(item: $money.quoteToAccept) { quote in
+                AcceptedPriceSheet(quote: quote, model: money.quotes) { option in
+                    if await money.recordYes(quote, option: option, locale: appLocale) { money.quoteToAccept = nil }
+                } onDismiss: {
+                    money.quoteToAccept = nil
+                }
             }
             .sheet(item: $money.quoteToDecline) { quote in
                 DeclineQuoteSheet(quote: quote, model: money.quotes) { money.quoteToDecline = nil }
@@ -311,8 +322,46 @@ struct ThreadQuotesHost: ViewModifier {
                 Task { await money.quotes?.load() }
             }
             .onChange(of: money.quotes?.notice) { _, notice in
-                if let notice, !money.form.isOpen, money.quoteToDecline == nil { onNotice(notice) }
+                let isAsking = money.quoteToDecline != nil || money.quoteToAccept != nil
+                if let notice, !money.form.isOpen, !isAsking { onNotice(notice) }
             }
+    }
+}
+
+/// "They said yes" to a quote with several prices: which one (D282).
+struct AcceptedPriceSheet: View {
+    let quote: Quote
+    let model: ThreadQuotesModel?
+    let onAccept: @MainActor (_ option: Int) async -> Void
+    let onDismiss: @MainActor () -> Void
+
+    @Environment(\.appLocale) private var appLocale
+    @State private var chosen: Int?
+
+    private var choices: [ChoiceOption<Int>] {
+        (quote.options ?? []).enumerated().map { index, option in
+            ChoiceOption(
+                index, title: option.name,
+                detail: quotePrice(option.amount_cents, quote.billingCurrency, locale: appLocale)
+            )
+        }
+    }
+
+    var body: some View {
+        let isSaving = model?.sendingId == quote.id
+        ConfirmSheet(
+            title: AppStrings.translate(appLocale, "quotes.whichPrice"),
+            message: nil,
+            confirmLabel: AppStrings.translate(appLocale, "quotes.markAccepted"),
+            pending: isSaving,
+            error: model?.notice,
+            confirmEnabled: chosen != nil,
+            onConfirm: { if let chosen { Task { await onAccept(chosen) } } },
+            onDismiss: onDismiss
+        ) {
+            ChoiceCards(options: choices, selected: chosen, enabled: !isSaving) { chosen = $0 }
+                .padding(.top, 8)
+        }
     }
 }
 
@@ -377,13 +426,9 @@ struct QuoteFormView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             InlineError(model.notice)
-            HStack(spacing: 6) {
-                TextField(t("quotes.amountLabel"), text: $form.amount)
-                    .keyboardType(.decimalPad)
-                    .textFieldStyle(.roundedBorder)
-                CloseFormButton { form.dismiss() }
-                    .disabled(model.busy)
-            }
+            QuotePrices(prices: $form.prices, onClose: { form.dismiss() })
+                .textFieldStyle(.roundedBorder)
+                .disabled(model.busy)
             TextField(t("quotes.descriptionLabel"), text: $form.work, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .padding(.trailing, 10)
@@ -430,17 +475,18 @@ struct QuoteFormView: View {
     }
 
     private var sendLabel: String {
-        guard let cents = parsePaymentAmountToCents(form.amount, locale: appLocale), cents > 0 else {
+        let money = model.rows.first { $0.id == form.quoteId }?.billingCurrency ?? currency
+        guard let price = readPrices(form.prices, locale: appLocale).label(money, locale: appLocale) else {
             return t("quotes.sendQuote")
         }
-        let money = model.rows.first { $0.id == form.quoteId }?.billingCurrency ?? currency
-        return t("quotes.sendFor", ["amount": formatMoneyIn(cents, money, audience: money, locale: appLocale)])
+        return t("quotes.sendFor", ["amount": price])
     }
 
     /// The draft is saved first either way, so a text that fails loses nothing typed.
     private func submit(sendNow: Bool) async {
-        guard let cents = parsePaymentAmountToCents(form.amount, locale: appLocale), cents > 0 else {
-            model.notice = t("quotes.needAmount")
+        let read = readPrices(form.prices, locale: appLocale)
+        guard let cents = read.amountCents, read.missing == nil else {
+            model.notice = t(read.missing ?? "quotes.needAmount")
             return
         }
         let work = form.work.trimmingCharacters(in: .whitespaces)
@@ -452,6 +498,7 @@ struct QuoteFormView: View {
             quoteId: form.editId,
             replaces: form.revising?.id,
             amountCents: cents,
+            options: read.options,
             description: work,
             autoRemind: autoRemind,
             locale: appLocale
@@ -548,12 +595,17 @@ func quoteLine(
         tone = .failed
     }
 
+    var title = quoteTitle(status)
+    // A no is to all of them.
+    if status == QuoteStatus.declined, quote.options != nil { title = "quotes.leadSaidNoToPrices" }
+    if failed != nil { title = "thread.leadQuoteFailed" }
+
     return MoneyLine(
         id: quote.id,
         rank: rank,
         symbol: symbol,
         tone: tone,
-        title: t(failed == nil ? quoteTitle(status) : "thread.leadQuoteFailed", ["amount": money]),
+        title: t(title, ["amount": money]),
         state: stands.isEmpty ? nil : stands.joined(separator: ", "),
         detail: quote.description,
         main: next.first.map { first in

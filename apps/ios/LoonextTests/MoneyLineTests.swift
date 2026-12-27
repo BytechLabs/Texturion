@@ -97,6 +97,14 @@ final class MoneyLineTests: XCTestCase {
         }
     }
 
+    func testAQuoteWithSeveralPricesSaysHowFarItGoesAndANoIsToAllOfThem() throws {
+        let prices = #","options":[{"name":"Repair","amount_cents":48000},{"name":"New","amount_cents":395000}]"#
+        XCTAssertEqual(line(try quote("sent", [], prices)).title, "Quote for $480 to $3,950")
+        XCTAssertEqual(line(try quote("draft", ["send"], prices)).main?.label, "Send for $480 to $3,950")
+        XCTAssertEqual(line(try quote("declined", ["revise"], prices)).title, "Said no to every price")
+        XCTAssertEqual(line(try quote("accepted", [], prices + #","chosen_option":0"#)).title, "Said yes to $480")
+    }
+
     func testNothingIsOfferedToSomebodyWhoOnlyWatches() throws {
         let shown = line(try quote("draft", ["send"], lost), canAct: false)
         XCTAssertNil(shown.main)
