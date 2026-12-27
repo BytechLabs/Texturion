@@ -138,9 +138,9 @@ final class AuthManager {
     }
 
     func verifyEmailCode(_ type: EmailCodeType, email: String, code: String) async throws {
-        let session = try await auth.verifyEmailCode(type, email: email, code: code).session
-        isChoosingPassword = type == .recovery
-        sessionStore.save(session)
+        let verified = try await auth.verifyEmailCode(type, email: email, code: code)
+        isChoosingPassword = type == .recovery || verified.user.hasPassword == false
+        sessionStore.save(verified.session)
     }
 
     func doneChoosingPassword() {
