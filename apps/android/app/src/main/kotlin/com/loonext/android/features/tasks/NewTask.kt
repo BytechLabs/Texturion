@@ -19,6 +19,7 @@ import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.net.pathSegment
+import com.loonext.android.core.time.workspaceZone
 import com.loonext.android.features.compose.AiOutcome
 import com.loonext.android.ui.common.formatPhone
 import java.time.ZoneId
@@ -199,7 +200,7 @@ internal class NewTaskState(val start: NewTaskStart) {
      */
     fun read(context: QuickAddContext): NewTask {
         val parsed = parseQuickAdd(if (start.source == null) title else "", context)
-        val parsedDue = dueFromInstant(parsed.dueAt, ZoneId.of(context.timeZone))
+        val parsedDue = dueFromInstant(parsed.dueAt, workspaceZone(context.timeZone))
             ?.let { if (parsed.dueHasTime) it else it.copy(time = null) }
         val parsedLabels = parsed.labels
             .filter { label -> label.name !in removedLabels && addedLabels.none { it.id == label.id } }
