@@ -106,7 +106,7 @@ private struct SoftphoneNotice: View {
         .padding(.leading, 14)
         .padding(.trailing, 4)
         .padding(.vertical, 6)
-        .glassEffect(.regular)
+        .floatingNotice()
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
     }

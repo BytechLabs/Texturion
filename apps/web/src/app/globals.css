@@ -17,6 +17,10 @@
  */
 @custom-variant dark (&:is(.dark *));
 
+/* The keyboard's box, kept off what a mouse or a finger pressed (pointer-focus.tsx). A field always shows it.
+   The browser's own box goes with it, in the base layer below. */
+@custom-variant focus-visible (&:focus-visible:where(html:not([data-pointer]) *, input, textarea, [contenteditable]));
+
 /*
  * Loonext design tokens (DESIGN.md G2) — shadcn/ui CSS-variable convention,
  * light + dark. Warm stone neutrals, one confident "petrol" accent
@@ -270,6 +274,10 @@
 }
 
 @layer base {
+  html[data-pointer] :focus-visible:not(input, textarea, [contenteditable]) {
+    outline: none;
+  }
+
   * {
     /* #238 — the DEFAULT outline colour, opaque. It was `outline-ring/50`,
        shadcn's stock softening, and the 50% was the whole bug: `--ring` is

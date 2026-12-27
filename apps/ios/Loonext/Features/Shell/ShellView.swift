@@ -594,46 +594,36 @@ struct ShellView: View {
     /// it (pill, FAB, call chip, toast included) — the Android `Box` where the
     /// route host draws above the shell.
     private var tabShell: some View {
-        // #228: the five `Tab` titles below are deliberately NOT extracted.
-        // Every one of them carries `.toolbar(.hidden, for: .tabBar)`, so the
-        // system tab bar never draws and these strings never reach a reader —
-        // the labels somebody actually sees and hears are the pill nav's
-        // `.accessibilityLabel`s, which ARE translated. Leaving them English
-        // costs nothing; reaching for a `Tab` initializer overload that cannot
-        // be compiled on this machine costs a red `Gate / iOS`.
+        // The system tab bar never draws, so the tabs carry no title. The names people see and hear
+        // are the pill's.
         TabView(selection: $tab) {
-            Tab("For you", systemImage: "bolt", value: ShellTab.forYou) {
-                ForYouTab(
-                    graph: graph,
-                    companyId: companyId,
-                    me: hydratedMe,
-                    readState: notifReadState,
-                    onOpenNotifications: { activeSheet = .notifications },
-                    onSwitchWorkspace: { root.switchWorkspace($0) }
-                )
+            ForYouTab(
+                graph: graph,
+                companyId: companyId,
+                me: hydratedMe,
+                readState: notifReadState,
+                onOpenNotifications: { activeSheet = .notifications },
+                onSwitchWorkspace: { root.switchWorkspace($0) }
+            )
+            .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
+            .toolbar(.hidden, for: .tabBar)
+            .tag(ShellTab.forYou)
+            conversations
                 .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
                 .toolbar(.hidden, for: .tabBar)
-            }
-            Tab("Conversations", systemImage: "tray", value: ShellTab.conversations) {
-                conversations
-                    .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
-                    .toolbar(.hidden, for: .tabBar)
-            }
-            Tab("Tasks", systemImage: "checklist", value: ShellTab.tasks) {
-                TasksTab(graph: graph, companyId: companyId, me: hydratedMe)
-                    .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
-                    .toolbar(.hidden, for: .tabBar)
-            }
-            Tab("Lou", systemImage: "circle.dotted", value: ShellTab.lou) {
-                LouTab(graph: graph, companyId: companyId, me: hydratedMe)
-                    .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
-                    .toolbar(.hidden, for: .tabBar)
-            }
-            Tab("Contacts", systemImage: "person.2", value: ShellTab.contacts) {
-                ContactsTab(graph: graph, companyId: companyId, me: hydratedMe, onContactDeleted: showContactDeletion)
-                    .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
-                    .toolbar(.hidden, for: .tabBar)
-            }
+                .tag(ShellTab.conversations)
+            TasksTab(graph: graph, companyId: companyId, me: hydratedMe)
+                .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(ShellTab.tasks)
+            LouTab(graph: graph, companyId: companyId, me: hydratedMe)
+                .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(ShellTab.lou)
+            ContactsTab(graph: graph, companyId: companyId, me: hydratedMe, onContactDeleted: showContactDeletion)
+                .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(ShellTab.contacts)
         }
         .tint(BrandColor.olive)
         .overlay { bottomFade }
