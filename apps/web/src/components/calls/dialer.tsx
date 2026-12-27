@@ -32,6 +32,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from "sonner";
 
+import { formatNanpAsYouType } from "@/components/inbox/e164";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { Button } from "@/components/ui/button";
 import {
@@ -240,7 +241,7 @@ export function Dialer(props: DialerProps) {
             role="status"
             className="min-h-[2.25rem] text-center text-2xl font-medium tabular-nums tracking-wide"
           >
-            {digits || (
+            {formatNanpAsYouType(digits) || (
               <span className="text-app-muted-2">
                 {t("shell.enterANumber")}
               </span>
