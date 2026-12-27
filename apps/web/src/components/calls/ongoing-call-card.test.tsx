@@ -78,7 +78,7 @@ describe("liveDurationLabel (#210, pure)", () => {
     expect(liveDurationLabel(anchor, at(0))).toBe("0:00");
     expect(liveDurationLabel(anchor, at(7))).toBe("0:07");
     expect(liveDurationLabel(anchor, at(65))).toBe("1:05");
-    expect(liveDurationLabel(anchor, at(3672))).toBe("61:12");
+    expect(liveDurationLabel(anchor, at(3672))).toBe("1:01:12");
   });
 
   it("clamps clock skew — never a negative tick", () => {
