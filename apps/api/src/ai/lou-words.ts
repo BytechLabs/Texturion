@@ -232,6 +232,43 @@ const OLDEST = list("first oldest earliest next upcoming premier première proch
 /** Words for all of them taken together: true beside a count or a sum, and of one row never. */
 const TALLY = list("total totals together altogether sum count combined overall ensemble somme totalité");
 
+/** How a sentence that speaks to the person opens: an offer, a condition, a courtesy. */
+const SPEAKS_TO = list(
+  `want let if say tell please sure okay ok sorry thanks thank hi hello to just happy glad
+   voulez souhaitez si dites pour désolé désolée merci bonjour`,
+);
+/** Opens a line over a draft, and nothing else. */
+const OVER_A_DRAFT = list("here voici");
+const I_OR_YOU = list("i you je j vous");
+/** After I or you: what one can, could, will or need not do. "You got it" and "I see she paid" open otherwise. */
+const CAN = list(
+  `can can't cannot could couldn't may might would wouldn't should shouldn't will won't need don't didn't
+   peux pouvez pourriez pourrais devriez devez ne n`,
+);
+const STOPPED = /[.!]["”»)\s]*$/u;
+
+/**
+ * After a lookup, a sentence of Lou's own that shows no finding speaks to the person: it asks,
+ * offers, or says what Lou or they can do. "Riley settled the bill." states something about a
+ * record with nothing shown to read it against, and no list of such sentences could be
+ * finished, so the shape is held instead: a question, an offer, or I or you with can, could,
+ * will, would or may.
+ */
+export function louSpeaksToPerson(sentence: string): boolean {
+  const [first, second = "", third = ""] = tokens(sentence).map((word) => word.replaceAll("’", "'"));
+  if (first === undefined) return true;
+  if (/\?["”»)\s]*$/u.test(sentence)) return true;
+  if (SPEAKS_TO.has(first)) return true;
+  const [who = "", short] = first.split("'");
+  if (OVER_A_DRAFT.has(who)) return !STOPPED.test(sentence);
+  if (!I_OR_YOU.has(who)) return false;
+  if (short !== undefined) return short === "ll" || short === "d";
+  return CAN.has(second) || ((second === "do" || second === "did") && third === "not");
+}
+
+export const LOU_OWN_PROBLEM =
+  'After a lookup, a sentence of your own that shows nothing speaks to the person: a question, an offer, or what you or they can do, such as "Want me to draft a reply?", "I can list them." or "You can change that in the app." It says nothing about a record. What is so in the records goes in by reference, in the sentence that shows it.';
+
 export interface LouBeside {
   /** What the records shown stand behind: what they are called, a column shown that holds a value, a status shown, what the lookup asked for. */
   readonly backed: ReadonlySet<string>;
@@ -281,7 +318,7 @@ export function louBesideProblems(text: string, beside: LouBeside): string[] {
   if (other.size > 0) {
     const said = [...other].slice(0, 4).map((word) => `"${word}"`).join(", ");
     out.push(
-      `Beside what was found, your own words only join. ${said} would say something about the record, and that is the record's to say: show its status, its time or its text by reference, or leave the word out. What fits beside a finding: joining words (the, is, has, for, with, on, from), what the records are called (task, customer), the name of a column you show that holds a value (due, status) and what the lookup looked for. What you make of it goes in a sentence of its own, with no reference in it.`,
+      `Beside what was found, your own words only join. ${said} would say something about the record, and that is the record's to say: show its status, its time or its text by reference, or leave the word out. What fits beside a finding: joining words (the, is, has, for, with, on, from), what the records are called (task, customer), the name of a column you show that holds a value (due, status) and what the lookup looked for. An offer or advice goes in a sentence of its own that shows nothing and speaks to the person, such as: Want me to draft a reply?`,
     );
   }
   return out.slice(0, 3);

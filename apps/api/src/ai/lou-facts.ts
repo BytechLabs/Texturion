@@ -43,11 +43,13 @@ import { LOU_FOLLOWS, LOU_READABLE } from "./lou-query";
 import {
   LOU_AGREE_PROBLEM,
   LOU_AGREES_SHORT,
+  LOU_OWN_PROBLEM,
   louBesideProblems,
   louDayWord,
   louEverydayWord,
   louKindWord,
   louSpeaksOfRecords,
+  louSpeaksToPerson,
   louStandingProblem,
   louStandingWords,
   louWordProblems,
@@ -676,7 +678,7 @@ export function louKept<C>(
 export type LouRendered =
   | { readonly ok: true; readonly text: string; readonly parts: readonly LouPart[]; readonly used: readonly string[] }
   /** `problems` are words for the model, written here. They quote nothing from a record. */
-  | { readonly ok: false; readonly problems: readonly string[] };
+  | { readonly ok: false; readonly problems: readonly string[]; readonly used: readonly string[] };
 
 const REFERENCE = /\[\[([^\]\n]{1,200})\]\]/g;
 /** What the model says of its own knowledge or working: shown marked as its own. */
@@ -891,6 +893,17 @@ const COLUMN_WORDS: Readonly<Record<string, string>> = {
   email: "courriel",
   role: "rôle",
 };
+
+/** What a record is called for what it does not have yet, by table and column: a task with no done time is open. */
+const WITHOUT: Readonly<Record<string, string>> = {
+  "tasks.done_at": "open ouvert ouverte ouverts ouvertes",
+  "payment_requests.paid_at": "unpaid impayé impayée impayés impayées",
+};
+
+/** A sentence that a full stop, a question mark or an exclamation mark ended. Three dots end nothing. */
+const ENDED = /(?<![.…])[.!?]["”»)\s]*$/u;
+/** Where a sentence ends inside Lou's words. */
+const SENTENCE_END = /\n|;|[.!?]+["”»)]*(?=\s|$)/gu;
 
 /** The words a column goes by: its own name as a person would say it, and the others above for each of its steps. */
 function columnWords(column: string, into: Set<string>): void {
@@ -1187,7 +1200,36 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       const filled = one.op === "empty" ? one.value === false : one.op !== "!=" && one.op !== "in" && one.value !== false;
       if (filled) columnWords(one.column, backing);
     }
+    // What the rows do not have yet: every one of them shown, or by what the lookup asked.
+    const without = (column: string): void => {
+      const key = `${columnOf(table, column).tables.at(-1) ?? ""}.${ownName(column)}`;
+      if (Object.hasOwn(WITHOUT, key)) wordsIn([WITHOUT[key]], backing);
+    };
+    for (const column of Object.keys(first ?? {})) if (rows.every((row) => Object.hasOwn(row, column) && row[column] === null)) without(column);
+    for (const one of Array.isArray(lookup.input.where) ? lookup.input.where : []) {
+      if (isRecord(one) && typeof one.column === "string" && one.op === "empty" && one.value !== false) without(one.column);
+    }
     for (const word of backing) empty.delete(word);
+  };
+  /** The rows the last sentence that showed something showed: what a sentence of Lou's own after it may name. */
+  let lastShown: { sentence: Pointed[]; whole: Set<string> } | null = null;
+  const misnames = (other: { ref: string; why: "other" | "nowhere" } | null): void => {
+    if (other?.why === "other") {
+      problem(
+        `One sentence shows a value of one row of ${other.ref} beside a name or a word of yours that belongs to another of its rows. Name a record only by its own values, by reference, as in [[${other.ref}.2.title]].`,
+      );
+    } else if (other !== null) {
+      problem(
+        `Your words name somebody or something beside a value of ${other.ref}, and neither the row shown nor what ${other.ref} looked for holds that name. Show the row's own name by reference, or look it up by that name.`,
+      );
+    }
+  };
+  /** A sentence of Lou's own, which shows nothing: it speaks to the person, and names only what was just shown. */
+  const spoken = (text: string): boolean => {
+    if (!louSpeaksToPerson(text)) problem(LOU_OWN_PROBLEM);
+    if (lastShown === null) return false;
+    misnames(misnamed(text, lastShown.sentence, lastShown.whole, ledger, own));
+    return true;
   };
   /** The lookups a value was taken from in this sentence: a row's value, a list, a count or a sum. */
   let valued = new Set<string>();
@@ -1210,16 +1252,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         `One sentence took values from ${first} and ${second}. Which record goes with which is the database's to say, not yours: follow a link with a dot in one lookup, as in contact_id.name, or give each lookup a sentence of its own. [[count L1]] and [[sum L1: column]] both work on one lookup of rows.`,
       );
     }
-    const other = misnamed(`${wrote.before} ${wrote.text}`, sentence, whole, ledger, own);
-    if (other?.why === "other") {
-      problem(
-        `One sentence shows a value of one row of ${other.ref} beside a name or a word of yours that belongs to another of its rows. Name a record only by its own values, by reference, as in [[${other.ref}.2.title]].`,
-      );
-    } else if (other !== null) {
-      problem(
-        `Your words name somebody or something beside a value of ${other.ref}, and neither the row shown nor what ${other.ref} looked for holds that name. Show the row's own name by reference, or look it up by that name.`,
-      );
-    }
+    misnames(misnamed(`${wrote.before} ${wrote.text}`, sentence, whole, ledger, own));
     // A value shown without its record's name gets the name from the server, so that whatever stands around it, the person sees whose it is.
     const unnamed = new Set<string>();
     for (const [key, at] of [...placed].toSorted((a, b) => b[1] - a[1])) {
@@ -1259,6 +1292,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     } else if (one !== undefined) {
       last = { ref: one.ref, row: "*", columns: new Set(sentence.map((shown) => shown.column)) };
     }
+    let trailing = false;
     if (ledger.lookups.length > 0) {
       // A sentence that only confirms, or opens by it: "You do.", "You do, and the next is ...".
       if (LOU_AGREES_SHORT.test(wrote.text)) problem(LOU_AGREE_PROBLEM);
@@ -1287,16 +1321,18 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         const beside = { backed: backing, empty, names, called, first: alone ? firstOf(ledger.get(one.ref)) : null, tallied };
         for (const told of louBesideProblems(`${heading} ${wrote.text}`, beside)) problem(told);
         heading = "";
-      } else if (wrote.text.endsWith("\n") && /[.!?]["”»)\s]*$/u.test(wrote.text)) {
-        // A line of its own that a full stop ended is Lou's own, and is read as that.
-        heading = "";
+        if (shows) lastShown = { sentence: [...sentence], whole: new Set(whole) };
+      } else if (ENDED.test(wrote.text)) {
+        // A sentence that ended and showed nothing is Lou's own. Its names are held to what was just shown, and not carried on.
+        trailing = spoken(wrote.text);
       } else {
-        // Words on the line of a finding stand beside it, and a line that no full stop ended stands over what comes next.
+        // Words that no full stop ended stand over what comes next, as its heading.
         heading = `${heading} ${wrote.text}`.slice(-400);
       }
     }
     // Words of a sentence that showed no value may be a heading for the next one.
-    wrote.before = sentence.length === 0 && valued.size === 0 ? `${wrote.before} ${wrote.text}`.slice(-400) : "";
+    if (sentence.length > 0 || valued.size > 0) wrote.before = "";
+    else if (!trailing) wrote.before = `${wrote.before} ${wrote.text}`.slice(-400);
     sentence = [];
     placed = new Map();
     whole = new Set();
@@ -1434,6 +1470,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     }
     // The date and time now are the server's to say as well: typed, they would lend their digits to any count.
     if (reference === "now" && showing.now !== undefined) {
+      nothing = true;
+      wordsIn(["time date heure"], backing);
       parts.push(server(louShown(showing.now, showing)));
       return;
     }
@@ -1453,20 +1491,15 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         problem("Double brackets were left open or written in a way that cannot be read. Write each reference as [[L1.1.title]] and each note of your own as ((...)).");
       }
       const mine = piece.voice === "lou";
-      // The end of a line ends a sentence: what stands on a line of its own is beside no finding.
-      const lines = text.split(/(?<=\n)/);
-      const open = lines.at(-1)?.endsWith("\n") === true ? "" : (lines.pop() ?? "");
-      for (const line of lines) {
-        if (mine) wrote.text += line;
+      // The end of a sentence ends what its references may be compared with, and what Lou's words there stand beside. What follows the last end opens the next one.
+      let open = 0;
+      for (const end of text.matchAll(SENTENCE_END)) {
+        const to = end.index + end[0].length;
+        if (mine) wrote.text += text.slice(open, to);
         closed();
+        open = to;
       }
-      // The end of a sentence ends what its references may be compared with. What follows the last end on a line opens the next one.
-      const ends = Math.max(open.lastIndexOf("."), open.lastIndexOf("!"), open.lastIndexOf("?"), open.lastIndexOf(";"));
-      if (ends >= 0) {
-        if (mine) wrote.text += open.slice(0, ends + 1);
-        closed();
-        if (mine) wrote.text = open.slice(ends + 1);
-      } else if (mine) wrote.text += open;
+      if (mine) wrote.text += text.slice(open);
       parts.push({ kind: piece.voice, text });
     };
     for (const match of piece.text.matchAll(REFERENCE)) {
@@ -1477,11 +1510,17 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     }
     wording(piece.text.slice(from));
     if (piece.voice !== "lou") closed();
+    // A heading that a draft follows stood over no finding: it is a sentence of Lou's own.
+    if (piece.voice === "draft" && ledger.lookups.length > 0) {
+      spoken(heading);
+      heading = "";
+    }
   }
   closed();
+  if (ledger.lookups.length > 0) spoken(heading);
   // Said with nothing shown after it, it is said of nothing.
   for (const word of standing) problem(louStandingProblem(word));
-  if (problems.length > 0) return { ok: false, problems };
+  if (problems.length > 0) return { ok: false, problems, used: [...used] };
   return { ok: true, text: louPartsText(parts, showing), parts, used: [...used] };
 }
 
@@ -1572,19 +1611,18 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
   for (const draft of voiced(template, "draft")) told(louWordProblems("draft", draft, read, known));
   // After a lookup that found nothing, "none" is the server's to say.
   const empty = ledger.lookups.filter((lookup) => foundBy(lookup) === 0 && lookup.rows.length === 0);
-  if (!rendered.ok) return { ok: false, problems };
   if (empty.length > 0 && rendered.used.length === 0) {
     const refs = empty.map((lookup) => lookup.ref).join(", ");
     told([
       `A lookup found nothing (${refs}). Do not say in your own words that there is none: put [[none ${empty[0]?.ref}]] where you would say it, or show what another lookup found.`,
     ]);
-  } else if (ledger.lookups.length > 0 && rendered.used.length === 0 && (/\p{L}/u.test(plain) || rendered.parts.some((part) => part.kind === "draft"))) {
+  } else if (ledger.lookups.length > 0 && rendered.used.length === 0 && (/\p{L}/u.test(plain) || voiced(template, "draft").length > 0)) {
     // "Yes, that's right" after a lookup shows nothing of it, and neither does a draft that says it: what was found is the server's to say.
     told([
       `You looked something up and your answer shows nothing of what was found. Put what answers the question in by reference, as in ${exampleOf(ledger)}, before a draft as well. A yes or a no never stands in for it.`,
     ]);
   }
-  if (problems.length > 0) return { ok: false, problems };
+  if (!rendered.ok || problems.length > 0) return { ok: false, problems };
   const parts = [...rendered.parts];
   // With nothing looked up, wording that speaks of the records is told apart from an answer that read them.
   if (ledger.lookups.length === 0 && louSpeaksOfRecords(plain)) parts.push(server(`\n\n${words.unlooked}`));

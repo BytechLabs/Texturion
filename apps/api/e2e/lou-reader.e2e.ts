@@ -1250,7 +1250,7 @@ describe("one question to Lou, on the real database", () => {
         const searched = typeof found === "object" && found !== null && "words" in found;
         return searched ? `[[rows ${handed.lookup}: words]]` : `[[count ${handed.lookup}]]`;
       });
-      return { model: LOU_DEFAULT_MODELS.first, text: `Here. ${references.join(" ")}`.trim(), toolCalls: [], usage, costCents };
+      return { model: LOU_DEFAULT_MODELS.first, text: `Here: ${references.join(" ")}`.trim(), toolCalls: [], usage, costCents };
     };
     return { ask, seen };
   }
@@ -1272,7 +1272,7 @@ describe("one question to Lou, on the real database", () => {
       { name: "query", input: { table: "tasks", columns: ["title"], where: [{ column: "id", op: "=", value: CLOSED_TASK }] } },
     ]);
     const answer = await louAnswer(env, h.db, who("owner"), said, { ask, embedder });
-    expect(answer).toMatchObject({ outcome: "answered", answer: "Here. 1 (tasks where the record is one chosen record)", steps: 2, calls: [{ name: "query", ok: true }] });
+    expect(answer).toMatchObject({ outcome: "answered", answer: "Here: 1 (tasks where the record is one chosen record)", steps: 2, calls: [{ name: "query", ok: true }] });
     expect(answer.lookedAt).toEqual([{ ref: "L1", words: "tasks where the record is one chosen record", found: 1, more: false }]);
     // An id is never shown to a person, in what was looked at either.
     expect(JSON.stringify([answer.answer, answer.parts, answer.lookedAt])).not.toContain(CLOSED_TASK);
@@ -1291,7 +1291,7 @@ describe("one question to Lou, on the real database", () => {
       const counting = asking([{ name: "query", input: { table: "tasks", count: true } }]);
       const answer = await louAnswer(env, h.db, who(role), said, { ask: counting.ask, embedder });
       // The server says what it counted beside the count.
-      expect(answer.answer).toMatch(/^Here\. \d+ \(tasks, all of them\)$/);
+      expect(answer.answer).toMatch(/^Here: \d+ \(tasks, all of them\)$/);
       seenTasks[role] = Number(/\d+/.exec(answer.answer ?? "")?.[0]);
     }
     expect(visibleTasks("member")).toBeGreaterThan(0);

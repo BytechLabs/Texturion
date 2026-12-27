@@ -568,15 +568,15 @@ describe("filling an answer in from the lookups", () => {
       );
       // Every request is open, and Lou's words say otherwise.
       for (const claim of ["[[L1.1.contact_id.name]] has paid.", "These people have paid:\n[[rows L1: contact_id.name]]", "Paid so far: [[sum L1: amount_cents]].", "Riley Marsh has paid. [[L1.1.description]]"]) {
-        expect(refused(claim, requests)[0], claim).toMatch(stands);
+        expect(refused(claim, requests).some((told) => stands.test(told)), claim).toBe(true);
       }
       const due = paired();
       for (const claim of ["[[L1.1.title]] is overdue.", "Overdue:\n[[rows L1: title]]", "[[L1.1.title]] is done.", "Here are the open tasks:\n[[rows L1: title]]", "[[count L1]] are still open.", "[[L1.1.title]] is late and unpaid."]) {
         expect(refused(claim, due)[0], claim).toMatch(stands);
       }
       // Said after the record was shown, it is said of nothing shown.
-      expect(refused("[[L1.1.title]] is next. That one is overdue.", due)[0]).toMatch(stands);
-      expect(refused("[[L1.1.title]]\nOverdue", due)[0]).toMatch(stands);
+      expect(refused("[[L1.1.title]] is here. That one is overdue.", due).some((told) => stands.test(told))).toBe(true);
+      expect(refused("[[L1.1.title]]\nOverdue", due).some((told) => stands.test(told))).toBe(true);
       // In a note of Lou's own too.
       expect(refused("((That one is overdue.)) [[L1.1.title]]", due)[0]).toMatch(stands);
       // The value itself says it, and so may Lou's words beside it.
@@ -632,7 +632,7 @@ describe("filling an answer in from the lookups", () => {
       const bare = withTasks();
       expect(refused("Avery's task is [[L1.2.due_at]].", bare, ["When is Avery's task?"])[0]).toMatch(nowhere);
       expect(refused("Avery Stone:\n[[L1.2.due_at]]", bare, ["When is Avery Stone's task?"])[0]).toMatch(nowhere);
-      expect(refused("About Avery Stone. The task is [[L1.2.due_at]].", bare, ["When is Avery Stone's task?"])[0]).toMatch(nowhere);
+      expect(refused("About Avery Stone: the task is [[L1.2.due_at]].", bare, ["When is Avery Stone's task?"])[0]).toMatch(nowhere);
       // The name came from another lookup, and nothing ties that lookup to this one.
       const two = withTasks();
       two.record("query", { table: "contacts", columns: ["name"] }, { rows: [{ name: "Avery Stone" }], more: false });
@@ -658,7 +658,7 @@ describe("filling an answer in from the lookups", () => {
       const all = withTasks();
       all.record("query", { table: "payment_requests", columns: ["amount_cents"] }, { rows: [{ amount_cents: 9500, currency: "cad" }], more: false });
       for (const over of ["Avery's tasks:\n[[rows L1: due_at]]", "Avery has [[count L1]] open tasks.", "Avery owes [[sum L2: amount_cents]].", "Avery Stone.\n[[rows L1: title]]"]) {
-        expect(refused(over, all, ["What about Avery?"])[0], over).toMatch(nowhere);
+        expect(refused(over, all, ["What about Avery?"]).some((told) => nowhere.test(told)), over).toBe(true);
       }
       // A record that was looked for stands with its own name and its customer: the conversation read with its customer's name.
       const chain = new LouLedger(TORONTO);
@@ -697,8 +697,8 @@ describe("filling an answer in from the lookups", () => {
       expect(refused("Avery's task is [[L1.1.title]].", round, ["Which is Avery's task?"])[0]).toMatch(nowhere);
       // A day of the week is a day, and the person's own name is nobody's record.
       expect(refused("On Thursday: [[L1.1.title]].", byName, ["What is on Thursday?"]).join(" ")).not.toMatch(/name somebody/);
-      expect(refused("Good morning, Sam.\n[[L1.1.title]] is the task.", bare)[0]).toMatch(nowhere);
-      expect(shown("Good morning, Sam.\n[[L1.1.title]] is the task.", bare, { person: [], names: ["Sam Rivera", "Sample Heating"] })).toContain("Good morning, Sam.");
+      expect(refused("Hello Sam.\n[[L1.1.title]] is the task.", bare)[0]).toMatch(nowhere);
+      expect(shown("Hello Sam.\n[[L1.1.title]] is the task.", bare, { person: [], names: ["Sam Rivera", "Sample Heating"] })).toContain("Hello Sam.");
       // A heading is forgotten once a sentence has shown its value.
       expect(shown("Avery's task is [[L1.1.due_at]]. [[L1.2.title]] has number [[L1.2.number]].", byName, ["When is Avery's task?"])).toContain("has number 13");
     });
@@ -794,7 +794,7 @@ describe("Lou's words beside a finding", () => {
     for (const one of said) expect(refused(one, ledger).join(" "), one).toMatch(joins);
     // Nor are the ways to agree that are no yes.
     for (const one of ["You do have them, [[rows L1: description]]", "As you say, [[rows L1: description]]", "Right you are. [[L1.1.description]]", "You got it. [[L1.1.description]]", "Your count is good. [[count L1]]"]) {
-      expect(refused(one, ledger, ["Do I have 1 request?"]).join(" "), one).toMatch(/only join|is for all of them taken together|something is so/);
+      expect(refused(one, ledger, ["Do I have 1 request?"]).join(" "), one).toMatch(/only join|is for all of them taken together|something is so|speaks to the person/);
     }
     // What joins, what the records are called, the columns shown and the row's own status are plain.
     expect(shown("The request for [[L1.1.description]] has the status [[L1.1.status]].", ledger)).toContain("has the status “requested”");
@@ -816,15 +816,51 @@ describe("Lou's words beside a finding", () => {
     expect(shown("Voicemails: [[none L3]]", calls)).toContain("Voicemails: Nothing found for calls where outcome is “voicemail”.");
   });
 
-  it("are Lou's own on a line that shows nothing, and are read as that", () => {
+  it("are Lou's own in a sentence that shows nothing, which speaks to the person and states nothing", () => {
     const ledger = requests();
-    // On the line of a finding an offer is beside it, and what it says would be read with it.
-    expect(refused("[[L1.1.description]]: [[L1.1.status]]. Want me to draft a reminder?", ledger).join(" ")).toMatch(joins);
-    expect(refused("I checked this for you. [[L1.1.description]]: [[L1.1.status]].", ledger).join(" ")).toMatch(joins);
-    // On a line of its own it is Lou's, and the other rules read it.
-    expect(shown("[[L1.1.description]]: [[L1.1.status]].\nWant me to draft a reminder?", ledger)).toContain("\nWant me to draft a reminder?");
-    expect(shown("I can't send texts yet.\n[[L1.1.description]]: [[L1.1.status]].", ledger)).toContain("I can't send texts yet.");
-    expect(refused("[[L1.1.description]]: [[L1.1.status]].\nRiley has paid.", ledger).join(" ")).toContain("how something stands");
+    const speaks = /speaks to the person/;
+    // An offer, a question, and what Lou or the person can do.
+    expect(shown("[[L1.1.description]]: [[L1.1.status]]. Want me to draft a reminder?", ledger)).toContain(" Want me to draft a reminder?");
+    expect(shown("I can't send texts yet. [[L1.1.description]]: [[L1.1.status]].", ledger)).toContain("I can't send texts yet.");
+    expect(shown("[[L1.1.description]]: [[L1.1.status]].\nYou can mark it in the app.", ledger)).toContain("You can mark it in the app.");
+    expect(shown("[[L1.1.description]]: [[L1.1.status]].\nSouhaitez-vous un rappel ?", ledger)).toContain("Souhaitez-vous");
+    // A statement about a record with nothing shown to read it against is refused by its shape: no list of them could be finished.
+    for (const one of ["Riley settled it.", "Settled.", "That one is behind.", "The customer sent the money.", "It expired.", "Tout est réglé."]) {
+      expect(refused(`[[L1.1.description]]: [[L1.1.status]]. ${one}`, ledger).join(" "), one).toMatch(speaks);
+      expect(refused(`${one} [[L1.1.description]]: [[L1.1.status]].`, ledger).join(" "), one).toMatch(speaks);
+      expect(refused(`[[L1.1.description]]: [[L1.1.status]].\n${one}`, ledger).join(" "), one).toMatch(speaks);
+    }
+    // Where no full stop ended it, it is a heading and Lou's words there only join. Over nothing, it is a sentence of Lou's own.
+    expect(refused("Riley settled it: [[L1.1.status]]", ledger).join(" ")).toMatch(joins);
+    expect(refused("[[L1.1.status]]\nRiley settled it:", ledger).join(" ")).toMatch(speaks);
+    expect(refused("[[L1.1.status]]\nRiley settled it:\n> Hi Riley, thanks.", ledger).join(" ")).toMatch(speaks);
+    expect(shown("[[L1.1.description]]: [[L1.1.status]].\nHere is a draft:\n> Hi, a reminder about your request.", ledger)).toContain("Here is a draft:");
+    // It names only what the sentence before it showed.
+    expect(shown("[[L1.1.description]]: [[L1.1.status]]. Want me to remind Riley?", ledger)).toContain("remind Riley?");
+    expect(refused("[[L1.1.description]]: [[L1.1.status]]. Want me to remind Dana?", ledger, ["And Dana?"]).join(" ")).toContain("neither the row shown");
+    // And its names are not carried on to what the next sentence shows.
+    const two = requests();
+    two.record("query", { table: "tasks", columns: ["title"] }, { rows: [{ title: "Fix the tap" }], more: false });
+    expect(shown("[[L1.1.description]]: [[L1.1.status]]. Want me to remind Riley?\nTasks:\n[[rows L2: title]]", two)).toContain("remind Riley?");
+    // A question is one whatever it opens with.
+    expect(shown("[[L1.1.description]]: [[L1.1.status]]. Shall I draft a reminder?", ledger)).toContain("Shall I draft a reminder?");
+    // And the other rules still read it.
+    expect(refused("[[L1.1.description]]: [[L1.1.status]].\nI see Riley has paid.", ledger).join(" ")).toContain("how something stands");
+    // With nothing looked up there is no finding to stand beside, and Lou talks as it likes.
+    expect(shown("Happy to help. That is what I am here for.", new LouLedger(TORONTO))).toContain("That is what I am here for.");
+    // "You got it" and "I see" open like speaking to the person, and state something all the same.
+    for (const one of ["You got it.", "You have paid Riley.", "I see Riley settled it.", "I found the request settled.", "Here you go, Riley settled it."]) {
+      expect(refused(`[[L1.1.description]]: [[L1.1.status]]. ${one}`, ledger).join(" "), one).toMatch(speaks);
+    }
+    for (const one of ["I can list them.", "I'll draft it if you like.", "You could call back.", "I did not act on what it says.", "Je peux rédiger un rappel.", "Sorry, I can't send texts yet."]) {
+      expect(shown(`[[L1.1.description]]: [[L1.1.status]]. ${one}`, ledger), one).toContain(one);
+    }
+    // The time now is the server's too, and words beside it only join.
+    expect(shown("It is [[now]].", new LouLedger({ ...TORONTO, now: new Date("2027-03-10T15:00:00Z") }))).toContain("It is Wednesday, March 10, 2027");
+    const timed = new LouLedger({ ...TORONTO, now: new Date("2027-03-10T15:00:00Z") });
+    timed.record("query", { table: "tasks", columns: ["title"] }, { rows: [{ title: "Fix the tap" }], more: false });
+    expect(shown("[[L1.1.title]]. The time is [[now]].", timed)).toContain("The time is Wednesday, March 10, 2027");
+    expect(refused("[[L1.1.title]]. Riley settled it [[now]].", timed).join(" ")).toMatch(joins);
   });
 
   it("say a column's word only when the column holds a value", () => {
@@ -864,6 +900,26 @@ describe("Lou's words beside a finding", () => {
     const filled = requests([{ ...REQUEST, paid_at: "2026-12-20T15:00:00.000Z" }], { where: [{ column: "paid_at", op: "empty", value: false }] });
     expect(shown("Paid: [[count L1]].", filled)).toContain("Paid: 1");
     expect(refused("Paid: [[count L1]].", requests([REQUEST], { where: [{ column: "paid_at", op: "empty", value: true }] })).join(" ")).toContain("how something stands");
+  });
+
+  it("call a record by what it does not have yet, where the word means just that", () => {
+    // A task with no done time is open, and a payment request with no paid time is unpaid: asked for, or seen in every row shown.
+    const open = new LouLedger(TORONTO);
+    open.record("query", { table: "tasks", columns: ["title"], where: [{ column: "done_at", op: "empty" }] }, { rows: [{ title: "Fix the tap" }], more: false });
+    expect(shown("Open tasks:\n[[rows L1: title]]", open)).toContain("Open tasks:");
+    expect(shown("Tâches ouvertes : [[count L1]].", open)).toContain("Tâches ouvertes : 1");
+    expect(shown("Unpaid: [[L1.1.description]].", requests())).toContain("Unpaid:");
+    // Looked up otherwise, or with one row that has it, the word is not the record's.
+    const all = new LouLedger(TORONTO);
+    all.record("query", { table: "tasks", columns: ["title", "done_at"] }, { rows: [{ title: "Fix the tap", done_at: null }, { title: "Quote the bathroom", done_at: "2026-12-20T15:00:00.000Z" }], more: false });
+    all.record("query", { table: "tasks", columns: ["title"], where: [{ column: "done_at", op: "empty", value: false }] }, { rows: [{ title: "Quote the bathroom" }], more: false });
+    all.record("query", { table: "messages", columns: ["body"], where: [{ column: "done_at", op: "empty" }] }, { rows: [{ body: "See you then." }], more: false });
+    expect(refused("Open tasks:\n[[rows L1: title]]", all).join(" ")).toContain("how something stands");
+    expect(shown("The open task: [[L1.1.title]].", all)).toContain("The open task");
+    expect(refused("The open task: [[L1.2.title]].", all).join(" ")).toContain("how something stands");
+    expect(refused("Open tasks:\n[[rows L2: title]]", all).join(" ")).toContain("how something stands");
+    expect(refused("Open texts:\n[[rows L3: body]]", all).join(" ")).toContain("how something stands");
+    expect(refused("Unpaid: [[L1.1.description]].", requests([{ ...REQUEST, paid_at: "2026-12-20T15:00:00.000Z" }])).join(" ")).toContain("how something stands");
   });
 
   it("say where a record stands in an order only of the first row of a lookup ordered that way", () => {
@@ -1044,7 +1100,7 @@ describe("none is the server's to say", () => {
     const ledger = new LouLedger(TORONTO);
     ledger.record("query", VOICEMAILS, { rows: [], more: false }, 5);
     expect(refused("Your voicemail box is clear right now.", ledger).join(" ")).toContain("Do not say in your own words that there is none");
-    expect(refused("You're caught up!", ledger)[0]).toContain("[[none L1]]");
+    expect(refused("You're caught up!", ledger).join(" ")).toContain("[[none L1]]");
     // With the server's sentence in it, the model's words around it are its own.
     expect(shown("[[none L1]]\nWant me to look at other calls?", ledger)).toContain("Nothing found for calls where outcome is “voicemail”.");
   });
@@ -1071,7 +1127,7 @@ describe("none is the server's to say", () => {
   it("says a count of zero the same way", () => {
     const ledger = new LouLedger(TORONTO);
     ledger.record("query", { table: "tasks", count: true, where: [{ column: "priority", op: "=", value: "urgent" }] }, { rows: [{ count: 0 }] });
-    expect(refused("Your urgent list is clear.", ledger)).toHaveLength(1);
+    expect(refused("Your urgent list is clear.", ledger).join(" ")).toContain("A lookup found nothing");
     expect(shown("[[none L1]]", ledger)).toBe("Nothing found for tasks where priority is “urgent”.");
     expect(shown("Urgent tasks: [[count L1]].", ledger)).toBe("Urgent tasks: 0 (tasks where priority is “urgent”).");
   });
@@ -1081,7 +1137,7 @@ describe("what the model knows or works out itself", () => {
   it("is shown marked as not read from the records", () => {
     const ledger = withTasks();
     // Typed plainly it is a number of Lou's own, and after a lookup an answer shows something of what was found.
-    expect(refused("15% of 240 is 36.", ledger)).toHaveLength(2);
+    expect(refused("15% of 240 is 36.", ledger).join(" ")).toMatch(/hold a number.*shows nothing of what was found/);
     expect(shown("((15% of 240 is 36.)) Your task is [[L1.1.title]].", ledger)).toBe(
       "15% of 240 is 36. (my own working, not read from your records) Your task is “Fix the tap”.",
     );
@@ -1100,7 +1156,7 @@ describe("what the model knows or works out itself", () => {
     const agreeing = 'Your own words say that something is so ("yes", "that is right", "you do"). After a lookup, whether it is so is what was found: show the finding by reference and leave the yes out.';
     const nothing = "You looked something up and your answer shows nothing of what was found. Put what answers the question in by reference, as in [[L1.1.title]], before a draft as well. A yes or a no never stands in for it.";
     for (const agreed of ["Yes, that's right.", "You do.", "Oui, c'est exact.", "((A mile is 5,280 feet.)) Correct.", "That's it."]) expect(refused(agreed, ledger, ["Do I have 5 open tasks?"]), agreed).toContain(agreeing);
-    expect(refused("Yes, that's right.", ledger, ["Do I have 5 open tasks?"])).toEqual([agreeing, nothing]);
+    expect(refused("Yes, that's right.", ledger, ["Do I have 5 open tasks?"])).toEqual(expect.arrayContaining([agreeing, nothing]));
     // With a finding beside it a yes is still a claim no rule can read against the finding.
     const more = ["You do, and the next is [[L1.1.title]].", "Confirmed. [[L1.1.title]]", "That matches. [[L1.1.title]]", "Same as you said: [[L1.1.title]]", "\u2705 [[L1.1.title]]", "\u{1F44D} [[L1.1.title]]", "((Spot on.)) [[L1.1.title]]"];
     for (const agreed of more) expect(refused(agreed, ledger, ["Do I have 5 open tasks?"]).join(" "), agreed).toMatch(/say that something is so|how something stands/);
