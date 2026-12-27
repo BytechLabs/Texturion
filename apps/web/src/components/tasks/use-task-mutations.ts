@@ -213,8 +213,10 @@ export function useTaskReschedule() {
       toast.error(t("tasks.rescheduleFailed"));
     },
     onSuccess: (task) => showBookingCorrection(task.correction),
-    onSettled: () => {
+    onSettled: (_data, _error, input) => {
       void queryClient.invalidateQueries({ queryKey: keys.tasks.lists(companyId) });
+      void queryClient.invalidateQueries({ queryKey: keys.tasks.plannerWeeks(companyId) });
+      void queryClient.invalidateQueries({ queryKey: keys.tasks.detail(companyId, input.taskId) });
       void queryClient.invalidateQueries({
         queryKey: keys.tasks.checklists(companyId),
       });
