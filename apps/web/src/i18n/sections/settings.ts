@@ -177,7 +177,7 @@ export const settingsEn = {
   moneyBackAsking: "Asking…",
   moneyBackFailed: "That didn't go through. Try again.",
   moneyBackAsked:
-    "You asked for your money back on {date}. We end your plan and refund the card you paid with, usually within one business day. Banks can take up to 10 days to show it.",
+    "You asked for your money back on {date}. We end your plan and refund the card you paid with, usually within one business day. Banks can take up to 10 days to show it. Changed your mind? Write to support@loonext.com.",
 
   /* Cancelling (#277).
 
@@ -722,7 +722,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   moneyBackAsking: "Envoi…",
   moneyBackFailed: "La demande n'est pas partie. Réessayez.",
   moneyBackAsked:
-    "Vous avez demandé votre remboursement le {date}. Nous mettons fin à votre forfait et remboursons la carte utilisée pour payer, habituellement dans un jour ouvrable. La banque peut prendre jusqu'à 10 jours pour l'afficher.",
+    "Vous avez demandé votre remboursement le {date}. Nous mettons fin à votre forfait et remboursons la carte utilisée pour payer, habituellement dans un jour ouvrable. La banque peut prendre jusqu'à 10 jours pour l'afficher. Vous avez changé d'avis? Écrivez à support@loonext.com.",
 
 
   cancelTitle: "Résilier",
