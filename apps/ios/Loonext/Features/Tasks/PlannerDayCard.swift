@@ -1,13 +1,14 @@
 import SwiftUI
 
 /// Everybody's day: what is booked, a striped band for a day off, and "Nothing booked"
-/// for a free one. People who never work that weekday are one line.
+/// for a free one. A crew on the same visits is one row, and people who never work that
+/// weekday are one line.
 struct PlannerDayCard: View {
     let week: PlannerWeek
     let date: String
     /// Nil for somebody who can look but not book.
-    let onBook: (@MainActor (PlannerPerson) -> Void)?
-    let onMove: (@MainActor (PlannerPerson) -> Void)?
+    let onBook: (@MainActor ([PlannerPerson]) -> Void)?
+    let onMove: (@MainActor ([PlannerPerson]) -> Void)?
     let canSetOff: @MainActor (PlannerPerson) -> Bool
     let onTimeOff: @MainActor (PlannerPerson) -> Void
     let onOpen: @MainActor (PlannerBooking) -> Void
@@ -20,7 +21,7 @@ struct PlannerDayCard: View {
     private var isAlone: Bool { week.people.count == 1 }
     private var nobodyYet: [PlannerBooking] { week.bookings(for: nil, on: date) }
     private var idle: [PlannerPerson] { week.people.filter(isIdle) }
-    private var shown: [PlannerPerson] { week.people.filter { !isIdle($0) } }
+    private var shown: [PlannerRow] { week.rows(on: [date]).filter { !isIdle($0.people[0]) } }
 
     /// Never works that weekday, and has nothing booked on it.
     private func isIdle(_ person: PlannerPerson) -> Bool {
@@ -34,15 +35,15 @@ struct PlannerDayCard: View {
                 nobody
                 RowDivider()
             }
-            ForEach(shown) { person in
-                if person.id != shown.first?.id { RowDivider() }
-                personDay(person, note: text("contactsTasks.planNothing"))
+            ForEach(shown) { row in
+                if row.id != shown.first?.id { RowDivider() }
+                rowDay(row, note: text("contactsTasks.planNothing"))
             }
             if !idle.isEmpty {
                 if !shown.isEmpty { RowDivider() }
                 notWorking
                 if isIdleOpen {
-                    ForEach(idle) { personDay($0, note: nil) }
+                    ForEach(idle) { rowDay(PlannerRow(people: [$0]), note: nil) }
                 }
             }
         }
@@ -110,24 +111,27 @@ struct PlannerDayCard: View {
         .contentShape(Rectangle())
     }
 
-    // MARK: - One person
+    // MARK: - One row
 
+    /// The day of the people in one row, which is the same for all of them.
     @ViewBuilder
-    private func personDay(_ person: PlannerPerson, note: String?) -> some View {
+    private func rowDay(_ row: PlannerRow, note: String?) -> some View {
+        let person = row.people[0]
         let bookings = week.bookings(for: person.id, on: date)
         let off = person.away(on: date)
         let isFree = bookings.isEmpty && off == nil
-        let actions = actions(for: person, isOff: off != nil, hasVisits: !bookings.isEmpty)
-        if actions.isEmpty {
-            nameRow(person, note: isFree ? note : nil, opens: false)
+        let canMove = week.movable(on: date).contains { $0.assignee_id == person.id }
+        let actions = actions(for: row, isOff: off != nil, canMove: canMove)
+        if actions.visible.isEmpty {
+            nameRow(row, note: isFree ? note : nil, opens: false)
                 .accessibilityElement(children: .combine)
         } else {
             Menu {
-                LineActionButtons(actions: actions)
+                RecordMenuContent(actions: actions) { action, whose in choose(action, whose, for: row) }
             } label: {
-                nameRow(person, note: isFree ? note : nil, opens: true)
+                nameRow(row, note: isFree ? note : nil, opens: true)
             }
-            .accessibilityLabel(nameSpoken(person, note: isFree ? note : nil))
+            .accessibilityLabel(nameSpoken(row, note: isFree ? note : nil))
         }
         if !isFree {
             VStack(alignment: .leading, spacing: 8) {
@@ -139,41 +143,69 @@ struct PlannerDayCard: View {
         }
     }
 
-    /// What can be done for somebody, behind their name.
-    private func actions(for person: PlannerPerson, isOff: Bool, hasVisits: Bool) -> [LineAction] {
-        var actions: [LineAction] = []
-        if let onBook, !isOff {
-            actions.append(LineAction(id: "book", label: text("contactsTasks.planBookTask")) { onBook(person) })
+    /// What can be done for the people in a row, behind their names.
+    private func actions(for row: PlannerRow, isOff: Bool, canMove: Bool) -> [RecordAction] {
+        let canBeOff = row.people.filter(canSetOff)
+        // With one of them it is theirs.
+        let whose = canBeOff.count < 2 ? [] : canBeOff.map {
+            RecordSubAction(id: $0.id, label: $0.shownName(locale: appLocale))
         }
-        if let onMove, hasVisits {
-            actions.append(LineAction(id: "move", label: text("contactsTasks.planMoveVisits")) { onMove(person) })
-        }
-        if canSetOff(person) {
-            actions.append(LineAction(id: "off", label: text("contactsTasks.planTimeOff")) { onTimeOff(person) })
-        }
-        return actions
+        return [
+            RecordAction(
+                id: "plan-book", labelKey: "contactsTasks.planBookTask", group: .primary,
+                allowed: onBook != nil && !isOff
+            ),
+            RecordAction(
+                id: "plan-move", labelKey: "contactsTasks.planMoveVisits", group: .primary,
+                allowed: onMove != nil && canMove
+            ),
+            RecordAction(
+                id: "plan-off", labelKey: "contactsTasks.planTimeOff", group: .primary,
+                allowed: !canBeOff.isEmpty, submenu: whose
+            ),
+        ]
     }
 
-    private func nameSpoken(_ person: PlannerPerson, note: String?) -> String {
-        [person.shownName(locale: appLocale), note].compactMap { $0 }.joined(separator: ", ")
+    private func choose(_ action: String, _ whose: String?, for row: PlannerRow) {
+        switch action {
+        case "plan-book": onBook?(row.people)
+        case "plan-move": onMove?(row.people)
+        default:
+            let canBeOff = row.people.filter(canSetOff)
+            if let person = canBeOff.first(where: { $0.id == whose }) ?? canBeOff.first { onTimeOff(person) }
+        }
     }
 
-    private func nameRow(_ person: PlannerPerson, note: String?, opens: Bool) -> some View {
+    private func nameSpoken(_ row: PlannerRow, note: String?) -> String {
+        [row.names(locale: appLocale), note].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// A face, or a sign for several people.
+    @ViewBuilder
+    private func face(_ row: PlannerRow) -> some View {
+        if row.people.count == 1 {
+            InitialsAvatar(name: row.people[0].name, size: 32, memberId: row.id)
+        } else {
+            Image(systemName: "person.2")
+                .font(.scaled(IconSize.standard))
+                .foregroundStyle(BrandColor.muted600)
+                .frame(minWidth: 32)
+        }
+    }
+
+    private func names(_ row: PlannerRow, opens: Bool) -> Text {
+        let names = row.names(locale: appLocale)
+        return opens ? titleWithArrow(names, "chevron.down", color: BrandColor.muted600) : Text(names)
+    }
+
+    private func nameRow(_ row: PlannerRow, note: String?, opens: Bool) -> some View {
         HStack(spacing: 12) {
-            InitialsAvatar(name: person.name, size: 32, memberId: person.id)
+            face(row)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text(person.shownName(locale: appLocale))
-                        .font(.golos(15, weight: .semibold))
-                        .foregroundStyle(BrandColor.ink)
-                    if opens {
-                        Image(systemName: "chevron.down")
-                            .font(.scaled(IconSize.small, weight: .semibold))
-                            .foregroundStyle(BrandColor.muted600)
-                            .accessibilityHidden(true)
-                    }
-                }
+                names(row, opens: opens)
+                    .font(.golos(15, weight: .semibold))
+                    .foregroundStyle(BrandColor.ink)
                 if let note {
                     Text(note)
                         .font(.golos(13))
@@ -184,7 +216,7 @@ struct PlannerDayCard: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 15)
-        .padding(.vertical, 8)
+        .padding(.vertical, row.people.count > 1 ? 12 : 8)
         .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
         .contentShape(Rectangle())
     }

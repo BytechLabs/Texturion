@@ -48,6 +48,70 @@ final class PlannerDataTests: XCTestCase {
         )
     }
 
+    // MARK: Who shares a row
+
+    private struct RowCase: Decodable {
+        struct Who: Decodable {
+            let id: String
+            let away: [String]?
+        }
+
+        struct Visit: Decodable {
+            let who: String
+            let task: String
+            let date: String
+            let start: String
+            let end: String
+            let warning: PlannerWarning?
+        }
+
+        let name: String
+        let dates: [String]
+        let people: [Who]
+        let visits: [Visit]
+        let rows: [[String]]
+
+        var week: PlannerWeek {
+            let open = PlannerDay(off: false, start: "08:00", end: "17:00", free: "08:00")
+            let crew = people.map { who -> PlannerPerson in
+                let away = who.away.map { [TimeOff(id: "off", from: $0[0], to: $0[1])] }
+                let days = Dictionary(uniqueKeysWithValues: dates.map { ($0, open) })
+                return PlannerPerson(id: who.id, name: who.id, hours: [:], own_hours: false, days: days, time_off: away)
+            }
+            let booked = visits.enumerated().map { index, visit in
+                PlannerBooking(
+                    id: "b\(index)", task_id: visit.task, assignee_id: visit.who, date: visit.date,
+                    start: visit.start, end: visit.end, warning: visit.warning
+                )
+            }
+            return PlannerWeek(
+                today: dates[0], days: dates, people: crew, tasks: [], bookings: booked, more_tasks: false
+            )
+        }
+    }
+
+    /// The website's and Android's own cases.
+    private func rowCases() throws -> [RowCase] {
+        var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while dir.path != "/" {
+            let file = dir.appendingPathComponent("packages/shared/vectors/planner-rows.json")
+            if FileManager.default.fileExists(atPath: file.path) {
+                return try JSONDecoder().decode([RowCase].self, from: Data(contentsOf: file))
+            }
+            dir = dir.deletingLastPathComponent()
+        }
+        XCTFail("planner-rows vectors not found")
+        return []
+    }
+
+    func testPeopleWhoseDaysAreTheSameShareARowOnEveryClient() throws {
+        let cases = try rowCases()
+        XCTAssertEqual(cases.count, 8)
+        for one in cases {
+            XCTAssertEqual(one.week.rows(on: one.dates).map { $0.people.map(\.id) }, one.rows, one.name)
+        }
+    }
+
     // MARK: Days and times
 
     func testItOpensOnTheNextDayWithWorkInItUnlessADayWasPicked() throws {
@@ -95,7 +159,7 @@ final class PlannerDataTests: XCTestCase {
 
     func testThePeopleAreWhoTheTaskIsAlreadyWith() {
         let week = makeWeek()
-        XCTAssertEqual(week.likelyPeople(BookingStart(taskId: "gate", assigneeId: "ana")), ["ana"])
+        XCTAssertEqual(week.likelyPeople(BookingStart(taskId: "gate", assigneeIds: ["ana"])), ["ana"])
         XCTAssertEqual(week.likelyPeople(BookingStart(taskId: "gate")), ["ben"])
         XCTAssertEqual(week.likelyPeople(BookingStart(taskId: "sink")), [])
         XCTAssertEqual(week.likelyPeople(BookingStart(booking: week.bookings[0])), ["ana"])
@@ -406,6 +470,12 @@ final class PlannerDataTests: XCTestCase {
             DayMoveAsk(from: "2026-12-28", person: "sam", giveTo: "mia").query.compactMapValues { $0 },
             ["from": "2026-12-28", "person": "sam", "give_to": "mia"]
         )
+    }
+
+    func testADayHasWorkWhenOneOfThoseAskedAboutIsBookedOrAnybodyWhenNobodyIsNamed() {
+        let week = makeWeek()
+        XCTAssertEqual([["ana"], ["ben"], []].map { week.hasWork($0, on: "2026-12-24") }, [true, false, true])
+        XCTAssertFalse(week.hasWork([], on: "2026-12-25"))
     }
 
     func testATaskLeftOutOfBookingEverythingIsNotSaved() {

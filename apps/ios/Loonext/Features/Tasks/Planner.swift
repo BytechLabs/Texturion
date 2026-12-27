@@ -155,7 +155,7 @@ struct Planner: View {
     private func moveDaySheet(_ day: MovingDay) -> some View {
         if let week {
             MoveDaySheet(
-                week: week, date: day.id, startWith: day.personId, loadWeek: loadWeek, loadMove: loadMove
+                week: week, date: day.id, people: day.people, loadWeek: loadWeek, loadMove: loadMove
             ) { change, message in
                 moving = nil
                 save(change, in: week.days[0], message: message)
@@ -287,9 +287,7 @@ struct Planner: View {
                     .font(.scaled(IconSize.small, weight: .bold))
                     .foregroundStyle(chosen ? BrandColor.paper : BrandColor.overdueAmber)
             } else if booked {
-                Circle()
-                    .fill(chosen ? BrandColor.paper : BrandColor.accentMark)
-                    .frame(width: 5, height: 5)
+                BookedDot(onDark: chosen)
             }
         }
         .frame(height: 12)
@@ -321,7 +319,7 @@ struct Planner: View {
         PlannerDayCard(
             week: week,
             date: date,
-            onBook: canBook ? bookPerson : nil,
+            onBook: canBook ? bookRow : nil,
             onMove: canBook ? moveVisits : nil,
             canSetOff: canSetOff,
             onTimeOff: openTimeOff,
@@ -329,12 +327,12 @@ struct Planner: View {
         )
     }
 
-    private func bookPerson(_ person: PlannerPerson) {
-        form = BookingStart(assigneeId: person.id, date: date)
+    private func bookRow(_ people: [PlannerPerson]) {
+        form = BookingStart(assigneeIds: people.map(\.id), date: date)
     }
 
-    private func moveVisits(of person: PlannerPerson) {
-        moving = MovingDay(id: date, personId: person.id)
+    private func moveVisits(of people: [PlannerPerson]) {
+        moving = MovingDay(id: date, people: people.map(\.id))
     }
 
     private func open(_ booking: PlannerBooking) {
