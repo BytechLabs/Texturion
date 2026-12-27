@@ -273,6 +273,7 @@ const SUITES = [
   "persons_numbers",
   "email_sends",
   "alert_email_days",
+  "quote_reminders",
 ];
 
 const args = process.argv.slice(2);

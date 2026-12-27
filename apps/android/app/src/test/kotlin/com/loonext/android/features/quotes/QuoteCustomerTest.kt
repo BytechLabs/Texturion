@@ -66,6 +66,7 @@ class QuoteCustomerTest {
               "timezone":"America/Toronto","subscription_status":"active","billing_currency":"cad",
               "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}}""",
         )
+        server.answer("GET /v1/quotes/last-choice", """{"auto_remind":true}""")
         server.answer("POST /v1/quotes", """{"id":"q1","conversation_id":"c9","amount_cents":125000,"currency":"cad"}""")
         server.answer("POST /v1/quotes/q1/send", """{"id":"q1","message_id":"m1"}""")
         compose.setContent {
@@ -126,6 +127,7 @@ class QuoteCustomerTest {
         val body = Json.parseToJsonElement(server.sent.first { it.startsWith("POST /v1/quotes {") }.substringAfter("quotes ")).jsonObject
         assertEquals("k1", body.getValue("contact_id").jsonPrimitive.content)
         assertEquals("125000", body.getValue("amount_cents").jsonPrimitive.content)
+        assertEquals("true", body.getValue("auto_remind").jsonPrimitive.content)
         assertFalse("conversation_id" in body)
         assertTrue(server.sent.any { it.startsWith("POST /v1/quotes/q1/send") })
     }

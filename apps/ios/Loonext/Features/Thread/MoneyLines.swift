@@ -19,6 +19,9 @@ struct MoneyLine: Identifiable {
     var symbol: String
     var tone: Tone = .plain
     let title: String
+    /// Where it stands, on a line of its own so it never reads as part of the work.
+    var state: String?
+    /// The work.
     let detail: String
     /// What the line under the name offers when it leads with this one.
     var main: NextStep?
@@ -89,6 +92,7 @@ private struct MoneyLineRow: View {
 
     private var step: NextStep? { lead?.step != nil || line.toBook != nil ? line.main : nil }
     private var title: String { lead?.title ?? line.title }
+    private var state: String? { lead == nil ? line.state : nil }
     private var detail: String { lead?.detail ?? line.detail }
 
     private var more: [LineAction] {
@@ -135,7 +139,7 @@ private struct MoneyLineRow: View {
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
-            .accessibilityLabel("\(title), \(detail)")
+            .accessibilityLabel([title, state, detail].compactMap { $0 }.joined(separator: ", "))
             .accessibilityHint(AppStrings.translate(appLocale, "payments.moreFor", ["what": title]))
         }
     }
@@ -156,10 +160,16 @@ private struct MoneyLineRow: View {
                     .foregroundStyle(look?.ink ?? BrandColor.ink)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
+                if let state {
+                    Text(state)
+                        .font(.golos(13))
+                        .foregroundStyle(quiet)
+                        .multilineTextAlignment(.leading)
+                }
                 Text(detail)
                     .font(.golos(13))
                     .foregroundStyle(quiet)
-                    .lineLimit(2)
+                    .lineLimit(state == nil ? 2 : 1)
                     .multilineTextAlignment(.leading)
             }
         }

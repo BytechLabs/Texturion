@@ -21,7 +21,7 @@ import { readCoveredThrough } from "@/lib/api/conversations";
 import { ApiError } from "@/lib/api/error";
 import { useConversationNotes, useMessages } from "@/lib/api/messages";
 import { usePaymentRequests } from "@/lib/api/payments";
-import { useQuotes } from "@/lib/api/quotes";
+import { nextReminder, useQuotes } from "@/lib/api/quotes";
 import { useConversationTasks, useToggleTaskDone } from "@/lib/api/tasks";
 import type { ChecklistTask, ConversationDetail, Message } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
@@ -155,7 +155,7 @@ export function useWork({
       status: quote.effective_status,
       to_book: Boolean(quote.task && !quote.task.booked),
       can_send: quote.allowed_actions?.includes("send") ?? false,
-      can_remind: quote.allowed_actions?.includes("remind") ?? false,
+      can_remind: (quote.allowed_actions?.includes("remind") ?? false) && !nextReminder(quote, now.getTime()),
       undelivered: Boolean(quote.failed_text),
     })),
     tasks: open.map((task) => {
@@ -169,7 +169,8 @@ export function useWork({
   });
 
   const who = (task: ChecklistTask) => crewLine(task, names, userId, t);
-  const moneyStep = (lineId: string) => held.lines.find((line) => line.id === lineId)?.main;
+  const lineOf = (lineId: string) => held.lines.find((line) => line.id === lineId);
+  const moneyStep = (lineId: string) => lineOf(lineId)?.main;
   const doneStep = (task: ChecklistTask): NextAction | undefined => canWrite
     ? { label: t("tasks.markDone"), actions: [{ id: "done", label: t("tasks.markDone"), onSelect: () => setDone(task, true) }] }
     : undefined;
@@ -221,7 +222,8 @@ export function useWork({
     const quote = quotes.find((row) => row.id === about);
     if (quote) {
       const amount = money(quote, t);
-      if (quiet) return { id: about, quiet, tone: "plain", title: t("quotes.lineFor", { amount }), detail: quote.description };
+      // Where it stands says whether to chase them. The work is one press away.
+      if (quiet) return { id: about, quiet, tone: "plain", title: t("quotes.lineFor", { amount }), detail: lineOf(about)?.state || quote.description };
       const title = kind === "to_book" ? "thread.leadSaidYes" : (kind === "draft" ? "thread.leadNotSent" : "thread.leadNoAnswer");
       return {
         id: about,

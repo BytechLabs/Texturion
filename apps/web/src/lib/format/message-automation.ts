@@ -12,6 +12,7 @@ const AUTOMATION_KEYS: Record<MessageAutomation, MessageKey> = {
   missed_call_text: "thread.automationMissedCallText",
   job_rating: "thread.automationJobRating",
   reminder: "thread.automationReminder",
+  quote_reminder: "thread.automationQuoteReminder",
 };
 
 /** The automation's own name ("Away reply"), or null when the text does not say. */
