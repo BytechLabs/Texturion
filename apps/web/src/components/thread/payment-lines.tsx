@@ -20,6 +20,7 @@ import { useRetryMessage } from "@/lib/api/messages";
 import { usePaymentRequests } from "@/lib/api/payments";
 import type { PaymentRequest } from "@/lib/api/payments";
 import { useActiveCompany } from "@/lib/company/provider";
+import { failedTitle } from "@/lib/failed-text";
 import { useNow } from "@/lib/use-now";
 
 const DAY_MS = 86_400_000;
@@ -137,7 +138,7 @@ function toneOf(state: PaymentRequestState): MoneyLine["tone"] {
 /** "$450 owed for 6 days", "$450 paid", "Refunded, $450". */
 function titleOf(row: PaymentRequest, owed: boolean, now: number, t: Translate): string {
   if (row.failed_text) {
-    return t("thread.leadRequestFailed", { amount: formatMoney(row.amount_cents, row.currency, row.currency, t.locale).replaceAll(" ", "\u00A0") });
+    return t(failedTitle("request", row.failed_text), { amount: formatMoney(row.amount_cents, row.currency, row.currency, t.locale).replaceAll(" ", "\u00A0") });
   }
   if (owed || row.state === "requested") return owedTitle(row, now, t);
   const amount = formatMoney(row.amount_cents, row.currency, row.currency, t.locale);

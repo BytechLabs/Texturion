@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.reminderLostTitle": "Know when a reminder didn’t arrive",
+            "whatsNew.reminderLostBody": "A reminder about a quote or a payment that never reached your customer now says so, in the conversation and in For you. Press “Send again” to try once more.",
             "whatsNew.chaseFromForYouTitle": "Chase a quote from For you",
             "whatsNew.chaseFromForYouBody": "Press a quote with no answer to note that they said yes, or to send it again when it never arrived. A payment request that didn’t get through can be sent again there too.",
             "whatsNew.bookFromTheTaskTitle": "Book a visit without leaving the task",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.whatTheyNeedFirstBody": "A line under the customer’s name says it: a quote to answer, money owed, a visit today. Press it for their tasks, notes, photos and files. The texts below are only what was said.",
             "whatsNew.taskChecklistsTitle": "Give a task a checklist",
             "whatsNew.taskChecklistsBody": "List what there is to do, and the crew ticks it off on site. A repeating task starts with a fresh list every time. With no signal, your ticks, notes and photos are kept and saved later.",
-            "whatsNew.anyTextLaterTitle": "Write any text now, send it in the morning",
-            "whatsNew.anyTextLaterBody": "Send later now works for the first text to a new customer, and for photos and files. The text waits in the conversation, where you can change it, send it now or stop it.",
         ],
         frCA: [
+            "whatsNew.reminderLostTitle": "Sachez quand un rappel n’est pas arrivé",
+            "whatsNew.reminderLostBody": "Un rappel de devis ou de paiement qui n’a jamais atteint votre client le dit maintenant, dans la conversation et dans Pour vous. Touchez « Renvoyer » pour réessayer.",
             "whatsNew.chaseFromForYouTitle": "Relancez un devis depuis Pour vous",
             "whatsNew.chaseFromForYouBody": "Touchez un devis sans réponse pour noter un oui, ou pour le renvoyer s’il n’est jamais arrivé. Une demande de paiement qui n’est pas passée se renvoie au même endroit.",
             "whatsNew.bookFromTheTaskTitle": "Planifiez une visite sans quitter la tâche",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.whatTheyNeedFirstBody": "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit.",
             "whatsNew.taskChecklistsTitle": "Ajoutez une liste de contrôle à une tâche",
             "whatsNew.taskChecklistsBody": "Notez ce qu’il y a à faire, et l’équipe le coche sur place. Une tâche répétitive repart chaque fois avec une liste neuve. Sans réseau, vos coches, notes et photos sont enregistrées plus tard.",
-            "whatsNew.anyTextLaterTitle": "Écrivez maintenant, envoyez demain matin",
-            "whatsNew.anyTextLaterBody": "L’envoi plus tard fonctionne aussi pour le premier texto à un nouveau client, et pour les photos et fichiers. Le texto attend dans la conversation : modifiez-le, envoyez-le ou arrêtez-le.",
         ]
     )
 }

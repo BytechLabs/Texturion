@@ -279,6 +279,12 @@ moneyOwedRoutes.post("/payment-requests/:id/remind", requireCapability("conversa
       idempotencyKey: crypto.randomUUID(),
       segmentsEstimate: estimateSegments(text).segments,
     });
+    // Said before it goes, so a refusal the moment after finds the request it belongs to.
+    unwrap(
+      await db.from("payment_requests").update({ reminder_message_id: message.id })
+        .eq("company_id", companyId).eq("id", row.id).select("id"),
+      "payment reminder text",
+    );
     const sent = await dispatchOutbound(env, db, message, {
       from,
       to: view.contact_phone_e164,

@@ -60,7 +60,7 @@ export function MoneyOwedSection() {
         const reminded = row.reminded_at && !can("remind") ? <MenuRowSign says="reminded" isLate={isRowLate} /> : since;
         // They never got the request, so a reminder of it says nothing. It is sent again instead.
         const failed = row.failed_text;
-        const said = failed ? <MenuRowSign says="failed" /> : reminded;
+        const said = failed ? <MenuRowSign says={failed.reminder ? "reminderLost" : "failed"} /> : reminded;
         const sendingAgain = retry.isPending && retry.variables.messageId === failed?.message_id;
         const choices: LineAction[] = [];
         if (failed?.send_again && canSend) {

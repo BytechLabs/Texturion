@@ -237,9 +237,9 @@ private struct LeadWords {
         return linesSince(text.created_at, controller.messages) < linesInSight
     }
 
-    private func undelivered(_ id: String, title: String, detail: String, _ failed: FailedText?) -> LeadLine {
+    private func undelivered(_ id: String, title: String, detail: String, _ failed: FailedText) -> LeadLine {
         var line = LeadLine(id: id, tone: .failed, title: title, detail: detail)
-        if let failed, failed.send_again, !canSee(failed.message_id) { line.step = step(of: id) }
+        if failed.send_again, !canSee(failed.message_id) { line.step = step(of: id) }
         return line
     }
 
@@ -273,10 +273,8 @@ private struct LeadWords {
 
     private func payment(_ kind: LeadKind, _ row: PaymentRequest) -> LeadLine {
         let said = ["amount": whole(row.amountLabel(locale: locale))]
-        if kind == .undelivered {
-            return undelivered(
-                row.id, title: t("thread.leadRequestFailed", said), detail: row.description, row.failed_text
-            )
+        if kind == .undelivered, let failed = row.failed_text {
+            return undelivered(row.id, title: t(failed.requestTitle, said), detail: row.description, failed)
         }
         if kind == .paid {
             return LeadLine(id: row.id, tone: .good, title: t("thread.leadPaid", said), detail: row.description)
@@ -313,10 +311,8 @@ private struct LeadWords {
 
     private func quote(_ kind: LeadKind, _ row: Quote) -> LeadLine {
         let said = ["amount": whole(row.amountLabel(locale: locale))]
-        if kind == .undelivered {
-            return undelivered(
-                row.id, title: t("thread.leadQuoteFailed", said), detail: row.description, row.failed_text
-            )
+        if kind == .undelivered, let failed = row.failed_text {
+            return undelivered(row.id, title: t(failed.quoteTitle, said), detail: row.description, failed)
         }
         if kind.isQuiet {
             // Where it stands says whether to chase them. The work is one press away.

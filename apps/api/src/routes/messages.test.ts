@@ -918,14 +918,19 @@ describe("POST /v1/messages/:id/retry (§7)", () => {
           },
         ])
       : null;
+    const reminded = stubRoute((url, request) =>
+      request.method === "PATCH" && ["/rest/v1/quotes", "/rest/v1/payment_requests"].includes(url.pathname)
+    );
     return {
       base,
       lookup,
       optOuts,
       claim,
+      reminded,
       all: [
         ...(attachments ? [attachments.route] : []),
         lookup.route,
+        reminded.route,
         optOuts.route,
         claim.route,
         ...base.all,
@@ -1075,6 +1080,14 @@ describe("POST /v1/messages/:id/retry (§7)", () => {
         (call.body as Record<string, unknown>).telnyx_message_id === TELNYX_ID,
     );
     expect(persisted).toBeDefined();
+    // A reminder that left after all counts from now.
+    expect(stubs.reminded.calls.map((call) => [call.url.pathname, call.url.searchParams.get("reminder_message_id"), call.body])).toEqual(
+      ["quotes", "payment_requests"].map((table) => [
+        `/rest/v1/${table}`,
+        `eq.${MESSAGE_ID}`,
+        expect.objectContaining({ reminder_message_id: MESSAGE_ID, reminded_at: expect.any(String) }),
+      ]),
+    );
   });
 
   it("retries a stuck queued row past the safety window (#20)", async () => {
@@ -1214,8 +1227,11 @@ describe("POST /v1/messages/:id/retry (§7)", () => {
       });
       expect((stubs.base.telnyx.calls[0].body as { text: string }).text).toMatch(/\/q\/[A-Za-z0-9_-]{40,64}$/);
       for (const moved of [stubs.quotes, stubs.requests]) {
-        expect(moved.calls[0].url.searchParams.get("message_id")).toBe(`eq.${MESSAGE_ID}`);
-        expect(moved.calls[0].body).toMatchObject({ message_id: NEW_ID });
+        const [carried, reminded] = moved.calls;
+        expect(carried.url.searchParams.get("message_id")).toBe(`eq.${MESSAGE_ID}`);
+        expect(carried.body).toMatchObject({ message_id: NEW_ID });
+        expect(reminded.url.searchParams.get("reminder_message_id")).toBe(`eq.${MESSAGE_ID}`);
+        expect(reminded.body).toMatchObject({ reminder_message_id: NEW_ID, reminded_at: expect.any(String) });
       }
     });
 

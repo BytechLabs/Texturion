@@ -11966,6 +11966,15 @@ Quotes are won by whoever follows up, and following up meant opening For you eve
 - The conversation says that the text went by itself: "Sent automatically: Quote reminder".
 - It counts as a text like any other, and the same rules decide whether it may go.
 
+## D276 - a reminder that never arrived says so (amends D259, D290)
+
+Since D259 a quote or a payment request whose text never arrived says "not delivered". A reminder that never arrived said "Reminded", so the business waited for somebody who had heard nothing.
+
+- **The last text counts.** A reminder that arrived carries the link too, so the quote or the request is no longer "not delivered". One that didn't arrive says "reminder not delivered", in the conversation and in For you, with "Send again" as the next step. When neither arrived, it says "not delivered" as before.
+- **A customer waiting at the top of For you says "Text not delivered"** when the last text to them never arrived, in place of the start of that text.
+- **It says nothing once they opened the quote after it.**
+- **A quote whose text or reminder never arrived stops reminding by itself**, and is back in "Quotes to follow up". Sending it again counts as the reminder, so the next one waits its day.
+
 ## D274 - everything runs on Amazon and Cloudflare, and Supabase goes (amends D266)
 
 One vendor held the database, sign-in, files and live updates, with one ceiling of 500 live connections for all businesses together. They now go to four places we choose one by one.

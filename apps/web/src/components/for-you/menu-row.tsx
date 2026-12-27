@@ -87,21 +87,21 @@ export function MenuRow({
   );
 }
 
-const MENU_ROW_SIGNS = { reminded: Send, opened: Eye, failed: CircleAlert } as const;
+const MENU_ROW_SIGNS = { reminded: Send, opened: Eye, failed: CircleAlert, reminderLost: CircleAlert } as const;
 
 /**
  * What has happened since it went out, with the same sign wherever a row says
  * it: a reminder they sent is a text on its way, and a bell is only ever theirs
  * to deal with. Something late stays amber, and what never arrived is red.
  */
-export function MenuRowSign({ says, isLate = false }: { says: "reminded" | "opened" | "failed"; isLate?: boolean }) {
+export function MenuRowSign({ says, isLate = false }: { says: keyof typeof MENU_ROW_SIGNS; isLate?: boolean }) {
   const t = useT();
   const Icon = MENU_ROW_SIGNS[says];
-  const failed = says === "failed";
+  const failed = says === "failed" || says === "reminderLost";
   return (
     <span className={cn("inline-flex items-center gap-1", isLate && "font-medium text-warning", failed && "font-medium text-app-clay")}>
       <Icon className="size-3" strokeWidth={1.75} aria-hidden />
-      <span className="self-baseline">{t(failed ? "inbox.rowNotDelivered" : `quotes.${says}`)}</span>
+      <span className="self-baseline">{t(says === "failed" ? "inbox.rowNotDelivered" : `quotes.${says}`)}</span>
     </span>
   );
 }

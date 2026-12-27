@@ -242,6 +242,18 @@ class ForYouPageTest {
     }
 
     @Test
+    fun `a customer whose last text never arrived says so instead of the text`() {
+        val day = fullDay()
+        val maria = day.forYou.waiting_on_you.first { it.contact?.name == "Maria Alvarez" }
+        val said = maria.last_message!!.copy(direction = "outbound", body = "Your quote is still open", failed = true)
+        open(day.copy(forYou = day.forYou.copy(text_alerts = emptyList(), waiting_on_you = listOf(maria.copy(last_message = said)))))
+        assertShown("Maria Alvarez")
+        assertShown("Text not delivered")
+        assertGone("You: Your quote is still open")
+        compose.keepPicture("for you, last text lost")
+    }
+
+    @Test
     fun `a missed call in the list is left out of the recent calls`() {
         val shown = { day: ForYouContent -> day.callsToShow().map { it.id } }
         assertEquals(listOf("k1", "k2", "k3", "k4"), shown(fullDay()))
@@ -359,6 +371,28 @@ class ForYouPageTest {
         press("Money you're owed")
         scrollTo("Water heater, second half")
         press("Water heater, second half")
+        assertGone("Send a reminder")
+        press("Send again")
+        waitForSent("POST /v1/messages/m1/retry")
+    }
+
+    @Test
+    fun `a reminder that never arrived says so on its row`() {
+        val day = fullDay()
+        val lost = FailedText("m1", send_again = true, reminder = true)
+        val owed = day.moneyOwed!!
+        open(
+            day.copy(
+                quotes = day.quotes.map { if (it.id == "q2") it.copy(failed_text = lost) else it.copy(failed_text = null) },
+                moneyOwed = owed.copy(data = listOf(owed.data.first().copy(failed_text = lost)) + owed.data.drop(1)),
+            ),
+        )
+        press("Money you're owed")
+        press("Quotes to follow up")
+        scrollTo("Ada Bell")
+        assertEquals(2, compose.onAllNodesWithText("Reminder not delivered").fetchSemanticsNodes().size)
+        compose.keepPicture("for you, reminder lost")
+        press("Ada Bell")
         assertGone("Send a reminder")
         press("Send again")
         waitForSent("POST /v1/messages/m1/retry")

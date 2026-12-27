@@ -40,6 +40,7 @@ import {
   useSendQuote,
 } from "@/lib/api/quotes";
 import type { Quote, QuoteDecisionAction } from "@/lib/api/quotes";
+import { failedTitle } from "@/lib/failed-text";
 import { formatWeekday } from "@/lib/format/time";
 
 const DECISION_COPY = {
@@ -328,7 +329,7 @@ export function useQuoteLines({
       rank: failed ? 0 : rankOf(status, toBook !== null),
       icon: failed ? CircleAlert : iconOf(status, booked, Boolean(waiting)),
       tone: failed ? "failed" : (status === "accepted" ? "good" : undefined),
-      title: t(failed ? "thread.leadQuoteFailed" : TITLES[status], { amount: price }),
+      title: t(failed ? failedTitle("quote", failed) : TITLES[status], { amount: price }),
       state: since.filter(Boolean).join(", "),
       detail: quote.description,
       toBook: toBook ?? undefined,

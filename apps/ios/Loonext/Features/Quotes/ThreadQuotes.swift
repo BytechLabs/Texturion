@@ -553,7 +553,7 @@ func quoteLine(
         rank: rank,
         symbol: symbol,
         tone: tone,
-        title: t(failed == nil ? quoteTitle(status) : "thread.leadQuoteFailed", ["amount": money]),
+        title: t(failed?.quoteTitle ?? quoteTitle(status), ["amount": money]),
         state: stands.isEmpty ? nil : stands.joined(separator: ", "),
         detail: quote.description,
         main: next.first.map { first in

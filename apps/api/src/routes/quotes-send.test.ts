@@ -337,6 +337,7 @@ describe("D223 POST /quotes/:id/remind", () => {
     const [quote] = harness.rest.rows("quotes");
     expect(quote.status).toBe("viewed");
     expect(quote.reminded_at).not.toBeNull();
+    expect(quote.reminder_message_id).toBe(MESSAGE_ID);
     await expect(response.json()).resolves.not.toHaveProperty("message_id");
   });
 
@@ -362,6 +363,12 @@ describe("D223 POST /quotes/:id/remind", () => {
     const harness = buildHarness({ ...options, quote: waiting });
     expect((await harness.remind()).status).toBeGreaterThanOrEqual(400);
     expect(harness.rest.rows("quotes")[0].reminded_at).toBeNull();
+  });
+
+  it("remembers which text never went out", async () => {
+    const harness = buildHarness({ carrierDown: true, quote: waiting });
+    await harness.remind();
+    expect(harness.rest.rows("quotes")[0].reminder_message_id).toBe(MESSAGE_ID);
   });
 });
 
@@ -408,7 +415,11 @@ describe("D290 a quote that reminds by itself", () => {
       p_automation: "quote_reminder",
       p_idempotency_key: `quote-reminder:${QUOTE_ID}:${due.next_reminder_at}`,
     });
-    expect(harness.quote()).toMatchObject({ reminded_at: NOW.toISOString(), next_reminder_at: "2026-06-14T17:00:00.000Z" });
+    expect(harness.quote()).toMatchObject({
+      reminded_at: NOW.toISOString(),
+      reminder_message_id: MESSAGE_ID,
+      next_reminder_at: "2026-06-14T17:00:00.000Z",
+    });
   });
 
   it("leaves out one when somebody texted the customer in the last day", async () => {

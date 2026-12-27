@@ -164,6 +164,18 @@ class QuoteRowTest {
     }
 
     @Test
+    fun `a reminder that never arrived says so`() {
+        val lost = FailedText("m1", send_again = true, reminder = true)
+        show(quote(QuoteStatus.VIEWED, listOf("remind", "accept")).copy(failed_text = lost))
+        compose.onNodeWithText("Quote for $480, reminder not\u00A0delivered").assertExists()
+        more()
+        compose.onNodeWithText("Send a reminder").assertDoesNotExist()
+        compose.onNodeWithText("They said yes").assertExists()
+        compose.onNodeWithText("Send again").performClick()
+        assertEquals(listOf("again m1"), pressed)
+    }
+
+    @Test
     fun `nothing is offered to somebody who only watches`() {
         show(quote(QuoteStatus.ACCEPTED, listOf("revise"), QuoteTask("t1")), canAct = false, canCharge = true)
         compose.onNodeWithText("Book the work").assertDoesNotExist()
