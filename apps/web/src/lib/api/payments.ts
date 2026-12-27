@@ -17,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { BillingCurrency, PaidBy, PaidByHand, PaymentRequestState, PayoutReadiness } from "@loonext/shared";
 
 import { useCompanyId } from "@/lib/company/provider";
+import type { FailedText } from "@/lib/failed-text";
 
 import { apiFetch } from "./client";
 import { keys } from "./keys";
@@ -68,7 +69,7 @@ export interface PaymentRequest {
   status: "requested" | "paid" | "cancelled" | "expired";
   state: PaymentRequestState;
   /** The text that asked for it never arrived, and whether sending it again can help. */
-  failed_text?: { message_id: string; send_again: boolean } | null;
+  failed_text?: FailedText | null;
   paid_at: string | null;
   /** How the money came. Absent from an older server. */
   paid_by?: PaidBy | null;

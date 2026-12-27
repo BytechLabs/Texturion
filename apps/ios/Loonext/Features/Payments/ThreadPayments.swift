@@ -48,10 +48,14 @@ struct ThreadPaymentsHost: ViewModifier {
                     role: role
                 )
                 money.payments = created
-                money.changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: companyId) {
-                    await created.reloadRequests()
-                    onSent()
-                }
+                money.changer = PaymentChanger(
+                    payments: PaymentsApi(api: api), companyId: companyId,
+                    canText: MemberRole.has(role, Capability.conversationsSend),
+                    onChanged: {
+                        await created.reloadRequests()
+                        onSent()
+                    }
+                )
                 await created.load()
             }
             // #215: a frame missed while this thread was backgrounded self-heals on return.
@@ -294,8 +298,8 @@ func paymentLine(_ request: PaymentRequest, changer: PaymentChanger?, locale: St
     let amount = request.amountLabel(locale: locale)
     let failed = request.failed_text
     let title: String
-    if failed != nil {
-        title = t("thread.leadRequestFailed", ["amount": amount])
+    if let failed {
+        title = t(failed.requestTitle, ["amount": amount])
     } else if owed || state == .requested {
         title = owedTitle(request, now: .now, locale: locale)
     } else if state == .paid {

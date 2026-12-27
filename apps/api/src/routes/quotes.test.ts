@@ -98,7 +98,21 @@ describe("GET /v1/quotes", () => {
     const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", { companyId: COMPANY_ID });
     const { data } = await res.json<{ data: { id: string; allowed_actions: string[] }[] }>();
     expect(data.filter((quote) => quote.allowed_actions.includes("remind")).map((quote) => quote.id)).toEqual(["waiting"]);
-    expect(data.find((quote) => quote.id === "lapsed")?.allowed_actions).toEqual(["revise"]);
+    expect(data.find((quote) => quote.id === "lapsed")?.allowed_actions).toEqual(["revise", "accept"]);
+  });
+
+  it("past the last day, only a yes that somebody here wrote down can be taken back", async () => {
+    const answered = { status: "accepted", expires_at: inDays(-1) };
+    const sb = stubWithRole("owner");
+    sb.on("GET", "/rest/v1/quotes", () => [
+      row({ id: "heard", ...answered, decided_by_user_id: "somebody here" }),
+      row({ id: "from-the-link", ...answered, decided_by_user_id: null }),
+    ]);
+    sb.on("GET", "/rest/v1/tasks", () => []);
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", { companyId: COMPANY_ID });
+    const { data } = await res.json<{ data: { id: string; allowed_actions: string[] }[] }>();
+    expect(data.map((quote) => [quote.id, quote.allowed_actions])).toEqual([["heard", ["undo_acceptance"]], ["from-the-link", []]]);
   });
 
   it("says when the text with the quote never arrived, and whether sending it again can help", async () => {
@@ -123,6 +137,35 @@ describe("GET /v1/quotes", () => {
       ["opened", null],
     ]);
     expect(data[0]).not.toHaveProperty("message");
+  });
+
+  it("goes by the last text: a reminder that arrived carries the link, and one that didn't says so", async () => {
+    const failed = { status: "failed", error_reason: "content_blocked", error_code: "40002", created_at: inDays(-1) };
+    const arrived = { ...failed, status: "delivered" };
+    const reminded = { message_id: "m-1", reminder_message_id: "r-1", message: arrived, reminder: failed };
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/quotes", () => [
+      row({ id: "reminder-lost", ...reminded }),
+      row({ id: "opened-before", ...reminded, status: "viewed", viewed_at: inDays(-2) }),
+      row({ id: "opened-since", ...reminded, status: "viewed", viewed_at: inDays(-0.5) }),
+      row({ id: "both-lost", ...reminded, message: failed }),
+      row({ id: "reminder-arrived", ...reminded, message: failed, reminder: arrived }),
+      row({ id: "answered", ...reminded, status: "accepted" }),
+    ]);
+    sb.on("GET", "/rest/v1/tasks", () => []);
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", { companyId: COMPANY_ID });
+    const { data } = await res.json<{ data: { id: string; failed_text: unknown }[] }>();
+    const lost = { message_id: "r-1", send_again: true, reminder: true };
+    expect(data.map((quote) => [quote.id, quote.failed_text])).toEqual([
+      ["reminder-lost", lost],
+      ["opened-before", lost],
+      ["opened-since", null],
+      ["both-lost", { message_id: "r-1", send_again: true }],
+      ["reminder-arrived", null],
+      ["answered", null],
+    ]);
+    for (const hidden of ["reminder", "reminder_message_id"]) expect(data[0]).not.toHaveProperty(hidden);
   });
 
   it("lets a draft be changed when its text never arrived, and not while it is on its way", async () => {

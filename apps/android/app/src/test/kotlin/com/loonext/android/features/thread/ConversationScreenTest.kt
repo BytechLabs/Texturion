@@ -614,6 +614,19 @@ class ConversationScreenTest {
         shoot("thread-work-decided")
     }
 
+    @Test fun `a quote that ran out can still be written again, or noted as a yes`() {
+        val ranOut = Regex("\"expires_at\":\"[^\"]*\"").replace(quote("viewed"), "\"expires_at\":\"${at(1, "09:00")}\"")
+            .let { Regex("\"allowed_actions\":\\[[^]]*]").replace(it, "\"allowed_actions\":[\"revise\",\"accept\"]") }
+        show(Given(firstTexts, quotes = listOf(ranOut)))
+        waitFor("Sounds good")
+        pressName()
+        waitFor("Quote for $1,850, expired")
+        shoot("thread-work-expired")
+        press("Quote for $1,850, expired")
+        waitFor("They said yes")
+        shoot("thread-work-expired-pressed")
+    }
+
     @Test fun `their photos and files open from the same list`() {
         show(Given(firstTexts, happened, photos = 5))
         waitFor("Sounds good")
@@ -655,6 +668,26 @@ class ConversationScreenTest {
         pressName()
         waitFor("5 more")
         shoot("thread-work-paid-often")
+    }
+
+    @Test fun `a reminder that never arrived leads in red, and the list starts with the same one`() {
+        val never = """"failed_text":{"message_id":"m0","send_again":true,"reminder":true},"""
+        val reminded = quote().replaceFirst("{", "{$never")
+        val owes = owed().replaceFirst("{", "{${never.replace("m0", "m00")}")
+        show(Given(sinceThen + firstTexts + quoteText("m0", at(4, "09:00")), payments = listOf(owes), quotes = listOf(reminded)))
+        waitFor("$450 owed, reminder not\u00A0delivered")
+        shoot("thread-reminder-lost")
+        press("$450 owed, reminder")
+        waitFor("What happened")
+        val (first, second) = listOf("$450 owed, reminder", "Quote for $1,850, reminder").map {
+            compose.onNode(hasText(it, substring = true) and hasClickAction()).fetchSemanticsNode().positionInRoot.y
+        }
+        assertTrue(first < second)
+        shoot("thread-work-reminder-lost")
+        press("Quote for $1,850, reminder")
+        waitFor("They said yes")
+        compose.onNode(hasText("Send a reminder")).assertDoesNotExist()
+        shoot("thread-work-reminder-lost-pressed")
     }
 
     @Test fun `and it goes again from the line`() {

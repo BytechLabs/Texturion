@@ -10,6 +10,8 @@ struct BookingDays: View {
     /// Empty counts everybody.
     let people: [String]
     let dates: [String]
+    /// The task being booked, whose own days are marked whoever is going.
+    var taskId: String?
     let isOpen: @MainActor (String) -> Bool
     let onPick: @MainActor (String) -> Void
 
@@ -94,7 +96,7 @@ struct BookingDays: View {
         let open = isOpen(date)
         let counted = week.people.filter { people.isEmpty || people.contains($0.id) }
         let isOff = !chosen && counted.areAllOff(on: date)
-        let isBooked = week.hasWork(people, on: date)
+        let isBooked = week.hasWork(people, on: date, taskId: taskId)
         return Button { onPick(date) } label: {
             Text(PlannerClock.dayNumber(date))
                 .font(.golos(15, weight: .medium))

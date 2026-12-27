@@ -71,6 +71,18 @@ final class BookingSheetTests: XCTestCase {
                 onOffered: { _ in }
             )
         }
+        try await keepPictures("add a day to a job", height: 844) { _ in
+            BookingSheet(
+                week: week,
+                start: BookingStart(taskId: "t1", after: week.bookings[0]),
+                loadWeek: { _ in week },
+                onBook: { _, _ in nil },
+                onRemove: { _, _ in nil },
+                onOpenTask: nil,
+                offers: noOffers,
+                onOffered: { _ in }
+            )
+        }
         try await keepPictures("visits of two people", height: 420) { _ in visitsOfTwoPeople() }
         try await keepPictures("move a day", height: 844) { _ in
             MoveDaySheet(

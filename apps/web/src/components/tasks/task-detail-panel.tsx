@@ -42,7 +42,7 @@ import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import { threadHref } from "@/lib/inbox/thread-href";
 import { cn } from "@/lib/utils";
 
-import { BookTaskDialog } from "./book-task-dialog";
+import { BookTaskDialog, visitStart } from "./book-task-dialog";
 import type { VisitStart } from "./book-task-dialog";
 import { FieldRow, FieldText } from "./field-row";
 import { findConversation } from "./find-conversation";
@@ -288,10 +288,11 @@ function TaskDetailLoaded({
   const booked = task.scheduled_at ? taskWhen({ ...task, due_at: null, due_on: null }, clock) : null;
   const canBook = !noAccess && roleHasCapability(role, "conversations.note");
   const visits = visitsAhead(task, clock);
+  const lastVisit = visits.at(-1);
   const crews = useVisitCrews(task, visits);
   const [offer] = useVisitOffers({ taskId: task.id }, !noAccess && !task.done && visits.length === 0);
   /** Set while its visit is being booked, or changed. */
-  const [booking, setBooking] = useState<{ visit?: VisitStart } | null>(null);
+  const [booking, setBooking] = useState<{ visit?: VisitStart; after?: VisitStart } | null>(null);
   const marks = (
     <span className="flex items-center gap-1.5">
       <TaskCalendarHold task={task} />
@@ -403,7 +404,7 @@ function TaskDetailLoaded({
       />
 
       <TaskLinkPicker taskId={task.id} relation={linking} onClose={() => setLinking(null)} />
-      {booking && <BookTaskDialog taskId={task.id} title={task.title} visit={booking.visit} isOnItsPage onClose={() => setBooking(null)} />}
+      {booking && <BookTaskDialog taskId={task.id} title={task.title} {...booking} isOnItsPage onClose={() => setBooking(null)} />}
 
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 pb-5">
         <div className="space-y-2">
@@ -411,7 +412,7 @@ function TaskDetailLoaded({
           <TaskFields
             key={undone}
             blockers={!noAccess && <TaskBlockers taskId={task.id} />}
-            onBook={!canBook || booked || task.done ? undefined : () => setBooking({})}
+            onBook={canBook && !task.done && (!booked || lastVisit) ? () => setBooking({ after: lastVisit && visitStart(lastVisit, clock) }) : undefined}
             booking={!noAccess && (
               <>
                 {booked && <TaskVisits task={task} visits={visits} crewText={crews.text} clock={clock} marks={marks} onBook={canBook ? (visit) => setBooking({ visit }) : undefined} />}

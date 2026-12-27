@@ -176,7 +176,7 @@ class TaskDetailTest {
     fun `a visit and a due time are on the business's clock, whatever the phone's says`() = onAPhoneIn("America/Vancouver") {
         val toronto = ZoneId.of("America/Toronto")
         val nine = ZonedDateTime.now(toronto).plusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0)
-        show(""""scheduled_at":"${nine.toInstant()}","due_at":"${nine.withHour(23).toInstant()}"""", zone = toronto)
+        show(""""assignee_ids":["usr_1"],"scheduled_at":"${nine.toInstant()}","due_at":"${nine.withHour(23).toInstant()}"""", zone = toronto)
         val sign = TimestampFormat.zoneSign(nine, "en")
         compose.onNodeWithText("Booked tomorrow 9 AM $sign").assertExists()
         compose.onNodeWithText("Due tomorrow 11 PM $sign").assertExists()
@@ -294,10 +294,71 @@ class TaskDetailTest {
         compose.keepPicture("visit-of-two-people")
         compose.onNodeWithContentDescription("More actions").performClick()
         compose.onNodeWithText("Remove all 3 visits").assertExists()
+        // The page behind adds the day.
+        compose.onNodeWithText("Add a person").assertExists()
         compose.keepPicture("visit-of-two-people-menu")
         press("Remove this visit")
         waitForText("Undo")
         assertEquals(listOf("b0", "b9"), lastChange().remove)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `another day starts from the last visit, with its people and its hours`() {
+        val last = tomorrow.plusDays(1)
+        plan(
+            PlannerBooking("b0", "t1", "usr_1", tomorrow.toString(), "09:00", "17:00"),
+            PlannerBooking("b1", "t1", "usr_1", last.toString(), "09:00", "15:30"),
+        )
+        show(""""assignee_ids":["usr_1"]""", visits(listOf("usr_1"), listOf("usr_1")))
+        assertTrue(!shows("Book a time"))
+        compose.keepPicture("add-a-day-chip")
+        press("Add a day")
+        waitForText("Who")
+        compose.keepPicture("add-a-day")
+        // It is one more day of the same job.
+        compose.onNodeWithText("Never").assertDoesNotExist()
+        inSheet("Book").performClick()
+        waitForText("Undo")
+        val added = lastChange().save.single()
+        assertEquals(listOf("usr_1", last.plusDays(1).toString(), "09:00", "15:30"), listOf(added.assignee_id, added.date, added.start, added.end))
+        assertTrue(added.id !in listOf("b0", "b1"))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a visit nobody is going to says so, and is where somebody is chosen`() {
+        plan(PlannerBooking("b0", "t1", null, tomorrow.toString(), "09:00", "11:00"))
+        show(visits(emptyList()))
+        waitForText("Booked tomorrow 9 AM, nobody yet")
+        assertTrue(!shows("Assign someone"))
+        compose.keepPicture("visit-for-nobody")
+        press("Booked tomorrow 9 AM, nobody yet")
+        waitForText("Who")
+        inSheet("Sam").performClick()
+        inSheet("Save").performClick()
+        waitForText("Undo")
+        assertEquals(listOf("b0" to "usr_2"), lastChange().save.map { it.id to it.assignee_id })
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a long job never folds away the first visit nobody is going to`() {
+        val sam = listOf("usr_2")
+        show(""""assignee_ids":["usr_2"]""", visits(sam, sam, sam, sam, emptyList(), emptyList(), sam))
+        waitForText("Show 3 more")
+        compose.onAllNodesWithText("nobody yet", substring = true).assertCountEquals(1)
+        // The lines above name everybody already.
+        compose.onAllNodesWithText("Sam Okafor").assertCountEquals(0)
+        compose.keepPicture("long-job-with-nobody")
+    }
+
+    @Test
+    fun `one person working alone isn't told that nobody is going`() {
+        server.answer("GET /v1/members", ONE_PERSON)
+        show(visits(emptyList()))
+        waitUntil { !shows("Assign someone") }
+        compose.onNodeWithText("nobody yet", substring = true).assertDoesNotExist()
     }
 
     @Test

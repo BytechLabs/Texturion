@@ -127,7 +127,7 @@ internal fun conversationLead(facts: LeadFacts): Lead? {
         LeadKind.DISPUTED to facts.payments.firstOrNull { it.state == "disputed" }?.id,
         LeadKind.TODAY to today?.id,
         // They were never asked, whatever else the quote or the payment says.
-        LeadKind.UNDELIVERED to (facts.quotes.firstOrNull { it.undelivered }?.id ?: facts.payments.firstOrNull { it.undelivered }?.id),
+        LeadKind.UNDELIVERED to (facts.payments.firstOrNull { it.undelivered }?.id ?: facts.quotes.firstOrNull { it.undelivered }?.id),
         LeadKind.PICKED to facts.offers.firstOrNull { it.picked }?.taskId,
         LeadKind.TO_BOOK to facts.quotes.firstOrNull { it.toBook }?.id,
         LeadKind.OWED to facts.payments.firstOrNull { it.late }?.id,

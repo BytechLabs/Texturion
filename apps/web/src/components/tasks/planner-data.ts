@@ -72,7 +72,7 @@ export interface PlannerTask {
   minutes: number | null;
   assignee_ids: string[];
   /** Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time. */
-  customer_text: { customer: string | null; on: boolean; from: string } | null;
+  customer_text: { customer: string | null; on: boolean; from: string; next?: string | null } | null;
 }
 
 export interface PlannerWeek {
@@ -199,6 +199,11 @@ export function nextWorkingDay(week: PlannerWeek, assigneeId: string | undefined
     const day = days[date];
     return day && !day.off && (!day.rest || date === from) && day.free < day.end;
   })) ?? first;
+}
+
+/** The first day after `date` that this person still has time in. */
+export function workingDayAfter(week: PlannerWeek, assigneeId: string | undefined, date: string): string {
+  return nextWorkingDay({ ...week, today: shiftDay(date, 1) }, assigneeId);
 }
 
 /** Everybody booked on the same task at the same time: one visit, which is moved and changed together. */
@@ -358,11 +363,17 @@ export function tasksToBook(week: PlannerWeek): PlannerTask[] {
     .toSorted((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
 }
 
-/** The customer the form can offer to text: only for a visit that is new or moves, with time left to tell them. */
+/**
+ * The customer the form can offer to text: only for a visit that is new or moves, with time left to tell them.
+ * A day after the visit they already expect is more of the same one, which they aren't told about.
+ */
 export function customerToText(task: PlannerTask | undefined, dates: string[], start: string, editing?: PlannerBooking) {
   const [first] = dates.toSorted();
-  if (!task?.customer_text || !first || (editing?.date === first && editing.start === start)) return null;
-  return `${first}T${start}` > task.customer_text.from ? task.customer_text : null;
+  if (!task?.customer_text || !first) return null;
+  const { from, next } = task.customer_text;
+  const [at, was] = [`${first}T${start}`, editing && `${editing.date}T${editing.start}`];
+  const isExpected = Boolean(next) && next !== was && at >= String(next);
+  return at !== was && at > from && !isExpected ? task.customer_text : null;
 }
 
 export function textNews(text: NonNullable<SavedBookings["text"]>, t: Translate): string {
@@ -451,9 +462,10 @@ export function useBookingDays(week: PlannerWeek) {
   };
 }
 
-/** Whether any of these people has something that day, or anybody when nobody is named. */
-export function hasWork(week: PlannerWeek, people: readonly string[], date: string): boolean {
-  return week.bookings.some((booking) => booking.date === date && (people.length === 0 || people.includes(booking.assignee_id ?? "")));
+/** Whether any of these people has something that day, or anybody when nobody is named. The task's own visits always count. */
+export function hasWork(week: PlannerWeek, people: readonly string[], date: string, taskId?: string): boolean {
+  return week.bookings.some((booking) => booking.date === date &&
+    (people.length === 0 || booking.task_id === taskId || people.includes(booking.assignee_id ?? "")));
 }
 
 /** Visits that can still move off this day. */

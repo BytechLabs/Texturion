@@ -43,29 +43,6 @@ alter table public.visit_offers enable row level security;
 revoke all on public.visit_offers from public, anon, authenticated;
 grant select, insert, update, delete on public.visit_offers to service_role;
 
--- What was over when a customer picked a time is an earlier appointment, however
--- recent. Without that, "come back tomorrow" would count as more of today's visit.
-create or replace function public.task_visit_start(p_company_id uuid, p_task_id uuid) returns timestamptz
-language sql stable set search_path = '' as $$
-  with picked as (
-    select max(o.booked_at) as at from public.visit_offers o where o.company_id = p_company_id and o.task_id = p_task_id
-  ), booked as (
-    select b.starts_at, b.ends_at, coalesce(b.ends_at <= picked.at, false) as is_earlier
-    from public.task_schedule_blocks b cross join picked
-    where b.company_id = p_company_id and b.task_id = p_task_id
-  ), spaced as (
-    select *, starts_at >= lag(starts_at) over (partition by is_earlier order by starts_at) + interval '4 days' as after_gap from booked
-  ), numbered as (
-    select *, count(*) filter (where after_gap) over (partition by is_earlier order by starts_at) as visit from spaced
-  ), visits as (
-    select is_earlier, min(starts_at) as starts_at, max(ends_at) as ends_at from numbered group by is_earlier, visit
-  )
-  select coalesce(
-    min(starts_at) filter (where not is_earlier and greatest(ends_at, starts_at + interval '12 hours') > now()),
-    max(starts_at)
-  ) from visits;
-$$;
-
 -- Whether a task can still be given a time by its customer.
 create function public.task_waits_for_a_time(t public.tasks) returns boolean
 language sql stable set search_path = '' as $$
@@ -244,7 +221,6 @@ begin
     from unnest(case when cardinality(v_going) = 0 then array[null::uuid] else v_going end) going(id));
 
   if not public.dispatch_assign_booked(p_offer.company_id, p_actor_id, v_blocks) then return null; end if;
-  -- First, because it is what makes this an appointment of its own.
   update public.visit_offers o set picked = p_number, booked_at = now(), closed_at = coalesce(o.closed_at, now())
    where o.id = p_offer.id;
   insert into public.task_schedule_blocks (id, company_id, task_id, assignee_id, starts_at, ends_at, locked, address_key)
@@ -928,104 +904,19 @@ begin
   return jsonb_build_object('message', to_jsonb(v_message) - 'body_tsv');
 end $function$;
 
--- A customer whose next visit is taken off reads that, not the date of the last one.
-CREATE OR REPLACE FUNCTION public.queue_booking_correction()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+-- A customer whose next visit is taken off reads that, not the date of the last one,
+-- which was planned and has been. A day booked after it began is somebody setting the time right.
+do $migration$
 declare
-  v_last public.scheduled_messages;
-  v_pending public.scheduled_messages;
-  v_at timestamptz;
-  v_on date;
-  v_told_at timestamptz;
-  v_told_on date;
-  v_french boolean;
-  v_new_time text;
-  v_body text;
+  v_body text := pg_get_functiondef('public.queue_booking_correction()'::regprocedure);
+  v_line text := E'  if (v_at, v_on) is not distinct from (v_told_at, v_told_on) then return new; end if;\n';
 begin
-  select * into v_pending from public.scheduled_messages
-    where company_id = new.company_id and task_id = new.id and origin = 'correction'
-      and status in ('pending', 'held') for update;
-  if found then
-    update public.scheduled_messages set status = 'canceled', canceled_at = now(),
-      claimed_at = null, updated_at = now() where id = v_pending.id;
-  end if;
-  if new.conversation_id is null or new.conversation_id is distinct from old.conversation_id
-     or public.task_done_at(new) is not null then
-    return new;
-  end if;
-
-  select * into v_last from public.scheduled_messages
-    where company_id = new.company_id and task_id = new.id and status = 'sent'
-      and conversation_id = new.conversation_id and origin in ('reminder', 'correction')
-    order by updated_at desc, id desc limit 1;
-  if not found then
-    if v_pending.id is not null and new.visit_at is not null and new.deleted_at is null then
-      perform public.queue_visit_text(new, v_pending.created_by,
-        greatest(v_pending.send_at, now() + interval '10 minutes'), v_pending.clock_timezone, v_pending.clock_source);
-    end if;
-    return new;
-  end if;
-  if v_pending.id is not null and v_pending.conversation_id = new.conversation_id then
-    v_told_at := v_pending.advertised_due_at;
-    v_told_on := v_pending.advertised_due_on;
-  elsif v_last.origin = 'correction' or v_last.advertised_due_at is not null or v_last.advertised_due_on is not null then
-    v_told_at := v_last.advertised_due_at;
-    v_told_on := v_last.advertised_due_on;
-  else
-    v_told_at := public.task_appointment_at(old);
-    v_told_on := public.task_appointment_on(old);
-  end if;
-
-  -- What happens to a task after its appointment is no news to the customer.
-  if v_told_at <= now() - interval '12 hours'
-     or v_told_on < (now() at time zone v_last.clock_timezone)::date then
-    return new;
-  end if;
-
-  -- With its visit taken off the schedule, a task's due date is not an appointment.
-  if new.deleted_at is null and not (old.visit_at is not null and new.visit_at is null) then
-    v_at := public.task_appointment_at(new);
-    v_on := public.task_appointment_on(new);
-  end if;
-  -- With the next visit taken off, what is left is one they already had.
-  if v_told_at > now() and v_at <= now() and not exists (select 1 from public.task_schedule_blocks b
-      where b.company_id = new.company_id and b.task_id = new.id and b.ends_at > now()) then
+  if strpos(v_body, v_line) = 0 then raise exception 'queue_booking_correction no longer has the line this goes before'; end if;
+  execute replace(v_body, v_line, $part$  if v_told_at > now() and exists (select 1 from public.task_schedule_blocks b
+      where b.company_id = new.company_id and b.task_id = new.id and b.starts_at = v_at
+        and b.starts_at <= now() and coalesce(b.booked_at, '-infinity') < b.starts_at) then
     v_at := null;
     v_on := null;
   end if;
-  if (v_at, v_on) is not distinct from (v_told_at, v_told_on) then return new; end if;
-  if old.deleted_at is not null and v_last.origin = 'reminder' and v_pending.id is null
-     and (v_at, v_on) is not distinct from (public.task_appointment_at(old), public.task_appointment_on(old)) then
-    return new;
-  end if;
-
-  select coalesce(c.locale, co.locale, 'en') like 'fr%' into v_french
-    from public.conversations cv join public.companies co on co.id = cv.company_id
-    left join public.contacts c on c.id = cv.contact_id and c.company_id = cv.company_id
-    where cv.company_id = new.company_id and cv.id = new.conversation_id
-      and cv.deleted_at is null and cv.purged_at is null;
-  if not found then return new; end if;
-  v_new_time := public.appointment_words(v_at, v_on, v_last.clock_timezone, v_french);
-  if v_new_time is null then
-    v_body := case when v_french then 'Votre rendez-vous a été annulé.' else 'Your appointment was canceled.' end;
-  elsif v_french then
-    v_body := 'Votre rendez-vous est maintenant le ' || v_new_time || '.';
-  else
-    v_body := 'Your appointment is now ' || v_new_time || '.';
-  end if;
-
-  insert into public.scheduled_messages (
-    company_id, conversation_id, task_id, origin, body, send_at,
-    clock_timezone, clock_source, expires_at, created_by, advertised_due_at, advertised_due_on
-  ) values (
-    new.company_id, new.conversation_id, new.id, 'correction', v_body, now() + interval '10 minutes',
-    v_last.clock_timezone, v_last.clock_source, now() + interval '1 day', v_last.created_by,
-    v_told_at, v_told_on
-  );
-  return new;
-end;
-$function$;
+$part$ || v_line);
+end $migration$;

@@ -232,8 +232,8 @@ internal fun TaskDetailScreen(
     )
 }
 
-/** The visit whose form is open. Null in it books another. */
-private class OpenBooking(val visit: VisitAhead?)
+/** The visit whose form is open. Null in it books another, like the last one when there is one. */
+private class OpenBooking(val visit: VisitAhead?, val after: VisitAhead?)
 
 @Composable
 private fun TaskDetailContent(
@@ -274,8 +274,8 @@ private fun TaskDetailContent(
             companyId = companyId,
             taskId = task.id,
             title = task.title,
-            visitAt = chosen.visit?.at,
-            bookingId = chosen.visit?.id,
+            visit = chosen.visit,
+            after = chosen.after,
             timezone = me.company?.timezone,
             onClose = { booking = null },
             onOpenTask = null,
@@ -490,7 +490,7 @@ private fun TaskDetailContent(
                         searchCustomers = { graph.contactsRepo.contacts(companyId, q = it.ifEmpty { null }).data },
                     ),
                     references = references,
-                    onBook = if (canWrite) ({ booking = OpenBooking(it) }) else null,
+                    onBook = if (canWrite) ({ visit, after -> booking = OpenBooking(visit, after) }) else null,
                     onOpenContact = onOpenContact,
                     onOpenConversation = onOpenConversation,
                     onAddChecklist = { startsChecklist = true }.takeUnless { noAccess || hasChecklist },
@@ -761,7 +761,7 @@ private fun TaskDetailFields(
     choices: TaskChoices,
     references: ReferenceSource,
     /** Null for somebody who can only read. */
-    onBook: ((visit: VisitAhead?) -> Unit)?,
+    onBook: ((visit: VisitAhead?, after: VisitAhead?) -> Unit)?,
     onOpenContact: ((contactId: String) -> Unit)?,
     onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
     onAddChecklist: (() -> Unit)?,
@@ -823,10 +823,10 @@ private fun TaskDetailFields(
         saved = true,
         done = task.done,
         onAddChecklist = onAddChecklist,
-        onBook = onBook?.takeUnless { noAccess || task.done || bookedAt != null }?.let { { it(null) } },
+        onBook = onBook?.takeUnless { noAccess || task.done || (bookedAt != null && visits.isEmpty()) }?.let { { it(null, visits.lastOrNull()) } },
         blockers = blockers,
         booking = if (noAccess) null else ({
-            if (bookedAt != null) TaskVisits(task, visits, now, marks, crewText, onBook)
+            if (bookedAt != null) TaskVisits(task, visits, now, marks, crewText, onBook?.let { book -> { book(it, null) } })
             if (offer != null && visits.isEmpty() && !task.done) {
                 TaskOffer(
                     offer, now, editor.bookingPicked,

@@ -11834,7 +11834,7 @@ For you had nine headings, each with its own count and its own list, and a sente
 - **The number beside For you is the length of that list**, and in the apps the tab has a mark while there is something in it. Tasks with no day, or for later, no longer count.
 - **Showing one phone number and arranging the page are behind one button.** A page showing one number says so, with a cross to show them all.
 - **Arranging stays** (#736), as one list of every part of the page: drag one to its place, or press its handle to move it up or down, and choose whether it is a line, stays open or is hidden. A computer can also keep one open and wide, under the list of needs. One kept open stands where it was put. Nobody has to arrange anything, and the list of needs can't be taken off or moved. "Waiting on you" and "Chase these" are no longer panels. A saved page that names them still opens, and phones that aren't updated yet keep theirs.
-- **Nothing is on the page twice.** A task for today isn't in "My other tasks", a missed call somebody still has to answer isn't in "Recent calls", and "Quotes won" names only customers somebody marked as quoted by hand, since a quote sent from here is in "Quotes with no answer". How many have no answer is said there and nowhere else. A call to a customer that nobody picked up has its own sign and says "Called, no answer", and a voicemail has one too.
+- **Nothing is on the page twice.** A task for today isn't in "My other tasks", a missed call somebody still has to answer isn't in "Recent calls", and "Quotes won" names only customers somebody marked as quoted by hand, since a quote sent from here is in "Quotes to follow up". How many have no answer is said there and nowhere else. A call to a customer that nobody picked up has its own sign and says "Called, no answer", and a voicemail has one too.
 - **One sign means one thing, here and in a conversation.** A bell is a reminder of your own. A reminder sent to a customer has the sign of a sent text.
 - A line with nothing behind it isn't there. With nothing at all, the page says so once.
 - The rules for what is in the list and in what order are in `packages/shared/src/needs-you.ts`, with one set of examples all three apps run.
@@ -11914,6 +11914,12 @@ A task's page said "Book a time" and "Booked Wed 1 PM", and both left for the Pl
 - Somebody who can only read sees the same line, and it can't be pressed.
 - The Planner is for the whole week, and is opened from the task list.
 
+## D275 - a quote or a payment is chased from For you (amends D259, D262, D270)
+
+- **A row offers what its line in the conversation does next.** A quote or a payment request that never arrived says "Not delivered" and has "Send again" in its menu, where only the conversation had it. It isn't offered when sending again can't help, such as to a landline.
+- **"They said yes" is on every quote with no answer**, because somebody going down that list with the phone in hand hears the answer there. It asks nothing first, and Undo takes it back, as in the conversation.
+- "They said no" stays in the conversation. It asks for a reason.
+
 ## D266 - email moves from Resend to Amazon
 
 - **Why.** Resend's free plan stops at 100 emails a day for everybody together. One busy business can use that up with alerts about new texts, and then nobody can get a sign-in code. Amazon SES is $0.10 for 1,000 emails.
@@ -11956,6 +11962,15 @@ Quotes are won by whoever follows up, and following up meant opening For you eve
 - The conversation says that the text went by itself: "Sent automatically: Quote reminder".
 - It counts as a text like any other, and the same rules decide whether it may go.
 
+## D276 - a reminder that never arrived says so (amends D259, D274)
+
+Since D259 a quote or a payment request whose text never arrived says "not delivered". A reminder that never arrived said "Reminded", so the business waited for somebody who had heard nothing.
+
+- **The last text counts.** A reminder that arrived carries the link too, so the quote or the request is no longer "not delivered". One that didn't arrive says "reminder not delivered", in the conversation and in For you, with "Send again" as the next step. When neither arrived, it says "not delivered" as before.
+- **A customer waiting at the top of For you says "Text not delivered"** when the last text to them never arrived, in place of the start of that text.
+- **It says nothing once they opened the quote after it.**
+- **A quote whose text or reminder never arrived stops reminding by itself**, and is back in "Quotes to follow up". Sending it again counts as the reminder, so the next one waits its day.
+
 ## D277 - a customer picks the time by answering a text
 
 Agreeing on a time took a crew four texts and a day. Now a person presses "Let them pick" where a visit is booked, and the customer gets one text with two or three times and answers with the number of one.
@@ -11964,12 +11979,30 @@ Agreeing on a time took a crew four texts and a day. Now a person presses "Let t
 - **The times come from the planner's real gaps**, on different days, and each can be changed or removed. What is offered to one customer counts as taken when the next one is offered times. Work on a line the person can't open counts as taken too, without saying what it is.
 - **The text is shown before it goes, and only the text that was shown is sent.** It is also where the times are changed: pressing a line in it opens that time. The server writes it. It leaves out the task's title, because that is the crew's own note.
 - **The answer has to be a number and nothing more.** "2 bathrooms" is for a person to read. It books by itself only while the times are the last thing we texted, for three days, and until two hours before the visit, and nothing they wrote after it says otherwise. Then the visit is in the planner like any other, the people going are told, the customer gets one text that says so, and the task says that the customer agreed.
-- **A visit picked this way is an appointment of its own**, also when the same task had one yesterday. The customer hears about it and gets its reminders. If the text that confirms it can't be written, nothing is booked and the crew looks at it.
-- **An answer always alerts the crew**, even right after another alert, and also whoever offered the times. It says when somebody isn't free then or when nobody is going yet. A day off counts as not free.
-- **An answer that can't be booked by itself is never dropped.** The crew is alerted, and the conversation and the task show the time it stands for, with "Book it". Until they answer, both say quietly that the times are out, and the quote that led to the task no longer asks for a day.
+- **A visit picked this way is an appointment of its own** (D280): the customer hears about it and gets its reminders. If the text that confirms it can't be written, nothing is booked and the crew looks at it.
+- **An answer alerts the crew**, even right after another alert, and also whoever offered the times. That holds for the first three answers to one set of times, so nobody can ring a phone all day by texting numbers. After that they alert like any other text. It says when somebody isn't free then or when nobody is going yet. A day off counts as not free.
+- **An answer that can't be booked by itself is never dropped.** The crew is alerted, and the conversation and the task show the time it stands for, with "Book it". For you says which time they picked. When somebody who would go isn't free then any more, it says so beside the time. Until they answer, both say quietly that the times are out, and the quote that led to the task no longer asks for a day.
 - "Repeat" in the booking form is one press away instead of a field that nearly always says "Never", so the form didn't grow.
 - **The confirmation goes at any hour**, because it answers what they just wrote. If it can't go, the crew is told, like for every other text about a visit.
+- **Taking off the next visit says it was canceled**, also when an earlier day of the same task has been. That day was planned and is over, so its date is no news. Moving a visit to a time that has passed still says the new time, since that is somebody setting it right.
 - Offered times are not sent again later as they were. Somebody offers new ones.
 - **It has no setting.** Nothing happens until a person presses it for one customer. Lou can't press it, and neither can a connected app. A switch of ours, `kill:visit-answers`, stops answers from booking by themselves.
 - A number is a rating only once "How did it go?" has been texted, and not when it answers offered times.
 - When the customer's clock isn't the business's, the text with the times and the one that confirms it name the time zone.
+
+## D278 - a yes after the price ran out is still a yes (amends D223, D270)
+
+- **"They said yes" stays in the menu of an expired quote.** Customers ring a week late and want the work, and whoever picks up decides whether the price stands. Until now they had to write and text the same quote again first.
+- **The customer's own link still stops on the day.** The date is what the business promised, so only the business can go past it. "They said no" isn't offered, because there is nothing left to close.
+- **Undo works as for any yes the crew wrote down**, also after the day. The quote is then expired again. A yes the customer gave from the link can't be reopened once the price ran out.
+- "Quote again" stays first in that menu, for when the price has changed.
+
+## D280 - a visit nobody is going to stands out, and another day is one press (amends D273)
+
+- **A visit with nobody on it says "nobody yet" on the task, in amber.** The Planner said so, the task only when others went to its other visits. A task with nobody on it at all just said when it was booked. Pressing the line opens the visit, which is where somebody is chosen, so "Assign someone" isn't offered beside it. The first of them never folds away behind "Show 3 more". A business of one is never told this.
+- **"Add a day" stands where "Book a time" stood**, while a visit is still ahead. A job that needs one more day is the most ordinary change there is, and it was behind the three dots of a visit's form.
+- **The form starts from the last visit**: the same people, the same hours, the next day they work. When that is right, "Book" is the only press. It doesn't ask about repeating, since this is one more day of the same job, and changing a visit from the page doesn't either: the page has a button for that.
+- **The days the task has already carry a dot in its form, whoever is going.** A visit nobody goes to looked like a free day.
+- **Coming back is a visit of its own, however soon.** A day booked or moved once the one before it has begun starts a new visit: the customer gets the text when it is ticked, and the reminders. Days less than four apart used to count as one visit, so a painter who booked Thursday on Tuesday told nobody, although the form said so.
+- **A text is offered only when one goes out.** Another day after a visit the customer still expects is more of the same visit, and they hear when that starts. So the form doesn't ask.
+- The three dots of a visit opened from the task say "Add a person". Adding a day there as well would be the same thing twice. In the Planner, where there is no such button, they still say "Add a day or person".

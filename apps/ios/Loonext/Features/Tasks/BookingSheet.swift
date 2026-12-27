@@ -63,13 +63,14 @@ struct BookingSheet: View {
         self.onOffered = onOffered
         let likely = week.likelyPeople(start)
         let date = start.booking?.date ?? start.date
+            ?? start.after.map { week.workingDay(likely.first, after: $0.date) }
             ?? week.nextWorkingDay(likely.first, from: start.from)
         _taskId = State(initialValue: start.booking?.task_id ?? start.taskId)
         _people = State(initialValue: likely)
         hadCrew = start.booking.map { week.visit(of: $0).count > 1 } ?? false
         _adding = State(initialValue: start.booking == nil)
         _dates = State(initialValue: [date])
-        let typed = start.booking.map { BookingTimes(start: $0.start, end: $0.end) }
+        let typed = (start.booking ?? start.after).map { BookingTimes(start: $0.start, end: $0.end) }
         _typedTimes = State(initialValue: typed)
         _opensWith = State(initialValue: FilledIn(people: likely, dates: [date], times: typed))
     }
@@ -219,11 +220,18 @@ struct BookingSheet: View {
         .contentShape(Rectangle())
     }
 
+    /// What can be added to the visit. The task's own page adds a day itself.
+    private var addKey: String? {
+        if week.people.count > 1 {
+            return opensTask ? "contactsTasks.planAddDayOrPerson" : "contactsTasks.planAddPerson"
+        }
+        return opensTask ? "contactsTasks.planAddDay" : nil
+    }
+
     private func visitMenu(_ booking: PlannerBooking, _ task: PlannerTask) -> some View {
         let left = week.visitsLeft(with: visit)
-        let addKey = week.people.count > 1 ? "contactsTasks.planAddDayOrPerson" : "contactsTasks.planAddDay"
         return Menu {
-            if !adding { Button(text(addKey)) { adding = true } }
+            if !adding, let addKey { Button(text(addKey)) { adding = true } }
             Button(text("contactsTasks.planRemove")) { remove(visit) }
             if alreadyRepeats {
                 Button(text("contactsTasks.planRemoveLater")) { remove(visit, later: true) }
@@ -366,6 +374,7 @@ struct BookingSheet: View {
             loadWeek: loadWeek,
             people: people,
             dates: dates,
+            taskId: taskId,
             isOpen: { $0 >= week.today || dates.contains($0) || $0 == start.date }
         ) { date in dates = adding ? toggled(dates, date) : [date] }
     }
@@ -408,7 +417,10 @@ struct BookingSheet: View {
 
     private var canOffer: Bool { task?.canBeOffered(editing: start.booking, repeats: repeats) == true }
 
-    private var offersRepeat: Bool { !alreadyRepeats && !choosesRepeat }
+    /// The task's own page has the repeat of one that is booked already.
+    private var offersRepeat: Bool {
+        !alreadyRepeats && !choosesRepeat && start.after == nil && (start.booking == nil || opensTask)
+    }
 
     /// Besides booking it here for one visit.
     private var otherWays: some View {

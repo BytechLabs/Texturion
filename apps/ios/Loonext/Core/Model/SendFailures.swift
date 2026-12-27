@@ -160,6 +160,13 @@ struct FailedText: Codable, Sendable {
     let message_id: String
     /// Sending it again can help.
     @Default<DefaultFalse> var send_again: Bool
+    /// They have it, and only the reminder never arrived.
+    @Default<DefaultFalse> var reminder: Bool
+
+    var quoteTitle: String { reminder ? "thread.leadQuoteReminderFailed" : "thread.leadQuoteFailed" }
+    var requestTitle: String { reminder ? "thread.leadOwedReminderFailed" : "thread.leadRequestFailed" }
+    /// What a row about it says.
+    var note: String { reminder ? "quotes.reminderLost" : "inbox.rowNotDelivered" }
 }
 
 enum SendFailureAction: Equatable {

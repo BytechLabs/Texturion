@@ -126,11 +126,11 @@ it("asks to book the time they picked, and warns when it isn't free any more", a
     id: "o1", task_id: "t1", conversation_id: "c1", picked: 1, clash: false, times: [{ starts_at: from(48), ends_at: from(50) }],
   };
   const { bar } = await show({ tasks: [task({})], offers: [picked] });
-  expect(await bar.findByRole("button", { name: /^They picked .*, Swap the water heater/ })).toBeInstanceOf(Element);
+  await expect(bar.findByRole("button", { name: /^They picked .*, Swap the water heater/ })).resolves.toBeInstanceOf(Element);
   expect(bar.getByRole("button", { name: "Book it" })).toBeInstanceOf(Element);
   cleanup();
   const taken = await show({ tasks: [task({})], offers: [{ ...picked, clash: true }] });
-  expect(await taken.bar.findByRole("button", { name: /^They picked .*, Not free then/ })).toBeInstanceOf(Element);
+  await expect(taken.bar.findByRole("button", { name: /^They picked .*, Not free then/ })).resolves.toBeInstanceOf(Element);
   expect(taken.bar.getByRole("button", { name: "Book it" })).toBeInstanceOf(Element);
   expect(taken.panel.getByText("Not free then")).toBeInstanceOf(Element);
 });
@@ -264,6 +264,21 @@ it("says when a request for money never arrived, and still takes that it was pai
   expect(screen.queryByRole("menuitem", { name: "Send again" })).toBeNull();
 });
 
+it("says that only the reminder never arrived", async () => {
+  const lost = { message_id: "m10", send_again: true, reminder: true };
+  const { bar, panel } = await show({
+    quotes: [quote({ status: "viewed", effective_status: "viewed", task: null, allowed_actions: ["remind", "accept"], failed_text: lost })],
+    payments: [owed({ failed_text: { ...lost, message_id: "m11" } })],
+    messages: chat,
+  });
+  await expect(panel.findByRole("button", { name: /^Quote for \$1,800, reminder not\sdelivered/ })).resolves.toBeInstanceOf(Element);
+  expect(panel.getByText("$450 owed, reminder not\u00A0delivered", { normalizer: (text) => text })).toBeInstanceOf(Element);
+  // The top line is the first one in the list.
+  expect(bar.getByText(/^\$450 owed, reminder not\sdelivered/)).toBeInstanceOf(Element);
+  fireEvent.click(bar.getByRole("button", { name: "Send again" }));
+  await waitFor(() => expect(apiFetch.mock.calls.map(([path]) => String(path)).some((path) => /messages\/m1[01]\/retry$/.test(path))).toBe(true));
+});
+
 it("doesn't repeat a note on a computer, where more of the conversation is in sight", async () => {
   const messages = [...chat, note("n1", -10)];
   const { panel } = await show({ messages, wide: true });
@@ -377,8 +392,8 @@ it("says when the second reminder goes, not that the first one went", async () =
   expect(panel.queryByText(/Reminded/)).toBeNull();
 });
 
-it("notes a yes heard on the phone, and takes back a slip", async () => {
-  const waiting = quote({ status: "sent", effective_status: "sent", task: null, allowed_actions: ["revise", "accept", "decline"] });
+it.each(["sent", "expired"] as const)("notes a yes heard on the phone for a quote that is %s, and takes back a slip", async (stands) => {
+  const waiting = quote({ status: "sent", effective_status: stands, task: null, allowed_actions: ["revise", "accept", "decline"] });
   const { panel } = await show({ quotes: [waiting] });
   const press = async () => {
     fireEvent.keyDown(panel.getByRole("button", { name: /^Quote for/ }), { key: "Enter" });

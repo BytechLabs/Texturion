@@ -82,9 +82,9 @@ internal fun paymentLine(
     var main: NextStep? = null
     if (changer != null) {
         val ways = if (owed) paidWays { changer.markPaid(row, it) } else emptyList()
-        val again = failed?.takeIf { it.send_again }
+        val sendsAgain = changer.canSendAgain(row)
         // Paid anyway, while the text that asked for it goes out again.
-        if (again != null) more += ways
+        if (sendsAgain) more += ways
         if (row.can("remind") && failed == null) more += LineAction(t("quotes.remind")) { changer.remind(row) }
         if (row.can("mark_unpaid")) more += LineAction(t("payments.notPaid")) { changer.markUnpaid(row) }
         if (row.allowed_actions?.contains("cancel") ?: Payments.cancellable(state)) {
@@ -93,7 +93,7 @@ internal fun paymentLine(
         val busy = changer.busyId == row.id
         val sendAgain = t("thread.sendAgain")
         main = when {
-            again != null -> NextStep(sendAgain, listOf(LineAction(sendAgain) { changer.sendAgain(row, again.message_id) }), busy)
+            sendsAgain -> NextStep(sendAgain, listOf(LineAction(sendAgain) { changer.sendAgain(row) }), busy)
             owed -> NextStep(t("payments.markPaid"), ways, busy)
             else -> null
         }
@@ -132,7 +132,7 @@ internal fun paymentLine(
             else -> toneFor(state)
         },
         title = when {
-            failed != null -> t("thread.leadRequestFailed", "amount" to amount)
+            failed != null -> t(failed.requestTitle, "amount" to amount)
             owed || state == PaymentState.REQUESTED -> owedTitle(row, Instant.now())
             state == PaymentState.PAID -> t("thread.leadPaid", "amount" to amount)
             else -> t("payments.lineIs", "state" to t(Payments.label(state)), "amount" to amount)

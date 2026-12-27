@@ -26,14 +26,12 @@ import SwiftUI
 /// Rows worth keeping: live, or decided in the last week.
 private let quoteRecentDecisionSeconds: TimeInterval = 7 * 24 * 60 * 60
 
-func canUndoAcceptance(_ quote: Quote, now: Date) -> Bool {
-    guard quote.allowed_actions?.contains("undo_acceptance") == true,
-          let expiry = Quotes.isoDate(quote.expires_at) else { return false }
-    return expiry > now
+func canUndoAcceptance(_ quote: Quote) -> Bool {
+    quote.allowed_actions?.contains("undo_acceptance") == true
 }
 
 func quoteIsWorthShowing(_ quote: Quote, now: Date) -> Bool {
-    if canUndoAcceptance(quote, now: now) { return true }
+    if canUndoAcceptance(quote), let expiry = Quotes.isoDate(quote.expires_at), expiry > now { return true }
     // A yes stays until the work it promised has a day.
     if quote.task?.booked == false { return true }
     let status = quote.shownStatus(now: now)
@@ -555,7 +553,7 @@ func quoteLine(
         rank: rank,
         symbol: symbol,
         tone: tone,
-        title: t(failed == nil ? quoteTitle(status) : "thread.leadQuoteFailed", ["amount": money]),
+        title: t(failed?.quoteTitle ?? quoteTitle(status), ["amount": money]),
         state: stands.isEmpty ? nil : stands.joined(separator: ", "),
         detail: quote.description,
         main: next.first.map { first in

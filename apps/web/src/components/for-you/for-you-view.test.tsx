@@ -137,8 +137,10 @@ vi.mock("@/lib/api/payments", () => ({
 }));
 vi.mock("@/lib/api/quotes", () => ({
   useOutstandingQuotes: () => ({ data: { data: [] } }),
-  useRemindAboutQuote: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+  useRemindAboutQuote: () => ({ mutate: vi.fn(), isPending: false }),
+  useQuoteDecision: () => ({ mutate: vi.fn(), isPending: false }),
 }));
+vi.mock("@/lib/api/messages", () => ({ useRetryMessage: () => ({ mutate: vi.fn(), isPending: false }) }));
 
 vi.mock("@/lib/api/visit-offers", async (actual) => ({ ...(await actual<object>()), useVisitOffers: () => state.offers ?? [] }));
 vi.mock("@/lib/api/calls", () => ({
@@ -270,8 +272,8 @@ describe("the list of what needs this member", () => {
       id, conversation_id: id, picked: 1, clash: false, times: [{ starts_at: "2027-01-06T13:00:00Z", ends_at: "2027-01-06T15:00:00Z" }],
     }));
     state.offers = [...offers, { ...offers[0], conversation_id: "conv-y", picked: null }];
-    const said = { body: "2", direction: "inbound", has_attachments: false, attachment_count: 0, attachment_kind: null };
-    const asks = { ...waitingItem, last_message: said } as typeof waitingItem;
+    const answer = { body: "2", direction: "inbound", has_attachments: false, attachment_count: 0, attachment_kind: null };
+    const asks = { ...waitingItem, last_message: answer } as typeof waitingItem;
     state.forYou = queue({ waiting_on_you: [
       asks,
       { ...asks, conversation_id: "conv-x", contact: { id: "x", name: "Xen", phone_e164: "+16135550112" }, missed_call: { at: waitingItem.last_message_at, voicemail: false } },
@@ -333,6 +335,14 @@ describe("the list of what needs this member", () => {
     expect(page).toContain("You: On my way");
     expect(page).toContain("Audio message");
     expect(screen.getAllByText("Wendy Lead")).toHaveLength(4);
+  });
+
+  it("says when the last text to a waiting customer never arrived", () => {
+    state.forYou = queue({ waiting_on_you: [{ ...waitingItem, last_message: said({ direction: "outbound", body: "On my way", failed: true }) }] });
+    show();
+    const row = screen.getByRole("link", { name: /Wendy Lead/ }).textContent;
+    expect(row).toContain("Text not delivered");
+    expect(row).not.toContain("On my way");
   });
 
   it("says when somebody waits because nobody took their call, by when they called", () => {

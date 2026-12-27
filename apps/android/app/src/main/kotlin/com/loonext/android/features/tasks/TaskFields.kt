@@ -126,7 +126,7 @@ internal fun TaskFields(
     booking: (@Composable () -> Unit)? = null,
     /** Every visit names who goes, and that is everybody. */
     peopleAreOnVisits: Boolean = false,
-    /** Books the first visit. Null when there is one, or none to book. */
+    /** Books the first visit, or adds a day to the ones ahead. Null when there is none to book. */
     onBook: (() -> Unit)? = null,
     /** The day somebody is going, which a repeat counts from. */
     bookedDay: LocalDate? = null,
@@ -271,11 +271,13 @@ internal fun TaskFields(
             Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (onBook != null) IconTextButton(Icons.Outlined.EditCalendar, t("contactsTasks.bookTime"), onClick = onBook)
+            if (onBook != null) {
+                IconTextButton(Icons.Outlined.EditCalendar, t(if (bookedDay == null) "contactsTasks.bookTime" else "contactsTasks.planAddDay"), onClick = onBook)
+            }
             if (offersDue) {
                 IconTextButton(Icons.Outlined.CalendarToday, t("contactsTasks.addDueDate"), onClick = { pick(Picking.Due) })
             }
-            if (values.assigneeIds.isEmpty() && hasCrew) {
+            if (hasCrew && !peopleAreOnVisits && values.assigneeIds.isEmpty()) {
                 IconTextButton(Icons.Outlined.Group, t("contactsTasks.assignSomeone"), onClick = { pick(Picking.People) })
             }
             if (values.repeat == null) {

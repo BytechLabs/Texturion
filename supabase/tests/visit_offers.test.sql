@@ -147,8 +147,8 @@ begin
   update public.visit_offers set closed_at = null, picked = null, picked_message_id = null, alerts = 0 where id = offer;
 
   -- The work was started yesterday, and reminders are off. This is still an appointment of its own, and they hear about it.
-  insert into public.task_schedule_blocks(id, company_id, task_id, assignee_id, starts_at, ends_at)
-  values (gen_random_uuid(), company, task, sam, now() - interval '5 hours', now() - interval '3 hours');
+  insert into public.task_schedule_blocks(id, company_id, task_id, assignee_id, starts_at, ends_at, booked_at)
+  values (gen_random_uuid(), company, task, sam, now() - interval '5 hours', now() - interval '3 hours', now() - interval '1 day');
   perform public.refresh_task_visits(company, array[task], owner_id);
   update public.tasks set reminders_off = true where id = task;
   insert into public.member_time_off(company_id, user_id, starts_on, ends_on, created_by_user_id) values (company, sam, current_date, current_date + 10, owner_id);

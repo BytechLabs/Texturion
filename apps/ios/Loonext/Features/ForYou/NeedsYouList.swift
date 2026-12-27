@@ -92,15 +92,14 @@ struct NeedsYouList: View {
     }
 
     private func waitingRow(_ customer: WaitingCustomer) -> some View {
-        let missed: ForYouMissedCall? = customer.missed
-        let sign: RowSign? = missed.map { RowSign(symbol: $0.voicemail ? "recordingtape" : "phone.down", color: BrandColor.destructive) }
+        let sign: RowSign? = badSign(customer).map { RowSign(symbol: $0, color: BrandColor.destructive) }
         return PersonRow(
             name: customer.contact?.name,
             phone: customer.contact?.phone_e164,
             detail: plainText(customer.why(
                 picked: picked[customer.conversationId], clock: TaskClock(in: workspaceZone), locale: appLocale
             )),
-            detailColor: missed == nil ? BrandColor.muted600 : BrandColor.destructive,
+            detailColor: sign == nil ? BrandColor.muted600 : BrandColor.destructive,
             at: customer.at,
             chip: chip(customer),
             sign: sign,
@@ -112,6 +111,12 @@ struct NeedsYouList: View {
         if customer.isNew { return DsChip(text: text("inbox.forYouNewLead")) }
         guard customer.isUntaken else { return nil }
         return DsChip(text: text("thread.unassigned"), container: BrandColor.inset, content: BrandColor.muted700)
+    }
+
+    /// A call nobody took, or a text they never got, so it isn't their turn.
+    private func badSign(_ customer: WaitingCustomer) -> String? {
+        if let missed = customer.missed { return missed.voicemail ? "recordingtape" : "phone.down" }
+        return customer.said?.failed == true ? "exclamationmark.bubble" : nil
     }
 }
 

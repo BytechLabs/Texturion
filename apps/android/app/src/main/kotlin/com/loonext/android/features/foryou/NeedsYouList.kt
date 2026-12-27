@@ -122,24 +122,30 @@ private fun WaitingRow(
     onOpen: () -> Unit,
 ) {
     val missed = need.missed
+    // They heard nothing, so it isn't their turn.
+    val failed = missed == null && need.said?.failed == true
     PersonRow(
         name = need.contact?.name,
         phone = need.contact?.phone_e164,
         detail = when {
+            failed -> plain(t("inbox.forYouTextFailed"))
             missed == null -> plain(offer?.let { offerLine(it, workspaceNow(), LocalAppLocale.current) } ?: messagePreview(need.said))
             missed.voicemail -> plain(t("thread.sysLeftVoicemail"))
             else -> plain(t("thread.sysMissedCall"))
         },
-        detailColor = if (missed == null) MaterialTheme.colorScheme.onSurfaceVariant else missedInk(),
+        detailColor = if (missed == null && !failed) MaterialTheme.colorScheme.onSurfaceVariant else missedInk(),
         at = need.at,
         chip = when {
             need.isNew -> ({ DsChip(t("inbox.forYouNewLead")) })
             need.isUntaken -> ({ UntakenChip() })
             else -> null
         },
-        sign = missed?.let {
-            { RowSign(if (it.voicemail) Icons.Outlined.Voicemail else Icons.Outlined.PhoneMissed, missedInk()) }
-        },
+        sign = when {
+            failed -> Icons.Outlined.SmsFailed
+            missed == null -> null
+            missed.voicemail -> Icons.Outlined.Voicemail
+            else -> Icons.Outlined.PhoneMissed
+        }?.let { { RowSign(it, missedInk()) } },
         onOpen = onOpen,
     )
 }

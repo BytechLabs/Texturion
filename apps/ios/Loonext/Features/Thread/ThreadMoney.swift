@@ -71,7 +71,7 @@ extension ThreadMoney {
                 quote,
                 canAct: canAct,
                 isOffered: quote.task.map { offered.contains($0.id) } == true,
-                canUndo: canUndoAcceptance(quote, now: Date()),
+                canUndo: canUndoAcceptance(quote),
                 isSending: state.quotes?.sendingId == quote.id,
                 canCharge: canCharge,
                 asksForPayment: isAccountRead,

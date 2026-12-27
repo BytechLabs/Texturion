@@ -3,6 +3,12 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.addADayTitle": "One more day in one press",
+            "whatsNew.addADayBody": "When a task takes another day, press “Add a day” on it. The same people and hours are filled in, on the next day they work. A visit nobody is going to now stands out there too.",
+            "whatsNew.reminderLostTitle": "Know when a reminder didn’t arrive",
+            "whatsNew.reminderLostBody": "A reminder about a quote or a payment that never reached your customer now says so, in the conversation and in For you. Press “Send again” to try once more.",
+            "whatsNew.chaseFromForYouTitle": "Chase a quote from For you",
+            "whatsNew.chaseFromForYouBody": "Press a quote with no answer to note that they said yes, or to send it again when it never arrived. A payment request that didn’t get through can be sent again there too.",
             "whatsNew.bookFromTheTaskTitle": "Book a visit without leaving the task",
             "whatsNew.bookFromTheTaskBody": "A task now shows every visit still ahead. Press one to change the time or who goes, or press “Book a time” for the first one. A visit comes off in the same place, and Undo puts it back.",
             "whatsNew.crewsShareARowTitle": "A crew is one row in the Planner",
@@ -21,14 +27,14 @@ enum WhatsNewStrings {
             "whatsNew.whatTheyNeedFirstBody": "A line under the customer’s name says it: a quote to answer, money owed, a visit today. Press it for their tasks, notes, photos and files. The texts below are only what was said.",
             "whatsNew.taskChecklistsTitle": "Give a task a checklist",
             "whatsNew.taskChecklistsBody": "List what there is to do, and the crew ticks it off on site. A repeating task starts with a fresh list every time. With no signal, your ticks, notes and photos are kept and saved later.",
-            "whatsNew.anyTextLaterTitle": "Write any text now, send it in the morning",
-            "whatsNew.anyTextLaterBody": "Send later now works for the first text to a new customer, and for photos and files. The text waits in the conversation, where you can change it, send it now or stop it.",
-            "whatsNew.quoteFromTheirPageTitle": "Read a customer’s page at a glance",
-            "whatsNew.quoteFromTheirPageBody": "What you know is on top with one Edit button, then their tasks, photos, calls and history. Press New to send a quote, even if you never texted them. Paid in cash or by cheque? Mark it as paid.",
-            "whatsNew.planTheWeekTitle": "Plan the whole week from your phone",
-            "whatsNew.planTheWeekBody": "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free.",
         ],
         frCA: [
+            "whatsNew.addADayTitle": "Un jour de plus en un geste",
+            "whatsNew.addADayBody": "Quand une tâche prend un jour de plus, touchez « Ajouter un jour ». Les mêmes personnes et heures sont remplies, au prochain jour travaillé. Une visite sans personne se remarque aussi.",
+            "whatsNew.reminderLostTitle": "Sachez quand un rappel n’est pas arrivé",
+            "whatsNew.reminderLostBody": "Un rappel de devis ou de paiement qui n’a jamais atteint votre client le dit maintenant, dans la conversation et dans Pour vous. Touchez « Renvoyer » pour réessayer.",
+            "whatsNew.chaseFromForYouTitle": "Relancez un devis depuis Pour vous",
+            "whatsNew.chaseFromForYouBody": "Touchez un devis sans réponse pour noter un oui, ou pour le renvoyer s’il n’est jamais arrivé. Une demande de paiement qui n’est pas passée se renvoie au même endroit.",
             "whatsNew.bookFromTheTaskTitle": "Planifiez une visite sans quitter la tâche",
             "whatsNew.bookFromTheTaskBody": "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va, ou « Planifier une visite » pour la première. Une visite se retire au même endroit, et « Annuler » la remet.",
             "whatsNew.crewsShareARowTitle": "Une équipe tient sur une ligne dans le Planificateur",
@@ -47,12 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.whatTheyNeedFirstBody": "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit.",
             "whatsNew.taskChecklistsTitle": "Ajoutez une liste de contrôle à une tâche",
             "whatsNew.taskChecklistsBody": "Notez ce qu’il y a à faire, et l’équipe le coche sur place. Une tâche répétitive repart chaque fois avec une liste neuve. Sans réseau, vos coches, notes et photos sont enregistrées plus tard.",
-            "whatsNew.anyTextLaterTitle": "Écrivez maintenant, envoyez demain matin",
-            "whatsNew.anyTextLaterBody": "L’envoi plus tard fonctionne aussi pour le premier texto à un nouveau client, et pour les photos et fichiers. Le texto attend dans la conversation : modifiez-le, envoyez-le ou arrêtez-le.",
-            "whatsNew.quoteFromTheirPageTitle": "La fiche d’un client, d’un coup d’œil",
-            "whatsNew.quoteFromTheirPageBody": "Ce que vous savez est en haut, puis ses tâches, photos, appels et activités. Appuyez sur Nouveau pour un devis, même sans lui avoir jamais écrit. Payé comptant ou par chèque? Marquez-le comme payé.",
-            "whatsNew.planTheWeekTitle": "Planifiez toute la semaine sur votre téléphone",
-            "whatsNew.planTheWeekBody": "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre.",
         ]
     )
 }

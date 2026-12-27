@@ -48,11 +48,12 @@ struct WaitingCustomer {
     /// Nobody has this customer yet, and there is a crew to take them.
     var isUntaken = false
 
-    /// The call nobody took, the time they picked for a visit, or the last thing they wrote.
+    /// The call nobody took, the text they never got, the time they picked for a visit, or the last thing they wrote.
     func why(picked: VisitOffer?, clock: TaskClock, locale: String?) -> String {
         if let missed {
             return AppStrings.translate(locale, missed.voicemail ? "thread.sysLeftVoicemail" : "thread.sysMissedCall")
         }
+        if said?.failed == true { return AppStrings.translate(locale, "inbox.forYouTextFailed") }
         return picked?.line(clock: clock, locale: locale) ?? messagePreview(said, locale: locale)
     }
 }

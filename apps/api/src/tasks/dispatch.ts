@@ -35,6 +35,8 @@ export interface DispatchTask {
   scheduled_count: number;
   /** When its last booking ends, on any day. */
   last_visit_ends?: string | null;
+  /** The first one that has yet to begin. */
+  next_visit_starts?: string | null;
   /** Null when there is no customer to text. */
   customer_text?: { customer: string | null; on: boolean } | null;
 }

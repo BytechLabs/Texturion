@@ -7,10 +7,10 @@ struct BookTaskSheet: View {
     let companyId: String
     let me: Me
     let taskId: String
-    /// When the visit to change starts. Without one, the task is booked.
-    var visitAt: Date?
-    /// Its booking, where that is known: two people can start at the same time and finish at another.
-    var bookingId: String?
+    /// The visit to change. Without one, the task is booked.
+    var visit: VisitAhead?
+    /// The last visit of a job that needs another day.
+    var after: VisitAhead?
     /// Nil on the task's own page, which is right behind this.
     var onOpenTask: (@MainActor (String) -> Void)?
     /// What was booked, in words, and how to take it back.
@@ -19,8 +19,8 @@ struct BookTaskSheet: View {
     let onOffered: @MainActor (_ news: String) -> Void
 
     @State private var week: PlannerWeek?
-    /// The visit being changed, as it was when this opened. The page behind can learn of another meanwhile.
-    @State private var visit: PlannerBooking?
+    /// What this opened on, as it was then. The page behind can learn of another visit meanwhile.
+    @State private var start: BookingStart?
     @State private var failure: String?
     @State private var attempt = 0
     /// Saved, with a text on its way that says so. It is shown first, since it would cover Undo.
@@ -30,7 +30,7 @@ struct BookTaskSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private var clock: TaskClock { TaskClock(in: workspaceCalendar(timeZoneId: me.company?.timezone).timeZone) }
-    private var monday: String { week?.days.first ?? PlannerClock.monday(of: clock.day(of: visitAt ?? Date())) }
+    private var monday: String { week?.days.first ?? PlannerClock.monday(of: (visit ?? after)?.when.day ?? clock.today) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -56,7 +56,7 @@ struct BookTaskSheet: View {
     private func sheet(_ week: PlannerWeek) -> some View {
         BookingSheet(
             week: week,
-            start: BookingStart(taskId: taskId, booking: visit),
+            start: start ?? BookingStart(taskId: taskId),
             loadWeek: loadWeek,
             onBook: book,
             onRemove: remove,
@@ -76,18 +76,26 @@ struct BookTaskSheet: View {
         failure = nil
         do {
             let loaded = try await loadWeek(monday)
-            visit = visitAt.flatMap { loaded.booking(bookingId, of: taskId, at: $0, clock: clock) }
+            start = BookingStart(
+                taskId: taskId, booking: booking(of: visit, in: loaded), after: booking(of: after, in: loaded)
+            )
             week = loaded
         } catch {
             if !Task.isCancelled { failure = error.userMessage }
         }
     }
 
+    /// Its id counts where that is known: two people can start at the same time and finish at another.
+    private func booking(of visit: VisitAhead?, in week: PlannerWeek) -> PlannerBooking? {
+        guard let visit, let at = visit.when.at else { return nil }
+        return week.booking(visit.id, of: taskId, at: at, clock: clock)
+    }
+
     private func book(_ choice: BookingChoice, in days: PlannerWeek) async -> String? {
-        let visits = visit.map(days.visit) ?? []
+        let editing = start?.booking
         return await finish(
-            days.change(for: choice, editing: visits),
-            message: days.bookedMessage(choice, was: visit, locale: appLocale)
+            days.change(for: choice, editing: editing.map(days.visit) ?? []),
+            message: days.bookedMessage(choice, was: editing, locale: appLocale)
         )
     }
 

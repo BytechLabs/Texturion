@@ -87,6 +87,8 @@ struct CustomerText: Decodable, Equatable, Sendable {
     let customer: String?
     let on: Bool
     let from: String
+    /// When the visit they already expect starts.
+    var next: String?
 }
 
 struct PlannerTask: Decodable, Identifiable, Sendable {
@@ -119,15 +121,19 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
     func isOverdue(on today: String) -> Bool { due.map { $0 < today } ?? false }
 
     /// The customer the sheet can offer to text: only for a visit that is new or moves, with time left to tell them.
+    /// A day after the visit they already expect is more of the same one, which they aren't told about.
     func customerToText(on dates: [String], start: String, editing: PlannerBooking? = nil) -> CustomerText? {
-        guard let customer_text, let first = dates.min(), "\(first)T\(start)" > customer_text.from else { return nil }
-        if let editing, editing.date == first, editing.start == start { return nil }
+        guard let customer_text, let first = dates.min() else { return nil }
+        let at = "\(first)T\(start)"
+        let was = editing.map { "\($0.date)T\($0.start)" }
+        guard at != was, at > customer_text.from else { return nil }
+        if let next = customer_text.next, next != was, at >= next { return nil }
         return customer_text
     }
 }
 
 struct PlannerWeek: Decodable, Sendable {
-    let today: String
+    var today: String
     let days: [String]
     let people: [PlannerPerson]
     var tasks: [PlannerTask]
@@ -426,6 +432,8 @@ struct BookingStart: Identifiable, Sendable {
     var date: String? = nil
     var from: String? = nil
     var booking: PlannerBooking? = nil
+    /// The visit another day comes after: the same people, for the same hours.
+    var after: PlannerBooking? = nil
 }
 
 /// Days as "2026-12-24" and times as "13:00", with no time zone in them.
@@ -537,9 +545,11 @@ extension PlannerWeek {
     func openingDay(from date: String) -> String { date == today ? opens_on ?? today : date }
 
     /// Whether any of these people has something that day, or anybody when nobody is named.
-    func hasWork(_ people: [String], on date: String) -> Bool {
+    /// The task's own visits always count.
+    func hasWork(_ people: [String], on date: String, taskId: String? = nil) -> Bool {
         bookings.contains { booking in
-            booking.date == date && (people.isEmpty || people.contains(booking.assignee_id ?? ""))
+            booking.date == date
+                && (people.isEmpty || booking.task_id == taskId || people.contains(booking.assignee_id ?? ""))
         }
     }
 
@@ -623,7 +633,7 @@ extension PlannerWeek {
     /// else the people on the task.
     func likelyPeople(_ start: BookingStart) -> [String] {
         if people.count == 1 { return [people[0].id] }
-        if let booking = start.booking { return visit(of: booking).compactMap(\.assignee_id) }
+        if let like = start.booking ?? start.after { return visit(of: like).compactMap(\.assignee_id) }
         if !start.assigneeIds.isEmpty { return start.assigneeIds }
         return (start.taskId.flatMap(task)?.assignee_ids ?? []).filter { person($0) != nil }
     }
@@ -644,6 +654,13 @@ extension PlannerWeek {
                 return !day.off && day.free < day.end
             }
         } ?? first
+    }
+
+    /// The first day after `date` that this person still has time in.
+    func workingDay(_ assigneeId: String?, after date: String) -> String {
+        var later = self
+        later.today = PlannerClock.shift(date, by: 1)
+        return later.nextWorkingDay(assigneeId)
     }
 
     /// One day starts when the person is next free, or anybody is with nobody going yet.

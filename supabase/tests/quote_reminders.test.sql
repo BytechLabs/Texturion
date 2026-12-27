@@ -15,6 +15,7 @@ declare
   lapsed uuid := gen_random_uuid();
   claimed uuid[];
   sent jsonb;
+  lost uuid;
 begin
   insert into auth.users(id, email) values (owner_id, 'reminder-owner@example.test');
   insert into public.companies(id, name, owner_user_id, country, requested_area_code, aup_accepted_at, subscription_status, plan)
@@ -58,6 +59,23 @@ begin
   values ('reminder-call', company, conversation, contact, line, '+14165550148', 'inbound', 'missed', now());
   if (select next_reminder_at from public.quotes where id = coming) is not null
   then raise exception 'A customer who called is still reminded'; end if;
+
+  -- D276: the text that carried the quote, or the last reminder about it, never arrived.
+  foreach lost in array array[(sent #>> '{message,id}')::uuid, gen_random_uuid()] loop
+    if not exists (select 1 from public.messages where id = lost) then
+      insert into public.messages(id, company_id, conversation_id, direction, body, status, segments, sent_by_user_id)
+      values (lost, company, conversation, 'outbound', 'Still open', 'sent', 1, owner_id);
+      update public.quotes set message_id = null, reminder_message_id = lost where id = coming;
+    else
+      update public.quotes set message_id = lost, reminder_message_id = null where id = coming;
+    end if;
+    update public.quotes set next_reminder_at = now() + interval '3 days' where id in (coming, due);
+    update public.messages set status = 'failed' where id = lost;
+    if (select next_reminder_at from public.quotes where id = coming) is not null
+    then raise exception 'A quote whose text never arrived still sends reminders by itself'; end if;
+    if (select next_reminder_at from public.quotes where id = due) is null
+    then raise exception 'A lost text stopped the reminders of another quote'; end if;
+  end loop;
 end $$;
 
 rollback;

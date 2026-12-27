@@ -48,21 +48,29 @@ function WaitingRow({ item, isUntaken, offer }: {
   const clock = useTaskClock();
   const name = contactDisplayName(item.contact, t);
   const { missed_call: missed, last_message: said } = item;
+  // They heard nothing, so it isn't their turn.
+  const failed = !missed && said?.failed === true;
+  function why() {
+    if (missed) return t(missed.voicemail ? "thread.sysLeftVoicemail" : "thread.sysMissedCall");
+    if (failed) return t("inbox.forYouTextFailed");
+    if (offer) return offerLine(offer, clock, t);
+    return said && previewLine(previewFromSnippet(said), t);
+  }
+  function sign() {
+    if (missed) return <Sign icon={missed.voicemail ? Voicemail : PhoneMissed} tone="failed" />;
+    return failed ? <Sign icon={MessageCircleWarning} tone="failed" /> : <Avatar name={name} />;
+  }
   return (
     <Row
       href={`/inbox/${item.conversation_id}`}
-      lead={missed ? <Sign icon={missed.voicemail ? Voicemail : PhoneMissed} tone="failed" /> : <Avatar name={name} />}
+      lead={sign()}
       title={name}
       chip={
         item.status === "new" ? { says: t("inbox.forYouNewLead") }
           : (isUntaken ? { says: t("thread.unassigned"), quiet: true } : undefined)
       }
-      detail={
-        missed
-          ? t(missed.voicemail ? "thread.sysLeftVoicemail" : "thread.sysMissedCall")
-          : (offer ? offerLine(offer, clock, t) : said && previewLine(previewFromSnippet(said), t))
-      }
-      tone={missed ? "failed" : undefined}
+      detail={why()}
+      tone={missed || failed ? "failed" : undefined}
       figure={<Timestamp at={missed?.at ?? item.last_message_at} style="short" />}
     />
   );

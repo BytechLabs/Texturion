@@ -221,6 +221,7 @@ export const keys = {
    * new one loads — a stale median next to a fresh label is a number the crew
    * would reasonably believe.
    */
+  pipelines: (companyId: string) => [companyId, "reports", "pipeline"] as const,
   /** #354: the pipeline report, keyed like its neighbour. */
   pipeline: (companyId: string, days: number) =>
     [companyId, "reports", "pipeline", days] as const,

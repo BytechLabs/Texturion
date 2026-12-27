@@ -5,6 +5,7 @@ import XCTest
 @MainActor
 final class MoneyLineTests: XCTestCase {
     private let lost = #","failed_text":{"message_id":"m1","send_again":true}"#
+    private let lostReminder = #","failed_text":{"message_id":"m1","send_again":true,"reminder":true}"#
 
     private func quote(_ status: String, _ actions: [String], _ extra: String = "") throws -> Quote {
         let allowed = actions.map { "\"\($0)\"" }.joined(separator: ",")
@@ -35,6 +36,14 @@ final class MoneyLineTests: XCTestCase {
         XCTAssertFalse(shown.more.contains { $0.id == "send" || $0.id == "remind" })
         shown.main?.actions.first?.onSelect()
         XCTAssertEqual(again, ["m1"])
+    }
+
+    func testAReminderThatNeverArrivedSaysSo() throws {
+        let shown = line(try quote("viewed", ["remind", "accept"], lostReminder))
+        XCTAssertEqual(shown.title, "Quote for $480, reminder not\u{00A0}delivered")
+        XCTAssertEqual(shown.tone, .failed)
+        XCTAssertEqual(shown.main?.label, "Send again")
+        XCTAssertEqual(shown.more.map(\.id), ["accept"])
     }
 
     func testWhileAFormIsOpenALineKeepsItsButtonInItsMenu() throws {
@@ -97,19 +106,38 @@ final class MoneyLineTests: XCTestCase {
         }
     }
 
+    func testTheyCanStillSayYesOnceThePriceRanOut() throws {
+        let late = line(try quote("expired", ["revise", "accept"]))
+        XCTAssertEqual(late.main?.label, "Quote again")
+        XCTAssertEqual(late.more.map(\.label), ["They said yes"])
+        // The server says whether it can be taken back, not the date.
+        let ranOut = #","expires_at":"2026-01-01T00:00:00Z""#
+        XCTAssertTrue(canUndoAcceptance(try quote("accepted", ["undo_acceptance"], ranOut)))
+    }
+
     func testNothingIsOfferedToSomebodyWhoOnlyWatches() throws {
         let shown = line(try quote("draft", ["send"], lost), canAct: false)
         XCTAssertNil(shown.main)
         XCTAssertTrue(shown.more.isEmpty)
     }
 
-    func testARequestWhoseTextNeverArrivedKeepsTheWaysItCanBePaid() throws {
-        let row = try JSONDecoder().decode(PaymentRequest.self, from: Data("""
+    private func request(_ extra: String) throws -> PaymentRequest {
+        try JSONDecoder().decode(PaymentRequest.self, from: Data("""
         {"id":"p1","conversation_id":"c1","contact_id":"k1","amount_cents":45000,"currency":"usd",
-         "description":"Second half","status":"requested","allowed_actions":["mark_paid","remind","cancel"]\(lost)}
+         "description":"Second half","status":"requested","allowed_actions":["mark_paid","remind","cancel"]\(extra)}
         """.utf8))
+    }
+
+    func testMoneyWhoseReminderNeverArrivedIsStillOwed() throws {
+        let shown = paymentLine(try request(lostReminder), changer: nil, locale: "en")
+        XCTAssertEqual(shown.title, "$450 owed, reminder not\u{00A0}delivered")
+        XCTAssertEqual(shown.tone, .failed)
+    }
+
+    func testARequestWhoseTextNeverArrivedKeepsTheWaysItCanBePaid() throws {
+        let row = try request(lost)
         let api = AppGraph(sessionStore: signedInStore(), transport: AnsweringServer([:])).api
-        let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co1") {}
+        let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co1", canText: true) {}
         let shown = paymentLine(row, changer: changer, locale: "en")
         XCTAssertEqual(shown.title, "Request for $450, not\u{00A0}delivered")
         XCTAssertEqual(shown.tone, .failed)
@@ -123,5 +151,19 @@ final class MoneyLineTests: XCTestCase {
         let offered = line(yes, isOffered: true)
         XCTAssertNil(offered.toBook)
         XCTAssertNil(offered.main)
+    }
+
+    /// The row on For you. Mirrors `outstanding-quotes-remind.test.tsx`.
+    func testForYouOffersWhatIsLeftToDoAboutAQuote() throws {
+        let api = AppGraph(sessionStore: signedInStore(), transport: AnsweringServer([:])).api
+        let quotes = QuotesApi(api: api)
+        let crew = QuoteChaser(quotes: quotes, companyId: "co1", canText: true) {}
+        let open = ["remind", "revise", "accept", "decline"]
+        XCTAssertEqual(crew.steps(for: try quote("sent", open)), [.remind, .saidYes])
+        XCTAssertEqual(crew.steps(for: try quote("sent", open, lost)), [.sendAgain(messageId: "m1"), .saidYes])
+        // Reminded already, so what's left is their answer.
+        XCTAssertEqual(crew.steps(for: try quote("viewed", ["revise", "accept"])), [.saidYes])
+        let watcher = QuoteChaser(quotes: quotes, companyId: "co1", canText: false) {}
+        XCTAssertEqual(watcher.steps(for: try quote("sent", [], lost)), [])
     }
 }

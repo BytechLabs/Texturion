@@ -224,10 +224,10 @@ struct ForYouFixture {
                 openLeadSources: {},
                 completeTask: { _ in },
                 finishReminder: { _ in },
-                remindAboutQuote: { _ in },
                 answerSpamReview: { _, _ in },
                 pickReportDays: { _ in },
-                payments: nil
+                payments: nil,
+                quotes: nil
             ),
             arrangement: arrangement(layout, locale: locale),
             oneLine: false,

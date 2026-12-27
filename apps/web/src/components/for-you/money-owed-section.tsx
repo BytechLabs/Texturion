@@ -2,15 +2,18 @@
 
 import { useState } from "react";
 
-import { formatMoney } from "@loonext/shared";
+import { formatMoney, roleHasCapability } from "@loonext/shared";
 
 import { firstMenuRows, MenuRow, MenuRowSign } from "@/components/for-you/menu-row";
 import { ShowAll } from "@/components/for-you/row";
 import { Section } from "@/components/for-you/section";
 import { isLate, paidWays } from "@/components/thread/payment-lines";
+import type { LineAction } from "@/components/thread/use-money";
 import { usePaymentActions } from "@/components/thread/use-payment-actions";
 import { useLocale } from "@/i18n/provider";
+import { useRetryMessage } from "@/lib/api/messages";
 import { useMoneyOwed } from "@/lib/api/payments";
+import { useActiveCompany } from "@/lib/company/provider";
 import { contactDisplayName } from "@/lib/format/phone";
 import { useNow } from "@/lib/use-now";
 
@@ -24,6 +27,9 @@ export function MoneyOwedSection() {
   const { locale, t } = useLocale();
   const owed = useMoneyOwed();
   const actions = usePaymentActions();
+  const retry = useRetryMessage();
+  const { role } = useActiveCompany();
+  const canSend = roleHasCapability(role, "conversations.send");
   const [showAll, setShowAll] = useState(false);
   const now = useNow();
 
@@ -52,8 +58,19 @@ export function MoneyOwedSection() {
           </span>
         );
         const reminded = row.reminded_at && !can("remind") ? <MenuRowSign says="reminded" isLate={isRowLate} /> : since;
-        // They never got the request, so a reminder of it says nothing. Sending it again is in the conversation.
-        const said = row.failed_text ? <MenuRowSign says="failed" /> : reminded;
+        // They never got the request, so a reminder of it says nothing. It is sent again instead.
+        const failed = row.failed_text;
+        const said = failed ? <MenuRowSign says={failed.reminder ? "reminderLost" : "failed"} /> : reminded;
+        const sendingAgain = retry.isPending && retry.variables.messageId === failed?.message_id;
+        const choices: LineAction[] = [];
+        if (failed?.send_again && canSend) {
+          const again = { conversationId: row.conversation_id, messageId: failed.message_id };
+          choices.push({ id: "again", label: t("thread.sendAgain"), onSelect: () => retry.mutate(again) });
+        }
+        if (can("remind") && !failed) {
+          choices.push({ id: "remind", label: t("quotes.remind"), onSelect: () => actions.remind(row) });
+        }
+        if (can("mark_paid")) choices.push(...paidWays(t, (way) => actions.markPaid(row, way)));
         return (
           <MenuRow
             key={row.id}
@@ -61,12 +78,9 @@ export function MoneyOwedSection() {
             title={contactDisplayName(row.contact, t)}
             detail={row.description}
             amount={formatMoney(row.amount_cents, row.currency, row.currency, locale)}
-            note={actions.remindingId === row.id ? t("quotes.sending") : said}
-            busy={actions.busyId === row.id}
-            actions={[
-              ...(can("remind") && !row.failed_text ? [{ id: "remind", label: t("quotes.remind"), onSelect: () => actions.remind(row) }] : []),
-              ...(can("mark_paid") ? paidWays(t, (way) => actions.markPaid(row, way)) : []),
-            ]}
+            note={sendingAgain || actions.remindingId === row.id ? t("quotes.sending") : said}
+            busy={sendingAgain || actions.busyId === row.id}
+            actions={choices}
           />
         );
       })}
