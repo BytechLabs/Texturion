@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef } from "react";
+import { memo, useEffect, useRef, useSyncExternalStore } from "react";
 import {
   AlarmClock,
   BellOff,
@@ -31,6 +31,7 @@ import { formatAbsoluteDateTime, formatTimestamp } from "@/lib/format/time";
 import { previewFromSnippet, previewLine } from "@/lib/inbox/message-preview";
 import type { MessagePreview } from "@/lib/inbox/message-preview";
 import { inboxHref } from "@/lib/inbox/thread-href";
+import { unsentWords, watchUnsentTexts } from "@/lib/messaging/composer-drafts";
 import { trackThreadLinkFocus, useInboxFocus } from "@/lib/inbox/navigation-focus";
 import { BlockedBadge } from "@/components/blocked/blocked-badge";
 import { useBlockedNumber } from "@/components/blocked/block-number";
@@ -172,16 +173,18 @@ function ConversationRowView({
     ? (conversation.snoozed_until ?? null)
     : null;
 
-  const previewText = snippet
+  // What this person sent from here and the server never got.
+  const unsent = useSyncExternalStore(watchUnsentTexts, () => unsentWords(conversation.id), () => null);
+  const previewText = unsent ?? (snippet
     ? previewLine(snippet, t)
     : firstTextLabel(conversation, t) ?? (conversation.contact.name
       ? formatPhone(conversation.contact.phone_e164)
-      : "");
+      : ""));
   // With a caption, the preview shows the text and the clip icon carries the
   // media — so the attachment has to be spelled out for screen readers, which
   // never see the icon.
   const attachmentNote =
-    snippet?.hasAttachments && snippet.body.trim() !== ""
+    unsent === null && snippet?.hasAttachments && snippet.body.trim() !== ""
       ? t("inbox.rowAriaWithAttachment", {
           label: attachmentLabel(
             snippet.attachmentKind,
@@ -191,13 +194,16 @@ function ConversationRowView({
       : "";
 
   const tagNames = conversation.tags.map((tag) => tag.name).join(", ");
-  const deliveryFailure = conversation.last_outbound_failed_at ? t("inbox.rowNotDelivered") : null;
+  const notDelivered = conversation.last_outbound_failed_at ? t("inbox.rowNotDelivered") : null;
+  const deliveryFailure = unsent === null ? notDelivered : t("thread.outboxNotSent");
+  const isNote = unsent === null && snippet?.direction === "note";
+  const hasFiles = unsent === null && snippet?.hasAttachments;
   const rowLabel = `${t("inbox.rowAriaConversationWith", { name })}${
     emergency ? t("inbox.rowAriaUrgent") : ""
   }${
     unread ? t("inbox.rowAriaUnread") : ""
   }${pinned ? t("inbox.rowAriaPinned") : ""}${blocked ? t("inbox.rowAriaBlocked") : ""}${muted ? t("inbox.rowAriaMuted") : ""}${
-    snippet?.direction === "note" ? t("inbox.rowAriaInternalNote") : ""
+    isNote ? t("inbox.rowAriaInternalNote") : ""
   }${
     assigneeName ? t("inbox.rowAriaAssignedTo", { name: assigneeName }) : ""
   }${spamView ? t("inbox.rowAriaSpam") : ""}${
@@ -315,7 +321,7 @@ function ConversationRowView({
           </span>
         </span>
 
-        {(previewText || deliveryFailure || snippet?.hasAttachments || snippet?.direction === "note") && <span
+        {(previewText || deliveryFailure || hasFiles || isNote) && <span
           aria-hidden
           className="mt-0.5 flex items-start gap-1 text-[13px] leading-snug text-app-muted"
         >
@@ -325,7 +331,7 @@ function ConversationRowView({
               {deliveryFailure}
             </span>
           )}
-          {snippet?.direction === "note" && (
+          {isNote && (
             <Lock
               className="mt-0.5 size-3 shrink-0 text-app-amber"
               strokeWidth={1.75}
@@ -336,7 +342,7 @@ function ConversationRowView({
               that is only text. The clip shows whenever there is an
               attachment — including alongside a caption, where the label alone
               would be invisible. The row's aria-label already names it. */}
-          {snippet?.hasAttachments && (
+          {hasFiles && (
             <Paperclip
               className="mt-0.5 size-3 shrink-0 text-app-muted-2"
               strokeWidth={1.75}

@@ -1,12 +1,15 @@
 /** @vitest-environment happy-dom */
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LocaleProvider } from "@/i18n/provider";
 import { keys } from "@/lib/api/keys";
 import type { ConversationListItem } from "@/lib/api/types";
 
+import {
+  clearSendAttempt, closeComposerDrafts, keepUnsentText, openComposerDraftsFor, saveFailedSend, saveSendAttempt,
+} from "@/lib/messaging/composer-drafts";
 import { ConversationRow } from "./conversation-row";
 
 vi.mock("@/lib/company/provider", () => ({ useCompanyId: () => "company-1" }));
@@ -74,6 +77,33 @@ it("shows a blocked number as one", () => {
   blocked.current = undefined;
   expect(screen.getByText("Blocked")).toBeInstanceOf(Element);
   expect(screen.getByRole("link").getAttribute("aria-label")).toContain(", blocked");
+});
+
+it("shows a text that is stuck here in place of the last message", () => {
+  localStorage.clear();
+  openComposerDraftsFor("user-1");
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <LocaleProvider userLocale="en">
+        <ConversationRow conversation={{ ...ROW, emergency_at: null }} active={false} spamView={false} />
+      </LocaleProvider>
+    </QueryClientProvider>,
+  );
+  const label = () => screen.getByRole("link").getAttribute("aria-label");
+  act(() => { saveSendAttempt("user-1", ROW.id, { key: "k", signature: "s", body: "On my way.", media: [] }); });
+  expect(label()).not.toContain("Not sent");
+  act(() => { keepUnsentText("user-1", ROW.id, "k"); });
+  expect(label()).toContain(". Not sent. On my way.");
+  act(() => clearSendAttempt("user-1", ROW.id, "k"));
+  expect(label()).not.toContain("Not sent");
+
+  // The same when it went back into the message box.
+  act(() => {
+    saveSendAttempt("user-1", ROW.id, { key: "k2", signature: "s", body: "Be there soon.", media: [] });
+    saveFailedSend(ROW.id, { key: "k2", signature: "s" });
+  });
+  expect(label()).toContain(". Not sent. Be there soon.");
+  act(closeComposerDrafts);
 });
 
 it("says when a first text is due", () => {

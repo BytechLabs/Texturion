@@ -1,7 +1,7 @@
 /** @vitest-environment happy-dom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api/error";
@@ -10,12 +10,14 @@ import { openComposerDraftsFor } from "@/lib/messaging/composer-drafts";
 import { Composer } from "./composer";
 import { UnsentTexts, useUnsentTexts } from "./unsent-texts";
 
-const { apiFetch, toast } = vi.hoisted(() => ({
+const { apiFetch, toast, undoable } = vi.hoisted(() => ({
+  undoable: vi.fn(),
   apiFetch: vi.fn(),
   toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
 }));
 
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
+vi.mock("@/components/ui/optimistic-undo", () => ({ undoableToast: undoable }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -130,10 +132,11 @@ it("sends it again with the key it had, so the customer never gets two", async (
 it("says why the server refused it, and stays when it is refused again", async () => {
   openThread();
   await failWhileTypingTheNext(new ApiError("forbidden", "You can't text from this number.", 403));
-  expect(conversation().getByRole("alert").textContent).toBe("You can't text from this number.");
+  expect(conversation().getByText("You can't text from this number.")).toBeInstanceOf(Element);
   fireEvent.click(conversation().getByRole("button", { name: "Send again" }));
   await waitFor(() => expect(sent()).toHaveLength(2));
   await fail(1, new Error("Network lost"));
+  expect(conversation().queryByText("You can't text from this number.")).toBeNull();
   expect(conversation().getByRole("alert").textContent).toBe("Not sent");
   expect(box().value).toBe("Do you have a dog?");
 });
@@ -145,13 +148,59 @@ it("is still there after a reload, and gone for good once deleted", async () => 
 
   const second = openThread();
   expect(box().value).toBe("Do you have a dog?");
-  fireEvent.click(conversation().getByRole("button", { name: "Delete" }));
+  fireEvent.click(conversation().getByRole("button", { name: "Delete: On my way." }));
   expect(conversation().queryByText("On my way.")).toBeNull();
   second.unmount();
 
   openThread();
   expect(conversation().queryByText("On my way.")).toBeNull();
   expect(sent()).toHaveLength(1);
+});
+
+it("brings a deleted one back with Undo", async () => {
+  openThread();
+  await failWhileTypingTheNext();
+  fireEvent.click(conversation().getByRole("button", { name: "Delete: On my way." }));
+  expect(undoable).toHaveBeenCalledOnce();
+  act(() => undoable.mock.lastCall?.[0].onUndo());
+  expect(conversation().getByText("On my way.")).toBeInstanceOf(Element);
+});
+
+describe("several that did not go out", () => {
+  async function failTwo() {
+    openThread();
+    await failWhileTypingTheNext();
+    await pressSend(2);
+    type("See you soon.");
+    await fail(1, new Error("Network lost"));
+    expect(conversation().getAllByRole("listitem").map((row) => row.textContent)).toEqual(["On my way.", "Do you have a dog?"]);
+    fireEvent.click(conversation().getByRole("button", { name: "Send again" }));
+    await waitFor(() => expect(sent()).toHaveLength(3));
+  }
+
+  it("go out again with one press, in the order they were written", async () => {
+    await failTwo();
+    await answer(2, "On my way.");
+    await waitFor(() => expect(sent()).toHaveLength(4));
+    await answer(3, "Do you have a dog?");
+    expect(sent().slice(2)).toEqual(sent().slice(0, 2));
+    expect(conversation().queryByRole("listitem")).toBeNull();
+  });
+
+  it("wait together while there is still no signal", async () => {
+    await failTwo();
+    await fail(2, new Error("Network lost"));
+    expect(sent()).toHaveLength(3);
+    expect(conversation().getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("don't wait for one the server refuses", async () => {
+    await failTwo();
+    await fail(2, new ApiError("forbidden", "You can't send that.", 403));
+    await waitFor(() => expect(sent()).toHaveLength(4));
+    await answer(3, "Do you have a dog?");
+    expect(conversation().getAllByRole("listitem")).toHaveLength(1);
+  });
 });
 
 it("says so in a notice once the conversation was left", async () => {
@@ -186,7 +235,7 @@ it("can only be deleted while this customer can't be texted", async () => {
   openThread(false);
   await failWhileTypingTheNext();
   expect(conversation().queryByRole("button", { name: "Send again" })).toBeNull();
-  expect(conversation().getByRole("button", { name: "Delete" })).toBeInstanceOf(Element);
+  expect(conversation().getByRole("button", { name: "Delete: On my way." })).toBeInstanceOf(Element);
 });
 
 it("goes to the end of the conversation once a text has gone out", async () => {

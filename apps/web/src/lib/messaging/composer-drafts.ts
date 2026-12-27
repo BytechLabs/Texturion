@@ -316,6 +316,7 @@ export function saveFailedSend(
     // Full or blocked storage. The retry then mints a fresh key, which is the
     // behaviour that shipped before this existed — degraded, not broken.
   }
+  tellWatchers();
 }
 
 export function clearFailedSend(conversationId: string): void {
@@ -324,6 +325,7 @@ export function clearFailedSend(conversationId: string): void {
   } catch {
     // As above.
   }
+  tellWatchers();
 }
 
 interface StoredSendMedia {
@@ -347,15 +349,15 @@ function sendAttemptKey(userId: string, conversationId: string): string {
   return `${SEND_ATTEMPT_PREFIX}${userId}:${conversationId}`;
 }
 
-/** Who shows the texts that wait, and in which conversation. */
-const attemptWatchers = new Map<() => void, string>();
+/** Who shows texts that did not go out, and the conversation that is open there, if one is. */
+const attemptWatchers = new Map<() => void, string | undefined>();
 
-/** Calls back when a text starts or stops waiting in a conversation, in this tab or another. */
-export function watchUnsentTexts(conversationId: string, listener: () => void): () => void {
+/** Calls back when a text fails or stops waiting, in this tab or another. */
+export function watchUnsentTexts(listener: () => void, openConversationId?: string): () => void {
   const onStorage = (event: StorageEvent) => {
-    if (event.key?.startsWith(SEND_ATTEMPT_PREFIX)) listener();
+    if (event.key?.startsWith(SEND_ATTEMPT_PREFIX) || event.key?.startsWith(FAILED_SEND_PREFIX)) listener();
   };
-  attemptWatchers.set(listener, conversationId);
+  attemptWatchers.set(listener, openConversationId);
   window.addEventListener("storage", onStorage);
   return () => {
     attemptWatchers.delete(listener);
@@ -389,6 +391,10 @@ function loadSendAttempts(userId: string, conversationId: string): StoredSendAtt
   }
 }
 
+function tellWatchers(): void {
+  for (const changed of attemptWatchers.keys()) changed();
+}
+
 function writeSendAttempts(
   userId: string,
   conversationId: string,
@@ -403,7 +409,7 @@ function writeSendAttempts(
   } catch {
     return false;
   }
-  for (const changed of attemptWatchers.keys()) changed();
+  tellWatchers();
   return true;
 }
 
@@ -415,6 +421,13 @@ export function loadSendAttempt(userId: string, conversationId: string): StoredS
 /** The texts that wait in the conversation, oldest first. */
 export function loadUnsentTexts(userId: string, conversationId: string): StoredSendAttempt[] {
   return loadSendAttempts(userId, conversationId).filter((attempt) => attempt.waiting);
+}
+
+/** The words of the last text here that did not go out, wherever it waits. Null when all did. */
+export function unsentWords(conversationId: string): string | null {
+  if (owner === null) return null;
+  const failed = loadFailedSend(conversationId);
+  return loadSendAttempts(owner, conversationId).findLast((attempt) => attempt.waiting || attempt.key === failed?.key)?.body ?? null;
 }
 
 export function saveSendAttempt(
@@ -443,6 +456,12 @@ export function clearSendAttempt(userId: string, conversationId: string, key: st
   const attempts = loadSendAttempts(userId, conversationId);
   if (!attempts.some((attempt) => attempt.key === key)) return;
   writeSendAttempts(userId, conversationId, attempts.filter((attempt) => attempt.key !== key));
+}
+
+/** Undo of deleting one that waited: back in the place it had. */
+export function putBackUnsentText(userId: string, conversationId: string, attempt: StoredSendAttempt, place: number): void {
+  const attempts = loadSendAttempts(userId, conversationId);
+  writeSendAttempts(userId, conversationId, attempts.toSpliced(place, 0, attempt));
 }
 
 /**
