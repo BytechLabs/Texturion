@@ -510,6 +510,29 @@ describe("POST /v1/messages/send — happy path + idempotency (§7, §8)", () =>
     expect(body.attachments).toEqual([]);
   });
 
+  it("puts whoever says they are on their way on today's visit, when nobody was", async () => {
+    const send = async (words: string, save: () => unknown = () => ({ outcome: "ok" })) => {
+      const now = Date.now();
+      const at = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
+      const stubs = sendStubs({ view: sendView() });
+      const sent = stubRoute(restMatch(env, "PATCH", "messages"), () => [messageRow({
+        id: MESSAGE_ID, company_id: COMPANY_ID, conversation_id: CONVERSATION_ID, telnyx_message_id: TELNYX_ID,
+        body: words, created_at: at(0), sent_by_user_id: auth.subject,
+      })]);
+      const visits = stubRoute(restMatch(env, "GET", "task_schedule_blocks"), () => [{
+        id: "block", task_id: "deck", assignee_id: null, starts_at: at(0), ends_at: at(90), locked: false, address_key: null, member: null,
+      }]);
+      const saved = stubRoute(rpcMatch(env, "api_planner_save"), save);
+      stubFetch(sent.route, visits.route, saved.route, ...stubs.all);
+      const { status } = await postSend({ conversation_id: CONVERSATION_ID, body: words });
+      return { status, read: visits.calls.length, took: saved.calls.map(({ body }) => (body as { p_blocks: { assignee_id: string }[] }).p_blocks[0]?.assignee_id) };
+    };
+    await expect(send("On my way - about 20 minutes.")).resolves.toEqual({ status: 201, read: 1, took: [auth.subject] });
+    // Any other text asks nothing, and the text went out whatever becomes of the visit.
+    await expect(send("See you tomorrow.")).resolves.toEqual({ status: 201, read: 0, took: [] });
+    await expect(send("On my way - about 20 minutes.", () => new Response("{}", { status: 500 }))).resolves.toMatchObject({ status: 201 });
+  });
+
   it("#696: a number on the block list can still be texted — a block is not an opt-out", async () => {
     const stubs = sendStubs({ view: sendView() });
     const blockList = stubRoute(restMatch(env, "GET", "blocked_senders"), () => [
