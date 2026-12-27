@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/provider";
@@ -16,16 +16,29 @@ import { cn } from "@/lib/utils";
 
 import { FAILED_FILL } from "./message-bubble";
 
-/** The texts of one conversation that did not go out and are no longer in the message box. */
-export function useUnsentTexts(conversationId: string): StoredSendAttempt[] {
+interface UnsentTextsState {
+  texts: StoredSendAttempt[];
+  /** The key of one that failed since the conversation was opened. */
+  justFailed: string | undefined;
+}
+
+/**
+ * The texts of one conversation that did not go out and are no longer in the
+ * message box. `isShown` is false while the end of the conversation isn't loaded.
+ */
+export function useUnsentTexts(conversationId: string, isShown = true): UnsentTextsState {
   const { userId } = useActiveCompany();
-  const [texts, setTexts] = useState<StoredSendAttempt[]>([]);
+  const [state, setState] = useState<UnsentTextsState>({ texts: [], justFailed: undefined });
   useEffect(() => {
-    const read = () => setTexts(loadUnsentTexts(userId, conversationId));
-    read();
-    return watchUnsentTexts(read);
-  }, [userId, conversationId]);
-  return texts;
+    setState({ texts: loadUnsentTexts(userId, conversationId), justFailed: undefined });
+    if (!isShown) return;
+    return watchUnsentTexts(conversationId, () => setState((before) => {
+      const texts = loadUnsentTexts(userId, conversationId);
+      const added = texts.find((text) => before.texts.every(({ key }) => key !== text.key));
+      return { texts, justFailed: added?.key ?? before.justFailed };
+    }));
+  }, [userId, conversationId, isShown]);
+  return state;
 }
 
 /**
@@ -33,9 +46,8 @@ export function useUnsentTexts(conversationId: string): StoredSendAttempt[] {
  * outbox (#234). Sending one again keeps its key, so a text that did arrive the
  * first time isn't sent twice.
  */
-export function UnsentTexts({ conversationId, texts, canSend }: {
+export function UnsentTexts({ conversationId, texts, justFailed, canSend }: UnsentTextsState & {
   conversationId: string;
-  texts: readonly StoredSendAttempt[];
   canSend: boolean;
 }) {
   const t = useT();
@@ -43,10 +55,20 @@ export function UnsentTexts({ conversationId, texts, canSend }: {
   const send = useSendMessage(conversationId);
   const sending = useSendingKeys(conversationId);
 
+  // Shown here instead of a notice, so it has to be in view.
+  const justFailedRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (justFailed) justFailedRef.current?.scrollIntoView({ block: "nearest" });
+  }, [justFailed]);
+
   return (
     <ul className="mx-auto flex w-full max-w-[42rem] flex-col items-end gap-2 pt-2">
       {texts.map((text) => (
-        <li key={text.key} className="flex max-w-[82%] flex-col items-end gap-1 md:max-w-[min(85%,34rem)]">
+        <li
+          key={text.key}
+          ref={text.key === justFailed ? justFailedRef : undefined}
+          className="flex max-w-[82%] flex-col items-end gap-1 md:max-w-[min(85%,34rem)]"
+        >
           <div
             className={cn(
               "max-w-full whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2.5 text-[16px] leading-[1.45] md:text-[14px]",
@@ -66,7 +88,7 @@ export function UnsentTexts({ conversationId, texts, canSend }: {
             <span role="status" className="px-1 text-[13px] text-app-muted">{t("thread.deliverySending")}</span>
           ) : (
             <div className="flex flex-wrap items-center justify-end gap-1.5 px-1 text-[13px] text-app-clay">
-              <span role="status">{text.reason ?? t("thread.outboxNotSent")}</span>
+              <span role={text.key === justFailed ? "alert" : "status"}>{text.reason ?? t("thread.outboxNotSent")}</span>
               {canSend && (
                 <Button
                   type="button"

@@ -306,7 +306,8 @@ export function useSendMessage(conversationId: string) {
       const isWaiting = loadUnsentTexts(userId, conversationId).some((text) => text.key === key);
       if (!isWaiting) saveFailedSend(conversationId, { signature, key });
       if (isWaiting || !restoreComposerDraft(conversationId, input.body, "sms")) {
-        keepUnsentText(userId, conversationId, key, error instanceof ApiError ? error.message : undefined);
+        const reason = error instanceof ApiError ? error.message : undefined;
+        if (keepUnsentText(userId, conversationId, key, reason)) return;
       }
       toast.error(
         error instanceof ApiError ? error.message : t("thread.sendFailedConnection"),

@@ -347,14 +347,15 @@ function sendAttemptKey(userId: string, conversationId: string): string {
   return `${SEND_ATTEMPT_PREFIX}${userId}:${conversationId}`;
 }
 
-const attemptWatchers = new Set<() => void>();
+/** Who shows the texts that wait, and in which conversation. */
+const attemptWatchers = new Map<() => void, string>();
 
 /** Calls back when a text starts or stops waiting in a conversation, in this tab or another. */
-export function watchUnsentTexts(listener: () => void): () => void {
+export function watchUnsentTexts(conversationId: string, listener: () => void): () => void {
   const onStorage = (event: StorageEvent) => {
     if (event.key?.startsWith(SEND_ATTEMPT_PREFIX)) listener();
   };
-  attemptWatchers.add(listener);
+  attemptWatchers.set(listener, conversationId);
   window.addEventListener("storage", onStorage);
   return () => {
     attemptWatchers.delete(listener);
@@ -402,7 +403,7 @@ function writeSendAttempts(
   } catch {
     return false;
   }
-  for (const changed of attemptWatchers) changed();
+  for (const changed of attemptWatchers.keys()) changed();
   return true;
 }
 
@@ -425,13 +426,17 @@ export function saveSendAttempt(
   return writeSendAttempts(userId, conversationId, [...waiting, attempt]);
 }
 
-/** Out of the box and into the conversation. Again for one already there: why it failed this time. */
-export function keepUnsentText(userId: string, conversationId: string, key: string, reason?: string): void {
+/**
+ * Out of the box and into the conversation. Again for one already there: why it
+ * failed this time. True when the conversation is open, so it is on screen.
+ */
+export function keepUnsentText(userId: string, conversationId: string, key: string, reason?: string): boolean {
   const attempts = loadSendAttempts(userId, conversationId);
-  if (!attempts.some((attempt) => attempt.key === key)) return;
+  if (!attempts.some((attempt) => attempt.key === key)) return false;
   writeSendAttempts(userId, conversationId, attempts.map((attempt) =>
     attempt.key === key ? { ...attempt, waiting: true, reason } : attempt));
   if (loadFailedSend(conversationId)?.key === key) clearFailedSend(conversationId);
+  return [...attemptWatchers.values()].includes(conversationId);
 }
 
 export function clearSendAttempt(userId: string, conversationId: string, key: string): void {

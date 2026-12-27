@@ -426,7 +426,7 @@ function ThreadLoaded({
   const work = useWork({ conversation, money, contactLocale, canText, wide, onShowNote: jumpTo });
   const files = useAttachmentGallery({ conversationId });
   const waiting = useScheduledMessages(conversationId).data ?? [];
-  const unsent = useUnsentTexts(conversationId);
+  const unsent = useUnsentTexts(conversationId, !windowHasNewer);
   // In a window from the middle of the history, what was just sent isn't on screen.
   const showWhatWasSent = () => {
     if (windowHasNewer) jumpToLatest();
@@ -549,9 +549,9 @@ function ThreadLoaded({
           }
           callSessionId={callSessionId}
           findHit={findHit}
-          waiting={(unsent.length > 0 || waiting.length > 0) && (
+          waiting={(unsent.texts.length > 0 || waiting.length > 0) && (
             <>
-              {unsent.length > 0 && <UnsentTexts conversationId={conversationId} texts={unsent} canSend={canText} />}
+              {unsent.texts.length > 0 && <UnsentTexts conversationId={conversationId} {...unsent} canSend={canText} />}
               {waiting.length > 0 && <ScheduledStrip rows={waiting} clock={conversation.destination_clock} />}
             </>
           )}

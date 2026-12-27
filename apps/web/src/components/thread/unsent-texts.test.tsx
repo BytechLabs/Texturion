@@ -36,7 +36,7 @@ function Thread({ canSend = true }: { canSend?: boolean }) {
   return (
     <>
       <section aria-label="Conversation">
-        {unsent.length > 0 && <UnsentTexts conversationId={ID} texts={unsent} canSend={canSend} />}
+        {unsent.texts.length > 0 && <UnsentTexts conversationId={ID} {...unsent} canSend={canSend} />}
       </section>
       <Composer conversationId={ID} onSent={onSent} />
     </>
@@ -78,7 +78,10 @@ async function failWhileTypingTheNext(error: Error = new Error("Network lost")) 
   await fail(0, error);
 }
 
+const scrollIntoView = vi.fn();
+
 beforeEach(() => {
+  Element.prototype.scrollIntoView = scrollIntoView;
   sends = [];
   openComposerDraftsFor("user-1");
   apiFetch.mockImplementation((path: string) => {
@@ -100,7 +103,9 @@ it("keeps a text that failed in the conversation while the next one is written a
   await failWhileTypingTheNext();
   expect(box().value).toBe("Do you have a dog?");
   expect(conversation().getByText("On my way.")).toBeInstanceOf(Element);
-  expect(conversation().getByRole("status").textContent).toBe("Not sent");
+  expect(conversation().getByRole("alert").textContent).toBe("Not sent");
+  expect(toast.error).not.toHaveBeenCalled();
+  expect(scrollIntoView).toHaveBeenCalledOnce();
 
   await pressSend(2);
   await answer(1, "Do you have a dog?");
@@ -125,11 +130,11 @@ it("sends it again with the key it had, so the customer never gets two", async (
 it("says why the server refused it, and stays when it is refused again", async () => {
   openThread();
   await failWhileTypingTheNext(new ApiError("forbidden", "You can't text from this number.", 403));
-  expect(conversation().getByRole("status").textContent).toBe("You can't text from this number.");
+  expect(conversation().getByRole("alert").textContent).toBe("You can't text from this number.");
   fireEvent.click(conversation().getByRole("button", { name: "Send again" }));
   await waitFor(() => expect(sent()).toHaveLength(2));
   await fail(1, new Error("Network lost"));
-  expect(conversation().getByRole("status").textContent).toBe("Not sent");
+  expect(conversation().getByRole("alert").textContent).toBe("Not sent");
   expect(box().value).toBe("Do you have a dog?");
 });
 
@@ -147,6 +152,21 @@ it("is still there after a reload, and gone for good once deleted", async () => 
   openThread();
   expect(conversation().queryByText("On my way.")).toBeNull();
   expect(sent()).toHaveLength(1);
+});
+
+it("says so in a notice once the conversation was left", async () => {
+  const first = openThread();
+  type("On my way.");
+  await pressSend(1);
+  await waitFor(() => expect(box().value).toBe(""));
+  type("Do you have a dog?");
+  first.unmount();
+  await fail(0, new Error("Network lost"));
+  expect(toast.error).toHaveBeenCalledOnce();
+
+  openThread();
+  expect(conversation().getByRole("status").textContent).toBe("Not sent");
+  expect(scrollIntoView).not.toHaveBeenCalled();
 });
 
 it("shows a text whose answer never came when the page opens on another draft", async () => {
