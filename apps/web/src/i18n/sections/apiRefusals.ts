@@ -359,9 +359,9 @@ export const apiRefusalsFr: Translated<typeof apiRefusalsEn> = {
   areaCodeNotAssigned: "Choisissez un indicatif régional géographique attribué au Canada ou aux États-Unis.",
   billingAlreadySubscribed: "Cet espace de travail a déjà un abonnement.",
   carrierOptOutNeedsStart: "Ce client a texté STOP. Son fournisseur bloque vos textos. Seul le client peut lever ce blocage en textant START à votre numéro.",
-  contactNotFound: "Ce contact est introuvable.",
+  contactNotFound: "Ce client est introuvable.",
   contactInTrash:
-    "Ce contact est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",
+    "Ce client est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",
   fileDeleteNotYours:
     "Seule la personne qui a ajouté ce fichier, un propriétaire ou un administrateur peut le supprimer.",
   fileStorageFull:
@@ -371,7 +371,7 @@ export const apiRefusalsFr: Translated<typeof apiRefusalsEn> = {
   exportsTooFast: "Trop d'exportations de suite. Attendez une minute, puis réessayez.",
   uploadsTooFast:
     "Trop de fichiers à la fois. Attendez une minute, puis ajoutez les autres.",
-  contactNumberNotFound: "Ce numéro ne figure pas dans cette fiche de contact.",
+  contactNumberNotFound: "Ce numéro ne figure pas dans la fiche de ce client.",
   contactUnmergeMainNumberInUse: "Choisissez un autre numéro principal avant d’annuler la fusion.",
   conversationNotFound: "Cette conversation est introuvable.",
   idempotencyKeyLength: "L’en-tête Idempotency-Key doit contenir de 1 à 255 caractères.",

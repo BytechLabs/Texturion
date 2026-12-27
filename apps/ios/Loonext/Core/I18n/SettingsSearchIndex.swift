@@ -46,7 +46,7 @@ enum SettingsSearchIndex {
             fr: ["Langue des textos automatiques", "langue", "français", "anglais", "traduire", "english"]),
         SettingsIndexEntry(section: "workspace", anchor: "contact-fields", page: nil,
             en: ["Contact fields", "custom fields", "extra fields", "customer fields", "properties"],
-            fr: ["Champs de contact", "champs personnalisés", "champs", "propriétés"]),
+            fr: ["Champs des clients", "champs personnalisés", "champs", "propriétés"]),
         SettingsIndexEntry(section: "workspace", anchor: "export-data", page: nil,
             en: ["Export your data", "download data", "backup", "csv", "export"],
             fr: ["Exporter vos données", "télécharger", "sauvegarde", "csv", "exportation"]),

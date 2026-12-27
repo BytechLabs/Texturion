@@ -713,9 +713,9 @@ object ApiErrorStrings : AppStrings.Section {
             "Cet espace de travail a déjà un abonnement.",
         "apiRefusals.carrierOptOutNeedsStart" to
             "Ce client a texté STOP. Son fournisseur bloque vos textos. Seul le client peut lever ce blocage en textant START à votre numéro.",
-        "apiRefusals.contactNotFound" to "Ce contact est introuvable.",
+        "apiRefusals.contactNotFound" to "Ce client est introuvable.",
         "apiRefusals.contactInTrash" to
-            "Ce contact est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",
+            "Ce client est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",
         "apiRefusals.fileDeleteNotYours" to
             "Seule la personne qui a ajouté ce fichier, un propriétaire ou un administrateur peut le supprimer.",
         "apiRefusals.fileStorageFull" to
@@ -727,7 +727,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.uploadsTooFast" to
             "Trop de fichiers à la fois. Attendez une minute, puis ajoutez les autres.",
         "apiRefusals.contactNumberNotFound" to
-            "Ce numéro ne figure pas dans cette fiche de contact.",
+            "Ce numéro ne figure pas dans la fiche de ce client.",
         "apiRefusals.contactUnmergeMainNumberInUse" to
             "Choisissez un autre numéro principal avant d’annuler la fusion.",
         "apiRefusals.conversationNotFound" to "Cette conversation est introuvable.",

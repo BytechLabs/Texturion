@@ -1277,7 +1277,7 @@ enum ThreadStrings {
             "thread.recipientPlaceholder": "Nom ou numéro de téléphone",
             "thread.clearRecipient": "Effacer le destinataire",
             "thread.noContactMatch":
-                "Aucune correspondance dans les contacts. Ceci démarre une nouvelle "
+                "Aucun client ne correspond. Ceci démarre une nouvelle "
                 + "conversation.",
             "thread.willText": "Textera {number}",
             "thread.fromNumber": "De : {number}",
@@ -1674,10 +1674,10 @@ enum ThreadStrings {
                 "Aucun résumé cette fois-ci. Réessayez, ou lisez la "
                 + "conversation.",
             "thread.summaryStopNotice":
-                "Ce contact a texté STOP. Rien ne peut lui être envoyé, peu importe "
+                "Ce client a texté STOP. Rien ne peut lui être envoyé, peu importe "
                 + "ce qui est écrit ici.",
             "thread.summaryOptedOutNotice":
-                "Ce contact est désabonné. Rien ne peut lui être envoyé, peu "
+                "Ce client est désabonné. Rien ne peut lui être envoyé, peu "
                 + "importe ce qui est écrit ici.",
             "thread.summaryLeftAloneNotice":
                 "Quelqu'un ici a demandé à ne plus être contacté. Vérifiez la "

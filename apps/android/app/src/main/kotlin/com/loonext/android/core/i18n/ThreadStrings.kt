@@ -1356,7 +1356,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.recipientPlaceholder" to "Nom ou numéro de téléphone",
         "thread.clearRecipient" to "Effacer le destinataire",
         "thread.noContactMatch" to
-            "Aucune correspondance dans les contacts. Ceci démarre une nouvelle " +
+            "Aucun client ne correspond. Ceci démarre une nouvelle " +
             "conversation.",
         "thread.willText" to "Textera {number}",
         "thread.fromNumber" to "De : {number}",

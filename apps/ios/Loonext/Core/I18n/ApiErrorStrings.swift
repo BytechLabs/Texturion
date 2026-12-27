@@ -715,9 +715,9 @@ enum ApiErrorStrings {
                 "Cet espace de travail a déjà un abonnement.",
             "apiRefusals.carrierOptOutNeedsStart":
                 "Ce client a texté STOP. Son fournisseur bloque vos textos. Seul le client peut lever ce blocage en textant START à votre numéro.",
-            "apiRefusals.contactNotFound": "Ce contact est introuvable.",
+            "apiRefusals.contactNotFound": "Ce client est introuvable.",
             "apiRefusals.contactInTrash":
-                "Ce contact est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",
+                "Ce client est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",
             "apiRefusals.fileDeleteNotYours":
                 "Seule la personne qui a ajouté ce fichier, un propriétaire ou un administrateur peut le supprimer.",
             "apiRefusals.fileStorageFull":
@@ -729,7 +729,7 @@ enum ApiErrorStrings {
             "apiRefusals.uploadsTooFast":
                 "Trop de fichiers à la fois. Attendez une minute, puis ajoutez les autres.",
             "apiRefusals.contactNumberNotFound":
-                "Ce numéro ne figure pas dans cette fiche de contact.",
+                "Ce numéro ne figure pas dans la fiche de ce client.",
             "apiRefusals.contactUnmergeMainNumberInUse":
                 "Choisissez un autre numéro principal avant d’annuler la fusion.",
             "apiRefusals.conversationNotFound": "Cette conversation est introuvable.",

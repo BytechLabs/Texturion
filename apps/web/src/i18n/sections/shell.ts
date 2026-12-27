@@ -612,7 +612,7 @@ export const shellFr: Translated<typeof shellEn> = {
 
   paletteTitle: "Palette de commandes",
   paletteDescription:
-    "Accédez à une conversation, un contact, une tâche, un fichier, une " +
+    "Accédez à une conversation, un client, une tâche, un fichier, une " +
     "réponse enregistrée ou une page, ou agissez sur la conversation ouverte",
   paletteSearchPlaceholder: "Rechercher partout",
   noMatches: "Aucun résultat.",
@@ -728,8 +728,8 @@ export const shellFr: Translated<typeof shellEn> = {
   call: "Appeler",
   textAction: "Texter",
   deleteLastDigit: "Effacer le dernier chiffre",
-  openContact: "Ouvrir le contact",
-  addContact: "Ajouter un contact",
+  openContact: "Ouvrir le client",
+  addContact: "Ajouter un client",
 
   filterAll: "Tous",
   filterMissed: "Manqués",
@@ -771,7 +771,7 @@ export const shellFr: Translated<typeof shellEn> = {
   navTrashKeywords: "poubelle supprimé restaurer",
   callActionCallBack: "Rappeler",
   callActionContact: "Contact",
-  callActionAddContact: "Ajouter le contact",
+  callActionAddContact: "Ajouter le client",
   callActionTask: "Créer une tâche",
   callActionDetails: "Détails",
   callActionCallBackFor: "Rappeler {name}",
