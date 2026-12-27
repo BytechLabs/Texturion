@@ -51,6 +51,45 @@ final class DebouncedTextSaveTests: XCTestCase {
     }
 
     @MainActor
+    func testLeavingAFieldSaysSoOnlyWhenItsTextWasLost() async {
+        let autosave = DebouncedTextSave("old")
+        var writes: [String] = []
+        var hasSignal = false
+        autosave.schedule("Back at nine.") { value in
+            writes.append(value)
+            return hasSignal
+        }
+        let lost = XCTestExpectation(description: "said what was lost")
+        autosave.leave { lost.fulfill() }
+        let result = await XCTWaiter.fulfillment(of: [lost], timeout: 60)
+        XCTAssertEqual(result, .completed)
+        XCTAssertEqual(writes, ["Back at nine."])
+
+        hasSignal = true
+        autosave.leave { XCTFail("Nothing was lost") }
+        let isSaved = await autosave.finish()
+        XCTAssertTrue(isSaved)
+        XCTAssertEqual(writes, ["Back at nine.", "Back at nine."])
+    }
+
+    /// A screen can't be left from a unit test, so this reads each one that has such a field.
+    func testEveryFieldThatSavesByItselfSaysWhatWasLost() throws {
+        let root = try UiPatternScan.sourceRoot()
+        var screens = 0
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
+        for case let file as URL in files where file.pathExtension == "swift" {
+            let source = UiPatternScan.stripComments(try String(contentsOf: file, encoding: .utf8))
+            guard source.contains("@State private var autosave: DebouncedTextSave") else { continue }
+            screens += 1
+            XCTAssertTrue(
+                source.contains("autosave.leave {") || source.contains("saves.join(name, autosave)"),
+                "\(file.lastPathComponent) lets go of words it couldn't save without saying so"
+            )
+        }
+        XCTAssertGreaterThan(screens, 0)
+    }
+
+    @MainActor
     func testFinishingWaitsForTheSaveOnItsWay() async {
         let autosave = DebouncedTextSave("old")
         var writes = 0

@@ -74,7 +74,10 @@ struct AutoMessageForm<Content: View>: View {
             hint: hint,
             status: status
         )
-        .onDisappear { autosave.flush() }
+        .onDisappear {
+            let lost = AppStrings.translate(appLocale, "contactsTasks.saveFailed")
+            autosave.leave { AppRouter.shared.say(lost) }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { autosave.flush() }
         }

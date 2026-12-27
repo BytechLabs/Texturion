@@ -126,20 +126,25 @@ internal fun rememberFormSaves(appScope: CoroutineScope, onLost: () -> Unit): Fo
     return saves
 }
 
+/** [onLost] runs when the field is gone and what was typed in it couldn't be saved. A form's [FormSaves] says it instead. */
 @Composable
 internal fun rememberDebouncedTextSave(
     fieldKey: String,
     appScope: CoroutineScope,
     initial: String,
+    onLost: () -> Unit = {},
     save: suspend (String) -> Boolean,
 ): DebouncedTextSave = key(fieldKey, appScope) {
     val currentSave = rememberUpdatedState(save)
+    val currentOnLost by rememberUpdatedState(onLost)
     val autosave = remember {
         val scope = CoroutineScope(appScope.coroutineContext + Dispatchers.Main.immediate)
         DebouncedTextSave(scope, initial) { currentSave.value(it) }
     }
     DisposableEffect(autosave) {
-        onDispose { autosave.flush() }
+        onDispose {
+            appScope.launch(Dispatchers.Main.immediate) { if (!autosave.finish()) currentOnLost() }
+        }
     }
     autosave
 }

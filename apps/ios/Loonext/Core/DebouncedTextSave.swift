@@ -48,6 +48,11 @@ final class DebouncedTextSave {
         return true
     }
 
+    /// For when the field is gone: `onLost` runs when what was typed in it couldn't be saved.
+    func leave(_ onLost: @escaping @MainActor () -> Void) {
+        Task { if await !finish() { onLost() } }
+    }
+
     /// Nothing that is waiting is saved.
     func forget() {
         stopTimer()
