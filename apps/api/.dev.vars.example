@@ -31,10 +31,10 @@ MICROSOFT_CALENDAR_TENANT=common
 # while rows still name them; rotate by adding a key then changing ACTIVE.
 CALENDAR_TOKEN_ENCRYPTION_KEYS=
 CALENDAR_TOKEN_ENCRYPTION_ACTIVE_KEY=v1
-# OPTIONAL — Lou's read-only database client. With either unset Lou cannot
-# read the database. Locally: the publishable key and JWT secret that
-# `supabase status` prints.
-SUPABASE_PUBLISHABLE_KEY=
+# OPTIONAL — signs the pass Lou reads the database with. Unset, Lou cannot
+# read. 32 random bytes as base64url (`openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`),
+# and the same bytes as a row of lou_private.pass_keys in the database. Lou
+# also needs the LOU_DB Hyperdrive binding, which is not set here.
 LOU_PASS_SIGNING_KEY=
 # OPTIONAL — canonical MARKETING origin (D27 host split), e.g. https://loonext.com.
 # REQUIRED in production when marketing (loonext.com) and app (app.loonext.com)

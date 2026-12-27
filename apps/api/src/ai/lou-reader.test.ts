@@ -1,71 +1,82 @@
-import { decodeProtectedHeader, exportJWK, generateKeyPair, jwtVerify } from "jose";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { createHmac } from "node:crypto";
+
+import { Hono } from "hono";
+import { describe, expect, it, vi } from "vitest";
 
 import { MEMBER_ROLES, roleHasCapability } from "@loonext/shared";
 
+import { databasePressure, markDatabaseUnreachable } from "../db-pressure";
 import type { Env } from "../env";
 import { completeEnv } from "../test/support";
 import {
   LOU_PASS_SECONDS,
+  louName,
   louPass,
   louReader,
   louReaderConfigured,
   louReaderFor,
+  louSql,
+  louSteppedBack,
   LouUnavailableError,
 } from "./lou-reader";
+import type { LouQuery, LouTransaction } from "./lou-reader";
 
 const COMPANY = "10000000-0000-4000-8000-0000000000a1";
-const SECRET = "sample-shared-secret-of-at-least-32-characters";
-const PUBLISHABLE = "sb_publishable_sample";
+/** Sample key: 32 bytes of 0x5A, as base64url. Shown once, used nowhere. */
+const KEY_BYTES = Buffer.alloc(32, 0x5A);
+const KEY = KEY_BYTES.toString("base64url");
+const CONNECTION = "postgres://lou_reader:sample@db.invalid:5432/postgres";
 const HIDDEN_LINE = "10000000-0000-4000-8000-0000000000f2";
 const MEMBER = "10000000-0000-4000-8000-000000000002";
 
 function env(overrides: Partial<Env> = {}): Env {
   return {
     ...completeEnv(),
-    SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE,
-    LOU_PASS_SIGNING_KEY: SECRET,
+    LOU_DB: { connectionString: CONNECTION },
+    LOU_PASS_SIGNING_KEY: KEY,
     ...overrides,
   };
 }
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+function claimsOf(pass: string): { c: string; h: string[]; exp: number } {
+  return JSON.parse(Buffer.from(pass.split(".")[1] ?? "", "base64url").toString()) as {
+    c: string;
+    h: string[];
+    exp: number;
+  };
+}
+
+/** The check `public.lou_pass()` makes, done here with the same key. */
+function signedByUs(pass: string, key = KEY_BYTES): boolean {
+  const [version, claims, signature] = pass.split(".");
+  const expected = createHmac("sha256", key).update(`${version}.${claims}`).digest("base64url");
+  return signature === expected;
+}
+
+/** Stands in for the database: remembers what it was asked and answers with nothing. */
+function recorder() {
+  const asked: { connectionString: string; pass: string; query: LouQuery }[] = [];
+  const transaction: LouTransaction = async (connectionString, pass, query) => {
+    asked.push({ connectionString, pass, query });
+    return [];
+  };
+  return { asked, transaction };
+}
 
 describe("Lou's pass to the database", () => {
-  it("names the read-only role and one workspace, and expires", async () => {
+  it("names one workspace, is signed with our key and expires", async () => {
     const now = Date.UTC(2026, 11, 27, 9, 0, 0);
     const pass = await louPass(env(), COMPANY, [], now);
-    const { payload } = await jwtVerify(pass, new TextEncoder().encode(SECRET), {
-      currentDate: new Date(now),
-    });
-    expect(payload).toEqual({
-      role: "lou_reader",
-      lou_company: COMPANY,
-      lou_hidden: [],
-      iat: now / 1000,
-      exp: now / 1000 + LOU_PASS_SECONDS,
-    });
+    expect(pass).toMatch(/^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/);
+    expect(claimsOf(pass)).toEqual({ c: COMPANY, h: [], exp: now / 1000 + LOU_PASS_SECONDS });
+    expect(signedByUs(pass)).toBe(true);
+    expect(signedByUs(pass, Buffer.alloc(32, 0xA5))).toBe(false);
   });
 
-  it("is refused once it has expired", async () => {
-    const now = Date.UTC(2026, 11, 27, 9, 0, 0);
-    const pass = await louPass(env(), COMPANY, [], now);
-    await expect(
-      jwtVerify(pass, new TextEncoder().encode(SECRET), {
-        currentDate: new Date(now + (LOU_PASS_SECONDS + 1) * 1000),
-      }),
-    ).rejects.toThrow("timestamp check failed");
-  });
-
-  it("signs with a private key and says which one", async () => {
-    const { privateKey, publicKey } = await generateKeyPair("ES256", { extractable: true });
-    const jwk = { ...(await exportJWK(privateKey)), alg: "ES256", kid: "sample-key" };
-    const pass = await louPass(env({ LOU_PASS_SIGNING_KEY: JSON.stringify(jwk) }), COMPANY, []);
-    expect(decodeProtectedHeader(pass)).toEqual({ alg: "ES256", kid: "sample-key", typ: "JWT" });
-    const { payload } = await jwtVerify(pass, publicKey);
-    expect(payload.lou_company).toBe(COMPANY);
+  it("names the numbers hidden from the person asking", async () => {
+    const pass = await louPass(env(), COMPANY, [HIDDEN_LINE]);
+    expect(claimsOf(pass).h).toEqual([HIDDEN_LINE]);
+    expect(signedByUs(pass)).toBe(true);
   });
 
   it.each(["", "*", "not-a-workspace", `${COMPANY}' or '1'='1`, "null"])(
@@ -75,12 +86,6 @@ describe("Lou's pass to the database", () => {
     },
   );
 
-  it("names the numbers hidden from the person asking", async () => {
-    const pass = await louPass(env(), COMPANY, [HIDDEN_LINE]);
-    const { payload } = await jwtVerify(pass, new TextEncoder().encode(SECRET));
-    expect(payload.lou_hidden).toEqual([HIDDEN_LINE]);
-  });
-
   it.each(["", "*", "null", `${HIDDEN_LINE}","${COMPANY}`])(
     "will not sign with %j as a hidden number",
     async (id) => {
@@ -88,12 +93,53 @@ describe("Lou's pass to the database", () => {
       expect(() => louReader(env(), COMPANY, [id])).toThrow("phone number ids");
     },
   );
+
+  it.each([
+    ["a short key", Buffer.alloc(16, 0x5A).toString("base64url")],
+    ["a pass phrase", "sample words that are not a key at all, however long they are"],
+  ])("will not sign with %s", async (_what, key) => {
+    await expect(louPass(env({ LOU_PASS_SIGNING_KEY: key }), COMPANY, [])).rejects.toThrow(
+      "at least 32 bytes",
+    );
+  });
 });
 
-describe("Lou's database client", () => {
+describe("a query for Lou's reader", () => {
+  it("keeps what is put into it apart from its text", () => {
+    const title = "'; drop table tasks; --";
+    const query = louSql`select id from ${louName("tasks")} where title = ${title} limit ${5}`;
+    expect(query.text).toBe('select id from "tasks" where title = $1 limit $2');
+    expect(query.values).toEqual([title, 5]);
+  });
+
+  it("numbers a piece's values after the ones before it", () => {
+    const since = louSql`created_at > ${"2026-12-01"} and status = ${"open"}`;
+    const query = louSql`select id from tasks where title = ${"Fix the tap"} and ${since} limit ${3}`;
+    expect(query.text).toBe(
+      "select id from tasks where title = $1 and created_at > $2 and status = $3 limit $4",
+    );
+    expect(query.values).toEqual(["Fix the tap", "2026-12-01", "open", 3]);
+  });
+
+  it.each(["", "Tasks", "tasks; drop table tasks", 'tasks"', "public.tasks", "tasks --", "1tasks"])(
+    "will not take %j as a name",
+    (name) => {
+      expect(() => louName(name)).toThrow("plain table or column name");
+    },
+  );
+
+  it("treats a look-alike of a name as a value", () => {
+    const fake = { quoted: "tasks; drop table tasks" };
+    const query = louSql`select id from tasks where title = ${fake}`;
+    expect(query.text).toBe("select id from tasks where title = $1");
+    expect(query.values).toEqual([fake]);
+  });
+});
+
+describe("Lou's reader", () => {
   it.each([
     ["the signing key", { LOU_PASS_SIGNING_KEY: undefined }],
-    ["the publishable key", { SUPABASE_PUBLISHABLE_KEY: undefined }],
+    ["its own way into the database", { LOU_DB: undefined }],
   ])("does not exist without %s", (_name, missing) => {
     const partial = env(missing);
     expect(louReaderConfigured(partial)).toBe(false);
@@ -104,44 +150,89 @@ describe("Lou's database client", () => {
     expect(() => louReader(env(), "*", [])).toThrow("workspace id");
   });
 
-  it("sends the publishable key and the pass, never the secret key", async () => {
-    const seen: Request[] = [];
-    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-      seen.push(new Request(input instanceof Request ? input : String(input), init));
-      return Response.json([]);
-    });
-    const configured = env();
+  it("reads over its own connection, under a pass for its workspace", async () => {
+    const { asked, transaction } = recorder();
+    const query = louSql`select id from tasks`;
+    await louReader(env(), COMPANY, [HIDDEN_LINE], transaction).read(query);
 
-    await louReader(configured, COMPANY, []).from("tasks").select("id");
-    await louReader(configured, COMPANY, []).from("tasks").select("id");
-
-    expect(seen).toHaveLength(2);
-    for (const request of seen) {
-      expect(request.headers.get("apikey")).toBe(PUBLISHABLE);
-      const bearer = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
-      const { payload } = await jwtVerify(bearer, new TextEncoder().encode(SECRET));
-      expect(payload.role).toBe("lou_reader");
-      expect(payload.lou_company).toBe(COMPANY);
-      expect(JSON.stringify([...request.headers])).not.toContain(configured.SUPABASE_SECRET_KEY);
-    }
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.connectionString).toBe(CONNECTION);
+    expect(asked[0]?.query).toBe(query);
+    expect(signedByUs(asked[0]?.pass ?? "")).toBe(true);
+    expect(claimsOf(asked[0]?.pass ?? "")).toMatchObject({ c: COMPANY, h: [HIDDEN_LINE] });
   });
 
   it("gives each workspace its own pass", async () => {
     const other = "10000000-0000-4000-8000-0000000000b1";
-    const companies: unknown[] = [];
-    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = new Request(input instanceof Request ? input : String(input), init);
-      const bearer = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
-      const { payload } = await jwtVerify(bearer, new TextEncoder().encode(SECRET));
-      companies.push(payload.lou_company);
-      return Response.json([]);
-    });
+    const { asked, transaction } = recorder();
     const configured = env();
+    await louReader(configured, COMPANY, [], transaction).read(louSql`select id from tasks`);
+    await louReader(configured, other, [], transaction).read(louSql`select id from tasks`);
+    expect(asked.map((read) => claimsOf(read.pass).c)).toEqual([COMPANY, other]);
+  });
 
-    await louReader(configured, COMPANY, []).from("tasks").select("id");
-    await louReader(configured, other, []).from("tasks").select("id");
+  it("signs a new pass before the old one runs out", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 27, 9, 0, 0) });
+    try {
+      const { asked, transaction } = recorder();
+      const reader = louReader(env(), COMPANY, [], transaction);
+      await reader.read(louSql`select id from tasks`);
+      vi.advanceTimersByTime(30_000);
+      await reader.read(louSql`select id from tasks`);
+      vi.advanceTimersByTime(30_000);
+      await reader.read(louSql`select id from tasks`);
 
-    expect(companies).toEqual([COMPANY, other]);
+      const [first, second, third] = asked.map((read) => read.pass);
+      expect(second).toBe(first);
+      expect(third).not.toBe(first);
+      expect(claimsOf(third ?? "").exp - claimsOf(first ?? "").exp).toBe(60);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("will not run text that louSql did not write", async () => {
+    const { asked, transaction } = recorder();
+    const reader = louReader(env(), COMPANY, [], transaction);
+    const byHand = { text: "select id from tasks", values: [] } as unknown as LouQuery;
+    await expect(reader.read(byHand)).rejects.toThrow("only what louSql wrote");
+    expect(asked).toEqual([]);
+  });
+
+  it("will not run anything but one select", async () => {
+    const { asked, transaction } = recorder();
+    const reader = louReader(env(), COMPANY, [], transaction);
+    for (const query of [
+      louSql`delete from tasks`,
+      louSql`update tasks set title = ${"Changed"}`,
+      louSql`select id from tasks; select id from contacts`,
+      louSql`set role postgres`,
+      louSql`reset role`,
+    ]) {
+      await expect(reader.read(query)).rejects.toThrow("one select");
+    }
+    expect(asked).toEqual([]);
+  });
+
+  it("steps back when the request has seen the database struggle", async () => {
+    const { asked, transaction } = recorder();
+    const app = new Hono();
+    app.use(databasePressure(() => []));
+    app.get("/", async (c) => {
+      const reader = louReader(env(), COMPANY, [], transaction);
+      await reader.read(louSql`select id from tasks`);
+      markDatabaseUnreachable();
+      const after = await reader.read(louSql`select id from tasks`).catch((error: unknown) => error);
+      return c.json({
+        reason: after instanceof LouUnavailableError ? after.reason : null,
+        steppedBack: louSteppedBack(after as Error),
+      });
+    });
+    await expect((await app.request("/")).json()).resolves.toEqual({
+      reason: "database_busy",
+      steppedBack: true,
+    });
+    expect(asked).toHaveLength(1);
   });
 });
 
@@ -154,17 +245,20 @@ describe("the reader for one member", () => {
     return { db: { rpc } as unknown as Parameters<typeof louReaderFor>[1], rpc };
   }
 
-  /** The hidden numbers on the pass of the next read. */
-  async function hiddenOnPass(reader: Awaited<ReturnType<typeof louReaderFor>>) {
-    let hidden: unknown;
-    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = new Request(input instanceof Request ? input : String(input), init);
-      const bearer = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
-      ({ lou_hidden: hidden } = (await jwtVerify(bearer, new TextEncoder().encode(SECRET))).payload);
-      return Response.json([]);
-    });
-    await reader.from("tasks").select("id");
-    return hidden;
+  /** The hidden numbers on the pass of this member's next read. */
+  async function hiddenOnPass(
+    db: Parameters<typeof louReaderFor>[1],
+    role: (typeof MEMBER_ROLES)[number],
+  ) {
+    const { asked, transaction } = recorder();
+    const reader = await louReaderFor(
+      env(),
+      db,
+      { companyId: COMPANY, userId: MEMBER, role },
+      transaction,
+    );
+    await reader.read(louSql`select id from tasks`);
+    return claimsOf(asked[0]?.pass ?? "").h;
   }
 
   it("puts the numbers the app hides from a member on the pass", async () => {
@@ -172,9 +266,8 @@ describe("the reader for one member", () => {
       { phone_number_id: HIDDEN_LINE, level: "none" },
       { phone_number_id: "10000000-0000-4000-8000-0000000000f3", level: "note" },
     ]);
-    const reader = await louReaderFor(env(), db, { companyId: COMPANY, userId: MEMBER, role: "member" });
     // Hidden only: a line the member may read and not text on is still theirs to read.
-    await expect(hiddenOnPass(reader)).resolves.toEqual([HIDDEN_LINE]);
+    await expect(hiddenOnPass(db, "member")).resolves.toEqual([HIDDEN_LINE]);
     expect(rpc).toHaveBeenCalledExactlyOnceWith("member_number_levels", {
       p_user_id: MEMBER,
       p_company_id: COMPANY,
@@ -183,8 +276,7 @@ describe("the reader for one member", () => {
 
   it("hides nothing from an owner, and says so with an empty list", async () => {
     const { db, rpc } = appDb([]);
-    const reader = await louReaderFor(env(), db, { companyId: COMPANY, userId: MEMBER, role: "owner" });
-    await expect(hiddenOnPass(reader)).resolves.toEqual([]);
+    await expect(hiddenOnPass(db, "owner")).resolves.toEqual([]);
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -210,7 +302,7 @@ describe("the reader for one member", () => {
   it("gives no reader where Lou is not set up, before asking the database anything", async () => {
     const { db, rpc } = appDb([]);
     await expect(
-      louReaderFor(env({ LOU_PASS_SIGNING_KEY: undefined }), db, {
+      louReaderFor(env({ LOU_DB: undefined }), db, {
         companyId: COMPANY,
         userId: MEMBER,
         role: "owner",

@@ -46,6 +46,16 @@ export interface WorkersAi {
   ): Promise<unknown>;
 }
 
+/** A Hyperdrive binding: a pooled way to one Postgres sign-in. */
+export interface HyperdriveBinding {
+  connectionString: string;
+}
+
+const hyperdriveSchema = z.custom<HyperdriveBinding>(
+  (value) =>
+    typeof (value as HyperdriveBinding | null | undefined)?.connectionString === "string",
+);
+
 const workersAiSchema = z.custom<WorkersAi>(
   (value) => typeof (value as WorkersAi | null | undefined)?.run === "function",
 );
@@ -70,16 +80,17 @@ const envSchema = z.object({
   SUPABASE_SECRET_KEY: z.string().min(1),
   SUPABASE_JWKS_URL: z.url(),
   /**
-   * Lou's read-only database client (ai/lou-reader.ts). BOTH OPTIONAL, and
-   * that is the switch: with either unset Lou cannot read the database at all.
-   * There is no fallback to the secret key.
+   * Lou's read-only way into the database (ai/lou-reader.ts). BOTH OPTIONAL,
+   * and that is the switch: with either unset Lou cannot read the database at
+   * all. There is no fallback to the server's own connection.
    *
-   * The publishable key gets a request to the database as nobody. The pass,
-   * signed with LOU_PASS_SIGNING_KEY, then names the role and the one
-   * workspace. The signing key is a private JWK that Supabase has been told to
-   * trust, or the local stack's shared secret.
+   * LOU_DB is a Hyperdrive binding that signs in to Postgres as `lou_reader`,
+   * with query caching OFF: a cached answer would be handed to the next
+   * workspace that asked the same question. LOU_PASS_SIGNING_KEY signs the
+   * pass that names the one workspace, and the database holds the same key to
+   * check it (lou_private.pass_keys).
    */
-  SUPABASE_PUBLISHABLE_KEY: z.string().min(1).optional(),
+  LOU_DB: hyperdriveSchema.optional(),
   LOU_PASS_SIGNING_KEY: z.string().min(1).optional(),
   TELNYX_API_KEY: z.string().min(1),
   TELNYX_PUBLIC_KEY: z.string().min(1),

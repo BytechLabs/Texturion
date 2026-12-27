@@ -32,15 +32,23 @@ stable
 set search_path = ''
 as $$
   select case
-    when jsonb_typeof(c.claims -> 'lou_hidden') = 'array'
-      then array(select jsonb_array_elements_text(c.claims -> 'lou_hidden')::uuid)
+    when jsonb_typeof(c.claims -> 'h') = 'array'
+      then array(select jsonb_array_elements_text(c.claims -> 'h')::uuid)
   end
-  from (
-    select nullif(current_setting('request.jwt.claims', true), '')::jsonb as claims
-  ) c
+  from (select public.lou_pass() as claims) c
 $$;
 
-revoke all on function public.lou_hidden_numbers() from public;
+do $$
+declare
+  r text;
+begin
+  revoke all on function public.lou_hidden_numbers() from public;
+  foreach r in array array['anon', 'authenticated', 'service_role'] loop
+    if exists (select 1 from pg_roles where rolname = r) then
+      execute format('revoke all on function public.lou_hidden_numbers() from %I', r);
+    end if;
+  end loop;
+end $$;
 grant execute on function public.lou_hidden_numbers() to lou_reader;
 
 do $$

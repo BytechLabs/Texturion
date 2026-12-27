@@ -1,18 +1,30 @@
 /**
- * Lou's database client against the real local database, through the same
- * gateway the server uses. Two sample workspaces, and every way in is tried
- * from one of them against the other.
+ * Lou's reader against the real local database, signed in as lou_reader the
+ * way the server will be. Two sample workspaces, and every way in is tried from
+ * one of them against the other.
  *
  * The SQL suite (supabase/tests/lou_reader.test.sql) fences what the role is
- * allowed. This proves what a request gets: the pass decides the role, the
- * role decides the rows, and Postgres ends a slow query.
+ * allowed. This proves what a connection gets: the pass decides the workspace
+ * and the person, the role decides the rows, the database believes only a pass
+ * we signed, and Postgres ends a slow query.
  */
 import { execFileSync } from "node:child_process";
+import { createHmac, randomBytes } from "node:crypto";
 
-import { SignJWT } from "jose";
+import { Hono } from "hono";
+import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { louPass, louReader, louReaderFor, louSteppedBack } from "../src/ai/lou-reader";
+import {
+  louName,
+  louPass,
+  louReader,
+  louReaderFor,
+  louSql,
+  louSteppedBack,
+  louTransaction,
+} from "../src/ai/lou-reader";
+import { databasePressure, markDatabaseUnreachable } from "../src/db-pressure";
 import type { Env } from "../src/env";
 import { deleteCompaniesSql } from "./company-cleanup";
 import { startHarness } from "./harness";
@@ -20,9 +32,12 @@ import type { Harness } from "./harness";
 
 let h: Harness;
 let env: Env;
-let publishableKey: string;
-let jwtSecret: string;
+let louUrl: string;
 let readable: string[];
+
+/** Made for this run and gone after it. */
+const KEY = randomBytes(32);
+const PASSWORD = randomBytes(18).toString("hex");
 
 const OWNER_ID = "d31c0a11-0001-4001-8001-000000000001";
 const OURS = "d31c0a11-0002-4002-8002-000000000002";
@@ -35,25 +50,28 @@ const OPEN_TALK = "d31c0a11-0007-4007-8007-000000000007";
 const CLOSED_TALK = "d31c0a11-0008-4008-8008-000000000008";
 const CLOSED_TASK = "d31c0a11-0009-4009-8009-000000000009";
 
-/** The local stack's own keys. No fallback: without them this proves nothing. */
-function localKeys(): { publishableKey: string; jwtSecret: string } {
-  const fromEnv = {
-    publishableKey: process.env.LOONEXT_E2E_SUPABASE_PUBLISHABLE_KEY,
-    jwtSecret: process.env.LOONEXT_E2E_SUPABASE_JWT_SECRET,
-  };
-  if (fromEnv.publishableKey && fromEnv.jwtSecret) {
-    return { publishableKey: fromEnv.publishableKey, jwtSecret: fromEnv.jwtSecret };
+/** Where the local database listens, with Lou's own sign-in put in. */
+function louDatabaseUrl(): string {
+  let base = process.env.LOONEXT_E2E_DB_URL;
+  if (!base && process.env.LOONEXT_E2E_DB_CONTAINER) {
+    throw new Error("An isolated E2E stack requires LOONEXT_E2E_DB_URL for Lou's reader");
   }
-  const out = execFileSync("npx", ["supabase", "status", "-o", "json"], {
-    cwd: new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"),
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  });
-  const status = JSON.parse(out) as Record<string, string | undefined>;
-  if (!status.PUBLISHABLE_KEY || !status.JWT_SECRET) {
-    throw new Error("supabase status did not print a publishable key and a JWT secret");
+  if (!base) {
+    try {
+      const out = execFileSync("npx", ["supabase", "status", "-o", "json"], {
+        cwd: new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"),
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      base = (JSON.parse(out) as Record<string, string | undefined>).DB_URL;
+    } catch {
+      base = undefined;
+    }
   }
-  return { publishableKey: status.PUBLISHABLE_KEY, jwtSecret: status.JWT_SECRET };
+  const url = new URL(base ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres");
+  url.username = "lou_reader";
+  url.password = PASSWORD;
+  return url.toString();
 }
 
 function cleanup(): void {
@@ -64,41 +82,58 @@ function cleanup(): void {
   `);
 }
 
-async function rest(path: string, headers: Record<string, string>, init: RequestInit = {}) {
-  const response = await fetch(`${h.supabaseUrl}/rest/v1/${path}`, {
-    ...init,
-    headers: { apikey: publishableKey, ...headers },
-  });
-  const text = await response.text();
-  let json: unknown;
+/** A connection of Lou's own with none of the server's care: what an intruder would hold. */
+async function asLou<T>(work: (client: Client) => Promise<T>): Promise<T> {
+  const client = new Client({ connectionString: louUrl });
+  client.on("error", () => {});
+  await client.connect();
   try {
-    json = JSON.parse(text);
-  } catch {
-    json = text;
+    return await work(client);
+  } finally {
+    await client.end();
   }
-  return { status: response.status, json };
 }
 
-function signed(claims: Record<string, unknown>, secret = jwtSecret, expiresIn = 60) {
-  const now = Math.floor(Date.now() / 1000);
-  return new SignJWT(claims)
-    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
-    .setIssuedAt(now - 120)
-    .setExpirationTime(now + expiresIn)
-    .sign(new TextEncoder().encode(secret));
+/** How many rows of a table one transaction reads with `value` put in `setting`. */
+async function rowsWith(value: string | null, table = "tasks", setting = "lou.pass") {
+  return asLou(async (client) => {
+    await client.query("begin");
+    if (value !== null) await client.query("select set_config($1, $2, true)", [setting, value]);
+    const { rows } = await client.query<{ n: number }>(
+      `select count(*)::int as n from public.${table}`,
+    );
+    await client.query("commit");
+    return rows[0]?.n;
+  });
 }
+
+function base64url(text: string): string {
+  return Buffer.from(text).toString("base64url");
+}
+
+/** A pass signed the way the server signs, with whatever claims and key are asked for. */
+function signed(claims: unknown, key: Buffer = KEY): string {
+  const body = `v1.${base64url(typeof claims === "string" ? claims : JSON.stringify(claims))}`;
+  return `${body}.${createHmac("sha256", key).update(body).digest("base64url")}`;
+}
+
+const soon = () => Math.floor(Date.now() / 1000) + 60;
 
 beforeAll(async () => {
   h = await startHarness();
-  ({ publishableKey, jwtSecret } = localKeys());
+  louUrl = louDatabaseUrl();
   env = {
     ...h.env,
-    SUPABASE_PUBLISHABLE_KEY: publishableKey,
-    LOU_PASS_SIGNING_KEY: jwtSecret,
+    LOU_DB: { connectionString: louUrl },
+    LOU_PASS_SIGNING_KEY: KEY.toString("base64url"),
   } as unknown as Env;
 
   cleanup();
   h.sql(`
+    -- What setting a database up for Lou does: a sign-in for the role, and the key.
+    alter role lou_reader login password '${PASSWORD}';
+    insert into lou_private.pass_keys (key) values (decode('${KEY.toString("hex")}', 'hex'));
+
     ${h.seedUserSql(OWNER_ID, `${h.runId}-owner@lou-reader.test`, "Sample Owner")}
 
     insert into public.companies
@@ -154,7 +189,6 @@ beforeAll(async () => {
       as 'select 1 from pg_sleep(8)';
     revoke all on function public.lou_e2e_slow() from public;
     grant execute on function public.lou_e2e_slow() to lou_reader;
-    notify pgrst, 'reload schema';
   `);
 
   readable = h
@@ -175,19 +209,20 @@ beforeAll(async () => {
 afterAll(async () => {
   if (h) {
     cleanup();
-    h.sql("notify pgrst, 'reload schema';");
+    h.sql(`
+      alter role lou_reader nologin password null;
+      delete from lou_private.pass_keys where key = decode('${KEY.toString("hex")}', 'hex');
+    `);
     await h.close();
   }
 });
 
-describe("Lou's database client, from one workspace against another", () => {
+describe("Lou's reader, from one workspace against another", () => {
   it("reads its own workspace", async () => {
-    const { data, error } = await louReader(env, OURS, [])
-      .from("tasks")
-      .select("title, company_id")
-      .order("title");
-    expect(error).toBeNull();
-    expect(data).toEqual([
+    const rows = await louReader(env, OURS, []).read(
+      louSql`select title, company_id from tasks order by title`,
+    );
+    expect(rows).toEqual([
       { title: "Fix the tap", company_id: OURS },
       { title: "Quote the bathroom", company_id: OURS },
       { title: "Task on the closed line", company_id: OURS },
@@ -196,91 +231,67 @@ describe("Lou's database client, from one workspace against another", () => {
 
   it("gets nothing of the other workspace, on every table it can read", async () => {
     expect(readable.length).toBeGreaterThan(20);
+    const reader = louReader(env, OURS, []);
     for (const table of readable) {
-      const all = await louReader(env, OURS, []).from(table).select("company_id");
-      expect(all.error, table).toBeNull();
-      expect((all.data ?? []).filter((row) => row.company_id !== OURS), table).toEqual([]);
+      const all = await reader.read(louSql`select company_id from ${louName(table)}`);
+      expect(all.filter((row) => row.company_id !== OURS), table).toEqual([]);
 
-      const asked = await louReader(env, OURS, [])
-        .from(table)
-        .select("company_id")
-        .eq("company_id", THEIRS);
-      expect(asked.error, table).toBeNull();
-      expect(asked.data, table).toEqual([]);
+      const asked = await reader.read(
+        louSql`select company_id from ${louName(table)} where company_id = ${THEIRS}`,
+      );
+      expect(asked, table).toEqual([]);
     }
   });
 
   it("cannot widen the search with a filter of its own", async () => {
-    const { data, error } = await louReader(env, OURS, [])
-      .from("tasks")
-      .select("title")
-      .or(`company_id.eq.${THEIRS},title.ilike.*flashing*`);
-    expect(error).toBeNull();
-    expect(data).toEqual([]);
+    const rows = await louReader(env, OURS, []).read(
+      louSql`select title from tasks where company_id = ${THEIRS} or title ilike ${"%flashing%"}`,
+    );
+    expect(rows).toEqual([]);
   });
 
-  it("can change nothing", async () => {
-    const reader = louReader(env, OURS, []);
-    const insert = await reader
-      .from("tasks")
-      .insert({ company_id: OURS, title: "Written by Lou", created_by_user_id: OWNER_ID });
-    const update = await reader.from("tasks").update({ title: "Changed" }).eq("company_id", OURS);
-    const remove = await reader.from("tasks").delete().eq("company_id", OURS);
-    for (const result of [insert, update, remove]) {
-      expect(result.error?.code).toBe("42501");
-    }
-    expect(h.sql(`copy (select count(*) from public.tasks where company_id = '${OURS}') to stdout;`).trim()).toBe("4");
-  });
-
-  it.each(["companies", "api_keys", "audit_log", "user_sessions", "webhook_endpoints"])(
-    "is refused the table %s",
-    async (table) => {
-      const { data, error } = await louReader(env, OURS, []).from(table).select("*").limit(1);
-      expect(data).toBeNull();
-      expect(error?.code).toBe("42501");
-    },
-  );
-
-  it("is refused a column it was not given", async () => {
-    const { data, error } = await louReader(env, OURS, []).from("messages").select("telnyx_message_id");
-    expect(data).toBeNull();
-    expect(error?.code).toBe("42501");
+  it("is given a value as a value, whatever it says", async () => {
+    const rows = await louReader(env, OURS, []).read(
+      louSql`select title from tasks where title = ${"x' or company_id is not null --"}`,
+    );
+    expect(rows).toEqual([]);
   });
 
   it("has a slow query ended by the database after two seconds", async () => {
     const started = Date.now();
-    let result = await louReader(env, OURS, []).rpc("lou_e2e_slow");
-    // The API learns of the new function a moment after it is created.
-    for (let attempt = 0; attempt < 20 && result.error?.code === "PGRST202"; attempt += 1) {
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 500);
-      });
-      result = await louReader(env, OURS, []).rpc("lou_e2e_slow");
-    }
-    const tookMs = Date.now() - started;
-    expect(result.error?.code).toBe("57014");
-    expect(tookMs).toBeLessThan(15_000);
+    await expect(
+      louReader(env, OURS, []).read(louSql`select public.lou_e2e_slow()`),
+    ).rejects.toMatchObject({ name: "LouReadError", code: "57014" });
+    expect(Date.now() - started).toBeLessThan(4500);
+  });
+
+  it("says nothing of the database's own words when a read is refused", async () => {
+    const refused = await louReader(env, OURS, [])
+      .read(louSql`select name from companies`)
+      .catch((error: unknown) => error as Error);
+    expect(refused).toMatchObject({ name: "LouReadError", code: "42501" });
+    expect((refused as Error).message).toBe("Lou's read was refused: 42501");
   });
 
   it("steps back when the request has seen the database struggle", async () => {
-    const { databasePressure, markDatabaseUnreachable } = await import("../src/db-pressure");
-    const { Hono } = await import("hono");
     const app = new Hono();
     app.use(databasePressure(() => []));
     app.get("/", async (c) => {
-      const before = await louReader(env, OURS, []).from("tasks").select("title");
+      const reader = louReader(env, OURS, []);
+      const before = await reader.read(louSql`select title from tasks`);
       markDatabaseUnreachable();
       const started = Date.now();
-      const after = await louReader(env, OURS, []).from("tasks").select("title");
+      const after = await reader
+        .read(louSql`select title from tasks`)
+        .catch((error: unknown) => error as Error);
       return c.json({
-        before: before.data?.length,
-        after: after.data,
-        steppedBack: louSteppedBack(after.error),
+        before: before.length,
+        steppedBack: louSteppedBack(after as Error),
         tookMs: Date.now() - started,
       });
     });
     const body = await (await app.request("/")).json<Record<string, unknown>>();
-    expect(body).toMatchObject({ before: 3, after: null, steppedBack: true });
+    expect(body).toMatchObject({ before: 3, steppedBack: true });
     expect(body.tookMs).toBeLessThan(500);
   });
 });
@@ -291,18 +302,19 @@ describe("one member's view of their own workspace", () => {
 
   async function seen(who: typeof member | typeof owner) {
     const reader = await louReaderFor(env, h.db, who);
-    const titles = async (table: string, column: string) => {
-      const { data, error } = await reader.from(table).select(column);
-      expect(error, table).toBeNull();
-      return ((data ?? []) as unknown as Record<string, string>[]).map((row) => row[column]).toSorted();
+    const column = async (table: string, name: string) => {
+      const rows = await reader.read(
+        louSql`select ${louName(name)}::text as value from ${louName(table)}`,
+      );
+      return rows.map((row) => row.value as string).toSorted();
     };
     return {
-      lines: await titles("phone_numbers", "number_e164"),
-      talks: await titles("conversations", "id"),
-      notes: await titles("messages", "body"),
-      tasks: await titles("tasks", "title"),
-      comments: await titles("task_comments", "body"),
-      rules: await titles("number_access", "phone_number_id"),
+      lines: await column("phone_numbers", "number_e164"),
+      talks: await column("conversations", "id"),
+      notes: await column("messages", "body"),
+      tasks: await column("tasks", "title"),
+      comments: await column("task_comments", "body"),
+      rules: await column("number_access", "phone_number_id"),
     };
   }
 
@@ -330,17 +342,18 @@ describe("one member's view of their own workspace", () => {
 
   it("finds nothing of the closed line for that member when asked for by id", async () => {
     const reader = await louReaderFor(env, h.db, member);
-    const asked = await Promise.all([
-      reader.from("conversations").select("id").eq("id", CLOSED_TALK),
-      reader.from("messages").select("id").eq("conversation_id", CLOSED_TALK),
-      reader.from("tasks").select("id").eq("id", CLOSED_TASK),
-      reader.from("task_comments").select("id").eq("task_id", CLOSED_TASK),
-      reader.from("phone_numbers").select("id").eq("id", CLOSED_LINE),
-      reader.from("tasks").select("id").not("deleted_at", "is", null),
-      reader.from("tasks").select("id").or(`id.eq.${CLOSED_TASK},title.ilike.*closed*`),
-    ]);
-    expect(asked.map((answer) => answer.error)).toEqual(asked.map(() => null));
-    expect(asked.map((answer) => answer.data)).toEqual(asked.map(() => []));
+    const asked = await Promise.all(
+      [
+        louSql`select id from conversations where id = ${CLOSED_TALK}`,
+        louSql`select id from messages where conversation_id = ${CLOSED_TALK}`,
+        louSql`select id from tasks where id = ${CLOSED_TASK}`,
+        louSql`select id from task_comments where task_id = ${CLOSED_TASK}`,
+        louSql`select id from phone_numbers where id = ${CLOSED_LINE}`,
+        louSql`select id from tasks where deleted_at is not null`,
+        louSql`select id from tasks where id = ${CLOSED_TASK} or title ilike ${"%closed%"}`,
+      ].map((query) => reader.read(query)),
+    );
+    expect(asked).toEqual(asked.map(() => []));
   });
 
   it("gives no reader to somebody the inbox is closed to", async () => {
@@ -350,57 +363,127 @@ describe("one member's view of their own workspace", () => {
   });
 });
 
-describe("a pass the database should not honour", () => {
-  it("signed by another key is refused", async () => {
-    const pass = await signed(
-      { role: "lou_reader", lou_company: OURS, lou_hidden: [] },
-      "another-sample-secret-that-is-long-enough-000",
-    );
-    const { status } = await rest("tasks?select=title", { Authorization: `Bearer ${pass}` });
-    expect(status).toBe(401);
+describe("somebody holding Lou's connection, without the server's care", () => {
+  it("can change nothing", async () => {
+    await asLou(async (client) => {
+      await client.query("select set_config('lou.pass', $1, false)", [await louPass(env, OURS, [])]);
+      for (const statement of [
+        `insert into public.tasks (company_id, title, created_by_user_id) values ('${OURS}', 'Written by Lou', '${OWNER_ID}')`,
+        `update public.tasks set title = 'Changed' where company_id = '${OURS}'`,
+        `delete from public.tasks where company_id = '${OURS}'`,
+        "truncate public.tasks",
+        "create table public.lou_was_here (id int)",
+      ]) {
+        await expect(client.query(statement), statement).rejects.toMatchObject({ code: "42501" });
+      }
+    });
+    expect(
+      h.sql(`copy (select count(*) from public.tasks where company_id = '${OURS}') to stdout;`).trim(),
+    ).toBe("4");
   });
 
-  it("that has expired is refused", async () => {
-    const pass = await signed({ role: "lou_reader", lou_company: OURS, lou_hidden: [] }, jwtSecret, -60);
-    const { status } = await rest("tasks?select=title", { Authorization: `Bearer ${pass}` });
-    expect(status).toBe(401);
+  it.each(["companies", "api_keys", "audit_log", "user_sessions", "webhook_endpoints"])(
+    "is refused the table %s",
+    async (table) => {
+      await asLou(async (client) => {
+        await expect(client.query(`select * from public.${table} limit 1`)).rejects.toMatchObject({
+          code: "42501",
+        });
+      });
+    },
+  );
+
+  it("is refused a column it was not given", async () => {
+    await asLou(async (client) => {
+      await expect(
+        client.query("select telnyx_message_id from public.messages"),
+      ).rejects.toMatchObject({ code: "42501" });
+    });
   });
 
-  it("with no workspace on it reads nothing", async () => {
-    const pass = await signed({ role: "lou_reader" });
-    const { status, json } = await rest("tasks?select=title", { Authorization: `Bearer ${pass}` });
-    expect(status).toBe(200);
-    expect(json).toEqual([]);
+  it("cannot read the keys a pass is signed with", async () => {
+    await asLou(async (client) => {
+      await expect(client.query("select key from lou_private.pass_keys")).rejects.toMatchObject({
+        code: "42501",
+      });
+    });
   });
 
-  it.each([
-    ["does not say which numbers are hidden", {}],
-    ["says null", { lou_hidden: null }],
-    ["says a word", { lou_hidden: "none" }],
-  ])("that names the workspace and %s reads nothing", async (_what, hidden) => {
-    const pass = await signed({ role: "lou_reader", lou_company: OURS, ...hidden });
-    for (const table of ["tasks", "contacts", "conversations", "phone_numbers"]) {
-      const { status, json } = await rest(`${table}?select=id`, { Authorization: `Bearer ${pass}` });
-      expect({ table, status, json }).toEqual({ table, status: 200, json: [] });
+  it.each(["set role postgres", "set role service_role", "set session authorization postgres"])(
+    "cannot become anybody else with %s",
+    async (statement) => {
+      await asLou(async (client) => {
+        await expect(client.query(statement)).rejects.toMatchObject({ code: "42501" });
+        const { rows } = await client.query<{ who: string }>("select current_user::text as who");
+        expect(rows[0]?.who).toBe("lou_reader");
+      });
+    },
+  );
+
+  it("reads nothing with no pass, on every table", async () => {
+    for (const table of readable) {
+      await expect(rowsWith(null, table), table).resolves.toBe(0);
     }
   });
 
-  it("no pass at all is refused", async () => {
-    const { status } = await rest("tasks?select=title", {});
-    expect(status).toBeGreaterThanOrEqual(401);
-    expect(status).toBeLessThan(500);
+  it("reads with a pass the server signed, which is what makes the rest mean something", async () => {
+    await expect(rowsWith(await louPass(env, OURS, []))).resolves.toBe(3);
+    await expect(rowsWith(signed({ c: OURS, h: [], exp: soon() }))).resolves.toBe(3);
   });
 
-  it("is what the server signs: ninety seconds, one workspace, the read-only role", async () => {
+  it.each([
+    ["claims written by hand", () => JSON.stringify({ c: OURS, h: [], exp: soon() })],
+    ["a pass signed with another key", () => signed({ c: OURS, h: [], exp: soon() }, randomBytes(32))],
+    ["a pass whose time is up", () => signed({ c: OURS, h: [], exp: soon() - 120 })],
+    ["a pass good for an hour", () => signed({ c: OURS, h: [], exp: soon() + 3600 })],
+    ["a pass with no end", () => signed({ c: OURS, h: [] })],
+    ["a pass that names no workspace", () => signed({ h: [], exp: soon() })],
+    ["a pass that does not say what is hidden", () => signed({ c: OURS, exp: soon() })],
+    ["a pass that says null is hidden", () => signed({ c: OURS, h: null, exp: soon() })],
+    [
+      "our signature on other claims",
+      () => {
+        const ours = signed({ c: THEIRS, h: [], exp: soon() });
+        return `v1.${base64url(JSON.stringify({ c: OURS, h: [], exp: soon() }))}.${ours.split(".")[2]}`;
+      },
+    ],
+  ])("reads nothing with %s", async (_what, pass) => {
+    for (const table of ["tasks", "contacts", "conversations", "phone_numbers"]) {
+      await expect(rowsWith(pass(), table), table).resolves.toBe(0);
+    }
+  });
+
+  it("is refused outright with a signed pass for every workspace", async () => {
+    // Only our own key could sign this, and louPass will not. The database
+    // still has no reading of it that returns a row.
+    await expect(rowsWith(signed({ c: "*", h: [], exp: soon() }))).rejects.toMatchObject({
+      code: "22P02",
+    });
+  });
+
+  it("reads nothing by naming a workspace the way a gateway would have", async () => {
+    const claims = JSON.stringify({ role: "lou_reader", lou_company: OURS, lou_hidden: [], c: OURS, h: [] });
+    await expect(rowsWith(claims, "tasks", "request.jwt.claims")).resolves.toBe(0);
+  });
+
+  it("leaves no pass behind for whoever is handed the connection next", async () => {
+    await asLou(async (client) => {
+      await client.query("begin");
+      await client.query("select set_config('lou.pass', $1, true)", [await louPass(env, OURS, [])]);
+      const inside = await client.query("select id from public.tasks");
+      await client.query("commit");
+      const after = await client.query("select id from public.tasks");
+      expect([inside.rowCount, after.rowCount]).toEqual([3, 0]);
+    });
+  });
+
+  it("is in a read-only transaction when the server reads", async () => {
     const pass = await louPass(env, OURS, []);
-    const claims = JSON.parse(Buffer.from(pass.split(".")[1] ?? "", "base64url").toString()) as {
-      role: string;
-      lou_company: string;
-      exp: number;
-      iat: number;
-    };
-    expect(claims.role).toBe("lou_reader");
-    expect(claims.lou_company).toBe(OURS);
-    expect(claims.exp - claims.iat).toBe(90);
+    const write = louSql`insert into tasks (company_id, title, created_by_user_id) values (${OURS}, ${"Written by Lou"}, ${OWNER_ID})`;
+    await expect(louTransaction(louUrl, pass, write)).rejects.toMatchObject({
+      name: "LouReadError",
+      code: "25006",
+    });
+    await expect(louReader(env, OURS, []).read(write)).rejects.toThrow("one select");
   });
 });
