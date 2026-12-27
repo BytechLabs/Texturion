@@ -110,6 +110,8 @@ class PlannerDataTest {
         val alone = week.copy(people = listOf(rested))
         assertEquals(FRI, alone.nextWorkingDay("dana", null))
         assertEquals(THU, alone.nextWorkingDay("dana", THU))
+        assertEquals(FRI, alone.workingDayAfter("dana", WED))
+        assertEquals(SAT, alone.workingDayAfter("dana", FRI))
     }
 
     @Test
@@ -220,6 +222,16 @@ class PlannerDataTest {
     }
 
     @Test
+    fun `the customer isn't told about another day of the visit they expect`() {
+        val roof = paint.copy(customer_text = CustomerText("Maria", on = true, from = "${WED}T09:00", next = "${THU}T10:00"))
+        val expected = booked.copy(date = THU, start = "10:00")
+        assertEquals(null, roof.customerToText(listOf(FRI), "10:00"))
+        assertEquals("Maria", roof.customerToText(listOf(WED), "10:00")?.customer)
+        assertEquals("Maria", roof.customerToText(listOf(FRI), "10:00", expected)?.customer)
+        assertEquals(null, roof.customerToText(listOf(SAT), "10:00", expected.copy(date = FRI)))
+    }
+
+    @Test
     fun `the customer is only told when the choice is on`() {
         val choice = BookingChoice("faucet", listOf("sam"), listOf(THU), "13:00", "14:00")
         fun sent(text: Boolean?) = week.changeFor(choice.copy(text = text)).let { it.reminders to it.texts }
@@ -268,6 +280,8 @@ class PlannerDataTest {
     fun `a day has work when one of those asked about is booked, or anybody when nobody is named`() {
         assertEquals(listOf(true, false, true), listOf(listOf("sam"), listOf("dana"), emptyList()).map { week.hasWork(it, THU) })
         assertEquals(false, week.hasWork(emptyList(), FRI))
+        // Whoever is going to the task that is being booked, it has that day already.
+        assertEquals(true, week.hasWork(listOf("dana"), THU, taskId = "faucet"))
     }
 
     @Test

@@ -20,7 +20,6 @@ import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.userMessage
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -44,15 +43,15 @@ internal fun BookTaskSheet(
     onSaved: (news: String, undo: suspend () -> Unit) -> Unit,
     /** Its name, where it is known before the week is. */
     title: String? = null,
-    /** When the visit to change starts. Without one, the task is booked. */
-    visitAt: ZonedDateTime? = null,
-    /** Its booking, where that is known: two people can start at the same time and finish at another. */
-    bookingId: String? = null,
+    /** The visit to change. Without one, the task is booked. */
+    visit: VisitAhead? = null,
+    /** The last visit of a job that needs another day. */
+    after: VisitAhead? = null,
 ) {
     val scope = rememberCoroutineScope()
     val locale = LocalAppLocale.current
     val planner = remember(companyId, taskId) { PlannerApi(graph.api, companyId, taskId) }
-    val monday = remember(timezone) { mondayOf(visitAt?.toLocalDate() ?: LocalDate.now(workspaceZone(timezone))) }
+    val monday = remember(timezone) { mondayOf((visit ?: after)?.at?.toLocalDate() ?: LocalDate.now(workspaceZone(timezone))) }
     var week by remember { mutableStateOf<PlannerWeek?>(null) }
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -110,27 +109,23 @@ internal fun BookTaskSheet(
     }
     // Kept as it was when this opened: the page behind can learn of another time meanwhile.
     // Somebody may have moved it already. Then there is no visit here to change, and it can be booked.
-    val visit = remember(opened) {
-        visitAt?.let { at ->
-            opened.bookings.firstOrNull {
-                if (bookingId != null) {
-                    it.id == bookingId
-                } else {
-                    it.task_id == taskId && it.date == at.toLocalDate().toString() && LocalTime.parse(it.start) == at.toLocalTime().truncatedTo(ChronoUnit.MINUTES)
-                }
-            }
-        }
+    val start = remember(opened) {
+        BookingStart(
+            taskId = taskId,
+            booking = visit?.let { opened.bookingOf(taskId, it) },
+            after = after?.let { opened.bookingOf(taskId, it) },
+        )
     }
     BookingSheet(
         opened = opened,
-        start = BookingStart(taskId = taskId, booking = visit),
+        start = start,
         from = null,
         busy = busy,
         error = error,
         loadWeek = planner::week,
         onDismiss = onClose,
         onBook = { choice, days ->
-            save(days.changeFor(choice, visit?.let(days::visitOf).orEmpty()), bookedMessage(choice, days, locale, visit))
+            save(days.changeFor(choice, start.booking?.let(days::visitOf).orEmpty()), bookedMessage(choice, days, locale, start.booking))
         },
         onRemove = { bookings, later ->
             save(removalOf(bookings, later), AppStrings.translate(locale, "contactsTasks.planRemoved"))
@@ -142,4 +137,13 @@ internal fun BookTaskSheet(
             }
         },
     )
+}
+
+/** Its booking. Two people can start at the same time and finish at another, so its id counts where that is known. */
+private fun PlannerWeek.bookingOf(taskId: String, visit: VisitAhead): PlannerBooking? = bookings.firstOrNull {
+    if (visit.id != null) {
+        it.id == visit.id
+    } else {
+        it.task_id == taskId && it.date == visit.at.toLocalDate().toString() && LocalTime.parse(it.start) == visit.at.toLocalTime().truncatedTo(ChronoUnit.MINUTES)
+    }
 }

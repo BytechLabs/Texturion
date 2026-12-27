@@ -1,5 +1,5 @@
 import type { StoredPlan } from "./dispatch";
-import { hoursOn, instantAt, plannerWeek, USUAL_END, USUAL_START, wallClock } from "./planner";
+import { hearsAbout, hoursOn, instantAt, plannerWeek, USUAL_END, USUAL_START, wallClock, wallTime } from "./planner";
 import type { BookingToSave, PlannerWarning } from "./planner";
 
 type Block = StoredPlan["blocks"][number];
@@ -169,14 +169,17 @@ export function dayMove(plan: StoredPlan, ask: {
       .toSorted((a, b) => ms(a.starts_at) - ms(b.starts_at)),
   }, now);
   const booked = new Map(week.bookings.map((booking) => [booking.id, booking]));
-  const textable = new Map(week.tasks.flatMap(({ id, customer_text }) => customer_text?.on ? [[id, customer_text.from]] : []));
+  const textable = new Map(week.tasks.map(({ id, customer_text }) => [id, customer_text?.on ? customer_text : null]));
   const texts = new Set<string>();
   const save = plan.blocks.flatMap((block) => {
     const booking = booked.get(block.id);
     const after = moved.get(block.id);
     if (!booking || !after) return [];
     const isLater = ms(after.starts_at) !== ms(block.starts_at);
-    if (isLater && `${booking.date}T${booking.start}` > (textable.get(block.task_id) ?? "9999")) texts.add(block.task_id);
+    const text = textable.get(block.task_id);
+    if (isLater && text && hearsAbout(text, `${booking.date}T${booking.start}`, wallTime(wallClock(ms(block.starts_at), plan.timezone)))) {
+      texts.add(block.task_id);
+    }
     const { warning: _, ...rest } = booking;
     return isLater || after.assignee_id !== block.assignee_id ? [rest] : [];
   });
