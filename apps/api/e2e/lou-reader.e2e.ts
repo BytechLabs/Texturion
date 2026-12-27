@@ -24,6 +24,7 @@ import {
   louSteppedBack,
   louTransaction,
 } from "../src/ai/lou-reader";
+import { LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../src/ai/lou-query";
 import { databasePressure, markDatabaseUnreachable } from "../src/db-pressure";
 import type { Env } from "../src/env";
 import { deleteCompaniesSql } from "./company-cleanup";
@@ -485,5 +486,117 @@ describe("somebody holding Lou's connection, without the server's care", () => {
       code: "25006",
     });
     await expect(louReader(env, OURS, []).read(write)).rejects.toThrow("one select");
+  });
+});
+
+describe("Lou's query tool, on the real database", () => {
+  const ask = async (input: Record<string, unknown>, who: "owner" | "member" = "owner") => {
+    const reader = await louReaderFor(env, h.db, {
+      companyId: OURS,
+      userId: who === "owner" ? OWNER_ID : MEMBER_ID,
+      role: who,
+    });
+    return louQueryTool.run(input, { reader }) as Promise<{ rows: Record<string, unknown>[]; more?: boolean }>;
+  };
+
+  it("lists exactly the tables and columns the role was granted", () => {
+    const granted = JSON.parse(
+      h.sql(`
+        copy (
+          select json_object_agg(t.relname, t.columns)
+          from (
+            select c.relname, json_agg(a.attname order by a.attname) as columns
+            from pg_class c
+            join pg_namespace n on n.oid = c.relnamespace
+            join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+            where n.nspname = 'public' and c.relkind = 'r'
+              and has_column_privilege('lou_reader', c.oid, a.attnum, 'SELECT')
+            group by c.relname
+          ) t
+        ) to stdout;
+      `).replaceAll(String.raw`\\`, "\\"),
+    ) as Record<string, string[]>;
+    const listed = Object.fromEntries(
+      Object.entries(LOU_READABLE).map(([table, columns]) => [table, Object.keys(columns).toSorted()]),
+    );
+    // Stale? Run: node scripts/lou-readable.mjs --write
+    expect(listed).toEqual(granted);
+  });
+
+  it("can select every column it lists, of every table", async () => {
+    for (const [table, columns] of Object.entries(LOU_READABLE)) {
+      const names = Object.keys(columns);
+      for (let from = 0; from < names.length; from += LOU_QUERY_COLUMNS) {
+        const answer = await ask({ table, columns: names.slice(from, from + LOU_QUERY_COLUMNS), limit: 1 });
+        expect(Array.isArray(answer.rows), table).toBe(true);
+      }
+    }
+  });
+
+  it("finds a task by a word in its title, and says when there are more", async () => {
+    await expect(
+      ask({ table: "tasks", columns: ["title"], where: [{ column: "title", op: "contains", value: "TAP" }] }),
+    ).resolves.toEqual({ rows: [{ title: "Fix the tap" }], more: false });
+    await expect(
+      ask({ table: "tasks", columns: ["title"], order: [{ column: "title" }], limit: 2 }),
+    ).resolves.toEqual({ rows: [{ title: "Fix the tap" }, { title: "Quote the bathroom" }], more: true });
+  });
+
+  it("takes each kind of condition without the database objecting", async () => {
+    const answer = await ask({
+      table: "tasks",
+      columns: ["title"],
+      where: [
+        { column: "created_at", op: ">", value: "2020-01-01T00:00:00Z" },
+        { column: "created_at", op: "<=", value: "2100-01-01" },
+        { column: "title", op: "!=", value: "Quote the bathroom" },
+        { column: "id", op: "!=", value: CLOSED_TASK },
+        { column: "title", op: "in", value: ["Fix the tap", "Quote the bathroom", "Replace the flashing"] },
+        { column: "deleted_at", op: "empty" },
+        { column: "created_by_user_id", op: "=", value: OWNER_ID },
+        { column: "title", op: "contains", value: "%" },
+      ],
+    });
+    // "%" is looked for as itself, so nothing matches.
+    expect(answer).toEqual({ rows: [], more: false });
+    await expect(ask({ table: "tasks", columns: ["title"], where: [{ column: "id", op: "in", value: [CLOSED_TASK] }] })).resolves.toEqual({
+      rows: [{ title: "Task on the closed line" }],
+      more: false,
+    });
+  });
+
+  it("counts, and counts by a column", async () => {
+    await expect(ask({ table: "tasks", count: true })).resolves.toEqual({ rows: [{ count: 3 }] });
+    await expect(ask({ table: "messages", count_by: "direction" })).resolves.toEqual({
+      rows: [{ value: "note", count: 2 }],
+    });
+  });
+
+  it("shows a member kept off a line nothing of that line", async () => {
+    await expect(ask({ table: "tasks", count: true }, "member")).resolves.toEqual({ rows: [{ count: 2 }] });
+    await expect(
+      ask({ table: "conversations", columns: ["id"], where: [{ column: "id", op: "=", value: CLOSED_TALK }] }, "member"),
+    ).resolves.toEqual({ rows: [], more: false });
+    await expect(
+      ask({ table: "messages", columns: ["body"], where: [{ column: "body", op: "contains", value: "closed" }] }, "member"),
+    ).resolves.toEqual({ rows: [], more: false });
+  });
+
+  it("finds nothing of the other workspace, whatever is asked for", async () => {
+    await expect(
+      ask({ table: "tasks", columns: ["title"], where: [{ column: "company_id", op: "=", value: THEIRS }] }),
+    ).resolves.toEqual({ rows: [], more: false });
+    await expect(
+      ask({ table: "tasks", columns: ["title"], where: [{ column: "title", op: "contains", value: "flashing" }] }),
+    ).resolves.toEqual({ rows: [], more: false });
+  });
+
+  it("says what to do differently when a value does not fit its column", async () => {
+    await expect(
+      ask({ table: "tasks", columns: ["title"], where: [{ column: "id", op: "=", value: "the tap one" }] }),
+    ).rejects.toThrow("A value did not fit its column.");
+    await expect(
+      ask({ table: "tasks", columns: ["title"], where: [{ column: "due_at", op: ">", value: "next week" }] }),
+    ).rejects.toThrow("A value did not fit its column.");
   });
 });
