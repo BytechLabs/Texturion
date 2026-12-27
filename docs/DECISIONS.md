@@ -11867,3 +11867,4 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 - **The menu every text has** copies it, puts it back into an empty box to change it, or deletes it, with Undo.
 - **The inbox row says the same**, without the time of the text before it.
 - A notice appears only when the conversation isn't open.
+- **A note for the crew that didn't save** goes back into the empty box. When something else is being written there, the notice holds the note until it is saved or closed.

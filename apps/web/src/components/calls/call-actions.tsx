@@ -31,6 +31,7 @@ import {
 } from "@/lib/hooks/use-records-delete";
 import { callerName } from "@/lib/format/call";
 import type { Call } from "@/lib/api/types";
+import { sendEach } from "@/lib/api/send-each";
 import type { RecordAction } from "@/lib/record-actions/types";
 import { useNavigate } from "@/lib/use-navigate";
 import { cn } from "@/lib/utils";
@@ -282,7 +283,7 @@ export function useCallActions(call: Call, { isOwnPage = false, onDeleted }: {
       block: afterMenu(() => setConfirmBlock(true)),
       unblock: blockedNumber.unblock,
       deleteVoicemail: () =>
-        deleteVoicemail.mutate(call.id, {
+        sendEach(deleteVoicemail, call.id, {
           onSuccess: () => announceDeleted(t("trash.voicemailDeleted"), [{ kind: "voicemail", id: call.id }]),
           onError: (error) => failure(error, t("trash.voicemailDeleteFailed")),
         }),
@@ -301,7 +302,7 @@ export function useCallActions(call: Call, { isOwnPage = false, onDeleted }: {
           source="call"
           pending={deleteCall.isPending}
           onClose={() => setDeleteOpen(false)}
-          onConfirm={(includeTasks) => deleteCall.mutate({ id: call.id, includeTasks }, {
+          onConfirm={(includeTasks) => sendEach(deleteCall, { id: call.id, includeTasks }, {
             onSuccess: () => {
               setDeleteOpen(false);
               announceDeleted(t("trash.callDeleted"), [{ kind: "call", id: call.id }]);
