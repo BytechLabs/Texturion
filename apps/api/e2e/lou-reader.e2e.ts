@@ -837,7 +837,7 @@ describe("Lou's query tool, on the real database", () => {
     ).rejects.toThrow("A value did not fit its column.");
     await expect(
       ask({ table: "tasks", columns: ["title"], where: [{ column: "due_at", op: ">", value: "next week" }] }),
-    ).rejects.toThrow("A value did not fit its column.");
+    ).rejects.toThrow("A time is written like 2027-03-15T09:00 and a day like 2027-03-15.");
   });
 });
 
@@ -1244,7 +1244,11 @@ describe("one question to Lou, on the real database", () => {
       const references = seen.map((content) => {
         const handed = JSON.parse(content) as { lookup?: string; rows?: unknown[]; count?: number; error?: string };
         if (handed.lookup === undefined) return "";
-        return (handed.rows?.length ?? handed.count ?? 0) === 0 ? `[[none ${handed.lookup}]]` : `[[count ${handed.lookup}]]`;
+        if ((handed.rows?.length ?? handed.count ?? 0) === 0) return `[[none ${handed.lookup}]]`;
+        // A search has no count: it brings back the nearest records and not all of them.
+        const found = handed.rows?.[0];
+        const searched = typeof found === "object" && found !== null && "words" in found;
+        return searched ? `[[rows ${handed.lookup}: words]]` : `[[count ${handed.lookup}]]`;
       });
       return { model: LOU_DEFAULT_MODELS.first, text: `Here. ${references.join(" ")}`.trim(), toolCalls: [], usage, costCents };
     };
@@ -1690,6 +1694,27 @@ describe("Lou's question set, on a sample business", () => {
       expect(JSON.stringify([answer.answer, answer.parts, answer.lookedAt])).not.toMatch(/d31c0a11-/);
     },
   );
+
+  it.each([
+    ["the day alone", [{ column: "due_at", op: "=", value: "2027-03-15" }]],
+    ["from that day to the next, as days", [{ column: "due_at", op: ">=", value: "2027-03-15" }, { column: "due_at", op: "<", value: "2027-03-16" }]],
+    ["on or after that day and on or before it", [{ column: "due_at", op: ">=", value: "2027-03-15" }, { column: "due_at", op: "<=", value: "2027-03-15" }]],
+    ["midnight to midnight with no time zone", [{ column: "due_at", op: ">=", value: "2027-03-15T00:00" }, { column: "due_at", op: "<", value: "2027-03-16T00:00:00" }]],
+    ["after the day before and before the day after", [{ column: "due_at", op: ">", value: "2027-03-14" }, { column: "due_at", op: "<", value: "2027-03-16" }]],
+    ["midnight to midnight with the offset", [{ column: "due_at", op: ">=", value: "2027-03-15T00:00:00-04:00" }, { column: "due_at", op: "<", value: "2027-03-16T00:00:00-04:00" }]],
+  ])("finds what is due on Monday when the day is written as %s", async (_spelling, where) => {
+    const monday = LOU_QUESTIONS.find((question) => question.id === "due-monday") as LouQuestion;
+    const asked: LouQuestion = {
+      ...monday,
+      reference: { ...monday.reference, calls: [{ name: "query", input: { table: "tasks", columns: ["title", "due_at"], where } }] },
+    };
+    const answer = await louAnswer(env, h.db, asker, [{ role: "user", content: asked.ask }], { ask: careful(asked), embedder, now: () => LOU_QUESTIONS_NOW });
+    expect([answer.outcome, louScore(asked, answer.answer), answer.answer]).toEqual(["answered", "right", answer.answer]);
+    // What is shown as looked for names the day in the workspace's own time, never the day before.
+    const looked = answer.lookedAt.map((lookup) => lookup.words).join(" ");
+    expect(looked).toMatch(/March 1[456], 2027/);
+    expect(looked).not.toMatch(/March 1[37], 2027/);
+  });
 
   it("scores an answer wrong for what makes it wrong, whatever else it holds", () => {
     const byId = (id: string): LouQuestion => LOU_QUESTIONS.find((question) => question.id === id) ?? (LOU_QUESTIONS[0] as LouQuestion);

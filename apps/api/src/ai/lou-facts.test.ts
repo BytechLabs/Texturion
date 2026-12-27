@@ -861,3 +861,34 @@ describe("a sum of Lou's own", () => {
     expect(refused("((85 × 3.5 = 297.50))", ledger).join(" ")).toContain("Arithmetic on what you read");
   });
 });
+
+describe("what is kept of a lookup", () => {
+  const counting: LouTool<{ zone: string }> = {
+    spec: { name: "query", description: "", parameters: { type: "object", properties: {} } },
+    understood: (input) => ({ table: input.table, count: true, where: [{ column: "done_at", op: "empty", value: false }] }),
+    run: async (input) => {
+      // The tool is run with the request as it was understood.
+      if (input.count !== true) throw new Error("run with something else than was understood");
+      return { rows: [{ count: 37 }] };
+    },
+  };
+
+  it("is the request as the tool understood it, so a count written in quotation marks is still a count", async () => {
+    const ledger = new LouLedger(TORONTO);
+    const kept = louKept(counting, ledger);
+    await expect(kept.run({ table: "tasks", count: "true", where: [{ column: "done_at", op: "empty", value: "false" }] }, { zone: "x" })).resolves.toEqual({
+      lookup: "L1",
+      count: 37,
+    });
+    expect(shown("[[count L1]]", ledger)).toBe("37");
+    // And the words for it say what ran: something there, not nothing there.
+    expect(ledger.lookedAt()[0]?.words).toBe("tasks where done at is not empty");
+  });
+
+  it("has no count when it is a search, which brings back the nearest and not all", () => {
+    const ledger = new LouLedger(TORONTO);
+    ledger.record("search", { about: "a leak" }, { found: [{ kind: "task", words: "Fix the tap" }, { kind: "task", words: "Quote the bathroom" }] });
+    expect(refused("[[count L1]] tasks are about a leak.", ledger).join(" ")).toContain("is a search");
+    expect(shown("[[rows L1: words]]", ledger)).toContain("Fix the tap");
+  });
+});

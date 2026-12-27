@@ -12,6 +12,7 @@ import {
   LOU_TABLE_WORDS,
   louQuerySql,
   louQueryTool,
+  louQueryUnderstood,
   louSchemaText,
 } from "./lou-query";
 import { louReader, LouReadError } from "./lou-reader";
@@ -95,7 +96,7 @@ describe("the select Lou's query tool writes", () => {
       'select "title", "number" from "tasks" where "title" ilike $1 and "created_at" >= $2 and "assigned_user_id" is null' +
         ' order by "created_at" desc nulls last limit $3',
     );
-    expect(query.values).toEqual([String.raw`%50\% off\_now%`, "2026-12-27T00:00:00Z", 6]);
+    expect(query.values).toEqual([String.raw`%50\% off\_now%`, "2026-12-27T00:00:00.000Z", 6]);
     expect(limit).toBe(5);
   });
 
@@ -202,7 +203,8 @@ describe("the select Lou's query tool writes", () => {
     expect(refusal({ table, columns: ["id", column] })).toMatch(noColumn);
     expect(refusal({ table, columns: ["id"], where: [{ column, op: "=", value: "x" }] })).toMatch(noColumn);
     expect(refusal({ table, columns: ["id"], order: [{ column }] })).toMatch(noColumn);
-    expect(refusal({ table, count_by: column })).toMatch(noColumn);
+    // Nothing at all where the column to count by goes is the same as leaving it out, so a name stands in for it here.
+    expect(refusal({ table, count_by: column ?? "nothing" })).toMatch(noColumn);
   });
 
   it("gives a person's name and nothing else about them", () => {
@@ -290,8 +292,8 @@ describe("Lou's query tool", () => {
 
   it.each([
     ["57014", "That took too long. Ask for less: fewer rows, or a narrower condition."],
-    ["22P02", "A value did not fit its column. Ids look like 10000000-0000-4000-8000-000000000000 and times are ISO 8601."],
-    ["22007", "A value did not fit its column. Ids look like 10000000-0000-4000-8000-000000000000 and times are ISO 8601."],
+    ["22P02", "A value did not fit its column. Ids look like 10000000-0000-4000-8000-000000000000, and a time like 2027-03-15T09:00."],
+    ["22007", "A value did not fit its column. Ids look like 10000000-0000-4000-8000-000000000000, and a time like 2027-03-15T09:00."],
   ])("says what to do differently when the database answers %s", async (code, words) => {
     const { reader } = answering(new LouReadError(code));
     await expect(louQueryTool.run({ table: "tasks", columns: ["title"] }, { reader })).rejects.toThrow(words);
@@ -446,11 +448,11 @@ describe("when a task is due", () => {
         ' order by coalesce("due_at", "due_on"::timestamp at time zone $7) asc nulls last limit $8',
     );
     expect(query.values).toEqual([
-      "2027-03-10T05:00:00Z",
-      "2027-03-10T05:00:00Z",
+      "2027-03-10T05:00:00.000Z",
+      "2027-03-10T05:00:00.000Z",
       "America/Toronto",
-      "2027-03-11T05:00:00Z",
-      "2027-03-11T05:00:00Z",
+      "2027-03-11T05:00:00.000Z",
+      "2027-03-11T05:00:00.000Z",
       "America/Toronto",
       "America/Toronto",
       21,
@@ -536,5 +538,121 @@ describe("a request the query tool does not understand whole", () => {
     expect(louQuerySql({ table: "tasks", columns: [{ column: "title" }, { column: "contact_id.name" }] }).names).toEqual({ followed_2: "contact_id.name" });
     expect(refusal({ table: "tasks", columns: [{ column: "title", as: "x" }] })).toMatch(/^There is no such column\./);
     expect(refusal({ table: "tasks", columns: [{ name: "title" }] })).toMatch(/^There is no such column\./);
+  });
+});
+
+describe("a day or a time the model wrote", () => {
+  const where = (op: string, value: unknown, column = "created_at", zone = "America/Toronto") =>
+    louQuerySql({ table: "tasks", columns: ["title"], where: [{ column, op, value }] }, zone).query;
+
+  it("is read in the workspace's own time zone when it carries no offset", () => {
+    // Nine in the morning in Toronto on a summer day is 13:00 in UTC, and on a winter day 14:00.
+    expect(where(">=", "2027-05-27T09:00").values[0]).toBe("2027-05-27T13:00:00.000Z");
+    expect(where(">=", "2027-01-27 09:00:00").values[0]).toBe("2027-01-27T14:00:00.000Z");
+    expect(where(">=", "2027-05-27T09:00", "created_at", "Asia/Kolkata").values[0]).toBe("2027-05-27T03:30:00.000Z");
+    // With an offset it is the instant it says, whatever the workspace's zone.
+    expect(where(">=", "2027-05-27T09:00:00-04:00").values[0]).toBe("2027-05-27T13:00:00.000Z");
+    expect(where(">=", "2027-05-27T13:00:00Z").values[0]).toBe("2027-05-27T13:00:00.000Z");
+    // The night the clocks go forward has no 2:30. It is still read as one instant of that night.
+    expect(where(">=", "2027-03-14T02:30").values[0]).toBe("2027-03-14T06:30:00.000Z");
+  });
+
+  it("means the whole day when it is a day alone, from where that day begins here", () => {
+    const start = "2027-05-27T04:00:00.000Z";
+    const next = "2027-05-28T04:00:00.000Z";
+    expect(where("=", "2027-05-27").text).toContain('("created_at" >= $1 and "created_at" < $2)');
+    expect(where("=", "2027-05-27").values.slice(0, 2)).toEqual([start, next]);
+    expect([where(">=", "2027-05-27").text, where(">=", "2027-05-27").values[0]]).toEqual(['select "title" from "tasks" where "created_at" >= $1 limit $2', start]);
+    expect([where("<", "2027-05-27").text, where("<", "2027-05-27").values[0]]).toEqual(['select "title" from "tasks" where "created_at" < $1 limit $2', start]);
+    // On or before a day takes the whole of that day, and after a day starts with the next one.
+    expect([where("<=", "2027-05-27").text, where("<=", "2027-05-27").values[0]]).toEqual(['select "title" from "tasks" where "created_at" < $1 limit $2', next]);
+    expect([where(">", "2027-05-27").text, where(">", "2027-05-27").values[0]]).toEqual(['select "title" from "tasks" where "created_at" >= $1 limit $2', next]);
+    // The day the clocks change is an hour short, and still one day.
+    expect(where("=", "2027-03-14").values.slice(0, 2)).toEqual(["2027-03-14T05:00:00.000Z", "2027-03-15T04:00:00.000Z"]);
+  });
+
+  it("finds a task due on that day, with a time or without one", () => {
+    const due = where("=", "2027-05-27", "due_at");
+    expect(due.text).toContain('(("due_at" >= $1 and "due_at" < $2) or "due_on" = $3::date)');
+    expect(due.values.slice(0, 3)).toEqual(["2027-05-27T04:00:00.000Z", "2027-05-28T04:00:00.000Z", "2027-05-27"]);
+    expect(where("<", "2027-05-28", "due_at").text).toContain('("due_at" < $1 or "due_on" < $2::date)');
+    expect(where("<=", "2027-05-27", "due_at").text).toContain('("due_at" < $1 or "due_on" <= $2::date)');
+    expect(where(">", "2027-05-27", "due_at").text).toContain('("due_at" >= $1 or "due_on" > $2::date)');
+  });
+
+  it("is compared as a day with a column that holds days", () => {
+    expect(where("=", "2027-05-27", "occurrence_on").text).toContain('"occurrence_on" = $1::date');
+    // Half past eleven at night in UTC is still the 26th in Toronto.
+    expect(where("=", "2027-05-27T03:30:00Z", "occurrence_on").values[0]).toBe("2027-05-26");
+    expect(where("=", "2027-05-27T09:00", "occurrence_on").values[0]).toBe("2027-05-27");
+  });
+
+  it("is refused when it is neither, and is never guessed at", () => {
+    const takes = /^A time is written like 2027-03-15T09:00 and a day like 2027-03-15\./;
+    for (const value of ["next week", "tomorrow", "2027-02-31", "2027-13-01", "2027-05-27T25:00", "27/05/2027", "May 27", 1_800_000_000, true, ""]) {
+      expect(refusal({ table: "tasks", columns: ["title"], where: [{ column: "created_at", op: ">=", value }] }), JSON.stringify(value)).toMatch(takes);
+    }
+    expect(refusal({ table: "tasks", columns: ["title"], where: [{ column: "created_at", op: "!=", value: "2027-05-27" }] })).toBe(
+      "To leave a whole day out, ask for what is before it and for what is after it.",
+    );
+    expect(refusal({ table: "tasks", columns: ["title"], where: [{ column: "created_at", op: "in", value: ["2027-05-27"] }] })).toBe(
+      "Compare a time with =, <, <=, > or >=.",
+    );
+  });
+});
+
+describe("a request as it is understood", () => {
+  it("is one plain form, however it was written", () => {
+    expect(
+      louQueryUnderstood(
+        {
+          table: "tasks",
+          columns: [" title ", { column: "due_on" }, "[contact_id.name]"],
+          where: [
+            { column: "done_at", op: "empty", value: "false" },
+            { column: "due_at", op: "<", value: "2027-05-28" },
+            { column: "created_at", op: ">=", value: "2027-05-27T09:00" },
+            { column: "priority", op: "in", value: ["high", "urgent"] },
+          ],
+          order: [{ column: "created_at", descending: "true" }],
+          limit: "5",
+          count: null,
+          count_by: null,
+        },
+        "America/Toronto",
+      ),
+    ).toEqual({
+      table: "tasks",
+      columns: ["title", "due_at", "contact_id.name"],
+      where: [
+        { column: "done_at", op: "empty", value: false },
+        { column: "due_at", op: "<", value: "2027-05-28" },
+        { column: "created_at", op: ">=", value: "2027-05-27T13:00:00.000Z" },
+        { column: "priority", op: "in", value: ["high", "urgent"] },
+      ],
+      order: [{ column: "created_at", descending: true }],
+      limit: 5,
+    });
+    expect(louQueryUnderstood({ table: "tasks", count: "true", columns: ["title"] })).toEqual({ table: "tasks", count: true });
+    expect(louQueryUnderstood({ table: "tasks", count_by: "priority", count: true })).toEqual({ table: "tasks", count_by: "priority" });
+  });
+
+  it("is understood the same when it is read a second time, and writes the same select", () => {
+    const asked = {
+      table: "tasks",
+      columns: ["title", "due_on"],
+      where: [{ column: "due_at", op: "=", value: "2027-05-27" }, { column: "done_at", op: "empty" }],
+      order: [{ column: "due_at", descending: "false" }],
+    };
+    const once = louQueryUnderstood(asked, "America/Toronto");
+    expect(louQueryUnderstood(once, "America/Toronto")).toEqual(once);
+    expect(louQuerySql(once, "America/Toronto")).toEqual(louQuerySql(asked, "America/Toronto"));
+  });
+
+  it("is what the tool hands back as understood, so what is kept is what ran", () => {
+    expect(louQueryTool.understood?.({ table: "tasks", count: "true" }, { reader: answering([]).reader, timezone: "America/Toronto" })).toEqual({
+      table: "tasks",
+      count: true,
+    });
   });
 });

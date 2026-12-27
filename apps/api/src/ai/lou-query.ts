@@ -267,67 +267,237 @@ const COMPARE: Readonly<Record<string, (left: LouQuery, right: LouQuery) => LouQ
 
 const STANDS = "That is part of due_at here: use due_at, which holds the time, or the day when no time is set.";
 
-function condition(table: string, raw: unknown, zone: string): LouQuery {
+const TIME_TAKES =
+  "A time is written like 2027-03-15T09:00 and a day like 2027-03-15. With no offset it is read in the workspace's own time zone, and a day means that whole day.";
+const DAY_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const LOCAL_TIME = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,6})?)?$/;
+const WITH_OFFSET = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+/** How far ahead of UTC a time zone's clocks are at one instant, in milliseconds. A zone nobody knows is UTC. */
+function aheadAt(at: number, zone: string): number {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    }).formatToParts(new Date(at));
+    const part = (type: string): number => Number(parts.find((one) => one.type === type)?.value ?? Number.NaN);
+    const shown = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second"));
+    return Number.isFinite(shown) ? shown - Math.floor(at / 1000) * 1000 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** The instant at which the clocks of a time zone show this day and time. */
+function instantOf(clock: number, zone: string): number {
+  const first = clock - aheadAt(clock, zone);
+  return clock - aheadAt(first, zone);
+}
+
+/** The day an instant falls on in a time zone, as `2027-03-15`. */
+function dayIn(at: number, zone: string): string {
+  return new Date(at + aheadAt(at, zone)).toISOString().slice(0, 10);
+}
+
+/**
+ * A time as the model wrote it, as the one thing it means: an instant, `2027-03-15T04:00:00.000Z`,
+ * or a whole day, `2027-03-15`. A model writes "Monday" as a day or as midnight with no offset and
+ * means the workspace's Monday, so a time with no offset is read in the workspace's time zone. Read
+ * as UTC it would be the evening before, and a lookup would say "none" of a day that has tasks.
+ */
+function whenOf(value: unknown, zone: string): string {
+  if (typeof value !== "string") return refuse(TIME_TAKES);
+  const text = value.trim();
+  const day = DAY_ONLY.exec(text);
+  if (day !== null) {
+    const at = Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3]));
+    return new Date(at).toISOString().slice(0, 10) === text ? text : refuse(TIME_TAKES);
+  }
+  if (WITH_OFFSET.test(text)) {
+    const at = new Date(text.replace(" ", "T")).getTime();
+    return Number.isFinite(at) ? new Date(at).toISOString() : refuse(TIME_TAKES);
+  }
+  const local = LOCAL_TIME.exec(text);
+  if (local === null) return refuse(TIME_TAKES);
+  const [year, month, date, hour, minute, second] = local.slice(1).map((piece) => Number(piece ?? 0));
+  const clock = Date.UTC(year ?? 0, (month ?? 1) - 1, date ?? 1, hour ?? 0, minute ?? 0, second ?? 0);
+  // 2027-02-31 is no day, and 25:00 no time.
+  if (!Number.isFinite(clock) || new Date(clock).toISOString().slice(0, 16) !== `${text.slice(0, 10)}T${text.slice(11, 16)}`) return refuse(TIME_TAKES);
+  return new Date(instantOf(clock, zone)).toISOString();
+}
+
+/** Where a day begins in the workspace's time zone, and where the next one does. */
+function dayBounds(day: string, zone: string): [string, string] {
+  const start = Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+  return [new Date(instantOf(start, zone)).toISOString(), new Date(instantOf(start + 86_400_000, zone)).toISOString()];
+}
+
+/** One condition as it is understood: where its column is, and its value as the one thing it means. */
+interface Meant {
+  readonly path: Path;
+  readonly op: Operator;
+  readonly value: unknown;
+}
+
+function meant(table: string, raw: unknown, zone: string): Meant {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return refuse(CONDITION_TAKES);
   only(raw, ["column", "op", "value"], CONDITION_TAKES);
   const { column, op, value } = raw as { column?: unknown; op?: unknown; value?: unknown };
-  const { links, table: at, column: name, kind } = path(table, column);
-  if (own(own(STANDS_FOR, at), name) !== undefined) return refuse(STANDS);
+  const at = path(table, column);
+  if (own(own(STANDS_FOR, at.table), at.column) !== undefined) return refuse(STANDS);
   if (typeof op !== "string" || !(OPERATORS as readonly string[]).includes(op)) {
     return refuse(`The ops are: ${OPERATORS.join(" ")}.`);
   }
   // "Is not" and "is empty" about a record a row leads to would also be true of a row that leads
   // nowhere, which is not what the words say. So they are asked of the table itself.
-  if (links.length > 0 && (op === "!=" || op === "empty")) {
+  if (at.links.length > 0 && (op === "!=" || op === "empty")) {
     return refuse("On a column of another record, use =, contains, in or a comparison. Ask != and empty of the table itself.");
   }
-  const col = louName(name);
-  const dayColumn = own(own(DAY_OF, at), name);
-  const day = dayColumn === undefined ? null : louName(dayColumn);
-  let test: LouQuery;
+  const clock = at.kind === "time" || at.kind === "date" || own(own(DAY_OF, at.table), at.column) !== undefined;
   switch (op as Operator) {
     case "empty": {
       const nothing = value === undefined || yesNo(value, "empty takes true, for nothing there, or false, for something there.");
-      if (day === null) test = nothing ? louSql`${col} is null` : louSql`${col} is not null`;
-      else test = nothing ? louSql`(${col} is null and ${day} is null)` : louSql`(${col} is not null or ${day} is not null)`;
-      break;
+      return { path: at, op: "empty", value: nothing };
     }
     case "contains": {
-      if (kind !== "text") return refuse("contains works on a text column.");
+      if (at.kind !== "text") return refuse("contains works on a text column.");
       if (typeof value !== "string" || value.length === 0) return refuse("contains takes some text.");
-      test = louSql`${col} ilike ${literalPattern(value)}`;
-      break;
+      return { path: at, op: "contains", value };
     }
     case "in": {
-      if (day !== null) return refuse("Compare a time with =, <, <=, > or >=.");
+      if (clock) return refuse("Compare a time with =, <, <=, > or >=.");
       if (!Array.isArray(value) || value.length === 0 || value.length > LOU_QUERY_ROWS) {
         return refuse(`in takes a list of one to ${LOU_QUERY_ROWS} values.`);
       }
-      test = louSql`${col} = any(${value.map((item) => String(scalar(item)))})`;
-      break;
+      return { path: at, op: "in", value: value.map((item) => String(scalar(item))) };
     }
     default: {
-      const compare = COMPARE[op];
-      if (compare === undefined) return refuse(`The ops are: ${OPERATORS.join(" ")}.`);
       const given = scalar(value);
-      if (typeof given === "string" && NOTHING_THERE.has(given.trim().toLowerCase()) && kind !== "text") {
+      if (typeof given === "string" && NOTHING_THERE.has(given.trim().toLowerCase()) && at.kind !== "text") {
         return refuse("To ask for rows with nothing there, use the op empty.");
       }
-      if (day === null) {
-        test = compare(louSql`${col}`, louSql`${given}`);
-      } else {
-        // A task due on a day with no time is compared by its day, in the workspace's own time zone.
-        const timed = compare(louSql`${col}`, louSql`${given}`);
-        const dated = compare(louSql`${day}`, louSql`(${given}::timestamptz at time zone ${zone})::date`);
-        test = op === "!=" ? louSql`(${timed} and ${dated})` : louSql`(${timed} or ${dated})`;
-      }
+      if (!clock) return { path: at, op: op as Operator, value: given };
+      const when = whenOf(given, zone);
+      const whole = DAY_ONLY.test(when);
+      // A column that holds days is compared by the day the time falls on here.
+      if (at.kind === "date") return { path: at, op: op as Operator, value: whole ? when : dayIn(new Date(when).getTime(), zone) };
+      if (whole && op === "!=") return refuse("To leave a whole day out, ask for what is before it and for what is after it.");
+      return { path: at, op: op as Operator, value: when };
+    }
+  }
+}
+
+function condition(table: string, raw: unknown, zone: string): LouQuery {
+  const { path: at, op, value } = meant(table, raw, zone);
+  const col = louName(at.column);
+  const dayColumn = own(own(DAY_OF, at.table), at.column);
+  const day = dayColumn === undefined ? null : louName(dayColumn);
+  let test: LouQuery;
+  if (op === "empty") {
+    if (day === null) test = value === true ? louSql`${col} is null` : louSql`${col} is not null`;
+    else test = value === true ? louSql`(${col} is null and ${day} is null)` : louSql`(${col} is not null or ${day} is not null)`;
+  } else if (op === "contains") {
+    test = louSql`${col} ilike ${literalPattern(String(value))}`;
+  } else if (op === "in") {
+    test = louSql`${col} = any(${value})`;
+  } else {
+    const compare = COMPARE[op];
+    if (compare === undefined) return refuse(`The ops are: ${OPERATORS.join(" ")}.`);
+    const whole = typeof value === "string" && DAY_ONLY.test(value);
+    if (at.kind === "date") {
+      test = compare(louSql`${col}`, louSql`${value}::date`);
+    } else if ((at.kind === "time" || day !== null) && whole) {
+      // A whole day of a column that holds times: from where the day begins here to where the next one does.
+      const [start, next] = dayBounds(String(value), zone);
+      if (op === "=") test = louSql`(${col} >= ${start} and ${col} < ${next})`;
+      else if (op === ">=") test = louSql`${col} >= ${start}`;
+      else if (op === "<") test = louSql`${col} < ${start}`;
+      else if (op === "<=") test = louSql`${col} < ${next}`;
+      else test = louSql`${col} >= ${next}`;
+      if (day !== null) test = louSql`(${test} or ${compare(louSql`${day}`, louSql`${value}::date`)})`;
+    } else if (day === null) {
+      test = compare(louSql`${col}`, louSql`${value}`);
+    } else {
+      // A task due on a day with no time is compared by its day, in the workspace's own time zone.
+      const timed = compare(louSql`${col}`, louSql`${value}`);
+      const dated = compare(louSql`${day}`, louSql`(${value}::timestamptz at time zone ${zone})::date`);
+      test = op === "!=" ? louSql`(${timed} and ${dated})` : louSql`(${timed} or ${dated})`;
     }
   }
   // From the innermost record outwards: rows whose link is among the records that pass.
-  for (const link of links.toReversed()) {
+  for (const link of at.links.toReversed()) {
     test = louSql`${louName(link.column)} in (select ${louName(link.key)} from ${louName(link.table)} where ${test})`;
   }
   return test;
+}
+
+/**
+ * A request as it is understood, in one plain form: yes and no as true and false, a time as
+ * the instant or the whole day it means, every column by its full name. What is run and what
+ * is kept as "what was looked for" are both made from this, so the words shown to a person
+ * can never describe another lookup than the one that ran. Anything not understood is refused.
+ */
+export function louQueryUnderstood(given: Record<string, unknown>, zone = "UTC"): Record<string, unknown> {
+  only(given, ["table", "columns", "where", "order", "limit", "count", "count_by"], QUERY_TAKES);
+  const table = tableOf(given.table);
+  const out: Record<string, unknown> = { table };
+  const conditions = listOf(given.where, "where is a list of conditions.");
+  if (conditions.length > LOU_QUERY_CONDITIONS) return refuse(`A query takes at most ${LOU_QUERY_CONDITIONS} conditions.`);
+
+  if (given.count_by !== undefined && given.count_by !== null) {
+    const by = path(table, given.count_by);
+    if (own(own(STANDS_FOR, by.table), by.column) !== undefined) return refuse(STANDS);
+    out.count_by = keyOf(by);
+  } else if (given.count !== undefined && given.count !== null && yesNo(given.count, "count is true or false.")) {
+    out.count = true;
+  } else {
+    const asked = Array.isArray(given.columns) ? given.columns : [];
+    if (asked.length === 0 || asked.length > LOU_QUERY_COLUMNS) {
+      return refuse(`Name one to ${LOU_QUERY_COLUMNS} columns. This table has: ${offered(table).join(", ")}.`);
+    }
+    const names = asked.map((column) => {
+      const one = path(table, tidy(column));
+      // A column that is part of another is read as that one.
+      const stands = own(own(STANDS_FOR, one.table), one.column);
+      return keyOf(stands === undefined ? one : { ...one, column: stands });
+    });
+    out.columns = [...new Set(names)];
+  }
+
+  if (conditions.length > 0) {
+    out.where = conditions.map((raw) => {
+      const { path: at, op, value } = meant(table, raw, zone);
+      return { column: keyOf(at), op, value };
+    });
+  }
+
+  const orders = listOf(given.order, "order is a list of columns to order by.");
+  if (orders.length > 3) return refuse("Order by at most 3 columns.");
+  if (orders.length > 0 && out.columns !== undefined) {
+    out.order = orders.map((raw) => {
+      if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return refuse("Each order has a column, and descending when it is.");
+      only(raw, ["column", "descending"], "Each order has a column, and descending when it is, and nothing else.");
+      const { column, descending } = raw as { column?: unknown; descending?: unknown };
+      if (typeof column === "string" && column.includes(".")) return refuse("Order by a column of the table itself.");
+      const name = known(table, column);
+      if (own(own(STANDS_FOR, table), name) !== undefined) return refuse(STANDS);
+      return { column: name, descending: descending !== undefined && descending !== null && yesNo(descending, "descending is true or false.") };
+    });
+  }
+
+  if (out.columns !== undefined) {
+    const limit = typeof given.limit === "string" && /^\d{1,4}$/.test(given.limit) ? Number(given.limit) : given.limit;
+    // Anything else is the usual number of rows: the answer says when there are more, so nothing is taken for all of them.
+    const rows = typeof limit === "number" && Number.isInteger(limit) ? limit : LOU_QUERY_DEFAULT_ROWS;
+    out.limit = Math.min(Math.max(rows, 1), LOU_QUERY_ROWS);
+  }
+  return out;
 }
 
 function joined(pieces: readonly LouQuery[], between: LouQuery): LouQuery {
@@ -345,15 +515,12 @@ export interface LouSelect {
 }
 
 /** The select for one request, or a refusal in words the model can act on. `zone` is the workspace's time zone. */
-export function louQuerySql(input: Record<string, unknown>, zone = "UTC"): LouSelect {
-  only(input, ["table", "columns", "where", "order", "limit", "count", "count_by"], QUERY_TAKES);
-  const table = tableOf(input.table);
+export function louQuerySql(given: Record<string, unknown>, zone = "UTC"): LouSelect {
+  const input = louQueryUnderstood(given, zone);
+  const table = String(input.table);
   const from = louName(table);
 
-  const conditions = listOf(input.where, "where is a list of conditions.");
-  if (conditions.length > LOU_QUERY_CONDITIONS) {
-    return refuse(`A query takes at most ${LOU_QUERY_CONDITIONS} conditions.`);
-  }
+  const conditions = Array.isArray(input.where) ? input.where : [];
   const where =
     conditions.length === 0
       ? louSql``
@@ -362,10 +529,11 @@ export function louQuerySql(input: Record<string, unknown>, zone = "UTC"): LouSe
           louSql` and `,
         )}`;
 
-  if (input.count_by !== undefined) {
+  if (typeof input.count_by === "string") {
     const by = path(table, input.count_by);
-    if (own(own(STANDS_FOR, by.table), by.column) !== undefined) return refuse(STANDS);
-    const value = by.links.length === 0 ? louSql`${louName(by.column)}` : reading(from, by);
+    // A column of the table itself is counted by as it is. One that is led to, or that is a time or a day, is read first.
+    const plain = by.links.length === 0 && own(own(DAY_OF, by.table), by.column) === undefined;
+    const value = plain ? louSql`${louName(by.column)}` : reading(from, by);
     return {
       // One more than is returned, so that values past the last one are said to be there.
       query: louSql`select ${value} as value, count(*)::int as count from ${from}${where} group by ${value} order by count(*) desc limit ${LOU_QUERY_ROWS + 1}`,
@@ -373,21 +541,13 @@ export function louQuerySql(input: Record<string, unknown>, zone = "UTC"): LouSe
       names: {},
     };
   }
-  if (input.count !== undefined && yesNo(input.count, "count is true or false.")) {
+  if (input.count === true) {
     return { query: louSql`select count(*)::int as count from ${from}${where}`, limit: null, names: {} };
   }
 
-  const asked = Array.isArray(input.columns) ? input.columns : [];
-  // One name alone is one column. Anything else that is not a list is no columns, and refused below.
-  if (asked.length === 0 || asked.length > LOU_QUERY_COLUMNS) {
-    return refuse(`Name one to ${LOU_QUERY_COLUMNS} columns. This table has: ${offered(table).join(", ")}.`);
-  }
   const wanted = new Map<string, Path>();
-  for (const column of asked) {
-    const one = path(table, tidy(column));
-    // A column that is part of another is read as that one.
-    const stands = own(own(STANDS_FOR, one.table), one.column);
-    const read = stands === undefined ? one : { ...one, column: stands, kind: own(own(LOU_READABLE, one.table), stands) ?? "" };
+  for (const column of Array.isArray(input.columns) ? input.columns : []) {
+    const read = path(table, column);
     wanted.set(keyOf(read), read);
     // An amount is never read without its currency, so that none has to be guessed when it is shown.
     if (read.column.endsWith("_cents") && own(own(LOU_READABLE, read.table), "currency") !== undefined) {
@@ -409,34 +569,24 @@ export function louQuerySql(input: Record<string, unknown>, zone = "UTC"): LouSe
     louSql`, `,
   );
 
-  const orders = listOf(input.order, "order is a list of columns to order by.");
-  if (orders.length > 3) return refuse("Order by at most 3 columns.");
+  const orders = Array.isArray(input.order) ? input.order : [];
   const order =
     orders.length === 0
       ? louSql``
       : louSql` order by ${joined(
           orders.map((raw) => {
-            if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return refuse("Each order has a column, and descending when it is.");
-            only(raw, ["column", "descending"], "Each order has a column, and descending when it is, and nothing else.");
-            const { column, descending } = raw as { column?: unknown; descending?: unknown };
-            const down = descending !== undefined && yesNo(descending, "descending is true or false.");
-            if (typeof column === "string" && column.includes(".")) return refuse("Order by a column of the table itself.");
-            const name = known(table, column);
-            if (own(own(STANDS_FOR, table), name) !== undefined) return refuse(STANDS);
-            const dayColumn = own(own(DAY_OF, table), name);
+            const { column, descending } = raw as { column: string; descending: boolean };
+            const dayColumn = own(own(DAY_OF, table), column);
             const by =
               dayColumn === undefined
-                ? louSql`${louName(name)}`
-                : louSql`coalesce(${louName(name)}, ${louName(dayColumn)}::timestamp at time zone ${zone})`;
-            return down ? louSql`${by} desc nulls last` : louSql`${by} asc nulls last`;
+                ? louSql`${louName(column)}`
+                : louSql`coalesce(${louName(column)}, ${louName(dayColumn)}::timestamp at time zone ${zone})`;
+            return descending ? louSql`${by} desc nulls last` : louSql`${by} asc nulls last`;
           }),
           louSql`, `,
         )}`;
 
-  const given = typeof input.limit === "string" && /^\d{1,4}$/.test(input.limit) ? Number(input.limit) : input.limit;
-  // Anything else is the usual number of rows: the answer says when there are more, so nothing is taken for all of them.
-  const rows = typeof given === "number" && Number.isInteger(given) ? given : LOU_QUERY_DEFAULT_ROWS;
-  const limit = Math.min(Math.max(rows, 1), LOU_QUERY_ROWS);
+  const limit = typeof input.limit === "number" ? input.limit : LOU_QUERY_DEFAULT_ROWS;
   // One more than asked, to say whether there are more without counting them all.
   return { query: louSql`select ${select} from ${from}${where}${order} limit ${limit + 1}`, limit, names };
 }
@@ -455,7 +605,9 @@ export const louQueryTool: LouTool<LouQueryContext> = {
     name: "query",
     description:
       "Look up rows in one table of this workspace. You see only what the person you work for may see. " +
-      "Always name the columns you want. Times are ISO 8601. To count, set count or count_by and leave columns out. " +
+      "Always name the columns you want. To count, set count or count_by and leave columns out. " +
+      "A time is written like 2027-03-15T09:00 and is read in the workspace's own time zone unless it carries an offset. " +
+      "A day alone, 2027-03-15, means that whole day: = finds what falls on it, < what is before it, <= what is on or before it. " +
       "A column that is the id of another table is followed with a dot: contact_id.name is the name of the customer a row " +
       "belongs to, conversation_id.contact_id.name the name of the customer a text is from. It works in columns, where and count_by.",
     parameters: {
@@ -495,6 +647,9 @@ export const louQueryTool: LouTool<LouQueryContext> = {
       required: ["table"],
     },
   },
+  understood(input, { timezone }) {
+    return louQueryUnderstood(input, timezone);
+  },
   async run(input, { reader, timezone }) {
     const { query, limit, names } = louQuerySql(input, timezone);
     let rows;
@@ -506,7 +661,7 @@ export const louQueryTool: LouTool<LouQueryContext> = {
       }
       // 22: a value that does not fit its column, such as a word where a time belongs.
       if (error instanceof LouReadError && (error.code.startsWith("22") || error.code === "42883")) {
-        return refuse("A value did not fit its column. Ids look like 10000000-0000-4000-8000-000000000000 and times are ISO 8601.");
+        return refuse("A value did not fit its column. Ids look like 10000000-0000-4000-8000-000000000000, and a time like 2027-03-15T09:00.");
       }
       throw error;
     }

@@ -59,6 +59,11 @@ export interface LouTool<C> {
   readonly spec: LouToolSpec;
   /** Returns data for the model. Throws {@link LouToolRefusalError} to say no in its own words. */
   run(input: Record<string, unknown>, context: C): Promise<unknown>;
+  /**
+   * The request in the one plain form the tool reads it in, for keeping as what was asked.
+   * Throws the same refusals as `run`. A tool without it is kept as it was asked.
+   */
+  understood?(input: Record<string, unknown>, context: C): Record<string, unknown>;
 }
 
 export type LouOutcome =

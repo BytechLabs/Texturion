@@ -498,7 +498,7 @@ export class LouLedger {
       more,
     };
     if (grouped && !empty) {
-      handed.note = `Each row is one value and how many rows have it. Show them with [[rows ${ref}: value, count]]. [[count ${ref}]] does not work here.`;
+      handed.note = `Each row is one value and how many rows have it. Show them with [[rows ${ref}: value, count]]. For all of them together, use [[sum ${ref}: count]]. [[count ${ref}]] does not work here.`;
     }
     if (empty && narrowed(tool, input)) {
       const without = of === null ? "" : `There are ${of} rows here without your conditions. `;
@@ -592,7 +592,9 @@ export function louKept<C>(
   return {
     spec: tool.spec,
     async run(asked, context) {
-      const input = pointed(asked, ledger);
+      const followed = pointed(asked, ledger);
+      // What is kept is the request as the tool understood it, so the words shown for it describe the lookup that ran.
+      const input = tool.understood === undefined ? followed : tool.understood(followed, context);
       let result: unknown;
       try {
         result = await tool.run(input, context);
@@ -843,9 +845,14 @@ export function louRender(template: string, ledger: LouLedger): LouRendered {
     if (count !== null) {
       const lookup = ledger.get(count[1] ?? "");
       if (lookup === undefined) return problem(`[[${reference}]] names a lookup that was not made.`);
+      // A search brings back the nearest records there are, however many match, so it has nothing to count.
+      if (lookup.tool === "search") {
+        return problem(`${lookup.ref} is a search, which brings back the nearest records and not all of them, so it has no count. Count with "query".`);
+      }
       if (lookup.kind === "groups") {
+        // How many values there are and how many rows there are in all are two numbers, and "count" could be read as either.
         return problem(
-          `${lookup.ref} has a count for each value, not one count. Show them with [[rows ${lookup.ref}: value, count]], or count without count_by.`,
+          `${lookup.ref} has a count for each value, not one count. Show them with [[rows ${lookup.ref}: value, count]]. For all of them together, use [[sum ${lookup.ref}: count]].`,
         );
       }
       used.add(lookup.ref);
