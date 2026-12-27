@@ -112,7 +112,6 @@ import { cn, withOccurrenceKeys } from "@/lib/utils";
 import { useActiveCompany } from "@/lib/company/provider";
 
 import { CatchUpHint } from "./catch-up-hint";
-import { formatBytes } from "./gallery-grouping";
 import { segmentMeter, segmentTooltip } from "./segment-meter";
 import { MentionPicker } from "./mention-picker";
 import { ReferencePicker } from "@/components/tasks/reference-picker";
@@ -207,7 +206,6 @@ export function AttachmentChips({
             </span>
           );
         }
-        const size = formatBytes(attachment.file.size);
         return (
           <span
             key={attachment.id}
@@ -215,11 +213,6 @@ export function AttachmentChips({
           >
             <Paperclip className="size-3 shrink-0" strokeWidth={1.75} aria-hidden />
             <span className="max-w-40 truncate">{name}</span>
-            {size && (
-              <span className="shrink-0 tabular-nums text-muted-foreground">
-                {size}
-              </span>
-            )}
             <button
               type="button"
               onClick={() => onRemove(attachment.id)}
