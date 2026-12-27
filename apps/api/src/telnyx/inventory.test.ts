@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { searchInventory } from "./inventory";
 import { telnyxError, TelnyxMock } from "./test-support";
-import { completeEnv, stubFetch } from "../test/support";
+import { completeEnv, stubFetch, withoutRetryWaits } from "../test/support";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -138,7 +138,7 @@ describe("searchInventory (number-picker feed)", () => {
     stubFetch(telnyx.route());
 
     await expect(
-      searchInventory(env, { country: "US", areaCode: "212" }),
+      withoutRetryWaits(() => searchInventory(env, { country: "US", areaCode: "212" })),
     ).rejects.toMatchObject({ status: 503 });
   });
 });

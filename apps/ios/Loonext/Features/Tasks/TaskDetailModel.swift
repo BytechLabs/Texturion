@@ -15,12 +15,6 @@ final class TaskDetailModel {
 
     enum PhotosWait { case sending, linking, stopping }
 
-    /// Asked before a task with notes or files is deleted.
-    struct Deletion {
-        let summary: String
-        let scope: String?
-    }
-
     /// What somebody has typed over one of their comments.
     struct CommentEdit {
         let id: String
@@ -60,7 +54,6 @@ final class TaskDetailModel {
     var correction: BookingCorrectionNotice?
     var asksScope = false
     var asksDeleteScope = false
-    var confirmingDelete: Deletion?
     /// Kept here because reading the list again draws its rows afresh.
     var commentEdit: CommentEdit?
 
@@ -608,26 +601,7 @@ final class TaskDetailModel {
         if taskNeedsScope(task?.repeatRule) {
             asksDeleteScope = true
         } else {
-            askThenDelete(scope: nil)
-        }
-    }
-
-    /// A task with notes or files asks first. A plain one goes at once.
-    func askThenDelete(scope: String?) {
-        Task {
-            // The question about a repeating task has to close before the next one opens.
-            if scope != nil { try? await Task.sleep(for: .milliseconds(300)) }
-            if !hasReadNotes { await loadNotes() }
-            guard let task else { return }
-            let written = task.activity.filter { $0.kind == "note" }.count
-                + notes.filter { $0.kind == "comment" }.count
-            if let summary = taskDeleteSummary(
-                notes: written, files: task.attachments.count, locale: UiLocaleStore.shared.resolved
-            ) {
-                confirmingDelete = Deletion(summary: summary, scope: scope)
-            } else {
-                delete(scope: scope)
-            }
+            delete(scope: nil)
         }
     }
 
@@ -646,12 +620,9 @@ final class TaskDetailModel {
         Task {
             do {
                 let queued = try await mutations.delete(companyId: companyId, taskId: taskId, scope: scope)
+                if isShown { correction = queued }
                 isDeleted = true
-                if let queued {
-                    correction = queued
-                } else {
-                    AppRouter.shared.say(text("contactsTasks.deleted"))
-                }
+                if correction == nil { sayDeleted(told: queued) }
             } catch let error as ApiError where error.code == ApiErrorCode.forbidden {
                 AppRouter.shared.say(text("contactsTasks.deleteForbidden"))
             } catch {
@@ -659,5 +630,13 @@ final class TaskDetailModel {
             }
             isDeleting = false
         }
+    }
+
+    func sayDeleted(told: BookingCorrectionNotice? = nil) {
+        let locale = UiLocaleStore.shared.resolved
+        sayTasksDeleted(
+            withCorrection(text("contactsTasks.deleted"), told, locale: locale),
+            ids: [taskId], api: graph.api, companyId: companyId, locale: locale
+        )
     }
 }

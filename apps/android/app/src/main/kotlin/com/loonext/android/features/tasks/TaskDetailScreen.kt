@@ -359,47 +359,18 @@ private fun TaskDetailContent(
             onDismiss = { linking = null },
         )
     }
-    var deleteAsk by remember { mutableStateOf<DeleteAsk?>(null) }
+    var asksWhichToDelete by remember { mutableStateOf(false) }
     fun delete(reach: TaskScope?) {
-        deleteAsk = null
         haptics.reject()
         editor.delete(reach)
     }
-    // #89: a plain task goes at once. One with notes or files asks first, and so does one
-    // whose notes can't be read.
-    fun askOrDelete(reach: TaskScope?) {
-        deleteAsk = null
-        scope.launch {
-            if (notes.items == null) notes.load()
-            val written = notes.items
-            val summary = taskDeleteSummary(
-                notes = task.activity.count { it.kind == "note" } + written.orEmpty().count { it.kind == "comment" },
-                files = task.attachments.size,
-                locale = locale,
-            )
-            if (summary == null && written != null && !noAccess) delete(reach)
-            else deleteAsk = DeleteAsk.Sure(reach, summary)
-        }
-    }
-    when (val ask = deleteAsk) {
-        null -> Unit
-        DeleteAsk.Which -> ScopeDialog(
-            title = t("contactsTasks.deleteScopeTitle"),
-            thisLabel = t("contactsTasks.deleteScopeThis"),
-            futureLabel = t("contactsTasks.deleteScopeFuture"),
-            destructive = true,
-            onPick = ::askOrDelete,
-            onDismiss = { deleteAsk = null },
-        )
-        is DeleteAsk.Sure -> ConfirmDialog(
-            title = t("contactsTasks.deleteTaskTitle"),
-            body = ask.summary?.let { t("contactsTasks.deleteTaskBody", "summary" to it) }
-                ?: t("recordMenu.taskDeleteBody"),
-            confirmLabel = t("common.delete"),
-            onConfirm = { delete(ask.reach) },
-            onDismiss = { deleteAsk = null },
-            destructive = true,
-            dismissLabel = t("contactsTasks.keepTask"),
+    if (asksWhichToDelete) {
+        DeleteScopeDialog(
+            onPick = {
+                asksWhichToDelete = false
+                delete(it)
+            },
+            onDismiss = { asksWhichToDelete = false },
         )
     }
     editor.scopeAsk?.let { answer ->
@@ -407,6 +378,7 @@ private fun TaskDetailContent(
             title = t("contactsTasks.scopeTitle"),
             thisLabel = t("contactsTasks.scopeThis"),
             futureLabel = t("contactsTasks.scopeFuture"),
+            question = t("contactsTasks.scopeBody"),
             onPick = { answer.complete(it) },
             onDismiss = { answer.complete(null) },
         )
@@ -456,7 +428,7 @@ private fun TaskDetailContent(
                 canDelete = canDeleteRecords(role),
                 editor = editor,
                 onLink = { linking = it },
-                onDelete = { if (needsScopeChoice(task.repeat)) deleteAsk = DeleteAsk.Which else askOrDelete(null) },
+                onDelete = { if (needsScopeChoice(task.repeat)) asksWhichToDelete = true else delete(null) },
             )
         }
         editor.error?.let {
@@ -594,26 +566,6 @@ private fun TaskDetailContent(
             )
         }
     }
-}
-
-private sealed interface DeleteAsk {
-    /** A repeating task: this one, or this and the ones after it. */
-    data object Which : DeleteAsk
-    /** [summary] is what goes with the task, or null when that can't be read. */
-    data class Sure(val reach: TaskScope?, val summary: String?) : DeleteAsk
-}
-
-/** "3 notes and a file": what goes with a task when it is deleted. Null when nothing does. */
-internal fun taskDeleteSummary(notes: Int, files: Int, locale: String): String? {
-    fun count(number: Int, one: String, many: String): String? = when (number) {
-        0 -> null
-        1 -> AppStrings.translate(locale, one)
-        else -> AppStrings.translate(locale, many, mapOf("count" to "$number"))
-    }
-    val written = count(notes, "contactsTasks.deleteSummaryNote", "contactsTasks.deleteSummaryNotes")
-    val kept = count(files, "contactsTasks.deleteSummaryFile", "contactsTasks.deleteSummaryFiles")
-    if (written == null || kept == null) return written ?: kept
-    return AppStrings.translate(locale, "contactsTasks.deleteSummaryAnd", mapOf("first" to written, "second" to kept))
 }
 
 @Composable

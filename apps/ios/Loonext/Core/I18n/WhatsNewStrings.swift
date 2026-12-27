@@ -5,6 +5,8 @@ enum WhatsNewStrings {
         en: [
             "whatsNew.customerPicksTitle": "Let your customer pick the time",
             "whatsNew.customerPicksBody": "Press “Let them pick” where you book a visit. Your customer gets one text with two or three free times and answers with a number. The visit is booked and they get a text that says so.",
+            "whatsNew.deletedTasksComeBackTitle": "Bring back a deleted task",
+            "whatsNew.deletedTasksComeBackBody": "Deleted a task by mistake? Press Undo, or open the Trash within 30 days and restore it. It comes back with its notes, photos and visits, and a customer who was told it’s canceled hears that it’s on again.",
             "whatsNew.onMyWayFromTaskTitle": "Say you’re on your way from the task",
             "whatsNew.onMyWayFromTaskBody": "On the day of a visit, open the task and press On my way beside the customer’s name. Pick how many minutes, and they get the text. The task then tells everybody who is on the way, and about when.",
             "whatsNew.doThisAgainTitle": "Yearly work comes back by itself",
@@ -25,12 +27,12 @@ enum WhatsNewStrings {
             "whatsNew.crewsShareARowBody": "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together.",
             "whatsNew.visitSaysWhereTitle": "Every visit says where to go",
             "whatsNew.visitSaysWhereBody": "The Planner shows whose visit it is and the street, so nobody has to open the task to find out. Press the task’s name to see the rest.",
-            "whatsNew.plannerOpensAheadTitle": "The Planner opens where the work is",
-            "whatsNew.plannerOpensAheadBody": "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Book all keeps weekends free until you say you work them.",
         ],
         frCA: [
             "whatsNew.customerPicksTitle": "Laissez votre client choisir l’heure",
             "whatsNew.customerPicksBody": "Touchez « Laisser choisir » en planifiant une visite. Votre client reçoit deux ou trois heures libres et répond par un numéro. La visite est planifiée et un texto le lui confirme.",
+            "whatsNew.deletedTasksComeBackTitle": "Récupérez une tâche supprimée",
+            "whatsNew.deletedTasksComeBackBody": "Tâche supprimée par erreur ? Touchez Annuler, ou restaurez-la depuis la corbeille dans les 30 jours. Elle revient avec ses notes, photos et visites, et le client averti de l’annulation apprend que c’est maintenu.",
             "whatsNew.onMyWayFromTaskTitle": "Dites « En route » depuis la tâche",
             "whatsNew.onMyWayFromTaskBody": "Le jour de la visite, ouvrez la tâche et touchez En route à côté du nom du client. Choisissez les minutes et le client reçoit le texto. La tâche dit ensuite à tout le monde qui est en route, et vers quelle heure.",
             "whatsNew.doThisAgainTitle": "L’entretien annuel revient tout seul",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.crewsShareARowBody": "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
             "whatsNew.visitSaysWhereTitle": "Chaque visite dit où aller",
             "whatsNew.visitSaysWhereBody": "Le Planificateur montre pour qui est la visite et la rue, sans avoir à ouvrir la tâche. Appuyez sur le nom de la tâche pour voir le reste.",
-            "whatsNew.plannerOpensAheadTitle": "Le Planificateur s’ouvre là où il y a du travail",
-            "whatsNew.plannerOpensAheadBody": "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi, pas une semaine finie. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
         ]
     )
 }

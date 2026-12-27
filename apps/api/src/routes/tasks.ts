@@ -3498,11 +3498,10 @@ tasksRoutes.put(
 );
 
 /**
- * DELETE /v1/tasks/:id — soft-delete (T4, M*). Creator OR owner/admin only.
- * Sets deleted_at, writes `task_deleted`. Does NOT touch messages.done_at
- * (removing the promotion leaves D14 archetype A intact). Best-effort object
- * cleanup of the task's generic attachments is a D19 sweep owned by the
- * storage track's cron — the row soft-delete here marks them for that sweep.
+ * DELETE /v1/tasks/:id — into the Trash for 30 days, for whoever may delete records (#691).
+ * One transaction: the task, its files, the notes it lets go of and the event. It comes
+ * back with all of them through POST /v1/trash/restore. It does NOT touch
+ * messages.done_at: a text that was ticked off stays ticked off (D14).
  */
 tasksRoutes.delete("/tasks/:id", requireCapability("records.delete"), async (c) => {
   const id = pathUuid(c, "id");
@@ -3521,43 +3520,25 @@ tasksRoutes.delete("/tasks/:id", requireCapability("records.delete"), async (c) 
   if (!scope.success) {
     throw new ApiError("validation_failed", "scope must be this or future.");
   }
-  if (scope.data === "future" && current.series_id) {
-    const { data, error } = await db.rpc("api_delete_task_series", {
+  const wholeSeries = scope.data === "future" && Boolean(current.series_id);
+  const result = parseTaskOutcome(unwrap(
+    await db.rpc(wholeSeries ? "api_delete_task_series" : "delete_task", {
       p_company_id: companyId,
       p_task_id: id,
       p_actor_user_id: userId,
-    });
-    if (error) throw new Error(`api_delete_task_series failed: ${error.message}`);
-    const result = parseTaskOutcome(data);
-    if (result.outcome === "not_found") {
-      return errorResponse(c, "not_found", "No such task.");
-    }
-    await syncRemindersAfterWrite(c, { companyId, taskId: id, userId });
-    if (result.correction) return c.json({ correction: result.correction });
-    return c.body(null, 204);
-  }
-
-  // #691: deleting is the `records.delete` capability, checked by the route gate.
-  // The creator no longer deletes on that ground alone.
-
-  // T3: `delete_task` soft-deletes the task, soft-deletes its generic
-  // attachment rows (D19), AND writes the `task_deleted` event in ONE atomic
-  // transaction. This is the T3 atomicity guarantee: a partial failure can
-  // never leave live attachment rows whose owning task is gone leaking into the
-  // D21/T7.2 conversation gallery (the generic arm filters
-  // attachments.deleted_at IS NULL). The DB tasks_broadcast trigger fires
-  // `task.changed` for free (T1.3). It never touches messages.done_at.
-  const { data, error } = await db.rpc("delete_task", {
-    p_company_id: companyId,
-    p_task_id: id,
-    p_actor_user_id: userId,
-  });
-  if (error) throw new Error(`delete_task failed: ${error.message}`);
-  const result = parseTaskOutcome(data);
+    }),
+    "task delete",
+  ));
   if (result.outcome === "not_found") {
     // Lost a race with a concurrent delete — already gone.
     return errorResponse(c, "not_found", "No such task.");
   }
+  await recordAuditFromRequest(db, c, {
+    companyId,
+    action: "record.deleted",
+    targetType: "task",
+    targetId: id,
+  });
   // #237: a deleted job reminds nobody. The RPC clears the queue on a
   // soft-deleted task, so this is the same call every other write makes.
   await syncRemindersAfterWrite(c, { companyId, taskId: id, userId });

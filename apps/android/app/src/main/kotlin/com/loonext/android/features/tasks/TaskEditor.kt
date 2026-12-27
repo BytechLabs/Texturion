@@ -94,6 +94,8 @@ internal class TaskEditor(
     fun close() {
         open = false
         scopeAsk?.complete(TaskScope.This)
+        if (deleted) correction?.let(::sayDeleted)
+        correction = null
     }
 
     fun report(message: String?) {
@@ -102,7 +104,9 @@ internal class TaskEditor(
 
     fun correctionHandled() {
         correction = null
-        if (deleted) onDeleted()
+        if (!deleted) return
+        sayDeleted(told = null)
+        onDeleted()
     }
 
     fun rename(title: String) = save { mutations.rename(companyId, taskId, title, it) }
@@ -340,10 +344,10 @@ internal class TaskEditor(
             try {
                 val queued = turn.withLock { mutations.delete(companyId, taskId, scope) }
                 deleted = true
-                if (queued != null) {
-                    tell(queued)
+                if (open && queued != null) {
+                    correction = queued
                 } else {
-                    notice(AppStrings.translate(locale, "contactsTasks.taskDeleted"))
+                    sayDeleted(queued)
                     if (open) onDeleted()
                 }
             } catch (cancelled: CancellationException) {
@@ -355,6 +359,11 @@ internal class TaskEditor(
                 deleting = false
             }
         }
+    }
+
+    private fun sayDeleted(told: BookingCorrection?) {
+        val message = withCorrection(AppStrings.translate(locale, "contactsTasks.taskDeleted"), told, locale)
+        graph.sayDeleted(companyId, listOf(taskId), message, locale)
     }
 
     private fun save(shown: ((TaskDetail) -> TaskDetail)? = null, send: suspend (TaskScope?) -> Task) =
