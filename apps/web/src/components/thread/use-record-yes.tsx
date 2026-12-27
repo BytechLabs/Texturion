@@ -9,6 +9,7 @@ import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useQuoteDecision } from "@/lib/api/quotes";
 import type { Quote } from "@/lib/api/quotes";
+import { contactDisplayName } from "@/lib/format/phone";
 
 /**
  * "They said yes", heard on the phone (D270). It asks nothing first, so a slip is only undone.
@@ -53,6 +54,7 @@ export function useRecordYes() {
     setChoosing({ quote, said, option: null });
   }
 
+  const contact = choosing?.quote.contact;
   const dialog = choosing && (
     <ConfirmDialog
       open
@@ -62,6 +64,7 @@ export function useRecordYes() {
         setChoosing(null);
       }}
       title={t("quotes.whichPrice")}
+      description={[contact && contactDisplayName(contact, t), choosing.quote.description].filter(Boolean).join(", ")}
       confirmLabel={t("quotes.markAccepted")}
       tone="default"
       pending={isPending}

@@ -205,6 +205,8 @@ struct ResponseTimeNumber: Codable, Sendable, Identifiable {
     var phone_number_id: String = ""
     /// The number a person would recognise, e.g. "+14165551234".
     var number_e164: String = ""
+    /// What the crew calls it, when somebody named it.
+    var label: String? = nil
     var leads: Int = 0
     var answered: Int = 0
     var median_seconds: Double? = nil

@@ -104,7 +104,7 @@ export const quotesEn = {
   sendFor: "Send for {amount}",
   /* D282: several prices, and the customer picks one. */
   addPrice: "Add another price",
-  priceName: "Name",
+  priceName: "Option",
   priceNameOf: "Name of price {number}",
   priceAmountOf: "Amount of price {number}",
   removePrice: "Remove price {number}",
@@ -194,7 +194,7 @@ export const quotesFr: Translated<typeof quotesEn> = {
   quoteFor: "Soumission pour {name}",
   sendFor: "Envoyer pour {amount}",
   addPrice: "Ajouter un autre prix",
-  priceName: "Nom",
+  priceName: "Option",
   priceNameOf: "Nom du prix {number}",
   priceAmountOf: "Montant du prix {number}",
   removePrice: "Retirer le prix {number}",

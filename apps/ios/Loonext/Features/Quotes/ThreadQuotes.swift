@@ -357,7 +357,8 @@ struct AcceptedPriceSheet: View {
     var body: some View {
         ConfirmSheet(
             title: AppStrings.translate(appLocale, "quotes.whichPrice"),
-            message: nil,
+            message: [menuRowName(quote.contact?.name, quote.contact?.phone_e164), quote.description]
+                .compactMap { $0 }.joined(separator: ", "),
             confirmLabel: AppStrings.translate(appLocale, "quotes.markAccepted"),
             pending: isSaving,
             error: error,

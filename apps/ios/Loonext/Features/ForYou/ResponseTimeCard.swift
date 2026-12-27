@@ -187,9 +187,11 @@ struct ResponseTimeCard: View {
                 }
                 // #482: which line is letting people down. Slowest first, and
                 // present only when there is more than one to compare.
+                if hasBothHalves, !numbers.isEmpty { Spacer().frame(height: 8) }
                 ForEach(numbers) { number in
-                    detailRow(formatPhone(number.number_e164), ResponseTimeFormat.format(number.median_seconds, locale: appLocale))
+                    detailRow(number.label ?? formatPhone(number.number_e164), ResponseTimeFormat.format(number.median_seconds, locale: appLocale))
                 }
+                if !members.isEmpty, hasBothHalves || !numbers.isEmpty { Spacer().frame(height: 8) }
                 ForEach(members) { member in
                     detailRow(
                         member.name ?? AppStrings.translate(appLocale, "inbox.responseMemberFallback"),

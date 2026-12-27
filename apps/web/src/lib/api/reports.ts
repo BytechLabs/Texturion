@@ -46,6 +46,8 @@ export interface ResponseTimeReport {
    */
   by_number: {
     number_e164: string;
+    /** What the crew calls it, when somebody named it. */
+    label?: string | null;
     phone_number_id: string;
     leads: number;
     answered: number;

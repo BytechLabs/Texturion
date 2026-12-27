@@ -90,7 +90,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.needDescription" to
             "Say what the work is. The customer sees this.",
         "quotes.addPrice" to "Add another price",
-        "quotes.priceName" to "Name",
+        "quotes.priceName" to "Option",
         "quotes.priceNameOf" to "Name of price {number}",
         "quotes.priceAmountOf" to "Amount of price {number}",
         "quotes.removePrice" to "Remove price {number}",
@@ -931,7 +931,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.needDescription" to
             "Précisez les travaux. Le client voit cette ligne.",
         "quotes.addPrice" to "Ajouter un autre prix",
-        "quotes.priceName" to "Nom",
+        "quotes.priceName" to "Option",
         "quotes.priceNameOf" to "Nom du prix {number}",
         "quotes.priceAmountOf" to "Montant du prix {number}",
         "quotes.removePrice" to "Retirer le prix {number}",

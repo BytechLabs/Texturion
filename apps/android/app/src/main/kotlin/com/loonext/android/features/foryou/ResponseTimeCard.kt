@@ -3,7 +3,9 @@ package com.loonext.android.features.foryou
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -214,9 +216,11 @@ private fun ResponseTimeRows(report: ResponseTimeReport, onOpenUnanswered: () ->
         }
         // #482: which line is letting people down. Slowest first, and
         // present only when there is more than one to compare.
+        if (hasBothHalves && report.by_number.isNotEmpty()) Spacer(Modifier.height(8.dp))
         report.by_number.forEach { number ->
-            DetailRow(formatPhone(number.number_e164), ResponseTimeFormat.format(number.median_seconds, locale))
+            DetailRow(number.label ?: formatPhone(number.number_e164), ResponseTimeFormat.format(number.median_seconds, locale))
         }
+        if (members.isNotEmpty() && (hasBothHalves || report.by_number.isNotEmpty())) Spacer(Modifier.height(8.dp))
         members.forEach { member ->
             DetailRow(
                 member.name ?: t("inbox.responseMemberFallback"),
@@ -245,7 +249,7 @@ fun buildUnansweredLine(count: Int, locale: String): String = AppStrings.transla
 @Composable
 internal fun OpenRow(label: String, value: String? = null, onOpen: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().minimumInteractiveComponentSize().clickable(onClick = onOpen),
+        Modifier.fillMaxWidth().minimumInteractiveComponentSize().clickable(onClick = onOpen).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))

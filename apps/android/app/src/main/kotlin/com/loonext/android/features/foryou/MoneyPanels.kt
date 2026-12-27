@@ -78,7 +78,7 @@ private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: 
         note = when {
             sending -> t("quotes.sending")
             failed != null -> t(failed.note)
-            reminded -> t("quotes.reminded")
+            reminded -> t(if (overdue) "payments.lateReminded" else "quotes.reminded")
             overdue -> t(if (since == 1L) "payments.forDay" else "payments.forDays", "days" to since.toString())
             else -> null
         },
