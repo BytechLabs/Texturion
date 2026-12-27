@@ -114,6 +114,9 @@ final class DashboardScreenshotTests: XCTestCase {
         try await keepPictures("for you with panels kept open", height: 1900) { _ in
             fixture.page(day, layout: self.keptOpen("unassigned", "money_owed", "recent_calls", "response_time"))
         }
+        try await keepPictures("for you with its lines pressed", height: 1900) { _ in
+            fixture.page(day).environment(\.openPanelLines, true)
+        }
         try await keepPictures("for you being arranged", height: 844) { _ in
             ArrangeSheet(page: fixture.arrangement(self.keptOpen("money_owed")), failed: false)
         }
