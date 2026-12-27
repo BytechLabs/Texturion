@@ -128,6 +128,28 @@ describe("a task's checklist", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("A checklist can have up to 50 items."));
   });
 
+  it("says a tick didn't save when another came after it, or the task was closed", async () => {
+    const view = show([MOP, { ...BINS, done: false }]);
+    const refuse = () => {
+      let answer = () => {};
+      apiFetch.mockImplementationOnce(() => new Promise((_resolve, reject) => { answer = () => reject(new Error("no signal")); }));
+      return () => answer();
+    };
+    const first = refuse();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Mop the hall" }));
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByRole("checkbox", { name: "Empty the bins" }));
+    first();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+
+    const last = refuse();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Mop the hall" }));
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(3));
+    view.unmount();
+    last();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+  });
+
   it("only shows the list to somebody who can't change the task", () => {
     show([MOP, BINS], true);
     expect(screen.queryByRole("textbox")).toBeNull();

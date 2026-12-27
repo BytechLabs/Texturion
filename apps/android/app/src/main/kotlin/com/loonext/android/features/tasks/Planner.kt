@@ -97,6 +97,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -172,6 +173,24 @@ internal fun Planner(
         if (loaded?.first == at) loaded = at to next else refresh++
     }
 
+    /** Said here, or over the app once the planner has closed. */
+    fun say(message: String) {
+        if (scope.isActive) scope.launch { snackbar.showSnackbar(message) } else graph.taskNotices.tryEmit(TaskNotice(message))
+    }
+
+    fun offerUndo(message: String, undo: suspend () -> Unit) {
+        if (!scope.isActive) {
+            graph.taskNotices.tryEmit(TaskNotice(message, undo = undo))
+            return
+        }
+        scope.launch {
+            // The sheet about the customer's text would cover Undo until its time ran out.
+            snapshotFlow { correction }.first { it == null }
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showUndo(message, AppStrings.translate(locale, "thread.undo")) { graph.finish(undo) }
+        }
+    }
+
     /** Shows [change] at once and sends it. Null when it could not be saved, and the week is put back. */
     suspend fun send(at: LocalDate, change: BookingChange): SavedBookings? {
         val before = loaded?.takeIf { it.first == at }?.second
@@ -190,7 +209,7 @@ internal fun Planner(
             null
         } catch (cause: Exception) {
             if (before != null) show(at, before)
-            scope.launch { snackbar.showSnackbar(cause.userMessage(locale)) }
+            say(cause.userMessage(locale))
             null
         } finally {
             busy = false
@@ -200,18 +219,18 @@ internal fun Planner(
     suspend fun save(change: BookingChange, message: String) {
         val at = monday
         val saved = send(at, change) ?: return
-        // The sheet about the customer's text would cover Undo until its time ran out.
-        snapshotFlow { correction }.first { it == null }
-        snackbar.currentSnackbarData?.dismiss()
-        snackbar.showUndo(
-            saved.news(message, locale),
-            AppStrings.translate(locale, "thread.undo"),
-        ) { send(at, saved.undo) }
+        val news = saved.news(message, locale)
+        val text = saved.correction?.takeUnless { scope.isActive }?.let { correctionLine(it, locale) }
+        offerUndo(listOfNotNull(news, text).joinToString(" ")) { send(at, saved.undo) }
+    }
+
+    fun failed(cause: Exception) {
+        if (scope.isActive) sheetError = cause.userMessage(locale) else say(cause.userMessage(locale))
     }
 
     /** [current] has every day looked at in the sheet. */
     fun book(choice: BookingChoice, current: PlannerWeek, editing: PlannerBooking?) {
-        scope.launch {
+        graph.finish {
             var taskId = choice.taskId
             if (current.task(taskId) == null) {
                 busy = true
@@ -222,8 +241,8 @@ internal fun Planner(
                 } catch (cause: CancellationException) {
                     throw cause
                 } catch (cause: Exception) {
-                    sheetError = cause.userMessage(locale)
-                    return@launch
+                    failed(cause)
+                    return@finish
                 } finally {
                     busy = false
                 }
@@ -236,7 +255,7 @@ internal fun Planner(
 
     fun remove(bookings: List<PlannerBooking>, later: Boolean) {
         booking = null
-        scope.launch {
+        graph.finish {
             save(removalOf(bookings, later), AppStrings.translate(locale, "contactsTasks.planRemoved"))
         }
     }
@@ -246,13 +265,13 @@ internal fun Planner(
         val at = monday
         busy = true
         sheetError = null
-        scope.launch {
+        graph.finish {
             try {
                 work(at)
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
-                sheetError = cause.userMessage(locale)
+                failed(cause)
             } finally {
                 busy = false
             }
@@ -261,17 +280,14 @@ internal fun Planner(
 
     fun undoable(message: String, undo: suspend () -> PlannerWeek) {
         val at = monday
-        scope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.showUndo(message, AppStrings.translate(locale, "thread.undo")) {
-                try {
-                    show(at, undo())
-                    refresh++
-                } catch (cause: CancellationException) {
-                    throw cause
-                } catch (cause: Exception) {
-                    scope.launch { snackbar.showSnackbar(cause.userMessage(locale)) }
-                }
+        offerUndo(message) {
+            try {
+                show(at, undo())
+                refresh++
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (cause: Exception) {
+                say(cause.userMessage(locale))
             }
         }
     }
@@ -428,7 +444,7 @@ internal fun Planner(
                 onDismiss = { moving = null },
                 onMove = { change, message ->
                     moving = null
-                    scope.launch { save(change, message) }
+                    graph.finish { save(change, message) }
                 },
             )
         }
@@ -442,11 +458,11 @@ internal fun Planner(
             onDismiss = { filling = false },
             onBook = { change, message ->
                 filling = false
-                scope.launch { save(change, message) }
+                graph.finish { save(change, message) }
             },
         )
     }
-    correction?.let { BookingCorrectionSheet(it, graph.api, companyId, onClose = { correction = null }) }
+    correction?.let { BookingCorrectionSheet(it, graph, companyId, onClose = { correction = null }) }
     val off = offFor
     if (off != null && week != null) {
         TimeOffSheet(
