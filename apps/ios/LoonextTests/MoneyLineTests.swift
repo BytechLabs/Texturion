@@ -49,6 +49,29 @@ final class MoneyLineTests: XCTestCase {
         XCTAssertEqual(shown.main?.label, "Send for $480")
     }
 
+    func testAYesHeardOnThePhoneIsInTheMenuOfAnOpenQuote() throws {
+        var steps: [String] = []
+        let shown = line(try quote("sent", ["remind", "revise", "accept", "decline", "withdraw"])) { step in
+            if case .saidYes = step { steps.append("yes") }
+        }
+        XCTAssertEqual(shown.more.map(\.label), ["Change", "They said yes", "They said no", "Withdraw"])
+        shown.more.first { $0.id == "accept" }?.onSelect()
+        XCTAssertEqual(steps, ["yes"])
+    }
+
+    func testAnAnswerSaysWhoWroteItDown() {
+        func said(_ type: String, by actor: String?) -> String {
+            let event = ConversationEvent(
+                id: "e1", conversation_id: "c1", actor_user_id: actor, type: type, payload: .object([:]),
+                created_at: "2026-07-01T09:00:00Z"
+            )
+            return quoteEventLine(event, actor: "Dana")
+        }
+        XCTAssertEqual(said("quote_accepted", by: nil), "They said yes to the quote")
+        XCTAssertEqual(said("quote_accepted", by: "u1"), "Dana noted that they said yes")
+        XCTAssertEqual(said("quote_declined", by: "u1"), "Dana noted that they said no")
+    }
+
     func testHowAQuoteEndedIsInItsTitle() throws {
         let said = [
             ("declined", "Said no to $480"),

@@ -126,6 +126,8 @@ fun threadQuotes(
     draftOpen: Boolean,
     onCloseDraft: () -> Unit,
     onNotice: (String) -> Unit,
+    /** A change that can be taken back: what happened, and the way back. */
+    onUndoable: (String, () -> Unit) -> Unit,
     /** A sent quote goes out as an ordinary text the timeline does not know of. */
     onSent: () -> Unit,
     /** Sends a text that never arrived again. */
@@ -228,6 +230,26 @@ fun threadQuotes(
         }
     }
 
+    /** Answers that need no question first. */
+    fun answer(id: String, path: String, then: () -> Unit = {}) {
+        coroutines.launch {
+            try {
+                repo.decide(companyId, id, path, reason = null)
+                haptics.confirm()
+                then()
+            } catch (cause: Exception) {
+                onNotice(cause.userMessage(locale))
+            } finally {
+                refreshKey++
+            }
+        }
+    }
+
+    /** Heard on the phone. The line then offers to book the work, so a slip is only undone. */
+    fun recordYes(id: String) = answer(id, "accept") {
+        onUndoable(AppStrings.translate(locale, "quotes.markAccepted")) { answer(id, QuoteDecision.Undo.path) }
+    }
+
     fun decide(pending: PendingQuoteDecision) {
         val declineReason = reason.trim().takeIf { pending.action == QuoteDecision.Decline }
         deciding = true
@@ -265,6 +287,7 @@ fun threadQuotes(
             onBook = onBook,
             onAskForPayment = onAskForPayment?.let { ask -> { ask(quote) } },
             canCharge = canCharge,
+            onSaidYes = { recordYes(quote.id) },
             onDecision = { action ->
                 reason = ""
                 decisionError = null
@@ -409,6 +432,7 @@ internal fun quoteLine(
     onBook: (taskId: String) -> Unit,
     onAskForPayment: (() -> Unit)?,
     canCharge: Boolean = true,
+    onSaidYes: () -> Unit,
     onDecision: (QuoteDecision) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -437,9 +461,10 @@ internal fun quoteLine(
     val rest = buildList {
         if (allowed("revise") && open) add(LineAction(t("quotes.change"), onSelect = onRevise))
         if (allowed("edit")) add(LineAction(t("quotes.change"), onSelect = onEdit))
+        if (allowed("accept")) add(LineAction(t("quotes.markAccepted"), onSelect = onSaidYes))
         listOfNotNull(
-            QuoteDecision.Withdraw.takeIf { allowed("withdraw") },
             QuoteDecision.Decline.takeIf { allowed("decline") },
+            QuoteDecision.Withdraw.takeIf { allowed("withdraw") },
             QuoteDecision.Undo.takeIf { canUndoAcceptance(quote, now) },
         ).forEach { action -> add(LineAction(t(action.label)) { onDecision(action) }) }
         if (allowed("delete")) add(LineAction(t("quotes.deleteDraft"), destructive = true, onSelect = onDelete))

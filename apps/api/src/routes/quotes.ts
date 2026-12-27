@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
 
-import { billingCurrencyOf, canRemindAboutQuote, effectiveQuoteStatus, estimateSegments, isQuoteOutstanding, QUOTE_STATUSES, quoteReminderSms, quoteSms, resolveLocale, stateMachines } from '@loonext/shared';
+import { billingCurrencyOf, canRemindAboutQuote, effectiveQuoteStatus, estimateSegments, isQuoteOutstanding, QUOTE_STATUSES, quoteReminderSms, quoteSms, resolveLocale, roleHasCapability, stateMachines } from '@loonext/shared';
 import type { MemberRole, QuoteState } from '@loonext/shared';
 
 import { getDb } from "../db";
@@ -20,6 +20,7 @@ import { mintPublicLink } from "../public-links/tokens";
 import { claimMessageRetry, dispatchOutbound, gateOutboundSend, runPreSendGates, STUCK_SEND_SECONDS } from "../messaging/send";
 import { CARRIED_BY_EMBED, failedText } from "../messaging/failed-text";
 import type { CarriedBy } from "../messaging/failed-text";
+import { startQuotedWork } from "../tasks/quoted-work";
 import { conversationForContact } from "./compose";
 import { insertConversationEvents } from "./core/events";
 import { parseJsonBody, pathUuid, unwrap } from "./core/http";
@@ -51,7 +52,7 @@ import { workspaceCurrency } from "./payments";
 
 const QUOTE_COLUMNS =
   "id,conversation_id,contact_id,amount_cents,currency,description," +
-  "status,expires_at,sent_at,viewed_at,decided_at,decided_by_name,decline_reason,created_by,created_at,updated_at," +
+  "status,expires_at,sent_at,viewed_at,decided_at,decided_by_name,decided_by_user_id,decline_reason,created_by,created_at,updated_at," +
   `sending_at,message_id,reminded_at,replaces_quote_id,${CARRIED_BY_EMBED}`;
 
 /** Who it is for, so a list of quotes reads as a list of people. */
@@ -79,6 +80,7 @@ interface QuoteRow extends QuoteState {
   sent_at: string | null;
   reminded_at: string | null;
   replaces_quote_id: string | null;
+  decided_by_user_id: string | null;
   [key: string]: unknown;
 }
 
@@ -106,12 +108,15 @@ function withEffectiveStatus(
   role: MemberRole,
 ): Record<string, unknown> {
   const status = effectiveQuoteStatus(row, now);
-  const actions = stateMachines.allowedActions(stateMachines.quoteMachine, status, role);
+  const actions = [...stateMachines.allowedActions(stateMachines.quoteMachine, status, role)];
   // Once they opened it, or its time ran out, what became of the text says nothing.
   const failed = status === "draft" || status === "sent" ? failedText(message_id, message) : null;
   // A draft on its way out. One whose text never arrived is still theirs to change or delete.
   const locked = status === "draft" && (sending_at !== null || (message_id !== null && failed === null));
   const offerExpired = Date.parse(row.expires_at) <= now.getTime();
+  // A yes heard on the phone is taken back by whoever can record one. One the
+  // customer gave themselves stays with those who run the business.
+  if (canTakeBackYes(row, role) && !actions.includes("undo_acceptance")) actions.push("undo_acceptance");
   return {
     ...row,
     effective_status: status,
@@ -122,6 +127,11 @@ function withEffectiveStatus(
       (action !== "remind" || canRemindAboutQuote(row, now))
     ),
   };
+}
+
+function canTakeBackYes(row: Pick<QuoteRow, "status" | "decided_by_user_id">, role: MemberRole): boolean {
+  if (row.status !== "accepted") return false;
+  return roleHasCapability(role, row.decided_by_user_id === null ? "settings.manage" : "conversations.send");
 }
 
 export const createSchema = z.object({
@@ -282,8 +292,8 @@ async function requireQuoteTextAccess(c: Context<AppEnv>) {
   const id = pathUuid(c, "id");
   const companyId = c.get("companyId");
   const db = getDb(getEnv(c.env));
-  const [quote] = unwrap<{ conversation_id: string }[]>(
-    await db.from("quotes").select("conversation_id")
+  const [quote] = unwrap<Pick<QuoteRow, "id" | "conversation_id" | "message_id" | "description" | "status" | "decided_by_user_id">[]>(
+    await db.from("quotes").select("id,conversation_id,message_id,description,status,decided_by_user_id")
       .eq("company_id", companyId).eq("id", id).limit(1),
     "quote lookup",
   );
@@ -297,7 +307,7 @@ async function requireQuoteTextAccess(c: Context<AppEnv>) {
     conversationId: quote.conversation_id,
     need: "text",
   });
-  return { db, companyId, id };
+  return { db, companyId, id, quote };
 }
 
 /** The text that carried a quote and never arrived. */
@@ -406,8 +416,34 @@ quotesRoutes.post("/quotes/:id/decline", requireCapability("conversations.send")
   return c.json({ declined: true });
 });
 
-quotesRoutes.post("/quotes/:id/undo-acceptance", requireCapability("settings.manage"), async (c) => {
-  const { db, companyId, id } = await requireQuoteTextAccess(c);
+/** The customer said yes on the phone, so there is no link to say it from. */
+quotesRoutes.post("/quotes/:id/accept", requireCapability("conversations.send"), async (c) => {
+  const { db, companyId, id, quote } = await requireQuoteTextAccess(c);
+  const userId = c.get("userId");
+  const accepted = unwrap<boolean>(await db.rpc("api_record_quote_decision", {
+    p_company_id: companyId,
+    p_quote_id: id,
+    p_decision: "accepted",
+    p_actor: userId,
+    p_link_id: null,
+    p_name: null,
+    p_reason: null,
+    p_country: null,
+  }), "quote yes on the phone");
+  if (!accepted) {
+    return errorResponse(c, "conflict", "This quote can no longer be accepted.", {
+      key: "apiRefusals.quoteAcceptUnavailable",
+    });
+  }
+  await startQuotedWork(c, { companyId, actorId: userId, quote });
+  return c.json({ accepted: true });
+});
+
+quotesRoutes.post("/quotes/:id/undo-acceptance", requireCapability("conversations.send"), async (c) => {
+  const { db, companyId, id, quote } = await requireQuoteTextAccess(c);
+  if (quote.status === "accepted" && !canTakeBackYes(quote, c.get("role"))) {
+    return errorResponse(c, "forbidden", "Insufficient role for this action.");
+  }
   const reopened = unwrap<boolean>(await db.rpc("api_undo_quote_acceptance", {
     p_company_id: companyId,
     p_quote_id: id,

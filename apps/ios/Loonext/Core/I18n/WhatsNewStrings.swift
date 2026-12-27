@@ -3,10 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
-            "whatsNew.automaticTextsStartOffTitle": "Automatic texts are off until you turn them on",
-            "whatsNew.automaticTextsStartOffBody": "“Text the customer back” in an emergency and “Ask how it went after a task” are now off, unless you had set them yourself. Your team still gets the emergency alert. Turn on what you want in Settings.",
-            "whatsNew.codeBeforeDeletingTitle": "A code before anything is gone for good",
-            "whatsNew.codeBeforeDeletingBody": "Deleting forever, erasing a customer, deleting more than 50 things in an hour and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes.",
+            "whatsNew.yesOnThePhoneTitle": "A yes on the phone counts too",
+            "whatsNew.yesOnThePhoneBody": "When a customer says yes to a quote in a call, press the quote and choose “They said yes”. The work is ready to book, and Undo takes back a slip.",
             "whatsNew.forYouInOneListTitle": "For you is one short list",
             "whatsNew.forYouInOneListBody": "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
             "whatsNew.inviteWithALinkTitle": "Invite somebody with a link",
@@ -29,10 +27,8 @@ enum WhatsNewStrings {
             "whatsNew.tasksOneListBody": "Your tasks are in one list, soonest first. Search by customer or address, and add one by typing “Fix Maria’s sink tomorrow 9am”. It replaces the board, calendar, map and saved views.",
         ],
         frCA: [
-            "whatsNew.automaticTextsStartOffTitle": "Les textos automatiques sont désactivés au départ",
-            "whatsNew.automaticTextsStartOffBody": "La réponse au client en cas d’urgence et « Demander comment ça s’est passé » sont désactivées, sauf si vous les aviez réglées. Votre équipe reçoit toujours l’alerte. Activez ce que vous voulez dans les paramètres.",
-            "whatsNew.codeBeforeDeletingTitle": "Un code avant de supprimer pour de bon",
-            "whatsNew.codeBeforeDeletingBody": "Un code, reçu par courriel ou donné par votre application d’authentification, est demandé pour supprimer définitivement, effacer un client, supprimer plus de 50 choses en une heure ou nommer un administrateur.",
+            "whatsNew.yesOnThePhoneTitle": "Un oui au téléphone compte aussi",
+            "whatsNew.yesOnThePhoneBody": "Quand un client dit oui à un devis au téléphone, touchez le devis et choisissez « Le client a dit oui ». Le travail est prêt à planifier, et Annuler corrige une erreur.",
             "whatsNew.forYouInOneListTitle": "Pour vous tient en une courte liste",
             "whatsNew.forYouInOneListBody": "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
             "whatsNew.inviteWithALinkTitle": "Invitez quelqu’un avec un lien",
