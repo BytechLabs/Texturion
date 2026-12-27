@@ -666,7 +666,7 @@ function addressParams(a: z.infer<typeof addressSchema> | null | undefined) {
   };
 }
 
-const createSchema = z
+export const createSchema = z
   .object({
   // At most one source (D64): a message, or an answered call. With neither the
   // task is standalone (#689) and needs a title.
@@ -715,7 +715,7 @@ const createSchema = z
     },
   );
 
-const patchSchema = z
+export const patchSchema = z
   .object({
     // `done` is accepted only for a task with no message (D64); for a message
     // task the PATCH rejects it below so a mis-wired client never silently
@@ -1889,7 +1889,7 @@ interface TaskBulkResult {
   completed_tasks?: TaskCompletion[];
 }
 
-const taskBulkSchema = z
+export const taskBulkSchema = z
   .object({
     action: z.enum([
       "mark_done",
@@ -3234,7 +3234,7 @@ async function editTaskSeries(
   }
 }
 
-const taskTagBodySchema = z
+export const taskTagBodySchema = z
   .object({
     tag_id: z.uuid().optional(),
     name: z.string().trim().min(1).max(50).optional(),
@@ -3359,9 +3359,11 @@ tasksRoutes.delete(
   },
 );
 
+export const confirmationSchema = z.strictObject({ confirmed: z.boolean() });
+
 tasksRoutes.put("/tasks/:id/confirmation", requireCapability("conversations.note"), async (c) => {
   const db = getDb(getEnv(c.env));
-  const { confirmed } = await parseJsonBody(c, z.strictObject({ confirmed: z.boolean() }));
+  const { confirmed } = await parseJsonBody(c, confirmationSchema);
   const result = parseTaskOutcome(unwrap(await db.rpc("api_set_task_confirmation", {
     p_company_id: c.get("companyId"),
     p_task_id: pathUuid(c, "id"),
@@ -3393,6 +3395,8 @@ tasksRoutes.put("/tasks/:id/confirmation", requireCapability("conversations.note
  * gone, and a response that returned before the queue was cleared would show
  * them a reminder they had just cancelled.
  */
+export const remindersSchema = z.object({ off: z.boolean() });
+
 tasksRoutes.put(
   "/tasks/:id/reminders",
   requireCapability("conversations.note"),
@@ -3403,7 +3407,7 @@ tasksRoutes.put(
     const env = getEnv(c.env);
     const db = getDb(env);
 
-    const { off } = await parseJsonBody(c, z.object({ off: z.boolean() }));
+    const { off } = await parseJsonBody(c, remindersSchema);
 
     // An RPC rather than a column write so the task history can say who
     // flipped it (#689 E).

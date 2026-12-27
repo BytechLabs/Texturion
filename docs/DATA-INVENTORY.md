@@ -206,6 +206,7 @@ feature cannot ship undisclosed.
 | **Supabase / AWS us-east-1** | Everything stored | Database, auth, file storage |
 | **Cloudflare** | Everything in transit and the Worker runtime. Workers AI also receives message threads (suggested replies and conversation catch-ups), message text (task details), voicemail audio (transcripts), voicemail transcripts (suggested replies, voicemail intake and job addresses), and a crew member's own dictation after a call (call wrap-ups). Voicemail intake defaults to off. | Hosting and AI. Workers AI runs in the same account and network boundary. |
 | **Stripe** | Billing identifiers, no card data held by us | Payments |
+| **Amazon Web Services (SES)** | Email addresses and notification copy | Transactional email (D266) |
 | **Resend** | Email addresses and notification copy | Transactional email |
 | **Firebase Cloud Messaging** | Push tokens and notification payloads (sender name, message snippet) | Push to Android and iOS |
 | **PostHog** | Cookieless event counts from the web app, and scrubbed error reports (stack traces, request ids) from the web app, the API Worker and both mobile apps. No message content, names, or numbers | Product analytics and error tracking (D146) |

@@ -24,7 +24,7 @@ const shiftWindow = z.object({ start: localTime, end: localTime });
 const shift = z.object({
   start: localTime.nullable(), end: localTime.nullable(), breaks: z.array(shiftWindow).max(6),
 });
-const shiftRequest = range.extend({
+export const shiftRequest = range.extend({
   revision: z.number().int().nonnegative(), worker_id: id, weekday: z.number().int().min(1).max(7),
   shift: shift.nullable(),
 });
@@ -45,7 +45,7 @@ const detail = taskVersion.extend({
   windows: z.array(z.object({ start: timestamp, end: timestamp })
     .refine((w) => Date.parse(w.start) < Date.parse(w.end))).max(20),
 });
-const request = range.extend({
+export const request = range.extend({
   revision: z.number().int().nonnegative(),
   blocks: z.array(change).max(100).refine((rows) => new Set(rows.map((row) => row.id)).size === rows.length),
   details: z.array(detail).max(100).refine((rows) => new Set(rows.map((row) => row.task_id)).size === rows.length),
