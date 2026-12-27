@@ -235,6 +235,11 @@ export function useCancelScheduledMessage() {
         onUndo: () => restore.mutate({ id, canceled_at: receipt.canceled_at }),
       });
     },
+    onError: () => {
+      // It still goes out, or already did, so show where it stands.
+      void refresh();
+      toast.error(t("thread.scheduledUpdateFailed"));
+    },
   });
 }
 
