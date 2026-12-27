@@ -43,16 +43,16 @@ enum WhatsNewStrings {
             "whatsNew.doThisAgainBody": "Un entretien annuel est terminé? Ouvrez la tâche, touchez Refaire cette tâche, puis tous les 3 mois, tous les 6 mois ou chaque année. Elle revient avec le client et l’adresse, et ouvre la dernière avec ses photos.",
             "whatsNew.weekCarriesOnTitle": "La semaine prochaine, comme celle d’avant",
             "whatsNew.weekCarriesOnBody": "Un travail de plusieurs jours continue. Ouvrez la semaine prochaine dans le Planificateur et touchez Tout planifier : mêmes jours, mêmes heures, mêmes personnes. Décochez ce qui est terminé et planifiez le reste.",
-            "whatsNew.chaseFromForYouTitle": "Relancez un devis depuis Pour vous",
-            "whatsNew.chaseFromForYouBody": "Touchez un devis sans réponse pour noter un oui. Un devis, un rappel ou une demande de paiement qui n’a jamais atteint votre client le dit maintenant, et « Renvoyer » réessaie.",
+            "whatsNew.chaseFromForYouTitle": "Relancez une soumission depuis Pour vous",
+            "whatsNew.chaseFromForYouBody": "Touchez une soumission sans réponse pour noter un oui. Une soumission, un rappel ou une demande de paiement qui n’a jamais atteint votre client le dit maintenant, et « Renvoyer » réessaie.",
             "whatsNew.bookFromTheTaskTitle": "Planifiez une visite sans quitter la tâche",
             "whatsNew.bookFromTheTaskBody": "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va. Un jour de plus? « Ajouter un jour » reprend les mêmes personnes et heures. « Annuler » remet tout.",
             "whatsNew.crewsShareARowTitle": "Une équipe tient sur une ligne dans le Planificateur",
             "whatsNew.crewsShareARowBody": "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
             "whatsNew.plannerOpensAheadTitle": "Le Planificateur s’ouvre là où il y a du travail",
             "whatsNew.plannerOpensAheadBody": "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi. Chaque visite dit pour qui elle est et la rue. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
-            "whatsNew.quotesFollowUpTitle": "Les devis font leur propre suivi",
-            "whatsNew.quotesFollowUpBody": "Proposez jusqu’à trois prix : le client en choisit un. Les rappels après 3 et 7 jours s’arrêtent quand il répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
+            "whatsNew.quotesFollowUpTitle": "Les soumissions font leur propre suivi",
+            "whatsNew.quotesFollowUpBody": "Proposez jusqu’à trois prix : le client en choisit un. Les rappels après 3 et 7 jours s’arrêtent quand il répond. S’il dit oui au téléphone, touchez la soumission et choisissez « Le client a dit oui ».",
         ]
     )
 }

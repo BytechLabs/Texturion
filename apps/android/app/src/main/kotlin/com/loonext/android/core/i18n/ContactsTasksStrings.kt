@@ -1242,7 +1242,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.addAName" to "Ajouter un nom",
         "contactsTasks.addAnAddress" to "Ajouter une adresse",
         "contactsTasks.businessPlaceholder" to "Pour qui il travaille, le cas échéant",
-        "contactsTasks.emailPlaceholder" to "Pour les devis et les reçus",
+        "contactsTasks.emailPlaceholder" to "Pour les soumissions et les reçus",
         "contactsTasks.notesPlaceholder" to
             "Code de portail, nom du chien, plage d'arrivée préférée…",
         "contactsTasks.searchNameOrNumber" to "Nom, numéro ou adresse",

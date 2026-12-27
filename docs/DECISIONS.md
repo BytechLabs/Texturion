@@ -12476,3 +12476,9 @@ Somebody whose account was taken over, or closed by mistake, gets their workspac
 - **Nothing of the copy is kept.** No last snapshot is made of it. Who needs another look opens another copy. What was read of the one company goes after seven days, or after 30 when the restore was never written, and always once it shows a day more than 90 days ago. So a backup never lives longer than the legal pages say.
 - **The function has no way to the internet and no password.** It signs in with tokens that last fifteen minutes, as the owner only on a copy. The portal's key can start the state machine and nothing else, and it is switched off by itself after more than ten starts in an hour.
 - **A migration that adds a table needs a line in `restore.tables`** that says whether its rows come back, and a new rule for unique values needs one in `restore.uniques`. `supabase/tests/one_company_restore.test.sql` names what was forgotten.
+
+## D288 - In French a quote is a soumission
+
+Crews in Quebec say "soumission", and our website already did. The apps, the texts to customers,
+the notifications and the activity log say it too, never "devis", and agree with it
+("envoyée", "retirée").

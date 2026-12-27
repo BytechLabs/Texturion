@@ -701,11 +701,11 @@ enum InboxStrings {
             "inbox.leadSourcesCover": "Dites où chaque numéro est annoncé",
 
             // --- Quotes (#354 PipelineCard.swift) ----------------------------------------------
-            "inbox.pipelineTitle": "Devis acceptés",
+            "inbox.pipelineTitle": "Soumissions acceptées",
             "inbox.pipelineWindow": "30 derniers jours",
             "inbox.pipelineWonOf": "{won} sur {quoted} en 30 jours",
             "inbox.pipelineWinRate":
-                "Vous gagnez {rate} % des devis qui obtiennent une réponse.",
+                "Vous gagnez {rate} % des soumissions qui obtiennent une réponse.",
             "inbox.pipelineBefore": "C'était {rate} % les 30 jours d'avant.",
             "inbox.pipelineChase": "En attente de suivi",
             "inbox.pipelineOpenConversation": "Ouvrir la conversation",

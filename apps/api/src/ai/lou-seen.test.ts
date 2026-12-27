@@ -279,7 +279,7 @@ describe("what a record is called", () => {
     const whole = await see([quote], { quotes: [{ lou_id: id(1), who: "Avery Stone", amount: 12_000, currency: "cad", about: "Robinet", at: WHEN }] }, "fr");
     expect(nobody[0]?.names.get(id(1))).toBeUndefined();
     expect(moneyless[0]?.names.get(id(1))).toBeUndefined();
-    expect(whole[0]?.names.get(id(1))?.name).toMatch(/^Devis de 120,00\s\$ pour Avery Stone$/u);
+    expect(whole[0]?.names.get(id(1))?.name).toMatch(/^Soumission de 120,00\s\$ pour Avery Stone$/u);
     expect(whole[0]?.names.get(id(1))?.which).toBe(`Robinet, ${when("fr")}`);
   });
 

@@ -680,11 +680,11 @@ object InboxStrings : AppStrings.Section {
         "inbox.leadSourcesCover" to "Dites où chaque numéro est annoncé",
 
         // --- The quote pipeline ---------------------------------------------------------------------
-        "inbox.pipelineTitle" to "Devis acceptés",
+        "inbox.pipelineTitle" to "Soumissions acceptées",
         "inbox.pipelineWindow" to "30 derniers jours",
         "inbox.pipelineWonOf" to "{won} sur {quoted} en 30 jours",
         "inbox.pipelineWinRate" to
-            "Vous gagnez {rate} % des devis qui obtiennent une réponse.",
+            "Vous gagnez {rate} % des soumissions qui obtiennent une réponse.",
         "inbox.pipelineBefore" to "C'était {rate} % les 30 jours d'avant.",
         "inbox.pipelineChase" to "En attente de suivi",
         "inbox.pipelineOpenConversation" to "Ouvrir la conversation",

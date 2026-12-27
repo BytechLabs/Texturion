@@ -456,7 +456,7 @@ export const domainFr: Translated<typeof domainEn> = {
   reminderOffsetHours: "{count} heures avant",
   reminderOffsetMinutes: "{count} minutes avant",
   panelLeadSources: "D'où viennent vos clients",
-  panelPipeline: "Devis acceptés",
+  panelPipeline: "Soumissions acceptées",
   panelRecentCalls: "Appels récents",
   panelResponseTime: "Temps de réponse",
   panelSatisfaction: "Satisfaction",

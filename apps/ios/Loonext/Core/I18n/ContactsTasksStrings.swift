@@ -1160,7 +1160,7 @@ enum ContactsTasksStrings {
             "contactsTasks.addAName": "Ajouter un nom",
             "contactsTasks.addAnAddress": "Ajouter une adresse",
             "contactsTasks.businessPlaceholder": "Pour qui il travaille, le cas échéant",
-            "contactsTasks.emailPlaceholder": "Pour les devis et les reçus",
+            "contactsTasks.emailPlaceholder": "Pour les soumissions et les reçus",
             "contactsTasks.notesPlaceholder":
                 "Code de portail, nom du chien, plage d'arrivée préférée…",
             "contactsTasks.searchNameOrNumber": "Nom, numéro ou adresse",

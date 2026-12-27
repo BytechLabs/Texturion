@@ -1145,7 +1145,7 @@ object DomainStrings : AppStrings.Section {
 
         // ── Which measures a member may put away (#540) ──────────────────────
         "domain.panelResponseTime" to "Temps de réponse",
-        "domain.panelPipeline" to "Devis acceptés",
+        "domain.panelPipeline" to "Soumissions acceptées",
         "domain.panelSatisfaction" to "Satisfaction",
         "domain.panelLeadSources" to "D'où viennent vos clients",
         "domain.panelRecentCalls" to "Appels récents",
