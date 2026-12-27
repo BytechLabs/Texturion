@@ -23,16 +23,17 @@ import { describe, expect, it } from "vitest";
 
 import { AI_DISCLOSURES } from "@loonext/shared";
 import { AI_UNIT_COST_CENTS } from "../billing/costs";
-import { VOICEMAIL_INTAKE_MODEL } from "../calls/voicemail-intake";
+import { VOICEMAIL_INTAKE_FALLBACK_MODEL, VOICEMAIL_INTAKE_MODEL } from "../calls/voicemail-intake";
 import { VOICEMAIL_TRANSCRIPT_FALLBACK_MODEL, VOICEMAIL_TRANSCRIPT_MODEL } from "../calls/voicemail-transcript";
 import { DEFAULT_AI_SETTINGS } from "./settings";
 import { AI_USAGE_FEATURES } from "./usage";
-import { SUGGEST_REPLY_CONTEXT_MESSAGES, SUGGEST_REPLY_MODEL } from "../messaging/reply-suggestions";
+import { SUGGEST_REPLY_CONTEXT_MESSAGES, SUGGEST_REPLY_FALLBACK_MODEL, SUGGEST_REPLY_MODEL } from "../messaging/reply-suggestions";
 import {
   THREAD_SUMMARY_CONTEXT_MESSAGES,
+  THREAD_SUMMARY_FALLBACK_MODEL,
   THREAD_SUMMARY_MODEL,
 } from "../messaging/thread-summary";
-import { ENRICHMENT_MODEL } from "../tasks/enrichment";
+import { ENRICHMENT_FALLBACK_MODEL, ENRICHMENT_MODEL } from "../tasks/enrichment";
 
 /**
  * The English and French sentences behind a disclosure key.
@@ -74,8 +75,8 @@ describe("every AI feature is publicly disclosed", () => {
   it("names the models the code actually calls", () => {
     const models = new Map(AI_DISCLOSURES.map((row) => [row.key, row.models]));
 
-    expect(models.get("suggest_reply")).toEqual([SUGGEST_REPLY_MODEL]);
-    expect(models.get("enrich")).toEqual([ENRICHMENT_MODEL]);
+    expect(models.get("suggest_reply")).toEqual([SUGGEST_REPLY_MODEL, SUGGEST_REPLY_FALLBACK_MODEL]);
+    expect(models.get("enrich")).toEqual([ENRICHMENT_MODEL, ENRICHMENT_FALLBACK_MODEL]);
     // The fallback is named too. It is a real model that real audio reaches,
     // and a disclosure listing only the happy path has a hole in it exactly
     // when something has gone wrong.
@@ -83,8 +84,8 @@ describe("every AI feature is publicly disclosed", () => {
       VOICEMAIL_TRANSCRIPT_MODEL,
       VOICEMAIL_TRANSCRIPT_FALLBACK_MODEL,
     ]);
-    expect(models.get("voicemail_intake")).toEqual([VOICEMAIL_INTAKE_MODEL]);
-    expect(models.get("thread_summary")).toEqual([THREAD_SUMMARY_MODEL]);
+    expect(models.get("voicemail_intake")).toEqual([VOICEMAIL_INTAKE_MODEL, VOICEMAIL_INTAKE_FALLBACK_MODEL]);
+    expect(models.get("thread_summary")).toEqual([THREAD_SUMMARY_MODEL, THREAD_SUMMARY_FALLBACK_MODEL]);
   });
 
   it("#247 — the catch-up's disclosure states the window it actually sends", () => {

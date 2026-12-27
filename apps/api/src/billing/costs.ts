@@ -153,13 +153,13 @@ export const UNIT_COST_CENTS = {
  */
 export const AI_UNIT_COST_CENTS = {
   /**
-   * Task enrichment on `@cf/meta/llama-3.2-1b-instruct`
-   * ($0.027/M in, $0.201/M out). Output is capped at 256 tokens
-   * (ENRICHMENT_MAX_OUTPUT_TOKENS); input is one task's text, taken generously
-   * at ~1,000 tokens. 1000x0.027/1e6 + 256x0.201/1e6 = $0.0000785 ⇒ 0.008c,
-   * carried at 0.01c.
+   * Task enrichment on `@cf/google/gemma-4-26b-a4b-it` ($0.1/M in, $0.3/M
+   * out), then the 8B Llama when that answer can't be used. Output is capped at
+   * 256 tokens (ENRICHMENT_MAX_OUTPUT_TOKENS); input is one task's text, taken
+   * generously at ~1,000 tokens. Both calls: $0.000177 + $0.000143 = $0.00032
+   * ⇒ 0.032c, carried at 0.04c.
    */
-  enrich: 0.01,
+  enrich: 0.04,
   /**
    * Reply drafting on `@cf/meta/llama-3.1-8b-instruct-fast`
    * ($0.045/M in, $0.384/M out) — the expensive shape, and the one that scales
@@ -170,9 +170,11 @@ export const AI_UNIT_COST_CENTS = {
    * (SUGGEST_REPLY_MAX_MESSAGE_CHARS) + a 500-char draft + the business
    * description ⇒ ~8,500 chars ⇒ ~2,125 tokens. Output is capped at 700
    * (SUGGEST_REPLY_MAX_OUTPUT_TOKENS).
-   * 2125x0.045/1e6 + 700x0.384/1e6 = $0.000364 ⇒ 0.036c, carried at 0.04c.
+   * 2125x0.045/1e6 + 700x0.384/1e6 = $0.000364, and the same bounds on the
+   * fallback, `@cf/google/gemma-4-26b-a4b-it`, add $0.000423 ⇒ 0.079c, carried
+   * at 0.08c.
    */
-  suggest_reply: 0.04,
+  suggest_reply: 0.08,
   /**
    * Voicemail transcription on `@cf/openai/whisper-large-v3-turbo`
    * ($0.0005 per audio minute). Nothing bounds recording length in-product, so
@@ -192,7 +194,8 @@ export const AI_UNIT_COST_CENTS = {
    * Input is the stored transcript, bounded by
    * VOICEMAIL_INTAKE_MAX_TRANSCRIPT_CHARS (4,000) and the system prompt.
    * Budget 1,500 input tokens and 256 output tokens per attempt at the
-   * recorded rates. Two attempts cost about 0.033c, rounded up to 0.04c.
+   * recorded rates. The Llama attempt and the Gemma fallback cost about 0.039c
+   * together, rounded up to 0.04c.
    *
    * Worth stating next to D78, which priced the OTHER version of this feature:
    * a realtime receptionist costs 6.8c per MINUTE, so a two-minute call is
@@ -218,8 +221,8 @@ export const AI_UNIT_COST_CENTS = {
    * unlike voicemail there is no second cost centre for structuring.
    */
   call_wrapup: 0.1,
-  /** 19,500 input characters and 128 output tokens at the recorded 8B rates. */
-  thread_summary: 0.03,
+  /** 19,500 input characters and 128 output tokens, on the 8B Llama and its Gemma fallback. */
+  thread_summary: 0.08,
 } as const;
 
 /** The `company_ai_usage.feature` keys the cost model knows how to price. */
