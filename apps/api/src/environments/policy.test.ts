@@ -87,6 +87,10 @@ describe("production's start-up refusals", () => {
     expect(() =>
       getEnv(production({ SUPABASE_URL: "http://127.0.0.1:54321" })),
     ).toThrow(/SUPABASE_URL/);
+    for (const elsewhere of ["https://db.example.com", "https://supabase.co.example.com", "http://abc.supabase.co"]) {
+      expect(() => getEnv(production({ SUPABASE_URL: elsewhere })), elsewhere).toThrow(/SUPABASE_URL/);
+    }
+    expect(() => getEnv(production({ SUPABASE_URL: "https://api.loonext.com" }))).not.toThrow();
   });
 
   it("is the only mode that refuses TELNYX_API_BASE: local keeps the e2e seam", () => {

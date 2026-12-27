@@ -44,5 +44,5 @@ export function migrations() {
 export const reasonOf = (error) =>
   String(error.stderr ?? error)
     .split("\n")
-    .filter((line) => /ERROR|FATAL|HINT|CONTEXT/.test(line))
+    .filter((line) => /^(?:psql:\S*? )?(?:ERROR|FATAL|HINT|CONTEXT):/.test(line))
     .join("\n");

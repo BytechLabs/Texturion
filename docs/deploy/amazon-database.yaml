@@ -261,7 +261,7 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: loonext-release
-      Description: Starts the build that migrates the database, and sees whether backups work
+      Description: Runs anything as the owner of the database, through its build. Only for jobs that install nothing
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -272,6 +272,7 @@ Resources:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
                 token.actions.githubusercontent.com:repository_id: !Ref RepositoryId
+                token.actions.githubusercontent.com:ref: refs/heads/main
                 token.actions.githubusercontent.com:sub:
                   - !Sub "repo:${Repository}:environment:production"
                   - !Sub "repo:${Repository}:environment:production-ops"

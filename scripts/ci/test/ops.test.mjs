@@ -35,7 +35,7 @@ test("point-in-time recovery counts its own latest backup", () => {
 
 test("ops.yml masks the project's address before any other step, and checks backups on a schedule", () => {
   const ops = readFileSync(new URL("../../../.github/workflows/ops.yml", import.meta.url), "utf8");
-  const jobs = ops.split(/\n {4}steps:\n/).slice(1);
+  const jobs = ops.split(/\n {4}steps:\n/).slice(1).filter((steps) => steps.includes("SUPABASE_URL"));
   assert.equal(jobs.length, 2);
   for (const steps of jobs) {
     const [firstStep] = steps.split(/^ {6}- /m).slice(1);

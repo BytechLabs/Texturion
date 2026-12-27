@@ -2,7 +2,7 @@ import { keySetUnavailable, verifyAccessToken } from "../auth/jwt";
 import { askDirectly } from "./ask";
 import type { Env } from "../env";
 import { errorLogText } from "../observability/capture";
-import { networkOf } from "../public-links/guard";
+import { networkOf } from "../http/network";
 import type { FrameVersion } from "./frames";
 import { LiveSocket } from "./socket";
 import type { LiveWorld } from "./socket";

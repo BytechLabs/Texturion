@@ -1,5 +1,6 @@
 import type { Env } from "../env";
 import { askDirectly } from "../live/ask";
+import { reportHandledFailure } from "../observability/capture";
 
 /**
  * Compares the files in R2 with the list of them in `storage.objects`, a page at a
@@ -17,7 +18,8 @@ const DAY_MS = 86_400_000;
 const KEEP_UNLISTED_MS = 30 * DAY_MS;
 /** A file is listed a moment before it is written, so a new entry is left alone. */
 const SETTLED = "interval '1 day'";
-const MOST_AT_ONCE = 1000;
+/** A sweep deletes what belongs to a lost file for good, so a person looks at more than these. */
+const MOST_AT_ONCE = 100;
 
 /** The entries and the files that differ, among everything after $1 and up to $2. */
 const DIFFERENCES = `
@@ -93,15 +95,25 @@ export async function matchStoredFiles(env: Env): Promise<void> {
   // Asked one by one, because an upload may have replaced the file since the page was read.
   const lost: string[] = [];
   for (const key of withoutFile) {
-    // oxlint-disable-next-line no-await-in-loop -- a handful, on a bad day a thousand
+    // oxlint-disable-next-line no-await-in-loop -- a hundred at most
     if ((await bucket.head(key)) === null) lost.push(key);
   }
   if (lost.length > 0) {
     await askDirectly(database.connectionString, TAKE_OFF_THE_LIST, [JSON.stringify(lost)]);
   }
-  if (unlisted.length > 0) await bucket.delete(unlisted);
+  for (const key of unlisted) {
+    // Asked again right before, because the same name may have been uploaded since.
+    // oxlint-disable-next-line no-await-in-loop -- a hundred at most
+    const now = JSON.parse(await askPage(database.connectionString, key, key, [key])) as Differences;
+    // oxlint-disable-next-line no-await-in-loop -- as above
+    if (now.unlisted.length > 0) await bucket.delete(key);
+  }
   if (lost.length + unlisted.length > 0) {
-    console.log(`stored files: ${lost.length} left the list, ${unlisted.length} deleted`);
+    await reportHandledFailure(
+      env,
+      "stored-files-differ",
+      new Error(`stored files: ${lost.length} entries had no file, ${unlisted.length} files were on no list`),
+    );
   }
 }
 

@@ -231,5 +231,8 @@ jobs:
           set -- --key "$FLAG_KEY" "--$FLAG_STATE" --withhold-notes
           if [ -n "$FLAG_NOTE" ]; then set -- "$@" --note "$FLAG_NOTE"; fi
           if [ "$FLAG_APPLY" = "true" ]; then set -- "$@" --apply; fi
-          bash scripts/amazon/build.sh "$GITHUB_SHA" set-flag "$@"
-          node scripts/ops/set-flag.mjs "$@"
+          # The quick one first, and both whatever happens to the other: one of them is in use.
+          failed=0
+          node scripts/ops/set-flag.mjs "$@" || failed=1
+          bash scripts/amazon/build.sh "$GITHUB_SHA" set-flag "$@" || failed=1
+          exit "$failed"

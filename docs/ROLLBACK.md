@@ -165,12 +165,15 @@ aws rds restore-db-instance-to-point-in-time --region us-east-2 \
   --source-db-instance-identifier loonext \
   --target-db-instance-identifier loonext-restored \
   --restore-time <2026-01-31T12:00:00Z> \
-  --db-parameter-group-name <the first one's> --vpc-security-group-ids <the first one's>
+  --db-parameter-group-name <the first one's> --vpc-security-group-ids <the first one's> \
+  --publicly-accessible --enable-iam-database-authentication --deletion-protection \
+  --enable-cloudwatch-logs-exports '["postgresql"]'
 ```
 
-Without those two the new one takes Amazon's defaults: no rule about encrypted connections,
-and closed to Cloudflare. Then copy back the rows that are missing, or point both Hyperdrive settings at it. Then delete
-whichever is left over, because both count towards the spend limit.
+Leave nothing out: the new one doesn't take the first one's settings, it takes Amazon's
+defaults. Then copy back the rows that are missing, or put it in the first one's place
+(`docs/DISASTER-RECOVERY.md` §3). Delete whichever is left over, because both count towards
+the spend limit.
 
 ---
 
