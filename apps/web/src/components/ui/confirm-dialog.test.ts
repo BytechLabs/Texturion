@@ -46,7 +46,7 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
     "welcome: a new teammate reads it, and nothing is being confirmed",
   "components/ownership/handover-confirm-dialog.tsx":
     "code entry: the footer belongs to a verification-code form",
-  "components/saved-views/saved-views-menu.tsx": "form: a view's name and sharing",
+  "components/saved-views/list-shown-picker.tsx": "form: a view's name and sharing",
   "components/settings/change-plan-dialog.tsx":
     "plan change: proration notices and a prepaid-year acknowledgement",
   "components/settings/choose-number-dialog.tsx": "picker: a business number",

@@ -93,6 +93,11 @@ final class DashboardScreenshotTests: XCTestCase {
         )
     }
 
+    func testTheHomeScreenInFrenchOnANarrowPhone() async throws {
+        let home = try dashboardFixture()
+        try await keepPictures("home french", width: 360, height: 800, locale: MessageLocale.frCA) { _ in home }
+    }
+
     func testCallControlsInBothThemes() throws {
         DesignFonts.register()
         for variant in variants.prefix(2) {

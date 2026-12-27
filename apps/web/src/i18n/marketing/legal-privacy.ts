@@ -8,7 +8,7 @@ export const legalPrivacyEn = {
     "How Loonext handles your data under PIPEDA and Quebec Law 25: US data processing named plainly, and a firm commitment that mobile numbers and SMS consent data are never sold or shared for third-party marketing.",
   title: "Privacy policy",
   breadcrumbLabel: "Privacy policy",
-  lastUpdated: "December 25, 2026",
+  lastUpdated: "December 27, 2026",
   summary:
     "We collect only what the service needs to run your inbox, including account details, the contacts and messages your business handles, and billing through Stripe. We store account and inbox data in the United States. AI and map services can process data outside the United States. Mobile numbers and SMS consent data are never sold or shared with third parties for their own marketing. You can ask to see, correct, or delete your information at any time.",
 
@@ -132,7 +132,7 @@ export const legalPrivacyFr: Translated<typeof legalPrivacyEn> = {
     "Comment Loonext traite vos données en vertu de la LPRPDE et de la Loi 25 du Québec : le traitement aux États-Unis annoncé clairement, et l'engagement ferme que les numéros de mobile et les données de consentement aux SMS ne sont jamais vendus ni transmis à des fins de marketing par des tiers.",
   title: "Politique de confidentialité",
   breadcrumbLabel: "Politique de confidentialité",
-  lastUpdated: "25 décembre 2026",
+  lastUpdated: "27 décembre 2026",
   summary:
     "Nous recueillons les données nécessaires au fonctionnement de votre boîte de réception, dont les renseignements du compte, les contacts et les messages que traite votre entreprise, ainsi que les données de facturation par Stripe. Nous stockons les données du compte et de la boîte de réception aux États-Unis. Les services d’IA et de cartographie peuvent traiter des données à l’extérieur des États-Unis. Les numéros de mobile et les données de consentement aux SMS ne sont jamais vendus ni transmis à des tiers pour leur propre marketing. Vous pouvez demander en tout temps à voir, à corriger ou à supprimer vos renseignements.",
 

@@ -1,11 +1,15 @@
 package com.loonext.android.features.inbox
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -14,6 +18,8 @@ import com.loonext.android.core.auth.Session
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.features.shell.ConversationsHeader
+import com.loonext.android.features.shell.ShellTab
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.cancel
@@ -76,18 +82,29 @@ class ScheduledInboxTest {
                 compose.setContent {
                     MaterialTheme {
                         CompositionLocalProvider(LocalAppLocale provides MessageLocale.FR_CA) {
-                            InboxTab(
-                                graph = graph,
-                                companyId = "workspace",
-                                me = Me(user_id = "member", display_name = "Dana", memberships = emptyList()),
-                                destination = null,
-                                onDestinationConsumed = {},
-                                onOpenThread = { _, _, _ -> },
-                                onOpenTask = {},
-                                onComposeNew = {},
-                                onOpenTeam = {},
-                                phoneLineId = "line-a",
-                            )
+                            var tab by remember { mutableStateOf(ShellTab.Inbox) }
+                            var scheduledOpen by remember { mutableStateOf(false) }
+                            Column {
+                                ConversationsHeader(
+                                    emptyList(), null, {}, tab, { tab = it },
+                                    scheduledOpen = scheduledOpen,
+                                    onOpenScheduled = { scheduledOpen = true },
+                                )
+                                InboxTab(
+                                    graph = graph,
+                                    companyId = "workspace",
+                                    me = Me(user_id = "member", display_name = "Dana", memberships = emptyList()),
+                                    destination = null,
+                                    onDestinationConsumed = {},
+                                    onOpenThread = { _, _, _ -> },
+                                    onOpenTask = {},
+                                    onComposeNew = {},
+                                    onOpenTeam = {},
+                                    phoneLineId = "line-a",
+                                    scheduledOpen = scheduledOpen,
+                                    onCloseScheduled = { scheduledOpen = false },
+                                )
+                            }
                         }
                     }
                 }
@@ -106,7 +123,7 @@ class ScheduledInboxTest {
                     """.trimIndent(),
                 )
 
-                compose.onNodeWithContentDescription("Programmés").performClick()
+                compose.onNodeWithText("Programmés").performClick()
 
                 compose.waitUntil(timeoutMillis = 5000) {
                     compose.onAllNodesWithText(body).fetchSemanticsNodes().isNotEmpty()

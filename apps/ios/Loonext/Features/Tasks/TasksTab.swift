@@ -7,6 +7,7 @@ struct TasksTab: View {
     let me: Me
 
     @State private var search = ""
+    @State private var searchOpen = false
     @State private var narrowing = TaskNarrowing()
     @State private var loaded: OpenTasks?
     @State private var failure: String?
@@ -57,9 +58,11 @@ struct TasksTab: View {
         page
             .modifier(TaskMenuInstaller(controller: menu))
             .onAppear(perform: installMenu)
+            .onChange(of: showsPeople, initial: true, offerAssign)
             .onReceive(AppRouter.shared.$openTasksFor) { who in
                 guard let who else { return }
                 search = ""
+                searchOpen = false
                 narrowing = TaskNarrowing(who: who)
                 // It is still being set while this runs.
                 Task { @MainActor in AppRouter.shared.openTasksFor = nil }
@@ -109,19 +112,24 @@ struct TasksTab: View {
                     onPlanner: { plannerOpen = true },
                     onSelect: { selection = selection ?? [] },
                     onExport: MemberRole.has(role, Capability.contactsBulk) ? exportCsv : nil,
-                    isExporting: exporting
-                )
-                SearchField(
-                    query: $search,
-                    placeholder: text("contactsTasks.searchTasks"),
-                    maxLength: taskSearchMax,
-                    clearLabel: text("contactsTasks.clearSearch")
+                    isExporting: exporting,
+                    onNew: { newTask = NewTaskContext() }
                 )
                 TasksFilterRow(
                     narrowing: $narrowing,
                     teammates: people.filter { $0.user_id != me.user_id },
-                    tags: tags
+                    tags: tags,
+                    searchOpen: showsSearch,
+                    onSearch: toggleSearch
                 )
+                if showsSearch {
+                    SearchField(
+                        query: $search,
+                        placeholder: text("contactsTasks.searchTasks"),
+                        maxLength: taskSearchMax,
+                        clearLabel: text("contactsTasks.clearSearch")
+                    )
+                }
             }
             .padding(.horizontal, 18)
             .padding(.top, 8)
@@ -130,13 +138,6 @@ struct TasksTab: View {
         }
         .background(BrandColor.canvas.ignoresSafeArea())
         .tint(BrandColor.olive)
-        .mainAction(
-            systemImage: "plus",
-            label: text("thread.newTask"),
-            isVisible: selection == nil
-        ) {
-            newTask = NewTaskContext()
-        }
         .overlay(alignment: .bottom) { noticeToast }
         .selectionBar(isShown: selection != nil) { bulkBar }
         .onChange(of: narrowing) { done = nil }
@@ -162,6 +163,13 @@ struct TasksTab: View {
 
     private func text(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
+    }
+
+    private var showsSearch: Bool { searchOpen || !search.isEmpty }
+
+    private func toggleSearch() {
+        searchOpen = !showsSearch
+        search = ""
     }
 
     // MARK: - List
@@ -222,7 +230,7 @@ struct TasksTab: View {
                 )
                 .padding(.top, 8)
             }
-            .padding(.bottom, MainAction.size + MainAction.bottom * 2)
+            .padding(.bottom, 12)
             .opacity(isStale ? 0.6 : 1)
         }
         .refreshable {
@@ -381,6 +389,15 @@ struct TasksTab: View {
             onChanged: { refreshKey += 1 },
             onError: say
         )
+        offerAssign()
+    }
+
+    private func offerAssign() {
+        guard showsPeople else {
+            menu?.onAssign = nil
+            return
+        }
+        menu?.onAssign = { task in assigning = DatedTask(task, now: Date()) }
     }
 
     // MARK: - Selecting
@@ -470,7 +487,7 @@ struct TasksTab: View {
     private var noticeToast: some View {
         if let notice {
             ToastView(notice: notice) { self.notice = nil }
-                .padding(.bottom, MainAction.size + MainAction.bottom * 2)
+                .padding(.bottom, 12)
         }
     }
 }
@@ -499,6 +516,7 @@ private struct OpenTasks {
     }
 }
 
+/// The title, Planner, the menu and New, in one row in both languages.
 private struct TasksHeader: View {
     let isPicking: Bool
     let onPlanner: @MainActor () -> Void
@@ -506,6 +524,7 @@ private struct TasksHeader: View {
     /// Nil for someone who may not export.
     let onExport: (@MainActor () -> Void)?
     let isExporting: Bool
+    let onNew: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -517,11 +536,14 @@ private struct TasksHeader: View {
             : AnyLayout(HStackLayout(spacing: 8))
         layout {
             ScreenTitle(text: AppStrings.translate(appLocale, "contactsTasks.tasksTitle"))
+                .lineLimit(large ? nil : 1)
+                .minimumScaleFactor(0.8)
             if !large { Spacer(minLength: 0) }
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Button(action: onPlanner) {
                     Text(AppStrings.translate(appLocale, "contactsTasks.planner"))
                         .font(.golos(14, weight: .medium))
+                        .lineLimit(1)
                         .foregroundStyle(BrandColor.ink)
                         .fixedSize()
                         .padding(.horizontal, 16)
@@ -546,18 +568,26 @@ private struct TasksHeader: View {
                         .contentShape(Circle())
                 }
                 .accessibilityLabel(AppStrings.translate(appLocale, "recordMenu.moreActions"))
+                HeaderMainAction(
+                    systemImage: "plus",
+                    label: AppStrings.translate(appLocale, "thread.newTask"),
+                    action: onNew
+                )
             }
+            .fixedSize()
             .stepsAside(isPicking: isPicking)
         }
     }
 }
 
-/// Whose tasks, and the Filter menu.
+/// Whose tasks, and the search and filter buttons.
 private struct TasksFilterRow: View {
     @Binding var narrowing: TaskNarrowing
     /// Everyone but the person looking. None in a one-person workspace.
     let teammates: [Member]
     let tags: [Tag]
+    let searchOpen: Bool
+    let onSearch: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -579,7 +609,16 @@ private struct TasksFilterRow: View {
                 }
             }
             if !large { Spacer(minLength: 0) }
-            ListFilterMenu(count: narrowing.filterCount) { filterChoices }
+            HStack(spacing: 6) {
+                PaperIconButton(
+                    systemImage: "magnifyingglass",
+                    label: text("contactsTasks.searchTasks"),
+                    foreground: searchOpen ? BrandColor.ink : BrandColor.muted700,
+                    action: onSearch
+                )
+                .accessibilityAddTraits(searchOpen ? .isSelected : [])
+                ListFilterMenu(count: narrowing.filterCount) { filterChoices }
+            }
         }
     }
 

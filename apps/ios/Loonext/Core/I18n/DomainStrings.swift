@@ -81,10 +81,6 @@ enum DomainStrings {
             "domain.voicemailIntakeCallback": "Call back",
             "domain.voicemailIntakeName": "Name",
             // ── Whose clock a contact is on (#539) — Model/Contacts.swift ───────────
-            "domain.contactClockSetByCrew": "Set by your crew",
-            "domain.contactClockFromAreaCode": "From their area code",
-            "domain.contactClockUnknown":
-                "Their area code doesn't say, so this is your time",
             // ── Numbers on the account this reader cannot see (#286) — Model/HiddenNumbersNotice.swift ───
             "domain.hiddenNumbersOne":
                 "One more number is on this account that is not shared with you. Ask "
@@ -434,19 +430,6 @@ enum DomainStrings {
             "domain.clockWorkspaceTime": "your workspace's time, because we don't know theirs",
             "domain.scheduledPresetTomorrow": "Tomorrow, 8:00 AM",
             // #228 — the relationship line and its months.
-            "domain.monthJanuary": "January",
-            "domain.monthFebruary": "February",
-            "domain.monthMarch": "March",
-            "domain.monthApril": "April",
-            "domain.monthMay": "May",
-            "domain.monthJune": "June",
-            "domain.monthJuly": "July",
-            "domain.monthAugust": "August",
-            "domain.monthSeptember": "September",
-            "domain.monthOctober": "October",
-            "domain.monthNovember": "November",
-            "domain.monthDecember": "December",
-            "domain.contactSince": "Customer since {since}, {conversations}",
             "domain.contactConversationOne": "1 conversation",
             "domain.contactConversationMany": "{count} conversations",
             "domain.scheduledPresetMonday": "Monday, 8:00 AM",
@@ -556,10 +539,6 @@ enum DomainStrings {
             "domain.voicemailIntakeCallback": "Rappeler",
             "domain.voicemailIntakeName": "Nom",
             // ── Whose clock a contact is on (#539) — Model/Contacts.swift ───────────
-            "domain.contactClockSetByCrew": "Défini par votre équipe",
-            "domain.contactClockFromAreaCode": "D'après son indicatif régional",
-            "domain.contactClockUnknown":
-                "Son indicatif régional ne le dit pas, voici donc votre heure",
             // ── Numbers on the account this reader cannot see (#286) — Model/HiddenNumbersNotice.swift ───
             "domain.hiddenNumbersOne":
                 "Un autre numéro se trouve sur ce compte sans être partagé avec vous. "
@@ -947,19 +926,6 @@ enum DomainStrings {
                 "l'heure de votre espace de travail, car nous ne connaissons pas la "
                 + "sienne",
             "domain.scheduledPresetTomorrow": "Demain, 8 h",
-            "domain.monthJanuary": "janvier",
-            "domain.monthFebruary": "février",
-            "domain.monthMarch": "mars",
-            "domain.monthApril": "avril",
-            "domain.monthMay": "mai",
-            "domain.monthJune": "juin",
-            "domain.monthJuly": "juillet",
-            "domain.monthAugust": "août",
-            "domain.monthSeptember": "septembre",
-            "domain.monthOctober": "octobre",
-            "domain.monthNovember": "novembre",
-            "domain.monthDecember": "décembre",
-            "domain.contactSince": "Client depuis {since}, {conversations}",
             "domain.contactConversationOne": "1 conversation",
             "domain.contactConversationMany": "{count} conversations",
             "domain.scheduledPresetMonday": "Lundi, 8 h",

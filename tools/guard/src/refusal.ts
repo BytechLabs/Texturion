@@ -32,6 +32,7 @@ export const RULES = [
   "refused.api_keys",
   "refused.managed_accounts",
   "refused.auto_recharge",
+  "refused.ai",
   "refused.setup_only",
   "refused.registry",
 

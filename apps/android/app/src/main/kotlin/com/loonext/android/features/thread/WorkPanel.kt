@@ -416,6 +416,8 @@ internal fun MoreRow(
     under: List<String> = emptyList(),
     opens: String? = null,
     tags: List<Tag> = emptyList(),
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
+    side: Dp = 16.dp,
     onOpen: () -> Unit,
 ) {
     Row(
@@ -423,13 +425,13 @@ internal fun MoreRow(
             .fillMaxWidth()
             .clickable(role = Role.Button, onClickLabel = opens, onClick = onOpen)
             .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = side, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 label,
-                style = MaterialTheme.typography.bodyMedium,
+                style = style,
                 fontWeight = if (under.isEmpty()) null else FontWeight.Medium,
             )
             under.forEach {

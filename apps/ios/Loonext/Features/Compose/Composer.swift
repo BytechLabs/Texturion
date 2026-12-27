@@ -711,10 +711,7 @@ struct ThreadComposerView: View {
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .fill(BrandColor.paper)
                         )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(BrandColor.insetDeep, lineWidth: 1)
-                        )
+                        .edge(RoundedRectangle(cornerRadius: 14, style: .continuous), BrandColor.insetDeep)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -863,12 +860,9 @@ struct ThreadComposerView: View {
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(isNote ? BrandColor.noteField : BrandColor.paper)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .strokeBorder(
-                            isNote ? BrandColor.noteInk.opacity(0.3) : BrandColor.insetDeep,
-                            lineWidth: 1
-                        )
+                .edge(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous),
+                    isNote ? BrandColor.noteInk.opacity(0.3) : BrandColor.insetDeep
                 )
         )
         .padding(.horizontal, 12)
@@ -1511,10 +1505,7 @@ struct StagedMediaChip: View {
         .padding(.horizontal, 4)
         .frame(width: 56, height: 56)
         .background(BrandColor.inset, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(BrandColor.insetDeep, lineWidth: 0.5)
-        )
+        .edge(RoundedRectangle(cornerRadius: 8), BrandColor.insetDeep, lineWidth: 0.5)
         .accessibilityElement(children: .combine)
     }
 }
@@ -1538,10 +1529,7 @@ struct PhotoChipsRow: View {
                                 .aspectRatio(contentMode: .fill)
                                 .frame(width: 56, height: 56)
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .strokeBorder(BrandColor.insetDeep, lineWidth: 0.5)
-                                )
+                                .edge(RoundedRectangle(cornerRadius: 8), BrandColor.insetDeep, lineWidth: 0.5)
                         } else {
                             // No thumbnail to show, so say what it is instead of
                             // staging an anonymous grey square.
@@ -1610,10 +1598,7 @@ struct FileChipsRow: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16)
-                            .strokeBorder(BrandColor.insetDeep, lineWidth: 1)
-                    )
+                    .edge(RoundedRectangle(cornerRadius: 16), BrandColor.insetDeep)
                 }
             }
             .padding(.horizontal, 16)

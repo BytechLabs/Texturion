@@ -33,6 +33,8 @@ class TaskRecordMenuTest {
     @get:Rule(order = 2)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private var assigned: String? = null
+
     private fun show(dueOn: String? = null, scheduledAt: String? = null) {
         server.task = TaskTestServer.task("Fix the sink")
         compose.setContent {
@@ -48,6 +50,7 @@ class TaskRecordMenuTest {
                     mutations = TaskMutations(server.graph.api),
                     companyId = "co_1",
                     onToggleDone = { _, _ -> },
+                    onAssign = { assigned = it.id },
                     onOpen = {},
                     onChanged = {},
                     onMessage = {},
@@ -83,5 +86,12 @@ class TaskRecordMenuTest {
         show(scheduledAt = OffsetDateTime.now().plusDays(1).toString())
         compose.onNodeWithText("Delete task").assertIsDisplayed()
         compose.onAllNodesWithText("Due date").assertCountEquals(0)
+    }
+
+    @Test
+    fun `people are given a task from its menu`() {
+        show()
+        compose.onNodeWithText("Assign people…").performClick()
+        assertEquals("t1", assigned)
     }
 }
