@@ -1292,8 +1292,11 @@ class IssueEvidenceScreenshotTest {
         waitForText("Use company hours")
     }
 
-    private fun waitForText(text: String) =
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitForText(text: String) = waitFor(hasText(text))
+
+    /** Half a minute, because GitHub's machines are sometimes that slow. It costs nothing when they aren't. */
+    private fun waitFor(matcher: SemanticsMatcher) =
+        compose.waitUntil(30_000) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
 
     private fun plannerWeekJson(): String {
         val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
@@ -1526,8 +1529,10 @@ class IssueEvidenceScreenshotTest {
     /** Presses one answer in the Filter sheet and goes back to the list. */
     private fun choose(answer: String) {
         waitForText("Sort by")
-        waitForText(answer)
-        compose.onNode(hasText(answer) and isSelectable()).performClick()
+        // A tag's name is on the rows behind the sheet too, before its answer is in the sheet.
+        val chip = hasText(answer) and isSelectable()
+        waitFor(chip)
+        compose.onNode(chip).performClick()
         compose.waitForIdle()
         compose.runOnUiThread {
             (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
