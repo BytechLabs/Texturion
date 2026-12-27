@@ -269,11 +269,25 @@ class ForYouPageTest {
 
     @Test
     fun `a missed call in the list is left out of the recent calls`() {
-        val shown = { day: ForYouContent -> day.callsToShow().map { it.id } }
+        val shown = { day: ForYouContent -> day.callsToShow().map { it.call.id } }
         assertEquals(listOf("k1", "k2", "k3", "k4"), shown(fullDay()))
         assertEquals(listOf("k1", "k3", "k4"), shown(dayWithMissedCall()))
         val many = List(9) { fullDay().recentCalls.first().copy(id = "n$it") }
         assertEquals(5, shown(fullDay().copy(recentCalls = many)).size)
+    }
+
+    @Test
+    fun `the recent calls read like Calls, one row for a caller who kept ringing`() {
+        val day = fullDay()
+        val optedOut = day.recentCalls.first().copy(id = "k5", contact_name = "Ana Reyes", opted_out = true)
+        val blocked = day.recentCalls[1].copy(id = "k6", caller_e164 = "+14155560188", contact_name = null, conversation_id = null)
+        open(day.copy(recentCalls = listOf(blocked, optedOut) + day.recentCalls.filter { it.id != "k1" && it.id != "k3" }, blockedPhones = setOf("+14155560188")))
+        press("Recent calls")
+        assertShown("Missed 2 times")
+        assertShown("New voicemail")
+        assertShown("Opted out")
+        assertShown("Blocked")
+        shoot("for-you-recent-calls")
     }
 
     @Test
@@ -574,6 +588,16 @@ class ForYouPageTest {
     fun `picture of large text on a small phone`() {
         open(fontScale = 2f)
         shoot("for-you-large-text")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h1500dp-xhdpi")
+    fun `at large text the rating's words go under the figure`() {
+        open(fontScale = 2f)
+        scrollTo("Satisfaction")
+        press("Satisfaction")
+        scrollTo("out of 5, from 5 answers")
+        shoot("for-you-large-text-rating")
     }
 
     @Test

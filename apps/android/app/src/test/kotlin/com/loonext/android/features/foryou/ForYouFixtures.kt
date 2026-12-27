@@ -107,12 +107,16 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
                 outcome = CallOutcome.MISSED, direction = "inbound", started_at = ago(40),
             ),
             Call(
+                id = "k2b", call_session_id = "s2b", caller_e164 = "+14155560155", contact_name = "Leo Martin", conversation_id = "c9",
+                outcome = CallOutcome.MISSED, direction = "inbound", started_at = ago(41),
+            ),
+            Call(
                 id = "k3", call_session_id = "s3", caller_e164 = "+14155560145", contact_name = "Sam Ortiz", conversation_id = "c3",
                 outcome = CallOutcome.MISSED, direction = "outbound", started_at = ago(240),
             ),
             Call(
                 id = "k4", call_session_id = "s4", caller_e164 = "+14155560122", contact_name = "Priya Natarajan", conversation_id = "c2",
-                outcome = CallOutcome.VOICEMAIL, direction = "inbound", started_at = ago(1500),
+                outcome = CallOutcome.VOICEMAIL, direction = "inbound", started_at = ago(1500), voicemail_heard = false,
             ),
         ),
         responseTime = ResponseTimeReport(leads = 4, answered = 3, unanswered = 1, median_seconds = 372.0, p90_seconds = 1840.0),

@@ -27,6 +27,7 @@ struct ForYouTab: View {
     @State private var invites: [Invite] = []
     @State private var decisions: ScheduleDecisions?
     @State private var recentCalls: [Call] = []
+    @State private var blockedPhones: Set<String> = []
     /// D259: who still owes money, and what can be done about it.
     @State private var moneyOwed: MoneyOwed?
     @State private var paymentChanger: PaymentChanger?
@@ -265,6 +266,7 @@ struct ForYouTab: View {
             moneyOwed: moneyOwed,
             quotes: quotes,
             recentCalls: recentCalls,
+            blockedPhones: blockedPhones,
             responseTime: responseTime,
             satisfaction: satisfaction,
             pipeline: pipeline,
@@ -563,6 +565,9 @@ struct ForYouTab: View {
     private func reloadRecentCalls() async {
         if let page = try? await CallsService(api: graph.api).calls(companyId: companyId, limit: recentCallsLoaded) {
             recentCalls = page.data
+        }
+        if let blocked = try? await MessagingRepository(api: graph.api).blockedSenders(companyId: companyId) {
+            blockedPhones = Set(blocked.map(\.phone_e164))
         }
     }
 }
