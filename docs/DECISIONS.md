@@ -11822,6 +11822,7 @@ For you had nine headings, each with its own count and its own list, and a sente
 - **One sign means one thing, here and in a conversation.** A bell is a reminder of your own. A reminder sent to a customer has the sign of a sent text.
 - A line with nothing behind it isn't there. With nothing at all, the page says so once.
 - The rules for what is in the list and in what order are in `packages/shared/src/needs-you.ts`, with one set of examples all three apps run.
+
 ## D261 - the iPhone app runs on iOS 17 and later (amends D44)
 
 - **iOS 17 is the oldest iOS we support, not iOS 26.** D44 asked for iOS 26 so that Apple's glass was there everywhere. Only three places used something from iOS 26, and the price was every phone that can't have it.
@@ -11829,6 +11830,16 @@ For you had nine headings, each with its own count and its own list, and a sente
 - **Nothing is missing on iOS 17.** A feature that needs a newer iOS isn't built until there is a way to do it on 17.
 - The compiler checks this on every pull request. The tests also run on an iPhone with iOS 17 when the app changes on main, and before each release.
 - We move the oldest iOS up when a dependency needs it or almost nobody is left on it, not for looks.
+
+
+## D258 - feature, trade and country pages are one short shape (amends COPY-V2, D254)
+
+- **These pages share one shape**: a title, one line, one button with the price, a picture of the product, at most two things worth a picture, a few worth a sentence, and questions. `PageWords` holds what a page may say, in both languages.
+- **Each place has a most.** `public-pages.test.tsx` counts the words.
+- **The shape itself says the price, how soon texting starts and the guarantee**, once, for the reader's country. A page never does.
+- A page says what somebody gets, in the words of their trade. What isn't in the product isn't on the page.
+- Gone from these pages: labels above titles, numbered steps, boxes with a coloured edge, text in typewriter letters, notes inside pictures and the card with both plans.
+- A Canadian sees an area code in the pictures, not whole numbers to pick from, the same as when signing up.
 
 ## D263 - an Android update installs itself once somebody leaves the app (amends D71)
 
