@@ -12039,6 +12039,20 @@ A furnace is serviced once a year and gutters are cleaned twice, and for a small
 - **There is no list of customers from a year ago.** It was the first idea. We can't tell which finished work comes back, so such a list would be mostly wrong, and it would be empty for every business in its first year. The crew knows it on the day, and says it in two presses.
 - Undo in the notice takes the next one away again.
 
+## D296 - "On my way" is on the task too (amends D245)
+
+The crew works from the task on the day: the address, Directions, the checklist and the photos are there. The button that tells the customer somebody is driving there was only in the conversation, three presses away.
+
+- **On the day of the visit it stands beside the customer's name on the task**, with the same four answers. Pressing one sends the text at once, in the customer's language. It goes to whoever is on that visit, or to everybody while nobody is chosen, until the work has been going for half an hour.
+- **The line under the name says when somebody arrives**: "Sam arrives about 9:20 AM". Everybody who opens the task sees it, so the office doesn't call to ask. It used to say "is on the way, about 9:20 AM" in the conversation, which reads as when they left, so it changes there too.
+- **That line takes the place of "Remind this customer"** while somebody is on the road, because the customer has just heard. So nothing under it moves far when an answer is pressed.
+- **When that text never arrived, the line says so in red**, to everybody, and the button is back for whoever goes.
+- **The text is still the only record.** Nothing is written on the task, and the conversation and the task read the same texts, so sent from one it is known in the other.
+- **From the task it goes now or not at all.** A text typed in a conversation waits on the phone for signal. "About 20 minutes" would be wrong by then.
+- **The server says what can be sent and to whom**, and asks the same questions the send itself will ask. Nothing is offered that would be refused, and the apps hold no rule about it.
+- A task that is only due today doesn't have it: nobody said they were coming.
+- **On the website the task's number is in its menu**, as the heading, and no longer a line of its own under the title. The phones have it in the bar at the top.
+
 ## D297 - a reminder names the right day, and a yes lets the next one go (amends D158)
 
 - **A reminder that falls in the customer's night goes at the first allowed hour of the same day**, when that is still an hour before the visit. "The day before" then stays the day before. Only when it can't does it go the evening before, as D158 says.

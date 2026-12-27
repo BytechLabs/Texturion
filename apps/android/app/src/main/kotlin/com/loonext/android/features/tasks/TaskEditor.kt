@@ -13,15 +13,19 @@ import com.loonext.android.core.model.ChecklistChange
 import com.loonext.android.core.model.ChecklistLine
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.JobPhotoShare
+import com.loonext.android.core.model.OnMyWayChoice
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.TaskContact
 import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.core.model.TaskLabel
+import com.loonext.android.core.model.TaskOnMyWay
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.userMessage
 import java.time.Instant
 import java.time.ZoneId
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -179,6 +183,24 @@ internal class TaskEditor(
                 }
             },
         )
+    }
+
+    /** The words of the last try and its key, because the answer may be lost after the text went out. */
+    private var told: Pair<String, String>? = null
+
+    /**
+     * D296: tells the customer somebody is driving there. It goes now or not at all: a text
+     * about twenty minutes isn't kept on the phone until there is signal again.
+     */
+    fun sayOnMyWay(offer: TaskOnMyWay, choice: OnMyWayChoice) = change(
+        shown = { it.copy(on_my_way = offer.copy(failed = false, choices = emptyList())) },
+    ) { _, _ ->
+        // The same words again never send a second text.
+        val key = told?.takeIf { it.first == choice.text }?.second ?: UUID.randomUUID().toString()
+        told = choice.text to key
+        MessagingRepository(graph.api).send(companyId, offer.conversation_id, choice.text, media = null, idempotencyKey = key)
+        told = null
+        refresh()
     }
 
     fun toggleDone() = change(shown = { it.copy(done = !it.done) }) { before, _ ->

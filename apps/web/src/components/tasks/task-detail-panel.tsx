@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { roleHasCapability } from "@loonext/shared";
+import { roleHasCapability, taskNumberLabel } from "@loonext/shared";
 import { Bell, BellOff, BellPlus, ChevronRight, History, Loader2, MoreHorizontal, Repeat } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import { TaskAttachments } from "@/components/attachments/task-attachments";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { LoadError } from "@/components/ui/load-error";
 import { RecordHeader } from "@/components/ui/record-header";
@@ -52,7 +53,7 @@ import { ShareJobPhotos } from "./share-job-photos";
 import { buildTaskActions } from "./task-actions";
 import { ADDRESS_SOURCES, readAddress, taskAddressLine } from "./task-address";
 import { alertSign, taskAssigneeIds } from "./task-assignees";
-import { TaskCalendarHold, TaskConfirmation, TaskDoneCheckbox, TaskNumber, TaskSign } from "./task-atoms";
+import { TaskCalendarHold, TaskConfirmation, TaskDoneCheckbox, TaskSign } from "./task-atoms";
 import { TaskChecklist } from "./task-checklist";
 import { useTaskClock } from "./task-clock";
 import { TaskCommentComposer, TaskNoteComposer } from "./task-composer";
@@ -64,6 +65,7 @@ import { isOverdue, taskCallerName, taskThreadId } from "./task-format";
 import { TaskBlockers, TaskLinkPicker, TaskLinksSection } from "./task-links-section";
 import { TaskLog } from "./task-log";
 import { TaskNotes } from "./task-notes";
+import { OnMyWayButton, OnMyWayLine, whoIsComing } from "./task-on-my-way";
 import { againRequest, draftFromRepeat, draftToRequest, needsScopeChoice } from "./task-planning";
 import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
@@ -383,20 +385,20 @@ function TaskDetailLoaded({
                 task.done && "text-app-muted line-through",
               )}
             />
-            <p className="ml-2 space-x-2">
-              <TaskNumber task={task} />
-              {alerts !== null && (
+            {alerts !== null && (
+              <p className="ml-2">
                 <TaskSign icon={alerts === "following" ? BellPlus : BellOff}>
                   {t(alerts === "following" ? "tasks.following" : "thread.mutedBadge")}
                 </TaskSign>
-              )}
-            </p>
+              </p>
+            )}
           </>
         }
         trailing={
           <RecordOverflowMenu
             actions={actions}
             label={t("tasks.actionsAria")}
+            before={task.number !== undefined && <DropdownMenuLabel>{taskNumberLabel(task.number)}</DropdownMenuLabel>}
             onCloseAutoFocus={(event) => {
               if (!nextLink.current) return;
               event.preventDefault();
@@ -439,8 +441,11 @@ function TaskDetailLoaded({
             onAssignees={(ids) => save({ assignee_ids: ids }, "tasks.reassignFailed")}
             customer={taskCustomer(task, t)}
             onCustomer={noAccess || fromSource || task.contact ? undefined : (contact) => { if (contact) void saveCustomer(contact); }}
+            onMyWay={task.on_my_way && <OnMyWayButton taskId={task.id} offer={task.on_my_way} />}
+            told={task.on_my_way && <OnMyWayLine said={task.on_my_way} clock={clock} />}
             threadLink={theirTexts && !noAccess ? threadHref(theirTexts, { taskId: task.id }) : undefined}
-            reminder={<CustomerReminder task={task} conversationId={conversationId} />}
+            // They have just heard that somebody is coming.
+            reminder={!whoIsComing(task.on_my_way, clock) && <CustomerReminder task={task} conversationId={conversationId} />}
             address={taskAddressLine(task)}
             onAddress={(line) => {
               const address = readAddress(line);
@@ -648,17 +653,14 @@ function TaskDetailPlaceholder({ row }: { row: Task }) {
         className="pb-2 pl-5 pr-12 pt-2"
         leading={<Skeleton className="mt-1.5 size-5 shrink-0 rounded-full" />}
         title={
-          <>
-            <p
-              className={cn(
-                "min-h-8 w-full break-words px-2 py-0.5 text-lg font-semibold leading-snug text-app-ink",
-                row.done && "text-app-muted line-through",
-              )}
-            >
-              {row.title}
-            </p>
-            <TaskNumber task={row} className="ml-2 block" />
-          </>
+          <p
+            className={cn(
+              "min-h-8 w-full break-words px-2 py-0.5 text-lg font-semibold leading-snug text-app-ink",
+              row.done && "text-app-muted line-through",
+            )}
+          >
+            {row.title}
+          </p>
         }
       />
       <div className="px-5" aria-hidden>

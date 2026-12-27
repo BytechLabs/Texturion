@@ -42,13 +42,19 @@ extension TaskFeedItem {
 }
 
 extension TaskFieldValues {
-    init(_ task: TaskDetail, clock: TaskClock, locale: String?, nameOf: (String) -> String?) {
+    init(_ task: TaskDetail, clock: TaskClock, locale: String?, meUserId: String, nameOf: (String) -> String?) {
         let booked = task.isHidden ? nil : task.booking(clock)
         let due = task.due(clock)
         let isOverdue = !task.done && due?.isPast(clock) == true
+        let visits = task.visitsAhead(clock, nameOf: nameOf)
+        // What was read on another day says nothing about this one.
+        let today = visits.contains { $0.when.day == clock.today } ? task.on_my_way : nil
+        let told = today.flatMap { ToldCustomer($0, clock: clock, locale: locale, meUserId: meUserId, nameOf: nameOf) }
+        // They have just heard that somebody is coming.
+        let hasNews = told?.hasFailed == false
         self.init(
             booked: booked,
-            visits: task.visitsAhead(clock, nameOf: nameOf),
+            visits: visits,
             isVisitOver: !task.done && booked.map { $0.day < clock.today } == true,
             due: due,
             isOverdue: isOverdue,
@@ -56,7 +62,9 @@ extension TaskFieldValues {
             isConfirmed: task.confirmed_at != nil,
             people: task.assigneeFaces(roster: nameOf),
             customer: taskCustomer(task, locale: locale),
-            reminder: due == nil || isOverdue ? nil : taskReminder(task, locale: locale),
+            onMyWay: today?.choices ?? [],
+            told: told,
+            reminder: due == nil || isOverdue || hasNews ? nil : taskReminder(task, locale: locale),
             address: addressLine(task.addressFields),
             addressSource: task.addressFields.street.isBlank
                 ? nil : addressProvenanceLabel(task.addr_provenance, locale: locale),
