@@ -1,5 +1,5 @@
 import { isMmsMediaType, MMS_MAX_MEDIA_BYTES, MMS_MAX_MEDIA_ITEMS } from "@loonext/shared";
-import type { MmsMediaType } from "@loonext/shared";
+import type { MmsMediaType, WorkPhase } from "@loonext/shared";
 
 /**
  * Client-side composer drafts, one per conversation (SPEC: the server keeps NO
@@ -31,6 +31,9 @@ export const NEW_CONVERSATION_DRAFT = "new";
 /** Texts this browser refused to store. They last as long as the page. */
 const unstored = new Map<string, readonly UnansweredText[]>();
 
+/** The files of notes that aren't saved yet, by the key of the note. */
+const noteFiles = new Map<string, readonly File[]>();
+
 /** Whose drafts are open. Null while signed out, when nothing is read or kept. */
 let owner: string | null = null;
 
@@ -42,6 +45,7 @@ export function openComposerDraftsFor(userId: string): void {
   if (owner === userId) return;
   owner = userId;
   unstored.clear();
+  noteFiles.clear();
   removeStored((key) => !STORED_PREFIXES.some((prefix) => key.startsWith(`${prefix}${userId}:`)));
 }
 
@@ -49,6 +53,7 @@ export function openComposerDraftsFor(userId: string): void {
 export function closeComposerDrafts(): void {
   owner = null;
   unstored.clear();
+  noteFiles.clear();
   removeStored(() => true);
 }
 
@@ -348,6 +353,15 @@ export interface UnansweredText {
   failed?: true;
   /** Why the server refused it. */
   reason?: string;
+  /** It is a note for the crew. No customer may ever get it. */
+  note?: UnsavedNote;
+}
+
+interface UnsavedNote {
+  mentions: readonly StoredMention[];
+  workPhase: WorkPhase | null;
+  /** How many files go with it. The files themselves last as long as the page. */
+  fileCount: number;
 }
 
 function sendAttemptKey(userId: string, conversationId: string): string {
@@ -422,11 +436,29 @@ function writeUnansweredTexts(userId: string, conversationId: string, texts: rea
   tellWatchers();
 }
 
-/** The words of the last text here that is on its way or did not go out. Null when all went. */
-export function unsentWords(conversationId: string, sendingKeys: readonly (string | undefined)[] = []): string | null {
+/** The last thing written here that is on its way or did not go. Null when all went. */
+export function lastUnsent(conversationId: string, sendingKeys: readonly (string | undefined)[] = []): UnansweredText | null {
   if (owner === null) return null;
   return loadUnansweredTexts(owner, conversationId)
-    .findLast((text) => text.failed || sendingKeys.includes(text.key))?.body ?? null;
+    .findLast((text) => text.failed || sendingKeys.includes(text.key)) ?? null;
+}
+
+export function filesOfUnsavedNote(key: string): readonly File[] {
+  return noteFiles.get(key) ?? [];
+}
+
+/** Out of the box and into the conversation, before it is saved. */
+export function addUnsavedNote(
+  userId: string,
+  conversationId: string,
+  { key, body, mentions, workPhase, files }: {
+    key: string; body: string; mentions: readonly StoredMention[]; workPhase: WorkPhase | null; files: readonly File[];
+  },
+): UnansweredText {
+  const text: UnansweredText = { key, body, media: [], note: { mentions, workPhase, fileCount: files.length } };
+  if (files.length > 0) noteFiles.set(key, files);
+  addUnansweredText(userId, conversationId, text);
+  return text;
 }
 
 /** Out of the box and into the conversation, before it is sent. */

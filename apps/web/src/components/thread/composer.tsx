@@ -33,7 +33,6 @@ import {
 import { scheduledQuietHour, useScheduleMessage } from "@/lib/api/scheduled-messages";
 import type { QuietHoursConfirmation } from "@/lib/api/scheduled-messages";
 import { StagedFileChips } from "@/components/attachments/staged-file-chips";
-import type { StagedFile } from "@/components/attachments/staged-file-chips";
 import { DropOverlay, useFileDrop } from "@/components/attachments/use-file-drop";
 import { useStagedFiles } from "@/components/attachments/use-staged-files";
 import { Button } from "@/components/ui/button";
@@ -50,11 +49,10 @@ import {
 } from "@/components/ui/tooltip";
 import { ReplySuggestionChips } from "./reply-suggestion-chips";
 import { sayWith, useT } from '@/i18n/provider';
-import type { Translate } from '@/i18n/provider';
-import { useUploadNoteFiles } from "@/lib/api/attachments";
 import { useCompany } from "@/lib/api/companies";
 import {
   addUnansweredText,
+  addUnsavedNote,
   clearDraft,
   clearDraftMentions,
   flushDraftOnExit,
@@ -65,11 +63,9 @@ import {
   loadUnansweredTexts,
   onComposerDraftRestored,
   onSendAgain,
-  restoreComposerDraft,
   saveDraft,
   saveDraftMentions,
 } from "@/lib/messaging/composer-drafts";
-import type { StoredMention } from "@/lib/messaging/composer-drafts";
 import {
   cacheSuggestions,
   readCachedSuggestions,
@@ -78,7 +74,6 @@ import { draftOutcome } from "@/lib/ai/outcome";
 import {
   reportAiOutcome,
   useConversation,
-  useCreateNote,
 } from "@/lib/api/conversations";
 import {
   suggestionFailureMessage,
@@ -94,8 +89,7 @@ import {
 import { AiOrb } from "@/components/ui/ai-orb";
 
 import { ApiError } from "@/lib/api/error";
-import { attachmentSignature, idempotencyKeyFor } from '@/lib/api/idempotency';
-import type { FailedAttempt } from '@/lib/api/idempotency';
+import { attachmentSignature } from '@/lib/api/idempotency';
 import { useMessages, useSendMessage } from '@/lib/api/messages';
 import type { OutboundMedia } from '@/lib/api/messages';
 import { sendEach } from "@/lib/api/send-each";
@@ -109,21 +103,22 @@ import {
   ATTACHMENT_ACCEPT,
   MAX_ATTACHMENTS_PER_OWNER,
 } from "@/lib/attachments/validate";
+import { MAX_MENTIONS_PER_NOTE } from "@/lib/messaging/mention-message";
 import { cn, withOccurrenceKeys } from "@/lib/utils";
 import { useActiveCompany } from "@/lib/company/provider";
 
 import { CatchUpHint } from "./catch-up-hint";
 import { formatBytes } from "./gallery-grouping";
 import { segmentMeter, segmentTooltip } from "./segment-meter";
-import { showFailedNote } from "./failed-note-notice";
 import { MentionPicker } from "./mention-picker";
 import { ReferencePicker } from "@/components/tasks/reference-picker";
 import { useReferenceTrigger } from "@/components/tasks/use-reference-trigger";
-import { insertMention, isMentionTrigger, resolveMentions } from './mentions';
+import { insertMention, isMentionTrigger } from './mentions';
 import type { PickedMention } from './mentions';
 import { consumeComposerFocus, onComposerFocusRequest } from "@/lib/inbox/shortcuts";
 import { TemplatePicker } from "./template-picker";
 import type { MoneyAction } from "./use-money";
+import { useSaveNote } from "./use-save-note";
 import { useWrapUpRecorder } from "./use-wrap-up-recorder";
 import { WrapUpButton, WrapUpStrip } from "./wrap-up-dictation";
 import { WorkPhasePicker } from "@/components/thread/work-phase-picker";
@@ -137,31 +132,6 @@ export interface DraftAttachment {
   contentType: MmsMediaType;
   /** Local object URL for image previews; null for non-image files. */
   previewUrl: string | null;
-}
-
-/** A note on its way, with everything it takes to put it back or save it again. */
-interface NoteDraft {
-  body: string;
-  mentions: readonly StoredMention[];
-  files: StagedFile[];
-  phase: WorkPhase | null;
-}
-
-/** Matches the server's cap so the composer refuses before the note bounces. */
-const MAX_MENTIONS_PER_NOTE = 10;
-
-/**
- * Turn a mention rejection into something a person can act on.
- *
- * The API answers a bad mention with a zod-shaped string that opens with the
- * field name. That is right for the wire and wrong on screen: the author reads
- * "mention_user_ids" and cannot tell which teammate to remove.
- */
-export function mentionAwareMessage({ message, serverMessage = message }: ApiError, t: Translate): string {
-  if (!serverMessage.startsWith("mention_user_ids")) return message;
-  return serverMessage.includes("access to this conversation")
-    ? t("thread.mentionNoAccess")
-    : t("thread.mentionCap", { count: MAX_MENTIONS_PER_NOTE });
 }
 
 export function fileToBase64(file: File): Promise<string> {
@@ -545,7 +515,7 @@ export function Composer({
   const { companyId, userId } = useActiveCompany();
   const preparingSend = useRef(false);
   const send = useSendMessage(conversationId);
-  const createNote = useCreateNote(conversationId);
+  const saveNote = useSaveNote(conversationId);
   const [mode, setMode] = useState(() =>
     noteOnly ? "note" : loadDraftMode(conversationId),
   );
@@ -556,7 +526,6 @@ export function Composer({
   const [picked, setPicked] = useState<PickedMention[]>(() =>
     mode === "note" ? loadDraftMentions(conversationId) : [],
   );
-  const uploadNoteFiles = useUploadNoteFiles();
   const isNote = noteOnly || mode === "note";
   const addToMessageRef = useRef<HTMLButtonElement>(null);
   // Restored from the last visit to THIS conversation. Both phone apps have
@@ -564,8 +533,9 @@ export function Composer({
   // moment you opened another thread to check something.
   const [text, setText] = useState(() => {
     const draft = loadDraft(conversationId);
-    // An older version left a text it had sent in the box too. The conversation shows it now.
-    const isSent = mode === "sms" && loadUnansweredTexts(userId, conversationId).some((sent) => !sent.failed && sent.body === draft);
+    // An older version left what it had sent in the box too. The conversation shows it now.
+    const isSent = loadUnansweredTexts(userId, conversationId)
+      .some((sent) => !sent.failed && sent.body === draft && Boolean(sent.note) === (mode === "note"));
     return isSent ? "" : draft;
   });
   const [attachments, setAttachments] = useState<DraftAttachment[]>([]);
@@ -969,82 +939,35 @@ export function Composer({
   const schedule = useScheduleMessage();
   const scheduleAttempt = useRef<{ conversationId: string; content: string; sendAt: string; key: string } | null>(null);
 
-  /** The note that went back into the box. Saved again unchanged, it keeps its key. */
-  const failedNote = useRef<FailedAttempt | null>(null);
-
-  const saveNote = useCallback(async (draft: NoteDraft, attempt: FailedAttempt) => {
-    const { body, mentions, files, phase } = draft;
-    let note: Awaited<ReturnType<typeof createNote.mutateAsync>>;
-    try {
-      // `mutateAsync` answers even when the composer is gone by then, so the
-      // files below still go up (D28).
-      note = await createNote.mutateAsync({
-        body,
-        idempotencyKey: attempt.key,
-        mentionUserIds: resolveMentions(body, mentions),
-        workPhase: phase,
-      });
-    } catch (error) {
-      const refusal = error instanceof ApiError ? mentionAwareMessage(error, t) : null;
-      if (restoreComposerDraft(conversationId, body, "note", mentions)) {
-        failedNote.current = attempt;
-        noteStage.restore(files);
-        setWorkPhase(phase);
-        toast.error(refusal ?? t("thread.noteSaveFailed"));
-        return;
-      }
-      // Something else is being written there by now, so the notice keeps the note.
-      showFailedNote({
-        id: attempt.key,
-        body,
-        refusal,
-        // One the server refuses would be refused again, so its words can be taken along instead.
-        saveAgain: error instanceof ApiError && !error.retryable ? null : () => void saveNote(draft, attempt),
-      });
-      return;
-    }
-    if (failedNote.current?.key === attempt.key) failedNote.current = null;
-
-    // #431: only on success, and only once. A note that failed to save says
-    // nothing about whether the words Lou wrote down were any good.
-    const dictated = wrapUpOutcome(wrapUpInsert.current, body);
-    wrapUpInsert.current = null;
-    if (dictated) reportAiOutcome(companyId, "call_wrapup", dictated);
-
-    // Safe to skip once the composer is gone (the ref is null then).
-    if (textareaRef.current) onSent?.();
-    textareaRef.current?.focus();
-
-    if (files.length === 0) return;
-    const { failed } = await uploadNoteFiles.mutateAsync({
-      noteId: note.id,
-      files: files.map((staged) => staged.file),
-    });
-    if (failed.length === 0) return;
-    // The note is saved, and its menu is where files are added again.
-    toast.error(
-      failed.length === files.length
-        ? t("thread.noteFilesAllFailed")
-        : t("thread.noteFilesSomeFailed", { failed: failed.length, total: files.length }),
-    );
-  }, [companyId, conversationId, createNote, noteStage, onSent, t, textareaRef, uploadNoteFiles]);
-
   const doSend = useCallback(async () => {
     if (!canSend || preparingSend.current) return;
     const draftText = text;
     const draftAttachments = attachments;
 
     if (isNote) {
-      const note = { body: draftText, mentions: picked, files: noteStage.files, phase: workPhase };
-      const signature = JSON.stringify([conversationId, draftText, resolveMentions(draftText, picked), workPhase]);
-      const attempt = { signature, key: idempotencyKeyFor(failedNote.current, signature) };
-      // Cleared at once (fast by feel, G1), and back in the box when it fails.
+      // From here on it is in the conversation, whatever becomes of it.
+      const note = addUnsavedNote(userId, conversationId, {
+        key: crypto.randomUUID(),
+        body: draftText,
+        mentions: picked,
+        workPhase,
+        files: noteStage.files.map(({ file }) => file),
+      });
       setText("");
       noteStage.clear();
       setPicked([]);
       setWorkPhase(null);
       clearDraftMentions(conversationId);
-      await saveNote(note, attempt);
+      textareaRef.current?.focus();
+      onSent?.();
+
+      const dictation = wrapUpInsert.current;
+      wrapUpInsert.current = null;
+      if (!await saveNote(note)) return;
+      // #431: only on success, and only once. A note that failed to save says
+      // nothing about whether the words Lou wrote down were any good.
+      const dictated = wrapUpOutcome(dictation, draftText);
+      if (dictated) reportAiOutcome(companyId, "call_wrapup", dictated);
       return;
     }
     preparingSend.current = true;
@@ -1104,6 +1027,7 @@ export function Composer({
     textareaRef,
     isNote,
     saveNote,
+    companyId,
     noteStage,
     reportSuggestionOutcome,
     onSent,

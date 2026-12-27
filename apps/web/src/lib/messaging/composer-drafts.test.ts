@@ -12,6 +12,7 @@ import {
   clearFailedSend,
   closeComposerDrafts,
   flushDraftOnExit,
+  lastUnsent,
   loadDraft,
   loadDraftMode,
   loadDraftStartedAt,
@@ -24,7 +25,6 @@ import {
   removeUnansweredText,
   saveDraft,
   saveFailedSend,
-  unsentWords,
 } from "./composer-drafts";
 
 /** A minimal localStorage. The suite runs in node, so there is no real one. */
@@ -216,10 +216,10 @@ describe("texts without an answer", () => {
   });
 
   it("count as stuck only once they failed, or while they are on their way here", () => {
-    expect(unsentWords("c1")).toBeNull();
-    expect(unsentWords("c1", ["key-2"])).toBe("Do you have a dog?");
+    expect(lastUnsent("c1")).toBeNull();
+    expect(lastUnsent("c1", ["key-2"])?.body).toBe("Do you have a dog?");
     markTextFailed("u1", "c1", "key-1", "You can't text them.");
-    expect(unsentWords("c1")).toBe("On my way");
+    expect(lastUnsent("c1")?.body).toBe("On my way");
     expect(loadUnansweredTexts("u1", "c1")[0]).toEqual({ ...first, failed: true, reason: "You can't text them." });
   });
 
@@ -232,7 +232,7 @@ describe("texts without an answer", () => {
     store.setItem = () => { throw new Error("QuotaExceededError"); };
     markTextFailed("u1", "c1", "key-2");
     expect(keys()).toEqual(["key-1", "key-2"]);
-    expect(unsentWords("c1")).toBe("Do you have a dog?");
+    expect(lastUnsent("c1")?.body).toBe("Do you have a dog?");
     closeComposerDrafts();
     openComposerDraftsFor("u1");
     expect(keys()).toEqual([]);

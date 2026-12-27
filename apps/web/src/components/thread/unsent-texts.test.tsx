@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api/error";
 import { keys } from "@/lib/api/keys";
 import type { Message } from "@/lib/api/types";
-import { openComposerDraftsFor, saveDraft } from "@/lib/messaging/composer-drafts";
+import { addUnsavedNote, closeComposerDrafts, openComposerDraftsFor, saveDraft } from "@/lib/messaging/composer-drafts";
 import { Composer } from "./composer";
 import { UnsentTexts, useUnsentTexts } from "./unsent-texts";
 
@@ -360,4 +360,82 @@ it("sends a photo again as it was", async () => {
   const requests = apiFetch.mock.calls.filter(([path]) => path === "/v1/messages/send").map(([, request]) => request);
   expect(requests[1].body).toEqual(requests[0].body);
   expect(requests[1].idempotencyKey).toBe(requests[0].idempotencyKey);
+});
+
+describe("a note for the crew", () => {
+  let notes: PromiseWithResolvers<unknown>[];
+  const saved = () => apiFetch.mock.calls
+    .filter(([path]) => path === `/v1/conversations/${ID}/notes`)
+    .map(([, request]) => ({ body: request.body.body as string, key: request.idempotencyKey as string }));
+
+  async function save(body: string, count: number) {
+    type(body);
+    fireEvent.click(screen.getByRole("button", { name: "Save note" }));
+    await waitFor(() => expect(saved()).toHaveLength(count));
+  }
+  const refuse = (index: number, error = new Error("Network lost")) => act(async () => notes[index].reject(error));
+  const accept = (index: number) => act(async () => notes[index].resolve({
+    id: `note-${index}`, body: "Dog in the yard", direction: "note", created_at: "2026-12-01T15:00:00Z",
+  }));
+
+  beforeEach(() => {
+    notes = [];
+    apiFetch.mockImplementation((path: string) => {
+      if (!path.endsWith("/notes")) return Promise.resolve({ data: [], next_cursor: null });
+      const request = Promise.withResolvers();
+      notes.push(request);
+      return request.promise;
+    });
+  });
+
+  async function openNote(canSend?: boolean) {
+    const page = openThread(canSend);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Add to message" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Note for the crew" }));
+    return page;
+  }
+
+  it("stays in the conversation until it is saved, and is never sent to the customer", async () => {
+    await openNote(false);
+    await save("Dog in the yard", 1);
+    expect(box().value).toBe("");
+    expect(conversation().getByRole("status").textContent).toBe("Saving…");
+    type("Gate code is on the door");
+    await refuse(0);
+    expect(box().value).toBe("Gate code is on the door");
+    expect(conversation().getByRole("alert").textContent).toBe("Not saved");
+    expect(conversation().queryByRole("button", { name: "Send again" })).toBeNull();
+
+    fireEvent.click(conversation().getByRole("button", { name: "Save again" }));
+    await waitFor(() => expect(saved()).toHaveLength(2));
+    expect(saved()[1]).toEqual(saved()[0]);
+    await accept(1);
+    expect(conversation().queryByText("Dog in the yard")).toBeNull();
+    expect(sent()).toEqual([]);
+  });
+
+  it("says why it was refused, and goes back into an empty box as a note", async () => {
+    await openNote();
+    await save("Ask the office", 1);
+    await refuse(0, new ApiError("validation_failed", "Too long.", 422));
+    expect(conversation().getByText("Too long.")).toBeInstanceOf(Element);
+    fireEvent.contextMenu(conversation().getByText("Ask the office"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Internal note" }).value).toBe("Ask the office");
+    expect(conversation().queryByText("Ask the office")).toBeNull();
+  });
+
+  it("is still a note after a reload, and says when its photos are gone", async () => {
+    addUnsavedNote("user-1", ID, { key: "key-1", body: "Dog in the yard", mentions: [], workPhase: null, files: [new File(["x"], "dog.jpg")] });
+    const kept = Object.entries(localStorage).filter(([key]) => key.includes("send-attempt"));
+    closeComposerDrafts();
+    openComposerDraftsFor("user-1");
+    for (const [key, value] of kept) localStorage.setItem(key, value);
+
+    openThread();
+    fireEvent.click(await conversation().findByRole("button", { name: "Save again" }));
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    await accept(0);
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("its files didn't upload"));
+  });
 });

@@ -23,6 +23,7 @@ import {
 import type { UnansweredText } from "@/lib/messaging/composer-drafts";
 import { cn } from "@/lib/utils";
 
+import { useSaveNote } from "./use-save-note";
 import { FAILED_FILL, SENDING_FILL } from "./message-bubble";
 
 interface UnsentTextsState {
@@ -37,7 +38,7 @@ function useIsInConversation(conversationId: string, sendingKey: string | undefi
   const messages = useMessages(conversationId);
   const newest = messages.data?.pages
     .flatMap((page) => page.data)
-    .find((message) => message.direction === "outbound" && message.sent_by_user_id === userId)?.id;
+    .find((message) => message.direction !== "inbound" && message.sent_by_user_id === userId)?.id;
   const [start, setStart] = useState({ sendingKey, newest });
   if (start.sendingKey !== sendingKey) setStart({ sendingKey, newest });
   return sendingKey !== undefined && start.sendingKey === sendingKey && start.newest !== newest;
@@ -92,6 +93,7 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
   const isSending = (text: UnansweredText) => sendingKeys.includes(text.key) || again.includes(text.key);
   const sending = texts.filter(isSending);
   const failed = texts.filter((text) => !isSending(text));
+  const saveNote = useSaveNote(conversationId);
 
   // It has to be in view: it replaces a notice.
   const failedRef = useRef<HTMLDivElement>(null);
@@ -105,9 +107,9 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
   }, [lastSending]);
 
   /** In the order they were written. Without a signal the rest would fail too, so they wait. */
-  async function sendAgain() {
-    setAgain(failed.map((text) => text.key));
-    for (const text of failed) {
+  async function sendAgain(these: readonly UnansweredText[]) {
+    setAgain((keys) => [...keys, ...these.map((text) => text.key)]);
+    for (const text of these) {
       try {
         await send.mutateAsync({
           body: text.body,
@@ -121,12 +123,20 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
       }
       setAgain((keys) => keys.filter((key) => key !== text.key));
     }
-    setAgain([]);
+    setAgain((keys) => keys.filter((key) => these.every((text) => text.key !== key)));
+  }
+
+  async function saveAgain(notes: readonly UnansweredText[]) {
+    setAgain((keys) => [...keys, ...notes.map((note) => note.key)]);
+    for (const note of notes) {
+      await saveNote(note);
+      setAgain((keys) => keys.filter((key) => key !== note.key));
+    }
   }
 
   /** Back into the box, unless something else is being written there. */
   function edit(text: UnansweredText) {
-    if (restoreComposerDraft(conversationId, text.body, "sms")) removeUnansweredText(userId, conversationId, text.key);
+    if (restoreComposerDraft(conversationId, text.body, text.note ? "note" : "sms", text.note?.mentions)) removeUnansweredText(userId, conversationId, text.key);
     else toast.info(t("thread.finishCurrentDraft"));
   }
 
@@ -134,7 +144,7 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
     const place = loadUnansweredTexts(userId, conversationId).findIndex(({ key }) => key === text.key);
     removeUnansweredText(userId, conversationId, text.key);
     undoableToast({
-      message: t("thread.unsentDeleted"),
+      message: t(text.note ? "thread.unsavedNoteDeleted" : "thread.unsentDeleted"),
       undoLabel: t("thread.undo"),
       onUndo: () => putBackUnansweredText(userId, conversationId, text, place),
     });
@@ -163,7 +173,7 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
       icon: Pencil,
       group: "primary",
       // Its photos can't go back into the box, so those texts are sent again or deleted.
-      allowed: canSend && text.media.length === 0,
+      allowed: text.note ? text.note.fileCount === 0 : canSend && text.media.length === 0,
       onSelect: () => edit(text),
     },
     {
@@ -177,63 +187,79 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
     },
   ];
 
-  const bubble = (text: UnansweredText, fill: string) => (
-    <div
-      className={cn(
-        "max-w-[82%] whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2.5 text-[16px] leading-[1.45] md:max-w-[min(85%,34rem)] md:text-[14px]",
-        "group-data-[state=open]/message:ring-2 group-data-[state=open]/message:ring-app-ink/40",
-        fill,
-      )}
-    >
-      {text.body}
-      {text.media.length > 0 && (
-        <span className={cn("block", text.body.trim() !== "" && "text-[13px] opacity-75")}>
-          {text.media.length === 1
-            ? t("thread.oneAttachment")
-            : t("thread.manyAttachments", { count: text.media.length })}
-        </span>
-      )}
-    </div>
-  );
+  const bubble = (text: UnansweredText, isFailed: boolean) => {
+    const files = text.note?.fileCount ?? text.media.length;
+    return (
+      <div
+        className={cn(
+          "whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2.5 text-[16px] leading-[1.45] md:text-[14px]",
+          "group-data-[state=open]/message:ring-2 group-data-[state=open]/message:ring-app-ink/40",
+          text.note
+            ? ["w-full bg-app-note text-app-note-ink", isFailed ? "border-2 border-dashed border-destructive/60" : "opacity-60"]
+            : ["max-w-[82%] md:max-w-[min(85%,34rem)]", isFailed ? FAILED_FILL : SENDING_FILL],
+        )}
+      >
+        {text.body}
+        {files > 0 && (
+          <span className={cn("block", text.body.trim() !== "" && "text-[13px] opacity-75")}>
+            {files === 1 ? t("thread.oneAttachment") : t("thread.manyAttachments", { count: files })}
+          </span>
+        )}
+      </div>
+    );
+  };
 
+  /** What failed, with one button for all of it. A note never shares it with a text to the customer. */
+  const failures = (these: UnansweredText[], state: string, button: React.ReactNode) => {
+    const hasNew = these.some((text) => text.key === justFailed);
+    return (
+      <>
+        <ul className="flex w-full flex-col items-end gap-2">
+          {these.map((text) => (
+            <li key={text.key} className="flex w-full flex-col items-end gap-1">
+              <RecordPressMenu actions={actionsFor(text)}>
+                <div className="group/message flex w-full flex-row-reverse items-center gap-0.5">
+                  {bubble(text, true)}
+                  <RecordHoverMenu actions={actionsFor(text)} label={t("thread.moreActions")} />
+                </div>
+              </RecordPressMenu>
+              {text.reason && (
+                <span className="px-1 text-right text-[13px] text-app-clay">{text.reason}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div ref={hasNew ? failedRef : undefined} className="flex min-h-8 items-center gap-2 px-1 text-[13px]">
+          <span role={hasNew ? "alert" : "status"} className="text-app-clay">{state}</span>
+          {button}
+        </div>
+      </>
+    );
+  };
+
+  const failedTexts = failed.filter((text) => !text.note);
+  const failedNotes = failed.filter((text) => text.note);
   return (
     <div className="mx-auto flex w-full max-w-[42rem] flex-col items-end gap-1.5 pt-2">
-      {failed.length > 0 && (
-        <>
-          <ul className="flex w-full flex-col items-end gap-2">
-            {failed.map((text) => (
-              <li key={text.key} className="flex w-full flex-col items-end gap-1">
-                <RecordPressMenu actions={actionsFor(text)}>
-                  <div className="group/message flex w-full flex-row-reverse items-center gap-0.5">
-                    {bubble(text, FAILED_FILL)}
-                    <RecordHoverMenu actions={actionsFor(text)} label={t("thread.moreActions")} />
-                  </div>
-                </RecordPressMenu>
-                {text.reason && (
-                  <span className="px-1 text-right text-[13px] text-app-clay">{text.reason}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-          <div ref={failedRef} className="flex min-h-8 items-center gap-2 px-1 text-[13px]">
-            <span role={justFailed ? "alert" : "status"} className="text-app-clay">{t("thread.outboxNotSent")}</span>
-            {canSend && (
-              <Button type="button" variant="outline" size="sm" className="text-app-ink" onClick={() => void sendAgain()}>
-                {t("thread.sendAgain")}
-              </Button>
-            )}
-          </div>
-        </>
-      )}
+      {failedTexts.length > 0 && failures(failedTexts, t("thread.outboxNotSent"),
+        canSend && (
+          <Button type="button" variant="outline" size="sm" className="text-app-ink" onClick={() => void sendAgain(failedTexts)}>
+            {t("thread.sendAgain")}
+          </Button>
+        ))}
+      {failedNotes.length > 0 && failures(failedNotes, t("thread.noteNotSaved"),
+        <Button type="button" variant="outline" size="sm" className="text-app-ink" onClick={() => void saveAgain(failedNotes)}>
+          {t("thread.noteSaveAgain")}
+        </Button>)}
       {sending.length > 0 && (
         <>
           <ul className="flex w-full flex-col items-end gap-2">
             {sending.map((text) => (
-              <li key={text.key} className="flex w-full flex-col items-end">{bubble(text, SENDING_FILL)}</li>
+              <li key={text.key} className="flex w-full flex-col items-end">{bubble(text, false)}</li>
             ))}
           </ul>
           <div ref={sendingRef} role="status" className="flex min-h-8 items-center px-1 text-[13px] text-app-muted">
-            {t("thread.deliverySending")}
+            {t(sending.every((text) => text.note) ? "common.saving" : "thread.deliverySending")}
           </div>
         </>
       )}
