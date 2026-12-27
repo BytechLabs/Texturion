@@ -89,6 +89,8 @@ final class AuthManager {
     private let prefs: AppPrefs
     /// For the Apple first-auth display_name backfill (#166).
     private let meApi: MeApi
+    /// The last sign-in with Google, which can still end in another browser.
+    private var google: GoogleSignInFlow?
 
     init(auth: SupabaseAuth, sessionStore: SessionStore, prefs: AppPrefs, meApi: MeApi) {
         self.auth = auth
@@ -152,9 +154,24 @@ final class AuthManager {
     /// routes upstream (Root observes the store).
     func signInWithGoogle() async throws -> Bool {
         let flow = GoogleSignInFlow(auth: auth)
+        google = flow
         guard let authSession = try await flow.signIn() else { return false }
+        google = nil
         sessionStore.save(authSession.session)
         return true
+    }
+
+    /// Google finished in a browser of its own, such as Chrome, and that opened the app.
+    /// Returns what is still being done, for a test to wait on.
+    @discardableResult
+    func cameBack(to url: URL) -> Task<Void, Never>? {
+        guard GoogleOAuth.isWayBack(url), let flow = google, sessionStore.current() == nil else { return nil }
+        if flow.cameBack(url) { return nil }
+        return Task {
+            guard let authSession = try? await flow.finish(url), sessionStore.current() == nil else { return }
+            google = nil
+            sessionStore.save(authSession.session)
+        }
     }
 
     /// Native Sign in with Apple (#166): exchange the identity token, then
@@ -187,6 +204,7 @@ final class AuthManager {
     }
 
     func signOut() async {
+        google = nil
         if let session = sessionStore.current() {
             await auth.signOut(accessToken: session.accessToken)
         }
