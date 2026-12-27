@@ -510,7 +510,7 @@ private struct SsoButtons: View {
             // (#F3F3EE) are nearly identical, so a bare paper fill vanishes
             // against the auth canvas. A hairline (the same the email fields
             // carry) gives the button an edge that reads in BOTH themes.
-            .overlay(Capsule().strokeBorder(BrandColor.insetDeep, lineWidth: 1.5))
+            .edge(Capsule(), BrandColor.insetDeep, lineWidth: 1.5)
             .disabled(model.busy)
 
             HStack(spacing: 10) {
@@ -886,21 +886,28 @@ struct AuthField: View {
             HStack(spacing: 0) {
                 Group {
                     if kind.isPassword, !isPasswordShown {
-                        typing(SecureField("", text: $text))
+                        SecureField("", text: $text)
                     } else {
-                        typing(TextField("", text: $text))
+                        TextField("", text: $text)
                     }
                 }
+                .textContentType(kind.contentType)
+                .keyboardType(kind.keyboard)
+                .textInputAutocapitalization(kind == .name ? .words : .never)
+                .autocorrectionDisabled(kind != .name)
+                .focused(focus, equals: kind)
+                .submitLabel(next == nil ? .go : .next)
+                .onSubmit { onReturn() }
+                .font(.golos(16))
+                .foregroundStyle(BrandColor.ink)
+                .accessibilityLabel(title)
                 .frame(height: fieldHeight)
                 if kind.isPassword { passwordToggle }
             }
             .padding(.leading, 15)
             .padding(.trailing, kind.isPassword ? 4 : 15)
             .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(BrandColor.insetDeep, lineWidth: 1.5)
-            )
+            .edge(RoundedRectangle(cornerRadius: 16, style: .continuous), BrandColor.insetDeep, lineWidth: 1.5)
             if kind == .newPassword {
                 Text(AppStrings.translate(appLocale, "shell.authPasswordHint"))
                     .font(.golos(12))
@@ -908,21 +915,6 @@ struct AuthField: View {
                     .padding(.horizontal, 4)
             }
         }
-    }
-
-    /// Set on each field itself, not on the group around them.
-    private func typing(_ field: some View) -> some View {
-        field
-            .textContentType(kind.contentType)
-            .keyboardType(kind.keyboard)
-            .textInputAutocapitalization(kind == .name ? .words : .never)
-            .autocorrectionDisabled(kind != .name)
-            .focused(focus, equals: kind)
-            .submitLabel(next == nil ? .go : .next)
-            .onSubmit { onReturn() }
-            .font(.golos(16))
-            .foregroundStyle(BrandColor.ink)
-            .accessibilityLabel(title)
     }
 
     private var passwordToggle: some View {

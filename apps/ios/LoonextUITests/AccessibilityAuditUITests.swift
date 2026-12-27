@@ -51,46 +51,24 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     func testThreadAndComposer() throws { try audit("thread") }
 
-    func testSigningUpTakesWhatIsTyped() {
-        let app = launchEvidence("login", "light")
-        defer { app.terminate() }
-        let create = app.buttons["Create account"]
-        XCTAssertTrue(create.waitForExistence(timeout: 20))
-        create.tap()
-        for (label, words) in [("Your name", "Sam Rivera"), ("Email", "sam@example.com")] {
-            let field = app.textFields[label]
-            XCTAssertTrue(field.waitForExistence(timeout: 10))
+    func testAFieldTakesWhatIsTyped() {
+        for (surface, label, words) in [
+            ("signUp", "Your name", "Sam Rivera"), ("signUp", "Email", "sam@example.com"),
+            ("login", "Email", "sam@example.com"), ("login", "Password", "shown once"),
+            ("forgot", "Email", "sam@example.com"),
+        ] {
+            let app = launchEvidence(surface, "light")
+            let isSecret = label == "Password"
+            let field = isSecret ? app.secureTextFields[label] : app.textFields[label]
+            XCTAssertTrue(field.waitForExistence(timeout: 20), "\(label) missing on \(surface)")
             field.tap()
-            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15), "\(label): no keyboard")
-            field.typeText(words)
-            XCTAssertEqual(field.value as? String, words)
-        }
-        attach(app, "Sign up typed", "light")
-    }
-
-    /// Temporary: what a tap on a field does, printed for each way of building it.
-    func testTypingProbe() {
-        let screens = [("signUp", "real"), ("login", "real"), ("forgot", "real")]
-            + ["plain", "columnPlain", "columnFocused", "columnContentType", "columnFrame", "columnGrouped",
-               "stackGrouped", "column", "stack", "scroll", "columnApple"].map { ("typingProbe", $0) }
-        for (surface, variant) in screens {
-            let app = XCUIApplication()
-            app.launchArguments = ["-a11yAuditSurface", surface, "-theme", "light",
-                                   "-probe", variant, "-probeFile", "/tmp/probe-\(surface)-\(variant).txt"]
-            app.launch()
-            let field = app.textFields.firstMatch
-            guard field.waitForExistence(timeout: 20) else {
-                print("PROBE \(surface) \(variant): no field")
-                app.terminate()
-                continue
+            if app.keyboards.firstMatch.waitForExistence(timeout: 15) {
+                field.typeText(words)
+                if !isSecret { XCTAssertEqual(field.value as? String, words) }
+            } else {
+                XCTFail("\(label) on \(surface) opens no keyboard")
             }
-            Thread.sleep(forTimeInterval: 5)
-            field.tap()
-            let opened = app.keyboards.firstMatch.waitForExistence(timeout: 4)
-            print("PROBE \(surface) \(variant): keyboard \(opened)")
-            Thread.sleep(forTimeInterval: 8)
-            let notes = (try? String(contentsOfFile: "/tmp/probe-\(surface)-\(variant).txt", encoding: .utf8)) ?? "no file"
-            print("PROBE NOTES \(surface) \(variant)\n\(notes)\nPROBE END")
+            attach(app, "\(surface) \(label) typed", "light")
             app.terminate()
         }
     }
@@ -655,6 +633,9 @@ final class AccessibilityAuditUITests: XCTestCase {
             for control in controls {
                 let button = app.buttons[control].firstMatch
                 XCTAssertTrue(button.waitForExistence(timeout: 10), "\(control) missing on inbox")
+                // iOS 17 says a menu can't be pressed (`isHittable`) while it can. That this
+                // one opens is checked by `evidenceInboxPicker`.
+                if control == controls[0], #unavailable(iOS 18.0) { continue }
                 XCTAssertTrue(button.isHittable, "\(control) not hittable on inbox")
             }
         }
