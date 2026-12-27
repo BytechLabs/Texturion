@@ -119,6 +119,8 @@ struct PlannerWeek: Decodable, Sendable {
     var tasks: [PlannerTask]
     var bookings: [PlannerBooking]
     let more_tasks: Bool
+    /// Today, or the next day with work in it once today has none left.
+    var opens_on: String?
 }
 
 struct SavedBooking: Codable, Equatable, Sendable {
@@ -438,6 +440,9 @@ extension PlannerWeek {
                 && $0.date == booking.date && $0.start == booking.start && $0.end == booking.end)
         }
     }
+
+    /// The day to show first. One that was already picked by hand stays.
+    func openingDay(from date: String) -> String { date == today ? opens_on ?? today : date }
 
     /// This week with the days of `more` added, so a booking can be made in any of them.
     func withDays(of more: [PlannerWeek]) -> PlannerWeek {

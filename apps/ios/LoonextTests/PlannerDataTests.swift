@@ -50,6 +50,18 @@ final class PlannerDataTests: XCTestCase {
 
     // MARK: Days and times
 
+    func testItOpensOnTheNextDayWithWorkInItUnlessADayWasPicked() throws {
+        func week(_ opensOn: String) throws -> PlannerWeek {
+            try JSONDecoder().decode(PlannerWeek.self, from: Data("""
+            {"today":"2026-12-27"\(opensOn),"days":[],"people":[],"tasks":[],"bookings":[],"more_tasks":false}
+            """.utf8))
+        }
+        let sunday = try week(#","opens_on":"2026-12-28""#)
+        XCTAssertEqual(sunday.openingDay(from: "2026-12-27"), "2026-12-28")
+        XCTAssertEqual(sunday.openingDay(from: "2026-12-23"), "2026-12-23")
+        XCTAssertEqual(try week("").openingDay(from: "2026-12-27"), "2026-12-27", "an older server doesn't say")
+    }
+
     func testAWeekStartsOnMonday() {
         XCTAssertEqual(PlannerClock.monday(of: "2026-12-24"), "2026-12-21")
         XCTAssertEqual(PlannerClock.monday(of: "2026-12-21"), "2026-12-21")

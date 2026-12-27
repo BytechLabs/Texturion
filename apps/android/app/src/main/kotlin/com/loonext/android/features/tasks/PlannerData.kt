@@ -95,6 +95,8 @@ internal data class PlannerWeek(
     val tasks: List<PlannerTask>,
     val bookings: List<PlannerBooking>,
     val more_tasks: Boolean = false,
+    /** Today, or the next day with work in it once today has none left. */
+    val opens_on: String? = null,
 )
 
 @Serializable

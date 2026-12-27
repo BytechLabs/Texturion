@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeTranslate } from "@/i18n/translate";
 
-import { formatAbsoluteDateTime, formatTimestamp } from "./time";
+import { formatAbsoluteDateTime, formatTimestamp, formatWallDays } from "./time";
 import type { TimestampStyle } from "./time";
 
 const NOW = new Date("2026-11-10T20:00:00Z"); // 3:00 PM in Toronto
@@ -77,5 +77,14 @@ describe("#720 formatTimestamp", () => {
     expect(formatAbsoluteDateTime("2026-11-10T20:42:00Z", "America/Toronto", "en")).toBe(
       "Tue, Nov 10, 2026, 3:42 PM EST",
     );
+  });
+});
+
+describe(formatWallDays, () => {
+  it("says a week in one line, without the year when it runs into the next one", () => {
+    const days = (first: string, last: string, locale: string) => formatWallDays(first, last, locale).replaceAll("\u2009", " ");
+    expect(days("2026-12-21", "2026-12-27", "en")).toBe("Dec 21 – 27");
+    expect(days("2026-12-28", "2027-01-03", "en")).toBe("Dec 28 – Jan 3");
+    expect(days("2026-12-28", "2027-01-03", "fr-CA")).toBe("28 déc. – 3 janv.");
   });
 });

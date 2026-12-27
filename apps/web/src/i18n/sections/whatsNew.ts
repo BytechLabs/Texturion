@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  plannerOpensAheadTitle: "The Planner opens where the work is",
+  plannerOpensAheadBody: "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Book all keeps weekends free until you say you work them.",
   planTheWeekTitle: "Plan the whole week from your phone",
   planTheWeekBody: "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free.",
   tasksOneListTitle: "One simple Tasks list",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   prepaidYearOnPhonesBody: "Pay once and your plan is covered for 12 months, for less than paying monthly. It's in Billing settings on the website and in both apps, once you've sent your first text.",
   emailCodesTitle: "Safer sign-in for you and your team",
   emailCodesBody: "Forgot your password? We email you a code instead of a link, on the website and in both apps. Owners can now require two-factor for everyone from their phone too.",
-  auditLogEverywhereTitle: "See who changed what, on any app",
-  auditLogEverywhereBody: "Settings, Audit log now says each change in one sentence: who did it, to whom, and what it is now. It's on your phone too. Pick a person, a kind of change or a month to narrow it down.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  plannerOpensAheadTitle: "Le Planificateur s’ouvre là où il y a du travail",
+  plannerOpensAheadBody: "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi, pas une semaine finie. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
   planTheWeekTitle: "Planifiez toute la semaine sur votre téléphone",
   planTheWeekBody: "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre.",
   tasksOneListTitle: "Une seule liste de tâches",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   prepaidYearOnPhonesBody: "Payez une seule fois et votre forfait est couvert pour 12 mois, pour moins cher qu'au mois. C'est dans les paramètres de facturation, sur le site et dans les deux applications, dès votre premier texto envoyé.",
   emailCodesTitle: "Une connexion plus sûre pour votre équipe",
   emailCodesBody: "Mot de passe oublié? Nous vous envoyons un code au lieu d’un lien, sur le site et dans les apps. Le propriétaire peut aussi exiger la double authentification depuis son téléphone.",
-  auditLogEverywhereTitle: "Voyez qui a changé quoi, sur toutes les applis",
-  auditLogEverywhereBody: "Paramètres, Journal d’audit décrit chaque changement en une phrase : qui l’a fait, à qui, et le résultat. Il est aussi sur votre téléphone. Choisissez une personne, un type de changement ou un mois.",
 };

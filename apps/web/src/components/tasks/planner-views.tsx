@@ -189,11 +189,11 @@ export function WeekNav({ date, today, isWholeWeek = false, onDate, className }:
   const monday = mondayOf(date);
   const isNow = isWholeWeek ? monday === mondayOf(today) : date === today;
   return (
-    <div className={cn("flex items-center gap-1", className)}>
+    <div className={cn("flex items-center lg:gap-1", className)}>
       <Button variant="ghost" size="icon" aria-label={t("tasks.planPrevWeek")} onClick={() => onDate(shiftDay(date, -WEEK_DAYS))}>
         <ChevronLeft strokeWidth={1.75} aria-hidden />
       </Button>
-      <span className="min-w-32 text-center text-sm font-medium tabular-nums">
+      <span className="flex-1 text-center text-sm font-medium whitespace-nowrap tabular-nums lg:min-w-32">
         {formatWallDays(monday, shiftDay(monday, WEEK_DAYS - 1), t.locale)}
       </span>
       <Button variant="ghost" size="icon" aria-label={t("tasks.planNextWeek")} onClick={() => onDate(shiftDay(date, WEEK_DAYS))}>

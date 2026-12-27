@@ -11603,3 +11603,10 @@ Both pages explained themselves at length, and what mattered most came last or h
 - The result says what was added and updated, then only who was left out and why.
 - **One customer's texts on one day are one notification**, with how many. Pressing it marks them all read.
 - **Lou's skills have one short line each.** People who can't change them see the skills that are on, without switches.
+
+## D265 - the Planner opens on the next day with work in it (amends D246)
+
+- **It opens on today while anybody is still to work or a visit is still to end.** Once nothing is left, it opens on the next day somebody works or something is booked. A boss who plans on a Sunday, or on Friday evening, used to land on a week that was over and had to turn the page first.
+- The day it opened on stays while it is open. A day or a task that was asked for wins, and "Today" is one press away.
+- **Until hours are set, a Saturday and a Sunday count as free**, for this and for "Book all". It used to book visits on a weekend for a workspace that had never said when it is open. Somebody whose own hours say they work that day still does.
+- **The server says which day it is**, in `opens_on` beside `today`, so the rule can change without an app update.

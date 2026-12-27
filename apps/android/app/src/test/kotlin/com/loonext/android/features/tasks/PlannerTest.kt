@@ -648,6 +648,20 @@ class PlannerTest {
     }
 
     @Test
+    fun `it opens on the next day with work in it, and Today goes back`() {
+        val next = LocalDate.parse(today).plusDays(1)
+        week = week.copy(opens_on = next.toString())
+        // On a Sunday that is in the week after.
+        val monday = next.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        laterWeek = week.copy(days = (0L until 14).map { monday.plusDays(it).toString() }).takeIf { monday.toString() != days.first() }
+        show()
+        compose.onNodeWithContentDescription(TimestampFormat.fullDay(next, "en")).assertIsSelected()
+        compose.onNodeWithText("Today").performClick()
+        waitFor("Inspect sink leak")
+        compose.onNodeWithContentDescription(TimestampFormat.fullDay(LocalDate.parse(today), "en"), substring = true).assertIsSelected()
+    }
+
+    @Test
     fun `the day pressed is the one shown`() {
         show()
         val other = days.first { it != today }

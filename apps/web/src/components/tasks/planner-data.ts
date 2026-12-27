@@ -74,6 +74,8 @@ export interface PlannerTask {
 
 export interface PlannerWeek {
   today: string;
+  /** Today, or the next day with work in it once today has none left. An older server doesn't say. */
+  opens_on?: string;
   days: string[];
   people: PlannerPerson[];
   tasks: PlannerTask[];

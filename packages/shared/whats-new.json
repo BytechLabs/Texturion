@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "plannerOpensAhead",
+      "date": "2026-12-27",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "The Planner opens where the work is",
+        "body": "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Book all keeps weekends free until you say you work them."
+      },
+      "fr": {
+        "title": "Le Planificateur s’ouvre là où il y a du travail",
+        "body": "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi, pas une semaine finie. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures."
+      }
+    },
+    {
       "id": "planTheWeek",
       "date": "2026-12-26",
       "href": "/tasks/planner",
