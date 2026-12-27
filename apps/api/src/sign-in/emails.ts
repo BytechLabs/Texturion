@@ -25,7 +25,7 @@ export const localeOf = (person: { user_metadata: Record<string, unknown> }): Lo
   );
 
 /** The code that finishes a sign-up. */
-export function confirmationEmail(locale: Locale, email: string, code: string, link: string): SignInEmail {
+export function confirmationEmail(locale: Locale, email: string, code: string): SignInEmail {
   const copy: Copy = locale === "fr-CA"
     ? {
         subject: `${code} est votre code Loonext`,
@@ -39,10 +39,7 @@ export function confirmationEmail(locale: Locale, email: string, code: string, l
         body: "Enter this code where you signed up to finish creating your account. It works for 10 minutes.",
         note: `This email was sent to ${email}. If you did not create a Loonext account, you can ignore this email.`,
       };
-  const [before, words] = locale === "fr-CA"
-    ? ["Vous pouvez aussi", "confirmer dans votre navigateur"]
-    : ["You can also", "confirm in your browser"];
-  return build(locale, copy, { code, link, before, words });
+  return build(locale, copy, { code });
 }
 
 /** The code that lets somebody choose a new password. */

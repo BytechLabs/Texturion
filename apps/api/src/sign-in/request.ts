@@ -98,9 +98,13 @@ const LIMITS = {
   /** Codes from an authenticator, in the same way. */
   "factor-here": [10, 900],
   "factor-account": [50, 86_400],
-  /** Emails asked for from one place, to one address, and by everybody together. */
+  /**
+   * Emails asked for from one place, to one address from there, to it from everywhere
+   * except where its owner signed in before, and by everybody together.
+   */
   "email-place": [30, 300],
-  "email-address": [10, 3600],
+  "email-here": [10, 3600],
+  "email-address": [30, 3600],
   "email-everybody": [2000, 3600],
   "email-own": [10, 3600],
   trip: [60, 300],

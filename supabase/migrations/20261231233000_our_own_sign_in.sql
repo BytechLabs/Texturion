@@ -239,6 +239,13 @@ begin
   return v_user;
 end $$;
 
+-- p_proved is whether a second factor was proved there as well.
+create function sign_in.remember_place(p_user uuid, p_place text, p_proved boolean) returns void
+language sql security definer set search_path = '' as $$
+  insert into sign_in.places as p (user_id, place, proved) values (p_user, p_place, p_proved)
+  on conflict (user_id, place) do update set proved = p.proved or excluded.proved, seen_at = now()
+$$;
+
 -- One thing at a time for one address, so two sign-ups can't both make it.
 create function sign_in.one_at_a_time(p_email text) returns void
 language sql security definer set search_path = '' as $$
@@ -314,7 +321,7 @@ begin
   end if;
   v_user := coalesce(u.id, sign_in.add_person(p_email, p_data, false, false));
   update sign_in.codes set password_hash = null
-  where user_id = v_user and kind = 'signup' and expires_at > now()
+  where user_id = v_user and kind = 'signup'
     and (password_hash is null or password_hash is distinct from p_same);
   if not sign_in.keep_code(v_user, 'signup', p_email, p_code, p_token,
        case when found then null else p_password end, p_lasts, p_wait) then
@@ -357,8 +364,7 @@ begin
      or u.encrypted_password is distinct from p_password then
     return jsonb_build_object('outcome', 'refused');
   end if;
-  insert into sign_in.places (user_id, place) values (p_user, p_place)
-  on conflict (user_id, place) do update set seen_at = now();
+  perform sign_in.remember_place(p_user, p_place, false);
   return sign_in.open_session(p_user, 'password', p_agent, p_ip);
 end $$;
 
@@ -435,9 +441,10 @@ begin
   return jsonb_build_object('outcome', 'ok', 'person', sign_in.person(v_user));
 end $$;
 
--- Spends a code somebody typed (with their address), or the token of a link.
+-- Spends a code somebody typed (with their address), or the token of a link. p_place is
+-- where a code was typed: whoever has it has the mailbox.
 create function sign_in.use_code(
-  p_kind text, p_email text, p_code text, p_token text, p_most_tries int, p_agent text, p_ip text
+  p_kind text, p_email text, p_code text, p_token text, p_most_tries int, p_place text, p_agent text, p_ip text
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   c sign_in.codes;
@@ -506,6 +513,9 @@ begin
   if u.email_confirmed_at is null then
     perform sign_in.confirm(u.id, case when p_kind = 'signup' then c.password_hash end);
   end if;
+  if p_place is not null then
+    perform sign_in.remember_place(u.id, p_place, false);
+  end if;
   return sign_in.open_session(u.id, 'otp', p_agent, p_ip);
 end $$;
 
@@ -534,9 +544,9 @@ begin
   end if;
   if p_counter = v_counter then
     update sign_in.sessions set counter = counter + 1 where session_id = p_session;
-  elsif p_counter < v_counter - 1
-        and coalesce(s.refreshed_at at time zone 'UTC', s.created_at) < now() - make_interval(secs => p_overlap) then
-    -- An old token, long after its turn: somebody has a copy. Nobody keeps the session.
+  elsif p_counter < v_counter - 3 or (p_counter < v_counter - 1
+        and coalesce(s.refreshed_at at time zone 'UTC', s.created_at) < now() - make_interval(secs => p_overlap)) then
+    -- An old token, after its turn: somebody has a copy. Nobody keeps the session.
     delete from auth.sessions where id = p_session;
     return jsonb_build_object('outcome', 'copied');
   end if;
@@ -573,10 +583,11 @@ language sql stable security definer set search_path = '' as $$
   where u.id = p_user and exists (select 1 from auth.sessions where id = p_session and user_id = p_user)
 $$;
 
--- A new password ends every other session. p_fresh is how old a session may be
--- before the code sent to the person's address is needed too.
+-- A new password ends every other session, and anything else somebody with the old one
+-- began. p_fresh is how old a session may be before the code sent to the person's
+-- address is needed too. p_place is where they are, the one place still known after it.
 create function sign_in.change_password(
-  p_user uuid, p_session uuid, p_password text, p_code text, p_fresh int, p_most_tries int
+  p_user uuid, p_session uuid, p_password text, p_code text, p_fresh int, p_most_tries int, p_place text
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   s auth.sessions;
@@ -602,10 +613,12 @@ begin
       return jsonb_build_object('outcome', 'wrong_code');
     end if;
   end if;
-  update auth.users set encrypted_password = p_password, updated_at = now() where id = p_user;
-  delete from sign_in.codes where user_id = p_user and kind in ('reauthentication', 'recovery');
+  update auth.users set encrypted_password = p_password, email_change = '', updated_at = now()
+  where id = p_user;
+  delete from sign_in.codes where user_id = p_user;
   delete from auth.sessions where user_id = p_user and id <> p_session;
-  delete from sign_in.places where user_id = p_user;
+  delete from sign_in.places where user_id = p_user and place <> p_place;
+  perform sign_in.remember_place(p_user, p_place, s.aal is not distinct from 'aal2');
   return jsonb_build_object('outcome', 'ok', 'person', sign_in.person(p_user));
 end $$;
 
@@ -766,8 +779,7 @@ begin
   update auth.sessions set aal = 'aal2', factor_id = p_factor, updated_at = now(),
     refreshed_at = now() at time zone 'UTC'
   where id = p_session;
-  insert into sign_in.places (user_id, place, proved) values (p_user, p_place, true)
-  on conflict (user_id, place) do update set proved = true, seen_at = now();
+  perform sign_in.remember_place(p_user, p_place, true);
   -- A refresh token from before the second factor must not open what comes after it.
   update sign_in.sessions set
     counter = counter + 1, oldest = counter + 1,

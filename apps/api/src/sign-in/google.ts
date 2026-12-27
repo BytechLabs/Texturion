@@ -51,6 +51,8 @@ export async function leaveForGoogle(google: Google, leaving: Leaving): Promise<
     nonce: leaving.nonce,
     code_challenge: await challengeOf(leaving.verifier),
     code_challenge_method: "S256",
+    // So nobody is signed in through Google without a press of their own.
+    prompt: "select_account",
   }).toString();
   return url.href;
 }

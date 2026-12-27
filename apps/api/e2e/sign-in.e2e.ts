@@ -129,6 +129,8 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       expect(made.data.user?.identities).toHaveLength(1);
       expect(emailsTo(address)).toHaveLength(1);
       expect(emailsTo(address)[0].subject).toBe(`${codeSentTo(address)} est votre code Loonext`);
+      // A mail program that opens links must not confirm it for whoever typed the address.
+      expect(emailsTo(address)[0].text).not.toContain("token_hash");
 
       const early = await signIn(address);
       expect(early.error).toMatchObject({ code: "email_not_confirmed" });
@@ -149,17 +151,7 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       await expect(signIn(address)).resolves.toMatchObject({ error: null });
     });
 
-    it("opens from the link in the email too", async () => {
-      const address = newAddress();
-      await device().auth.signUp({ email: address, password: PASSWORD, options: { emailRedirectTo: "https://evil.example/x" } });
-      const link = linkSentTo(address);
-      expect(link.origin + link.pathname).toBe(`${String(h.env.APP_ORIGIN)}/auth/confirm`);
-      expect(link.searchParams.get("next")).toBe(h.env.APP_ORIGIN);
-      const opened = await device().auth.verifyOtp({ token_hash: link.searchParams.get("token_hash") ?? "", type: "signup" });
-      expect(opened.data.session).not.toBeNull();
-    });
-
-    it("gives up on a code after five wrong ones, but not on the link beside it", async () => {
+    it("gives up on a code after five wrong ones, and takes a new one", async () => {
       const address = newAddress();
       const app = device();
       await app.auth.signUp({ email: address, password: PASSWORD });
@@ -168,17 +160,19 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       }
       const right = await app.auth.verifyOtp({ email: address, token: codeSentTo(address), type: "signup" });
       expect(right.error).toMatchObject({ code: "otp_expired" });
-      const token = linkSentTo(address).searchParams.get("token_hash") ?? "";
-      expect((await app.auth.verifyOtp({ token_hash: token, type: "signup" })).error).toBeNull();
+      waitForNextEmail();
+      expect((await app.auth.resend({ email: address, type: "signup" })).error).toBeNull();
+      expect((await app.auth.verifyOtp({ email: address, token: codeSentTo(address), type: "signup" })).error).toBeNull();
       await expect(signIn(address)).resolves.toMatchObject({ error: null });
     });
 
-    it.each(["within the minute", "a while later"])(
+    it.each(["within the minute", "a while later", "after the first code ran out"])(
       "counts neither password when two people sign up with one address, %s",
       async (when) => {
         const address = newAddress();
         await device().auth.signUp({ email: address, password: OTHER_PASSWORD });
-        if (when === "a while later") waitForNextEmail();
+        if (when !== "within the minute") waitForNextEmail();
+        if (when === "after the first code ran out") h.sql("update sign_in.codes set expires_at = now() - interval '1 minute'");
         const owner = device();
         await owner.auth.signUp({ email: address, password: PASSWORD });
         const opened = await owner.auth.verifyOtp({ email: address, token: codeSentTo(address), type: "signup" });
@@ -313,6 +307,19 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       }
       const token = linkSentTo(address).searchParams.get("token_hash") ?? "";
       expect((await device().auth.verifyOtp({ token_hash: token, type: "recovery" })).error).toBeNull();
+    });
+
+    it("can be reset where its owner signed in, however often strangers ask for it", async () => {
+      const { address } = await newPerson();
+      const ask = async (place: string) => (await post("/recover", { email: address }, undefined, place)).status;
+      expect((await post("/token?grant_type=password", { email: address, password: PASSWORD }, undefined, "198.51.100.7")).status).toBe(200);
+      const strangers: number[] = [];
+      for (let network = 0; network < 4; network += 1) {
+        for (let time = 0; time < 10; time += 1) strangers.push(await ask(`192.0.${network}.1`));
+      }
+      // Thirty an hour, and the sign-up was the first.
+      expect(strangers.filter((status) => status === 429)).toHaveLength(11);
+      await expect(ask("198.51.100.7")).resolves.toBe(200);
     });
 
     it("needs a code by email in a session older than a day", async () => {
@@ -468,7 +475,15 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       expect(refused).toBe(6);
       expect(emailsTo(address).map(({ subject }) => subject))
         .toContain("Somebody is trying to get into your Loonext account");
-      expect((await prove(session.access_token, "198.51.100.7", codeFrom(secret, 1))).status).toBe(200);
+      const home = await prove(session.access_token, "198.51.100.7", codeFrom(secret, 1));
+      expect(home.status).toBe(200);
+      const { access_token: proved } = await home.json<{ access_token: string }>();
+      // Once the password is a new one, the owner is let in from anywhere again.
+      expect((await send("PUT", "/user", { password: OTHER_PASSWORD }, proved)).status).toBe(200);
+      h.sql("delete from sign_in.used_steps");
+      const next = await signIn(address, OTHER_PASSWORD);
+      expect(next.error).toBeNull();
+      expect((await prove(next.data.session?.access_token ?? "", "203.0.113.5", codeFrom(secret))).status).toBe(200);
     });
 
     it("can't be proved for somebody else", async () => {
@@ -617,8 +632,9 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       const address = newAddress();
       const phone = await trip({ sub: `g-${address}`, email: address }, "com.loonext.ios://auth-callback");
       expect(phone.href).toMatch(/^com\.loonext\.ios:\/\/auth-callback\?code=/);
-      for (const elsewhere of ["https://evil.example", "https://app.loonext.com.evil.example", "com.evil://auth-callback", "data:text/html,hi"]) {
-        expect((await trip({ sub: `g-${address}`, email: address }, elsewhere)).origin).toBe(h.env.APP_ORIGIN);
+      for (const elsewhere of ["https://evil.example", "https://app.loonext.com.evil.example", "com.evil://auth-callback", "data:text/html,hi", `${String(h.env.APP_ORIGIN)}/for-you`]) {
+        const back = await trip({ sub: `g-${address}`, email: address }, elsewhere);
+        expect(back.origin + back.pathname).toBe(`${String(h.env.APP_ORIGIN)}/auth/callback`);
       }
     });
 

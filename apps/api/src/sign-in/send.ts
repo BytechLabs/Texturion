@@ -6,7 +6,7 @@ import { getEnv } from "../env";
 import { reportHandledFailure } from "../observability/capture";
 import { askSignIn } from "./database";
 import type { SignInEmail } from "./emails";
-import { countPlace, countTry } from "./request";
+import { countPlace, countTry, placeKey, placeOf } from "./request";
 import { keyedHash, newToken, toHex, tokenHash } from "./secrets";
 import type { SignIn } from "./secrets";
 
@@ -51,7 +51,9 @@ export async function freshCode(signIn: SignIn, kind: string, email: string): Pr
 /** Before anything is written: every request that could send an email counts, sent or not. */
 export async function countEmail(c: Context<AppEnv>, signIn: SignIn, email: string): Promise<void> {
   await countPlace(c, signIn, "email-place");
-  await countTry(signIn, "email-address", email);
+  await countTry(signIn, "email-here", `${email}|${placeOf(c)}`);
+  const account = await askSignIn(signIn, "password_of", { email, place: await placeKey(c, signIn, email) });
+  if (account?.known_place !== true) await countTry(signIn, "email-address", email);
   const sent = await countTry(signIn, "email-everybody", "");
   if (sent === EMAIL_ALARM) {
     void reportHandledFailure(getEnv(c.env), "sign-in-emails", new Error(`${sent} sign-in emails asked for within an hour`));

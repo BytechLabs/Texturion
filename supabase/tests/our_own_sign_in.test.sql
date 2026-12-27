@@ -17,6 +17,10 @@ begin
   if r.rolsuper or r.rolbypassrls or r.rolcreaterole or r.rolcreatedb or r.rolreplication or r.rolinherit then
     raise exception 'SI-1 FAILED: auth_server has rights of its own';
   end if;
+  -- With tables of its own it could stand in for a type name the functions use.
+  if has_database_privilege('auth_server', current_database(), 'temp, create') then
+    raise exception 'SI-1 FAILED: auth_server can make things of its own';
+  end if;
   if exists (select 1 from pg_auth_members where member = 'auth_server'::regrole) then
     raise exception 'SI-1 FAILED: auth_server can become somebody else';
   end if;
@@ -52,7 +56,7 @@ begin
   select string_agg(proname, ', ' order by proname) into v_helpers
   from pg_proc where pronamespace = 'sign_in'::regnamespace
     and not has_function_privilege('auth_server', oid, 'execute');
-  if v_helpers is distinct from 'add_identity, add_person, confirm, drop_factor, has_second_factor, is_banned, keep_code, one_at_a_time, open_session, person, signed_in' then
+  if v_helpers is distinct from 'add_identity, add_person, confirm, drop_factor, has_second_factor, is_banned, keep_code, one_at_a_time, open_session, person, remember_place, signed_in' then
     raise exception 'SI-3 FAILED: auth_server is kept from %', v_helpers;
   end if;
   select string_agg(p.proname || ' by ' || r.rolname, ', ') into v_others
@@ -111,7 +115,7 @@ begin
     sign_in.session(ann, bos) ->> 'outcome',
     sign_in.own_password(ann, bos),
     sign_in.change_details(ann, bos, '{"x": 1}') ->> 'outcome',
-    sign_in.change_password(ann, bos, 'x', null, 86400, 5) ->> 'outcome',
+    sign_in.change_password(ann, bos, 'x', null, 86400, 5, 'here') ->> 'outcome',
     sign_in.change_email(ann, bos, 'new@sign-in.test', 'a', 'b', 600, 60) ->> 'outcome',
     sign_in.code_for_password(ann, bos, 'a', 'b', 600, 60) ->> 'outcome',
     sign_in.add_factor(ann, bos, gen_random_uuid(), 'x', 'x', 4) ->> 'outcome'
@@ -132,12 +136,12 @@ declare
 begin
   perform sign_in.code_for_password(ann, s, 'right', 'token', 600, 60);
   for n in 1..5 loop
-    v_outcome := sign_in.change_password(ann, s, 'hash', 'wrong', 86400, 5) ->> 'outcome';
+    v_outcome := sign_in.change_password(ann, s, 'hash', 'wrong', 86400, 5, 'here') ->> 'outcome';
     if v_outcome is distinct from 'wrong_code' then
       raise exception 'SI-6 FAILED: a wrong code said %', v_outcome;
     end if;
   end loop;
-  v_outcome := sign_in.change_password(ann, s, 'hash', 'right', 86400, 5) ->> 'outcome';
+  v_outcome := sign_in.change_password(ann, s, 'hash', 'right', 86400, 5, 'here') ->> 'outcome';
   if v_outcome is distinct from 'wrong_code' or (select encrypted_password from auth.users where id = ann) is distinct from '' then
     raise exception 'SI-6 FAILED: the code still worked after five wrong ones';
   end if;
@@ -153,11 +157,11 @@ declare
 begin
   perform sign_in.new_code('bo@sign-in.test', 'recovery', 'code', 'recovery token', 600, 60);
   perform sign_in.change_email(bo, s, 'bo.new@sign-in.test', 'old', 'new', 600, 60);
-  if sign_in.use_code('email_change', null, null, 'old', 5, '', '') ->> 'outcome' is distinct from 'half'
-     or sign_in.use_code('email_change', null, null, 'new', 5, '', '') ->> 'outcome' is distinct from 'changed' then
+  if sign_in.use_code('email_change', null, null, 'old', 5, null, '', '') ->> 'outcome' is distinct from 'half'
+     or sign_in.use_code('email_change', null, null, 'new', 5, null, '', '') ->> 'outcome' is distinct from 'changed' then
     raise exception 'SI-7 FAILED: the address did not change';
   end if;
-  v_outcome := sign_in.use_code('recovery', null, null, 'recovery token', 5, '', '') ->> 'outcome';
+  v_outcome := sign_in.use_code('recovery', null, null, 'recovery token', 5, null, '', '') ->> 'outcome';
   if v_outcome is distinct from 'expired' then
     raise exception 'SI-7 FAILED: the old address could still reset the password: %', v_outcome;
   end if;
@@ -171,11 +175,11 @@ declare
 begin
   perform sign_in.invite('cy@sign-in.test', '{}', 'invitation', 600);
   foreach v_outcome in array array['signup', 'recovery', 'email_change', 'reauthentication'] loop
-    if sign_in.use_code(v_outcome, null, null, 'invitation', 5, '', '') ->> 'outcome' is distinct from 'expired' then
+    if sign_in.use_code(v_outcome, null, null, 'invitation', 5, null, '', '') ->> 'outcome' is distinct from 'expired' then
       raise exception 'SI-8 FAILED: an invitation worked as %', v_outcome;
     end if;
   end loop;
-  if sign_in.use_code('invite', null, null, 'invitation', 5, '', '') ->> 'outcome' is distinct from 'ok' then
+  if sign_in.use_code('invite', null, null, 'invitation', 5, null, '', '') ->> 'outcome' is distinct from 'ok' then
     raise exception 'SI-8 FAILED: the invitation stopped working';
   end if;
   raise notice 'SI-8 PASSED: a link does what it was sent for';
@@ -233,6 +237,65 @@ begin
     raise exception 'SI-10 FAILED: %', v_answers;
   end if;
   raise notice 'SI-10 PASSED: a ban is a ban everywhere';
+end $$;
+
+-- SI-11. An address two people sign up with has no password, however far apart they are,
+--        and asking for the code again doesn't bring one back.
+do $$
+declare
+  v_answer jsonb;
+begin
+  perform sign_in.sign_up('di@sign-in.test', 'hers', null, '{}', 'c1', 't1', 600, 60);
+  update sign_in.codes set created_at = now() - interval '1 hour', expires_at = now() - interval '50 minutes'
+  where email = 'di@sign-in.test';
+  perform sign_in.sign_up('di@sign-in.test', 'a stranger''s', null, '{}', 'c2', 't2', 600, 60);
+  update sign_in.codes set created_at = now() - interval '2 minutes' where email = 'di@sign-in.test';
+  perform sign_in.new_code('di@sign-in.test', 'signup', 'c3', 't3', 600, 60);
+  v_answer := sign_in.use_code('signup', 'di@sign-in.test', 'c3', null, 5, 'here', '', '');
+  if v_answer ->> 'outcome' is distinct from 'ok' or v_answer #>> '{person,has_password}' is distinct from 'false' then
+    raise exception 'SI-11 FAILED: %', v_answer;
+  end if;
+  raise notice 'SI-11 PASSED: a password nobody can place counts for nobody';
+end $$;
+
+-- SI-12. A new password keeps the place it was chosen in, forgets the others, and calls
+--        off a change of address.
+do $$
+declare
+  v_user uuid := sign_in.add_person('ed@sign-in.test', '{}', true, false);
+  s uuid;
+  v_places text;
+begin
+  update auth.users set encrypted_password = 'old' where id = v_user;
+  perform sign_in.with_password(v_user, 'old', 'there', '', '');
+  s := (sign_in.with_password(v_user, 'old', 'here', '', '') ->> 'session_id')::uuid;
+  perform sign_in.remember_place(v_user, 'here', true);
+  perform sign_in.change_email(v_user, s, 'ed.new@sign-in.test', 'ed old', 'ed new', 600, 60);
+  if sign_in.change_password(v_user, s, 'new', null, 86400, 5, 'here') ->> 'outcome' is distinct from 'ok' then
+    raise exception 'SI-12 FAILED: the password did not change';
+  end if;
+  select string_agg(place || ' ' || proved, ', ') into v_places from sign_in.places where user_id = v_user;
+  if v_places is distinct from 'here true' or sign_in.email_asked_for('ed new') is not null
+     or exists (select 1 from sign_in.codes where user_id = v_user) then
+    raise exception 'SI-12 FAILED: places %, or a code is left', v_places;
+  end if;
+  raise notice 'SI-12 PASSED: only the place it was chosen in is still known';
+end $$;
+
+-- SI-13. A refresh token from long ago ends the session, however soon it comes.
+do $$
+declare
+  v_user uuid := sign_in.add_person('flo@sign-in.test', '{}', true, false);
+  s uuid := (sign_in.open_session(v_user, 'password', '', '') ->> 'session_id')::uuid;
+begin
+  for n in 0..4 loop
+    perform sign_in.refresh(s, n, 2592000, 10, '', '');
+  end loop;
+  if sign_in.refresh(s, 2, 2592000, 10, '', '') ->> 'outcome' is distinct from 'ok'
+     or sign_in.refresh(s, 1, 2592000, 10, '', '') ->> 'outcome' is distinct from 'copied' then
+    raise exception 'SI-13 FAILED: an old token opened the session';
+  end if;
+  raise notice 'SI-13 PASSED: an old token ends the session';
 end $$;
 
 rollback;

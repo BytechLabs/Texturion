@@ -107,7 +107,7 @@ async function whoAsks(c: Context<AppEnv>) {
   });
   if (verified.sessionId === null) throw sessionEnded();
   const user = verified.userId;
-  if (await isTooFast(c, `person|${user}`)) throw tooManyTries();
+  if (await isTooFast(c, `session|${verified.sessionId}`)) throw tooManyTries();
   const session = await askSignIn(signIn, "session", { user, session: verified.sessionId });
   if (session.outcome !== "ok") throw sessionEnded();
   return {
@@ -185,28 +185,9 @@ async function sendConfirmation(
   fresh: Fresh,
   person: Session["person"],
 ): Promise<void> {
-  const { env, signIn } = from(c);
-  const link = new URL("/auth/confirm", env.APP_ORIGIN);
-  link.searchParams.set("token_hash", fresh.token);
-  link.searchParams.set("type", "signup");
-  link.searchParams.set("next", allowedRedirect(c));
-  await sendFresh(c, signIn, email, confirmationEmail(localeOf(person), email, fresh.code, link.href), fresh);
+  const { signIn } = from(c);
+  await sendFresh(c, signIn, email, confirmationEmail(localeOf(person), email, fresh.code), fresh);
 }
-
-/** Where a link may lead: the website, or back into one of our own apps. */
-function allowedRedirect(c: Context<AppEnv>): string {
-  const { APP_ORIGIN } = getEnv(c.env);
-  let asked: URL;
-  try {
-    asked = new URL(c.req.query("redirect_to") ?? "");
-  } catch {
-    return APP_ORIGIN;
-  }
-  const app = `${asked.protocol}//${asked.host}${asked.pathname}`;
-  return asked.origin === APP_ORIGIN || PHONE_CALLBACKS.has(app) ? asked.href : APP_ORIGIN;
-}
-
-const PHONE_CALLBACKS = new Set(["com.loonext.android://auth-callback", "com.loonext.ios://auth-callback"]);
 
 signInRoutes.post("/resend", async (c) => {
   const { signIn } = from(c);
@@ -288,14 +269,17 @@ async function spendCode(
   const { type: kind } = given;
   const how = { most_tries: MOST_CODE_TRIES, ...deviceOf(c) };
   if (given.token_hash) {
-    const token = await hashOf(signIn, given.token_hash);
+    // A new account has no link: mail programs open links by themselves, and that would
+    // confirm the address for whoever typed it.
+    const token = kind === "signup" ? null : await hashOf(signIn, given.token_hash);
     if (token === null) return { outcome: "expired" as const };
-    return askSignIn(signIn, "use_code", { kind, email: null, code: null, token, ...how });
+    return askSignIn(signIn, "use_code", { kind, email: null, code: null, token, place: null, ...how });
   }
   if (!given.token || !given.email) throw invalid("Verify requires either a token or a token hash");
   const email = readEmail(given.email);
   const code = await hashCode(signIn, kind, email, given.token.trim());
-  return askSignIn(signIn, "use_code", { kind, email, code, token: null, ...how });
+  const place = await placeKey(c, signIn, email);
+  return askSignIn(signIn, "use_code", { kind, email, code, token: null, place, ...how });
 }
 
 /**
@@ -436,6 +420,21 @@ async function secretsOf(signIn: SignIn, state: string) {
 
 const callbackAddress = (issuer: string) => `${issuer}/callback`;
 
+const PHONE_CALLBACKS = new Set(["com.loonext.android://auth-callback", "com.loonext.ios://auth-callback"]);
+
+/** Where a trip may end: the one page of the website that expects it, or one of our own apps. */
+function endOfTrip(c: Context<AppEnv>): string {
+  const website = new URL("/auth/callback", getEnv(c.env).APP_ORIGIN).href;
+  let asked: URL;
+  try {
+    asked = new URL(c.req.query("redirect_to") ?? "");
+  } catch {
+    return website;
+  }
+  const page = `${asked.protocol}//${asked.host}${asked.pathname}`;
+  return page === website || PHONE_CALLBACKS.has(page) ? asked.href : website;
+}
+
 signInRoutes.get("/authorize", async (c) => {
   const { env, signIn, issuer } = from(c);
   if (c.req.query("provider") !== "google") {
@@ -450,7 +449,7 @@ signInRoutes.get("/authorize", async (c) => {
   await countPlace(c, signIn, "trip");
   const state = await newToken(signIn);
   await askSignIn(signIn, "leave_for", {
-    provider: "google", state: await tokenHash(signIn, state), challenge, redirect: allowedRedirect(c),
+    provider: "google", state: await tokenHash(signIn, state), challenge, redirect: endOfTrip(c),
   });
   return c.redirect(await leaveForGoogle(google, {
     state, ...(await secretsOf(signIn, state)), redirect: callbackAddress(issuer),
@@ -578,10 +577,13 @@ signInRoutes.put("/user", async (c) => {
       code: nonce ? await hashCode(signIn, "reauthentication", person.email, nonce.trim()) : null,
       fresh: FRESH,
       most_tries: MOST_CODE_TRIES,
+      place: await placeKey(at, signIn, person.email),
     });
     switch (answer.outcome) {
       case "ok": {
         closeWhatEnded(at);
+        // Whoever used these up knew the old one.
+        await forgetTries(signIn, "factor-account", ids.user);
         if (current !== null) {
           const { email: to } = person;
           afterResponse(at, send(at, to, passwordChangedEmail(localeOf(person), to, env.APP_ORIGIN))

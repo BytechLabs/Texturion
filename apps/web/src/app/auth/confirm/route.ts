@@ -4,10 +4,8 @@ import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import type { Session } from "@supabase/supabase-js";
 
 import {
-  choosePasswordPath,
   HELD_SIGN_IN_COOKIE,
   HELD_SIGN_IN_SECONDS,
-  needsPassword,
   readHeldSignIn,
   SWITCH_ACCOUNT_PATH,
 } from "@/lib/auth/email-link";
@@ -34,24 +32,24 @@ async function signedInUserId(request: NextRequest, supabase: SupabaseServer): P
 
 /**
  * Spends the link and signs its owner in, unless that would replace somebody
- * else who is signed in here. Then the new session is unused, to ask about
- * first. Null when the link no longer works.
+ * else who is signed in here. Then the new session comes back unused, to ask
+ * about first. "refused" when the link no longer works.
  */
 async function openLink(
   request: NextRequest,
   link: { type: LinkType; token_hash: string },
-): Promise<{ session: Session; isUsed: boolean } | null> {
+): Promise<"signed_in" | "refused" | Session> {
   const supabase = await getSupabaseServer();
   const current = await signedInUserId(request, supabase);
   if (current === null) {
     const { data, error } = await supabase.auth.verifyOtp(link);
-    return !error && data.session ? { session: data.session, isUsed: true } : null;
+    return !error && data.session ? "signed_in" : "refused";
   }
   const { data, error } = await getSupabaseWithoutCookies().auth.verifyOtp(link);
-  if (error || !data.session) return null;
-  if (data.session.user.id !== current) return { session: data.session, isUsed: false };
+  if (error || !data.session) return "refused";
+  if (data.session.user.id !== current) return data.session;
   const { error: notSaved } = await supabase.auth.setSession(data.session);
-  return notSaved ? null : { session: data.session, isUsed: true };
+  return notSaved ? "refused" : "signed_in";
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -78,8 +76,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (target && type !== "recovery") destination.searchParams.set("next", target);
   if (tokenHash && target && (type === "signup" || type === "invite" || type === "recovery")) {
     const opened = await openLink(request, { type, token_hash: tokenHash });
-    if (opened) {
-      if (type === "signup" && needsPassword(opened.session.user)) target = choosePasswordPath(target);
+    if (opened !== "refused") {
       const verified = new URL(target, origin);
       // Supabase gives new invitees a generated password during verification.
       if (type === "invite") verified.searchParams.set("setup", "password");
@@ -89,10 +86,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       invitation.searchParams.set("link", "expired");
       destination.href = invitation.href;
     }
-    if (opened && !opened.isUsed) {
+    if (typeof opened === "object") {
       held = {
-        refreshToken: opened.session.refresh_token,
-        email: opened.session.user.email ?? "",
+        refreshToken: opened.refresh_token,
+        email: opened.user.email ?? "",
         next: destination.pathname + destination.search,
       };
       destination.href = new URL(SWITCH_ACCOUNT_PATH, origin).href;

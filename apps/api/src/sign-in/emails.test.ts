@@ -2,13 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import { confirmationEmail, emailChangeEmail, localeOf, passwordCodeEmail, recoveryEmail } from "./emails";
 
-const LINK = "https://app.loonext.com/auth/confirm?token_hash=abc&type=signup";
+const LINK = "https://app.loonext.com/update-password?token_hash=abc&next=x";
 
 describe("the emails about signing in", () => {
-  it("lead with the code, and carry the link", () => {
-    const email = confirmationEmail("en", "ann@example.com", "01234567", LINK);
+  it("lead with the code for a new account, and have no link a mail program could open", () => {
+    const email = confirmationEmail("en", "ann@example.com", "01234567");
     expect(email.subject).toBe("01234567 is your Loonext code");
     expect(email.text).toContain("01234567");
+    expect(email.html).not.toContain("token_hash");
+  });
+
+  it("carry the link beside a reset code", () => {
+    const email = recoveryEmail("en", "ann@example.com", "01234567", LINK);
     expect(email.text).toContain(LINK);
     expect(email.html).toContain(LINK.replace("&", "&amp;"));
   });

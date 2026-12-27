@@ -30,7 +30,7 @@ function confirm(type: string, next: string, cookie?: string) {
 
 beforeEach(() => {
   getClaims.mockReset().mockResolvedValue({ data: null, error: null });
-  verifyOtp.mockReset().mockResolvedValue({ data: { session: { user: {} } }, error: null });
+  verifyOtp.mockReset().mockResolvedValue({ data: { session: {} }, error: null });
   setSession.mockReset().mockResolvedValue({ error: null });
   refreshSession.mockReset().mockResolvedValue({ data: { session: {} }, error: null });
   verifyUnstored.mockReset();
@@ -47,12 +47,6 @@ describe("email link confirmation", () => {
       token_hash: "test-token-hash",
       type: "signup",
     });
-  });
-
-  it("asks for a password first when two people had signed up with the address", async () => {
-    verifyOtp.mockResolvedValue({ data: { session: { user: { has_password: false } } }, error: null });
-    const result = await confirm("signup", `${ORIGIN}/onboarding?plan=pro`);
-    expect(result.headers.get("location")).toBe(`${ORIGIN}/update-password?next=%2Fonboarding%3Fplan%3Dpro`);
   });
 
   it("confirms an invite and redirects to its acceptance page", async () => {
