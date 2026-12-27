@@ -590,7 +590,7 @@ private fun ContactDetailBody(
                             onOpenConversation(conversation.id)
                         },
                     )
-                } else if (conversation == null && onComposeNew != null) {
+                } else if (conversation == null && onComposeNew != null && !contact.opted_out) {
                     ActionPill(
                         label = t("contactsTasks.textAction"),
                         container = MaterialTheme.colorScheme.primary,
@@ -601,20 +601,22 @@ private fun ContactDetailBody(
                         },
                     )
                 }
-                ActionPill(
-                    label = if (placingCall) {
-                        t("contactsTasks.calling")
-                    } else {
-                        t("contactsTasks.call")
-                    },
-                    container = MaterialTheme.colorScheme.surface,
-                    content = MaterialTheme.colorScheme.onSurface,
-                    enabled = !placingCall && !contact.opted_out,
-                    onClick = {
-                        haptics.tap()
-                        startCall()
-                    },
-                )
+                if (!contact.opted_out) {
+                    ActionPill(
+                        label = if (placingCall) {
+                            t("contactsTasks.calling")
+                        } else {
+                            t("contactsTasks.call")
+                        },
+                        container = MaterialTheme.colorScheme.surface,
+                        content = MaterialTheme.colorScheme.onSurface,
+                        enabled = !placingCall,
+                        onClick = {
+                            haptics.tap()
+                            startCall()
+                        },
+                    )
+                }
                 val canQuote = onOpenConversation != null && !contact.opted_out &&
                     MemberRole.has(role, Capability.CONVERSATIONS_SEND)
                 var newMenuOpen by remember { mutableStateOf(false) }

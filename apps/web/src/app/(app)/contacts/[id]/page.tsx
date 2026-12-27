@@ -140,34 +140,32 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
           actions={
             // Without their pictures the three buttons share one row on a phone, in French too.
             <div className="flex flex-wrap gap-1.5 sm:gap-2 max-sm:[&_svg]:hidden max-sm:[&>*]:px-2!">
-              {/* #73/#82: message this contact. Contextual — if a conversation already
-                exists, open it; otherwise start one via the compose flow (which
-                prefills the recipient from ?contact=). Opted-out contacts are gated
-                honestly by the composer's own opt-out banner. */}
-              <Button asChild size="sm">
-                <Link
-                  href={
-                    existingConversation
-                      ? `/inbox/${existingConversation.id}`
-                      : `/inbox/new?contact=${contact.id}`
-                  }
-                >
-                  <SquarePen strokeWidth={1.75} aria-hidden />
-                  {existingConversation
-                    ? t("appShell.contactOpenConversation")
-                    : t("appShell.contactMessage")}
-                </Link>
-              </Button>
-              <CallButton
-                conversationId={existingConversation?.id}
-                contactId={existingConversation ? undefined : contact.id}
-                contactName={
-                  contact.name?.trim() || formatPhone(contact.phone_e164)
-                }
-                label={t("shell.call")}
-                variant="outline"
-                disabled={callPhone === contact.phone_e164 && contact.opted_out}
-              />
+              {/* Opens the conversation, or starts one when nothing stops us texting them. */}
+              {(existingConversation || !contact.opted_out) && (
+                <Button asChild size="sm">
+                  <Link
+                    href={
+                      existingConversation
+                        ? `/inbox/${existingConversation.id}`
+                        : `/inbox/new?contact=${contact.id}`
+                    }
+                  >
+                    <SquarePen strokeWidth={1.75} aria-hidden />
+                    {existingConversation
+                      ? t("appShell.contactOpenConversation")
+                      : t("appShell.contactMessage")}
+                  </Link>
+                </Button>
+              )}
+              {!(callPhone === contact.phone_e164 && contact.opted_out) && (
+                <CallButton
+                  conversationId={existingConversation?.id}
+                  contactId={existingConversation ? undefined : contact.id}
+                  contactName={contact.name?.trim() || formatPhone(contact.phone_e164)}
+                  label={t("shell.call")}
+                  variant="outline"
+                />
+              )}
               <NewForCustomer
                 contactId={contact.id}
                 customerName={contact.name?.trim() || formatPhone(contact.phone_e164)}
