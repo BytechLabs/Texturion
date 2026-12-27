@@ -526,7 +526,7 @@ export const shellFr: Translated<typeof shellEn> = {
   documentTitle: "{name} · Loonext",
   navCalls: "Appels",
   navTasks: "Tâches",
-  navContacts: "Contacts",
+  navContacts: "Clients",
   navScheduled: "Programmés",
   navSettings: "Paramètres",
   navBilling: "Facturation",

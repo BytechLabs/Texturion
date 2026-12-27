@@ -389,7 +389,7 @@ object ShellStrings : AppStrings.Section {
         "shell.louWrapupHow" to "Seule votre voix est enregistrée.",
         "shell.navCalls" to "Appels",
         "shell.navTasks" to "Tâches",
-        "shell.navContacts" to "Contacts",
+        "shell.navContacts" to "Clients",
         "shell.account" to "Compte",
         "shell.accountUnread" to "Compte, {count} notifications non lues",
 

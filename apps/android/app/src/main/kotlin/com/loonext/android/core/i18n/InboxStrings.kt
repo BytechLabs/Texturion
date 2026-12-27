@@ -557,7 +557,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.searchScopeAll" to "Tout",
         "inbox.searchScopeTexts" to "Textos",
         "inbox.searchScopeTasks" to "Tâches",
-        "inbox.searchScopeContacts" to "Contacts",
+        "inbox.searchScopeContacts" to "Clients",
         "inbox.searchPlaceholder" to "Chercher un nom, un numéro ou une adresse",
         "inbox.clearSearchAria" to "Effacer la recherche",
         "inbox.searchIdle" to "Recherchez vos textos, vos tâches et vos contacts.",
@@ -569,7 +569,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.searchHeadingTasks" to "Tâches",
         "inbox.taskDone" to "Terminée",
         "inbox.taskOpen" to "Tâche ouverte",
-        "inbox.searchHeadingContacts" to "Contacts",
+        "inbox.searchHeadingContacts" to "Clients",
         "inbox.searchHeadingAttachments" to "Pièces jointes",
         "inbox.searchHeadingVoicemails" to "Messages vocaux",
         "inbox.voicemailFallback" to "Message vocal",
@@ -661,7 +661,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.startedOwnerReplyHint" to
             "Ouvrez une conversation et répondez comme vous le feriez de votre cellulaire.",
         "inbox.startedOwnerTeammateLabel" to "Inviter un coéquipier",
-        "inbox.startedNext" to "Prochaine étape : {step}",
+        "inbox.startedNext" to "À faire : {step}",
         "inbox.startedMemberTitle" to "Prendre le rythme",
         "inbox.startedMemberReplyLabel" to "Répondre à un client",
         "inbox.startedMemberReplyHint" to

@@ -699,7 +699,7 @@ enum ShellStrings {
             "shell.louWrapupHow": "Seule votre voix est enregistrée.",
             "shell.navCalls": "Appels",
             "shell.navTasks": "Tâches",
-            "shell.navContacts": "Contacts",
+            "shell.navContacts": "Clients",
             "shell.newMessage": "Nouveau texto",
             "shell.you": "Vous",
             "shell.youUnread": "Vous, {count} notifications non lues",
