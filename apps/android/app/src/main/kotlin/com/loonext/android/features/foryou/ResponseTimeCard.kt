@@ -65,7 +65,7 @@ fun responseArcSentence(report: ResponseTimeReport, locale: String): String? {
     val direction = ResponseTimeFormat.arcDirection(report.improved_by_seconds)
         ?: return null
     val then = report.baseline?.median_seconds ?: return null
-    val label = ResponseTimeFormat.format(then)
+    val label = ResponseTimeFormat.format(then, locale)
     return AppStrings.translate(
         locale,
         if (direction == "faster") "inbox.responseArcDown" else "inbox.responseArcUp",
@@ -96,9 +96,10 @@ fun ResponseTimeCard(
      */
     onOpenUnanswered: () -> Unit,
 ) {
+    val locale = LocalAppLocale.current
     PanelSection(
         t("inbox.responseTimeTitle"),
-        glance = report?.median_seconds?.let { plainText(ResponseTimeFormat.format(it)) },
+        glance = report?.median_seconds?.let { plainText(ResponseTimeFormat.format(it, locale)) },
         action = { ReportWindow(days, onWindow) },
     ) {
         when {
@@ -153,7 +154,7 @@ private fun ResponseTimeBody(
     Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 13.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
-                ResponseTimeFormat.format(report.median_seconds),
+                ResponseTimeFormat.format(report.median_seconds, locale),
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontWeight = FontWeight.SemiBold,
                 ),
@@ -190,6 +191,7 @@ private fun ResponseTimeBody(
 /** What to do something about, then where the time goes. */
 @Composable
 private fun ResponseTimeRows(report: ResponseTimeReport, onOpenUnanswered: () -> Unit) {
+    val locale = LocalAppLocale.current
     // Half of a split says what the figure above already does.
     val hasBothHalves = report.business_hours.leads > 0 && report.after_hours.leads > 0
     val members = report.by_member.orEmpty()
@@ -198,27 +200,27 @@ private fun ResponseTimeRows(report: ResponseTimeReport, onOpenUnanswered: () ->
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
         if (report.unanswered > 0) {
-            OpenRow(buildUnansweredLine(report.unanswered, LocalAppLocale.current), onOpen = onOpenUnanswered)
+            OpenRow(buildUnansweredLine(report.unanswered, locale), onOpen = onOpenUnanswered)
         }
         if (hasBothHalves) {
             DetailRow(
                 t("inbox.responseDuringHours"),
-                ResponseTimeFormat.format(report.business_hours.median_seconds),
+                ResponseTimeFormat.format(report.business_hours.median_seconds, locale),
             )
             DetailRow(
                 t("inbox.responseAfterHours"),
-                ResponseTimeFormat.format(report.after_hours.median_seconds),
+                ResponseTimeFormat.format(report.after_hours.median_seconds, locale),
             )
         }
         // #482: which line is letting people down. Slowest first, and
         // present only when there is more than one to compare.
         report.by_number.forEach { number ->
-            DetailRow(formatPhone(number.number_e164), ResponseTimeFormat.format(number.median_seconds))
+            DetailRow(formatPhone(number.number_e164), ResponseTimeFormat.format(number.median_seconds, locale))
         }
         members.forEach { member ->
             DetailRow(
                 member.name ?: t("inbox.responseMemberFallback"),
-                ResponseTimeFormat.format(member.median_seconds),
+                ResponseTimeFormat.format(member.median_seconds, locale),
             )
         }
         if (hasBothHalves && report.split_truncated) {

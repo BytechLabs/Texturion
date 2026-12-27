@@ -43,6 +43,26 @@ import { cn } from "@/lib/utils";
 const WINDOWS: readonly ResponseTimeWindow[] = [7, 30, 90];
 const DEFAULT_WINDOW: ResponseTimeWindow = 30;
 
+/** How long an answer took, in the reader's language and the words a call's length uses. */
+function inWords(t: Translate, seconds: number | null): string {
+  return formatResponseTime(seconds, (unit, count) => {
+    switch (unit) {
+      case "day": {
+        return count === 1 ? t("inbox.responseDaysOne") : t("inbox.responseDaysMany", { count });
+      }
+      case "hour": {
+        return t("misc.callDurationHours", { count });
+      }
+      case "minute": {
+        return t("misc.callDurationMinutes", { count });
+      }
+      case "second": {
+        return t("misc.callDurationSeconds", { count });
+      }
+    }
+  });
+}
+
 /**
  * The arc, in the words the customer would use.
  *
@@ -55,7 +75,7 @@ export function arcSentence(
 ): string | null {
   const direction = responseArcDirection(report.improved_by_seconds);
   if (!direction || report.baseline?.median_seconds == null) return null;
-  const previous = formatResponseTime(report.baseline.median_seconds);
+  const previous = inWords(t, report.baseline.median_seconds);
   return direction === "faster"
     ? t("inbox.responseArcDown", { previous })
     : t("inbox.responseArcUp", { previous });
@@ -118,19 +138,19 @@ function Rows({ report, t }: { report: ResponseTimeReport; t: Translate }) {
       {unanswered > 0 && <InboxLink href="/inbox?awaiting=true">{unansweredLine(unanswered, t)}</InboxLink>}
       {hasBothHalves && (
         <>
-          <Row label={t("inbox.responseDuringHours")} value={formatResponseTime(open.median_seconds)} />
-          <Row label={t("inbox.responseAfterHours")} value={formatResponseTime(closed.median_seconds)} />
+          <Row label={t("inbox.responseDuringHours")} value={inWords(t, open.median_seconds)} />
+          <Row label={t("inbox.responseAfterHours")} value={inWords(t, closed.median_seconds)} />
         </>
       )}
       {/* #482: only when leads arrived on more than one number, slowest first. The server decides. */}
       {numbers.map((number) => (
-        <Row key={number.phone_number_id} label={formatPhone(number.number_e164)} value={formatResponseTime(number.median_seconds)} />
+        <Row key={number.phone_number_id} label={formatPhone(number.number_e164)} value={inWords(t, number.median_seconds)} />
       ))}
       {members?.map((member) => (
         <Row
           key={member.user_id}
           label={member.name ?? t("inbox.responseMemberFallback")}
-          value={formatResponseTime(member.median_seconds)}
+          value={inWords(t, member.median_seconds)}
         />
       ))}
       {hasBothHalves && report.split_truncated && (
@@ -178,7 +198,7 @@ export function ResponseTimeCard() {
           <div className="px-4 pb-3 pt-4">
             <div className="flex items-baseline gap-2">
               <span className="shrink-0 whitespace-nowrap text-2xl font-semibold tabular-nums tracking-tight text-app-ink">
-                {formatResponseTime(report.data.median_seconds)}
+                {inWords(t, report.data.median_seconds)}
               </span>
               <span className="text-[13px] text-app-muted-2">
                 {t("inbox.responseToAnswer")}
@@ -212,7 +232,7 @@ export function ResponseTimeCard() {
   return (
     <Section
       label={t("inbox.responseTimeTitle")}
-      glance={report.data?.median_seconds == null ? undefined : formatResponseTime(report.data.median_seconds)}
+      glance={report.data?.median_seconds == null ? undefined : inWords(t, report.data.median_seconds)}
       action={
         /* Segmented, not a dropdown: three choices are faster to hit than a
            menu, and the current window stays readable at a glance.

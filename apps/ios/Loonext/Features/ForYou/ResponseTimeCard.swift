@@ -30,7 +30,7 @@ func responseArcSentence(
     guard let direction = ResponseTimeFormat.arcDirection(report.improved_by_seconds),
           let then = report.baseline?.median_seconds
     else { return nil }
-    let label = ResponseTimeFormat.format(then)
+    let label = ResponseTimeFormat.format(then, locale: locale)
     return direction == "faster"
         ? AppStrings.translate(locale, "inbox.responseArcDown", ["previous": label])
         : AppStrings.translate(locale, "inbox.responseArcUp", ["previous": label])
@@ -104,7 +104,7 @@ struct ResponseTimeCard: View {
     var body: some View {
         PanelSection(
             AppStrings.translate(appLocale, "inbox.responseTimeTitle"),
-            glance: report?.median_seconds.map { plainText(ResponseTimeFormat.format($0)) },
+            glance: report?.median_seconds.map { plainText(ResponseTimeFormat.format($0, locale: appLocale)) },
             action: { ReportWindowControl(days: days, onSelect: onWindow) }
         ) {
             if let report {
@@ -136,7 +136,7 @@ struct ResponseTimeCard: View {
                 ? AnyLayout(WrappingRows(spacing: 6))
                 : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 6))
             headline {
-                Text(ResponseTimeFormat.format(report.median_seconds))
+                Text(ResponseTimeFormat.format(report.median_seconds, locale: appLocale))
                     .font(.golos(24, weight: .semibold))
                     .monospacedDigit()
                 Text(AppStrings.translate(appLocale, "inbox.responseToAnswer"))
@@ -178,22 +178,22 @@ struct ResponseTimeCard: View {
                 if hasBothHalves {
                     detailRow(
                         AppStrings.translate(appLocale, "inbox.responseDuringHours"),
-                        ResponseTimeFormat.format(report.business_hours.median_seconds)
+                        ResponseTimeFormat.format(report.business_hours.median_seconds, locale: appLocale)
                     )
                     detailRow(
                         AppStrings.translate(appLocale, "inbox.responseAfterHours"),
-                        ResponseTimeFormat.format(report.after_hours.median_seconds)
+                        ResponseTimeFormat.format(report.after_hours.median_seconds, locale: appLocale)
                     )
                 }
                 // #482: which line is letting people down. Slowest first, and
                 // present only when there is more than one to compare.
                 ForEach(numbers) { number in
-                    detailRow(formatPhone(number.number_e164), ResponseTimeFormat.format(number.median_seconds))
+                    detailRow(formatPhone(number.number_e164), ResponseTimeFormat.format(number.median_seconds, locale: appLocale))
                 }
                 ForEach(members) { member in
                     detailRow(
                         member.name ?? AppStrings.translate(appLocale, "inbox.responseMemberFallback"),
-                        ResponseTimeFormat.format(member.median_seconds)
+                        ResponseTimeFormat.format(member.median_seconds, locale: appLocale)
                     )
                 }
                 if hasBothHalves, report.split_truncated {
