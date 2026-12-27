@@ -261,7 +261,9 @@ revoke execute on function public.app_limit_in_force(text, uuid, uuid) from publ
 grant execute on function public.app_limit_in_force(text, uuid, uuid) to service_role;
 
 -- A row for one connection on a limit that is counted for a person or for the
--- whole workspace would say nothing, so it is not taken.
+-- whole workspace would say nothing, so it is not taken. Neither is a new row
+-- for a connection that has ended: a row written while it stood goes on
+-- speaking for the app, and a page shows it under a connection that stands.
 create or replace function public.app_limit_rows_for_whom()
 returns trigger
 language plpgsql
@@ -270,6 +272,12 @@ as $$
 begin
   if new.applies_to = 'connection' and public.app_limit_counted_for(new.limit_id) in ('person', 'company') then
     raise exception '% is not counted for one connection', new.limit_id using errcode = 'check_violation';
+  end if;
+  if new.applies_to = 'connection' and not exists (
+    select 1 from public.app_connections c
+     where c.id = new.connection_id and c.disconnected_at is null
+  ) then
+    raise exception 'a limit row is written for a connection that stands' using errcode = 'check_violation';
   end if;
   return new;
 end $$;

@@ -552,6 +552,12 @@ begin
   perform pg_temp.owner_does(format($q$alter table public.app_connections disable trigger user;
     update public.app_connections set disconnected_at = clock_timestamp() - interval '1 minute' where id = %L;
     alter table public.app_connections enable trigger user$q$, v_ai));
+  perform pg_temp.must_refuse('CN-4 a new row for a connection that has ended', format(
+    $q$insert into public.app_limit_rows (limit_id, applies_to, company_id, connection_id, value, set_by_owner, set_by)
+       values ('app_texts', 'connection', %L, %L, 7, true, %L)$q$, v_c1, v_ai, v_owner));
+  perform pg_temp.must('CN-4 nor one of ours', pg_temp.owner_is_refused(format(
+    $q$insert into public.app_limit_rows (limit_id, applies_to, company_id, connection_id, value, reason)
+       values ('app_texts', 'connection', %L, %L, 7, 'sample')$q$, v_c1, v_ai)));
   v_ai := pg_temp.ai(v_c1, v_owner, 'sample_ai', 'again');
   perform pg_temp.must('CN-4 allowed again, the app keeps the number the workspace gave it',
     public.app_limit_in_force('app_texts', v_c1, v_ai) = 100);

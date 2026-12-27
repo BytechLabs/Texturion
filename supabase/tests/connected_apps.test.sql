@@ -420,7 +420,9 @@ declare
   v_audit int;
   v_entry public.audit_log;
 begin
-  select id into v_bot from public.app_connections where company_app_id is not null;
+  -- A connection that stands: a limit row is not written for one that has ended.
+  select id into strict v_bot from public.app_connections
+   where company_id = v_c1::uuid and registered_app = 'sample_assistant' and disconnected_at is null;
 
   -- A row of ours is set by the owner of the table, never by the server.
   perform pg_temp.must_refuse('CA-5 ours for everyone, by the server',
