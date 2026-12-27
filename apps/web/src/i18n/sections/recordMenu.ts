@@ -20,7 +20,7 @@ export const recordMenuEn = {
   notUrgent: "Not urgent any more",
   stopBlockDelete: "Stop, block or delete",
   markSpam: "Mark as spam",
-  text: "Message",
+  text: "Text",
   callBack: "Call back",
   call: "Call",
   copyNumber: "Copy number",

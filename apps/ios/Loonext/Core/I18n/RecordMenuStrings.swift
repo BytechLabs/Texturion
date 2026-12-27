@@ -46,7 +46,7 @@ enum RecordMenuStrings {
             "recordMenu.editNote": "Edit note",
             "recordMenu.deleteNote": "Delete note",
             "recordMenu.callBack": "Call back",
-            "recordMenu.text": "Message",
+            "recordMenu.text": "Text",
             "recordMenu.call": "Call",
             "recordMenu.copyNumber": "Copy number",
             "recordMenu.deleteVoicemail": "Delete voicemail",

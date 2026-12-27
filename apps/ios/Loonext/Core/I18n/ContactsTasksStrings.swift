@@ -380,7 +380,7 @@ enum ContactsTasksStrings {
             "contactsTasks.linkFromCall": "From a call with {name}",
             "contactsTasks.linkNote": "Mentioned in a note",
             "contactsTasks.openTheConversation": "Open the conversation",
-            "contactsTasks.messageAria": "Message",
+            "contactsTasks.messageAria": "Text",
             "contactsTasks.textAction": "Text",
             "contactsTasks.call": "Call",
             "contactsTasks.callWithPhone": "Call with your phone",
