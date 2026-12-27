@@ -52,7 +52,8 @@ final class QuoteChaser {
         return steps
     }
 
-    func take(_ step: Step, on quote: Quote, locale: String?) {
+    /// `name` is the customer's, since the list holds more than one.
+    func take(_ step: Step, on quote: Quote, name: String?, locale: String?) {
         guard busyId == nil else { return }
         if step != .saidYes { textingId = quote.id }
         carryOut(quote, locale: locale) {
@@ -64,7 +65,7 @@ final class QuoteChaser {
                 try await self.quotes.remind(companyId: self.companyId, quoteId: quote.id)
             case .saidYes:
                 try await self.decide(quote, "accept")
-                self.offerUndo(quote, locale: locale)
+                self.offerUndo(quote, name: name, locale: locale)
             }
         }
     }
@@ -74,10 +75,11 @@ final class QuoteChaser {
     }
 
     /// It asks nothing first, so a slip is only undone.
-    private func offerUndo(_ quote: Quote, locale: String?) {
+    private func offerUndo(_ quote: Quote, name: String?, locale: String?) {
+        let said = name.map { AppStrings.translate(locale, "quotes.nameSaidYes", ["name": $0]) }
         AppRouter.shared.notice = Toast.undoable(
             id: AppRouter.newNoticeId(),
-            text: AppStrings.translate(locale, "quotes.markAccepted"),
+            text: said ?? AppStrings.translate(locale, "quotes.markAccepted"),
             locale: locale,
             undo: { self.carryOut(quote, locale: locale) { try await self.decide(quote, "undo-acceptance") } }
         )

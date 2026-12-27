@@ -491,7 +491,10 @@ struct ForYouTab: View {
             )
             quoteChaser = QuoteChaser(
                 quotes: QuotesApi(api: graph.api), companyId: companyId, canText: canText,
-                onChanged: { await reloadQuotes() }
+                onChanged: {
+                    await reloadQuotes()
+                    await reloadPipeline()
+                }
             )
         }
         await reloadMoneyOwed()

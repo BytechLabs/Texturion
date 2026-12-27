@@ -359,14 +359,22 @@ fun ForYouTab(
     val payments = remember(graph, companyId, locale, canText) {
         PaymentChanger(
             PaymentsRepository(graph.api), companyId, coroutines, locale, notice, undoable,
-            onChanged = { refreshKey++ },
+            onChanged = {
+                runCatching { PaymentsRepository(graph.api).owed(companyId) }
+                    .onSuccess { graph.storeCache.put(CacheKeys.moneyOwed(companyId), it) }
+                refreshKey++
+            },
             textAgain = textAgain,
         )
     }
     val quotes = remember(graph, companyId, locale, canText) {
         QuoteChaser(
             QuotesRepository(graph.api), companyId, coroutines, locale, notice, undoable,
-            onChanged = { refreshKey++ },
+            onChanged = {
+                runCatching { QuotesRepository(graph.api).outstanding(companyId) }
+                    .onSuccess { graph.storeCache.put(CacheKeys.outstandingQuotes(companyId), it) }
+                refreshKey++
+            },
             textAgain = textAgain,
         )
     }

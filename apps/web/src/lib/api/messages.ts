@@ -561,7 +561,7 @@ export function useRetryMessage() {
         method: "POST",
         companyId,
       }),
-    onSuccess: (message, { conversationId }) => {
+    onSuccess: async (message, { conversationId }) => {
       queryClient.setQueryData<ThreadData>(
         keys.thread(companyId, conversationId),
         (thread) =>
@@ -569,10 +569,13 @@ export function useRetryMessage() {
             { ...message, attachments: message.attachments ?? [] },
           ]),
       );
-      // It may have carried a quote or a payment request.
-      for (const queryKey of [keys.quotes.all(companyId), keys.payments.requests(companyId, conversationId), keys.payments.owed(companyId)]) {
-        void queryClient.invalidateQueries({ queryKey });
-      }
+      // It may have carried a quote or a payment request. Until those are read again it is still on its way,
+      // or their lines would say "Not delivered" once more and ask to be pressed twice.
+      await Promise.all([
+        keys.quotes.all(companyId),
+        keys.payments.requests(companyId, conversationId),
+        keys.payments.owed(companyId),
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
     onError: (error) => {
       // The retry was fully silent before — surface the failure (e.g. a §7 409

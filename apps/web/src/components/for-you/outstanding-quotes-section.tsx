@@ -41,6 +41,7 @@ export function OutstandingQuotesSection() {
     <Section label={t("quotes.outstandingTitle")} figure={waiting.length}>
       {rows.map((quote) => {
         const currency = billingCurrencyOf(quote.currency);
+        const name = quote.contact ? contactDisplayName(quote.contact, t) : null;
         const failed = quote.failed_text;
         const canRemind = !failed && (quote.allowed_actions?.includes("remind") ?? false);
         const sending = (remind.isPending && remind.variables === quote.id) ||
@@ -53,14 +54,14 @@ export function OutstandingQuotesSection() {
         }
         if (canRemind) actions.push({ id: "remind", label: t("quotes.remind"), onSelect: () => remind.mutate(quote.id) });
         if (quote.allowed_actions?.includes("accept")) {
-          actions.push({ id: "accept", label: t("quotes.markAccepted"), onSelect: () => void yes.record(quote) });
+          actions.push({ id: "accept", label: t("quotes.markAccepted"), onSelect: () => void yes.record(quote, name ? t("quotes.nameSaidYes", { name }) : undefined) });
         }
         return (
           <MenuRow
             key={quote.id}
             conversationId={quote.conversation_id}
-            title={quote.contact ? contactDisplayName(quote.contact, t) : quote.description}
-            detail={quote.contact ? quote.description : null}
+            title={name ?? quote.description}
+            detail={name ? quote.description : null}
             amount={formatMoney(quote.amount_cents, currency, currency, locale)}
             note={sending ? t("quotes.sending") : <QuoteNote quote={quote} canRemind={canRemind} />}
             busy={sending || yes.busyId === quote.id}

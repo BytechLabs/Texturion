@@ -18,8 +18,8 @@ class QuoteChaser(
     private val locale: String,
     private val onNotice: (String) -> Unit,
     private val onUndoable: (String, () -> Unit) -> Unit,
-    /** Runs after every try: a refusal means the customer or somebody else got there first. */
-    private val onChanged: () -> Unit,
+    /** Reads the quotes again after every try: a refusal means the customer or somebody else got there first. */
+    private val onChanged: suspend () -> Unit,
     /** Sends a text that never arrived again. Null for somebody who can't text. */
     private val textAgain: (suspend (messageId: String) -> Unit)?,
 ) {
@@ -46,10 +46,14 @@ class QuoteChaser(
     }
 
     /** Asks nothing first, so a slip is only undone. */
-    fun saidYes(quote: Quote) = change(
+    fun saidYes(quote: Quote, name: String?) = change(
         quote,
-        done = { onUndoable(AppStrings.translate(locale, "quotes.markAccepted")) { takeBack(quote) } },
+        done = { onUndoable(saidYes(name)) { takeBack(quote) } },
     ) { decide(quote, "accept") }
+
+    private fun saidYes(name: String?): String =
+        if (name == null) AppStrings.translate(locale, "quotes.markAccepted")
+        else AppStrings.translate(locale, "quotes.nameSaidYes", mapOf("name" to name))
 
     private fun takeBack(quote: Quote) = change(quote) { decide(quote, "undo-acceptance") }
 
@@ -69,11 +73,11 @@ class QuoteChaser(
                 throw cancelled
             } catch (cause: Exception) {
                 onNotice(cause.userMessage(locale))
-            } finally {
-                busyId = null
-                textingId = null
-                onChanged()
             }
+            // The row waits for it, or it would say "Not delivered" once more and ask to be pressed twice.
+            onChanged()
+            busyId = null
+            textingId = null
         }
     }
 }

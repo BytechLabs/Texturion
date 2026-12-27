@@ -129,7 +129,7 @@ struct OutstandingQuotesPanel: View {
             amount: quote.amountLabel(locale: appLocale),
             note: note(quote),
             isBusy: chaser?.busyId == quote.id,
-            actions: actions(quote),
+            actions: actions(quote, name: who),
             onOpen: { onOpenConversation(quote.conversation_id) }
         )
     }
@@ -138,11 +138,11 @@ struct OutstandingQuotesPanel: View {
         quote.failed_text == nil && quote.allowed_actions?.contains("remind") == true
     }
 
-    private func actions(_ quote: Quote) -> [LineAction] {
+    private func actions(_ quote: Quote, name: String?) -> [LineAction] {
         guard let chaser else { return [] }
         return chaser.steps(for: quote).map { step in
             LineAction(id: step.id, label: label(step)) {
-                chaser.take(step, on: quote, locale: appLocale)
+                chaser.take(step, on: quote, name: name, locale: appLocale)
             }
         }
     }

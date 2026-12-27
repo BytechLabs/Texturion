@@ -12,7 +12,8 @@ export function useRecordYes() {
   const { mutateAsync, isPending, variables, error, reset } = useQuoteDecision();
   const { mutateAsync: takeBack } = useQuoteDecision();
 
-  async function record({ id, conversation_id: conversationId }: Pick<Quote, "id" | "conversation_id">) {
+  /** `said` names the customer where the list holds more than one. */
+  async function record({ id, conversation_id: conversationId }: Quote, said = t("quotes.markAccepted")) {
     try {
       await mutateAsync({ id, conversationId, action: "accept" });
     } catch {
@@ -21,7 +22,7 @@ export function useRecordYes() {
     }
     // Awaited, because the last quote's list is gone by now and Undo still has to show.
     undoableToast({
-      message: t("quotes.markAccepted"),
+      message: said,
       undoLabel: t("thread.undo"),
       onUndo: async () => {
         try {

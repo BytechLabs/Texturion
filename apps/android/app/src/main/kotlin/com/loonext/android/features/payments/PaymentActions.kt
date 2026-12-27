@@ -65,7 +65,7 @@ class PaymentChanger(
     private val onNotice: (String) -> Unit,
     private val onUndoable: (String, () -> Unit) -> Unit,
     /** Runs after every try: a refusal means somebody got there first. */
-    private val onChanged: () -> Unit,
+    private val onChanged: suspend () -> Unit,
     /** Sends the text that asked for it again. Null for somebody who can't text. */
     private val textAgain: (suspend (messageId: String) -> Unit)?,
 ) {
@@ -120,11 +120,11 @@ class PaymentChanger(
                 throw cancelled
             } catch (cause: Exception) {
                 onNotice(cause.userMessage(locale))
-            } finally {
-                busyId = null
-                textingId = null
-                onChanged()
             }
+            // The row waits for it, or it would say "Not delivered" once more and ask to be pressed twice.
+            onChanged()
+            busyId = null
+            textingId = null
         }
     }
 }

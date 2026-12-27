@@ -123,9 +123,10 @@ private fun OutstandingQuoteRow(quote: Quote, chaser: QuoteChaser?, onOpen: () -
     val canRemind = quote.failed_text == null && quote.allowed_actions?.contains("remind") == true
     val reminded = quote.reminded_at != null && !canRemind
     val opened = quote.shownStatus(System.currentTimeMillis()) == QuoteStatus.VIEWED
+    val name = quote.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) }
     MenuRow(
-        title = quote.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) } ?: quote.description,
-        detail = quote.description.takeIf { quote.contact != null },
+        title = name ?: quote.description,
+        detail = quote.description.takeIf { name != null },
         amount = formatMoney(quote.amount_cents, quote.money, locale = LocalAppLocale.current),
         // What decides whether to chase, never the deadline.
         note = t(
@@ -151,7 +152,7 @@ private fun OutstandingQuoteRow(quote: Quote, chaser: QuoteChaser?, onOpen: () -
             if (chaser == null) return@buildList
             if (chaser.canSendAgain(quote)) add(LineAction(t("thread.sendAgain")) { chaser.sendAgain(quote) })
             if (canRemind) add(LineAction(t("quotes.remind")) { chaser.remind(quote) })
-            if (quote.allowed_actions?.contains("accept") == true) add(LineAction(t("quotes.markAccepted")) { chaser.saidYes(quote) })
+            if (quote.allowed_actions?.contains("accept") == true) add(LineAction(t("quotes.markAccepted")) { chaser.saidYes(quote, name) })
         },
     )
 }
