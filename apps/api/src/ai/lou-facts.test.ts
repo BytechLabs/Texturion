@@ -1906,7 +1906,7 @@ describe("an answer with nothing looked up", () => {
     // A hundred is given only where a percentage was asked for.
     expect(refused("((100 + 100 = 200))", ledger, { ...general, person: ["How much did we make this month?"] }).join(" ")).toMatch(supplied);
     expect(shown("((240 × 15 / 100 = 36))", ledger, { ...general, person: ["What is 15% of 240?"] })).toContain("= 36");
-    expect(shown("((240 × 15 / 100 = 36))", ledger, { ...general, person: ["Combien font 15 pour cent de 240 ?"] })).toContain("= 36");
+    expect(shown("((240 × 15 / 100 = 36))", ledger, { ...general, person: ["Combien font 15 pourcent de 240 ?"] })).toContain("= 36");
     // A conversion typed as a sum supplies its factor.
     expect(refused("((5 × 3.785 = 18.925))", ledger, { ...general, person: ["Convert 5 gallons to litres"] }).join(" ")).toMatch(supplied);
     // A figure typed more than three messages back is not this question's.

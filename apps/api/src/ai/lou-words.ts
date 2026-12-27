@@ -1316,7 +1316,7 @@ export function louSumOfTyped(note: string, typed: readonly string[], locale: "e
   return sumsIn(asSums(note)).every(({ left }) => (left.match(new RegExp(SUM_NUMBER, "gu")) ?? []).every((found) => has(figure(found, french)) || has(figure(found.replace(/%$/, ""), french))));
 }
 
-const PERCENT = /%|\bper ?cent|\bpour ?cent/iu;
+const PERCENT = /%|\bper ?cent|\bpourcent/iu;
 
 /** Whether a figure is one the person gave, in digits or in a plain word, in what they typed. */
 export function louTypedFigures(typed: readonly string[], locale: "en" | "fr" = "en"): (value: number) => boolean {

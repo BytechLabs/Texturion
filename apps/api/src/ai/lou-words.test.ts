@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { louIsSum, louOwnWordsOutside, louSums, louWordProblems } from "./lou-words";
+import { louIsSum, louOwnWordsOutside, louSpeaksToPerson, louSums, louWordProblems } from "./lou-words";
 import type { LouVoice } from "./lou-words";
 
 /** What was read: two customers, a text and a task. */
@@ -340,6 +340,15 @@ describe("the language of Lou's own words", () => {
     for (const none of ["5 = 5", "12 = 3 x 4", "85 + 85 +", "5 + * 3 = 8", "1 US gallon = 3.785 litres"]) expect(louSums(none)).toEqual([]);
     expect(louIsSum("85 x 3 = 255 + 45 = 300")).toBe(true);
     expect(louIsSum("2 x 3 = 6, and 4 x 5 = 20.")).toBe(false);
+  });
+
+  it("takes a sentence as spoken to the person by what it says, not by how it opens", () => {
+    for (const one of ["Want me to list them?", "I can list them.", "Sorry, I can't.", "If you like, I can draft one.", "I'd be glad to draft one.", "Tell me which one.", "Let me know which one.", "Thanks, Sam!", "Thank you!", "Hello Sam Reed."]) {
+      expect(louSpeaksToPerson(one), one).toBe(true);
+    }
+    for (const one of ["Sure thing.", "Just as you say.", "Let me draft it.", "Thanks, it went through.", "Hello, done and dusted.", "You'll see.", "I've got it.", "You're all set.", "To be clear, it went through."]) {
+      expect(louSpeaksToPerson(one), one).toBe(false);
+    }
   });
 
   it("lets a light word after I take a draft, a list or a summary, and nothing Lou could be promising", () => {
