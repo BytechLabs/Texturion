@@ -93,6 +93,7 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.telephony.SoftphoneManager
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.MenuArrow
 import androidx.compose.ui.text.input.KeyboardType
 import com.loonext.android.ui.common.SkeletonBlock
 import com.loonext.android.features.tasks.NewTaskCustomer
@@ -632,6 +633,7 @@ private fun ContactDetailBody(
                             haptics.tap()
                             if (canQuote) newMenuOpen = true else newTaskOpen = true
                         },
+                        opensMenu = canQuote,
                     )
                     ActionMenu(
                         expanded = newMenuOpen,
@@ -940,6 +942,7 @@ private fun ActionPill(
     content: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    opensMenu: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Surface(
@@ -951,7 +954,7 @@ private fun ActionPill(
         interactionSource = interaction,
         modifier = Modifier.pressScale(interaction),
     ) {
-        Box(Modifier.padding(horizontal = 13.dp, vertical = 10.dp)) {
+        Row(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             AnimatedContent(targetState = label, label = "pillLabel") { text ->
                 Text(
                     text,
@@ -961,6 +964,7 @@ private fun ActionPill(
                     ),
                 )
             }
+            if (opensMenu) MenuArrow()
         }
     }
 }

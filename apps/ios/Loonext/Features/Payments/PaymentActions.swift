@@ -115,12 +115,7 @@ struct MarkPaidMenu: View {
         Menu {
             LineActionButtons(actions: paidWays(appLocale, onPick), isShort: true)
         } label: {
-            HStack(spacing: 6) {
-                Text(label)
-                Image(systemName: "chevron.down")
-                    .font(.scaled(IconSize.small, weight: .medium))
-                    .accessibilityHidden(true)
-            }
+            MenuButtonLabel(title: label)
         }
         .menuStyle(.button)
         .buttonStyle(style)

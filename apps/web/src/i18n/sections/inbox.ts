@@ -509,7 +509,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   displayListOnly: "Liste seule",
   selectConversations: "Sélectionner des conversations",
   searchShortPlaceholder: "Rechercher",
-  newAction: "Nouveau",
+  newAction: "Créer",
   newTextAction: "Nouveau texto",
 
   // --- Empty states ----------------------------------------------------------
