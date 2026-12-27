@@ -3,6 +3,12 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.yesOnThePhoneTitle": "A yes on the phone counts too",
+            "whatsNew.yesOnThePhoneBody": "When a customer says yes to a quote in a call, press the quote and choose “They said yes”. The work is ready to book, and Undo takes back a slip.",
+            "whatsNew.forYouInOneListTitle": "For you is one short list",
+            "whatsNew.forYouInOneListBody": "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
+            "whatsNew.inviteWithALinkTitle": "Invite somebody with a link",
+            "whatsNew.inviteWithALinkBody": "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
             "whatsNew.olderIphonesTitle": "Loonext runs on iPhones with iOS 17 and later",
             "whatsNew.olderIphonesBody": "The app used to need iOS 26. Now a crew member with an older iPhone, such as an XS or XR, can install it too.",
             "whatsNew.whatTheyNeedFirstTitle": "See what a customer needs first",
@@ -21,14 +27,14 @@ enum WhatsNewStrings {
             "whatsNew.plannerOneWeekBody": "See who’s doing what this week. Pick a task, the people and the days, and it’s booked and on their list. Don’t know who yet? Book the day and choose later. When plans change, move one visit or the whole day.",
             "whatsNew.bookedVisitsReachCustomersTitle": "Customers hear about booked visits",
             "whatsNew.bookedVisitsReachCustomersBody": "When you book a visit, choose “Text Maria about this visit” and Loonext sends the day and time. Your reminders follow if you use them, and if the visit moves the customer gets a text you can edit or stop.",
-            "whatsNew.leadSourcesCardTitle": "See where your customers come from",
-            "whatsNew.leadSourcesCardBody": "In Settings, Numbers, press a number and say whether it's on the truck, in the ad or somewhere else. Its calls and texts are counted for you, and For you shows which source brings the most customers.",
-            "whatsNew.setupInTheAppTitle": "Set up a business from your phone",
-            "whatsNew.setupInTheAppBody": "Set up a business in the Android and iPhone apps: its name, a number, the plan and US registration. If the carriers ever need something from you, your phone says so and opens the page to fix it.",
-            "whatsNew.moreOnThePhoneTitle": "Do more from your phone",
-            "whatsNew.moreOnThePhoneBody": "Pick several contacts or conversations, then tag or delete them together. Add files to a note you saved, unblock a number in Settings, and fix a paused text right where you write it.",
         ],
         frCA: [
+            "whatsNew.yesOnThePhoneTitle": "Un oui au téléphone compte aussi",
+            "whatsNew.yesOnThePhoneBody": "Quand un client dit oui à un devis au téléphone, touchez le devis et choisissez « Le client a dit oui ». Le travail est prêt à planifier, et Annuler corrige une erreur.",
+            "whatsNew.forYouInOneListTitle": "Pour vous tient en une courte liste",
+            "whatsNew.forYouInOneListBody": "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
+            "whatsNew.inviteWithALinkTitle": "Invitez quelqu’un avec un lien",
+            "whatsNew.inviteWithALinkBody": "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
             "whatsNew.olderIphonesTitle": "Loonext marche sur les iPhone dès iOS 17",
             "whatsNew.olderIphonesBody": "L’app exigeait iOS 26. Quelqu’un de l’équipe qui a un iPhone plus ancien, comme un XS ou un XR, peut maintenant l’installer aussi.",
             "whatsNew.whatTheyNeedFirstTitle": "Voyez d’abord ce qu’il faut au client",
@@ -47,12 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.plannerOneWeekBody": "Choisissez une tâche, les personnes et les jours : c’est planifié et dans leur liste. Pas encore sûr? Réservez le jour et choisissez plus tard. Si les plans changent, déplacez une visite ou toute la journée.",
             "whatsNew.bookedVisitsReachCustomersTitle": "Vos clients sont avisés des visites",
             "whatsNew.bookedVisitsReachCustomersBody": "Une visite planifiée peut être annoncée au client par texto, avec la date et l’heure. Vos rappels suivent si vous en utilisez, et si elle change, il reçoit un texto que vous pouvez modifier ou arrêter.",
-            "whatsNew.leadSourcesCardTitle": "Sachez d’où viennent vos clients",
-            "whatsNew.leadSourcesCardBody": "Dans Paramètres, Numéros, choisissez un numéro et dites s’il est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients.",
-            "whatsNew.setupInTheAppTitle": "Configurez une entreprise sur votre téléphone",
-            "whatsNew.setupInTheAppBody": "Configurez une entreprise dans les apps Android et iPhone : nom, numéro, forfait et inscription américaine. Si les opérateurs ont besoin de vous, votre téléphone vous le dit et ouvre la bonne page.",
-            "whatsNew.moreOnThePhoneTitle": "Faites-en plus sur votre téléphone",
-            "whatsNew.moreOnThePhoneBody": "Choisissez plusieurs clients ou conversations, puis étiquetez-les ou supprimez-les ensemble. Ajoutez des fichiers à une note, débloquez un numéro et réglez un texto bloqué sur place.",
         ]
     )
 }
