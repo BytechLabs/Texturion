@@ -202,6 +202,8 @@ enum ContactsTasksStrings {
 
             // Bookings
             "contactsTasks.confirmed": "Confirmed",
+            "contactsTasks.correctionQueued": "{name} will be told about the schedule change.",
+            "contactsTasks.correctionQueuedAnonymous": "The customer will be told about the schedule change.",
             "contactsTasks.correctionText": "{name} will get this text unless you stop it.",
             "contactsTasks.correctionTextAnonymous": "The customer will get this text unless you stop it.",
             "contactsTasks.correctionEdit": "Edit text",
@@ -1022,6 +1024,8 @@ enum ContactsTasksStrings {
 
             // Rendez-vous
             "contactsTasks.confirmed": "Confirmée",
+            "contactsTasks.correctionQueued": "{name} sera avisé du changement d’horaire.",
+            "contactsTasks.correctionQueuedAnonymous": "Le client sera avisé du changement d’horaire.",
             "contactsTasks.correctionText": "{name} recevra ce texto, sauf si vous l’arrêtez.",
             "contactsTasks.correctionTextAnonymous": "Le client recevra ce texto, sauf si vous l’arrêtez.",
             "contactsTasks.correctionEdit": "Modifier le texto",

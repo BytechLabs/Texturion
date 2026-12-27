@@ -81,3 +81,11 @@ struct BookingCorrectionSheet: View {
         }
     }
 }
+
+extension BookingCorrectionNotice {
+    /// Said instead of the sheet when the change was saved after its screen closed.
+    func queuedLine(locale: String?) -> String {
+        recipient.map { AppStrings.translate(locale, "contactsTasks.correctionQueued", ["name": $0]) }
+            ?? AppStrings.translate(locale, "contactsTasks.correctionQueuedAnonymous")
+    }
+}

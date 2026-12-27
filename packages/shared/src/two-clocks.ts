@@ -132,8 +132,8 @@ export interface WallClock {
  * You cannot know a zone's offset until you know the instant, and you cannot know
  * the instant until you know the offset. So: assume the wall time is UTC, ask the
  * zone what it renders as, correct by the difference, and ask again. Two rounds
- * settle every real zone including the ones offset by 30 or 45 minutes, because
- * the second round is already within an hour of the answer.
+ * settle almost every time, half-hour zones included. On the days the clocks
+ * change they can land on either side of the change, and a third settles it.
  *
  * ## The two days a year
  *
@@ -161,7 +161,9 @@ export function instantForWallClock(
   );
   let guess = target;
   let previous = target;
-  for (let round = 0; round < 2; round += 1) {
+  // The third look is for the day the clocks go forward: the first two stand on
+  // either side of the change, and only then is the answer the right one.
+  for (let round = 0; round < 3; round += 1) {
     const rendered = wallClockInZone(new Date(guess), timeZone);
     if (rendered === null) return null;
     const renderedUtc = Date.UTC(
@@ -176,7 +178,7 @@ export function instantForWallClock(
     previous = guess;
     guess -= drift;
   }
-  // NEITHER ROUND SETTLED, so the wall time does not exist — the clocks jumped
+  // NO ROUND SETTLED, so the wall time does not exist — the clocks jumped
   // over it. Two candidates straddle the gap, and taking the LATER one is the
   // only sane answer: a send asked for at 2:30 on the morning that has no 2:30
   // goes at the first moment that did happen, never at 1:30, which is earlier

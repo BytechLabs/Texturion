@@ -474,13 +474,19 @@ final class PlannerDataTests: XCTestCase {
         let json = """
         {"week":{"today":"2026-12-24","days":[],"people":[],"tasks":[],"bookings":[],"more_tasks":false},
          "correction":{"id":"text-1","body":"Your visit moved.","recipient":null},
-         "undo":{"save":[],"remove":["b1"],"assignees":[],"reminders":[{"task_id":"roof","on":true}],"texts":["roof"]}}
+         "undo":{"save":[],"remove":["b1"],"assignees":[],"reminders":[{"task_id":"roof","on":true}],"texts":["roof"],
+         "series":[{"id":"s1","visits":null,"assignee_ids":["ana"]}],"saved_at":"2026-12-24T17:00:00.000Z"}}
         """
         let saved = try JSONDecoder().decode(SavedBookings.self, from: Data(json.utf8))
         XCTAssertEqual(saved.correction?.body, "Your visit moved.")
+        XCTAssertEqual(saved.correction?.queuedLine(locale: "en"), "The customer will be told about the schedule change.")
         let again = BookingsRequest(day: "2026-12-21", task: nil, change: saved.undo)
         XCTAssertEqual(again.reminders, [ReminderChoice(task_id: "roof", on: true)])
         XCTAssertEqual(again.texts, ["roof"])
+        XCTAssertEqual(again.series, .array([
+            .object(["id": .string("s1"), "visits": .null, "assignee_ids": .array([.string("ana")])]),
+        ]))
+        XCTAssertEqual(again.saved_at, "2026-12-24T17:00:00.000Z")
         XCTAssertNil(saved.text)
     }
 

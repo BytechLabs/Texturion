@@ -21,6 +21,8 @@ import { date, localTime, PUBLISH_ISSUES, range, readPlan, refusal } from "./dis
 
 /** Long enough for Undo in the app (5 seconds) to land before anybody is told. */
 const ALERT_DELAY_MS = 8000;
+/** An Undo saved closer to the alert than this may be too late for it. */
+const UNDO_MARGIN_MS = 500;
 
 const id = z.uuid();
 const booking = z.object({
@@ -43,6 +45,17 @@ export const saveRequest = range.extend({
   texts: z.array(id).max(200).default([]),
   /** Do the same to the visits after this one, for a task that repeats. */
   later: z.boolean().default(false),
+  /** What each repeat said before, sent back by Undo. */
+  series: z.array(z.object({
+    id,
+    visits: z.array(z.object({
+      day: z.int().min(-4000).max(4000), start: z.string().regex(/^\d\d:\d\d:\d\d$/), minutes: z.int().min(5).max(720),
+      assignee_id: id.nullable().default(null), locked: z.boolean(), visit: z.boolean(), off_hours: z.boolean().nullable().default(null),
+    })).max(200).nullable().default(null),
+    assignee_ids: z.array(id).max(10),
+  })).max(200).default([]),
+  /** When the change was saved that this one undoes. */
+  saved_at: z.iso.datetime().optional(),
   /** Make this task repeat from these visits. Undo sends it without a unit, with the due day the task had. */
   repeat: z.object({
     task_id: id, unit: z.enum(["day", "week", "month", "year"]).optional(), every: z.number().int().min(1).max(365).default(1),
@@ -59,6 +72,8 @@ interface BookingCorrection {
 
 interface SavedBookings {
   outcome: string;
+  /** What each repeat said before this changed it. */
+  series?: z.infer<typeof saveRequest>["series"];
   correction?: BookingCorrection | null;
   /** The customer who will be told they are booked. */
   text?: { recipient: string | null; send_at: string } | null;
@@ -128,6 +143,33 @@ async function bookingsElsewhere(db: ReturnType<typeof getDb>, companyId: string
   return rows.map((row) => asPlanned(row));
 }
 
+type Changes = NonNullable<ReturnType<typeof bookingChanges>>;
+
+/**
+ * The visits that are there already: the same person on the same task at the same time.
+ * Somebody presses Book again when the answer got lost on the way, and that is no second visit.
+ */
+async function bookedAlready(
+  db: ReturnType<typeof getDb>, companyId: string, changes: Changes, known: ReadonlySet<string>,
+): Promise<Map<string, string>> {
+  const added = changes.flatMap((change) => change.remove || known.has(change.id) ? [] : [change]);
+  if (added.length === 0) return new Map();
+  const there = unwrap<SavedBlock[]>(
+    await db.from("task_schedule_blocks").select("id,task_id,assignee_id,starts_at,ends_at,locked").eq("company_id", companyId)
+      .in("task_id", [...new Set(added.map((change) => change.task_id))])
+      .in("starts_at", [...new Set(added.map((change) => change.starts_at))]),
+    "visits already booked",
+  );
+  const changing = new Set(changes.map((change) => change.id));
+  const same = (block: SavedBlock, change: (typeof added)[number]) => block.task_id === change.task_id &&
+    block.assignee_id === change.assignee_id && Date.parse(block.starts_at) === Date.parse(change.starts_at) &&
+    Date.parse(block.ends_at) === Date.parse(change.ends_at);
+  return new Map(added.flatMap((change) => {
+    const twin = there.find((block) => !changing.has(block.id) && same(block, change));
+    return twin ? [[change.id, twin.id]] : [];
+  }));
+}
+
 /** Runs once Undo can no longer be pressed. */
 async function tellLater(c: Context<AppEnv>, name: string, tell: () => Promise<void>) {
   const report = (error: unknown) => reportHandledFailure(getEnv(c.env), name, error);
@@ -190,8 +232,10 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
   const known = new Set(tasks.map((task) => task.id));
   const plan = { ...planned, tasks, blocks: [...planned.blocks, ...elsewhere.filter((block) => known.has(block.task_id))] };
   if (body.save.some((entry) => !known.has(entry.task_id))) throw refusal("not_found");
-  const changes = bookingChanges(plan, body.save, body.remove);
-  if (!changes) throw refusal("duration");
+  const asked = bookingChanges(plan, body.save, body.remove);
+  if (!asked) throw refusal("duration");
+  const twins = await bookedAlready(db, companyId, asked, new Set(plan.blocks.map((block) => block.id)));
+  const changes = asked.map((change) => ({ ...change, id: twins.get(change.id) ?? change.id }));
 
   const taskIds = [...new Set(changes.map((change) => change.task_id))];
   const [before, texts, crews] = await Promise.all([
@@ -204,13 +248,13 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
   if (body.repeat && !known.has(body.repeat.task_id)) throw refusal("not_found");
   const saving = {
     p_company_id: companyId, p_actor_id: c.get("userId"), p_blocks: changes, p_crews: body.assignees,
-    p_reminders: body.reminders, p_texts: texts, p_later: body.later,
+    p_reminders: body.reminders, p_texts: texts,
   };
   const {
-    outcome, correction, text, stopped_texts, repeated = false, repeat_undo, later: after = { tasks: [], removed: [], added: [] },
+    outcome, correction, text, stopped_texts, repeated = false, repeat_undo, series = [], later: after = { tasks: [], removed: [], added: [] },
   } = unwrap<SavedBookings>(await (body.repeat
-    ? db.rpc("api_planner_save_with_repeat", { ...saving, p_repeat: body.repeat })
-    : db.rpc("api_planner_save_repeating", saving)), "save bookings");
+    ? db.rpc("api_planner_save_with_repeat", { ...saving, p_later: body.later, p_repeat: body.repeat })
+    : db.rpc("api_planner_save_repeating", { ...saving, p_later: body.later, p_series: body.series })), "save bookings");
   if (Object.hasOwn(PUBLISH_ISSUES, outcome)) throw refusal(outcome as keyof typeof PUBLISH_ISSUES);
   if (outcome !== "ok") throw new Error("Unexpected booking outcome.");
 
@@ -222,12 +266,16 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
   const now = Date.now();
   const beforeToo = after.removed.flatMap((block) =>
     block.assignee_id && Date.parse(block.ends_at) > now ? [{ ...block, assignee_id: block.assignee_id }] : []);
-  await tellLater(c, "booking-alert", async () => {
-    await tellBooked(env, db, {
-      companyId, actorId: c.get("userId"), timezone: plan.timezone, before: [...before, ...beforeToo], tasks: touched,
-      after: await upcomingBookings(db, companyId, touched.map((task) => task.id)),
+  // Undone before anybody was told: the alert that still waits finds everything as it was, and says nothing.
+  const isUnsaid = body.saved_at !== undefined && now - Date.parse(body.saved_at) < ALERT_DELAY_MS - UNDO_MARGIN_MS;
+  if (!isUnsaid) {
+    await tellLater(c, "booking-alert", async () => {
+      await tellBooked(env, db, {
+        companyId, actorId: c.get("userId"), timezone: plan.timezone, before: [...before, ...beforeToo], tasks: touched,
+        after: await upcomingBookings(db, companyId, touched.map((task) => task.id)),
+      });
     });
-  });
+  }
 
   // Several customers at once were offered as one choice, so there is no single text to edit.
   const isOneTask = taskIds.length === 1;
@@ -243,7 +291,11 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
     text: (isOneTask && text) || null,
     repeated,
     undo: {
-      ...undoBookings({ ...plan, blocks: [...plan.blocks, ...after.removed.map((row) => asPlanned(row))] },
+      // A visit booked twice goes too: it was booked here, only the answer to it got lost.
+      ...undoBookings({
+        ...plan,
+        blocks: [...plan.blocks.filter((block) => ![...twins.values()].includes(block.id)), ...after.removed.map((row) => asPlanned(row))],
+      },
         [...changes, ...after.removed, ...after.added.map((added) => ({ id: added }))]),
       later: repeated && !repeat_undo,
       ...(repeat_undo && { repeat: repeat_undo }),
@@ -255,6 +307,8 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
       ],
       reminders: booked.flatMap(({ id: task_id, customer_text }) => customer_text ? [{ task_id, on: customer_text.on }] : []),
       texts: stopped_texts ?? [],
+      series,
+      saved_at: new Date(now).toISOString(),
     },
   });
 });
