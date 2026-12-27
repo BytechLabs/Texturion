@@ -374,7 +374,6 @@ export const shellEn = {
   callerVerified: "Caller verified",
   callerVerifiedPartly: "Partly ({attestation})",
   /** #734: what a call row offers, each its own control. */
-  callActionMessage: "Message",
   /** #735: the Trash in the main navigation, and the words that find it. */
   navTrash: "Trash",
   navTrashKeywords: "bin deleted restore recycle",
@@ -768,7 +767,6 @@ export const shellFr: Translated<typeof shellEn> = {
   allCalls: "Tous les appels",
   callerVerified: "Appelant vérifié",
   callerVerifiedPartly: "Partiellement ({attestation})",
-  callActionMessage: "Texto",
   navTrash: "Corbeille",
   navTrashKeywords: "poubelle supprimé restaurer",
   callActionCallBack: "Rappeler",

@@ -69,7 +69,7 @@ export const appShellEn = {
   contactNotesPlaceholder: "Gate code, dog's name, preferred arrival window…",
   contactLanguage: "Language of automatic texts",
   contactOpenConversation: "Open conversation",
-  contactMessage: "Message",
+  contactMessage: "Text",
   contactCarrierOptOut: "Only they can opt back in, by texting START.",
   contactManualOptOutNote: "Someone here recorded this, so you can undo it.",
   contactMarkOptedIn: "Mark opted in again",

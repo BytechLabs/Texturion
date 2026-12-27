@@ -186,7 +186,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             let row = app.descendants(matching: .any)
                 .matching(NSPredicate(
                     format: "label CONTAINS %@ AND NOT (label BEGINSWITH %@) AND NOT (label BEGINSWITH %@)",
-                    "Maria Alvarez", "Call back", "Message"
+                    "Maria Alvarez", "Call back", "Text"
                 ))
                 .firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 20), "the first call row never appeared")
