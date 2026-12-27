@@ -126,6 +126,30 @@ describe("a visit that is booked", () => {
     await expect(screen.findByRole("button", { name: "Book" })).resolves.toBeInstanceOf(Element);
   });
 
+  it("gets another day after the last one: the same people and hours, on a day they work", async () => {
+    // Off the day after, and a day of rest after that.
+    const [off, rest, free] = [1, 2, 3].map((later) => shiftDay(visit.date, later));
+    const sam = { ...week.people[1], days: { ...week.people[1].days, [off]: { ...open, off: true }, [rest]: { ...open, rest: true }, [free]: open } };
+    answer({ ...bookedWeek, days: [...new Set([...days, off, rest, free])], people: [week.people[0], sam] });
+    show({ after: visit });
+    const book = await screen.findByRole("button", { name: "Book" });
+    // It is one more day of the same job.
+    expect(screen.queryByLabelText("Repeat")).toBeNull();
+    fireEvent.click(book);
+    await waitFor(() => expect(sentBody()).toMatchObject({ save: [{ task_id: "t1", assignee_id: "sam", date: free, start: "13:00", end: "15:00" }], remove: [] }));
+    expect(["b0", "b1"]).not.toContain(sentBody().save[0].id);
+  });
+
+  it("only takes another person on the task's own page, which adds the day itself", async () => {
+    answer(bookedWeek);
+    show({ visit, isOnItsPage: true });
+    fireEvent.keyDown(await screen.findByRole("button", { name: "More actions" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Add a person" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dana" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sentBody().save.map((saved: { assignee_id: string }) => saved.assignee_id).toSorted()).toEqual(["dana", "sam"]));
+  });
+
   it("leads to its page only when that isn't right behind it", async () => {
     answer(bookedWeek);
     show({ visit, isOnItsPage: true });

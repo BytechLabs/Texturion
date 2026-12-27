@@ -114,13 +114,20 @@ internal fun BookingSheet(
     var taskId by remember { mutableStateOf(start.taskId.orEmpty()) }
     var people by remember { mutableStateOf(week.likelyPeople(start)) }
     var dates by remember {
-        mutableStateOf(listOf(editing?.date ?: start.date ?: week.nextWorkingDay(people.firstOrNull(), from)))
+        val likely = people.firstOrNull()
+        mutableStateOf(listOf(editing?.date ?: start.date ?: start.after?.let { week.workingDayAfter(likely, it.date) } ?: week.nextWorkingDay(likely, from)))
     }
     val hadCrew = remember { people.size > 1 }
-    var typedTimes by remember { mutableStateOf(editing?.let { it.start to it.end }) }
+    var typedTimes by remember { mutableStateOf((editing ?: start.after)?.let { it.start to it.end }) }
     var text by remember { mutableStateOf<Boolean?>(null) }
     var later by remember { mutableStateOf(false) }
     var repeat by remember { mutableStateOf<UsualRepeat?>(null) }
+    // The task's own page adds a day itself, and has the repeat of one that is booked already.
+    val addsDay = onOpenTask != null
+    val moreKey = when {
+        week.people.size > 1 -> if (addsDay) "contactsTasks.planAddDayOrPerson" else "contactsTasks.planAddPerson"
+        else -> "contactsTasks.planAddDay".takeIf { addsDay }
+    }
     val filledIn = listOf(people, dates, typedTimes, text, later, repeat)
     val opensWith = remember { filledIn }
     // With something to save, nothing here leads away from it.
@@ -175,8 +182,7 @@ internal fun BookingSheet(
             if (editing != null && task != null) {
                 VisitMenu(
                     listOfNotNull(
-                        LineAction(t(if (week.people.size > 1) "contactsTasks.planAddDayOrPerson" else "contactsTasks.planAddDay")) { adding = true }
-                            .takeIf { !adding },
+                        moreKey?.takeIf { !adding }?.let { LineAction(t(it)) { adding = true } },
                         LineAction(t("contactsTasks.planRemove")) { onRemove(visit, false) },
                         LineAction(t("contactsTasks.planRemoveLater")) { onRemove(visit, true) }.takeIf { task.repeats },
                         LineAction(t("contactsTasks.planRemoveAll", "count" to left.size.toString())) { onRemove(left.flatten(), false) }
@@ -242,7 +248,7 @@ internal fun BookingSheet(
             }
         }
         BookingDays(
-            opened, more, loadWeek, people, dates,
+            opened, more, loadWeek, people, dates, taskId = taskId,
             isOpen = { it >= week.today || it in dates || it == start.date },
         ) { dates = if (adding) dates.toggled(it) else listOf(it) }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -267,7 +273,7 @@ internal fun BookingSheet(
                     goesElsewhere = true,
                 ) { open(task.id) }
             }
-        } else {
+        } else if (start.after == null && (editing == null || addsDay)) {
             Column {
                 FieldLabel(t("contactsTasks.repeat"))
                 SelectField(
@@ -308,6 +314,8 @@ internal fun BookingDays(
     /** Empty counts everybody. */
     people: List<String>,
     dates: List<String>,
+    /** The task being booked, whose own days are marked whoever is going. */
+    taskId: String? = null,
     isOpen: (String) -> Boolean,
     onToggle: (String) -> Unit,
 ) {
@@ -358,7 +366,7 @@ internal fun BookingDays(
                 for (day in row) {
                     val on = day in dates
                     val isOff = !on && counted.areAllOff(day)
-                    val isBooked = week.hasWork(people, day)
+                    val isBooked = week.hasWork(people, day, taskId)
                     val open = isOpen(day)
                     val date = LocalDate.parse(day)
                     val spoken = TimestampFormat.fullDay(date, locale)

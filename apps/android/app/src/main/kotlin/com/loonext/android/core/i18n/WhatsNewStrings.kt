@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.addADayTitle" to "One more day in one press",
+        "whatsNew.addADayBody" to "When a task takes another day, press “Add a day” on it. The same people and hours are filled in, on the next day they work. A visit nobody is going to now stands out there too.",
         "whatsNew.reminderLostTitle" to "Know when a reminder didn’t arrive",
         "whatsNew.reminderLostBody" to "A reminder about a quote or a payment that never reached your customer now says so, in the conversation and in For you. Press “Send again” to try once more.",
         "whatsNew.chaseFromForYouTitle" to "Chase a quote from For you",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.olderIphonesBody" to "The app used to need iOS 26. Now a crew member with an older iPhone, such as an XS or XR, can install it too.",
         "whatsNew.whatTheyNeedFirstTitle" to "See what a customer needs first",
         "whatsNew.whatTheyNeedFirstBody" to "A line under the customer’s name says it: a quote to answer, money owed, a visit today. Press it for their tasks, notes, photos and files. The texts below are only what was said.",
-        "whatsNew.taskChecklistsTitle" to "Give a task a checklist",
-        "whatsNew.taskChecklistsBody" to "List what there is to do, and the crew ticks it off on site. A repeating task starts with a fresh list every time. With no signal, your ticks, notes and photos are kept and saved later.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.addADayTitle" to "Un jour de plus en un geste",
+        "whatsNew.addADayBody" to "Quand une tâche prend un jour de plus, touchez « Ajouter un jour ». Les mêmes personnes et heures sont remplies, au prochain jour travaillé. Une visite sans personne se remarque aussi.",
         "whatsNew.reminderLostTitle" to "Sachez quand un rappel n’est pas arrivé",
         "whatsNew.reminderLostBody" to "Un rappel de devis ou de paiement qui n’a jamais atteint votre client le dit maintenant, dans la conversation et dans Pour vous. Touchez « Renvoyer » pour réessayer.",
         "whatsNew.chaseFromForYouTitle" to "Relancez un devis depuis Pour vous",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.olderIphonesBody" to "L’app exigeait iOS 26. Quelqu’un de l’équipe qui a un iPhone plus ancien, comme un XS ou un XR, peut maintenant l’installer aussi.",
         "whatsNew.whatTheyNeedFirstTitle" to "Voyez d’abord ce qu’il faut au client",
         "whatsNew.whatTheyNeedFirstBody" to "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit.",
-        "whatsNew.taskChecklistsTitle" to "Ajoutez une liste de contrôle à une tâche",
-        "whatsNew.taskChecklistsBody" to "Notez ce qu’il y a à faire, et l’équipe le coche sur place. Une tâche répétitive repart chaque fois avec une liste neuve. Sans réseau, vos coches, notes et photos sont enregistrées plus tard.",
     )
 }

@@ -77,7 +77,13 @@ internal data class PlannerPerson(
 
 /** Texting the customer about a visit. It has to start after [from] for them to hear about it in time. */
 @Serializable
-internal data class CustomerText(val customer: String? = null, val on: Boolean, val from: String)
+internal data class CustomerText(
+    val customer: String? = null,
+    val on: Boolean,
+    val from: String,
+    /** When the visit they already expect starts. */
+    val next: String? = null,
+)
 
 @Serializable
 internal data class PlannerTask(
@@ -262,6 +268,8 @@ internal data class BookingStart(
     /** The day pressed. Without one, the first day with time left. */
     val date: String? = null,
     val booking: PlannerBooking? = null,
+    /** The visit another day comes after: the same people, for the same hours. */
+    val after: PlannerBooking? = null,
 )
 
 /** What the booking sheet holds when it is sent. [taskId] is what was typed when it's a new task. */
@@ -390,9 +398,9 @@ internal fun PlannerWeek.needsLook(date: String): Boolean =
 internal fun List<PlannerPerson>.areAllOff(date: String): Boolean =
     isNotEmpty() && all { it.days[date]?.off == true }
 
-/** Whether any of these people has something that day, or anybody when nobody is named. */
-internal fun PlannerWeek.hasWork(people: Collection<String>, date: String): Boolean =
-    bookings.any { it.date == date && (people.isEmpty() || it.assignee_id in people) }
+/** Whether any of these people has something that day, or anybody when nobody is named. The task's own visits always count. */
+internal fun PlannerWeek.hasWork(people: Collection<String>, date: String, taskId: String? = null): Boolean =
+    bookings.any { it.date == date && (people.isEmpty() || it.task_id == taskId || it.assignee_id in people) }
 
 internal fun PlannerTask.isOverdue(today: String): Boolean = due != null && due < today
 
@@ -403,7 +411,7 @@ internal fun PlannerWeek.toBook(): List<PlannerTask> =
 /** Who a booking starts with: the only person there is, else whoever it was made for, else the people on the task. */
 internal fun PlannerWeek.likelyPeople(start: BookingStart): List<String> {
     people.singleOrNull()?.let { return listOf(it.id) }
-    if (start.booking != null) return visitOf(start.booking).mapNotNull { it.assignee_id }
+    (start.booking ?: start.after)?.let { like -> return visitOf(like).mapNotNull { it.assignee_id } }
     if (start.assigneeIds.isNotEmpty()) return start.assigneeIds
     val known = people.map { it.id }.toSet()
     return start.taskId?.let(::task)?.assignee_ids.orEmpty().filter { it in known }
@@ -425,6 +433,10 @@ internal fun PlannerWeek.nextWorkingDay(assigneeId: String?, from: String?): Str
     } ?: first
 }
 
+/** The first day after [date] that this person still has time in. */
+internal fun PlannerWeek.workingDayAfter(assigneeId: String?, date: String): String =
+    copy(today = LocalDate.parse(date).plusDays(1).toString()).nextWorkingDay(assigneeId, from = null)
+
 /** One day starts when the person is next free, or anybody is with nobody going yet. Several days are whole working days. */
 internal fun PlannerWeek.usualTimes(task: PlannerTask?, assigneeId: String?, dates: List<String>): Pair<String, String> {
     val day = whoseTime(assigneeId).mapNotNull { it.days[dates.minOrNull()] }
@@ -434,11 +446,16 @@ internal fun PlannerWeek.usualTimes(task: PlannerTask?, assigneeId: String?, dat
     return day.free to addMinutes(day.free, (task?.minutes ?: USUAL_MINUTES).toLong())
 }
 
-/** The customer the sheet can offer to text: only for a visit that is new or moves, with time left to tell them. */
+/**
+ * The customer the sheet can offer to text: only for a visit that is new or moves, with time left to tell them.
+ * A day after the visit they already expect is more of the same one, which they aren't told about.
+ */
 internal fun PlannerTask.customerToText(dates: List<String>, start: String, editing: PlannerBooking? = null): CustomerText? {
     val first = dates.minOrNull() ?: return null
-    if (editing?.date == first && editing.start == start) return null
-    return customer_text?.takeIf { "${first}T$start" > it.from }
+    val at = "${first}T$start"
+    val was = editing?.let { "${it.date}T${it.start}" }
+    if (at == was) return null
+    return customer_text?.takeIf { at > it.from && (it.next == null || it.next == was || at < it.next) }
 }
 
 /** "Booked Sam for Thu Jan 2.", or where the visit in [was] went: "Moved to Thu Jan 2, 9 – 11 AM." */
