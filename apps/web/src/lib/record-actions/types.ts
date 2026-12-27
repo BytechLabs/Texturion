@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 /**
  * #712: ONE action list per record type.
@@ -59,6 +59,8 @@ export interface RecordAction {
   submenu?: RecordSubAction[] | (() => RecordSubAction[]);
   /** Rarely used actions behind this one line. With one of them allowed, that one stands here itself. */
   inside?: readonly RecordAction[];
+  /** Menu items behind this line that a list of actions can't hold, such as people with a face. */
+  panel?: ReactNode;
   onSelect?: () => void | Promise<void>;
 }
 
