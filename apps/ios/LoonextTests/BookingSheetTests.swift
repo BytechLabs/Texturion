@@ -36,7 +36,7 @@ final class BookingSheetTests: XCTestCase {
                 start: BookingStart(taskId: "t1", date: "2026-12-29"),
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
-                onRemove: { _, _ in },
+                onRemove: { _, _ in nil },
                 onOpenTask: { _ in }
             )
         }
@@ -46,10 +46,22 @@ final class BookingSheetTests: XCTestCase {
                 start: BookingStart(booking: week.bookings[0]),
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
-                onRemove: { _, _ in },
+                onRemove: { _, _ in nil },
                 onOpenTask: { _ in }
             )
         }
+        // From the task's own page. Its name opens nothing there, and its repeat is behind the sheet.
+        try await keepPictures("change a visit from its task", height: 844) { _ in
+            BookingSheet(
+                week: week,
+                start: BookingStart(taskId: "t1", booking: week.bookings[0]),
+                loadWeek: { _ in week },
+                onBook: { _, _ in nil },
+                onRemove: { _, _ in nil },
+                onOpenTask: nil
+            )
+        }
+        try await keepPictures("visits of two people", height: 420) { _ in visitsOfTwoPeople() }
         try await keepPictures("move a day", height: 844) { _ in
             MoveDaySheet(
                 week: week,
@@ -121,7 +133,7 @@ final class BookingSheetTests: XCTestCase {
                 start: BookingStart(date: "2026-12-29"),
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
-                onRemove: { _, _ in },
+                onRemove: { _, _ in nil },
                 onOpenTask: { _ in }
             )
             .environment(\.workspaceZone, zone)
@@ -274,7 +286,7 @@ final class BookingSheetTests: XCTestCase {
                 start: BookingStart(taskId: "garage", assigneeIds: crew, date: date),
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
-                onRemove: { _, _ in },
+                onRemove: { _, _ in nil },
                 onOpenTask: { _ in }
             )
         }
@@ -312,5 +324,31 @@ final class BookingSheetTests: XCTestCase {
                 )
             )
         }
+    }
+
+    /// The rows of a task that both go to tomorrow, one the day after, and nobody the day after that.
+    private func visitsOfTwoPeople() -> some View {
+        let dana = AssigneeFace(id: "Dana", name: "Dana Brightside")
+        let sam = AssigneeFace(id: "Sam", name: "Sam Rivera")
+        let clock = TaskClock(in: .current)
+        let visits = [[dana, sam], [sam], []].enumerated().map { index, crew in
+            let at = Date(timeIntervalSinceNow: TimeInterval(index + 1) * 86_400)
+            return VisitAhead(id: "b\(index)", when: TaskWhen(day: clock.day(of: at), at: at, booked: true), crew: crew)
+        }
+        var actions = TaskFieldActions(
+            setDue: { _ in }, setPeople: { _ in }, setAddress: { _ in }, setNotes: { _ in }, setPriority: { _ in },
+            setRepeat: { _, _ in }, addTag: { _ in }, createTag: { _ in }, removeTag: { _ in }
+        )
+        actions.book = { _ in }
+        return TaskFields(
+            values: TaskFieldValues(booked: visits[0].when, visits: visits, isConfirmed: true, people: [dana, sam]),
+            actions: actions,
+            choices: TaskFieldChoices(
+                members: [], tags: [], meUserId: "Dana", textingCustomer: nil,
+                searchCustomers: { _ in nil }, searchReferences: { _ in [] }
+            )
+        )
+        .padding(18)
+        .background(BrandColor.canvas)
     }
 }

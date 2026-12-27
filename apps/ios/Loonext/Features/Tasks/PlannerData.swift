@@ -45,6 +45,8 @@ struct PlannerDay: Decodable, Sendable {
     let start: String
     let end: String
     let free: String
+    /// A weekend nobody said they work.
+    var rest: Bool? = nil
 }
 
 /// Whole days, both ends included.
@@ -160,6 +162,11 @@ struct BookingChange: Codable, Equatable, Sendable {
     /// Do the same to the visits after this one, for a task that repeats.
     var later: Bool? = nil
     var `repeat`: BookingRepeat? = nil
+
+    /// Takes these off the schedule, and with `later` the visits after them.
+    static func removing(_ bookings: [PlannerBooking], later: Bool) -> BookingChange {
+        BookingChange(remove: bookings.map(\.id), later: later ? true : nil)
+    }
 }
 
 /// Makes a task repeat from its visit. Without a unit it is what Undo sends back:
@@ -184,7 +191,7 @@ struct BookingsRequest: Encodable, Sendable {
     let later: Bool?
     let `repeat`: BookingRepeat?
 
-    init(day: String, task: String?, change: BookingChange) {
+    init(day: String, task: String? = nil, change: BookingChange) {
         self.day = day
         self.task = task
         save = change.save
@@ -237,8 +244,18 @@ struct SavedBookings: Decodable, Sendable {
 }
 
 extension PlannerWeek {
-    /// "Sam is booked for Thu Jan 2."
-    func bookedMessage(_ choice: BookingChoice, locale: String?) -> String {
+    /// "Booked Sam for Thu Jan 2.", or where the visit in `was` went: "Moved to Thu Jan 2, 9 – 11 AM."
+    func bookedMessage(_ choice: BookingChoice, was: PlannerBooking? = nil, locale: String?) -> String {
+        if let was, choice.dates.count == 1,
+           was.date != choice.dates[0] || was.start != choice.times.start || was.end != choice.times.end {
+            let day = TimestampFormat.weekdayDate(
+                PlannerClock.day(choice.dates[0]), includeYear: false, locale: locale, timeZone: .gmt
+            )
+            let times = TimestampFormat.clockRange(
+                wallClockDate(choice.times.start), wallClockDate(choice.times.end), locale: locale, timeZone: .gmt
+            )
+            return AppStrings.translate(locale, "contactsTasks.planMoved", ["when": "\(day), \(times)"])
+        }
         var when = AppStrings.translate(locale, "contactsTasks.planDayCount", ["count": String(choice.dates.count)])
         if choice.dates.count == 1 {
             let day = PlannerClock.day(choice.dates[0])
@@ -258,7 +275,6 @@ extension PlannerWeek {
 struct TimeOffRequest: Encodable, Sendable {
     let day: String
     let days = loadedDays
-    let task: String?
     let assignee_id: String
     let from: String
     let to: String
@@ -457,15 +473,24 @@ enum PlannerClock {
 }
 
 extension PlannerWeek {
-    static func query(day: String, task: String?) -> [String: String?] {
+    /// The visit with that id, or the one a task has at that time. Nil when somebody moved it since,
+    /// and then it can be booked.
+    func booking(_ id: String? = nil, of taskId: String, at start: Date, clock: TaskClock) -> PlannerBooking? {
+        if let id { return bookings.first { $0.id == id } }
+        let day = clock.day(of: start)
+        let parts = clock.calendar.dateComponents([.hour, .minute], from: start)
+        let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+        return bookings.first { $0.task_id == taskId && $0.date == day && $0.start == time }
+    }
+
+    static func query(day: String, task: String? = nil) -> [String: String?] {
         ["day": day, "days": String(loadedDays), "task": task]
     }
 
-    static func hoursBody(day: String, task: String?, assigneeId: String, hours: [DayForm]?) -> JSONValue {
+    static func hoursBody(day: String, assigneeId: String, hours: [DayForm]?) -> JSONValue {
         var body: [String: JSONValue] = [
             "day": .string(day), "days": .number(Double(loadedDays)), "assignee_id": .string(assigneeId), "hours": .null,
         ]
-        if let task { body["task"] = .string(task) }
         if let hours {
             var workingDays: [String: JSONValue] = [:]
             for day in hours where day.enabled {
@@ -487,6 +512,17 @@ extension PlannerWeek {
             $0.id == booking.id || ($0.assignee_id != nil && $0.task_id == booking.task_id
                 && $0.date == booking.date && $0.start == booking.start && $0.end == booking.end)
         }
+    }
+
+    /// All that can be taken off with a visit: it, and every one of the task's from today on.
+    func visitsLeft(with visit: [PlannerBooking]) -> [[PlannerBooking]] {
+        guard let taskId = visit.first?.task_id else { return [] }
+        let taken = Set(visit.map(\.id))
+        return bookings
+            .filter { taken.contains($0.id) || ($0.task_id == taskId && $0.date >= today) }
+            .map { (first: $0.id, visit: self.visit(of: $0)) }
+            .filter { $0.first == $0.visit.first?.id }
+            .map(\.visit)
     }
 
     /// The day to show first. One that was already picked by hand stays.
@@ -589,15 +625,17 @@ extension PlannerWeek {
         assigneeId == nil ? people : people.filter { $0.id == assigneeId }
     }
 
-    /// The first day this person still has time in, looking from `from`.
-    func nextWorkingDay(_ assigneeId: String?, from: String) -> String {
+    /// The first day this person still has time in, from `from` or today on.
+    /// A day of rest counts only when it is `from`.
+    func nextWorkingDay(_ assigneeId: String?, from: String? = nil) -> String {
         let anyOf = whoseTime(assigneeId)
+        let first = from ?? today
         return days.first { date in
-            date >= from && anyOf.contains { person in
-                guard let day = person.days[date] else { return false }
+            date >= first && anyOf.contains { person in
+                guard let day = person.days[date], date == from || day.rest != true else { return false }
                 return !day.off && day.free < day.end
             }
-        } ?? from
+        } ?? first
     }
 
     /// One day starts when the person is next free, or anybody is with nobody going yet.

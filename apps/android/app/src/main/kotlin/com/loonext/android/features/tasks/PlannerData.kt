@@ -51,7 +51,14 @@ internal data class PlannerBooking(
 )
 
 @Serializable
-internal data class PlannerDay(val off: Boolean, val start: String, val end: String, val free: String)
+internal data class PlannerDay(
+    val off: Boolean,
+    val start: String,
+    val end: String,
+    val free: String,
+    /** A weekend nobody said they work. */
+    val rest: Boolean = false,
+)
 
 /** Whole days, both ends included. */
 @Serializable
@@ -274,7 +281,12 @@ internal data class BookingChoice(
 )
 
 /** Reads and saves weeks. [task] is always among the tasks read, booked or not. */
-internal class PlannerApi(private val api: ApiClient, private val companyId: String, private val task: String?) {
+internal class PlannerApi(
+    private val api: ApiClient,
+    private val companyId: String,
+    /** This one is in every answer, booked or not. */
+    private val task: String? = null,
+) {
 
     suspend fun week(monday: LocalDate): PlannerWeek = api.get(
         "/v1/planner",
@@ -401,15 +413,16 @@ internal fun PlannerWeek.likelyPeople(start: BookingStart): List<String> {
 private fun PlannerWeek.whoseTime(assigneeId: String?): List<PlannerPerson> =
     if (assigneeId == null) people else people.filter { it.id == assigneeId }
 
-/** The first day this person still has time in, looking from [from]. */
-internal fun PlannerWeek.nextWorkingDay(assigneeId: String?, from: String): String {
+/** The first day this person still has time in, from [from] or today on. A day of rest counts only when it is [from]. */
+internal fun PlannerWeek.nextWorkingDay(assigneeId: String?, from: String?): String {
     val anyOf = whoseTime(assigneeId)
+    val first = from ?: today
     return days.firstOrNull { date ->
-        date >= from && anyOf.any { person ->
+        date >= first && anyOf.any { person ->
             val day = person.days[date]
-            day != null && !day.off && day.free < day.end
+            day != null && !day.off && (!day.rest || date == from) && day.free < day.end
         }
-    } ?: from
+    } ?: first
 }
 
 /** One day starts when the person is next free, or anybody is with nobody going yet. Several days are whole working days. */
@@ -428,9 +441,15 @@ internal fun PlannerTask.customerToText(dates: List<String>, start: String, edit
     return customer_text?.takeIf { "${first}T$start" > it.from }
 }
 
-/** "Sam is booked for Thu, Jan 2." */
-internal fun bookedMessage(choice: BookingChoice, week: PlannerWeek, locale: String): String {
-    val days = choice.dates.singleOrNull()?.let { TimestampFormat.weekdayDate(LocalDate.parse(it), false, locale) }
+/** "Booked Sam for Thu Jan 2.", or where the visit in [was] went: "Moved to Thu Jan 2, 9 – 11 AM." */
+internal fun bookedMessage(choice: BookingChoice, week: PlannerWeek, locale: String, was: PlannerBooking? = null): String {
+    val day = choice.dates.singleOrNull()
+    val dayName = day?.let { TimestampFormat.weekdayDate(LocalDate.parse(it), false, locale) }
+    if (was != null && dayName != null && (was.date != day || was.start != choice.start || was.end != choice.end)) {
+        val times = TimestampFormat.timeRange(LocalTime.parse(choice.start), LocalTime.parse(choice.end), locale)
+        return AppStrings.translate(locale, "contactsTasks.planMoved", mapOf("when" to "$dayName, $times"))
+    }
+    val days = dayName
         ?: AppStrings.translate(locale, "contactsTasks.planDayCount", mapOf("count" to choice.dates.size.toString()))
     if (choice.assigneeIds.isEmpty()) {
         return AppStrings.translate(locale, "contactsTasks.planBookedNobody", mapOf("when" to days))
@@ -510,6 +529,10 @@ internal fun PlannerWeek.visitOf(booking: PlannerBooking): List<PlannerBooking> 
     }
 }
 
+/** All that can be taken off with a visit: it, and every one of the task's from today on. */
+internal fun PlannerWeek.visitsLeft(visit: List<PlannerBooking>): List<List<PlannerBooking>> =
+    bookings.filter { it in visit || it.task_id == visit.firstOrNull()?.task_id && it.date >= today }.map(::visitOf).distinct()
+
 /** This week with the days of [more] added, so a booking can be made in any of them. */
 internal fun PlannerWeek.withDaysOf(more: Collection<PlannerWeek>): PlannerWeek = more.fold(this) { all, next ->
     val known = all.bookings.map { it.id }.toSet()
@@ -551,6 +574,10 @@ internal fun PlannerWeek.changeFor(choice: BookingChoice, editing: List<PlannerB
         repeat = choice.repeat?.let { BookingRepeat(choice.taskId, it.unit, it.every) },
     )
 }
+
+/** Takes visits off. With [later], the ones after them go too. */
+internal fun removalOf(bookings: List<PlannerBooking>, later: Boolean) =
+    BookingChange(remove = bookings.map { it.id }, later = later.takeIf { it })
 
 /** The week as it will look once [change] is saved. */
 internal fun PlannerWeek.applying(change: BookingChange): PlannerWeek {

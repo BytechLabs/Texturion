@@ -1556,7 +1556,18 @@ export interface PhotoShare {
 }
 
 /** GET /v1/tasks/:id — the full detail (row + resolved profiles + source). */
+/** One visit to the customer, however many are going. */
+export interface TaskVisit {
+  /** One of its bookings. Undefined for a visit known only by its time. */
+  id?: string;
+  starts_at: string;
+  /** Empty when nobody is going yet. */
+  assignee_ids: string[];
+}
+
 export interface TaskDetail extends Task {
+  /** The visits still ahead, soonest first. Withheld at 'none'. Optional for older servers. */
+  visits?: TaskVisit[];
   reminders?: {
     state:
       | "none_configured"

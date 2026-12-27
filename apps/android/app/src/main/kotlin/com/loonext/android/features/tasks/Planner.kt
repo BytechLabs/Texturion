@@ -101,8 +101,7 @@ import kotlinx.coroutines.launch
 
 /**
  * One week of who is doing what. A booking saves as soon as it is made and can
- * be undone; a clash is said, never refused. [bookTask] opens with that task's
- * booking sheet up.
+ * be undone; a clash is said, never refused.
  */
 @Composable
 internal fun Planner(
@@ -113,25 +112,23 @@ internal fun Planner(
     timezone: String?,
     onClose: () -> Unit,
     onOpenTask: (String) -> Unit,
-    bookTask: String? = null,
-    startDay: LocalDate? = null,
 ) {
     val scope = rememberCoroutineScope()
     val locale = LocalAppLocale.current
-    val planner = remember(companyId, bookTask) { PlannerApi(graph.api, companyId, bookTask) }
+    val planner = remember(companyId) { PlannerApi(graph.api, companyId) }
     val canBook = MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
     val canSetHours = MemberRole.has(role, Capability.SETTINGS_MANAGE)
     val zone = workspaceZone(timezone)
     val today = LocalDate.now(zone)
     /** Null until the first answer says which day to open on. */
-    var picked by remember(companyId) { mutableStateOf(startDay ?: today.takeIf { bookTask != null }) }
+    var picked by remember(companyId) { mutableStateOf<LocalDate?>(null) }
     val date = picked ?: today
     val monday = mondayOf(date)
 
     var loaded by remember { mutableStateOf<Pair<LocalDate, PlannerWeek>?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
-    var booking by remember { mutableStateOf(bookTask?.let { BookingStart(taskId = it) }) }
+    var booking by remember { mutableStateOf<BookingStart?>(null) }
     /** The day being moved, and whose visits when it was opened from their row. */
     var moving by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
     var filling by remember { mutableStateOf(false) }
@@ -233,17 +230,14 @@ internal fun Planner(
             }
             booking = null
             choice.dates.minOrNull()?.let { picked = LocalDate.parse(it) }
-            save(current.changeFor(choice.copy(taskId = taskId), editing?.let(current::visitOf).orEmpty()), bookedMessage(choice, current, locale))
+            save(current.changeFor(choice.copy(taskId = taskId), editing?.let(current::visitOf).orEmpty()), bookedMessage(choice, current, locale, editing))
         }
     }
 
     fun remove(bookings: List<PlannerBooking>, later: Boolean) {
         booking = null
         scope.launch {
-            save(
-                BookingChange(remove = bookings.map { it.id }, later = later.takeIf { it }),
-                AppStrings.translate(locale, "contactsTasks.planRemoved"),
-            )
+            save(removalOf(bookings, later), AppStrings.translate(locale, "contactsTasks.planRemoved"))
         }
     }
 

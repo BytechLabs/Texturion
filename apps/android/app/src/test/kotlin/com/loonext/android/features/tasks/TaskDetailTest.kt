@@ -10,9 +10,11 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -30,6 +32,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.IntentCompat
 import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.keepPicture
@@ -41,6 +44,9 @@ import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -178,6 +184,174 @@ class TaskDetailTest {
         press("Due tomorrow 11 PM $sign")
         compose.onNodeWithText("Eastern Time").assertExists()
         compose.keepPicture("due-elsewhere")
+    }
+
+    // Booking
+
+    private val tomorrow = LocalDate.now().plusDays(1)
+    private val nine = tomorrow.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant()
+
+    /** The two weeks around tomorrow, with this task's visits in them. */
+    private fun plan(vararg visits: PlannerBooking, correction: BookingCorrection? = null, texts: CustomerText? = null) {
+        val days = (0L until 14).map { mondayOf(tomorrow).plusDays(it).toString() }
+        val open = days.associateWith { PlannerDay(off = false, start = "08:00", end = "17:00", free = "08:00") }
+        val week = PlannerWeek(
+            today = LocalDate.now().toString(),
+            days = days,
+            people = listOf(PlannerPerson("usr_1", "Jordan", days = open), PlannerPerson("usr_2", "Sam", days = open)),
+            tasks = listOf(PlannerTask("t1", "Fix the sink", booked = visits.isNotEmpty(), assignee_ids = listOf("usr_2"), place = listOf("Maria Alvarez", "14 Birch Lane"), customer_text = texts)),
+            bookings = visits.toList(),
+        )
+        server.answer("GET /v1/planner", Json.encodeToString(week))
+        server.answer("PUT /v1/planner/bookings", Json.encodeToString(SavedBookings(week, BookingChange(remove = listOf("undo-this")), correction = correction)))
+    }
+
+    private fun inSheet(text: String) = compose.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(hasTestTag("planner-sheet")))
+
+    private fun lastChange(): BookingChange {
+        assertTrue(server.sent.last(), server.sent.last().startsWith("PUT /v1/planner/bookings"))
+        return Json { ignoreUnknownKeys = true }.decodeFromString(server.sent.last().substringAfter("bookings "))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a task is booked on its own page, which is still there afterwards`() {
+        plan()
+        show(""""assignee_ids":["usr_2"]""")
+        press("Book a time")
+        waitForText("Who")
+        // Its page is right behind the sheet, so its name doesn't lead there.
+        compose.onNode(hasText("Fix the sink") and hasClickAction() and hasAnyAncestor(hasTestTag("planner-sheet"))).assertDoesNotExist()
+        compose.keepPicture("book-from-task")
+        inSheet("Book").performClick()
+        waitForText("Undo")
+        assertEquals(listOf("usr_2"), lastChange().save.map { it.assignee_id })
+        compose.onNodeWithText("Fix the sink").assertExists()
+        assertTrue(opened.isEmpty())
+        press("Undo")
+        waitForSent(2)
+        assertEquals(listOf("undo-this"), lastChange().remove)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `pressing when it is booked changes that visit`() {
+        plan(PlannerBooking("b1", "t1", "usr_2", tomorrow.toString(), "09:00", "11:00"))
+        show(""""assignee_ids":["usr_2"],"scheduled_at":"$nine"""")
+        compose.onNode(hasText("Booked tomorrow 9", substring = true) and hasClickAction()).performClick()
+        waitForText("Who")
+        compose.keepPicture("change-from-task")
+        inSheet("Jordan").performClick()
+        inSheet("Save").performClick()
+        waitForText("Undo")
+        val change = lastChange()
+        assertEquals(listOf("b1" to "usr_1"), change.save.map { it.id to it.assignee_id })
+        assertTrue(change.remove.isEmpty())
+    }
+
+    /** What the server sends for visits on the coming mornings, each with who goes. */
+    private fun visits(vararg crews: List<String>): String {
+        val all = crews.mapIndexed { at, crew ->
+            val start = tomorrow.plusDays(at.toLong()).atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant()
+            """{"id":"b$at","starts_at":"$start","assignee_ids":${Json.encodeToString(crew)}}"""
+        }
+        return """"scheduled_at":"$nine","visits":[${all.joinToString()}]"""
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `every visit still ahead has a line that opens that visit`() {
+        val days = (0L until 6).map { tomorrow.plusDays(it) }
+        plan(*days.mapIndexed { at, day -> PlannerBooking("b$at", "t1", "usr_2", day.toString(), "09:00", "17:00") }.toTypedArray())
+        show(""""assignee_ids":["usr_2"]""", visits(*Array(days.size) { listOf("usr_2") }))
+        compose.keepPicture("visits-of-a-long-job")
+        press("Show 3 more")
+        val third = TimestampFormat.shortWeekday(days[2], "en")
+        compose.onNode(hasText("$third 9", substring = true) and hasClickAction()).performClick()
+        waitForText("Who")
+        inSheet("Jordan").performClick()
+        inSheet("Save").performClick()
+        waitForText("Undo")
+        assertEquals(listOf("b2" to "usr_1"), lastChange().save.map { it.id to it.assignee_id })
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `visits say who goes when it isn't everybody every time`() {
+        fun booking(id: String, who: String?, after: Long) =
+            PlannerBooking(id, "t1", who, tomorrow.plusDays(after).toString(), "09:00", "11:00")
+        plan(booking("b0", "usr_1", 0), booking("b9", "usr_2", 0), booking("b1", "usr_2", 1), booking("b2", null, 2))
+        show(""""assignee_ids":["usr_1","usr_2"]""", visits(listOf("usr_1", "usr_2"), listOf("usr_2"), emptyList()))
+        compose.keepPicture("visits-of-two-people")
+        compose.onNodeWithText("Booked tomorrow 9 AM, you and Sam Okafor").assertExists()
+        compose.onNodeWithText("9 AM, Sam Okafor", substring = true).assertExists()
+        compose.onNodeWithText("9 AM, nobody yet", substring = true).assertExists()
+        // The visits name everybody already.
+        compose.onNodeWithContentDescription("Assignee", substring = true).assertDoesNotExist()
+        // The crew's visit opens and comes off as one.
+        press("Booked tomorrow 9 AM, you and Sam Okafor")
+        waitForText("Who")
+        compose.keepPicture("visit-of-two-people")
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Remove all 3 visits").assertExists()
+        compose.keepPicture("visit-of-two-people-menu")
+        press("Remove this visit")
+        waitForText("Undo")
+        assertEquals(listOf("b0", "b9"), lastChange().remove)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `booking says whether the customer gets a text about it`() {
+        plan(texts = CustomerText("Maria Alvarez", on = true, from = "2020-01-01T00:00"))
+        show(""""assignee_ids":["usr_2"]""")
+        press("Book a time")
+        waitForText("Text Maria Alvarez about this visit")
+        compose.keepPicture("book-with-a-text")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `moving a visit offers to tell the customer, and opening it doesn't`() {
+        plan(
+            PlannerBooking("b1", "t1", "usr_2", tomorrow.toString(), "09:00", "11:00"),
+            texts = CustomerText("Maria Alvarez", on = true, from = "2020-01-01T00:00"),
+        )
+        show(""""assignee_ids":["usr_2"],"scheduled_at":"$nine"""")
+        press("Booked tomorrow 9 AM")
+        waitForText("Who")
+        assertTrue(!shows("Text Maria Alvarez about this visit"))
+        compose.onNodeWithContentDescription(TimestampFormat.fullDay(tomorrow.plusDays(1), "en")).performClick()
+        waitForText("Text Maria Alvarez about this visit")
+        compose.keepPicture("move-from-task")
+    }
+
+    @Test
+    fun `a visit is taken off where it is, and Undo waits for the text about it`() {
+        plan(
+            PlannerBooking("b1", "t1", "usr_2", tomorrow.toString(), "09:00", "11:00"),
+            correction = BookingCorrection("text-1", "Your visit is off.", "Maria"),
+        )
+        show(""""scheduled_at":"$nine"""")
+        compose.onNode(hasText("Booked tomorrow 9", substring = true) and hasClickAction()).performClick()
+        waitForText("Who")
+        compose.onNodeWithContentDescription("More actions").performClick()
+        press("Remove this visit")
+        waitForText("Maria will get this text unless you stop it.")
+        assertEquals(listOf("b1"), lastChange().remove)
+        assertTrue(!shows("Undo"))
+        press("Close")
+        waitForText("Undo")
+    }
+
+    @Test
+    fun `a visit that is over stays as it was, and the next is booked`() {
+        plan()
+        show(""""scheduled_at":"${nine.minus(3, ChronoUnit.DAYS)}"""")
+        compose.onNode(hasText("Was booked", substring = true) and hasClickAction()).assertDoesNotExist()
+        press("Book again")
+        waitForText("Who")
+        inSheet("Book").assertExists()
     }
 
     @Test

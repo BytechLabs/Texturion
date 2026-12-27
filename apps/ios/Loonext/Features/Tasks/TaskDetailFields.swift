@@ -10,6 +10,17 @@ extension TaskDetail {
     func due(_ clock: TaskClock) -> TaskDue? { TaskDue(dueOn: due_on, dueAt: due_at, clock: clock) }
 
     func booking(_ clock: TaskClock) -> TaskWhen? { visitWhen(scheduled_at, clock: clock) }
+
+    /// The visits still to come, soonest first. A task that is done has none, and one that is over stays as it was.
+    func visitsAhead(_ clock: TaskClock, nameOf: (String) -> String?) -> [VisitAhead] {
+        guard !done, !isHidden, let next = booking(clock), next.day >= clock.today else { return [] }
+        let known = (visits ?? []).compactMap { visit -> VisitAhead? in
+            guard let when = visitWhen(visit.starts_at, clock: clock) else { return nil }
+            let crew = taskAssigneeFaces(ids: visit.assignee_ids, profiles: assignees, roster: nameOf)
+            return VisitAhead(id: visit.id, when: when, crew: crew)
+        }
+        return known.isEmpty ? [VisitAhead(id: nil, when: next, crew: assigneeFaces(roster: nameOf))] : known
+    }
 }
 
 extension TaskFeedItem {
@@ -19,10 +30,13 @@ extension TaskFeedItem {
 
 extension TaskFieldValues {
     init(_ task: TaskDetail, clock: TaskClock, locale: String?, nameOf: (String) -> String?) {
+        let booked = task.isHidden ? nil : task.booking(clock)
         let due = task.due(clock)
         let isOverdue = !task.done && due?.isPast(clock) == true
         self.init(
-            booked: task.booking(clock),
+            booked: booked,
+            visits: task.visitsAhead(clock, nameOf: nameOf),
+            isVisitOver: !task.done && booked.map { $0.day < clock.today } == true,
             due: due,
             isOverdue: isOverdue,
             isHeld: task.calendar_hold == true,

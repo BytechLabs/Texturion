@@ -274,6 +274,15 @@ struct TaskReminderState: Codable, Sendable {
     let next_send_at: String?
 }
 
+/// One visit to the customer, however many are going.
+struct TaskVisit: Codable, Sendable {
+    /// One of its bookings.
+    let id: String
+    let starts_at: String
+    /// Empty when nobody is going yet.
+    let assignee_ids: [String]
+}
+
 struct TaskDetail: Codable, Sendable {
     let id: String
     let company_id: String
@@ -287,6 +296,8 @@ struct TaskDetail: Codable, Sendable {
     var due_on: String? = nil
     var due_time_set: Bool? = nil
     var scheduled_at: String? = nil
+    /// The visits still ahead, soonest first. Withheld at 'none'.
+    var visits: [TaskVisit]? = nil
     var calendar_hold: Bool?
     let created_by_user_id: String
     let created_at: String

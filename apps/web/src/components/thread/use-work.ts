@@ -7,7 +7,7 @@ import type { Lead } from "@loonext/shared";
 import { assigneeNames, isAssignedTo, taskAssigneeIds } from "@/components/tasks/task-assignees";
 import { useTaskClock } from "@/components/tasks/task-clock";
 import type { TaskClock } from "@/components/tasks/task-clock";
-import { formatTaskClock, formatWhen, groupTasks, taskGroup, taskWhen } from "@/components/tasks/task-when";
+import { formatTaskClock, formatWhen, groupTasks, taskGroup, taskWhen, upperFirst } from "@/components/tasks/task-when";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import type { LeadTone } from "@/components/thread/lead-tone";
 import { useOnMyWay } from "@/components/thread/on-my-way";
@@ -59,8 +59,6 @@ export interface Work {
 
 const later = (a: string | null | undefined, b: string | null | undefined): string | null =>
   [a, b].filter((at) => typeof at === "string").toSorted((x, y) => Date.parse(x) - Date.parse(y)).at(-1) ?? null;
-
-const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 
 const money = (row: { amount_cents: number; currency: string }, t: Translate) => {
   const currency = billingCurrencyOf(row.currency);
