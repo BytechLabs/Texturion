@@ -180,7 +180,7 @@ const emailField = z
     error: "That does not look like an email address",
   });
 
-const createSchema = z.object({
+export const createSchema = z.object({
   phone_e164: z.string().trim().min(1).max(32),
   name: z.string().trim().min(1).max(200).optional(),
   address: z.string().trim().min(1).max(500).optional(),
@@ -191,7 +191,7 @@ const createSchema = z.object({
   business_name: z.string().trim().min(1).max(200).optional(),
 });
 
-const patchSchema = z
+export const patchSchema = z
   .object({
     name: z.string().trim().min(1).max(200).nullable().optional(),
     address: z.string().trim().min(1).max(500).nullable().optional(),
@@ -1248,7 +1248,7 @@ export const CONSENT_ATTEST_ALREADY_RECORDED =
   "this edit was saved.";
 
 /** #246: which contact survives the merge. */
-const mergeSchema = z.object({ into_contact_id: z.uuid() });
+export const mergeSchema = z.object({ into_contact_id: z.uuid() });
 
 /**
  * #291 — one of a contact's addresses.
@@ -1257,11 +1257,14 @@ const mergeSchema = z.object({ into_contact_id: z.uuid() });
  * wrong for the second trade that uses it: a property manager labels by unit,
  * a builder by lot, an HVAC company by which rooftop the plant is on.
  */
-const addressSchema = z.object({
+export const addressSchema = z.object({
   label: z.string().trim().min(1).max(80).nullable().optional(),
   address: z.string().trim().min(1).max(500),
   is_primary: z.boolean().optional(),
 });
+
+/** A change to a saved address: any of its parts. */
+export const addressChangeSchema = addressSchema.partial();
 
 const ADDRESS_CAP = 50;
 
@@ -3616,7 +3619,7 @@ contactsRoutes.post(
   },
 );
 
-const attachContactTagSchema = z
+export const attachContactTagSchema = z
   .object({
     tag_id: z.uuid().optional(),
     name: z.string().trim().min(1).max(80).optional(),
@@ -3754,7 +3757,7 @@ contactsRoutes.delete(
   },
 );
 
-const bulkContactsSchema = z
+export const bulkContactsSchema = z
   .object({
     action: z.enum(["add_tag", "remove_tag", "delete"]),
     ids: z.array(z.uuid()).min(1).max(BULK_CONTACTS_MAX),
@@ -3944,7 +3947,7 @@ async function recordBulkTagActivity(
  * That is why a number already in use is refused rather than moved — taking
  * somebody else's number would silently redirect their conversations.
  */
-const contactPhoneSchema = z.object({
+export const contactPhoneSchema = z.object({
   phone_e164: z.string().trim().min(1).max(32),
   label: z.string().trim().min(1).max(80).nullable().optional(),
 });
@@ -4178,7 +4181,7 @@ contactsRoutes.patch(
     const addressId = pathUuid(c, "addressId");
     const companyId = c.get("companyId");
     const db = getDb(getEnv(c.env));
-    const body = await parseJsonBody(c, addressSchema.partial());
+    const body = await parseJsonBody(c, addressChangeSchema);
 
     if (body.is_primary === true) {
       await demoteOtherPrimaries(db, companyId, contactId, addressId);
@@ -4296,7 +4299,7 @@ const fieldDefSchema = z.object({
   options: z.array(z.string().trim().min(1).max(80)).max(CONTACT_FIELD_OPTIONS_CAP).nullable().optional(),
 });
 
-const fieldDefsSchema = z.object({
+export const fieldDefsSchema = z.object({
   fields: z.array(fieldDefSchema).max(CONTACT_FIELDS_CAP),
 });
 
