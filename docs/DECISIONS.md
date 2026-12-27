@@ -11611,3 +11611,12 @@ Both pages explained themselves at length, and what mattered most came last or h
 - The result says what was added and updated, then only who was left out and why.
 - **One customer's texts on one day are one notification**, with how many. Pressing it marks them all read.
 - **Lou's skills have one short line each.** People who can't change them see the skills that are on, without switches.
+
+## D263 - an Android update installs itself once somebody leaves the app (amends D71)
+
+- **Nobody is asked to restart.** A new version downloads through Google Play while people work, and is installed ten minutes after they left the app. The camera, a file picker and the payment page leave it too, which is why it waits. It never installs during a call.
+- **Google asks for one yes before it downloads**, and an app can't skip that. So only a phone that hasn't updated by itself for a week is asked. A no keeps it quiet for a week.
+- **A version we recommend is offered the same day.** Below the floor of D71 the same button installs it on the spot, without a trip to the store.
+- An app that didn't come from Google Play still gets the link to the store.
+- **It is one line above the tab, where the other notices stand.** It covers nothing, never shows inside a conversation, and waits while the business itself needs something. After the yes the same line says when the new version installs.
+- The iPhone has no such way. The App Store updates apps overnight, and its card keeps the link.
