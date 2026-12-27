@@ -89,6 +89,7 @@ describe("app-switch over the server's way in", () => {
   let server: Server;
   let origin: string;
   let offNow: unknown[] = [];
+  let pressAnswer: string | null = "00000000-0000-4000-8000-000000000000";
   const calls: { path: string; body: unknown }[] = [];
 
   beforeAll(async () => {
@@ -101,7 +102,7 @@ describe("app-switch over the server's way in", () => {
         const path = new URL(request.url ?? "/", "http://stand-in").pathname;
         calls.push({ path, body: text ? JSON.parse(text) : null });
         response.setHeader("content-type", "application/json");
-        response.end(JSON.stringify(path.endsWith("/app_switches_now") ? offNow : "00000000-0000-4000-8000-000000000000"));
+        response.end(JSON.stringify(path.endsWith("/app_switches_now") ? offNow : pressAnswer));
       });
     });
     server.listen(0, "127.0.0.1");
@@ -153,6 +154,16 @@ describe("app-switch over the server's way in", () => {
     offNow = [{ what: "app", registered_app: "sample_gone", off_at: "2026-12-27T00:00:00Z", off_by: "api_server" }];
     const { output } = await run(["--list"]);
     expect(output).toContain("what=app  app=sample_gone  off_at=2026-12-27T00:00:00Z  by=api_server");
+  });
+
+  it("does not say off when the database answers with no row", async () => {
+    offNow = [];
+    pressAnswer = null;
+    const { ok, output } = await run([...OFF, "--apply"]);
+    pressAnswer = "00000000-0000-4000-8000-000000000000";
+    expect(ok).toBe(false);
+    expect(output).toContain("is NOT off");
+    expect(output).not.toContain("is off.");
   });
 
   it("does not press what is off already", async () => {

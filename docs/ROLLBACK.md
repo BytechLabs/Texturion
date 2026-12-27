@@ -58,9 +58,9 @@ bash scripts/amazon/build.sh main app-switch --app <id> --on --note "why" --appl
 ```
 
 Off is the server's to press too; back on is the database owner's alone, which
-is why it runs beside the database. If a press says busy, another press of the
-same switch was left unfinished: end the server's database sessions and press
-again.
+is why it runs beside the database. If a press says lock timeout, a press or a
+back on of the same switch was left unfinished: if it was not ours, end the
+server's database sessions, then press again.
 
 A per-workspace override beats the global switch in **both** directions, which
 is also how a fix ships to the founder's workspace first.

@@ -24,8 +24,9 @@
  * takes any id that is off now, so a name that left the list, or one the
  * server pressed, can always be put back.
  *
- * IF A PRESS SAYS BUSY, another press of the same switch was left unfinished.
- * It is not ours, so end the server's database sessions and press again.
+ * IF A PRESS SAYS LOCK TIMEOUT, a press or a back on of the same switch was
+ * left unfinished. If it was not ours, end the server's database sessions.
+ * Then press again.
  *
  * THE NOTE IS REQUIRED BOTH WAYS and is kept in the row, which is also the
  * history. It is never read back or printed: ops.yml's log is public.
@@ -115,16 +116,19 @@ async function main() {
           "  once it is back on. Back on runs beside the database only.\n",
       );
       if (!apply) return;
+      // Off only when the database answers with the row that is off.
+      let id = null;
       try {
-        await db.rpc("app_switch_off", params);
+        id = await db.rpc("app_switch_off", params);
       } catch (error) {
         // Beside the database the reason is in psql's own lines above, not in this error.
         fail(
           `${named(asked)} is NOT off: ${error.message}\n` +
-            '  If this says "lock timeout", another press of the same switch was left unfinished.\n' +
-            "  End the server's database sessions, then press again.",
+            '  If this says "lock timeout", a press or a back on of the same switch was left\n' +
+            "  unfinished. If it was not ours, end the server's database sessions. Then press again.",
         );
       }
+      if (typeof id !== "string" || id === "") fail(`${named(asked)} is NOT off: the database gave no answer. Press again.`);
       console.log(`  ${script}: ${named(asked)} is off.\n`);
       return;
     }
