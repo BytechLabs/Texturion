@@ -11970,3 +11970,10 @@ Since D259 a quote or a payment request whose text never arrived says "not deliv
 - **A customer waiting at the top of For you says "Text not delivered"** when the last text to them never arrived, in place of the start of that text.
 - **It says nothing once they opened the quote after it.**
 - **A quote whose text or reminder never arrived stops reminding by itself**, and is back in "Quotes to follow up". Sending it again counts as the reminder, so the next one waits its day.
+
+## D278 - a yes after the price ran out is still a yes (amends D223, D270)
+
+- **"They said yes" stays in the menu of an expired quote.** Customers ring a week late and want the work, and whoever picks up decides whether the price stands. Until now they had to write and text the same quote again first.
+- **The customer's own link still stops on the day.** The date is what the business promised, so only the business can go past it. "They said no" isn't offered, because there is nothing left to close.
+- **Undo works as for any yes the crew wrote down**, also after the day. The quote is then expired again. A yes the customer gave from the link can't be reopened once the price ran out.
+- "Quote again" stays first in that menu, for when the price has changed.

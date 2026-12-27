@@ -377,8 +377,8 @@ it("says when the second reminder goes, not that the first one went", async () =
   expect(panel.queryByText(/Reminded/)).toBeNull();
 });
 
-it("notes a yes heard on the phone, and takes back a slip", async () => {
-  const waiting = quote({ status: "sent", effective_status: "sent", task: null, allowed_actions: ["revise", "accept", "decline"] });
+it.each(["sent", "expired"] as const)("notes a yes heard on the phone for a quote that is %s, and takes back a slip", async (stands) => {
+  const waiting = quote({ status: "sent", effective_status: stands, task: null, allowed_actions: ["revise", "accept", "decline"] });
   const { panel } = await show({ quotes: [waiting] });
   const press = async () => {
     fireEvent.keyDown(panel.getByRole("button", { name: /^Quote for/ }), { key: "Enter" });

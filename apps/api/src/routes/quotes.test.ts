@@ -98,7 +98,21 @@ describe("GET /v1/quotes", () => {
     const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", { companyId: COMPANY_ID });
     const { data } = await res.json<{ data: { id: string; allowed_actions: string[] }[] }>();
     expect(data.filter((quote) => quote.allowed_actions.includes("remind")).map((quote) => quote.id)).toEqual(["waiting"]);
-    expect(data.find((quote) => quote.id === "lapsed")?.allowed_actions).toEqual(["revise"]);
+    expect(data.find((quote) => quote.id === "lapsed")?.allowed_actions).toEqual(["revise", "accept"]);
+  });
+
+  it("past the last day, only a yes that somebody here wrote down can be taken back", async () => {
+    const answered = { status: "accepted", expires_at: inDays(-1) };
+    const sb = stubWithRole("owner");
+    sb.on("GET", "/rest/v1/quotes", () => [
+      row({ id: "heard", ...answered, decided_by_user_id: "somebody here" }),
+      row({ id: "from-the-link", ...answered, decided_by_user_id: null }),
+    ]);
+    sb.on("GET", "/rest/v1/tasks", () => []);
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", { companyId: COMPANY_ID });
+    const { data } = await res.json<{ data: { id: string; allowed_actions: string[] }[] }>();
+    expect(data.map((quote) => [quote.id, quote.allowed_actions])).toEqual([["heard", ["undo_acceptance"]], ["from-the-link", []]]);
   });
 
   it("says when the text with the quote never arrived, and whether sending it again can help", async () => {

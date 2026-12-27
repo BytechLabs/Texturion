@@ -106,6 +106,15 @@ final class MoneyLineTests: XCTestCase {
         }
     }
 
+    func testTheyCanStillSayYesOnceThePriceRanOut() throws {
+        let late = line(try quote("expired", ["revise", "accept"]))
+        XCTAssertEqual(late.main?.label, "Quote again")
+        XCTAssertEqual(late.more.map(\.label), ["They said yes"])
+        // The server says whether it can be taken back, not the date.
+        let ranOut = #","expires_at":"2026-01-01T00:00:00Z""#
+        XCTAssertTrue(canUndoAcceptance(try quote("accepted", ["undo_acceptance"], ranOut)))
+    }
+
     func testNothingIsOfferedToSomebodyWhoOnlyWatches() throws {
         let shown = line(try quote("draft", ["send"], lost), canAct: false)
         XCTAssertNil(shown.main)
