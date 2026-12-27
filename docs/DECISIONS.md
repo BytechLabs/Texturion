@@ -11791,3 +11791,14 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - An app that didn't come from Google Play still gets the link to the store.
 - **It is one line above the tab, where the other notices stand.** It covers nothing, never shows inside a conversation, and waits while the business itself needs something. After the yes the same line says when the new version installs.
 - The iPhone has no such way. The App Store updates apps overnight, and its card keeps the link.
+
+## D266 - everyday email goes through Amazon, sign-in and billing email stay on Resend
+
+- **Why.** Resend's free plan stops at 100 emails a day for everybody together. One busy business can use that up with alerts about new texts, and then nobody can get a sign-in code. Amazon SES is $0.10 for 1,000 emails.
+- **The bill has a hard limit in dollars.** The AWS account is made with the normal sign-up, because only those can have a monthly spend limit. It covers every service in the project, and Amazon enforces it by pausing the project. Budget alerts only warn, up to a day late, so they don't count as a limit. Nothing of ours goes into an AWS account without one.
+- **Two streams, each the other's backup.** Everyday email goes to Amazon, and through Resend when Amazon refuses it. Email marked critical, and email with a key that keeps a retry from sending it twice, goes through Resend, since Amazon has no such key. It goes to Amazon when Resend's allowance is used up.
+- **An alert about a text has no backup but the push.** If Amazon is paused, hundreds of them would use up what sign-in codes need. An emergency does have one.
+- A timeout is never sent a second way, because the first may have arrived.
+- **Bounces and spam reports from both land in one list**, and Amazon's own list is off. People can clear their address in the app, and a second list would go on refusing it.
+- Texts stay with Telnyx. Amazon's price for a text is higher.
+- Without the AWS settings everything goes through Resend, as before.

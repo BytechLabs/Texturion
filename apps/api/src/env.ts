@@ -197,6 +197,15 @@ const envSchema = z.object({
    */
   RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
   /**
+   * D266: Amazon SES, for everyday email. All three or none; without them every
+   * email goes through Resend. The key may only send email.
+   */
+  SES_REGION: z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d$/).optional(),
+  SES_ACCESS_KEY_ID: z.string().min(1).optional(),
+  SES_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  /** The password Amazon sends with each bounce and complaint. Unset refuses them all. */
+  SES_EVENTS_KEY: z.string().min(32).optional(),
+  /**
    * Cloudflare Turnstile SECRET key for server-side verification on the
    * public POST /contact endpoint (the sibling of the web app's
    * NEXT_PUBLIC_TURNSTILE_SITE_KEY). OPTIONAL: unset = the endpoint relies on

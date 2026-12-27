@@ -329,6 +329,7 @@ export async function notifyInboundMessage(
             locale,
           ),
           headers: { "List-Unsubscribe": `<${settingsUrl}>` },
+          pushCarriesIt: input.emergency !== true,
         });
       }));
       for (const result of sends) {
