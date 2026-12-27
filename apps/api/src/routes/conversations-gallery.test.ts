@@ -582,6 +582,39 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
  * each one was the single worst egress shape in the product.
  */
 describe("the gallery serves derivatives", () => {
+  it("shows the whole photo when its preview is gone", async () => {
+    const sb = memberStub();
+    const whole = `${COMPANY_ID}/note/n1/uuid-roof.jpg`;
+    const preview = `${COMPANY_ID}/note/n1/preview-uuid-roof.jpg`;
+    sb.on("GET", "/rest/v1/message_attachments", () => []);
+    sb.on("POST", FILES_RPC, () => [
+      {
+        id: "40000000-0000-4000-8000-000000000004",
+        owner_type: "note",
+        storage_path: whole,
+        preview_path: preview,
+        preview_bytes: 184_320,
+        file_name: "roof.jpg",
+        content_type: "image/jpeg",
+        size_bytes: 20_971_520,
+        created_at: "2026-07-02T11:00:00+00:00",
+      },
+    ]);
+    sb.on("POST", /^\/storage\/v1\/object\/sign\/[^/]+$/, (call) =>
+      (call.body as { paths: string[] }).paths.map((path) =>
+        path === preview
+          ? { error: "Object not found", path, signedURL: null }
+          : { error: null, path, signedURL: `/object/sign/attachments/${path}?token=sig` },
+      ),
+    );
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), `/v1/conversations/${CONV_ID}/attachments`, { companyId: COMPANY_ID });
+    expect(res.status).toBe(200);
+    const { data } = await res.json<{ data: { url: string; variant: string }[] }>();
+    expect(data.map((file) => file.variant)).toEqual(["original"]);
+    expect(data[0].url).toContain(whole);
+  });
+
   it("signs the preview, charges for the preview, and keeps size_bytes honest", async () => {
     const sb = memberStub();
     sb.on("GET", "/rest/v1/message_attachments", () => []);
