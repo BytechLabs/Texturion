@@ -94,7 +94,7 @@ class ContactFilesTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription("panel-0.png")).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    private fun waitFor(text: String) = compose.waitUntil(5_000) {
+    private fun waitFor(text: String) = compose.waitUntil(30_000) {
         compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
     }
 

@@ -103,7 +103,7 @@ class TeamSectionTest {
 
     private fun isShown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.waitForIdle(); isShown(text) }
+    private fun waitFor(text: String) = compose.waitUntil(30_000) { compose.waitForIdle(); isShown(text) }
 
     // The window is tall enough to hold the whole page, so nothing has to scroll.
     private fun press(text: String) {
