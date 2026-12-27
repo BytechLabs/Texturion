@@ -166,6 +166,12 @@ export interface LouRequest {
   readonly timeoutMs: number;
 }
 
+/** The most characters of a tool call's name, and of its id, that are kept. */
+export const LOU_CALL_NAME_CHARS = 64;
+
+/** How much of a turn's time the first model gets when there is a second to ask. */
+export const LOU_FIRST_MODEL_SHARE = 0.6;
+
 export interface LouTurn {
   readonly model: LouModel;
   readonly text: string | null;
@@ -176,14 +182,22 @@ export interface LouTurn {
   readonly estimated?: boolean;
 }
 
+const UTF8 = new TextEncoder();
+
 /**
- * About how many tokens a piece of text is. Three characters a token is on the high side
- * for English and French and about right for JSON, and this is used where too high is
- * the safe mistake: what a turn may cost before it is asked, and what one cost when the
- * provider did not say.
+ * At most how many tokens a piece of text is. It is used where too high is the safe
+ * mistake: what a turn may cost before it is asked, and what one cost when the provider
+ * did not say. Two plain characters a token is on the high side for words and about
+ * right for rows full of ids and times. Everything else counts a token a byte, because
+ * accents, other scripts and emoji can come to less than a character a token, and a
+ * customer chooses what they write.
  */
 export function louTokensIn(text: string): number {
-  return Math.ceil(text.length / 3);
+  let plain = 0;
+  for (let at = 0; at < text.length; at += 1) {
+    if (text.charCodeAt(at) < 0x80) plain += 1;
+  }
+  return Math.ceil(plain / 2) + (plain === text.length ? 0 : UTF8.encode(text).length - plain);
 }
 
 function requestTokens(request: LouRequest): number {
@@ -309,8 +323,9 @@ export function readLouTurn(model: LouModel, raw: unknown, request?: LouRequest)
     const named = objectOf(call?.function) ?? call;
     if (call === null || named === null || typeof named.name !== "string") continue;
     toolCalls.push({
-      id: typeof call.id === "string" && call.id.length > 0 ? call.id : `call_${index}`,
-      name: named.name,
+      // Both are kept in the conversation, so neither is as long as a model likes.
+      id: typeof call.id === "string" && call.id.length > 0 ? call.id.slice(0, LOU_CALL_NAME_CHARS) : `call_${index}`,
+      name: named.name.slice(0, LOU_CALL_NAME_CHARS),
       input: parsedInput(named.arguments),
     });
   }
@@ -322,23 +337,18 @@ export function readLouTurn(model: LouModel, raw: unknown, request?: LouRequest)
 
   const counted = objectOf(envelope.usage);
   const read = count(counted?.prompt_tokens);
+  const written = count(counted?.completion_tokens);
+  // Something was written, or there would be no turn. A count of nothing is no count.
+  const wrote = written > 0 ? written : louTokensIn(text ?? "") + louTokensIn(JSON.stringify(toolCalls));
   if (read === 0 && request !== undefined) {
     // Nothing read is not an answer a provider can give to a request with words in it.
-    const wrote = louTokensIn(text ?? "") + louTokensIn(JSON.stringify(toolCalls));
-    const usage: LouUsage = {
-      in: requestTokens(request),
-      cachedIn: 0,
-      out: Math.max(count(counted?.completion_tokens), wrote),
-    };
+    const usage: LouUsage = { in: requestTokens(request), cachedIn: 0, out: wrote };
     return { model, text, toolCalls, usage, costCents: louCostCents(model, usage), estimated: true };
   }
   const cachedIn = Math.min(read, count(objectOf(counted?.prompt_tokens_details)?.cached_tokens));
-  const usage: LouUsage = {
-    in: read - cachedIn,
-    cachedIn,
-    out: count(counted?.completion_tokens),
-  };
-  return { model, text, toolCalls, usage, costCents: louCostCents(model, usage) };
+  const usage: LouUsage = { in: read - cachedIn, cachedIn, out: wrote };
+  const turn = { model, text, toolCalls, usage, costCents: louCostCents(model, usage) };
+  return written > 0 ? turn : { ...turn, estimated: true };
 }
 
 /** Whether this deployment can reach the model's provider at all. */
@@ -438,8 +448,10 @@ export async function askLouModel(env: Env, model: LouModel, request: LouRequest
       timedOut ? "timed_out" : "failed",
       model,
       timedOut ? `no answer in ${request.timeoutMs} ms` : "the request failed",
-      // Out of time, the provider may still be writing. A request that never got there cost nothing.
-      timedOut ? louWorstModelCents(model, request) : 0,
+      // Nothing here says whether the provider got the request: a line that dropped, an
+      // answer cut off part way, an error from the binding. So it is charged as if it had
+      // worked on all of it. Only a refusal and a provider that is not set up cost nothing.
+      louWorstModelCents(model, request),
     );
   }
   return readLouTurn(model, raw, request);
@@ -454,18 +466,24 @@ function spentOn(error: unknown): number {
  * gave nothing, and when both give nothing the first one's reason is the one thrown.
  * What the first may have cost is on the turn the second gives, and what both may have
  * cost is on the error.
+ *
+ * `request.timeoutMs` is for the turn, not for each model: with a second model to fall
+ * back on, the first gets {@link LOU_FIRST_MODEL_SHARE} of it and the second what is left.
  */
 export async function askLou(
   env: Env,
   choice: LouModelChoice,
   request: LouRequest,
 ): Promise<LouTurn> {
+  const until = Date.now() + request.timeoutMs;
+  const first = choice.second === null ? request : { ...request, timeoutMs: request.timeoutMs * LOU_FIRST_MODEL_SHARE };
   try {
-    return await askLouModel(env, choice.first, request);
+    return await askLouModel(env, choice.first, first);
   } catch (error) {
-    if (choice.second === null) throw error;
+    const left = until - Date.now();
+    if (choice.second === null || left <= 0) throw error;
     try {
-      const turn = await askLouModel(env, choice.second, request);
+      const turn = await askLouModel(env, choice.second, { ...request, timeoutMs: left });
       return { ...turn, costCents: turn.costCents + spentOn(error) };
     } catch (secondError) {
       if (!(error instanceof LouModelError)) throw error;
