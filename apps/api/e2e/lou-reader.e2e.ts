@@ -32,7 +32,6 @@ import { louIndexOnce } from "../src/ai/lou-index";
 import { LOU_MAX_CALLS_PER_TURN, LOU_MAX_STEPS } from "../src/ai/lou-loop";
 import { LOU_DEFAULT_MODELS } from "../src/ai/lou-model";
 import type { LouRequest, LouTurn } from "../src/ai/lou-model";
-import { louNamed } from "../src/ai/lou-named";
 import { LOU_FOLLOWS, LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../src/ai/lou-query";
 import { LOU_SEARCH_HITS, louSearchTool } from "../src/ai/lou-search";
 import { LOU_CEILINGS, LOU_REQUEST_CENTS } from "../src/ai/lou-spend";
@@ -630,26 +629,6 @@ describe("Lou's query tool, on the real database", () => {
     });
     return louQueryTool.run(input, { reader }) as Promise<{ rows: Record<string, unknown>[]; more?: boolean }>;
   };
-
-  it("says which typed words are somebody's name, of this person's records alone", async () => {
-    const named = async (who: "owner" | "member", said: string) => {
-      const reader = await louReaderFor(env, h.db, { companyId: OURS, userId: who === "owner" ? OWNER_ID : MEMBER_ID, role: who });
-      return (await louNamed(reader, [said], [])).toSorted();
-    };
-    // "Two" is the other workspace's customer, and "Five" is in the Trash: neither is a name here.
-    const typed = "Has Three paid? And Two, or Five? Is the Member in, or the Owner? What about a gallon?";
-    await expect(named("owner", typed)).resolves.toEqual(["member", "owner", "three"]);
-    // A word inside a longer one is no name.
-    await expect(named("owner", "Is Own or Thre in?")).resolves.toEqual([]);
-    // A name is found with or without its accents, however it was saved: "Andre" asks of André.
-    h.sql(`insert into public.contacts (company_id, phone_e164, name) values ('${OURS}', '+12125550144', 'Andr\u00E9 C\u00F4t\u00E9'), ('${OURS}', '+12125550145', 'Ren\u0065\u0301e')`);
-    try {
-      await expect(named("owner", "Has Andre Cote paid? And Renee?")).resolves.toEqual(["andre", "cote", "renee"]);
-      await expect(named("owner", "Has Andr\u00E9 C\u00D4T\u00C9 paid?")).resolves.toEqual(["andre", "cote"]);
-    } finally {
-      h.sql(`delete from public.contacts where company_id = '${OURS}' and phone_e164 in ('+12125550144', '+12125550145')`);
-    }
-  });
 
   it("tells nobody's task from one of a customer with no name, and from one whose customer is in the Trash", async () => {
     const unnamed = "10000000-0000-4000-8000-0000000018a1";

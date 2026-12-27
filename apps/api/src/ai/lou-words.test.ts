@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { louHollow, louIsSum, louNameWords, louOfTheirs, louOwnWordsOutside, louSums, louWordProblems } from "./lou-words";
+import { louIsSum, louOwnWordsOutside, louSums, louWordProblems } from "./lou-words";
 import type { LouVoice } from "./lou-words";
 
 /** What was read: two customers, a text and a task. */
@@ -177,7 +177,7 @@ describe("Lou's plain words with nothing looked up", () => {
 });
 
 describe("what Lou knows or works out itself", () => {
-  it("may hold numbers of its own, and general knowledge", () => {
+  it("may hold numbers of its own", () => {
     expect(heldBack(["15% of 240 is 36.", "3.5 hours at 85 an hour comes to 297.50.", "A furnace filter is usually changed every 1 to 3 months.", "A heat pump moves heat from outside air into the house instead of burning fuel."], [], "own")).toEqual([]);
     expect(heldBack(["A US gallon is about 3.785 litres."], ["How many litres are in a US gallon?"], "own")).toEqual([]);
   });
@@ -213,7 +213,7 @@ describe("what Lou knows or works out itself", () => {
   });
 
   it("may not speak of the workspace, its people or its records", () => {
-    const why = "Double round brackets are for general knowledge and sums only";
+    const why = "Double round brackets are for sums only";
     expect(letThrough(["You have 3 tasks.", "Your total is 297.50.", "There are no voicemails.", "Riley's invoice is overdue.", "Everyone has paid.", "We are fully booked.", "The customer owes 40.", "Vous avez 3 tâches.", "Notre équipe est complète."], why, [], "own")).toEqual([]);
     expect(letThrough(["See pay.example for the rule."], "hold a link", [], "own")).toEqual([]);
   });
@@ -233,41 +233,6 @@ describe("a draft for the person to send", () => {
   });
 });
 
-describe("what speaks of the workspace's own", () => {
-  const people = new Set(["avery", "stone"]);
-
-  it("is somebody in the records, somebody by he or she, or a thing it keeps in particular", () => {
-    expect(louOfTheirs("Avery Stone settled the bill.", people)).toEqual(["avery", "stone", "the bill"]);
-    expect(louOfTheirs("The visit went well.", people)).toEqual(["the visit"]);
-    expect(louOfTheirs("She called back.", people)).toEqual(["she"]);
-    expect(louOfTheirs("Le client a payé la facture.", people)).toEqual(["le client", "la facture"]);
-    // What is so anywhere needs none of them.
-    expect(louOfTheirs("1 US gallon = 3.785 litres.", people)).toEqual([]);
-    expect(louOfTheirs("A quote says what the work will cost.", people)).toEqual([]);
-  });
-
-  it("is wider in a question: our calls, any tasks, tasks today", () => {
-    expect(louOfTheirs("Did we miss any calls?", people, true)).toEqual(["any calls"]);
-    expect(louOfTheirs("Tasks today?", people, true)).toEqual(["tasks"]);
-    expect(louOfTheirs("Has avery paid?", people, true)).toEqual(["avery"]);
-    expect(louOfTheirs("How many litres are in a US gallon?", people, true)).toEqual([]);
-    expect(louOfTheirs("How do I write a good quote?", people, true)).toEqual([]);
-  });
-
-  it("knows a note that says nothing without the question", () => {
-    for (const note of ["Yes.", "No, it isn't.", "That's right.", "Oui, c'est ça."]) expect(louHollow(note), note).toBe(true);
-    expect(louHollow("Yes, 1 US gallon = 3.785 litres.")).toBe(false);
-  });
-
-  it("takes from what the person typed the words that could be of a name", () => {
-    expect(louNameWords(["Has Avery Stone settled the bill?"])).toEqual(["avery", "stone", "settled", "bill"]);
-    // An everyday small word counts only with a capital inside a sentence.
-    expect(louNameWords(["Will it rain? Is Will in?"])).toEqual(["rain", "will"]);
-    // The person's own name is nobody's record.
-    expect(louNameWords(["I'm Sam. Avery's bill?"], ["Sam Reed"])).toEqual(["avery", "bill"]);
-  });
-});
-
 describe("Lou's own working, after records were read", () => {
   const read = { texts: [], numbers: [95, 9500, 3], lookups: 1 };
   const working = /^Your own working holds a number that was read from the records\./;
@@ -279,7 +244,7 @@ describe("Lou's own working, after records were read", () => {
     expect(louWordProblems("own", "9,500 in cents", read, { person: [], names: [] })[0]).toMatch(working);
   });
 
-  it("may hold what the person typed and what is general knowledge", () => {
+  it("may hold what the person typed", () => {
     expect(louWordProblems("own", "95 × 2 = 190", read, { person: ["what is 95 twice?"], names: [] })).toEqual([]);
     expect(louWordProblems("own", "A US gallon is 3.785 litres.", read, { person: ["litres in a US gallon?"], names: [] })).toEqual([]);
     expect(louWordProblems("own", "It was 2:30 and 12/14.", read, { person: [], names: [] })).toEqual([]);
@@ -394,13 +359,22 @@ describe("the language of Lou's own words", () => {
       "You'll get a text.",
       "We'll call them back.",
       "We will send it.",
+      // An answer ends Lou's turn, so whatever it says it will do never happens.
+      "I'll make a draft.",
+      "I'll write them a message.",
+      "I'll check with the crew.",
+      "I will go to them.",
+      "I will look it up.",
+      "I shall list them.",
+      "Je vais rédiger une réponse.",
     ];
     for (const one of promises) expect(louOwnWordsOutside(one), one).not.toEqual([]);
-    expect(louOwnWordsOutside("I'll make the call.")).toEqual(["make"]);
+    expect(louOwnWordsOutside("I'll make the call.")).toEqual(["i'll", "make"]);
     expect(louOwnWordsOutside("You will get the payment.")).toEqual(["get"]);
     const offers = [
       "I can make a list.",
-      "I'll make a draft.",
+      "I can make a draft.",
+      "Want me to make a draft?",
       "I can make it shorter.",
       "Would you like me to make a shorter version?",
       "Should I get a list of their tasks?",

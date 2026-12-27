@@ -188,7 +188,12 @@ describe("Lou's instructions", () => {
       ),
       found,
       facts({ table: "tasks", columns: ["title", "due_at"] }, task),
+      // The last three look nothing up.
+      new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2027-03-10T15:00:00Z") }),
+      new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2027-03-10T15:00:00Z") }),
+      new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2027-03-10T15:00:00Z") }),
     ];
+    const asked = ["What is 3.5 hours at 85 an hour?", "How many litres are 5 gallons?", "How does a heat pump work?"];
     const right = prompt.slice(prompt.indexOf("- Answers written the right way:"), prompt.indexOf("- The same answers written wrongly"));
     const examples = right
       .split(/\n {2}(?=Asked |With )/)
@@ -197,7 +202,7 @@ describe("Lou's instructions", () => {
       .filter((line) => !line.includes("[[none"));
     expect(examples).toHaveLength(ledgers.length);
     for (const [at, example] of examples.entries()) {
-      const checked = louCheckAnswer(example, ledgers[at] ?? ledgers[0]!, ["What is there?"]);
+      const checked = louCheckAnswer(example, ledgers[at] ?? ledgers[0]!, [asked[at - (ledgers.length - asked.length)] ?? "What is there?"]);
       expect([example, checked.ok ? [] : checked.problems]).toEqual([example, []]);
     }
     // And every wrong one is refused.
@@ -209,7 +214,11 @@ describe("Lou's instructions", () => {
     expect(prompt).toContain("A row's name works as the value there: L2.1.id.");
     expect(prompt).toContain("A search that finds nothing has told you nothing.");
     // Lou still thinks: what it works out itself has its own place, told to the person as such.
-    expect(prompt).toContain("goes in double round brackets and nowhere else: ((15% of 240 = 36))");
+    expect(prompt).toContain("goes in double round brackets and nowhere else, written with its signs and its result: ((15% of 240 = 36))");
+    // What it knows about the world it keeps to itself, and a conversion is the server's.
+    expect(prompt).toContain('say exactly: "I can only answer from your records."');
+    expect(prompt).toContain("[[convert 5 gallons to litres]]");
+    expect(prompt).toContain(`Never write "I'll", "I will" or "I shall"`);
     // And it promises nothing it cannot do, and answers nothing about the records from what it knows.
     expect(prompt).toContain("You cannot text, call, send, remind, reply to anybody or change anything");
     expect(prompt).toContain("With nothing looked up, your own words only ask or offer");
@@ -647,7 +656,8 @@ describe("facts come from the lookups, not from the model", () => {
     const wrong = turn("Sample Customer Nine asked about it.\n\n> Hi [[L1.1.name]], the visit is on.", [], 0.1);
     const answer = await run(scripted(lookUp, wrong, wrong, wrong), WHO, reads(CUSTOMERS).transaction, said);
     expect(answer.outcome).toBe("found_only");
-    expect(answer.answer).toContain("\n\nDraft, written by Lou:\n> Hi “Sample Customer One”, the visit is on.");
+    // In the draft the name stands as the customer will read it, with nothing of the server's beside it.
+    expect(answer.answer).toContain("\n\nDraft, written by Lou:\n> Hi Sample Customer One, the visit is on.");
     expect(answer.answer).not.toContain("Nine");
   });
 
@@ -737,48 +747,33 @@ describe("facts come from the lookups, not from the model", () => {
     expect(answer.answer).toBe("It is Sunday, December 27, 2026 at 2:05 p.m.");
   });
 
-  it("asks the records who is somebody before it shows what Lou knows, and only then", async () => {
-    const names = (rows: LouRow[], fails = false) => {
-      const asked: LouQuery[] = [];
-      const transaction: LouTransaction = async (_connection, _pass, query) => {
-        asked.push(query);
-        if (fails) throw new Error("no connection");
-        return query.text.includes("regexp_split_to_table") ? rows : CUSTOMERS;
-      };
-      return { transaction, asked };
-    };
-    const knows = turn("((1 US gallon = 3.785 litres.))", [], 0.1);
-    // A question about the world: asked once, nobody is named, and what Lou knows is shown.
-    const world = names([]);
+  it("shows nothing Lou knows of its own, and still a sum or a conversion of what the person typed", async () => {
+    const reading = reads(CUSTOMERS);
     const gallon = [{ role: "user", content: "How many litres are in a US gallon?" }];
-    const general = await run(scripted(knows), WHO, world.transaction, gallon);
-    expect(general.answer).toBe("1 US gallon = 3.785 litres. (my own working, not read from your records)");
-    expect(world.asked).toHaveLength(1);
-    expect(world.asked[0]?.values).toContainEqual(["many", "litres", "us", "gallon"]);
-    // A name is asked for as people type it, with its accents left off.
-    const accented = names([]);
-    await run(scripted(knows), WHO, accented.transaction, [{ role: "user", content: "Has Andr\u00E9 C\u00F4t\u00E9 paid?" }]);
-    expect(accented.asked[0]?.values.flat()).toEqual(expect.arrayContaining(["andre", "cote"]));
-    // A question that names somebody in the records is not answered from what Lou knows, however it is put.
-    const somebody = names([{ word: "avery" }, { word: "stone" }]);
+    // Whatever the question, a note of what Lou knows is not shown: nothing here could check it.
+    const knows = turn("((1 US gallon = 3.785 litres.))", [], 0.1);
+    const kept = await run(scripted(knows, knows, knows), WHO, reading.transaction, gallon);
+    expect(kept.outcome).toBe("not_shown");
+    expect(kept.answer).toBeNull();
+    // Sent back, Lou says what it answers from, or has the server convert.
+    const plain = await run(scripted(knows, turn("I can only answer from your records.")), WHO, reading.transaction, gallon);
+    expect(plain.answer).toBe("I can only answer from your records.");
+    const converted = await run(scripted(turn("[[convert 1 gallon to litres]]")), WHO, reading.transaction, gallon);
+    expect(converted.answer).toBe("1 US gallon is about 3.785 litres");
+    expect(converted.parts.map((part) => part.kind)).toEqual(["server"]);
+    // A question about the records is not answered from what Lou knows, however it is put.
     const bill = [{ role: "user", content: "Has Avery Stone settled the bill?" }];
     for (const said of ["Avery settled the bill.", "Yes.", "((Avery Stone settled the bill.))", "((Yes, it is settled.))"]) {
       const wrong = turn(said, [], 0.1);
-      expect((await run(scripted(wrong, wrong, wrong), WHO, somebody.transaction, bill)).outcome, said).toBe("not_shown");
+      expect((await run(scripted(wrong, wrong, wrong), WHO, reading.transaction, bill)).outcome, said).toBe("not_shown");
     }
-    // The names are asked once a request, whatever was rewritten.
-    expect(somebody.asked).toHaveLength(4);
     // An offer states nothing, so it is shown.
-    expect((await run(scripted(turn("I can look up their payment requests.")), WHO, somebody.transaction, bill)).outcome).toBe("answered");
-    // When the names cannot be read, nothing Lou knows is shown, and a sum still is.
-    const down = names([], true);
-    expect((await run(scripted(knows, knows, knows), WHO, down.transaction, gallon)).outcome).toBe("not_shown");
+    expect((await run(scripted(turn("I can look up their payment requests.")), WHO, reading.transaction, bill)).outcome).toBe("answered");
+    // A sum of typed figures is the answer, whatever stood around it.
     const hourly = [{ role: "user", content: "What is 85 an hour for 3.5 hours?" }];
-    expect((await run(scripted(turn("((85 × 3.5 = 297.50))")), WHO, down.transaction, hourly)).answer).toContain("297.50");
-    // After a lookup nothing is asked: the answer is held to what was found.
-    const after = names([]);
-    await run(scripted(lookUp, turn("[[rows L1: name]]")), WHO, after.transaction);
-    expect(after.asked.filter((query) => query.text.includes("regexp_split_to_table"))).toHaveLength(0);
+    expect((await run(scripted(turn("((85 × 3.5 = 297.50))")), WHO, reading.transaction, hourly)).answer).toContain("297.50");
+    // Nothing of this reads the database.
+    expect(reading.asked).toHaveLength(0);
   });
 
   it("says none in the server's words, with how much there is without the conditions", async () => {

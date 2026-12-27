@@ -40,12 +40,6 @@ export interface LouHeard {
   readonly person: readonly string[];
   /** Names the server gave: the person's own and the workspace's. */
   readonly names: readonly string[];
-  /**
-   * Words the person typed that are a word of somebody's name in their records: a customer,
-   * a business, a member. Asked of the database only when an answer looked nothing up. Null
-   * when it could not be asked, and then nothing Lou knows is shown.
-   */
-  readonly people?: readonly string[] | null;
 }
 
 /** What was read from records in this request. */
@@ -142,6 +136,8 @@ const ABSOLUTES = list(
    aucun aucune aucuns aucunes rien jamais nul nulle zéro tous toutes chaque chacun chacune toujours seulement uniquement
    personne`,
 );
+/** What Lou says to a question its records do not answer. Its "only" is about Lou, not about a record. */
+const RECORDS_ONLY = ["i can only answer from your records", "je peux seulement répondre à partir de vos données"].map((said) => said.split(" "));
 /** "The person", "this person": French for a person, not for nobody. */
 const BEFORE_PERSONNE = list("la une cette chaque quelle par");
 
@@ -421,6 +417,9 @@ const OWN_WHOLE = new Set([
   "glad to help",
   "i'm lou",
   "i am lou",
+  // What Lou says to a question its records do not answer.
+  "i can only answer from your records",
+  "je peux seulement répondre à partir de vos données",
   "bonjour",
   "de rien",
   "avec plaisir",
@@ -462,6 +461,8 @@ export function louOwnWordsOutside(sentence: string, given: ReadonlySet<string> 
       else if (OWN_YOU.has(one)) [lous, cannot] = [false, false];
       else if (OWN_NOT.has(one)) cannot = true;
     }
+    // An answer ends Lou's turn, so nothing it says it will do ever happens: "I can" and "Want me to" offer, "I'll" promises.
+    if (whole === "i'll" || ((whole === "will" || whole === "shall") && prev === "i") || (whole === "vais" && prev === "je")) out.add(whole === "i'll" ? whole : `${prev} ${whole}`);
     if (OWN_DOES.has(word) || NOT_LOUS.has(word)) {
       // "The draft reply" and "a thank-you text" are things.
       const thing = THING_AFTER.has(prev) || (OWN_DOES.has(prev) && THING_AFTER.has(earlier)) || (prev === "you" && earlier === "thank");
@@ -1004,12 +1005,12 @@ const HIDDEN_PROBLEM = "Your words hold a character that cannot be seen. Write p
 const ECHO_PROBLEM =
   "Your own words repeat a number, a count or a day the person typed. Typed back, it reads as what was found. What is so comes from a lookup, by reference: [[count L1]], [[L1.1.due_at]]. Leave the person's own number or day out of your words. A sum goes whole inside ((...)), result and all, and a draft on lines that start with \">\".";
 const OWN_FACT_PROBLEM =
-  "A note in double round brackets holds a name, a day, a phone number or a number from a record, or says that there is none or all of something. A note is for general knowledge and for sums on numbers the person typed. It says nothing of this workspace or of anybody.";
+  "A note in double round brackets holds a name, a day, a phone number or a number from a record, or says that there is none or all of something. A note is for a sum on numbers the person typed. It says nothing of this workspace or of anybody.";
 
 /** The digits, in words. Four in a row spell a number out. */
 const DIGIT_WORDS = list("zero oh one two three four five six seven eight nine zéro un deux trois quatre cinq six sept huit neuf");
 
-/** None and all, said of people and things: never general knowledge. */
+/** None and all, said of people and things: never a sum. */
 const OWN_ABSOLUTES = list("none nobody nothing nowhere everyone everybody everything rien aucun aucune aucuns aucunes nul nulle");
 
 /** An everyday English or French word, which names no record. */
@@ -1148,6 +1149,7 @@ function plainWords(text: string, known: Support, tell: Told): void {
     const inName = capital[at] === true && known.words.has(token) && (capital[at - 1] === true || capital[at + 1] === true);
     if (ABSOLUTES.has(token)) {
       if (token === "personne" && BEFORE_PERSONNE.has(all[at - 1] ?? "")) continue;
+      if (RECORDS_ONLY.some((said) => said[2] === token && said.every((word, index) => all[at - 2 + index] === word))) continue;
       tell(
         `Your own words say "${token}". That there is none of something, or that something holds for all of them, is not yours to say: use [[none L1]] or [[count L1]], or leave it out. What you looked for is shown to the person beside your answer, so it needs no describing.`,
       );
@@ -1227,7 +1229,7 @@ export function louWordProblems(voice: LouVoice, text: string, read: LouRead, he
     }
     if (tokens(text).some((token) => ABOUT_US.has(token) || STATE.has(token))) {
       tell(
-        "Double round brackets are for general knowledge and sums only. Anything about this workspace, its people or its records has to be looked up and shown by reference.",
+        "Double round brackets are for sums only. Anything about this workspace, its people or its records has to be looked up and shown by reference.",
       );
     }
   }
@@ -1268,28 +1270,6 @@ export function louBare(sentence: string): boolean {
   return said.every((word) => OWN_SMALL.has(word) || HOLLOW.has(word) || CAN.has(word));
 }
 
-/** What a workspace keeps, by the words people call it. Wider than the tables' own words: a bill, a visit. */
-const KEPT = new Set([
-  ...RECORDS,
-  ...list(
-    `bill bills visit visits job jobs text texts message messages call calls note notes reminder reminders request requests
-     booking bookings estimate estimates order orders balance account schedule calendar inbox member members comment comments
-     reply replies amount amounts total totals payment payments deposit deposits revenue income sales earnings profit
-     montant montants paiement paiements dépôt dépôts revenu revenus ventes
-     visite visites travail travaux texto textos appel appels rappel rappels demande demandes réservation réservations
-     soumission soumissions commande commandes solde compte horaire calendrier membre membres commentaire commentaires
-     réponse réponses client clients`,
-  ),
-]);
-/** One of them in particular: "the bill", "their visit". "A quote" is any quote. */
-const PARTICULAR = list("the this that these those their his her its my le la les l ce cet cette ces leur leurs son sa ses mon ma mes du au aux");
-/** The person's own, in a question: "our calls", "any tasks", "which customers". */
-const ASKED_OF = list(
-  `your our we us i any many much which what whose no all every each more other another some
-   votre vos notre nos nous je j aucun aucune combien quel quelle quels quelles tous toutes chaque autre autres quelques`,
-);
-/** Somebody: only a person in the records is spoken of this way to the one who asked. */
-const SOMEBODY = list("he she they them him his her their theirs il elle ils elles lui leur leurs eux");
 /** A yes, a no, or "it is": words that say something only together with the question. */
 const HOLLOW = list(
   `yes no yep nope yeah yup nah it it's that that's this is isn't was wasn't are aren't were did didn't does doesn't do don't
@@ -1299,112 +1279,7 @@ const HOLLOW = list(
    être probablement pas`,
 );
 
-/**
- * What in a text speaks of this workspace's own: somebody in its records, somebody by he, she
- * or they, or a thing it keeps in particular, "the bill". In a question, "our calls" and "any
- * tasks" too. General knowledge needs none of these, and a question that holds one is about
- * the records.
- */
-export function louOfTheirs(text: string, people: ReadonlySet<string>, asking = false): string[] {
-  const out = new Set<string>();
-  const said = tokens(text).flatMap((token) => token.replaceAll("’", "'").replace(/'s$/, "").split("'"));
-  const when = asking && WHEN.test(text);
-  for (const [at, word] of said.entries()) {
-    if (people.has(word) || people.has(louFolded(word))) out.add(word);
-    else if (SOMEBODY.has(word)) out.add(word);
-    else if (KEPT.has(word)) {
-      const before = said.slice(Math.max(0, at - 3), at);
-      const which = before.findLast((one) => PARTICULAR.has(one) || (asking && ASKED_OF.has(one)));
-      if (which !== undefined) out.add(`${which} ${word}`);
-      else if (when) out.add(word);
-    }
-  }
-  return [...out].slice(0, 4);
-}
-
 const CANNOT = list("can't cannot couldn't won't");
-
-/** A word with its accents left off, as people type a name: "andré" and "andre" are one name. */
-export function louFolded(word: string): string {
-  return word.toLowerCase().normalize("NFD").replaceAll(/\p{M}+/gu, "").normalize("NFC");
-}
-
-/**
- * How a question opens that asks what is so anywhere: what a thing is, how it works, how it is
- * done, a conversion, a translation. A closed list, turned this way round on purpose: no list of
- * what a question about the records looks like could be finished ("How much did we make?", "Am
- * I free at noon?"), so what Lou knows is shown only when it was asked for in so many words.
- */
-const ASKS_KNOWLEDGE: readonly RegExp[] = [
-  /^(?:what(?:'s| is| are| does| causes| makes)|which (?:is|are)|how (?:do|does|to|can|should|would|often|long|far|hot|cold|big|deep|thick)|why (?:is|are|does|do|would|did)|is it (?:normal|safe|ok|okay|bad|worth|true|common)|convert|translate|define|explain|spell)(?![\p{L}'])/u,
-  /^how many \p{L}+ (?:are |is )?(?:there )?(?:in|per|to|make) (?:a|an|one|\d)/u,
-  /^(?:qu'est-ce qu|c'est quoi|que (?:signifie|veut dire)|à quoi sert|comment|pourquoi|est-ce (?:normal|sûr|grave)|convertis|convertir|traduis|traduire|définis|explique|expliquer|quelle est la différence)(?![\p{L}])/u,
-  /^combien (?:de |d')\p{L}+ (?:y a-t-il )?(?:dans|par|font) (?:un|une|\d)/u,
-];
-/** What a question may open with before it asks. */
-const BEFORE_ASKING =
-  /^(?:(?:hey|hi|hello|ok|okay|so|and|also|please|lou|thanks|thank you|quick question|one more(?: question| thing)?|bonjour|salut|et|aussi|alors|dis|merci|svp)[\s,:;!.–-]+)*/u;
-/** The person's own, wherever it stands in a question. */
-const OURS = list("we we're we've we'll we'd us our ours ourselves my mine me myself i'm i've i'll i'd nous notre nos mon ma mes moi j");
-/** "How do I bleed a radiator?" asks how it is done, by anybody: after these, I is anybody. */
-const ANYBODY_AFTER = list("do can should would could must puis dois peux");
-/** A time on the clock: "at 3 pm", "à 14 h 30". */
-const CLOCK = /\b\d{1,2}(?::\d{2})?\s?(?:am|pm|a\.m\.|p\.m\.|o'clock|h(?:\s?\d{2})?)(?![\p{L}\d])/iu;
-/** Words with a capital that name nobody: a language, a unit, a country, and Lou. */
-const KNOWN_CAPITALS = list(
-  `lou loonext celsius fahrenheit kelvin english french spanish german italian portuguese chinese mandarin cantonese punjabi
-   hindi arabic tagalog ukrainian polish canada canadian american british quebec québec ontario français anglais espagnol`,
-);
-/** Words that point at what was said before: with one of them, a question is read together with the ones before it. */
-const POINTS = list(
-  `the this that these those it its it's they them their theirs he she his her him there then same so too also else again more
-   another other one ones le la les ce cet cette ces il elle ils elles lui leur leurs y aussi encore même autre`,
-);
-
-/** What in a question is the person's own: theirs by {@link louOfTheirs}, a we or a my, a day or a time, a name with a capital. */
-function ownIn(question: string, people: ReadonlySet<string>): string[] {
-  const out = new Set(louOfTheirs(question, people, true));
-  for (const sentence of louSentences(question)) {
-    const found = [...sentence.normalize("NFC").matchAll(TOKEN)].map(([token]) => token.replaceAll("’", "'"));
-    for (const [at, token] of found.entries()) {
-      const [word = "", short] = token.toLowerCase().split("'");
-      const before = (found[at - 1] ?? "").toLowerCase();
-      // "US" in capitals is the country.
-      if (token !== "US" && (OURS.has(token.toLowerCase()) || OURS.has(word))) out.add(token.toLowerCase());
-      else if ((word === "i" || word === "je") && short === undefined && !ANYBODY_AFTER.has(before)) out.add(word);
-      // A name with a capital, away from the start: "Dana" may be somebody this person cannot read, or nobody at all.
-      else if (at > 0 && /^\p{Lu}\p{Ll}/u.test(token) && !KNOWN_CAPITALS.has(word)) out.add(token);
-    }
-  }
-  // A month with a capital is caught as a name already.
-  for (const day of [...(question.match(WHEN) ?? []), ...(CLOCK.exec(question) ?? [])]) out.add(day.toLowerCase());
-  return [...out];
-}
-
-/** What the person asked for, read off their last questions. */
-export interface LouAsked {
-  /** Their last question asks what is so anywhere, in so many words. */
-  readonly knowledge: boolean;
-  /** What in it is their own. When it points back ("the", "it", "that"), also what was in the two before it. */
-  readonly theirs: readonly string[];
-}
-
-/**
- * Whether the person asked for what Lou knows, and nothing of their own with it. Read off their
- * last three questions: "Are you sure?" after "Has Avery settled the bill?" is still about the bill.
- */
-export function louAsked(questions: readonly string[], people: ReadonlySet<string>): LouAsked {
-  const [last = "", ...earlier] = questions.slice(-3).toReversed();
-  const theirs = new Set(ownIn(last, people));
-  if (tokens(last).some((word) => POINTS.has(word.replaceAll("’", "'")))) {
-    for (const question of earlier) for (const word of ownIn(question, people)) theirs.add(word);
-  }
-  const opens = (sentence: string): boolean => {
-    const said = sentence.toLowerCase().normalize("NFC").replaceAll("’", "'").replace(BEFORE_ASKING, "");
-    return ASKS_KNOWLEDGE.some((asks) => asks.test(said));
-  };
-  return { knowledge: louSentences(last).some((sentence) => opens(sentence)), theirs: [...theirs].slice(0, 4) };
-}
 
 /** Figures people say in words. Half is a half and a division by two. */
 const FIGURE_WORDS = new Map<string, readonly number[]>([
@@ -1422,6 +1297,13 @@ const FIGURE_WORDS = new Map<string, readonly number[]>([
  */
 export function louSumOfTyped(note: string, typed: readonly string[], locale: "en" | "fr" = "en"): boolean {
   const french = locale === "fr";
+  const has = louTypedFigures(typed, locale);
+  return sumsIn(asSums(note)).every(({ left }) => (left.match(new RegExp(SUM_NUMBER, "gu")) ?? []).every((found) => has(figure(found, french)) || has(figure(found.replace(/%$/, ""), french))));
+}
+
+/** Whether a figure is one the person gave, in digits or in a plain word, in what they typed. */
+export function louTypedFigures(typed: readonly string[], locale: "en" | "fr" = "en"): (value: number) => boolean {
+  const french = locale === "fr";
   // A hundred is how a percentage is worked out.
   const given = new Set<number>([100]);
   for (const text of typed) {
@@ -1432,64 +1314,21 @@ export function louSumOfTyped(note: string, typed: readonly string[], locale: "e
   // "Three and a half" is 3.5.
   const whole = [...given].filter((value) => Number.isInteger(value));
   if (given.has(0.5)) for (const value of whole) given.add(value + 0.5);
-  const has = (value: number): boolean => [...given].some((one) => Math.abs(one - value) < 1e-9);
-  return sumsIn(asSums(note)).every(({ left }) => (left.match(new RegExp(SUM_NUMBER, "gu")) ?? []).every((found) => has(figure(found, french)) || has(figure(found.replace(/%$/, ""), french))));
+  return (value: number): boolean => [...given].some((one) => Math.abs(one - value) < 1e-9);
 }
-
-/** A note that only says yes, no or "it is": it borrows all it says from the question. */
-export function louHollow(text: string): boolean {
-  const said = tokens(text).map((token) => token.replaceAll("’", "'"));
-  return said.length > 0 && said.every((word) => HOLLOW.has(word));
-}
-
-/**
- * The words the person typed that could be a word of somebody's name, for asking the database
- * which of them are. Everyday small words count only with a capital inside a sentence: "Is
- * Will in?" asks of Will, and "Will it rain?" of nobody.
- */
-export function louNameWords(typed: readonly string[], own: readonly string[] = []): string[] {
-  const mine = new Set(own.flatMap((name) => tokens(name)));
-  const out = new Set<string>();
-  for (const text of typed.slice(-LOU_NAMES_FROM_TURNS)) {
-    for (const sentence of louSentences(text)) {
-      for (const [at, found] of [...sentence.normalize("NFC").matchAll(TOKEN)].entries()) {
-        for (const part of found[0].replaceAll("’", "'").replace(/'s$/i, "").split("'")) {
-          const word = part.toLowerCase();
-          if (word.length < 2 || mine.has(word)) continue;
-          const small = OWN_SMALL.has(word) || HOLLOW.has(word) || ASKS_BEFORE.has(word) || DOING_AFTER.has(word) || OWN_I.has(word) || OWN_YOU.has(word);
-          if (small && !(at > 0 && /^\p{Lu}/u.test(part))) continue;
-          out.add(word);
-        }
-      }
-    }
-  }
-  return [...out].slice(-LOU_NAME_WORDS);
-}
-/** How much of what the person typed is asked about: their last turns, and so many words of them. */
-export const LOU_NAMES_FROM_TURNS = 6;
-export const LOU_NAME_WORDS = 60;
 
 export const LOU_UNLOOKED_PROBLEM =
-  'You looked nothing up, so your own words can only ask or offer: "Which customer do you mean?", "I can look up their last text.", "Want me to draft a reply?". Anything about this workspace, its people or its records is looked up first and shown by reference. What you know about the world, or a sum you worked out, goes in double round brackets and nowhere else: ((1 US gallon = 3.785 litres.))';
+  'You looked nothing up, so your own words can only ask or offer: "Which customer do you mean?", "I can look up their last text.", "Want me to draft a reply?". Anything about this workspace, its people or its records is looked up first and shown by reference. A sum on figures the person typed goes in double round brackets, as in ((85 × 3.5 = 297.50)), and a unit conversion is asked of Loonext, as in [[convert 5 gallons to litres]].';
 
-export function louAskedOfTheirsProblem(found: readonly string[]): string {
-  const said = found.map((word) => `"${word}"`).join(", ");
-  return `The person asks about their own records (${said}), and you looked nothing up. Look it up with query or search and show what you find by reference. If you cannot tell what to look up, ask them which one they mean.`;
-}
-
-export function louNoteOfTheirsProblem(found: readonly string[]): string {
-  const said = found.length === 0 ? "" : ` (${found.map((word) => `"${word}"`).join(", ")})`;
-  return `A note in double round brackets says something about this workspace, somebody in it, or what was asked${said}, with nothing looked up. A note holds what is so anywhere, in words that stand without the question: ((1 US gallon = 3.785 litres.)) Look the rest up and show it by reference.`;
-}
-
-export const LOU_NOT_ASKED_PROBLEM =
-  'The person did not ask what is so anywhere in so many words (what is, how does, why does, convert, translate), and you looked nothing up, so a note of your own knowledge is not an answer here. Look up what they ask about with query or search and show it by reference. If you cannot tell what to look up, ask them which one they mean, or offer what you can look up.';
+export const LOU_RECORDS_ONLY_PROBLEM =
+  'Lou answers from this workspace\'s records and adds no knowledge of its own, so a note in double round brackets holds a sum on figures the person typed and nothing else. For a unit conversion write [[convert 5 gallons to litres]] and Loonext works it out. For anything about the workspace, look it up and show it by reference. For any other question say exactly: "I can only answer from your records." You may offer what you can look up.';
 
 export const LOU_WRITE_A_SUM_PROBLEM =
   "If your note is arithmetic on figures the person typed, write it as a sum with its signs and its result and nothing else, as in ((85 × 3.5 = 297.50)): a sum is worked out again and shown.";
 
 export const LOU_SUM_NOT_TYPED_PROBLEM =
-  "A sum in your note starts from a figure the person did not give you, and you looked nothing up. A figure of theirs is looked up first and shown by reference. Work only with the figures they typed, or ask them for the missing one.";
+  "A sum in your note starts from a figure the person did not type. A figure from their records is shown by reference, and adding records up is [[sum L1: column]]. A unit conversion is [[convert 5 gallons to litres]]. In a note, work only with the figures the person typed, or ask them for the missing one.";
 
-export const LOU_PEOPLE_UNKNOWN_PROBLEM =
-  "Loonext could not check this answer against the names in the records just now. Look up what the person asks about and show it by reference, or offer to.";
+export function louConvertNotTypedProblem(asked: string): string {
+  return `[[convert ${asked}]] converts an amount the person did not type. Convert only a figure they gave you, or one of the unit itself, as in [[convert 1 gallon to litres]].`;
+}

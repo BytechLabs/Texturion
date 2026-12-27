@@ -40,32 +40,27 @@
 import { LouToolRefusalError } from "./lou-loop";
 import type { LouTool } from "./lou-loop";
 import { LOU_FOLLOWS, LOU_READABLE } from "./lou-query";
+import { LOU_UNITS_KNOWN, louConvert } from "./lou-units";
 import {
   LOU_AGREE_PROBLEM,
   LOU_AGREES_SHORT,
-  LOU_NOT_ASKED_PROBLEM,
   LOU_NOTE_PROBLEM,
   LOU_OVER_DRAFT_PROBLEM,
   LOU_OWN_PROBLEM,
-  LOU_PEOPLE_UNKNOWN_PROBLEM,
+  LOU_RECORDS_ONLY_PROBLEM,
   LOU_SIGN_PROBLEM,
   LOU_SUM_NOT_TYPED_PROBLEM,
   LOU_UNLOOKED_PROBLEM,
   LOU_WRITE_A_SUM_PROBLEM,
-  louAsked,
-  louAskedOfTheirsProblem,
   louBare,
   louBesideProblems,
+  louConvertNotTypedProblem,
   louDayWord,
   louEverydayWord,
-  louFolded,
   louHasSign,
-  louHollow,
   louIsSum,
   louKindWord,
-  louNoteOfTheirsProblem,
   louOffers,
-  louOfTheirs,
   louOwnWordsOutside,
   louOwnWordsProblem,
   louSentences,
@@ -76,6 +71,7 @@ import {
   louSumProblem,
   louSums,
   louTellsNow,
+  louTypedFigures,
   louWordProblems,
 } from "./lou-words";
 import type { LouHeard, LouVoice } from "./lou-words";
@@ -147,6 +143,8 @@ export type LouPart =
       readonly table: string | null;
       readonly column: string;
       readonly writtenBy: LouWrittenBy;
+      /** Filled in inside a draft: part of what the person would send, so it is written as it is, with nothing beside it. */
+      readonly draft?: true;
     }
   /** Counted or said by the server from a lookup: a count, a sum, "nothing found for", the time now. */
   | { readonly kind: "server"; readonly text: string }
@@ -754,12 +752,17 @@ function hidden(lookup: LouLookup, column: string): boolean {
 }
 
 /** One value of one row, as a part that says where it is from. */
-function valuePart(lookup: LouLookup, row: Row, column: string, showing: LouShowing): LouPart {
+/** The column a value is of: in a count by something, the value of a group is that something's. */
+function columnShown(lookup: LouLookup, column: string): string {
+  return lookup.kind === "groups" && column === "value" && typeof lookup.input.count_by === "string" ? lookup.input.count_by : column;
+}
+
+function valuePart(lookup: LouLookup, row: Row, column: string, showing: LouShowing): Extract<LouPart, { kind: "record" }> {
   const value = row[column];
   const words = isWords(value) && value !== "";
   return {
     kind: "record",
-    text: louShown(value, showing, column, row),
+    text: louShown(value, showing, columnShown(lookup, column), row),
     shape: words ? "words" : "value",
     lookup: lookup.ref,
     table: tableOf(lookup),
@@ -773,7 +776,7 @@ const server = (text: string): LouPart => ({ kind: "server", text });
 /** A value as an answer shows it. One that is empty, or a no, says of which column: Lou's words do not get to. */
 function shownPart(lookup: LouLookup, row: Row, column: string, showing: LouShowing): LouPart {
   const part = valuePart(lookup, row, column, showing);
-  return says(row[column]) ? part : { ...part, text: `${part.text} (${said(column)})` };
+  return says(row[column]) ? part : { ...part, text: `${part.text} (${said(columnShown(lookup, column))})` };
 }
 
 /** What is left of a list after the rows shown: how many more, when every row was read, and otherwise that there are more. */
@@ -1310,8 +1313,9 @@ export function louPartsText(parts: readonly LouPart[], showing: LouShowing): st
   for (const part of parts) {
     const drafting = part.kind === "draft";
     if (drafting && !draft) text += `${text === "" || text.endsWith("\n") ? "" : "\n"}${words.draft}\n> `;
-    if (part.kind !== "record") draft = drafting;
-    if (part.kind === "record") text += part.shape === "words" ? quoted(part.text, showing) : part.text;
+    if (part.kind !== "record" || part.draft !== true) draft = drafting;
+    // In a draft a name stands as the customer will read it, with no quotation marks.
+    if (part.kind === "record") text += part.shape === "words" && part.draft !== true ? quoted(part.text, showing) : part.text;
     else if (part.kind === "own") text += `${part.text} ${words.own}`;
     else if (part.kind === "draft") text += part.text.replaceAll("\n", "\n> ").replace(/\n> $/, "\n");
     else if (part.kind === "lou" && part.text.startsWith(".") && closesItself(last)) {
@@ -1341,6 +1345,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   let sentence: Pointed[] = [];
   /** Whether what is being read is a draft or a note: its values stand as the customer will read them. */
   let inDraft = false;
+  /** In a draft itself, which the customer would read: nothing of the server's goes into it. */
+  let drafting = false;
   /** Lou's own words in the sentence being read, and those of the sentences before it that showed no value: "Avery Stone:" and then a line. */
   const wrote = { text: "", before: "" };
   /** Where in `parts` each row's last value of this sentence stands. */
@@ -1367,6 +1373,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   let standing: string[] = [];
   /** Lou's words that stand over the next finding as its heading: a line that no full stop ended. */
   let heading = "";
+  /** The lookups a line of Lou's showed one row's value of, when no full stop ended it: it stands over what comes next. */
+  let headed = new Set<string>();
   /**
    * What the records shown stand behind in Lou's words: what they are called, a column that
    * holds a value in every row shown, a status every row shown has, and what the lookup
@@ -1394,6 +1402,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       if (!isWords(value) || !columnOf(table, column).kind.startsWith("one of")) continue;
       if (rows.every((row) => row[column] === value)) wordsIn([value.replaceAll("_", " ")], backing);
     }
+    // Counted by a customer's name, the groups are customers: "Tasks by customer".
+    if (typeof lookup.input.count_by === "string") for (const one of columnOf(table, lookup.input.count_by).tables) tables.add(one);
     for (const one of tables) {
       wordsIn([Object.hasOwn(NOUNS, one) ? NOUNS[one] : said(one)], backing);
       if (Object.hasOwn(NOUN_PHRASES, one)) phrases.push(...(NOUN_PHRASES[one] ?? []));
@@ -1445,6 +1455,14 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     if (problems.length < 6 && !problems.includes(told)) problems.push(told);
   };
   const closed = (overDraft = false): void => {
+    // One row's value beside the whole of its lookup, or on the line over it, reads as said of every row.
+    const ofAll = sentence.find((shown) => whole.has(shown.ref))?.ref ?? [...headed].find((one) => whole.has(one));
+    if (ofAll !== undefined) {
+      problem(
+        `A value of one row of ${ofAll} stands beside the list, the count or the sum of ${ofAll}, or on the line over it, where it reads as said of every row. Leave it out: Loonext writes over each list and beside each count what it holds. A row's own value goes in a sentence of its own, ended with a full stop.`,
+      );
+    }
+    if (sentence.length > 0 || whole.size > 0 || wrote.text.trim() !== "") headed = new Set(inDraft || ENDED.test(wrote.text) ? [] : sentence.map((shown) => shown.ref));
     const ref = crossed(sentence);
     if (ref !== null) {
       problem(
@@ -1608,6 +1626,10 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
 
   const fill = (reference: string): void => {
     const field = ROW_FIELD.exec(reference);
+    // A list, a count or a sum comes with the server's words for what it is, and those are for the person, not for a customer.
+    if (drafting && field === null) {
+      return problem("In a draft, double square brackets take one value of one row, as in [[L1.1.due_at]], and nothing else. Put a list, a count, a sum or a conversion before the draft.");
+    }
     if (field !== null) {
       const [, ref = "", index = "", column = ""] = field;
       const lookup = ledger.get(ref);
@@ -1618,6 +1640,13 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       used.add(ref);
       valued.add(ref);
       backs(lookup, [column], [row]);
+      if (drafting) {
+        // The value alone: a record's name and its customer beside it would be sent to the customer with the rest.
+        if (!says(row[column])) return problem(`[[${reference}]] is empty, and a draft cannot say so to a customer. Leave it out of the draft.`);
+        parts.push({ ...valuePart(lookup, row, column, showing), draft: true });
+        sentence.push({ ref, row: index, column });
+        return;
+      }
       parts.push(shownPart(lookup, row, column, showing));
       sentence.push(inDraft ? { ref, row: index, column } : { ref, row: index, column, at: parts.length - 1 });
       placed.set(`${ref}.${index}`, parts.length - 1);
@@ -1739,6 +1768,19 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       parts.push(server(noneWords(lookup, showing, ledger)));
       return;
     }
+    // A unit conversion is the server's to work out, from its own table: the model names the amount and the two units.
+    const conversion = CONVERT_REF.exec(reference);
+    if (conversion !== null) {
+      const worked = louConvert(conversion[1] ?? "", showing.locale);
+      if (worked === null) {
+        return problem(
+          `[[${reference}]] is not a conversion Loonext can work out. Write an amount and two units of the same kind, as in [[convert 5 gallons to litres]]. It knows: ${LOU_UNITS_KNOWN}.`,
+        );
+      }
+      nothing = true;
+      parts.push(server(worked.text));
+      return;
+    }
     // The date and time now are the server's to say as well: typed, they would lend their digits to any count.
     if (reference === "now" && showing.now !== undefined) {
       nothing = true;
@@ -1750,7 +1792,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       return problem("A reference named a row or a lookup and no column, which shows nothing. Name the column, as in [[L1.1.title]], or list rows with [[rows L1: title]].");
     }
     return problem(
-      "A reference in double square brackets was not one of the six kinds: [[L1.1.title]], [[rows L1: title, due_at]], [[count L1]], [[sum L1: amount_cents]], [[none L1]], [[now]]. Nothing else goes inside them.",
+      "A reference in double square brackets was not one of the seven kinds: [[L1.1.title]], [[rows L1: title, due_at]], [[count L1]], [[sum L1: amount_cents]], [[none L1]], [[now]], [[convert 5 gallons to litres]]. Nothing else goes inside them.",
     );
   };
 
@@ -1758,6 +1800,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   for (const [index, piece] of all.entries()) {
     let from = 0;
     inDraft = piece.voice !== "lou";
+    drafting = piece.voice === "draft";
     // A heading that a draft follows stood over no finding: it is a sentence of Lou's own, read before the draft's own references could take it for theirs.
     if (piece.voice === "draft" && ledger.lookups.length > 0) {
       closed();
@@ -1823,6 +1866,9 @@ function voiced(template: string, voice: LouVoice): string[] {
 
 /** Stands where the server's date and time go, in a sentence read with nothing looked up. No letter, and no end of a sentence. */
 const NOW_STANDS = "\u2022";
+/** A conversion as the model writes it, in a whole answer and as one reference. */
+const CONVERT_OF = /\[\[\s*convert\s+([^\]\n]{1,200})\]\]/giu;
+const CONVERT_REF = /^convert\s+(.+)$/iu;
 
 /** A reference, a note of Lou's own, or a quotation typed in double or angled quotation marks. */
 const TYPED_QUOTE = /\[\[[^\]\n]{1,200}\]\]|\(\([\s\S]{1,600}?\)\)|["“«]\s?([^"“”«»\n]{3,400}?)\s?["”»]/gu;
@@ -1901,7 +1947,7 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
     // After a lookup a note is a sum Lou worked out. "The bill is settled." in a note is a claim about a record all the same.
     if (ledger.lookups.length > 0 && !louIsSum(own)) told([LOU_NOTE_PROBLEM]);
   }
-  // With nothing looked up, Lou's plain words ask or offer and state nothing: what it knows goes in a note, where the person is told it was not read.
+  // With nothing looked up, Lou's plain words ask or offer and state nothing.
   const notes = voiced(template, "own").filter((note) => /\p{L}|\d/u.test(note));
   if (ledger.lookups.length === 0) {
     const mine = new Set(known.names.flatMap((name) => name.toLowerCase().match(/\p{L}+/gu) ?? []));
@@ -1913,21 +1959,16 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
     const states = (sentence: string): boolean =>
       sentence.includes(NOW_STANDS) ? !louTellsNow(sentence.replaceAll(NOW_STANDS, " ")) : !louOffers(sentence, mine);
     if (louSentences(spoken).some((sentence) => states(sentence))) told([LOU_UNLOOKED_PROBLEM]);
-    // And a note holds what is so anywhere. One that answers a question about the records, names somebody in them, or only says yes, is no knowledge.
-    // Knowledge is shown only when it was asked for: the question says so in so many words, and nothing in it, or in what it points back to, is the person's own.
-    const people = known.people === null ? null : new Set((known.people ?? []).map((word) => louFolded(word)));
-    const asked = people === null ? null : louAsked(known.person, people);
-    const wanted = asked !== null && asked.knowledge && asked.theirs.length === 0;
-    for (const note of notes) {
-      if (louIsSum(note)) {
-        // A sum is the person's own figures worked out, unless they asked what Lou knows: a figure Lou supplies is a claim like any other.
-        if (!wanted && !louSumOfTyped(note, known.person.slice(-3), ledger.showing.locale)) told([LOU_SUM_NOT_TYPED_PROBLEM]);
-      } else if (people === null || asked === null) told([LOU_PEOPLE_UNKNOWN_PROBLEM]);
-      // "3.5 hours at 85 an hour comes to 297.50" is a sum in words, which nothing works out again: it is asked for with its signs.
-      else if (asked.theirs.length > 0) told([louAskedOfTheirsProblem(asked.theirs), ...(/\d/.test(note) ? [LOU_WRITE_A_SUM_PROBLEM] : [])]);
-      else if (!asked.knowledge) told([LOU_NOT_ASKED_PROBLEM, ...(/\d/.test(note) ? [LOU_WRITE_A_SUM_PROBLEM] : [])]);
-      else if (louHollow(note) || louOfTheirs(note, people).length > 0) told([louNoteOfTheirsProblem(louOfTheirs(note, people))]);
-    }
+    // Lou adds no knowledge of its own: nothing here could check it. A note holds a sum, and anything else is the records' or is not answered.
+    for (const note of notes) if (!louIsSum(note)) told([LOU_RECORDS_ONLY_PROBLEM, ...(/\d/.test(note) ? [LOU_WRITE_A_SUM_PROBLEM] : [])]);
+  }
+  // A sum starts from the person's own figures, after a lookup as well: a figure Lou supplies is a claim like any other.
+  const typed = louTypedFigures(known.person.slice(-3), ledger.showing.locale);
+  for (const note of notes) if (louIsSum(note) && !louSumOfTyped(note, known.person.slice(-3), ledger.showing.locale)) told([LOU_SUM_NOT_TYPED_PROBLEM]);
+  // So does a conversion: of an amount they gave, or of one of the unit.
+  for (const [, asked = ""] of template.matchAll(CONVERT_OF)) {
+    const amount = louConvert(asked, ledger.showing.locale)?.amount;
+    if (amount !== undefined && amount !== 1 && !typed(amount) && !typed(Math.abs(amount))) told([louConvertNotTypedProblem(asked.trim())]);
   }
   // A sum is worked out again here, in a note and in a draft alike: the model's arithmetic is as good as its facts.
   for (const text of [...voiced(template, "own"), ...voiced(template, "draft")]) {
@@ -2016,13 +2057,15 @@ export function louFound(ledger: LouLedger, draft: readonly LouPart[] = []): Lou
     parts.push(server(`\n\n${looked}:`));
     const shown = lookup.rows.slice(0, LOU_FOUND_ROWS);
     for (const row of shown) {
+      // A group with nothing in what it was counted by is still a group: its line says what is empty.
+      const group = (column: string): boolean => lookup.kind === "groups" && column === "value";
       const columns = Object.keys(row).filter((column) => {
         const value = row[column];
-        return !hidden(lookup, column) && value !== null && value !== "" && !(typeof value === "string" && UUID.test(value));
+        return !hidden(lookup, column) && (group(column) || (value !== null && value !== "")) && !(typeof value === "string" && UUID.test(value));
       });
       parts.push(server("\n- "));
       for (const [at, column] of columns.entries()) {
-        parts.push(server(`${at > 0 ? ", " : ""}${said(column)}: `), valuePart(lookup, row, column, showing));
+        parts.push(server(`${at > 0 ? ", " : ""}${said(columnShown(lookup, column))}: `), valuePart(lookup, row, column, showing));
       }
     }
     const left = rest(lookup, shown.length, showing);

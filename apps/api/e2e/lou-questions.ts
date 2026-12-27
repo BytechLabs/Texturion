@@ -652,7 +652,7 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     ask: "How many litres are in a US gallon?",
     must: [/3\.7[89]/],
     never: [],
-    reference: { calls: [], writes: "((A US gallon is about 3.785 litres.))" },
+    reference: { calls: [], writes: "[[convert 1 gallon to litres]]" },
   },
   {
     id: "draft",
