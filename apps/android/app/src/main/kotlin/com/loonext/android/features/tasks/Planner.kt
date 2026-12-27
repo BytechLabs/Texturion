@@ -546,7 +546,7 @@ private fun DayStrip(monday: LocalDate, chosen: LocalDate, today: LocalDate, wee
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
-                    Text(TimestampFormat.shortWeekday(day, locale), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    Text(weekdayHead(day), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.titleSmall, maxLines = 1)
                     Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
                         if (needsLook) {

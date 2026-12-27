@@ -49,6 +49,7 @@ import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.wrappedGap
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
@@ -287,6 +288,7 @@ internal fun TaskFields(
         FlowRow(
             Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(wrappedGap()),
         ) {
             if (onBook != null) {
                 IconTextButton(Icons.Outlined.EditCalendar, t(if (booking == null) "contactsTasks.bookTime" else "contactsTasks.planAddDay"), onClick = onBook)

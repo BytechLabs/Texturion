@@ -138,6 +138,10 @@ object TimestampFormat {
     fun shortWeekday(date: LocalDate, locale: String? = null): String =
         draw(date, tagOf(locale), "EEE", "EEE")
 
+    /** "T", or "J": the head of a column too narrow for [shortWeekday]. */
+    fun weekdayLetter(date: LocalDate, locale: String? = null): String =
+        draw(date, tagOf(locale), "EEEEE", "EEEEE")
+
     /** "Thursday, December 24", or "jeudi 24 décembre". */
     fun fullDay(date: LocalDate, locale: String? = null): String =
         draw(date, tagOf(locale), "EEEE, MMMM d", "EEEE d MMMM")

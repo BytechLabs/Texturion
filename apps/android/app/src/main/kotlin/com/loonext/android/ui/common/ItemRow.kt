@@ -22,11 +22,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -36,7 +38,8 @@ import androidx.compose.ui.unit.dp
  * thing, so a list never repeats the same actions on every line. A row with nothing
  * to open leaves out [onOpen] and draws no arrow. One that unfolds what is under it says in
  * [isExpanded] whether that shows now. One that leaves the app sets [isExternal]. A row about a phone number passes it as [copyValue],
- * so holding the row copies it.
+ * so holding the row copies it. With large text the figure stands under the name, which would
+ * otherwise be squeezed to a few letters on each line.
  */
 @Composable
 fun ItemRow(
@@ -68,6 +71,7 @@ fun ItemRow(
             }
         else -> modifier
     }
+    val largeText = isLargeText()
     Row(
         pressable.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -92,14 +96,11 @@ fun ItemRow(
                     modifier = Modifier.spokenAs(detail),
                 )
             }
+            if (value != null && largeText) {
+                RowValue(value, valueSpoken, MaterialTheme.typography.bodySmall, MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        if (value != null) {
-            Text(
-                value,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.spokenAs(TimedText(value, valueSpoken ?: value)),
-            )
-        }
+        if (value != null && !largeText) RowValue(value, valueSpoken, MaterialTheme.typography.bodyLarge)
         if (onOpen != null) {
             val turn by animateFloatAsState(if (isExpanded == true) 180f else 0f)
             Icon(
@@ -115,3 +116,11 @@ fun ItemRow(
         }
     }
 }
+
+@Composable
+private fun RowValue(value: String, spoken: String?, style: TextStyle, color: Color = Color.Unspecified) = Text(
+    value,
+    style = style,
+    color = color,
+    modifier = Modifier.spokenAs(TimedText(value, spoken ?: value)),
+)
