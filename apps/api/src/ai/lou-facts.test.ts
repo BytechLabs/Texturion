@@ -220,7 +220,13 @@ describe("a tool whose results are kept", () => {
     const ledger = new LouLedger(TORONTO);
     let ran = 0;
     const kept = louKept(
-      { spec: { ...tool(async () => ({})).spec, name: "search" }, run: async () => ((ran += 1), { found: [] }) },
+      {
+        spec: { ...tool(async () => ({})).spec, name: "search" },
+        run: async () => {
+          ran += 1;
+          return { found: [] };
+        },
+      },
       ledger,
     );
     await kept.run({ text: "the tap" }, context);
