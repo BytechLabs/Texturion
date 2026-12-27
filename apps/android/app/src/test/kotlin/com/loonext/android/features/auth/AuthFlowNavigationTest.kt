@@ -125,6 +125,15 @@ class AuthFlowNavigationTest {
     }
 
     @Test
+    fun `an address two people signed up with asks for a password`() {
+        signUp()
+        answers["verify"] = MockResponse(body = SESSION.replace(""""user":{""", """"user":{"has_password":false,"""))
+        type("Code from the email", "12345678")
+        compose.waitUntil(10_000) { compose.waitForIdle(); signedIn() }
+        assertTrue(manager.choosingPassword.value)
+    }
+
+    @Test
     fun `leaving the code goes back to the form as it was filled in`() {
         signUp()
         compose.onNodeWithContentDescription("Use a different email").performClick()

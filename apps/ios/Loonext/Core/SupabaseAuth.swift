@@ -16,6 +16,13 @@ let authRefusalKeys = [
 struct AuthUser: Decodable, Sendable {
     let id: String
     let email: String?
+    /// False when two people had signed up with the address, so neither password counts.
+    let hasPassword: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case id, email
+        case hasPassword = "has_password"
+    }
 }
 
 struct AuthSession: Decodable, Sendable {

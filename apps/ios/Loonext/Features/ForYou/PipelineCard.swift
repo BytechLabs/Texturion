@@ -151,31 +151,14 @@ struct PipelineCard: View {
             }
             PaperCard {
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .top, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(headline)
-                                .font(.golos(15, weight: .medium))
-                                .foregroundStyle(BrandColor.ink)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: 0)
-                        // #540: the figure rides with its SENTENCE. The
-                        // shared rule withholds an insight below five decided
-                        // jobs because a rate off two quotes is noise presented
-                        // as an achievement — and this card printed that rate at
-                        // 24pt beside the words saying it was too early to call.
-                        if let rate = report.win_rate,
-                           report.insight != nil || report.insight_key != nil {
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text("\(rate)%")
-                                    .font(.golos(24, weight: .semibold))
-                                    .foregroundStyle(BrandColor.ink)
-                                if delta != nil {
-                                    Text(deltaLabel)
-                                        .font(.golos(11, weight: .medium))
-                                        .foregroundStyle(BrandColor.muted700)
-                                }
-                            }
+                    if textSize.isAccessibilitySize {
+                        rateFigure(report, alignment: .leading)
+                        insight
+                    } else {
+                        HStack(alignment: .top, spacing: 12) {
+                            insight
+                            Spacer(minLength: 0)
+                            rateFigure(report, alignment: .trailing)
                         }
                     }
                     let figuresLayout = textSize.isAccessibilitySize
@@ -234,6 +217,33 @@ struct PipelineCard: View {
                 }
                 .padding(16)
             }
+            }
+        }
+    }
+
+    private var insight: some View {
+        Text(headline)
+            .font(.golos(15, weight: .medium))
+            .foregroundStyle(BrandColor.ink)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// #540: the figure rides with its SENTENCE. The shared rule withholds an insight
+    /// below five decided jobs because a rate off two quotes is noise presented as an
+    /// achievement, and this card printed that rate at 24pt beside the words saying it
+    /// was too early to call.
+    @ViewBuilder
+    private func rateFigure(_ report: PipelineReportResponse, alignment: HorizontalAlignment) -> some View {
+        if let rate = report.win_rate, report.insight != nil || report.insight_key != nil {
+            VStack(alignment: alignment, spacing: 2) {
+                Text("\(rate)%")
+                    .font(.golos(24, weight: .semibold))
+                    .foregroundStyle(BrandColor.ink)
+                if delta != nil {
+                    Text(deltaLabel)
+                        .font(.golos(11, weight: .medium))
+                        .foregroundStyle(BrandColor.muted700)
+                }
             }
         }
     }

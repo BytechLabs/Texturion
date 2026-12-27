@@ -14,7 +14,7 @@ import type { SentEmailCapture } from './test-support';
 import { POSTHOG_CAPTURE_URL } from "../analytics/posthog";
 import { getDb } from "../db";
 import type { Env } from "../env";
-import { completeEnv, stubFetch } from '../test/support';
+import { completeEnv, stubFetch, withoutRetryWaits } from '../test/support';
 import type { FetchRoute } from '../test/support';
 import { exceptionsCaptured, noticesCaptured, resetCaptures } from "../test/capture-mock";
 
@@ -1661,7 +1661,7 @@ describe("#51 brand-create write-ahead marker + orphan adoption", () => {
       telnyxError(500, "internal", "boom"),
     );
 
-    await expect(submitRegistration(env, COMPANY_ID)).rejects.toThrow(
+    await expect(withoutRetryWaits(() => submitRegistration(env, COMPANY_ID))).rejects.toThrow(
       "Telnyx 500",
     );
     expect(telnyx.callsTo("POST", /^\/v2\/10dlc\/brand$/)).toHaveLength(0);
