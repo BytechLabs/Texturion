@@ -113,7 +113,7 @@ import { cn, withOccurrenceKeys } from "@/lib/utils";
 import { useActiveCompany } from "@/lib/company/provider";
 
 import { CatchUpHint } from "./catch-up-hint";
-import { segmentMeter, segmentTooltip } from "./segment-meter";
+import { segmentMeter } from "./segment-meter";
 import { MentionPicker } from "./mention-picker";
 import { ReferencePicker } from "@/components/tasks/reference-picker";
 import { useReferenceTrigger } from "@/components/tasks/use-reference-trigger";
@@ -395,8 +395,8 @@ export function UnsentNotice({
 
 /**
  * §3.2 passive segment hint: a quiet `stone-400` line that appears only once a
- * message splits into 2+ parts (when it costs an extra segment), reads "Sent in
- * N parts", turns amber only at ≥4 parts. It is TEXT, not a control — there is
+ * text counts as 2 or more of the plan's messages, reads "Counts as N
+ * messages", turns amber only from 4. It is TEXT, not a control — there is
  * no stepper, no +/−. Tabular numerals.
  */
 export function SegmentMeterLabel({
@@ -465,7 +465,7 @@ export function SegmentMeterLabel({
         </span>
       </TooltipTrigger>
       <TooltipContent className="max-w-64">
-        {segmentTooltip(meter.segments, t)}
+        {t("settingsMore.usageCounting")}
       </TooltipContent>
     </Tooltip>
   );

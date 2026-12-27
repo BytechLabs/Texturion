@@ -827,8 +827,8 @@ private let settingsBillingEn: [String: String] = [
     "settings.moduleRow": "{name}, {price}/mo",
     "settings.moduleAddTitle": "Add {name}?",
     "settings.moduleAddBody":
-        "{price}/mo is added to your plan. You're charged a prorated amount for the "
-        + "rest of this period today, then the full price each month.",
+        "{price}/mo is added to your plan. Today you pay only for the rest of this "
+        + "billing period.",
     "settings.moduleAddAction": "Add it",
     "settings.moduleAdded": "{name} added.",
     "settings.moduleRemoveTitle": "Remove {name}?",
@@ -837,9 +837,8 @@ private let settingsBillingEn: [String: String] = [
     // delete and no credit is ever issued. The API does not tell us which
     // cohort a workspace is in, so this is the only sentence true for both.
     "settings.moduleRemoveBody":
-        "{name} comes off your plan now, and anything it unlocks stops working "
-        + "immediately. If this add-on is on your bill, the unused part of this "
-        + "period comes back as a prorated credit on your next invoice.",
+        "{name} stops working right away. If it's on your bill, what you paid for "
+        + "time you won't use comes back as a credit on your next invoice.",
     "settings.moduleRemoveAction": "Remove it",
     "settings.moduleRemoved": "{name} removed.",
 
@@ -959,17 +958,15 @@ private let settingsBillingFr: [String: String] = [
     "settings.moduleRow": "{name}, {price}/mois",
     "settings.moduleAddTitle": "Ajouter {name} ?",
     "settings.moduleAddBody":
-        "{price}/mois s'ajoute à votre forfait. Vous êtes facturé aujourd'hui un "
-        + "montant au prorata pour le reste de cette période, puis le plein prix chaque "
-        + "mois.",
+        "{price}/mois s'ajoute à votre forfait. Aujourd'hui, vous payez seulement le "
+        + "reste de cette période de facturation.",
     "settings.moduleAddAction": "L'ajouter",
     "settings.moduleAdded": "{name} ajouté.",
     "settings.moduleRemoveTitle": "Retirer {name} ?",
     "settings.moduleRemoveBody":
-        "{name} est retiré de votre forfait dès maintenant, et tout ce qu'il "
-        + "débloque cesse de fonctionner immédiatement. Si ce module figure sur "
-        + "votre facture, la partie inutilisée de cette période revient en crédit "
-        + "au prorata sur votre prochaine facture.",
+        "{name} cesse de fonctionner immédiatement. Si ce module figure sur votre "
+        + "facture, ce que vous avez payé pour du temps non utilisé revient en crédit "
+        + "sur votre prochaine facture.",
     "settings.moduleRemoveAction": "Le retirer",
     "settings.moduleRemoved": "{name} retiré.",
 
@@ -1255,10 +1252,8 @@ private let settingsCoreEn: [String: String] = [
     "settings.reinstateAction": "Bring it back",
     "settings.reinstateAlready": "{number} was already back.",
     "settings.reinstateBody":
-        "{price} is added to your plan. You're charged a prorated amount "
-            + "for the rest of this period today, then the full price each "
-            + "month. The number can send and answer again as soon as it goes "
-            + "through.",
+        "{price} is added to your plan for this number. Today you pay only for the "
+            + "rest of this billing period. It sends and answers again straight away.",
     "settings.reinstateDone": "{number} is back. You can send and answer from it again.",
     "settings.reinstateStuck":
         "Your plan covers {number} now, and the charge went through, but "
@@ -1649,10 +1644,9 @@ private let settingsCoreFr: [String: String] = [
     "settings.reinstateAction": "Le ramener",
     "settings.reinstateAlready": "{number} était déjà de retour.",
     "settings.reinstateBody":
-        "{price} est ajouté à votre forfait. Un montant au prorata pour le "
-            + "reste de cette période vous est facturé aujourd'hui, puis le "
-            + "plein prix chaque mois. Le numéro pourra envoyer et répondre de "
-            + "nouveau dès que ce sera traité.",
+        "{price} s'ajoute à votre forfait pour ce numéro. Aujourd'hui, vous payez "
+            + "seulement le reste de cette période de facturation. Le numéro recommence "
+            + "immédiatement à envoyer et à répondre.",
     "settings.reinstateDone":
         "{number} est de retour. Vous pouvez de nouveau envoyer et "
             + "répondre à partir de lui.",
