@@ -11897,13 +11897,6 @@ A finished call read "4m 32s" beside "12m", which means twelve minutes ago.
 - The same words as the response time on For you, on every list, in the conversation, on tasks and in the Trash.
 - A call that is still going shows a clock, "4:32", on the website as on the phones.
 
-## D286 - A scheduled text's row says who, when and what
-
-- On the Scheduled list a row opens its conversation, where the text waits with everything that can be done to it: send now, change the text or the time, don't send it. The row has no Cancel of its own any more on the website and Android, as on the iPhone. Holding it, or the right mouse button, still offers it.
-- Whose clock the time was picked on ("their time, from their area code") is said where the time is picked, not again on every row.
-- A text that was stopped keeps the time it was meant for, and says what stopped it in amber under it. It no longer says "Waiting" beside "it was not sent".
-- The phones write the time as the website does: "Tomorrow 8 AM", in the reader's language.
-
 ## D287 - A settings card shows what it is set to, and opens when pressed (amends D212, D252)
 
 Automatic texts was four phone screens long and Calling two, because every card showed all its fields to somebody who came to look at one thing.

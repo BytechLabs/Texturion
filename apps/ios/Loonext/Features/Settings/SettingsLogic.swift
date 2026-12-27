@@ -1207,19 +1207,6 @@ extension CompanyView {
     }
 }
 
-/// "URGENT, EMERGENCY, 911 or SOS" — an owner reads a list, not an array.
-/// Mirror of `emergencyWordList` in shared; keep the joining identical or the
-/// same switch reads differently on three phones.
-func emergencyWordList(_ words: [String], locale: String? = nil) -> String {
-    if words.isEmpty { return AppStrings.translate(locale, "settings.wordListNothing") }
-    if words.count == 1 { return words[0] }
-    // The conjunction is a key rather than " or ": French joins the last pair
-    // with "ou", and the spaces around it belong to the word.
-    return words.dropLast().joined(separator: ", ")
-        + AppStrings.translate(locale, "settings.wordListOr")
-        + (words.last ?? "")
-}
-
 /// #460 — why a keyword was refused, in the owner's terms, or nil when it is
 /// fine. Mirror of `emergencyKeywordError` in shared.
 ///
@@ -1286,7 +1273,7 @@ func awayEmergencyNotice(
             text: AppStrings.translate(
                 locale,
                 "settings.awayEmergencyUnknownWord",
-                ["word": unknown, "words": emergencyWordList(keywords, locale: locale)]
+                ["word": unknown]
             )
         )
     }

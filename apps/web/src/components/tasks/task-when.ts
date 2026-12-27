@@ -128,3 +128,6 @@ export function formatWhen(
   const farOff = Math.abs(day.getTime() - now.getTime()) > HALF_YEAR_MS;
   return say(format(day, { month: "short", day: "numeric", ...(farOff && { year: "numeric" }) }), ", ");
 }
+
+export const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+export const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase() + text.slice(1);
