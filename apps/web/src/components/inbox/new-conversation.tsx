@@ -47,7 +47,7 @@ import { useUsage } from "@/lib/api/usage";
 import { isFilePaste } from "@/lib/attachments/clipboard";
 import { MMS_ACCEPT, MMS_MAX_MEDIA_ITEMS } from "@/lib/attachments/mms";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
-import { formatScheduledTime, formatTimestamp } from "@/lib/format/time";
+import { formatScheduledTime } from "@/lib/format/time";
 import { inboxHref } from "@/lib/inbox/thread-href";
 import { cn } from "@/lib/utils";
 import { uuidOrNull } from "@/lib/uuid";
@@ -398,9 +398,6 @@ export function NewConversation() {
         bodyRef.current = "";
         setBody("");
         clearDraft(NEW_CONVERSATION_DRAFT);
-        if (sendAt) {
-          toast.success(t("thread.scheduledFor", { when: formatTimestamp(sendAt, { style: "long", t }) }));
-        }
         router.push(inboxHref({ conversationId: conversation.id, listQuery }));
       },
       onError: (error) => {

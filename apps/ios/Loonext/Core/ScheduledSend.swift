@@ -219,6 +219,17 @@ private func sendLaterDaysUntilNextMonday(_ date: Date, calendar: Calendar) -> I
     return mondayBased == 7 ? 1 : 8 - mondayBased
 }
 
+/// The next 8am in that zone. After midnight that is the same day, unlike the "tomorrow" preset.
+func nextMorning(after now: Date = Date(), in timeZone: TimeZone) -> Date? {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    return calendar.nextDate(
+        after: now,
+        matching: DateComponents(hour: ScheduledSend.presetHour, minute: 0, second: 0),
+        matchingPolicy: .nextTime
+    )
+}
+
 /// The two presets plus the escape hatch, in the DESTINATION's zone.
 ///
 /// Two, not five: #233 names exactly these, and a preset list long enough to

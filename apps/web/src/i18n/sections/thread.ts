@@ -300,7 +300,6 @@ export const threadEn = {
   noteFilesTitle: "Files on this note",
   fileReadFailed: "Couldn't read that file. Try attaching it again.",
   sendFailedConnection: "That didn't send. Check your connection and try again.",
-  scheduledFor: "Scheduled for {when}. You can cancel it any time before it goes.",
   scheduleFailed: "That could not be scheduled. Try again.",
   scheduledGoesOut: "Goes out {when}",
   scheduledGoingOut: "Going out now",
@@ -431,9 +430,9 @@ export const threadEn = {
   quietHoursNoHour: "That time is inside this customer's quiet hours.",
   quietHoursAround: "That is around {hour} for this customer.",
   theirTimeSet: "It's about {time} where they are.",
-  theirTimeAreaCode: "It's about {time} where they are, going by their area code.",
   theirTimeUnknown: "It's about {time} at your business. We don't know their time zone.",
   setTheirTimezone: "Set their time zone",
+  sendAtTime: "Send at {time}",
   quietHoursTail: "You can send it anyway, or pick a time in their morning.",
   pickAnotherTime: "Pick another time",
   scheduleItAnyway: "Schedule it anyway",
@@ -1101,8 +1100,6 @@ export const threadFr: Translated<typeof threadEn> = {
   fileReadFailed: "Impossible de lire ce fichier. Joignez-le de nouveau.",
   sendFailedConnection:
     "L'envoi a échoué. Vérifiez votre connexion et réessayez.",
-  scheduledFor:
-    "Programmé pour {when}. Vous pouvez l'annuler à tout moment avant l'envoi.",
   scheduleFailed: "Impossible de programmer cet envoi. Réessayez.",
   scheduledGoesOut: "Part {when}",
   scheduledGoingOut: "Part maintenant",
@@ -1239,9 +1236,9 @@ export const threadFr: Translated<typeof threadEn> = {
     "Cette heure tombe dans les heures de silence de ce client.",
   quietHoursAround: "Il sera environ {hour} chez ce client.",
   theirTimeSet: "Il est environ {time} là-bas.",
-  theirTimeAreaCode: "Il est environ {time} là-bas, d'après son indicatif régional.",
   theirTimeUnknown: "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
   setTheirTimezone: "Régler son fuseau horaire",
+  sendAtTime: "Envoyer à {time}",
   quietHoursTail:
     "Vous pouvez l'envoyer quand même, ou choisir une heure le matin chez eux.",
   pickAnotherTime: "Choisir une autre heure",

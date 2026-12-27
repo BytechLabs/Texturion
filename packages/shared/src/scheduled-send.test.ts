@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   isScheduledMessageLive,
+  nextMorning,
   SCHEDULED_HOLD_REASON_KEYS,
   SCHEDULED_HOLD_REASONS,
   SCHEDULED_MESSAGE_STATUSES,
@@ -64,6 +65,25 @@ describe("#233 presets land on the destination's wall clock", () => {
     const [tomorrow] = schedulePresets(now, "America/Los_Angeles", sayEn);
     expect(tomorrow.at).not.toBeNull();
     expect(hourIn(tomorrow.at!, "America/Los_Angeles")).toBe(8);
+  });
+
+  it.each([
+    ["2026-06-16T02:00:00Z", "2026-06-16T12:00:00.000Z"], // 10pm in Toronto
+    ["2026-06-16T05:00:00Z", "2026-06-16T12:00:00.000Z"], // 1am, so later the same day
+    ["2026-06-16T12:00:00Z", "2026-06-17T12:00:00.000Z"], // 8am sharp is over
+    ["2026-03-08T04:00:00Z", "2026-03-08T12:00:00.000Z"], // the clocks jump that night
+  ])("the next morning after %s is %s", (now, morning) => {
+    expect(nextMorning(new Date(now), "America/Toronto").toISOString()).toBe(morning);
+  });
+
+  it.each([
+    ["America/Anchorage", "2026-06-16T16:00:00.000Z"],
+    ["Pacific/Honolulu", "2026-06-16T18:00:00.000Z"],
+    ["America/St_Johns", "2026-06-16T10:30:00.000Z"],
+  ])("is tomorrow in %s, not the day before", (timeZone, at) => {
+    const now = new Date("2026-06-15T21:00:00Z");
+    expect(schedulePresets(now, timeZone, sayEn)[0].at?.toISOString()).toBe(at);
+    expect(nextMorning(now, timeZone).toISOString()).toBe(at);
   });
 
   it("is still 8am across the spring-forward boundary", () => {

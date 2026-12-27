@@ -25,6 +25,7 @@ import {
   useThreadAnchor,
 } from "@/lib/api/messages";
 import { flattenPages } from "@/lib/api/pagination";
+import type { ScheduledMessage } from "@/lib/api/scheduled-messages";
 import { useConversationTasks } from "@/lib/api/tasks";
 import type { Message } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
@@ -40,6 +41,7 @@ import type { ThreadItem } from './clusters';
 import { AnchorMissingNotice } from "./anchor-missing-notice";
 import { taskOf } from "./message-actions";
 import { MessageBubble } from "./message-bubble";
+import { sendAtLabel } from "./scheduled-strip";
 import {
   PinnedStack,
   sortPinned,
@@ -117,6 +119,7 @@ export function MessageList({
   findHit,
   allowFailureActions = false,
   waiting,
+  justScheduled = null,
 }: {
   conversationId: string;
   contact: { name: string | null; phone_e164: string };
@@ -140,6 +143,8 @@ export function MessageList({
   };
   /** The texts that go out later, at the end of what was said. */
   waiting?: ReactNode;
+  /** The text this reader has just put off. It comes into view, and is read out. */
+  justScheduled?: ScheduledMessage | null;
 }) {
   const t = useT();
   const messagesQuery = useMessages(conversationId);
@@ -541,6 +546,18 @@ export function MessageList({
     }
     return () => clearTimeout(timer);
   }, [lastMessageId, lastMessage, contact, scrollToBottom, t, userId]);
+
+  // What you put off comes into view like what you send, wherever you had scrolled to.
+  const shownScheduled = useRef<ScheduledMessage | null>(null);
+  useEffect(() => {
+    if (!justScheduled || shownScheduled.current === justScheduled) return;
+    shownScheduled.current = justScheduled;
+    if (hasNewer) onJumpToLatest?.();
+    // The row lands after the refetch, and the end stays in view through that.
+    atBottomRef.current = true;
+    scrollToBottom("smooth");
+    setAnnouncement(t("thread.scheduledGoesOut", { when: sendAtLabel(justScheduled, t) }));
+  }, [justScheduled, hasNewer, onJumpToLatest, scrollToBottom, t]);
 
   // --- Render ----------------------------------------------------------------
 

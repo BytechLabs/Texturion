@@ -1,5 +1,7 @@
+/** @vitest-environment happy-dom */
+import { cleanup, fireEvent, render as mount, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LocaleProvider } from "@/i18n/provider";
 import type { DestinationClock } from "@/lib/api/types";
@@ -24,6 +26,8 @@ const clock = (over: Partial<DestinationClock> = {}): DestinationClock => ({
 const render = (value: DestinationClock | null) =>
   renderToStaticMarkup(<TheirTime clock={value} contactId="ct-1" />);
 
+afterEach(cleanup);
+
 describe(TheirTime, () => {
   it("says nothing during the day", () => {
     // The whole design: silent when the answer would not change anything.
@@ -36,38 +40,44 @@ describe(TheirTime, () => {
 
   it("gives the hour in plain twelve-hour terms when it is quiet", () => {
     const html = render(clock({ local_hour: 21 }));
-    expect(html).toContain("9pm");
+    expect(html).toContain("9\u00A0PM");
     expect(html).toContain("where they are");
   });
 
   it("handles midnight and noon without saying 0", () => {
-    expect(render(clock({ local_hour: 0 }))).toContain("12am");
+    expect(render(clock({ local_hour: 0 }))).toContain("12\u00A0AM");
     // Noon is never quiet under the default window, but Texas Sundays make it
     // reachable — and "0pm" would be the giveaway that nobody checked.
-    expect(render(clock({ local_hour: 12, quiet: true }))).toContain("12pm");
+    expect(render(clock({ local_hour: 12, quiet: true }))).toContain("12\u00A0PM");
   });
 
-  it("says when the time is a guess, and links to where it is corrected", () => {
-    const guessed = render(clock({ source: "area_code" }));
-    expect(guessed).toContain("going by their area code");
-    expect(guessed).toContain('href="/contacts/ct-1?edit=timezone"');
-
-    // The weakest rung is our own clock, so it must not read as theirs.
+  it("says when the hour is our own, and links to where theirs is set", () => {
     const unknown = render(clock({ source: "company" }));
     expect(unknown).toContain("at your business");
     expect(unknown).toContain('href="/contacts/ct-1?edit=timezone"');
   });
 
-  it("offers no correction for a time somebody set, or to somebody who can't edit", () => {
-    const set = render(clock({ source: "contact" }));
-    expect(set).toContain("where they are.");
-    expect(set).not.toContain("href");
+  it("sends in their morning with one press", () => {
+    const onSendAt = vi.fn<(sendAtIso: string) => void>();
+    mount(<TheirTime clock={clock({ source: "contact" })} contactId="ct-1" onSendAt={onSendAt} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Send at 8\sAM$/ }));
+    const at = new Date(onSendAt.mock.calls[0][0]);
+    expect(at.getTime()).toBeGreaterThan(Date.now());
+    expect(at.toLocaleString("en-US", { timeZone: "America/Toronto", hour: "numeric" })).toBe("8 AM");
+  });
 
-    expect(renderToStaticMarkup(<TheirTime clock={clock()} contactId={null} />)).not.toContain("href");
+  it.each(["contact", "area_code"] as const)("is one short line for a %s clock", (source) => {
+    const html = render(clock({ source }));
+    expect(html).toContain("where they are.");
+    expect(html).not.toContain("href");
+  });
+
+  it("offers no link to somebody who can't edit", () => {
+    expect(renderToStaticMarkup(<TheirTime clock={clock({ source: "company" })} contactId={null} />)).not.toContain("href");
   });
 
   it.each([
-    ["area_code", "là-bas, d&#x27;après son indicatif régional."],
+    ["area_code", "là-bas."],
     ["contact", "là-bas."],
     ["company", "à votre entreprise."],
   ] as const)("renders the %s clock in Canadian French", (source, ending) => {
@@ -78,5 +88,6 @@ describe(TheirTime, () => {
     );
     expect(html).toMatch(/Il est environ 21\s+h /);
     expect(html).toContain(ending);
+    expect(html).toMatch(/Envoyer à 8\s+h/);
   });
 });
