@@ -11852,3 +11852,12 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 - **Both Amazon projects have a spend limit** (D266), email and the database apart, so that a flood of email can't pause the database.
 - **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
 - Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.
+
+## D311 - the iPhone's own calling system owns every call
+
+- **The system rings, takes the answer and shows the call that is going on**, on the lock screen, in the banner, in the Dynamic Island and in the status bar. Our app has no ringing screen and no second "Incoming call" banner. Two places to answer one call were two places to get it wrong.
+- **The in-call screen stays**, because iOS draws none while our app is open, and because the system has no button for a transfer or a note. It shows what the system holds. Mute, hold and End go through the system first.
+- **A locked phone shows only the slider.** Apple draws that for every calling app. Pressing the side button twice declines, and that reaches the caller.
+- **When the system refuses a ring, the phone stays quiet**, because a Focus is on or the number is blocked there. The team's other phones still ring.
+- **A call is one record from the first moment anybody knows of it**, and one place opens connections. A ring that vanished, an answer nobody heard and a call that couldn't be ended all came from two parts of the app each keeping their own idea of the call.
+- **The microphone is asked for before the first call**, once, when this phone can ring. A call answered on the lock screen can't stop to ask.

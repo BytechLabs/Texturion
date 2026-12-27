@@ -995,9 +995,25 @@ iOS uses the same ring-me attestation. The client checks the current session
 state, drops expired local rings, and attests only while it has no engaged leg.
 If the server returns `recent_leg`, the client waits four seconds and checks
 its local legs again before one retry. A body-less request still takes T4a.
-On an iOS VoIP push, CallKit initially shows **Incoming call** when the push
-names a workspace number or there is no workspace snapshot yet. The INVITE
-can then replace that label with the caller identity.
+
+On iOS the phone's own calling system (CallKit) owns every call (D311):
+
+- **The ring is a call from the push on.** The VoIP push puts it in the app's
+  state before its INVITE, so nothing that asks "is there a call?" can miss it.
+  The INVITE binds to it. A ring whose INVITE never comes ends after 20 seconds.
+- **The push names the caller.** Its number is always the workspace's line, so
+  the ring dial's `from_display_name` carries `Dana Smith +16045550109`, or the
+  number alone. For a hidden caller it says **Incoming call**.
+- **One place opens a connection**, for a registration and for a push, and never
+  while a call lives on the one there is.
+- **Answer, Decline, mute, hold and End** are CallKit actions, also when they are
+  pressed in the app. An answer pressed before the INVITE is sent as it lands.
+- **End always ends the call here**, whatever the network answers. While a call
+  is up the app asks `GET /state` every 20 seconds, on coming back to the app and
+  on coming back online, and ends a call that is over.
+- The app has no ringing screen. The `kind:'call'` push goes to an iPhone as a
+  silent one, because a banner beside the system's ring could not answer it. A
+  transfer still shows its own notice, which names the teammate.
 
 For an in-turn ring, the server adds one member per step and pushes only the
 member added at that step. Members who have a push channel and need to mint a
