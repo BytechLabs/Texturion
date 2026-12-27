@@ -36,6 +36,19 @@
       }
     },
     {
+      "id": "doThisAgain",
+      "date": "2026-12-27",
+      "href": "/tasks",
+      "en": {
+        "title": "Yearly work comes back by itself",
+        "body": "Finished a yearly service? Open the task, press Do this again and pick every 3 months, every 6 months or every year. It comes back by itself with the customer and the address, and opens the last one with its photos."
+      },
+      "fr": {
+        "title": "L’entretien annuel revient tout seul",
+        "body": "Un entretien annuel est terminé? Ouvrez la tâche, touchez Refaire cette tâche, puis tous les 3 mois, tous les 6 mois ou chaque année. Elle revient avec le client et l’adresse, et ouvre la dernière avec ses photos."
+      }
+    },
+    {
       "id": "weekCarriesOn",
       "date": "2026-12-27",
       "href": "/tasks/planner",
@@ -167,7 +180,7 @@
     },
     {
       "id": "forYouInOneList",
-      "date": "2026-12-26",
+      "date": "2026-12-27",
       "href": "/for-you",
       "en": {
         "title": "For you is one short list",
@@ -180,7 +193,7 @@
     },
     {
       "id": "inviteWithALink",
-      "date": "2026-12-26",
+      "date": "2026-12-27",
       "href": "/settings/team",
       "en": {
         "title": "Invite somebody with a link",
@@ -189,6 +202,19 @@
       "fr": {
         "title": "Invitez quelqu’un avec un lien",
         "body": "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom."
+      }
+    },
+    {
+      "id": "olderIphones",
+      "date": "2026-12-27",
+      "href": null,
+      "en": {
+        "title": "Loonext runs on iPhones with iOS 17 and later",
+        "body": "The app used to need iOS 26. Now a crew member with an older iPhone, such as an XS or XR, can install it too."
+      },
+      "fr": {
+        "title": "Loonext marche sur les iPhone dès iOS 17",
+        "body": "L’app exigeait iOS 26. Quelqu’un de l’équipe qui a un iPhone plus ancien, comme un XS ou un XR, peut maintenant l’installer aussi."
       }
     },
     {

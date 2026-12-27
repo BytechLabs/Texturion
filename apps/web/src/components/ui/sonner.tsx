@@ -45,7 +45,8 @@ function Toaster(props: ToasterProps) {
       // `--app-r-…` are set only inside the signed-in app.
       toastOptions={{
         classNames: {
-          toast: "group-[.toaster]:border-app-line group-[.toaster]:shadow-lg",
+          // A dialog switches presses off for everything outside it, and a notice is outside.
+          toast: "pointer-events-auto group-[.toaster]:border-app-line group-[.toaster]:shadow-lg",
           actionButton: "h-8! rounded-[var(--app-r-ctrl,var(--radius))]! px-3! text-[13px]!",
         },
       }}

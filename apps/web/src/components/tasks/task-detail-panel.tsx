@@ -2,7 +2,8 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { roleHasCapability } from "@loonext/shared";
-import { Bell, BellOff, BellPlus, Loader2, MoreHorizontal } from "lucide-react";
+import { Bell, BellOff, BellPlus, ChevronRight, History, Loader2, MoreHorizontal, Repeat } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -44,7 +45,8 @@ import { cn } from "@/lib/utils";
 
 import { BookTaskDialog, visitStart } from "./book-task-dialog";
 import type { VisitStart } from "./book-task-dialog";
-import { FieldRow, FieldText } from "./field-row";
+import { dayInZone } from "./day-keys";
+import { FieldLink, FieldRow, FieldText } from "./field-row";
 import { findConversation } from "./find-conversation";
 import { ReferenceChips } from "./reference-text";
 import { ShareJobPhotos } from "./share-job-photos";
@@ -63,13 +65,13 @@ import { isOverdue, taskCallerName, taskThreadId } from "./task-format";
 import { TaskBlockers, TaskLinkPicker, TaskLinksSection } from "./task-links-section";
 import { TaskLog } from "./task-log";
 import { TaskNotes } from "./task-notes";
-import { draftFromRepeat, draftToRequest, needsScopeChoice } from "./task-planning";
+import { againRequest, draftFromRepeat, draftToRequest, needsScopeChoice } from "./task-planning";
 import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
 import { TaskSource } from "./task-source";
 import { TaskOffer } from "./task-offer";
 import { TaskVisits } from "./task-visits";
-import { taskGroup, taskWhen } from "./task-when";
+import { formatWhen, taskGroup, taskWhen } from "./task-when";
 import { useSetTaskReminders, useTaskFollow } from "./use-task-mutations";
 import { useVisitCrews } from "./use-visit-crews";
 import { visitsAhead } from "./visits-ahead";
@@ -235,6 +237,18 @@ function TaskDetailLoaded({
     });
   };
 
+  const doAgain = (months: number) => {
+    const onError = failed("tasks.againFailed");
+    update.mutate({ taskId: task.id, repeat: againRequest(months) }, {
+      onError,
+      onSuccess: () => undoableToast({
+        message: t("tasks.againSet"),
+        undoLabel: t("thread.undo"),
+        onUndo: () => update.mutate({ taskId: task.id, repeat: null }, { onError }),
+      }),
+    });
+  };
+
   const names = useMemo(
     () =>
       new Map(
@@ -287,6 +301,8 @@ function TaskDetailLoaded({
   const due = taskDue(task, clock);
   const booked = task.scheduled_at ? taskWhen({ ...task, due_at: null, due_on: null }, clock) : null;
   const canBook = !noAccess && roleHasCapability(role, "conversations.note");
+  const next = task.done && task.next_task ? taskWhen(task.next_task, clock) : null;
+  const last = !task.done && task.last_task ? taskWhen({ due_on: dayInZone(new Date(task.last_task.done_at), clock.timeZone) }, clock) : null;
   const visits = visitsAhead(task, clock);
   const lastVisit = visits.at(-1);
   const crews = useVisitCrews(task, visits);
@@ -423,7 +439,7 @@ function TaskDetailLoaded({
             dueMarks={!booked && marks}
             due={due}
             overdue={isOverdue(task, clock)}
-            onDue={(next) => save(dueRequest(next, clock), "tasks.dueChangeFailed")}
+            onDue={(day) => save(dueRequest(day, clock), "tasks.dueChangeFailed")}
             assigneeIds={taskAssigneeIds(task)}
             peopleAreOnVisits={crews.coverAll}
             onAssignees={(ids) => save({ assignee_ids: ids }, "tasks.reassignFailed")}
@@ -461,6 +477,10 @@ function TaskDetailLoaded({
               );
             }}
             textingCustomer={task.conversation_id ? { name: task.contact?.name } : undefined}
+            done={task.done}
+            onAgain={canBook ? doAgain : undefined}
+            nextOne={next && <OtherOne icon={Repeat} task={task.next_task}>{t("tasks.nextOne", { when: formatWhen(next, clock, t) })}</OtherOne>}
+            lastOne={last && <OtherOne icon={History} task={task.last_task}>{t("tasks.lastDone", { when: formatWhen(last, clock, t) })}</OtherOne>}
           />
           {!noAccess && <ReferenceChips text={task.description} className="pl-10" />}
         </div>
@@ -537,6 +557,19 @@ function TaskDetailLoaded({
         onConfirm={() => runDelete(deleteScope)}
       />
     </div>
+  );
+}
+
+/** The same work at another time, which is a task of its own. */
+function OtherOne({ icon, task, children }: { icon: LucideIcon; task: { id: string } | null | undefined; children: string }) {
+  if (!task) return null;
+  return (
+    <FieldRow icon={icon}>
+      <FieldLink href={`/tasks?task=${task.id}`}>
+        <span className="min-w-0 flex-1 truncate">{children}</span>
+        <ChevronRight className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
+      </FieldLink>
+    </FieldRow>
   );
 }
 

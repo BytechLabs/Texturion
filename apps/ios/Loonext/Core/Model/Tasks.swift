@@ -283,6 +283,18 @@ struct TaskVisit: Codable, Sendable {
     let assignee_ids: [String]
 }
 
+struct NextTask: Codable, Sendable {
+    let id: String
+    var due_on: String?
+    var due_at: String?
+    var scheduled_at: String?
+}
+
+struct LastTask: Codable, Sendable {
+    let id: String
+    let done_at: String
+}
+
 struct TaskDetail: Codable, Sendable {
     let id: String
     let company_id: String
@@ -298,6 +310,10 @@ struct TaskDetail: Codable, Sendable {
     var scheduled_at: String? = nil
     /// The visits still ahead, soonest first. Withheld at 'none'.
     var visits: [TaskVisit]? = nil
+    /// Finished, and it comes back: the next one nobody has done.
+    var next_task: NextTask? = nil
+    /// Open, and done before: the last time it was.
+    var last_task: LastTask? = nil
     var calendar_hold: Bool?
     let created_by_user_id: String
     let created_at: String

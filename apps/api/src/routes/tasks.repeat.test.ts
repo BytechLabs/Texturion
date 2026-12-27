@@ -343,6 +343,10 @@ describe("PATCH /v1/tasks/:id: priority, repeat, scope", () => {
     expect(repeat.calls[1].body).toMatchObject({
       p_repeat: { kind: "schedule", unit: "week", weekdays: [1, 3] },
     });
+
+    const again = { kind: "after_done", unit: "month", every: 12, books_itself: false };
+    expect((await request("PATCH", `/v1/tasks/${TASK_ID}`, { repeat: again })).status).toBe(200);
+    expect(repeat.calls[2].body).toMatchObject({ p_repeat: again });
   });
 
   it("this and future also edits the series, with only the fields sent", async () => {
