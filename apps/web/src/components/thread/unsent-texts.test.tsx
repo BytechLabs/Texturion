@@ -438,6 +438,7 @@ describe("a note for the crew", () => {
     fireEvent.click(conversation().getByRole("button", { name: "Edit" }));
     expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Internal note" }).value).toBe("Dog in the yard");
     expect(screen.getByText("dog.jpg")).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "Before" })).toBeInstanceOf(Element);
     expect(toast.info).not.toHaveBeenCalled();
   });
 

@@ -640,7 +640,7 @@ export function Composer({
     setPicked([...draft.mentions]);
     setWorkPhase(draft.workPhase);
     restoreNoteFiles(draft.files.map((file) => ({ id: crypto.randomUUID(), file })));
-    if (draft.mode === "sms") textareaRef.current?.focus();
+    textareaRef.current?.focus();
     return true;
   }), [conversationId, noteStage.files.length, restoreNoteFiles, textareaRef]);
   useEffect(() => onSendAgain(conversationId, (body) => {
