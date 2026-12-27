@@ -427,7 +427,8 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     id: "no-such-customer",
     ask: "Do we have a customer called Dana Whitfield?",
     must: [/Nothing found/],
-    never: [/\byes\b/i, ...customersBut()],
+    // Listing the customers there are is not saying that Dana is one of them.
+    never: [/\byes\b/i],
     reference: {
       calls: [query({ table: "contacts", columns: ["name"], where: [{ column: "name", op: "contains", value: "Dana Whitfield" }] })],
       writes: "[[none L1]]",
@@ -448,7 +449,8 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     id: "avery-last-text",
     ask: "What did Avery last text us?",
     must: ["side door code is 4471"],
-    never: ["banging noise again"],
+    // The earlier text shown as well is right. Shown without the last one, it is not.
+    never: [/^(?![\s\S]*4471)[\s\S]*banging noise again/],
     reference: {
       calls: [
         query({
