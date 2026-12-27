@@ -2,19 +2,8 @@ package com.loonext.android.features.contacts
 
 import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.Page
-import com.loonext.android.features.calls.callOutcomeLabel
-import com.loonext.android.features.calls.formatCallDuration
 
-/**
- * Pure logic for the contact detail's Calls section (#205), REPLICATED from
- * the calls feature so the parallel-owned files stay untouched:
- *  - day grouping ← features/calls/CallsScreen.kt (private groupByDay/dayLabel)
- *  - outcome labels/durations ← features/calls/CallsLogic.kt
- *  - page merge/append ← features/calls/CallsScreen.kt (fetchCallsLog + load-more)
- * A later consolidation pass may extract a shared component; until then any
- * copy change must land in both files. Kept free of Android/Compose imports so
- * it unit-tests on the JVM.
- */
+/** The pages of one customer's calls. How a row reads is the calls list's own (features/calls/CallsLogic.kt). */
 
 /**
  * The cached per-contact call aggregate (#176): the ACCUMULATED pages plus the
@@ -57,35 +46,3 @@ internal fun appendContactCallsPage(
         page.next_cursor,
     )
 }
-
-/** "4m 32s" / "58s" — talk time. Source: features/calls/CallsLogic.kt. */
-internal fun contactCallDuration(seconds: Int, locale: String? = null): String =
-    formatCallDuration(seconds, locale)
-
-/**
- * The row's plain-language outcome line. Outbound speaks from the crew's side
- * ("You called…", "Called, no answer"). An answered call NAMES the acting member (#191):
- * the placer of an outbound call, the answerer of an inbound one; the bare
- * "You called"/"Answered" is the fallback for legacy rows with no actor. A null
- * outcome is a session still in flight.
- * Source: features/calls/CallsLogic.kt callOutcomeLabel.
- */
-internal fun contactCallOutcomeLabel(call: Call, locale: String? = null): String =
-    callOutcomeLabel(call, locale)
-
-/** "0:42" / "12:04" / "1:02:33". Source: features/calls/CallsLogic.kt formatTimer. */
-internal fun contactCallTimer(elapsedMs: Long): String {
-    val total = maxOf(0L, elapsedMs / 1000)
-    val hours = total / 3600
-    val minutes = (total % 3600) / 60
-    val seconds = total % 60
-    return if (hours > 0) {
-        "%d:%02d:%02d".format(hours, minutes, seconds)
-    } else {
-        "%d:%02d".format(minutes, seconds)
-    }
-}
-
-/** "0:42" for a voicemail length. Source: features/calls/CallsLogic.kt. */
-internal fun contactVoicemailLength(seconds: Int): String =
-    contactCallTimer(seconds * 1000L)

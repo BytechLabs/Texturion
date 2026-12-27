@@ -670,4 +670,29 @@ begin
   end if;
 end $$;
 
+-- C-15 (D279). A voicemail is new until somebody has heard it, and the list says which.
+do $$
+declare
+  v_company constant uuid := '77777777-7777-4777-8777-777000000000';
+  v_line constant uuid := '77777777-7777-4777-8777-777000000001';
+  v_heard boolean;
+begin
+  perform public.api_upsert_call(v_company, v_line, 'sess-c15', '+14165550115', 'voicemail', 0, now(), now());
+  select (r->>'voicemail_heard')::boolean into v_heard
+    from public.api_list_calls(v_company, 50, 'voicemail', null, null, '{}'::uuid[]) r
+   where r->>'call_session_id' = 'sess-c15';
+  if v_heard is distinct from false then
+    raise exception 'C-15 FAILED: a voicemail nobody has heard says %', v_heard;
+  end if;
+
+  update public.calls set voicemail_heard_at = now() where call_session_id = 'sess-c15';
+  select (r->>'voicemail_heard')::boolean into v_heard
+    from public.api_list_calls(v_company, 50, 'voicemail', null, null, '{}'::uuid[]) r
+   where r->>'call_session_id' = 'sess-c15';
+  if v_heard is distinct from true then
+    raise exception 'C-15 FAILED: a voicemail somebody heard says %', v_heard;
+  end if;
+  raise notice 'C-15 PASSED: the list says which voicemails nobody has heard';
+end $$;
+
 rollback;

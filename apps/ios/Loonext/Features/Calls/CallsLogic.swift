@@ -129,7 +129,9 @@ func callEndReason(_ reason: String?, _ locale: String? = nil) -> String? {
 
 /// Where the call went beats how it ended: "After hours" over "The caller hung up".
 func callWhyLine(_ call: Call, _ locale: String? = nil) -> String? {
-    callRoutingReason(call.routing, locale) ?? callEndReason(call.ended_reason, locale)
+    callRoutingReason(call.routing, locale)
+        // A voicemail already says that nobody answered.
+        ?? (call.outcome == CallOutcome.voicemail ? nil : callEndReason(call.ended_reason, locale))
 }
 
 /// The row's plain-language outcome line (web parity). Outbound speaks from
@@ -138,7 +140,10 @@ func callWhyLine(_ call: Call, _ locale: String? = nil) -> String? {
 /// names the acting member (placer/answerer) when the server resolved one, so a
 /// crew's log doesn't mis-attribute every member's call to the viewer.
 /// `withReason` is false for a blocked caller, where why nobody answered is no news.
-func callOutcomeLabel(_ call: Call, locale: String? = nil, withReason: Bool = true) -> String {
+/// `times` is how many calls nobody picked up the line stands for. Why each ended is on its own page.
+func callOutcomeLabel(
+    _ call: Call, locale: String? = nil, withReason: Bool = true, times: Int = 1
+) -> String {
     let outbound = call.direction == "outbound"
     let duration = call.forward_seconds > 0
         ? ", \(formatCallDuration(call.forward_seconds, locale: locale))"
@@ -149,6 +154,9 @@ func callOutcomeLabel(_ call: Call, locale: String? = nil, withReason: Bool = tr
         AppStrings.translate(locale, key, vars)
     }
 
+    if times > 1 {
+        return say(outbound ? "shell.outcomeNoAnswerTimes" : "shell.outcomeMissedTimes", ["count": String(times)])
+    }
     switch call.outcome {
     case CallOutcome.missed:
         return outbound ? say("shell.outcomeNoAnswer") : say("shell.outcomeMissed") + why
@@ -258,7 +266,7 @@ private func isSpamWithoutWords(_ call: Call) -> Bool {
 /// D262: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing.
 func isActionableMiss(_ call: Call) -> Bool {
     call.outcome == CallOutcome.missed && call.direction != "outbound" && call.returned != true
-        && !isSpamWithoutWords(call)
+        && call.opted_out != true && !isSpamWithoutWords(call)
 }
 
 /// The calls in a list, newest first, that somebody still has to return: one for each caller, their
@@ -274,6 +282,52 @@ func callsToReturn(_ calls: [Call]) -> Set<String> {
         ids.insert(call.id)
     }
     return ids
+}
+
+/// D279: a message nobody on the crew has heard, from somebody nobody has talked to since.
+func isNewVoicemail(_ call: Call) -> Bool {
+    call.outcome == CallOutcome.voicemail && call.direction != "outbound"
+        && call.voicemail_heard == false && call.returned != true
+}
+
+/// What a voicemail says, or nil when there are no words to show.
+func voicemailWords(_ call: Call) -> String? {
+    guard call.outcome == CallOutcome.voicemail, let words = call.voicemail_transcript, !words.isBlank
+    else { return nil }
+    return words
+}
+
+/// One row of a list of calls: the newest of them, and how many it stands for.
+struct FoldedCall: Identifiable, Sendable {
+    let call: Call
+    var times = 1
+
+    var id: String { call.id }
+}
+
+/// D279: somebody who rings three times in a row is one row. Only calls nobody picked up fold, and
+/// only within a day, since those hold nothing but their time. Mirrors the web's foldCalls.
+func foldCalls(_ calls: [Call], calendar: Calendar = .current) -> [FoldedCall] {
+    var rows: [FoldedCall] = []
+    for call in calls {
+        if let above = rows.last?.call, isSameMiss(call, above, calendar) {
+            rows[rows.count - 1].times += 1
+        } else {
+            rows.append(FoldedCall(call: call))
+        }
+    }
+    return rows
+}
+
+private func isSameMiss(_ call: Call, _ above: Call, _ calendar: Calendar) -> Bool {
+    guard call.outcome == CallOutcome.missed, above.outcome == CallOutcome.missed,
+          call.direction == above.direction,
+          let caller = call.contact_id ?? call.caller_e164,
+          caller == above.contact_id ?? above.caller_e164,
+          let day = parseWireTimestamp(call.started_at),
+          let dayAbove = parseWireTimestamp(above.started_at)
+    else { return false }
+    return calendar.isDate(day, inSameDayAs: dayAbove)
 }
 
 private func isSpamLikelyWord(_ value: String) -> Bool {

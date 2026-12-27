@@ -102,6 +102,7 @@ interface ReturnableCall {
   direction?: string;
   outcome: string | null;
   returned?: boolean;
+  opted_out?: boolean;
   screening_result?: string | null;
   caller_name?: string | null;
   contact_name?: string | null;
@@ -119,12 +120,13 @@ function isSpamWithoutWords(call: ReturnableCall): boolean {
   );
 }
 
-/** D262: they rang, nobody picked up, and nobody has talked to them since. */
+/** D262: they rang, nobody picked up, and nobody has talked to them since. Not somebody we may not contact. */
 export function isStillMissed(call: ReturnableCall): boolean {
   return (
     call.outcome === "missed" &&
     call.direction !== "outbound" &&
     !call.returned &&
+    !call.opted_out &&
     !isSpamWithoutWords(call)
   );
 }
@@ -157,6 +159,56 @@ export function callsToReturn(
   return ids;
 }
 
+/** A message nobody on the crew has heard, from somebody nobody has talked to since. */
+export function isNewVoicemail(call: ReturnableCall & { voicemail_heard?: boolean }): boolean {
+  return (
+    call.outcome === "voicemail" &&
+    call.direction !== "outbound" &&
+    call.voicemail_heard === false &&
+    !call.returned
+  );
+}
+
+/** One row of a list of calls: the newest of them, and how many it stands for. */
+export interface FoldedCall<T> {
+  call: T;
+  times: number;
+}
+
+/**
+ * Somebody who rings three times in a row is one row. Only calls nobody picked up fold, and only
+ * within a day, since those hold nothing but their time. A talk and a voicemail keep a row each.
+ */
+export function foldCalls<
+  T extends {
+    outcome: string | null;
+    direction?: string;
+    contact_id: string | null;
+    caller_e164: string | null;
+    started_at: string;
+  },
+>(calls: readonly T[]): FoldedCall<T>[] {
+  const rows: FoldedCall<T>[] = [];
+  for (const call of calls) {
+    const above = rows[rows.length - 1];
+    const caller = call.contact_id ?? call.caller_e164;
+    if (
+      above &&
+      caller !== null &&
+      caller === (above.call.contact_id ?? above.call.caller_e164) &&
+      call.outcome === "missed" &&
+      above.call.outcome === "missed" &&
+      call.direction === above.call.direction &&
+      new Date(call.started_at).toDateString() === new Date(above.call.started_at).toDateString()
+    ) {
+      above.times += 1;
+    } else {
+      rows.push({ call, times: 1 });
+    }
+  }
+  return rows;
+}
+
 /** The row's plain-language outcome line. D38: outbound calls speak from
  *  the crew's side ("You called…"; a customer no-answer is "Called, no answer",
  *  never "Missed" — nothing was missed by the crew). A null outcome is a
@@ -177,16 +229,21 @@ export function callOutcomeLabel(
     ended_reason?: CallEndReason | null;
   },
   t: Translate = makeTranslate(DEFAULT_LOCALE),
+  /** How many calls nobody picked up this line stands for. Why each ended is on its own page. */
+  times = 1,
 ): string {
   const outbound = call.direction === "outbound";
+  if (times > 1) return t(outbound ? "misc.callNoAnswerTimes" : "misc.callMissedTimes", { count: times });
   const dur = call.forward_seconds > 0
     ? `, ${formatCallDuration(call.forward_seconds, t)}`
     : "";
   const actor = call.answered_by_name ?? null;
   // Where the call went explains a call nobody answered better than how it
   // ended: "After hours, nobody on call" over "The caller hung up".
+  // A voicemail already says that nobody answered.
   const reason =
-    callRoutingReason(call.routing ?? null, t) ?? callEndReason(call.ended_reason, t);
+    callRoutingReason(call.routing ?? null, t) ??
+    (call.outcome === "voicemail" ? null : callEndReason(call.ended_reason, t));
   const why = reason ? `. ${reason}` : "";
   switch (call.outcome) {
     case "missed": {

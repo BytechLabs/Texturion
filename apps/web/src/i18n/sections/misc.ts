@@ -257,8 +257,11 @@ export const miscEn = {
    * who did not pick up is "Called, no answer", never "Missed" — nothing was missed
    * by the crew. */
   callNoAnswer: "Called, no answer",
+  callNoAnswerTimes: "Called {count} times, no answer",
   callMissed: "Missed",
+  callMissedTimes: "Missed {count} times",
   callVoicemail: "Voicemail",
+  callNewVoicemail: "New voicemail",
   callYouCalled: "You called",
   callPlacedBy: "{name} called",
   callAnswered: "Answered",
@@ -506,8 +509,11 @@ export const miscFr: Translated<typeof miscEn> = {
   timeTomorrowAt: "Demain {time}",
   timeElsewhere: "{time} pour {whose}",
   callNoAnswer: "Appel effectué, sans réponse",
+  callNoAnswerTimes: "Appelé {count} fois, sans réponse",
   callMissed: "Manqué",
+  callMissedTimes: "Manqué {count} fois",
   callVoicemail: "Message vocal",
+  callNewVoicemail: "Nouveau message vocal",
   callYouCalled: "Vous avez appelé",
   callPlacedBy: "{name} a appelé",
   callAnswered: "Pris",
