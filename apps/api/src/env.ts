@@ -304,6 +304,17 @@ const envSchema = z.object({
   MICROSOFT_CALENDAR_TENANT: z.string().min(1).optional(),
   CALENDAR_TOKEN_ENCRYPTION_KEYS: z.string().min(2).optional(),
   CALENDAR_TOKEN_ENCRYPTION_ACTIVE_KEY: z.string().min(1).optional(),
+  /**
+   * D275: the keys of the check every connected app's token carries
+   * (connected-apps/token.ts), so a token we never issued is refused before
+   * anything is looked up. KEYS is a JSON object of
+   * `{ "1": "base64url-32-byte-key" }`, numbered from 1, and ACTIVE names the
+   * number new tokens are made with. A number stays in the list for as long as
+   * tokens made with it should keep working. Unset means connected apps are
+   * switched off.
+   */
+  APP_TOKEN_CHECK_KEYS: z.string().min(2).optional(),
+  APP_TOKEN_CHECK_ACTIVE_KEY: z.string().min(1).optional(),
   // Stripe catalog ids printed by `pnpm stripe:setup` (SPEC §9: the catalog is
   // created by a checked-in setup script, ids stored as env config).
   STRIPE_STARTER_PRICE_ID: z.string().min(1),
