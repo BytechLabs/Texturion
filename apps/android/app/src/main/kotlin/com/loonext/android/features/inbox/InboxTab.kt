@@ -2092,7 +2092,7 @@ private fun ConversationListPane(
     ) {
         if (pinned.isNotEmpty()) {
             item(key = "pinned-header") {
-                SectionHeader(t("inbox.sectionPinned"), count = pinned.size)
+                SectionHeader(t("inbox.sectionPinned"))
             }
             itemsIndexed(
                 pinned,
@@ -2957,10 +2957,7 @@ private fun SearchResultsPane(
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
         if (showTexts && result.conversations.isNotEmpty()) {
             item(key = "sh-conv") {
-                SectionHeader(
-                    t("inbox.searchHeadingConversations"),
-                    count = result.conversations.size,
-                )
+                SectionHeader(t("inbox.searchHeadingConversations"))
             }
             val hasMore = result.next_cursor != null
             itemsIndexed(
@@ -3048,7 +3045,7 @@ private fun SearchResultsPane(
 
         if (showTasks && result.tasks.isNotEmpty()) {
             item(key = "sh-tasks") {
-                SectionHeader(t("inbox.searchHeadingTasks"), count = result.tasks.size)
+                SectionHeader(t("inbox.searchHeadingTasks"))
                 PaperCard {
                     result.tasks.forEachIndexed { index, task ->
                         Row(
@@ -3088,7 +3085,7 @@ private fun SearchResultsPane(
 
         if (showContacts && result.contacts.isNotEmpty()) {
             item(key = "sh-contacts") {
-                SectionHeader(t("inbox.searchHeadingContacts"), count = result.contacts.size)
+                SectionHeader(t("inbox.searchHeadingContacts"))
                 PaperCard {
                     result.contacts.forEachIndexed { index, contact ->
                         val threadId = contact.conversation?.id
@@ -3109,10 +3106,7 @@ private fun SearchResultsPane(
 
         if (showExtras && result.attachments.isNotEmpty()) {
             item(key = "sh-att") {
-                SectionHeader(
-                    t("inbox.searchHeadingAttachments"),
-                    count = result.attachments.size,
-                )
+                SectionHeader(t("inbox.searchHeadingAttachments"))
                 PaperCard {
                     result.attachments.forEachIndexed { index, hit ->
                         Column(
@@ -3159,7 +3153,7 @@ private fun SearchResultsPane(
         // does not.
         if (showExtras && result.voicemails.isNotEmpty()) {
             item(key = "sh-voicemails") {
-                SectionHeader(t("inbox.searchHeadingVoicemails"), count = result.voicemails.size)
+                SectionHeader(t("inbox.searchHeadingVoicemails"))
                 PaperCard {
                     result.voicemails.forEachIndexed { index, hit ->
                         Column(
@@ -3191,7 +3185,7 @@ private fun SearchResultsPane(
 
         if (showExtras && result.templates.isNotEmpty()) {
             item(key = "sh-templates") {
-                SectionHeader(t("inbox.searchHeadingTemplates"), count = result.templates.size)
+                SectionHeader(t("inbox.searchHeadingTemplates"))
                 PaperCard {
                     result.templates.forEachIndexed { index, hit ->
                         Column(
