@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.loonext.android.features.calls.missedInk
 import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.PaperCard
@@ -83,6 +84,8 @@ internal fun PanelSection(
     glance: TimedText? = null,
     /** Only for something wrong. Opened, the rows say it themselves. */
     alert: String? = null,
+    /** Only for something that never arrived. It stands in place of [alert]. */
+    failure: String? = null,
     /** A control that changes what the panel shows. */
     action: (@Composable () -> Unit)? = null,
     /** False when the figure is all there is: one plain row, with nothing to press. */
@@ -106,7 +109,7 @@ internal fun PanelSection(
             place.bringIntoView()
         }
         Column(Modifier.bringIntoViewRequester(place)) {
-            LineHeading(label, figure?.let(::plainText) ?: glance.takeIf { !isOpen }, alert.takeIf { !isOpen }, isOpen) {
+            LineHeading(label, figure?.let(::plainText) ?: glance.takeIf { !isOpen }, alert.takeIf { !isOpen }, failure.takeIf { !isOpen }, isOpen) {
                 wasPressed = true
                 isOpen = !isOpen
             }
@@ -155,7 +158,7 @@ private fun PlainLine(label: String, figure: String?, isLine: Boolean) {
 }
 
 @Composable
-private fun LineHeading(label: String, figure: TimedText?, alert: String?, isOpen: Boolean, onPress: () -> Unit) {
+private fun LineHeading(label: String, figure: TimedText?, alert: String?, failure: String?, isOpen: Boolean, onPress: () -> Unit) {
     val toggle = { onPress(); true }
     Row(
         Modifier
@@ -173,8 +176,9 @@ private fun LineHeading(label: String, figure: TimedText?, alert: String?, isOpe
         val quiet = MaterialTheme.colorScheme.onSurfaceVariant
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            if (alert != null) {
-                Text(alert, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = warningInk())
+            (failure ?: alert)?.let {
+                val ink = if (failure != null) missedInk() else warningInk()
+                Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = ink)
             }
         }
         if (figure != null) {
