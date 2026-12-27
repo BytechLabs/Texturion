@@ -824,6 +824,7 @@
     "dispatch_assign_booked": [{"args":[["p_company_id","uuid",false],["p_actor_id","uuid",false],["p_blocks","jsonb",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "dispatch_crews": [{"args":[["p_company_id","uuid",false],["p_blocks","jsonb",false]],"set":true,"saves":false,"returns":"row","table":null}],
     "dispatch_day_closed": [{"args":[["p_company","uuid",false],["p_day","date",false]],"set":false,"saves":false,"returns":"value","table":null}],
+    "dispatch_day_exception": [{"args":[["p_exceptions","jsonb",false],["p_day","date",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "dispatch_fits_worker_shift": [{"args":[["p_company","uuid",false],["p_worker","uuid",false],["p_start","timestamp with time zone",false],["p_end","timestamp with time zone",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "dispatch_worker_availability": [{"args":[["p_company","uuid",false],["p_worker","uuid",false],["p_day","date",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "effective_retention_days": [{"args":[["p_company_id","uuid",false]],"set":false,"saves":false,"returns":"value","table":null}],
