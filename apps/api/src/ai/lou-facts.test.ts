@@ -2028,6 +2028,11 @@ describe("a draft, which a customer would read", () => {
       ["When we called, you agreed to pay.", "agreed"],
       ["Is it fixed? We replaced the valve.", "replaced"],
       ["Has it been fixed. It is paid.", "fixed"],
+      // What stands before the supposing word is said, and only what follows it is supposed.
+      ["We sent the link when you asked.", "sent"],
+      ["You have paid if I am not mistaken.", "paid"],
+      ["We fixed the tap once and for all.", "fixed"],
+      ["Nous avons envoyé le lien quand vous avez appelé.", "envoyé"],
     ] as const) {
       const problems = refused(`> Hi [[L1.1.name]]. ${said}`, none, asks).join(" ");
       expect(problems, said).toMatch(claim);

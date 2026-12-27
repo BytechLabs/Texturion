@@ -1489,12 +1489,13 @@ export interface LouClaim {
   readonly not: boolean;
 }
 
-/** The claims in one clause. "Not" reaches a claim a few words on and no further. */
-function claimsOf(clause: string): LouClaim[] {
+/** The claims in one clause, among its first `upTo` words. "Not" reaches a claim a few words on and no further. */
+function claimsOf(clause: string, upTo = Number.POSITIVE_INFINITY): LouClaim[] {
   const out: LouClaim[] = [];
   const words = tokens(clause);
   const thanks = words.findIndex((word) => THANKS.has(word));
   for (const [at, typed] of words.entries()) {
+    if (at >= upTo) break;
     const thanked = thanks !== -1 && at > thanks ? THANKED_FOR[typed] : undefined;
     if (!DRAFT_CLAIMS.has(typed) && thanked === undefined) continue;
     const denied = words.slice(Math.max(0, at - NOT_REACH), at).some(isNot);
@@ -1513,7 +1514,10 @@ export function louClaims(text: string): LouClaim[] {
   return text.split(CLAUSE_ENDS).flatMap((clause) => claimsOf(clause));
 }
 
-/** In a draft a clause with one of these supposes, and says nothing happened: "if you already paid", "once you have signed", "when you are ready". */
+/**
+ * In a draft what follows one of these in its clause is supposed, and says nothing happened: "if you already paid",
+ * "once you have signed", "when you are ready". What stands before it is said: "we sent the link when you asked".
+ */
 const DRAFT_SUPPOSES = list("if whether once when whenever until unless si lorsque quand dès jusqu'à jusqu’à moins");
 
 /** A clause of a question that opens with one of these asks, also before the comma: "Has the leak been fixed, or is it still dripping?" */
@@ -1523,7 +1527,7 @@ const DRAFT_ASKS = list(
 );
 
 /**
- * The claims a draft makes to a customer. A clause that supposes makes none, and neither does one that asks: the
+ * The claims a draft makes to a customer. What a clause supposes is none, and neither is a clause that asks: the
  * last clause of a sentence that ends with a question mark, and any clause of it that opens with an asking word.
  * Every other clause still counts: in "If you need help, call us, we sent the link" the link is said to be sent,
  * and in "We sent the link, did you get it?" too.
@@ -1535,9 +1539,9 @@ export function louDraftClaims(text: string): LouClaim[] {
     const clauses = sentence.split(CLAUSE_ENDS).filter((clause) => tokens(clause).length > 0);
     for (const [at, clause] of clauses.entries()) {
       const words = tokens(clause);
-      if (words.some((word) => DRAFT_SUPPOSES.has(word))) continue;
       if (asks && (at === clauses.length - 1 || DRAFT_ASKS.has(words[0] ?? ""))) continue;
-      out.push(...claimsOf(clause));
+      const supposes = words.findIndex((word) => DRAFT_SUPPOSES.has(word));
+      out.push(...claimsOf(clause, supposes === -1 ? undefined : supposes));
     }
   }
   return out;
