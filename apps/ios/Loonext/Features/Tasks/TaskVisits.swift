@@ -39,10 +39,23 @@ extension [VisitAhead] {
             contains { visit in visit.crew.contains { $0.id == person.id } }
         }
     }
+
+    /// The ones that show under the next visit before the rest are asked for. The first one
+    /// nobody is going to never waits behind the rest.
+    func shownLater(namesCrews: Bool) -> [VisitAhead] {
+        let later = Array(dropFirst())
+        guard count > Self.mostShown else { return later }
+        let soon = Array(later.prefix(Self.shownAtFirst - 1))
+        guard namesCrews, !(prefix(1) + soon).contains(where: \.crew.isEmpty),
+              let missing = later.first(where: \.crew.isEmpty)
+        else { return soon }
+        return soon + [missing]
+    }
 }
 
 /// The visits after the next one, each a line that opens it. A long job stays short until the rest is asked for.
 struct LaterVisits: View {
+    /// The next one too, which is shown above these.
     let visits: [VisitAhead]
     /// Each names who goes, or says that nobody does. Off while everybody on the task goes every time.
     let namesCrews: Bool
@@ -55,19 +68,19 @@ struct LaterVisits: View {
     @Environment(\.appLocale) private var appLocale
 
     private var shown: [VisitAhead] {
-        showsAll || visits.count < [VisitAhead].mostShown
-            ? visits : Array(visits.prefix([VisitAhead].shownAtFirst - 1))
+        showsAll ? Array(visits.dropFirst()) : visits.shownLater(namesCrews: namesCrews)
     }
 
     var body: some View {
         ForEach(shown, id: \.id) { visit in
             line(visit)
         }
-        if shown.count < visits.count {
+        let hidden = visits.count - 1 - shown.count
+        if hidden > 0 {
             Button { showsAll = true } label: {
                 TaskRow(icon: nil) {
                     Text(AppStrings.translate(
-                        appLocale, "contactsTasks.showCount", ["count": String(visits.count - shown.count)]
+                        appLocale, "contactsTasks.showCount", ["count": String(hidden)]
                     ))
                     .foregroundStyle(BrandColor.muted600)
                 }

@@ -63,7 +63,7 @@ internal fun TaskVisits(
     val next = visits.firstOrNull()
     if (next != null) {
         VisitLine(t("contactsTasks.bookedWhen", "when" to visitWords(next.at, now)), next, crewText, onBook, Icons.Outlined.EditCalendar, marks)
-        LaterVisits(visits.drop(1), now, crewText, onBook)
+        LaterVisits(visits.drop(1), now, crewText, onBook, nextIsMissing = next.crew.isEmpty())
         return
     }
     val last = parseInstant(task.scheduled_at)?.atZone(now.zone) ?: return
@@ -88,9 +88,13 @@ private fun LaterVisits(
     now: ZonedDateTime,
     crewText: ((ids: List<String>) -> String)?,
     onBook: ((visit: VisitAhead?) -> Unit)?,
+    nextIsMissing: Boolean,
 ) {
     var showsAll by rememberSaveable { mutableStateOf(false) }
-    val shown = if (showsAll || later.size < MOST_SHOWN) later else later.take(SHOWN_AT_FIRST - 1)
+    val soon = later.take(SHOWN_AT_FIRST - 1)
+    // One nobody is going to never waits behind the rest.
+    val missing = later.firstOrNull { crewText != null && it.crew.isEmpty() }.takeUnless { nextIsMissing }
+    val shown = if (showsAll || later.size < MOST_SHOWN) later else (soon + listOfNotNull(missing)).distinct()
     shown.forEach { VisitLine(visitWords(it.at, now).replaceFirstChar(Char::titlecase), it, crewText, onBook) }
     if (shown.size < later.size) {
         FieldRow(null) {

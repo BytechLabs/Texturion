@@ -53,14 +53,18 @@ export function TaskVisits({ task, visits, crewText, clock, marks, onBook }: {
     );
   }
 
-  const later = showsAll || visits.length <= MOST_VISITS_SHOWN ? others : others.slice(0, SHOWN_AT_FIRST - 1);
+  const isMissing = (visit: TaskVisit) => crewText !== undefined && visit.assignee_ids.length === 0;
+  const soon = others.slice(0, SHOWN_AT_FIRST - 1);
+  // One nobody is going to never waits behind the rest.
+  const missing = [next, ...soon].some(isMissing) ? undefined : others.find(isMissing);
+  const later = showsAll || visits.length <= MOST_VISITS_SHOWN ? others : [...soon, ...(missing ? [missing] : [])];
   const hidden = others.length - later.length;
   const line = (visit: TaskVisit, day: string) => {
     const words = crewText ? `${day}, ${crewText(visit.assignee_ids)}` : day;
-    const missing = crewText && visit.assignee_ids.length === 0 && LEAD_TONES.late;
+    const tone = isMissing(visit) && LEAD_TONES.late;
     return onBook
-      ? <FieldButton aria-haspopup="dialog" className={cn(missing, missing && "hover:bg-app-late/80")} onClick={() => onBook(visitStart(visit, clock))}>{words}</FieldButton>
-      : <p className={cn("rounded-app-ctrl px-2 py-2 text-base md:text-sm", missing)}>{words}</p>;
+      ? <FieldButton aria-haspopup="dialog" className={cn(tone, tone && "hover:bg-app-late/80")} onClick={() => onBook(visitStart(visit, clock))}>{words}</FieldButton>
+      : <p className={cn("rounded-app-ctrl px-2 py-2 text-base md:text-sm", tone)}>{words}</p>;
   };
   return (
     <FieldRow icon={CalendarClock} action={marks}>

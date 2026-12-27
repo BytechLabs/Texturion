@@ -191,7 +191,7 @@ struct TaskFields: View {
                 }
             }
             LaterVisits(
-                visits: Array(values.visits.dropFirst()), namesCrews: namesCrews, meUserId: choices.meUserId,
+                visits: values.visits, namesCrews: namesCrews, meUserId: choices.meUserId,
                 clock: clock, onOpen: actions.book
             )
         }

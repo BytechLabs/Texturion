@@ -52,6 +52,12 @@ describe(TaskVisits, () => {
     expect(lines()).toHaveLength(6);
   });
 
+  it("never folds away the first visit nobody is going to", () => {
+    const visits = [28, 29, 30, 31].map((day) => visitOn(day, "sam")).concat(visitOn(32), visitOn(33), visitOn(34, "sam"));
+    show([28], { visits, crewText: (ids) => ids.join(" and ") || "nobody yet" });
+    expect(lines()).toStrictEqual(["Booked today 8 AM, sam", "Tomorrow 8 AM, sam", "Wed 8 AM, sam", "Fri 8 AM, nobody yet", "Show 3 more"]);
+  });
+
   it("offers another booking once the last visit is over", () => {
     const onBook = show([21], { visits: [] });
     fireEvent.click(screen.getByRole("button", { name: "Book again" }));

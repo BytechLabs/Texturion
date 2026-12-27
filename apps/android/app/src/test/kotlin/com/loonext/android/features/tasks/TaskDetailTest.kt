@@ -342,6 +342,16 @@ class TaskDetailTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a long job never folds away the first visit nobody is going to`() {
+        val sam = listOf("usr_2")
+        show(""""assignee_ids":["usr_2"]""", visits(sam, sam, sam, sam, emptyList(), emptyList(), sam))
+        waitForText("Show 3 more")
+        compose.onAllNodesWithText("nobody yet", substring = true).assertCountEquals(1)
+        compose.keepPicture("long-job-with-nobody")
+    }
+
+    @Test
     fun `one person working alone isn't told that nobody is going`() {
         server.answer("GET /v1/members", ONE_PERSON)
         show(visits(emptyList()))

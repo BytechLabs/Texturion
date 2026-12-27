@@ -11980,7 +11980,7 @@ Since D259 a quote or a payment request whose text never arrived says "not deliv
 
 ## D280 - a visit nobody is going to stands out, and another day is one press (amends D273)
 
-- **A visit with nobody on it says "nobody yet" on the task, in amber.** The Planner said so, the task only when others went to its other visits. A task with nobody on it at all just said when it was booked. Pressing the line opens the visit, which is where somebody is chosen, so "Assign someone" isn't offered beside it. A business of one is never told this.
+- **A visit with nobody on it says "nobody yet" on the task, in amber.** The Planner said so, the task only when others went to its other visits. A task with nobody on it at all just said when it was booked. Pressing the line opens the visit, which is where somebody is chosen, so "Assign someone" isn't offered beside it. The first of them never folds away behind "Show 3 more". A business of one is never told this.
 - **"Add a day" stands where "Book a time" stood**, while a visit is still ahead. A job that needs one more day is the most ordinary change there is, and it was behind the three dots of a visit's form.
 - **The form starts from the last visit**: the same people, the same hours, the next day they work. When that is right, "Book" is the only press. It doesn't ask about repeating, since this is one more day of the same job, and changing a visit from the page doesn't either: the page has a button for that.
 - **The days the task has already carry a dot in its form, whoever is going.** A visit nobody goes to looked like a free day.

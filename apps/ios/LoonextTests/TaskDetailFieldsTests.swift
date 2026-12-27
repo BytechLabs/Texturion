@@ -68,6 +68,22 @@ final class TaskDetailFieldsTests: XCTestCase {
         XCTAssertEqual(rows(try task("\"scheduled_at\":\"\(encodeDueAt(at(24, 9)))\"")).visits.map(\.id), [nil])
     }
 
+    func testTheFirstVisitNobodyIsGoingToIsNeverFoldedAway() {
+        func visits(_ crews: [Int]) -> [VisitAhead] {
+            crews.enumerated().map { index, people in
+                VisitAhead(
+                    id: "b\(index)", when: TaskWhen(day: "2026-12-2\(index)", at: nil, booked: true),
+                    crew: (0 ..< people).map { AssigneeFace(id: "u\($0)", name: nil) }
+                )
+            }
+        }
+        let long = visits([1, 1, 1, 1, 0, 0, 1])
+        XCTAssertEqual(long.shownLater(namesCrews: true).map(\.id), ["b1", "b2", "b4"])
+        XCTAssertEqual(long.shownLater(namesCrews: false).map(\.id), ["b1", "b2"])
+        XCTAssertEqual(visits([0, 1, 1, 1, 0]).shownLater(namesCrews: true).map(\.id), ["b1", "b2"])
+        XCTAssertEqual(visits([1, 1, 1, 1]).shownLater(namesCrews: true).count, 3)
+    }
+
     func testVisitsSayWhoGoesWhenItIsNotEverybodyEveryTime() throws {
         let shown = rows(try task(visits([["u1", "u2"], ["u2"], []])))
         XCTAssertTrue(shown.visits.crewsDiffer(from: shown.people))
