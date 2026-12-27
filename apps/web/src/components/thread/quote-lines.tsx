@@ -39,6 +39,7 @@ import {
   useSendQuote,
 } from "@/lib/api/quotes";
 import type { Quote, QuoteDecisionAction } from "@/lib/api/quotes";
+import { failedTitle } from "@/lib/failed-text";
 import { formatWeekday } from "@/lib/format/time";
 
 const DECISION_COPY = {
@@ -153,7 +154,9 @@ export function useQuoteLines({
   const typedCents = parseMoneyInputToCents(amount, locale);
   const formQuote = quotes.data?.data.find((quote) => quote.id === (editId ?? revising?.id));
   const autoRemind = remindChoice ?? formQuote?.auto_remind ?? lastReminded;
-  const formCurrency = billingCurrencyOf(formQuote?.currency ?? company.data?.billing_currency);
+  // A quote keeps the currency it was written in.
+  const newCurrency = useMoneyCurrency(showForm);
+  const formCurrency = formQuote ? billingCurrencyOf(formQuote.currency) : newCurrency;
   const typedAmount = typedCents !== null && typedCents > 0
     ? formatMoney(typedCents, formCurrency, formCurrency, locale)
     : null;
@@ -326,7 +329,7 @@ export function useQuoteLines({
       rank: failed ? 0 : rankOf(status, toBook !== null),
       icon: failed ? CircleAlert : iconOf(status, booked, Boolean(waiting)),
       tone: failed ? "failed" : (status === "accepted" ? "good" : undefined),
-      title: t(failed ? "thread.leadQuoteFailed" : TITLES[status], { amount: price }),
+      title: t(failed ? failedTitle("quote", failed) : TITLES[status], { amount: price }),
       state: since.filter(Boolean).join(", "),
       detail: quote.description,
       toBook: toBook ?? undefined,

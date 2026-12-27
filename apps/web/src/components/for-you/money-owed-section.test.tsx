@@ -132,6 +132,13 @@ it("says a request never arrived, and sends it again instead of a reminder", () 
   expect(world.resent).toEqual([{ conversationId: "conv-42", messageId: "m1" }]);
 });
 
+it("says when only the reminder never arrived", () => {
+  world.rows = [owed({ failed_text: { message_id: "m1", send_again: true, reminder: true } })];
+  render(<MoneyOwedSection />);
+  expect(screen.getByText("Reminder not delivered")).toBeInstanceOf(Element);
+  expect(choices()[0]).toBe("Send again");
+});
+
 it("doesn't offer to send again what can't arrive, or to somebody who can't text", () => {
   world.rows = [owed({ failed_text: { message_id: "m1", send_again: false } })];
   render(<MoneyOwedSection />);

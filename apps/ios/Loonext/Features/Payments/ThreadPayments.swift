@@ -302,8 +302,8 @@ func paymentLine(
     let amount = request.amountLabel(locale: locale)
     let failed = request.failed_text
     let title: String
-    if failed != nil {
-        title = t("thread.leadRequestFailed", ["amount": amount])
+    if let failed {
+        title = t(failed.requestTitle, ["amount": amount])
     } else if owed || state == .requested {
         title = owedTitle(request, now: .now, locale: locale)
     } else if state == .paid {
@@ -384,17 +384,12 @@ private func wasReminded(_ request: PaymentRequest) -> Bool {
     request.can("mark_paid") && request.failed_text == nil && request.reminded_at != nil && !request.can("remind")
 }
 
-/// What the title leaves out: how it was paid, what went back, that they were reminded.
+/// What the title leaves out: how it was paid, that they were reminded.
 private func paymentNote(_ request: PaymentRequest, locale: String?) -> String? {
     switch request.resolvedState {
     case .paid:
         guard let way = paidByKey(request.paid_by) else { return nil }
         return AppStrings.translate(locale, way)
-    case .refunded:
-        guard let refunded = request.amount_refunded_cents else { return nil }
-        let money = request.billingCurrency
-        let amount = formatMoneyIn(refunded, money, audience: money, locale: locale)
-        return AppStrings.translate(locale, "payments.refundedBack", ["amount": amount])
     case .disputed:
         return AppStrings.translate(locale, "payments.disputedNote")
     default:

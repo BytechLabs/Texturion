@@ -130,6 +130,8 @@ struct ConversationSnippet: Codable, Sendable {
     /// The kind they all share, "file" for a mixed set, nil when there are
     /// none. The inbox labels from THIS instead of guessing a noun.
     var attachment_kind: String?
+    /// It never reached them. Only /v1/for-you says so.
+    var failed: Bool?
 }
 
 /// GET /v1/conversations row (api_list_conversations RPC).

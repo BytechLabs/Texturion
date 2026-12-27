@@ -784,6 +784,8 @@ export interface ConversationSnippet {
   /** The kind they all share, 'file' for a mixed set, null when there are none.
    * The inbox labels from THIS instead of guessing (migration 20260724080000). */
   attachment_kind: MmsMediaKind | null;
+  /** It never reached them. Only /v1/for-you says so. */
+  failed?: boolean;
 }
 
 /** GET /v1/conversations row (api_list_conversations RPC). */

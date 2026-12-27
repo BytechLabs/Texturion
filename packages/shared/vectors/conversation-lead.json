@@ -306,6 +306,38 @@
     }
   },
   {
+    "name": "money comes before a quote when neither text arrived, as in the list under it",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [
+        {
+          "id": "p1",
+          "state": "requested",
+          "paid_at": null,
+          "late": true,
+          "undelivered": true
+        }
+      ],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "draft",
+          "to_book": false,
+          "can_send": true,
+          "can_remind": false,
+          "undelivered": true
+        }
+      ],
+      "tasks": [],
+      "note": null
+    },
+    "lead": {
+      "kind": "undelivered",
+      "id": "p1"
+    }
+  },
+  {
     "name": "today's work comes before a quote whose text never arrived",
     "facts": {
       "now": "2026-11-12T15:00:00Z",

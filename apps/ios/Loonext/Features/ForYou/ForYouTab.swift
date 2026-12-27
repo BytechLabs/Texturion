@@ -529,13 +529,17 @@ struct ForYouTab: View {
         if paymentChanger?.companyId != companyId || paymentChanger?.canText != canText {
             paymentChanger = PaymentChanger(
                 payments: PaymentsApi(api: graph.api), companyId: companyId, canText: canText,
-                onChanged: { await reloadMoneyOwed() }
+                onChanged: {
+                    await reloadMoneyOwed()
+                    await reload()
+                }
             )
             quoteChaser = QuoteChaser(
                 quotes: QuotesApi(api: graph.api), companyId: companyId, canText: canText,
                 onChanged: {
                     await reloadQuotes()
                     await reloadPipeline()
+                    await reload()
                 }
             )
         }
