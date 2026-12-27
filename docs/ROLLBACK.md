@@ -12,13 +12,15 @@ to route around.
 
 ---
 
-## 1. Contain it (seconds, no deploy)
+## 1. Contain it (two minutes, no deploy)
 
-Kill switches take effect within the Worker's **10-second flag cache**. Every
-one of them is reversible by the same command with `--on`.
+The command runs beside the database at Amazon, so it takes about two minutes, and the
+Worker's flag cache another 10 seconds. It needs `aws` signed in to the database's account.
+Without that, run **Actions → Ops** on GitHub with `apply` ticked. Every switch is
+reversible by the same command with `--on`.
 
 ```bash
-node scripts/ops/set-flag.mjs --list
+bash scripts/amazon/build.sh main set-flag --list
 ```
 
 | Switch | Turning it OFF means | What still works |
@@ -29,7 +31,7 @@ node scripts/ops/set-flag.mjs --list
 | `kill:outbound-send` | **All outbound SMS stops**, at the one dispatch choke point | Everything inbound. Nothing queued is lost |
 
 ```bash
-node scripts/ops/set-flag.mjs --key kill:calls --off --note "telnyx 5xx storm" --apply
+bash scripts/amazon/build.sh main set-flag --key kill:calls --off --note "telnyx 5xx storm" --apply
 ```
 
 `kill:outbound-send` is the most serious switch we have — it silences the
@@ -40,8 +42,8 @@ a deploy lands.
 **One workspace only** (a runaway tenant, or a bug only they trigger):
 
 ```bash
-node scripts/ops/set-flag.mjs --key kill:ai --company <uuid> --off --note "why" --apply
-node scripts/ops/set-flag.mjs --key kill:ai --company <uuid> --clear --apply   # undo
+bash scripts/amazon/build.sh main set-flag --key kill:ai --company <uuid> --off --note "why" --apply
+bash scripts/amazon/build.sh main set-flag --key kill:ai --company <uuid> --clear --apply   # undo
 ```
 
 A per-workspace override beats the global switch in **both** directions, which
@@ -117,9 +119,9 @@ the function count.)
 Once there is a fix, it does not have to go to everyone at once.
 
 ```bash
-node scripts/ops/set-flag.mjs --key rollout:x --internal --apply       # internal cohort
-node scripts/ops/set-flag.mjs --key rollout:x --percent 10 --apply     # then 10%
-node scripts/ops/set-flag.mjs --key rollout:x --percent 100 --apply    # then everyone
+bash scripts/amazon/build.sh main set-flag --key rollout:x --internal --apply       # internal cohort
+bash scripts/amazon/build.sh main set-flag --key rollout:x --percent 10 --apply     # then 10%
+bash scripts/amazon/build.sh main set-flag --key rollout:x --percent 100 --apply    # then everyone
 ```
 
 Buckets are **stable**: a workspace's position for a given flag never moves, so
@@ -137,6 +139,45 @@ different 10% rollouts do not land on the same tenth of the customer base.
 - If a rollout flag is now permanent, delete it and its branches. `removeBy` in
   `registry.ts` fails CI once the date passes, on purpose: permanent flags are
   how a codebase becomes untestable.
+
+## The database at Amazon (D274)
+
+A release brings Amazon's database up to date in its own step, before the Worker goes out,
+so §3 counts there too.
+
+**Which database is in use** is one Worker secret. `SUPABASE_URL` equal to `API_ORIGIN`
+means Amazon, R2, our own sign-in and the live rooms. Supabase's address means the old way.
+
+**Going back to Supabase is only for the first minutes after the switch.** Its copy stops
+at the switch: whatever was written since is only at Amazon and would be missing.
+
+```bash
+cd apps/api
+npx wrangler secret put SUPABASE_URL   # Supabase's address again
+```
+
+It takes effect at once, without a deploy. Everybody signs in again, because each side only
+knows its own sign-ins. Later than that, mend it at Amazon.
+
+**Data was lost or damaged at Amazon.** The database can go back to any minute of the last
+14 days. That makes a second database beside the first, so nothing is overwritten:
+
+```bash
+aws rds restore-db-instance-to-point-in-time --region us-east-2 \
+  --source-db-instance-identifier loonext \
+  --target-db-instance-identifier loonext-restored \
+  --restore-time <2026-01-31T12:00:00Z> \
+  --db-parameter-group-name <the first one's> --vpc-security-group-ids <the first one's> \
+  --publicly-accessible --enable-iam-database-authentication --deletion-protection \
+  --enable-cloudwatch-logs-exports '["postgresql"]'
+```
+
+Leave nothing out: the new one doesn't take the first one's settings, it takes Amazon's
+defaults. Then copy back the rows that are missing, or put it in the first one's place
+(`docs/DISASTER-RECOVERY.md` §3). Delete whichever is left over, because both count towards
+the spend limit.
+
+---
 
 ## Related
 

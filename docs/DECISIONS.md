@@ -11914,7 +11914,7 @@ A task's page said "Book a time" and "Booked Wed 1 PM", and both left for the Pl
 - Somebody who can only read sees the same line, and it can't be pressed.
 - The Planner is for the whole week, and is opened from the task list.
 
-## D275 - a quote or a payment is chased from For you (amends D259, D262, D270)
+## D291 - a quote or a payment is chased from For you (amends D259, D262, D270)
 
 - **A row offers what its line in the conversation does next.** A quote or a payment request that never arrived says "Not delivered" and has "Send again" in its menu, where only the conversation had it. It isn't offered when sending again can't help, such as to a landline.
 - **"They said yes" is on every quote with no answer**, because somebody going down that list with the phone in hand hears the answer there. It asks nothing first, and Undo takes it back, as in the conversation.
@@ -11949,7 +11949,7 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **Unread has one sign**, the bold name with a dot by the time.
 - A row stays shaded while its menu is open, so it is clear which one the menu is for.
 
-## D274 - a quote reminds the customer by itself (amends D223)
+## D290 - a quote reminds the customer by itself (amends D223)
 
 Quotes are won by whoever follows up, and following up meant opening For you every day and pressing the same button for each one. A crew on a roof doesn't.
 
@@ -11962,7 +11962,7 @@ Quotes are won by whoever follows up, and following up meant opening For you eve
 - The conversation says that the text went by itself: "Sent automatically: Quote reminder".
 - It counts as a text like any other, and the same rules decide whether it may go.
 
-## D276 - a reminder that never arrived says so (amends D259, D274)
+## D276 - a reminder that never arrived says so (amends D259, D290)
 
 Since D259 a quote or a payment request whose text never arrived says "not delivered". A reminder that never arrived said "Reminded", so the business waited for somebody who had heard nothing.
 
@@ -11977,3 +11977,17 @@ Since D259 a quote or a payment request whose text never arrived says "not deliv
 - **The customer's own link still stops on the day.** The date is what the business promised, so only the business can go past it. "They said no" isn't offered, because there is nothing left to close.
 - **Undo works as for any yes the crew wrote down**, also after the day. The quote is then expired again. A yes the customer gave from the link can't be reopened once the price ran out.
 - "Quote again" stays first in that menu, for when the price has changed.
+
+## D274 - everything runs on Amazon and Cloudflare, and Supabase goes (amends D266)
+
+One vendor held the database, sign-in, files and live updates, with one ceiling of 500 live connections for all businesses together. They now go to four places we choose one by one.
+
+- **The database is Postgres at Amazon**, in us-east-2, reached only through Cloudflare Hyperdrive. Hyperdrive caches nothing, because somebody who lost access must not get an answer from before. A deploy checks that when its token may read Hyperdrive, and says so when it may not. Amazon keeps 14 days, to any minute, so a disaster costs about 5 minutes of data and not up to a day (amends D74).
+- **Files are in Cloudflare R2.** Sending one out costs nothing there, and photos and voicemails are opened far more often than they are stored. Every file still goes out through our own server with a link that ends.
+- **Live updates go through one room for each business**, a Durable Object named by the business's id. It keeps nothing and sleeps between messages. Devices never reach it: our server holds their connection, asks the database what they may hear, and asks again when their access changes. An update is written with the change it is about, so it is sent if and only if the change was saved.
+- **Sign-in is ours**, at the address the apps already use, with the same calls. We looked at Cognito: it can't ask for a passkey after a password, which D125 needs. The server's own database role for sign-in can run the sign-in functions and nothing else.
+- **A new account is confirmed with the code from the email**, never by opening a link, because mail programs open links by themselves.
+- **The apps don't know any of this.** They talk to api.loonext.com, so the next move needs no app update. An installed version from before has to be updated once.
+- **Both Amazon projects have a spend limit** (D266), email and the database apart, so that a flood of email can't pause the database.
+- **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
+- Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.

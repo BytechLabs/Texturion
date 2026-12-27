@@ -73,12 +73,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Listed first: the slowest job and the only one on macOS. A push to main
-  # starts more jobs than the account runs at once, GitHub hands out runners
-  # roughly in the order jobs are listed, and listed last this one waited ten
-  # minutes for a slot while the short Linux jobs ran.
-  ios:
-    name: iOS (build + unit tests)
+  # Listed first: the slowest jobs, the only ones on macOS, wait for this one. A push to
+  # main starts more jobs than the account runs at once, GitHub hands out runners roughly
+  # in the order jobs are listed, and listed last the iPhone waited ten minutes for a slot
+  # while the short Linux jobs ran.
+  #
+  # Only a few Macs run at once and each iPhone job holds one for most of an hour, so a
+  # change that can't reach the app or its tests doesn't ask for one, on a pull request or
+  # on main. A release always asks, and so does one started by hand.
+  ios-needed:
+    name: What needs a Mac
     # #493: skip the WORK for a release-please pull request.
     #
     # This does NOT stop the parked `action_required` run appearing — that is a
@@ -103,6 +107,37 @@ jobs:
       startsWith(github.head_ref, 'release-please--') &&
       github.event.pull_request.user.login == 'github-actions[bot]' &&
       github.actor == 'github-actions[bot]')
+    runs-on: ubuntu-latest
+    outputs:
+      tests: ${{ github.event_name == 'workflow_dispatch' || steps.tests.outputs.run }}
+      oldest: ${{ github.event_name == 'workflow_dispatch' || steps.oldest.outputs.run }}
+    steps:
+      # Depth 2: the parent is what a pull request is compared with, and on main the
+      # commit before.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - id: tests
+        run: node scripts/ci/ios-needed.mjs --since HEAD^
+
+      # D261: the app runs on iOS 17 and later. A pull request asks for those tests by its
+      # label "test iOS 17", and main when the iPhone app changed or a release is cut.
+      - id: oldest
+        env:
+          ASKED: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'test iOS 17') }}
+        run: |
+          if [ "$ASKED" != true ] || git diff --quiet HEAD^ HEAD -- apps/ios .github .release-please-manifest.json; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  ios:
+    name: iOS (build + unit tests)
+    needs: ios-needed
+    if: needs.ios-needed.outputs.tests == 'true'
     runs-on: macos-latest
     defaults:
       run:
@@ -181,6 +216,19 @@ jobs:
       - name: Compute build number
         id: build_number
         run: echo "value=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+
+      # The committed Package.resolved is what GitHub's dependency graph, and with it
+      # Dependabot alerts, reads for Swift. Xcode rewrites it when project.yml asks for
+      # versions it does not pin, so a difference means the committed copy is stale.
+      - name: The committed lockfile is what Xcode resolves
+        run: |
+          LOCKFILE=Loonext.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+          xcodebuild -resolvePackageDependencies -project Loonext.xcodeproj
+          if [ -n "$(git status --porcelain -- "$LOCKFILE")" ]; then
+            cat "$LOCKFILE"
+            echo "::error file=apps/ios/$LOCKFILE::Xcode resolved the Swift packages differently from the committed Package.resolved. Commit the version printed above in its place."
+            exit 1
+          fi
 
       - name: Build
         run: |
@@ -294,37 +342,12 @@ jobs:
           path: ${{ runner.temp }}/ios-planner
           retention-days: 14
 
-  # D261: the app runs on iOS 17 and later. The compiler refuses a newer API on every pull
-  # request; this runs the same tests on an iPhone Xs with iOS 17, which catches what only
-  # shows when it runs. It holds a Mac for an hour, so a pull request gets it by its label
-  # "test iOS 17", and main when the iPhone app changed. A release changes the app's version,
-  # so none ships without it.
-  ios-oldest-needed:
-    name: Does iOS 17 need testing
-    if: >-
-      github.event_name != 'pull_request' ||
-      contains(github.event.pull_request.labels.*.name, 'test iOS 17')
-    runs-on: ubuntu-latest
-    outputs:
-      run: ${{ steps.changed.outputs.run }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-
-      - id: changed
-        run: |
-          if git diff --quiet HEAD^ HEAD -- apps/ios .github; then
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-
+  # D261: the compiler refuses a newer API on every pull request. This runs the same tests
+  # on an iPhone Xs with iOS 17, which catches what only shows when it runs.
   ios-oldest:
     name: iOS 17 (tests on the oldest iPhone)
-    needs: ios-oldest-needed
-    if: needs.ios-oldest-needed.outputs.run == 'true'
+    needs: ios-needed
+    if: needs.ios-needed.outputs.oldest == 'true'
     runs-on: macos-latest
     timeout-minutes: 120
     defaults:
@@ -457,6 +480,31 @@ jobs:
         if: always()
         run: supabase stop --no-backup
 
+  plain-postgres:
+    name: SQL tests (plain Postgres)
+    # The database is moving to a Postgres that Supabase doesn't set up (#1501),
+    # so a migration has to run on one, and behave the same there.
+    # The condition is the schema job's, for the same reason.
+    if: >-
+      !(github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Apply migrations from zero
+        run: node scripts/plain-postgres.mjs
+
+      - name: The server's copy of the keys and functions is up to date
+        run: node scripts/generate-db-shape.mjs --check
+
+      - name: Run SQL assertion suites
+        run: node scripts/db-test-all.mjs --container loonext_plain_pg
+
   e2e:
     name: Launch-pass E2E (hermetic golden paths)
     # #493: skip the WORK for a release-please pull request.
@@ -526,6 +574,16 @@ jobs:
 
       - name: Run launch-pass E2E (smoke, golden paths, call journeys)
         run: pnpm --filter @loonext/api test:e2e
+
+      # The same journeys with the server signed in to Postgres itself (the DB
+      # binding) instead of asking over HTTP, and signing people in by itself.
+      - name: Run it again, straight to Postgres
+        env:
+          LOONEXT_E2E_DATABASE_URL: postgres://api_server:local@127.0.0.1:54322/postgres?options=-c%20storage.allow_delete_query%3Dtrue
+          LOONEXT_E2E_SIGN_IN_DATABASE_URL: postgres://auth_server:local@127.0.0.1:54322/postgres
+        run: |
+          docker exec supabase_db_Loonext psql -U postgres -c "alter role api_server login password 'local'; alter role auth_server login password 'local'"
+          pnpm --filter @loonext/api test:e2e
 
       - name: Stop Supabase
         if: always()
