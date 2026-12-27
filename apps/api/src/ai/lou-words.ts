@@ -281,7 +281,8 @@ export function louSpeaksToPerson(sentence: string): boolean {
     const [who = "", short] = word.split("'");
     if (!I_OR_YOU.has(who)) return false;
     if (short !== undefined) return short === "d";
-    const [next = "", after = ""] = [said[at + 1], said[at + 2]];
+    const next = said[at + 1] ?? "";
+    const after = said[at + 2] ?? "";
     return CAN.has(next) || ((next === "do" || next === "did") && after === "not");
   });
   // What stands before it only leads in: "Sorry, just their voicemail, I can look." says what was found on the way.
@@ -1168,7 +1169,7 @@ function plainWords(text: string, known: Support, tell: Told): void {
   for (const [at, token] of all.entries()) {
     const typed = known.personWords.has(token);
     // "Sample Customer Three": a number's word inside a name that was read is the name's word.
-    const inName = capital[at] === true && known.words.has(token) && (capital[at - 1] === true || capital[at + 1] === true);
+    const inName = capital[at] && known.words.has(token) && (capital[at - 1] || capital[at + 1]);
     if (ABSOLUTES.has(token)) {
       if (token === "personne" && BEFORE_PERSONNE.has(all[at - 1] ?? "")) continue;
       if (RECORDS_ONLY.some((said) => said[2] === token && said.every((word, index) => all[at - 2 + index] === word))) continue;

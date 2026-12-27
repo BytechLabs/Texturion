@@ -189,7 +189,7 @@ describe("POST /v1/lou/answers", () => {
   });
 
   it("tells a screen the answer and what was looked at, and nothing of what it cost", async () => {
-    const body = (await (await harness().ask(QUESTION)).json()) as Record<string, unknown>;
+    const body = await (await harness().ask(QUESTION)).json<Record<string, unknown>>();
     expect(body).toEqual({ outcome: "answered", answer: ANSWER.answer, parts: ANSWER.parts, looked_at: [] });
     expect(Object.keys(body).toSorted()).toEqual(["answer", "looked_at", "outcome", "parts"]);
   });

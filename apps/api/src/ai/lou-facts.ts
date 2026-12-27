@@ -461,7 +461,8 @@ export function louShown(value: unknown, showing: LouShowing, column = "", row: 
   if (typeof value === "boolean") return value ? words.yes : words.no;
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : words.nothing;
   if (isRecord(value)) return folded(JSON.stringify(value), 200);
-  const shown = folded(String(value));
+  // Words, or a whole number too long for a number. Anything else that could come here has no way to be written for a person.
+  const shown = typeof value === "string" || typeof value === "bigint" ? folded(value.toString()) : "";
   return shown === "" ? words.nothing : shown;
 }
 
@@ -499,7 +500,7 @@ export function louLookupWords(lookup: Pick<LouLookup, "tool" | "input">, showin
   const { input } = lookup;
   if (lookup.tool === "search") {
     const kinds = Array.isArray(input.kinds) ? input.kinds.map((kind) => said(kind)).join(", ") : "";
-    return words.search(folded(String(input.about ?? ""), 120), kinds);
+    return words.search(folded(typeof input.about === "string" ? input.about : "", 120), kinds);
   }
   const table = typeof input.table === "string" ? (words.tables[input.table] ?? said(input.table)) : words.records;
   const conditions = (Array.isArray(input.where) ? input.where : []).filter(isRecord).map((condition) => {
@@ -736,7 +737,7 @@ export function louKept<C>(
       }
       const rows = isRecord(result) && Array.isArray(result.rows) ? result.rows : null;
       let of: number | null = null;
-      const nothing = rows !== null && rows.length === 0 && input.count !== true;
+      const nothing = rows?.length === 0 && input.count !== true;
       if (countAll !== undefined && nothing && narrowed(tool.spec.name, input)) {
         // If that cannot be read, nothing is said of it.
         of = await countAll(input, context).catch(() => null);
@@ -896,7 +897,7 @@ function pieces(template: string): Piece[] {
     else if (/[\p{L}\p{N}]/u.test(text)) draftNext = false;
     joins[line] = draftNext;
   }
-  const within = (line: number): boolean => joins[line] === true;
+  const within = (line: number): boolean => joins[line];
   while (at < lines.length) {
     const draft = DRAFT_LINE.test(lines[at] ?? "");
     const block: string[] = [];
@@ -942,7 +943,7 @@ function crossed(sentence: readonly Pointed[]): string | null {
 
 /** A time or a sentence the server wrote that ends in a full stop of its own. */
 function closesItself(part: LouPart | undefined): boolean {
-  if (part === undefined || !part.text.endsWith(".")) return false;
+  if (!part?.text.endsWith(".")) return false;
   return part.kind === "server" || (part.kind === "record" && part.shape === "value");
 }
 
@@ -1209,7 +1210,7 @@ function customerOf(row: Row, found: boolean): string | null {
     return own && (row.customer_id ?? null) === null ? "customer" : null;
   }
   const asked = CUSTOMER_COLUMNS.find((column) => Object.hasOwn(row, column));
-  if (asked === undefined || !asked.endsWith(".name")) return null;
+  if (!asked?.endsWith(".name")) return null;
   const link = asked.slice(0, -".name".length);
   if (holds(row, `${link}.phone_e164`)) return `${link}.phone_e164`;
   return !link.includes(".") && Object.hasOwn(row, link) && row[link] === null ? asked : null;
@@ -1757,25 +1758,26 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   const fill = (reference: string): void => {
     const field = ROW_FIELD.exec(reference);
     // A note is a sum on figures the person typed, so nothing of a record goes into it.
-    if (inDraft && !drafting) return problem("A note in double round brackets holds a sum and no reference. Put the reference outside it, in a sentence of its own.");
+    if (inDraft && !drafting) { problem("A note in double round brackets holds a sum and no reference. Put the reference outside it, in a sentence of its own."); return; }
     // A list, a count or a sum comes with the server's words for what it is, and those are for the person, not for a customer.
     if (drafting && field === null) {
-      return problem("In a draft, double square brackets take one value of one row, as in [[L1.1.due_at]], and nothing else. Put a list, a count, a sum or a conversion before the draft.");
+      problem("In a draft, double square brackets take one value of one row, as in [[L1.1.due_at]], and nothing else. Put a list, a count, a sum or a conversion before the draft.");
+      return;
     }
     if (field !== null) {
       const [, ref = "", index = "", column = ""] = field;
       const lookup = ledger.get(ref);
       const row = lookup?.rows[Number(index) - 1];
-      if (lookup === undefined || row === undefined) return problem(`[[${reference}]] names a row that was not looked up.`);
-      if (hidden(lookup, column)) return problem(`[[${reference}]] is an id, which means nothing to a person. Show a name, a title or a time.`);
-      if (!Object.hasOwn(row, column)) return problem(`[[${reference}]] names a column that ${ref} did not return.${columnsOf(lookup)}`);
+      if (lookup === undefined || row === undefined) { problem(`[[${reference}]] names a row that was not looked up.`); return; }
+      if (hidden(lookup, column)) { problem(`[[${reference}]] is an id, which means nothing to a person. Show a name, a title or a time.`); return; }
+      if (!Object.hasOwn(row, column)) { problem(`[[${reference}]] names a column that ${ref} did not return.${columnsOf(lookup)}`); return; }
       used.add(ref);
       valued.add(ref);
       backs(lookup, [column], [row]);
       if (drafting) {
-        if (!draftMayFill(lookup, row, column)) return problem(louDraftFillProblem(reference));
+        if (!draftMayFill(lookup, row, column)) { problem(louDraftFillProblem(reference)); return; }
         // The value alone: a record's name and its customer beside it would be sent to the customer with the rest.
-        if (!says(row[column])) return problem(`[[${reference}]] is empty, and a draft cannot say so to a customer. Leave it out of the draft.`);
+        if (!says(row[column])) { problem(`[[${reference}]] is empty, and a draft cannot say so to a customer. Leave it out of the draft.`); return; }
         parts.push({ ...valuePart(lookup, row, column, showing), draft: true });
         sentence.push({ ref, row: index, column });
         drafted.push({ ref, row: index, column });
@@ -1791,17 +1793,18 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     if (list !== null) {
       const [, ref = "", listed = ""] = list;
       const lookup = ledger.get(ref);
-      if (lookup === undefined || lookup.kind === "count") return problem(`[[rows ${ref}: ...]] names a lookup that has no rows to list.`);
-      if (lookup.rows.length === 0) return problem(`${ref} found nothing, so it has no rows to list. Use [[none ${ref}]].`);
+      if (lookup === undefined || lookup.kind === "count") { problem(`[[rows ${ref}: ...]] names a lookup that has no rows to list.`); return; }
+      if (lookup.rows.length === 0) { problem(`${ref} found nothing, so it has no rows to list. Use [[none ${ref}]].`); return; }
       const columns = listed
         .split(",")
         .map((column) => column.trim())
         .filter((column) => column.length > 0);
       // A found record says whose it is only when it is somebody's, so a column may be one that only some rows have.
       if (columns.length === 0 || columns.some((column) => !lookup.rows.some((row) => Object.hasOwn(row, column)))) {
-        return problem(`[[rows ${ref}: ...]] names a column that ${ref} did not return.${columnsOf(lookup)}`);
+        problem(`[[rows ${ref}: ...]] names a column that ${ref} did not return.${columnsOf(lookup)}`);
+        return;
       }
-      if (columns.some((column) => hidden(lookup, column))) return problem(`[[rows ${ref}: ...]] lists an id, which means nothing to a person.`);
+      if (columns.some((column) => hidden(lookup, column))) { problem(`[[rows ${ref}: ...]] lists an id, which means nothing to a person.`); return; }
       used.add(ref);
       valued.add(ref);
       whole.add(ref);
@@ -1837,21 +1840,24 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       const [, ref = "", column = ""] = sum;
       const lookup = ledger.get(ref);
       if (lookup === undefined || lookup.kind === "count" || lookup.rows.length === 0) {
-        return problem(`[[sum ${ref}: ...]] names a lookup that has no rows to add up.`);
+        problem(`[[sum ${ref}: ...]] names a lookup that has no rows to add up.`);
+        return;
       }
-      if (lookup.more) return problem(`${ref} did not read every row, so its sum would be short. Look it up so that all rows come back.`);
+      if (lookup.more) { problem(`${ref} did not read every row, so its sum would be short. Look it up so that all rows come back.`); return; }
       let total = 0;
       for (const row of lookup.rows) {
         const value = row[column];
         if (typeof value !== "number" || !Number.isFinite(value)) {
-          return problem(`[[sum ${ref}: ${column}]] names a column that is not a number in every row.`);
+          problem(`[[sum ${ref}: ${column}]] names a column that is not a number in every row.`);
+          return;
         }
         total += value;
       }
       const first = lookup.rows[0] ?? {};
       const currency = `${column.slice(0, column.lastIndexOf(".") + 1)}currency`;
       if (column.endsWith("_cents") && lookup.rows.some((row) => row[currency] !== first[currency])) {
-        return problem(`${ref} holds amounts in more than one currency, which do not add up. Look each currency up by itself.`);
+        problem(`${ref} holds amounts in more than one currency, which do not add up. Look each currency up by itself.`);
+        return;
       }
       used.add(ref);
       valued.add(ref);
@@ -1862,23 +1868,25 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       // How the records added up stand goes with it: a sum of requests is not money that came in.
       const status = `${column.slice(0, column.lastIndexOf(".") + 1)}status`;
       const stand = column.endsWith("_cents") ? [...new Set(lookup.rows.map((row) => row[status]).filter((value) => isWords(value)))] : [];
-      const stands = stand.length === 0 ? "" : `, ${said(status)}: ${stand.map((value) => quoted(String(value), showing)).join(", ")}`;
+      const stands = stand.length === 0 ? "" : `, ${said(status)}: ${stand.map((value) => quoted(value, showing)).join(", ")}`;
       parts.push(server(louShown(total, showing, column, first)), server(` (${said(column)}, ${ledger.words(lookup)}${stands})`));
       return;
     }
     const count = COUNT_OF.exec(reference);
     if (count !== null) {
       const lookup = ledger.get(count[1] ?? "");
-      if (lookup === undefined) return problem(`[[${reference}]] names a lookup that was not made.`);
+      if (lookup === undefined) { problem(`[[${reference}]] names a lookup that was not made.`); return; }
       // A search brings back the nearest records there are, however many match, so it has nothing to count.
       if (lookup.tool === "search") {
-        return problem(`${lookup.ref} is a search, which brings back the nearest records and not all of them, so it has no count. Count with "query".`);
+        problem(`${lookup.ref} is a search, which brings back the nearest records and not all of them, so it has no count. Count with "query".`);
+        return;
       }
       if (lookup.kind === "groups") {
         // How many values there are and how many rows there are in all are two numbers, and "count" could be read as either.
-        return problem(
+        problem(
           `${lookup.ref} has a count for each value, not one count. Show them with [[rows ${lookup.ref}: value, count]]. For all of them together, use [[sum ${lookup.ref}: count]].`,
         );
+        return;
       }
       used.add(lookup.ref);
       valued.add(lookup.ref);
@@ -1895,8 +1903,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     const none = NONE_OF.exec(reference);
     if (none !== null) {
       const lookup = ledger.get(none[1] ?? "");
-      if (lookup === undefined) return problem(`[[${reference}]] names a lookup that was not made.`);
-      if (foundBy(lookup) > 0 || lookup.rows.length > 0) return problem(`${lookup.ref} found something, so [[none ${lookup.ref}]] would be wrong.`);
+      if (lookup === undefined) { problem(`[[${reference}]] names a lookup that was not made.`); return; }
+      if (foundBy(lookup) > 0 || lookup.rows.length > 0) { problem(`${lookup.ref} found something, so [[none ${lookup.ref}]] would be wrong.`); return; }
       used.add(lookup.ref);
       nothing = true;
       noned.add(lookup.ref);
@@ -1911,14 +1919,14 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       const [, ref = "", index = "", column = ""] = flag;
       const lookup = ledger.get(ref);
       const row = lookup?.rows[Number(index) - 1];
-      if (lookup === undefined || row === undefined) return problem(`[[${reference}]] names a row that was not looked up.`);
-      if (hidden(lookup, column) || !Object.hasOwn(row, column)) return problem(`[[${reference}]] names a column that ${ref} did not return.${columnsOf(lookup)}`);
+      if (lookup === undefined || row === undefined) { problem(`[[${reference}]] names a row that was not looked up.`); return; }
+      if (hidden(lookup, column) || !Object.hasOwn(row, column)) { problem(`[[${reference}]] names a column that ${ref} did not return.${columnsOf(lookup)}`); return; }
       const text = valuePart(lookup, row, column, showing);
       // Words somebody typed, from a written list: "requested" and "inbound" are the app's own words and give no orders.
-      if (!holds(row, column) || !FLAG_TEXTS.has(ownName(column))) return problem(LOU_FLAG_TEXT_PROBLEM);
+      if (!holds(row, column) || !FLAG_TEXTS.has(ownName(column))) { problem(LOU_FLAG_TEXT_PROBLEM); return; }
       // The note is no way to show a text, and no way to hide one: the person has the whole text above it, and reads it for themselves.
       const key = `${ref}.${index}.${column}`;
-      if (!shownWhole.has(key)) return problem(louFlagShownProblem(reference));
+      if (!shownWhole.has(key)) { problem(louFlagShownProblem(reference)); return; }
       used.add(ref);
       nothing = true;
       // Said once of each text, however often it is pointed at.
@@ -1942,9 +1950,10 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     if (conversion !== null) {
       const worked = louConvert(conversion[1] ?? "", showing.locale);
       if (worked === null) {
-        return problem(
+        problem(
           `[[${reference}]] is not a conversion Loonext can work out. Write an amount and two units of the same kind, as in [[convert 5 gallons to litres]]. It knows: ${LOU_UNITS_KNOWN}.`,
         );
+        return;
       }
       nothing = true;
       parts.push(server(worked.text));
@@ -1959,9 +1968,10 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       return;
     }
     if (/^L\d{1,2}(?:\.\d{1,3})?$/.test(reference)) {
-      return problem("A reference named a row or a lookup and no column, which shows nothing. Name the column, as in [[L1.1.title]], or list rows with [[rows L1: title]].");
+      problem("A reference named a row or a lookup and no column, which shows nothing. Name the column, as in [[L1.1.title]], or list rows with [[rows L1: title]].");
+      return;
     }
-    return problem(
+    problem(
       "A reference in double square brackets was not one of the eight kinds: [[L1.1.title]], [[rows L1: title, due_at]], [[count L1]], [[sum L1: amount_cents]], [[none L1]], [[now]], [[convert 5 gallons to litres]], [[flag L1.1.body]]. Nothing else goes inside them.",
     );
   };

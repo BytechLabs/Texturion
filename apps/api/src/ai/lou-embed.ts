@@ -159,7 +159,7 @@ export function readLouVectors(raw: unknown, count: number): number[][] | null {
   const ordered = inOrder(list);
   if (ordered === null) return null;
   const vectors = ordered.map((item) => vector(item));
-  return vectors.every((item) => item !== null) ? (vectors as number[][]) : null;
+  return vectors.every((item) => item !== null) ? vectors : null;
 }
 
 function reportedTokens(raw: unknown): number | null {

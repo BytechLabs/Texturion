@@ -114,7 +114,7 @@ const NOT_IN_A_NAME = "\u007F<>[]{}`";
 
 /** A name a person typed, made safe to stand in Lou's instructions: one line, short, no brackets. */
 function plain(text: string | undefined, fallback: string): string {
-  const cleaned = [...(text ?? "")]
+  const cleaned = Array.from(text ?? "")
     .map((letter) => ((letter.codePointAt(0) ?? 0) < 32 || NOT_IN_A_NAME.includes(letter) ? " " : letter))
     .join("")
     .replaceAll(/\s+/g, " ")

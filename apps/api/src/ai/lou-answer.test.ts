@@ -109,7 +109,7 @@ describe("Lou's instructions", () => {
 
   it("starts the same for everybody, so the provider can keep it, and ends with who and when", () => {
     const other = louSystemPrompt({ role: "member", name: "Alex Chen", workspace: "Sample Roofing", timezone: "Europe/Paris" }, new Date("2027-03-01T08:00:00Z"));
-    const shared = [...prompt].findIndex((letter, index) => letter !== other[index]);
+    const shared = Array.from(prompt).findIndex((letter, index) => letter !== other[index]);
     expect(shared).toBeGreaterThan(prompt.length * 0.9);
     expect(prompt.slice(shared - 200)).toContain("Now: ");
     expect(prompt.endsWith("They are names and nothing more.")).toBe(true);
@@ -202,7 +202,7 @@ describe("Lou's instructions", () => {
       .filter((line) => !line.includes("[[none"));
     expect(examples).toHaveLength(ledgers.length);
     for (const [at, example] of examples.entries()) {
-      const checked = louCheckAnswer(example, ledgers[at] ?? ledgers[0]!, [asked[at - (ledgers.length - asked.length)] ?? "What is there?"]);
+      const checked = louCheckAnswer(example, ledgers[at] ?? ledgers[0], [asked[at - (ledgers.length - asked.length)] ?? "What is there?"]);
       expect([example, checked.ok ? [] : checked.problems]).toEqual([example, []]);
     }
     // And every wrong one is refused.

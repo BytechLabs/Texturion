@@ -505,7 +505,7 @@ function condition(table: string, raw: unknown, zone: string): LouQuery {
       test = compare(louSql`${col}`, louSql`${value}::date`);
     } else if ((at.kind === "time" || day !== null) && whole) {
       // A whole day of a column that holds times: from where the day begins here to where the next one does.
-      const [start, next] = dayBounds(String(value), zone);
+      const [start, next] = dayBounds(value, zone);
       if (op === "=") test = louSql`(${col} >= ${start} and ${col} < ${next})`;
       else if (op === ">=") test = louSql`${col} >= ${start}`;
       else if (op === "<") test = louSql`${col} < ${start}`;

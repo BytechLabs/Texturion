@@ -133,19 +133,20 @@ function lined(tables) {
   return `{\n${lines.join(",\n")}\n}\n`;
 }
 
+/** @type {{ file: string, made: () => string }[]} */
 const FILES = [
-  [OUT, generate],
-  [FOLLOWS_OUT, () => lined(ask(LOU_FOLLOWS_QUERY))],
+  { file: OUT, made: generate },
+  { file: FOLLOWS_OUT, made: () => lined(ask(LOU_FOLLOWS_QUERY)) },
 ];
 
 const mode = process.argv.at(2);
 if (mode === "--write") {
-  for (const [file, made] of FILES) {
+  for (const { file, made } of FILES) {
     writeFileSync(file, made());
     console.log(`wrote ${file}`);
   }
 } else if (mode === "--check") {
-  for (const [file, made] of FILES) {
+  for (const { file, made } of FILES) {
     if (readFileSync(file, "utf8") !== made()) {
       console.error(`${file} is stale: what lou_reader may read in the local database differs from it.`);
       console.error("Run: node scripts/lou-readable.mjs --write   (then commit the result)");

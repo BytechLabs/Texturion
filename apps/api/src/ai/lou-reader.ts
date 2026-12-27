@@ -261,7 +261,7 @@ export function louScoped(query: LouQuery, pass: string): { text: string; values
 }
 
 /** The database's number for the type of a day with no time of day. */
-const DAY_TYPE = 1082;
+const DAY_TYPE = types.builtins.DATE;
 
 /**
  * How a value of each type is read. A day with no time stays the day as written,
@@ -269,8 +269,8 @@ const DAY_TYPE = 1082;
  * evening before in a workspace to the west of it: a wrong day, shown to a person.
  */
 const LOU_TYPES = {
-  getTypeParser: ((oid: number, format?: "text" | "binary") =>
-    oid === DAY_TYPE ? (value: string) => value : types.getTypeParser(oid, format as "text")) as typeof types.getTypeParser,
+  getTypeParser: ((oid: Parameters<typeof types.getTypeParser>[0], format?: "text" | "binary") =>
+    oid === DAY_TYPE ? (value: string) => value : types.getTypeParser(oid, format)) as typeof types.getTypeParser,
 };
 
 /**
