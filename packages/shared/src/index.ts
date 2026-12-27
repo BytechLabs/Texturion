@@ -503,6 +503,7 @@ export {
   WEBHOOK_TIMEOUT_MS,
   WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS,
   isDeliverableWebhookUrl,
+  isOurOwnHost,
   isWebhookEventType,
   parseWebhookSignatureHeader,
   webhookEventLabelKey,
@@ -529,6 +530,37 @@ export {
   isApiKeyScope,
 } from "./api-keys";
 export type { ApiKeyScope } from "./api-keys";
+export {
+  APP_LIMITS,
+  appLimit,
+  appLimitProblems,
+  EDGE_STEPS_PER_MINUTE,
+  effectiveAppLimit,
+} from "./app-limits";
+export type { AppLimit, AppLimitId, EffectiveAppLimit } from "./app-limits";
+export {
+  APP_NEVER,
+  APP_SCOPE_KINDS,
+  APP_SCOPES,
+  appMayHold,
+  appScopeKind,
+  appScopeProblems,
+  grantableAppScopes,
+  PERSON_APP_DRAFT_SCOPE,
+} from "./app-scopes";
+export type { AppHolder, AppScopeKind, AppScopeRow } from "./app-scopes";
+export {
+  appNameSkeleton,
+  isReservedAppName,
+  REGISTERED_APPS,
+  registeredApp,
+  registeredAppProblems,
+  registeredAppRedirects,
+  registeredAppWebhookHost,
+  RESERVED_APP_NAMES,
+  reservedAppNameProblems,
+} from "./registered-apps";
+export type { RegisteredApp, ReservedAppName } from "./registered-apps";
 
 export {
   SUPPORT_EMAIL,
