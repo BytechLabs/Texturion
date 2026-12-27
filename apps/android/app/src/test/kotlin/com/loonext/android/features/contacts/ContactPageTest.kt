@@ -5,7 +5,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -176,7 +175,7 @@ class ContactPageTest {
         compose.onAllNodesWithText("Opted out", substring = true).assertCountEquals(1)
         compose.onNodeWithText("Someone here recorded this, so you can undo it.").assertExists()
         compose.onNodeWithText("Mark opted in again").assertExists()
-        compose.onNodeWithText("Call").assertIsNotEnabled()
+        compose.onNodeWithText("Call").assertDoesNotExist()
     }
 
     @Test
