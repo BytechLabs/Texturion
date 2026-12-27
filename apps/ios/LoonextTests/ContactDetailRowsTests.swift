@@ -63,7 +63,7 @@ final class ContactDetailRowsTests: XCTestCase {
             let somebody = try contact(zone.map { #","timezone_resolved":"\#($0)""# } ?? "")
             return theirClock(somebody, locale: locale, now: now, timeZone: toronto)
         }
-        XCTAssertEqual(try clock("America/Vancouver"), "9:00 AM there")
+        XCTAssertEqual(try clock("America/Los_Angeles"), "9:00 AM there")
         XCTAssertEqual(try clock("America/Halifax", MessageLocale.frCA), "13 h 00 là-bas")
         XCTAssertNil(try clock("America/Toronto"))
         XCTAssertNil(try clock("America/New_York"))
