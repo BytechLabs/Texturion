@@ -584,7 +584,8 @@ export class TelnyxMock {
       }
       return Response.json(
         { errors: [{ code: "test_unhandled", title: `no handler for ${request.method} ${url.pathname}` }] },
-        { status: 500 },
+        // Not a 500: a read would be asked again, and wait between the tries.
+        { status: 501 },
       );
     };
   }

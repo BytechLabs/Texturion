@@ -169,6 +169,15 @@ export function allowsCarrierReceiptLookup(env: Env): boolean {
   return deployEnv(env) === "production";
 }
 
+/**
+ * Production answers a public API request only when it can count it. The
+ * counter is a binding from wrangler.jsonc, so a laptop and the test suite run
+ * without one.
+ */
+export function requiresRequestCounters(env: Env): boolean {
+  return deployEnv(env) === "production";
+}
+
 /** Chrome's subscription is bound to the VAPID key, so keep its Google audience at the relay. */
 export function webPushRoute(env: Env, endpoint: URL): { url: string; bearer?: string } | null {
   if (deployEnv(env) !== "rig" || endpoint.hostname !== "fcm.googleapis.com") {

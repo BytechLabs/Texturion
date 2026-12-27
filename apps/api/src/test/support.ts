@@ -437,3 +437,20 @@ export function clearedFor(destinationE164: string): SendClearance {
 export function exportPartText(body: string | Uint8Array): string {
   return typeof body === "string" ? body : new TextDecoder().decode(body);
 }
+
+/**
+ * Runs work that asks Telnyx again after a passing error, without the wait
+ * between the tries.
+ */
+export async function withoutRetryWaits<T>(work: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const progress = { settled: false };
+    const running = work().finally(() => { progress.settled = true; });
+    running.catch(() => {});
+    while (!progress.settled) await vi.advanceTimersByTimeAsync(100);
+    return await running;
+  } finally {
+    vi.useRealTimers();
+  }
+}

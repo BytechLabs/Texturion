@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { captured, exceptionsCaptured, noticesCaptured, resetCaptures } from "../test/capture-mock";
 import { supabaseStub } from "../test/routes-harness";
-import { completeEnv, stubFetch } from '../test/support';
+import { completeEnv, stubFetch, withoutRetryWaits } from '../test/support';
 import type { FetchRoute } from '../test/support';
 import { reconcileOptOuts } from "./opt-out-reconcile";
 import { EMAIL_URL } from "../test/email-support";
@@ -214,7 +214,7 @@ describe("reconcileOptOuts (#331)", () => {
     });
     stubFetch(...routes);
 
-    const summary = await reconcileOptOuts(env);
+    const summary = await withoutRetryWaits(() => reconcileOptOuts(env));
 
     expect(summary).toMatchObject({ companies: 2, failed: 2, recorded: 0 });
     expect(exceptionsCaptured().map((entry) => entry.context)).toEqual([

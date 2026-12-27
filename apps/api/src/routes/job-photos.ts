@@ -46,7 +46,6 @@ import { requireConversationAccess } from "../auth/number-access";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
-import { dispositionOptions } from "../storage/disposition";
 import { ApiError, errorResponse } from "../http/errors";
 import {
   callerCountry,
@@ -60,6 +59,7 @@ import {
   revokePublicLink,
 } from "../public-links/tokens";
 import { loadSendView, sendTextToConversation } from "../messaging/send-text";
+import { signObjects } from "./attachments";
 import { parseJsonBody, parseOptionalJsonBody, pathUuid, unwrap } from "./core/http";
 import { requireTask } from "./task-activity";
 import { jobPhotosSms, resolveLocale, WORK_PHASES } from "@loonext/shared";
@@ -599,29 +599,40 @@ async function loadSharedPhotos(
   // ONE claim for the page, before anything is signed.
   if (!(await claimLinkEgress(db, linkId, companyId, served))) return null;
 
+  // Every one of these is an image by the filter above, so the links open the photo
+  // rather than save it (#317).
+  const sign = (files: readonly { row: FileRow; path: string }[]) =>
+    signObjects(db, files.map(({ row, path }) => ({
+      bucket: "attachments",
+      path,
+      ttlSeconds: SHARED_PHOTO_TTL_SECONDS,
+      contentType: row.content_type,
+    })));
+  const signed = await sign(served);
+
+  // A photo whose preview is gone is shown whole, as long as the link has downloads left.
+  const wholes = served.flatMap(({ row, path }, index) => {
+    const result = signed[index];
+    return "error" in result && result.isGone && path !== row.storage_path
+      ? [{ row, index, path: row.storage_path, bytes: row.size_bytes }]
+      : [];
+  });
+  if (wholes.length > 0 && (await claimLinkEgress(db, linkId, companyId, wholes))) {
+    for (const [position, result] of (await sign(wholes)).entries()) signed[wholes[position].index] = result;
+  }
+
   const photos: SharedPhoto[] = [];
-  for (const { row, path } of served) {
-    // #317: the disposition travels with the mint rather than being a boolean
-    // somebody has to remember to invert. Every one of these is an image by the
-    // filter above, so it resolves to inline — which is the point, since the page
-    // renders them rather than downloading them.
-    const { data: signed } = await db.storage
-      .from("attachments")
-      .createSignedUrl(
-        path,
-        SHARED_PHOTO_TTL_SECONDS,
-        dispositionOptions(row.content_type),
-      );
-    if (!signed?.signedUrl) continue;
+  for (const [index, { row }] of served.entries()) {
+    const result = signed[index];
     const note = byNote.get(row.owner_id);
-    if (!note) continue;
+    if ("error" in result || !note) continue;
     photos.push({
       id: row.id,
       work_phase: note.work_phase,
       // The NOTE's time, not the file's: a visit is when the tech was there, and
       // an upload that finished later did not happen later.
       taken_at: note.created_at,
-      url: signed.signedUrl,
+      url: result.url,
     });
   }
 
