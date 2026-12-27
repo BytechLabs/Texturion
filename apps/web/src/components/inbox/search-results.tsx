@@ -2,10 +2,11 @@
 
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { ResultsStatus } from "@/components/ui/results-status";
-import { Lock, MessageSquarePlus, SearchX } from "lucide-react";
+import { Lock, SearchX } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 
+import { ContactSigns } from "@/components/blocked/contact-signs";
 import { useCanOpenSettings } from "@/components/settings/settings-link-guard";
 import { useT } from "@/i18n/provider";
 import { useInboxSearch } from "@/lib/api/search";
@@ -13,7 +14,6 @@ import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { trackThreadLinkFocus, useInboxFocus } from "@/lib/inbox/navigation-focus";
 import { Timestamp } from "@/components/ui/timestamp";
 
-import { StatusPill } from "./status-pill";
 import { inboxHref } from "@/lib/inbox/thread-href";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
@@ -200,8 +200,9 @@ export function SearchResults({
               className="flex items-center gap-3 border-b border-border-subtle px-4 py-3 transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-foreground">
-                  {contactDisplayName(hit.contact)}
+                <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+                  <span className="truncate">{contactDisplayName(hit.contact)}</span>
+                  <ContactSigns contact={{ ...hit.contact, opted_out: hit.opted_out }} />
                 </span>
                 <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
                   {/* The matched message is an internal note (D29 direction) —
@@ -213,19 +214,16 @@ export function SearchResults({
                       aria-label={t("inbox.rowNoteAria")}
                     />
                   )}
-                  <span className="min-w-0 truncate">
+                  <span className="line-clamp-2 min-w-0">
                     {renderSnippet(hit.snippet)}
                   </span>
                 </span>
               </span>
-              <span className="flex shrink-0 flex-col items-end gap-1">
-                <Timestamp
-                  at={hit.matched_at}
-                  style="short"
-                  className="text-xs text-foreground-tertiary"
-                />
-                <StatusPill status={hit.status} />
-              </span>
+              <Timestamp
+                at={hit.matched_at}
+                style="short"
+                className="shrink-0 self-start text-xs text-muted-foreground"
+              />
             </Link>
           ))}
         </section>
@@ -236,35 +234,29 @@ export function SearchResults({
             {t("inbox.searchContactsHeading")}
           </h3>
           {contacts.map((contact) => {
-            const compose = inboxHref({ conversationId: "new", listQuery, contactId: contact.id });
             const thread = contact.conversation?.id;
+            const start = contact.opted_out
+              ? `/contacts/${contact.id}`
+              : inboxHref({ conversationId: "new", listQuery, contactId: contact.id });
             return (
               <div key={contact.id} className="group/phone flex items-center border-b border-border-subtle">
                 <Link
-                  href={thread ? inboxHref({ conversationId: thread, listQuery }) : compose}
+                  href={thread ? inboxHref({ conversationId: thread, listQuery }) : start}
                   data-thread-id={thread}
                   data-inbox-result={thread ? `contact:${contact.id}` : undefined}
                   onClick={thread ? handleThreadLinkClick : undefined}
                   className="flex min-w-0 flex-1 flex-col gap-0.5 px-4 py-3 transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
-                  <span className="truncate text-sm font-medium text-foreground">
-                    {contactDisplayName(contact)}
+                  <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+                    <span className="truncate">{contactDisplayName(contact)}</span>
+                    <ContactSigns contact={contact} />
                   </span>
-                  <span className="truncate text-xs tabular-nums text-foreground-tertiary">
+                  <span className="truncate text-xs tabular-nums text-muted-foreground">
                     {contact.matched_line ?? formatPhone(contact.phone_e164)}
                   </span>
                 </Link>
                 {(!contact.name || !contact.matched_line) && (
                   <CopyablePhoneNumber number={contact.phone_e164} iconOnly inRow className="p-2" />
-                )}
-                {thread && (
-                  <Link
-                    href={compose}
-                    aria-label={t("recordMenu.text")}
-                    className="grid min-h-11 min-w-11 place-items-center text-muted-foreground hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  >
-                    <MessageSquarePlus className="size-4" strokeWidth={1.75} aria-hidden />
-                  </Link>
                 )}
               </div>
             );

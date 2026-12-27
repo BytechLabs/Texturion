@@ -11878,6 +11878,7 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **The task list has one row under its title**: whose tasks, and search and filter. A task nobody has shows nothing where the initials go: its menu and the task itself assign it, and so does pointing at the row on a computer. Under Today and Tomorrow a row says only the time, and under Overdue only the date. Anywhere without that heading a late task says "Was due", so its colour isn't the only sign.
 - **The inbox starts with what it shows**, such as "All", in the place of a title. Saved views are in that same list, under the built-in ones, with "Save these filters" only while filters are on. The button that held them is gone. While one is on, its name says what is filtered and no second row repeats it.
 - **Unread has one sign**, the bold name with a dot by the time.
+- **A search looks through everything**, so while it runs the list's name and its filters are gone. They are back once it is cleared. A contact it finds is one row that opens the conversation, or their own page when they opted out and there is none. Everything it finds says who is blocked or opted out.
 - A row stays shaded while its menu is open, so it is clear which one the menu is for.
 
 ## D267 - Lou is an agent that proposes, and a person presses (amends D214)

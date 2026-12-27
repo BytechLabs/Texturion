@@ -98,7 +98,7 @@ class ScheduledInboxTest {
                                     onDestinationConsumed = {},
                                     onOpenThread = { _, _, _ -> },
                                     onOpenTask = {},
-                                    onComposeNew = {},
+                                    onComposeNew = {}, onOpenContact = {},
                                     onOpenTeam = {},
                                     phoneLineId = "line-a",
                                     scheduledOpen = scheduledOpen,

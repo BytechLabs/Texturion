@@ -19,6 +19,7 @@ struct SearchConversationHit: Codable, Sendable {
     let id: String
     let status: String
     @Default<DefaultFalse> var is_spam: Bool
+    var opted_out: Bool?
     let last_message_at: String
     let contact: ContactSummary
     let matched_message_id: String

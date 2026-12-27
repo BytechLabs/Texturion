@@ -24,6 +24,7 @@ data class SearchConversationHit(
     val id: String,
     val status: String,
     val is_spam: Boolean = false,
+    val opted_out: Boolean = false,
     val last_message_at: String,
     val contact: ContactSummary,
     val matched_message_id: String,

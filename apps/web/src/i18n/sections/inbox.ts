@@ -25,6 +25,7 @@ import type { Translated } from "../translated";
 export const inboxEn = {
   // --- The list pane's own chrome (inbox-pane.tsx) --------------------------
   title: "Inbox",
+  searchTitle: "Search",
   displayOptions: "Display options",
   displayPreview: "Preview",
   displayCompact: "Compact",
@@ -150,8 +151,6 @@ export const inboxEn = {
   segmentAll: "All",
   segmentClosed: "Closed",
   statusTablistAria: "Conversation status",
-  searchPausesFilters:
-    "Search looks through every conversation, so these filters are paused.",
   searchPlaceholder: "Search name, number or address",
   searchAria: "Search conversations and contacts",
   clearSearchAria: "Clear search",
@@ -299,7 +298,7 @@ export const inboxEn = {
   searchScopeTexts: "Texts",
   searchMore: "More results",
   searchConversationsAria: "Matching conversations",
-  searchConversationsHeading: "Conversations",
+  searchConversationsHeading: "Texts",
   searchContactsAria: "Matching contacts",
   searchContactsHeading: "Contacts",
 
@@ -503,6 +502,7 @@ export const inboxEn = {
 export const inboxFr: Translated<typeof inboxEn> = {
   // --- The list pane's own chrome -------------------------------------------
   title: "Boîte de réception",
+  searchTitle: "Rechercher",
   displayOptions: "Options d’affichage",
   displayPreview: "Aperçu",
   displayCompact: "Compact",
@@ -616,9 +616,6 @@ export const inboxFr: Translated<typeof inboxEn> = {
   segmentAll: "Toutes",
   segmentClosed: "Fermées",
   statusTablistAria: "Statut des conversations",
-  searchPausesFilters:
-    "La recherche parcourt toutes les conversations, alors ces filtres sont " +
-    "en pause.",
   searchPlaceholder: "Chercher un nom, un numéro ou une adresse",
   searchAria: "Rechercher des conversations et des contacts",
   clearSearchAria: "Effacer la recherche",
@@ -762,7 +759,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   searchScopeTexts: "Textos",
   searchMore: "Plus de résultats",
   searchConversationsAria: "Conversations correspondantes",
-  searchConversationsHeading: "Conversations",
+  searchConversationsHeading: "Textos",
   searchContactsAria: "Contacts correspondants",
   searchContactsHeading: "Contacts",
 

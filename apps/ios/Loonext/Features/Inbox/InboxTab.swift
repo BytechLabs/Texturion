@@ -2364,11 +2364,18 @@ private struct InboxFilterSheet: View {
 
 // MARK: - Search results
 
-/// ts_headline wraps matches in <b>…</b>; render plain on mobile.
-private func stripHighlight(_ snippet: String) -> String {
-    snippet
-        .replacingOccurrences(of: "<b>", with: "")
-        .replacingOccurrences(of: "</b>", with: "")
+/// The server wraps what matched in <b>…</b>. It is shown in bold, so a found text says why it was found.
+private func foundText(_ snippet: String) -> AttributedString {
+    var shown = AttributedString()
+    for (index, part) in snippet.replacingOccurrences(of: "</b>", with: "<b>").components(separatedBy: "<b>").enumerated() {
+        var piece = AttributedString(part)
+        if index % 2 == 1 {
+            piece.font = Font.golos(12, weight: .semibold)
+            piece.foregroundColor = BrandColor.ink
+        }
+        shown += piece
+    }
+    return shown
 }
 
 @MainActor
@@ -2543,7 +2550,7 @@ private struct SearchResultsPane: View {
                                 )
                                 .font(.golos(13, weight: .semibold))
                                 .foregroundStyle(BrandColor.ink)
-                                Text(stripHighlight(hit.snippet))
+                                Text(foundText(hit.snippet))
                                     .font(.golos(12))
                                     .foregroundStyle(BrandColor.muted600)
                                     .lineLimit(2)
@@ -2566,7 +2573,7 @@ private struct SearchResultsPane: View {
                                 Text(hit.name)
                                     .font(.golos(13, weight: .semibold))
                                     .foregroundStyle(BrandColor.ink)
-                                Text(stripHighlight(hit.snippet))
+                                Text(foundText(hit.snippet))
                                     .font(.golos(12))
                                     .foregroundStyle(BrandColor.muted600)
                                     .lineLimit(2)
@@ -2598,16 +2605,21 @@ private struct SearchResultsPane: View {
             HStack(spacing: 11) {
                 InitialsAvatar(name: name, size: 38)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name)
-                        .font(.golos(13.5, weight: .semibold))
-                        .foregroundStyle(BrandColor.ink)
+                    HStack(spacing: 6) {
+                        Text(name)
+                            .font(.golos(13.5, weight: .semibold))
+                            .foregroundStyle(BrandColor.ink)
+                            .lineLimit(1)
+                        if controller.blockedPhones.contains(hit.contact.phone_e164) { BlockedBadge() }
+                        if hit.opted_out == true { OptedOutBadge() }
+                    }
                     Text(
-                        (
+                        AttributedString(
                             hit.direction == "note"
                                 ? AppStrings.translate(appLocale, "inbox.searchNotePrefix")
                                 : ""
                         )
-                            + stripHighlight(hit.snippet)
+                            + foundText(hit.snippet)
                     )
                     .font(.golos(12))
                     .foregroundStyle(BrandColor.muted600)
@@ -2626,51 +2638,38 @@ private struct SearchResultsPane: View {
 
     private func contactHit(_ contact: SearchContactHit) -> some View {
         let name = contact.name ?? formatPhone(contact.phone_e164)
-        return HStack {
-            Button {
-                if let conversation = contact.conversation {
-                    onOpenConversation(conversation.id, nil)
-                } else {
-                    onTextContact(contact.id)
-                }
-            } label: {
-                HStack(spacing: 11) {
-                    InitialsAvatar(name: name, size: 38)
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            Text(name)
-                                .font(.golos(13.5, weight: .semibold))
-                                .foregroundStyle(BrandColor.ink)
-                                .lineLimit(1)
-                            if controller.blockedPhones.contains(contact.phone_e164) { BlockedBadge() }
-                            if contact.opted_out == true { OptedOutBadge() }
-                        }
-                        Text(contact.matched_line ?? formatPhone(contact.phone_e164))
-                            .font(.golos(11.5))
-                            .monospacedDigit()
-                            .foregroundStyle(BrandColor.muted400)
+        return Button {
+            if let conversation = contact.conversation {
+                onOpenConversation(conversation.id, nil)
+            } else if contact.opted_out == true {
+                AppRouter.shared.openContactId = contact.id
+            } else {
+                onTextContact(contact.id)
+            }
+        } label: {
+            HStack(spacing: 11) {
+                InitialsAvatar(name: name, size: 38)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(name)
+                            .font(.golos(13.5, weight: .semibold))
+                            .foregroundStyle(BrandColor.ink)
                             .lineLimit(1)
+                        if controller.blockedPhones.contains(contact.phone_e164) { BlockedBadge() }
+                        if contact.opted_out == true { OptedOutBadge() }
                     }
-                    Spacer()
+                    Text(contact.matched_line ?? formatPhone(contact.phone_e164))
+                        .font(.golos(11.5))
+                        .monospacedDigit()
+                        .foregroundStyle(BrandColor.muted600)
+                        .lineLimit(1)
                 }
-                .contentShape(Rectangle())
+                Spacer()
             }
-            .buttonStyle(.plain)
-            .phoneNumberCopyOnHold(contact.phone_e164)
-
-            if contact.conversation != nil {
-                Button {
-                    onTextContact(contact.id)
-                } label: {
-                    Image(systemName: "square.and.pencil")
-                        .font(.scaled(IconSize.small, weight: .medium))
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(AppStrings.translate(appLocale, "recordMenu.text"))
-            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .phoneNumberCopyOnHold(contact.phone_e164)
     }
 
     @ViewBuilder
