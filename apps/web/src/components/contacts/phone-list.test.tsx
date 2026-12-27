@@ -179,6 +179,15 @@ describe("#291 the other numbers", () => {
     );
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions for (416) 555-0166" }), { key: "Enter" });
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove (416) 555-0166" }));
-    expect(removePhone).toHaveBeenCalledWith("p2");
+    expect(removePhone).toHaveBeenCalledWith("p2", expect.anything());
+  });
+
+  it("PL-8: says why a number couldn't be removed", () => {
+    removePhone.mockImplementation((_id: string, { onError }: { onError: (error: Error) => void }) =>
+      onError(new ApiError("conflict", "There is a conversation with this number.", 409)));
+    render(<PhoneList contact={contact([{ id: "p1", phone_e164: "+14165550177", label: null, created_at: "2026-08-01T09:00:00Z" }])} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions for (416) 555-0177" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove (416) 555-0177" }));
+    expect(toastError).toHaveBeenCalledExactlyOnceWith("There is a conversation with this number.");
   });
 });

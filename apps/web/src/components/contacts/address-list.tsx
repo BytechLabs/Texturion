@@ -41,6 +41,9 @@ export function AddressList({ contact }: { contact: ContactDetail }) {
   const [draftLabel, setDraftLabel] = useState("");
   const [draftAddress, setDraftAddress] = useState("");
 
+  const onError = (error: Error) =>
+    toast.error(error instanceof ApiError ? error.message : t("common.somethingWentWrong"));
+
   async function submit() {
     const address = draftAddress.trim();
     if (!address) return;
@@ -76,7 +79,7 @@ export function AddressList({ contact }: { contact: ContactDetail }) {
               group: "primary",
               allowed: !entry.is_primary,
               disabled: update.isPending,
-              onSelect: () => update.mutate({ addressId: entry.id, is_primary: true }),
+              onSelect: () => update.mutate({ addressId: entry.id, is_primary: true }, { onError }),
             },
             {
               id: "remove",
@@ -85,7 +88,7 @@ export function AddressList({ contact }: { contact: ContactDetail }) {
               allowed: true,
               destructive: true,
               disabled: remove.isPending,
-              onSelect: () => remove.mutate(entry.id),
+              onSelect: () => remove.mutate(entry.id, { onError }),
             },
           ]}
         />

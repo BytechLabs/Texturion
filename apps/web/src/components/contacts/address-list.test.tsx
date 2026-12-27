@@ -5,10 +5,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AddressList } from "./address-list";
 import type { ContactDetail } from "@/lib/api/types";
 
+const { toastError, refuse } = vi.hoisted(() => ({
+  toastError: vi.fn(),
+  refuse: (_input: unknown, options?: { onError?: (error: Error) => void }) => options?.onError?.(new Error("Failed to fetch")),
+}));
+
+vi.mock("sonner", () => ({ toast: { error: toastError } }));
 vi.mock("@/lib/api/contacts", () => ({
   useAddContactAddress: () => ({ isPending: false, mutateAsync: vi.fn() }),
-  useUpdateContactAddress: () => ({ isPending: false, mutate: vi.fn() }),
-  useRemoveContactAddress: () => ({ isPending: false, mutate: vi.fn() }),
+  useUpdateContactAddress: () => ({ isPending: false, mutate: refuse }),
+  useRemoveContactAddress: () => ({ isPending: false, mutate: refuse }),
 }));
 
 
@@ -77,5 +83,19 @@ describe("#291 the address list", () => {
     };
     expect(menu("12 Elm St")).toEqual(["Remove 12 Elm St"]);
     expect(menu("99 Oak Ave")).toEqual(["Make it the main one", "Remove 99 Oak Ave"]);
+  });
+
+  it.each(["Make it the main one", "Remove 99 Oak Ave"])("AL-4: says so when \"%s\" fails", (action) => {
+    toastError.mockClear();
+    render(
+      <AddressList
+        contact={contact([
+          { id: "a2", label: null, address: "99 Oak Ave", is_primary: false, created_at: "2026-08-02T00:00:00Z" },
+        ])}
+      />,
+    );
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions for 99 Oak Ave" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: action }));
+    expect(toastError).toHaveBeenCalledExactlyOnceWith("Something went wrong. Try again.");
   });
 });
