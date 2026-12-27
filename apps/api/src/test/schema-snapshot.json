@@ -872,6 +872,7 @@
     "lapsed_text_enablement_orders": [[{"name":"p_phone_e164","hasDefault":true},{"name":"p_company_id","hasDefault":true}]],
     "live_contact_id": [[{"name":"p_id","hasDefault":false}]],
     "lock_contact_numbers": [[{"name":"p_company_id","hasDefault":false}]],
+    "lou_company_id": [[]],
     "mailbox_of": [[{"name":"p_email","hasDefault":false}]],
     "member_may_text_from": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":false},{"name":"p_phone_number_id","hasDefault":false}]],
     "member_number_access_explained": [[{"name":"p_user_id","hasDefault":false},{"name":"p_company_id","hasDefault":false}]],

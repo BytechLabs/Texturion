@@ -69,6 +69,18 @@ const envSchema = z.object({
   SUPABASE_URL: z.url(),
   SUPABASE_SECRET_KEY: z.string().min(1),
   SUPABASE_JWKS_URL: z.url(),
+  /**
+   * Lou's read-only database client (ai/lou-reader.ts). BOTH OPTIONAL, and
+   * that is the switch: with either unset Lou cannot read the database at all.
+   * There is no fallback to the secret key.
+   *
+   * The publishable key gets a request to the database as nobody. The pass,
+   * signed with LOU_PASS_SIGNING_KEY, then names the role and the one
+   * workspace. The signing key is a private JWK that Supabase has been told to
+   * trust, or the local stack's shared secret.
+   */
+  SUPABASE_PUBLISHABLE_KEY: z.string().min(1).optional(),
+  LOU_PASS_SIGNING_KEY: z.string().min(1).optional(),
   TELNYX_API_KEY: z.string().min(1),
   TELNYX_PUBLIC_KEY: z.string().min(1),
   /**
