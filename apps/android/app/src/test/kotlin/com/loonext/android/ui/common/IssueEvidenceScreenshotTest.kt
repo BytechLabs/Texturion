@@ -1769,12 +1769,12 @@ class IssueEvidenceScreenshotTest {
     }
     @Test
     fun `new-text matches`() {
-        extraJson["/v1/contacts"] = page(contactRows().filter { it.id in listOf("p5", "p6", "p11") })
-        extraJson["/v1/blocked-senders"] = """{"data":[{"id":"b1","phone_e164":"+14155550112"}],"next_cursor":null}"""
+        extraJson["/v1/contacts"] = page(contactRows().filter { it.id in listOf("p5", "p6", "p10") })
+        extraJson["/v1/blocked-senders"] = """{"data":[{"id":"b1","phone_e164":"+14155550170"}],"next_cursor":null}"""
         extraJson["/v1/me"] = Json.encodeToString(previewMe().copy(company = previewCompany()))
         shoot("new-text-matches", dark = false, settle = true, afterShow = {
             compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
-            compose.onAllNodes(hasSetTextAction())[0].performTextInput("mar")
+            compose.onAllNodes(hasSetTextAction())[0].performTextInput("in")
             waitForText("Marcus Bell")
         }) {
             NewConversationScreen(graph, "co_1", previewMe(), prefillContactId = null, onCreated = {}, onBack = {})
