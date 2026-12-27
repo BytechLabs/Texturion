@@ -42,7 +42,7 @@ export function AddressList({ contact }: { contact: ContactDetail }) {
   const [draftAddress, setDraftAddress] = useState("");
 
   const onError = (error: Error) =>
-    toast.error(error instanceof ApiError ? error.message : t("common.somethingWentWrong"));
+    toast.error(error instanceof ApiError ? error.message : t("common.saveFailed"));
 
   async function submit() {
     const address = draftAddress.trim();

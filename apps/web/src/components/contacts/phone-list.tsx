@@ -39,7 +39,7 @@ export function PhoneList({ contact }: { contact: ContactDetail }) {
   const [draftPhone, setDraftPhone] = useState("");
 
   const onError = (error: Error) =>
-    toast.error(error instanceof ApiError ? error.message : t("common.somethingWentWrong"));
+    toast.error(error instanceof ApiError ? error.message : t("common.saveFailed"));
 
   async function submit() {
     const phone = draftPhone.trim();

@@ -108,7 +108,7 @@ describe("a reminder", () => {
 
 describe("a message", () => {
   it.each([
-    ["marked done", () => useSetMessageDone(CONVERSATION), { messageId: "m-1", done: true }, "Something went wrong. Try again."],
+    ["marked done", () => useSetMessageDone(CONVERSATION), { messageId: "m-1", done: true }, "Couldn't save that. Try again."],
     ["pinned", () => useSetMessagePinned(CONVERSATION), { messageId: "m-1", pinned: true }, "Couldn't update pin."],
   ] as [string, () => ReturnType<typeof useSetMessageDone>, { messageId: string; done: boolean }, string][])(
     "says so when it couldn't be %s, and why when the server knows",

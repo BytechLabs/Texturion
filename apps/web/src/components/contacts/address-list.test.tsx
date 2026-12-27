@@ -96,6 +96,6 @@ describe("#291 the address list", () => {
     );
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions for 99 Oak Ave" }), { key: "Enter" });
     fireEvent.click(screen.getByRole("menuitem", { name: action }));
-    expect(toastError).toHaveBeenCalledExactlyOnceWith("Something went wrong. Try again.");
+    expect(toastError).toHaveBeenCalledExactlyOnceWith("Couldn't save that. Try again.");
   });
 });

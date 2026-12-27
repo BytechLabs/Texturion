@@ -396,7 +396,7 @@ export function useSetMessageDone(conversationId: string) {
       };
     },
     onError: (error, input, context) => {
-      toast.error(error instanceof ApiError ? error.message : t("common.somethingWentWrong"));
+      toast.error(error instanceof ApiError ? error.message : t("common.saveFailed"));
       if (context?.threadInverse) {
         queryClient.setQueryData<ThreadData>(
           keys.thread(companyId, conversationId),
