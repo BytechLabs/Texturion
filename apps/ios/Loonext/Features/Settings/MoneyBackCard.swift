@@ -45,7 +45,7 @@ struct MoneyBackCard: View {
             } else {
                 Text(t("settings.moneyBackOffer", ["date": day(moneyBack.until)]))
                     .font(.golos(15))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(BrandColor.muted600)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(t("settings.moneyBackAction")) { confirming = true }
                     .buttonStyle(.secondary)

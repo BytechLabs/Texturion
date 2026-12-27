@@ -295,9 +295,13 @@ class ForYouPageTest {
     @Test
     fun `a quote that never arrived is sent again from its row`() {
         open()
+        compose.keepPicture("for you, one not delivered")
+        assertShown("1 not delivered")
         press("Quotes to follow up")
+        assertGone("1 not delivered")
         scrollTo("Nina Cole")
         assertShown("Not delivered")
+        assertTrue(top("Nina Cole") < top("Ada Bell"))
         press("Nina Cole")
         // They never got it, so there is nothing to remind them of.
         assertGone("Send a reminder")

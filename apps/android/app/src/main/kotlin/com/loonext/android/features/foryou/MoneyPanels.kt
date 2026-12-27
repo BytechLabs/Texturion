@@ -40,21 +40,23 @@ internal fun MoneyOwedPanel(
     onOpenConversation: (String) -> Unit,
 ) {
     var showsAll by rememberSaveable { mutableStateOf(false) }
-    val rows = if (showsAll) owed.data else owed.data.firstMenuRows()
+    val all = owed.data.sortedBy { it.failed_text == null }
+    val rows = if (showsAll) all else all.firstMenuRows()
     val locale = LocalAppLocale.current
-    val late = owed.data.count(::isLate)
+    val late = all.count(::isLate)
     PanelSection(
         t("payments.owedTitle"),
         figure = owed.totals.joinToString(" + ") {
             formatMoney(it.amount_cents.toInt(), billingCurrencyOrNull(it.currency) ?: BillingCurrency.USD, locale = locale)
         },
         alert = if (late > 0) t("inbox.forYouLate", "count" to late.toString()) else null,
+        failure = lostWords(all.count { it.failed_text != null }),
     ) {
         rows.forEachIndexed { index, row ->
             if (index > 0) RowDivider()
             MoneyOwedRow(row, changer, onOpen = { onOpenConversation(row.conversation_id) })
         }
-        if (owed.data.size > rows.size) ShowAllRow(owed.data.size) { showsAll = true }
+        if (all.size > rows.size) ShowAllRow(all.size) { showsAll = true }
     }
 }
 
@@ -97,6 +99,10 @@ private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: 
     )
 }
 
+/** What never arrived is said on the closed line too, and stands first once it is open. */
+@Composable
+private fun lostWords(count: Int): String? = if (count > 0) t("inbox.forYouLost", "count" to count.toString()) else null
+
 /** Quotes nobody has answered yet, oldest first: one sent this morning needs nothing (#287). */
 @Composable
 internal fun OutstandingQuotesPanel(
@@ -105,9 +111,13 @@ internal fun OutstandingQuotesPanel(
     onOpenConversation: (String) -> Unit,
 ) {
     var showsAll by rememberSaveable { mutableStateOf(false) }
-    val waiting = quotes.sortedWith(compareBy(nullsLast()) { it.sent_at })
+    val waiting = quotes.sortedWith(compareBy<Quote> { it.failed_text == null }.thenBy(nullsLast()) { it.sent_at })
     val rows = if (showsAll) waiting else waiting.firstMenuRows()
-    PanelSection(t("quotes.outstandingTitle"), figure = waiting.size.toString()) {
+    PanelSection(
+        t("quotes.outstandingTitle"),
+        figure = waiting.size.toString(),
+        failure = lostWords(waiting.count { it.failed_text != null }),
+    ) {
         rows.forEachIndexed { index, quote ->
             if (index > 0) RowDivider()
             OutstandingQuoteRow(quote, chaser, onOpen = { onOpenConversation(quote.conversation_id) })

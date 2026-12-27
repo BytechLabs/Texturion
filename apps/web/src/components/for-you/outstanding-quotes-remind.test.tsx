@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api/error";
 import type { Quote } from "@/lib/api/quotes";
 
 import { OutstandingQuotesSection } from "./outstanding-quotes-section";
+import { PanelLines } from "./section";
 
 const world = vi.hoisted(() => ({
   rows: [] as Quote[],
@@ -179,4 +180,18 @@ it("shows the rest when asked", () => {
   expect(screen.queryByText("Work 8")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Show all 9" }));
   expect(screen.getByText("Work 8")).toBeInstanceOf(Element);
+});
+
+it("says on the closed line that a quote never arrived, and puts that one first", () => {
+  world.rows = [
+    quote({ id: "old", contact: { name: "Old Waiting", phone_e164: "+14155550100" }, sent_at: "2026-08-01T09:00:00Z" }),
+    quote({ id: "lost", contact: { name: "Nina Cole", phone_e164: "+14155550101" }, failed_text: { message_id: "m1", send_again: true } }),
+  ];
+  render(<PanelLines><OutstandingQuotesSection /></PanelLines>);
+  const line = screen.getByRole("button", { name: /Quotes to follow up/ });
+  expect(line.textContent).toContain("1 not delivered");
+  fireEvent.click(line);
+  expect(line.textContent).not.toContain("not delivered");
+  const names = screen.getAllByText(/Old Waiting|Nina Cole/).map((name) => name.textContent);
+  expect(names).toEqual(["Nina Cole", "Old Waiting"]);
 });
