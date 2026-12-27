@@ -1741,6 +1741,43 @@ describe("POST /v1/contacts/import (O/A, CSV)", () => {
     expect(res.status).toBe(403);
   });
 
+  it.each([
+    {
+      door: "import",
+      name: "customers.csv",
+      text: "Téléphone;Prénom\r\n4165550182;Hélène\r\n",
+      answers: [["column", "0:phone:Téléphone"], ["column", "1:name:Prénom"]],
+    },
+    {
+      door: "import-vcard",
+      name: "contacts.vcf",
+      text: "BEGIN:VCARD\r\nFN:Hélène\r\nTEL:4165550182\r\nEND:VCARD\r\n",
+      answers: [],
+    },
+  ])("$door reads the letters Excel saves in Windows", async ({ door, name, text, answers }) => {
+    const sb = stubWithRole("admin");
+    noStandingOptOuts(sb);
+    sb.on("GET", "/rest/v1/contacts", () => []);
+    sb.on("POST", "/rest/v1/contacts", () => [{ id: CONTACT_ID, phone_e164: "+14165550182" }]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    // Every letter here is the same number in Windows-1252 as in Unicode.
+    const file = Uint8Array.from(text, (char) => char.charCodeAt(0));
+    const form = new FormData();
+    form.append("file", new File([file], name));
+    form.append(CONTACT_IMPORT_CONSENT_FIELD, CONTACT_IMPORT_CONSENT_VALUE);
+    for (const [field, answer] of answers) form.append(field, answer);
+    const res = await apiRequest(app, env, await auth.token(), `/v1/contacts/${door}`, {
+      method: "POST",
+      companyId: COMPANY_ID,
+      rawBody: form,
+    });
+    expect(res.status).toBe(200);
+    expect(sb.find("POST", "/rest/v1/contacts")[0]?.body).toMatchObject([
+      { phone_e164: "+14165550182", name: "Hélène" },
+    ]);
+  });
+
   it("imports, updates, and reports malformed + duplicate rows; opted_out=true creates import-source opt-outs and events", async () => {
     const sb = stubWithRole("admin");
     // Pre-existing contact check: +14165550100 already exists — and carries a

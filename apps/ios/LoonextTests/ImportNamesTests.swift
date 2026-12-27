@@ -22,7 +22,7 @@ final class ImportNamesTests: XCTestCase {
         XCTAssertEqual(ImportNames.of(candidate, try result(4, 5, 6)), [4: "Priya Nair", 5: "12"])
     }
 
-    func testACardGoesByItsOwnNameUnlessThatIsWrittenInCodes() throws {
+    func testACardGoesByItsOwnNameEvenWrittenInCodes() throws {
         let vcf = """
         BEGIN:VCARD
         FN:Reyes\\, Dana
@@ -35,7 +35,7 @@ final class ImportNamesTests: XCTestCase {
         END:VCARD
         """
         let candidate = ContactImportCandidate(kind: .vcard, fileName: "contacts.vcf", bytes: Data(vcf.utf8))
-        XCTAssertEqual(ImportNames.of(candidate, try result(1, 2, 3)), [1: "Reyes, Dana"])
+        XCTAssertEqual(ImportNames.of(candidate, try result(1, 2, 3)), [1: "Reyes, Dana", 2: "René"])
     }
 
     func testTheReasonsThisAppKnowsAreSaidInTheReadersWords() {
