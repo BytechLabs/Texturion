@@ -780,10 +780,7 @@ private struct OngoingCallsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(
-                label: AppStrings.translate(appLocale, "contactsTasks.ongoing"),
-                count: calls.count > 1 ? calls.count : nil
-            )
+            SectionHeader(label: AppStrings.translate(appLocale, "contactsTasks.ongoing"))
             PaperCard {
                 ForEach(calls, id: \.id) { call in
                     OngoingCallRow(
