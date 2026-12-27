@@ -489,6 +489,7 @@ struct CallsView: View {
     /// expression per case (this file has already lost the type checker once).
     @ViewBuilder
     private func callLog(_ calls: [Call]) -> some View {
+        let toReturn = callsToReturn(calls)
         if calls.isEmpty {
             if ongoing.isEmpty {
                 EmptyState(title: emptyCopy, fill: true)
@@ -510,7 +511,8 @@ struct CallsView: View {
                                 actions: recordActions(for: call),
                                 onAction: { actionId in performAction(actionId, for: call) },
                                 onOpen: rowOpenHandler(for: call),
-                                isBlocked: blocked.contains { $0.phone_e164 == call.caller_e164 }
+                                isBlocked: blocked.contains { $0.phone_e164 == call.caller_e164 },
+                                waits: toReturn.contains(call.id)
                             )
                             if call.id != calls.last?.id {
                                 RowDivider().padding(.leading, 64)
@@ -895,6 +897,8 @@ private struct CallRow: View {
     /// #734: a tap on the row opens the call's details.
     var onOpen: (@MainActor () -> Void)?
     var isBlocked = false
+    /// False when the same caller has a newer call to return, so only that one asks.
+    var waits = true
 
     /// #228: AFTER the required `let`s, so the memberwise init every call site
     /// above uses keeps the same argument order.
@@ -903,12 +907,14 @@ private struct CallRow: View {
 
     private var name: String { callerDisplayName(call, locale: appLocale) }
 
-    private var offersCallBack: Bool { callWantsCallBack(call) && !isBlocked }
+    private var offersCallBack: Bool { waits && callWantsCallBack(call) && !isBlocked }
 
     private var directionIcon: String { callDirectionSymbol(call) }
 
+    private var isMissed: Bool { waits && isActionableMiss(call) && !isBlocked }
+
     private var metaColor: Color {
-        isActionableMiss(call) && !isBlocked ? BrandColor.destructive : BrandColor.muted500
+        isMissed ? BrandColor.destructive : BrandColor.muted500
     }
 
     private var showsVoicemail: Bool {
@@ -945,6 +951,7 @@ private struct CallRow: View {
                     directionIcon: directionIcon,
                     metaColor: metaColor,
                     isBlocked: isBlocked,
+                    isMissed: isMissed,
                     onOpen: onOpen
                 )
                 if !largeText { Spacer(minLength: 8) }
@@ -1031,6 +1038,7 @@ private struct CallRowSummary: View {
     let directionIcon: String
     let metaColor: Color
     let isBlocked: Bool
+    let isMissed: Bool
     let onOpen: (@MainActor () -> Void)?
 
     @Environment(\.dynamicTypeSize) private var textSize
@@ -1079,7 +1087,7 @@ private struct CallRowSummary: View {
                             Text(callOutcomeLabel(call, locale: appLocale, withReason: !isBlocked))
                                 .font(.golos(
                                     11.5,
-                                    weight: isActionableMiss(call) && !isBlocked ? .semibold : .regular
+                                    weight: isMissed ? .semibold : .regular
                                 ))
                                 .foregroundStyle(metaColor)
                                 .lineLimit(largeText ? nil : 2)

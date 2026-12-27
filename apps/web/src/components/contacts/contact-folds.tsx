@@ -23,6 +23,7 @@ import { useConversations } from "@/lib/api/conversations";
 import { useAttachmentGallery } from "@/lib/api/gallery";
 import { flattenPages } from "@/lib/api/pagination";
 import type { ContactDetail, GalleryItem } from "@/lib/api/types";
+import { callsToReturn } from "@/lib/format/call";
 import { contactDisplayName } from "@/lib/format/phone";
 
 import { CONTACT_LIST_CAP } from "./contact-tasks";
@@ -41,6 +42,7 @@ export function ContactFolds({ contact }: { contact: ContactDetail }) {
   const files = useMemo(() => flattenPages(gallery.data), [gallery.data]);
   const calls = useCalls(undefined, undefined, contact.id);
   const callRows = useMemo(() => flattenPages(calls.data), [calls.data]);
+  const toReturn = useMemo(() => callsToReturn(callRows), [callRows]);
   const conversations = useConversations({ q: contact.phone_e164 });
   const conversationRows = useMemo(() => flattenPages(conversations.data), [conversations.data]);
 
@@ -65,7 +67,11 @@ export function ContactFolds({ contact }: { contact: ContactDetail }) {
           <Capped
             rows={callRows}
             more={calls}
-            render={(call) => <li key={call.id}><CallRow call={call} /></li>}
+            render={(call) => (
+              <li key={call.id}>
+                <CallRow call={call} waits={toReturn.has(call.id)} />
+              </li>
+            )}
           />
         </Fold>
       )}

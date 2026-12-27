@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE } from '@loonext/shared';
+import { callLooksSpam, DEFAULT_LOCALE } from '@loonext/shared';
 import type { CallEndReason, CallRouting } from '@loonext/shared';
 
 import { makeTranslate } from '@/i18n/translate';
@@ -98,9 +98,63 @@ export function callEndReason(
   return key ? t(key) : null;
 }
 
+interface ReturnableCall {
+  direction?: string;
+  outcome: string | null;
+  returned?: boolean;
+  screening_result?: string | null;
+  caller_name?: string | null;
+  contact_name?: string | null;
+}
+
+/**
+ * The carrier marked a stranger's call as likely spam and they left no message, so nobody rings
+ * back. Somebody in Contacts, or with a voicemail, still waits: the mark can be wrong.
+ */
+function isSpamWithoutWords(call: ReturnableCall): boolean {
+  return (
+    call.outcome === "missed" &&
+    !call.contact_name?.trim() &&
+    callLooksSpam(call.screening_result, call.caller_name)
+  );
+}
+
 /** D262: they rang, nobody picked up, and nobody has talked to them since. */
-export function isStillMissed(call: { direction?: string; outcome: string | null; returned?: boolean }): boolean {
-  return call.outcome === "missed" && call.direction !== "outbound" && !call.returned;
+export function isStillMissed(call: ReturnableCall): boolean {
+  return (
+    call.outcome === "missed" &&
+    call.direction !== "outbound" &&
+    !call.returned &&
+    !isSpamWithoutWords(call)
+  );
+}
+
+/**
+ * The calls in a list, newest first, that somebody still has to return: one for each caller, their
+ * newest. Three calls from one customer are one call to make.
+ */
+export function callsToReturn(
+  calls: readonly (ReturnableCall & {
+    id: string;
+    contact_id: string | null;
+    caller_e164: string | null;
+  })[],
+): ReadonlySet<string> {
+  const callers = new Set<string>();
+  const ids = new Set<string>();
+  for (const call of calls) {
+    const waits =
+      isStillMissed(call) ||
+      (call.outcome === "voicemail" && call.direction !== "outbound" && !call.returned);
+    if (!waits) continue;
+    const caller = call.contact_id ?? call.caller_e164;
+    if (caller !== null) {
+      if (callers.has(caller)) continue;
+      callers.add(caller);
+    }
+    ids.add(call.id);
+  }
+  return ids;
 }
 
 /** The row's plain-language outcome line. D38: outbound calls speak from

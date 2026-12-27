@@ -80,7 +80,14 @@ function OutcomeText({ call, missed }: { call: Call; missed: boolean }) {
   );
 }
 
-export function CallRow({ call }: { call: Call }) {
+export function CallRow({
+  call,
+  waits = true,
+}: {
+  call: Call;
+  /** False when the same caller has a newer call to return, so only that one asks. */
+  waits?: boolean;
+}) {
   const t = useT();
   const name = callerName(call, t);
   const screening = screeningLabel(call.screening_result, call.caller_name, t);
@@ -88,7 +95,7 @@ export function CallRow({ call }: { call: Call }) {
   // it holds every action that leaves the row, so the row draws only one.
   const { actions, dialogs, blocked } = useCallActions(call);
   // Nobody calls a blocked number back, so theirs isn't waiting for anybody.
-  const missed = isStillMissed(call) && !blocked;
+  const missed = waits && isStillMissed(call) && !blocked;
   const body = (
     <>
       <span
@@ -172,7 +179,7 @@ export function CallRow({ call }: { call: Call }) {
           </span>
         ) : null}
       </span>
-      {callWantsCallBack(call) && !blocked && <CallBackButton call={call} name={name} />}
+      {waits && callWantsCallBack(call) && !blocked && <CallBackButton call={call} name={name} />}
       {dialogs}
     </>
   );

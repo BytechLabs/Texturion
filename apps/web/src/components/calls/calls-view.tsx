@@ -35,7 +35,7 @@ import { useT } from '@/i18n/provider';
 import type { MessageKey } from '@/i18n/provider';
 import { useCalls, useRingMe } from '@/lib/api/calls';
 import type { CallOutcomeFilter } from '@/lib/api/calls';
-import { callEndReason, callRoutingReason } from "@/lib/format/call";
+import { callEndReason, callRoutingReason, callsToReturn } from "@/lib/format/call";
 import { useSoftphone } from "@/lib/softphone/provider";
 import { replaceSearch, updateSearch } from "@/lib/url/search-state";
 import { cn } from "@/lib/utils";
@@ -135,6 +135,7 @@ export function CallsView() {
     (call) => !isOngoingCall(call),
   );
 
+  const toReturn = callsToReturn(rows);
   let callRows;
   if (calls.isPending) {
     callRows = <ListSkeleton rows={4} avatar lines={2} className="p-3" />;
@@ -190,7 +191,7 @@ export function CallsView() {
         )}
       >
         {rows.map((call) => (
-          <CallRow key={call.id} call={call} />
+          <CallRow key={call.id} call={call} waits={toReturn.has(call.id)} />
         ))}
       </div>
     );

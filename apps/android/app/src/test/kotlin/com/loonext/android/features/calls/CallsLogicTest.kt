@@ -224,6 +224,27 @@ class CallsLogicTest {
         assertFalse(isActionableMiss(call(outcome = "missed").copy(returned = true)))
     }
 
+    @Test
+    fun `nobody rings a stranger's likely spam back`() {
+        assertFalse(isActionableMiss(call(outcome = "missed", screening = "spam_likely")))
+        assertTrue(isActionableMiss(call(outcome = "missed", contactName = "Maria", screening = "spam_likely")))
+        assertEquals(setOf("c1"), callsToReturn(listOf(call(outcome = "voicemail", screening = "spam_likely"))))
+    }
+
+    @Test
+    fun `a caller with several calls has one to return, the newest`() {
+        val calls = listOf(
+            call(id = "3", outcome = "missed").copy(contact_id = "maria"),
+            call(id = "2", outcome = "voicemail").copy(contact_id = "maria"),
+            call(id = "leo", outcome = "missed", callerE164 = "+14155550123"),
+            call(id = "hidden", outcome = "missed"),
+            call(id = "hidden-too", outcome = "missed"),
+            call(id = "sam", outcome = "answered").copy(contact_id = "sam"),
+            call(id = "ana", outcome = "missed").copy(contact_id = "ana", returned = true),
+        )
+        assertEquals(setOf("3", "leo", "hidden", "hidden-too"), callsToReturn(calls))
+    }
+
     /**
      * #721: the cases `packages/shared/src/call-screening.ts` generates. Every
      * production call carries `"action":"flag_calls"`, and the old word match

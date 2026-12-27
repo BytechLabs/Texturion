@@ -552,6 +552,7 @@ fun CallsScreen(
                     } else {
                         val groups =
                             remember(resolved, logLocale) { groupByDay(resolved, logLocale) }
+                        val toReturn = remember(resolved) { callsToReturn(resolved) }
                         LazyColumn(
                             Modifier.fillMaxSize(),
                             state = rememberListFromTop(groups.firstOrNull()?.first),
@@ -584,6 +585,7 @@ fun CallsScreen(
                                                     repo = repo,
                                                     companyId = companyId,
                                                     blocked = callRecord.isBlocked(call),
+                                                    waits = call.id in toReturn,
                                                     // #734: a tap on the row
                                                     // opens the call's details, never the conversation.
                                                     onOpen = { onOpenCall(call.call_session_id) },
@@ -990,10 +992,12 @@ internal fun CallRow(
     actions: List<RecordAction>,
     onAction: (String) -> Unit,
     blocked: Boolean = false,
+    /** False when the same caller has a newer call to return, so only that one asks. */
+    waits: Boolean = true,
 ) {
-    val offersCallBack = callWantsCallBack(call) && !blocked
+    val offersCallBack = waits && callWantsCallBack(call) && !blocked
     // Nobody calls a blocked number back, so it isn't marked as waiting.
-    val waits = isActionableMiss(call) && !blocked
+    val missed = waits && isActionableMiss(call) && !blocked
     val onMessage = if (callCanMessage(call)) {
         { onAction(CallActionId.TEXT) }
     } else {
@@ -1145,7 +1149,7 @@ internal fun CallRow(
                         Icon(
                             directionIcon(call),
                             contentDescription = null,
-                            tint = if (waits) {
+                            tint = if (missed) {
                                 coral
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -1157,12 +1161,12 @@ internal fun CallRow(
                             fontSize = 11.5.sp,
                             // Coral for the actionable inbound miss — the row's one
                             // tinted element; everything else stays quiet.
-                            fontWeight = if (waits) {
+                            fontWeight = if (missed) {
                                 FontWeight.SemiBold
                             } else {
                                 FontWeight.Normal
                             },
-                            color = if (waits) {
+                            color = if (missed) {
                                 coral
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant

@@ -15,10 +15,11 @@ final class CallsLogicTests: XCTestCase {
         answeredByName: String? = nil,
         conversationId: String? = nil,
         contactId: String? = nil,
-        returned: Bool? = nil
+        returned: Bool? = nil,
+        id: String = "c1"
     ) -> Call {
         Call(
-            id: "c1",
+            id: id,
             call_session_id: "sess-1",
             caller_e164: callerE164,
             contact_id: contactId,
@@ -181,6 +182,25 @@ final class CallsLogicTests: XCTestCase {
         XCTAssertFalse(isActionableMiss(call(outcome: "missed", direction: "outbound")))
         XCTAssertFalse(isActionableMiss(call(outcome: "answered")))
         XCTAssertFalse(isActionableMiss(call(outcome: "missed", returned: true)))
+    }
+
+    func testNobodyRingsAStrangersLikelySpamBack() {
+        XCTAssertFalse(isActionableMiss(call(outcome: "missed", screening: "spam_likely")))
+        XCTAssertTrue(isActionableMiss(call(outcome: "missed", contactName: "Maria", screening: "spam_likely")))
+        XCTAssertEqual(callsToReturn([call(outcome: "voicemail", screening: "spam_likely")]), ["c1"])
+    }
+
+    func testACallerWithSeveralCallsHasOneToReturnTheNewest() {
+        let calls = [
+            call(outcome: "missed", contactId: "maria", id: "3"),
+            call(outcome: "voicemail", contactId: "maria", id: "2"),
+            call(outcome: "missed", callerE164: "+14155550123", id: "leo"),
+            call(outcome: "missed", id: "hidden"),
+            call(outcome: "missed", id: "hidden-too"),
+            call(outcome: "answered", contactId: "sam", id: "sam"),
+            call(outcome: "missed", contactId: "ana", returned: true, id: "ana"),
+        ]
+        XCTAssertEqual(callsToReturn(calls), ["3", "leo", "hidden", "hidden-too"])
     }
 
     private struct ScreeningVector: Decodable {

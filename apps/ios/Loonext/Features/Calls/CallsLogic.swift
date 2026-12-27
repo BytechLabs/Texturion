@@ -247,9 +247,33 @@ func callDirectionSymbol(_ call: Call) -> String {
     return call.outcome == CallOutcome.voicemail ? "recordingtape" : "phone.arrow.down.left"
 }
 
+/// The carrier marked a stranger's call as likely spam and they left no message, so nobody rings
+/// back. Somebody in Contacts, or with a voicemail, still waits: the mark can be wrong.
+private func isSpamWithoutWords(_ call: Call) -> Bool {
+    call.outcome == CallOutcome.missed
+        && (call.contact_name?.isBlank ?? true)
+        && callLooksSpam(call.screening_result, callerName: call.caller_name)
+}
+
 /// D262: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing.
 func isActionableMiss(_ call: Call) -> Bool {
     call.outcome == CallOutcome.missed && call.direction != "outbound" && call.returned != true
+        && !isSpamWithoutWords(call)
+}
+
+/// The calls in a list, newest first, that somebody still has to return: one for each caller, their
+/// newest. Three calls from one customer are one call to make. Mirrors the web's callsToReturn.
+func callsToReturn(_ calls: [Call]) -> Set<String> {
+    var callers = Set<String>()
+    var ids = Set<String>()
+    for call in calls {
+        let waits = isActionableMiss(call)
+            || (call.outcome == CallOutcome.voicemail && call.direction != "outbound" && call.returned != true)
+        guard waits else { continue }
+        if let caller = call.contact_id ?? call.caller_e164, !callers.insert(caller).inserted { continue }
+        ids.insert(call.id)
+    }
+    return ids
 }
 
 private func isSpamLikelyWord(_ value: String) -> Bool {
