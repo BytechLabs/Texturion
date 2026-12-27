@@ -9,7 +9,8 @@ import { roleHasCapability } from "@loonext/shared";
 
 import { AskForPayment } from "@/components/thread/ask-for-payment";
 import { LEAD_TONES } from "@/components/thread/lead-tone";
-import type { LeadTone, Pressing } from "@/components/thread/lead-tone";
+import type { Pressing } from "@/components/thread/lead-tone";
+import { NextStep } from "@/components/thread/next-step";
 import { usePaymentLines } from "@/components/thread/payment-lines";
 import { useQuoteLines } from "@/components/thread/quote-lines";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useT } from "@/i18n/provider";
@@ -259,40 +259,5 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
         </span>
       )}
     </li>
-  );
-}
-
-export function NextStep({ label, busy = false, heading, actions, tone }: NextAction & { tone?: LeadTone }) {
-  // Filled where it answers what the conversation leads with, and plain anywhere else.
-  const look = {
-    variant: tone && tone !== "plain" ? "default" as const : "outline" as const,
-    className: cn(
-      tone === "today" && "bg-app-today-ink text-app-today hover:bg-app-today-ink/90",
-      tone === "failed" && "bg-app-failed-ink text-app-failed hover:bg-app-failed-ink/90",
-    ),
-  };
-  if (actions.length === 1) {
-    return (
-      <Button type="button" {...look} size="sm" disabled={busy} onClick={() => actions[0].onSelect()}>
-        {label}
-      </Button>
-    );
-  }
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" {...look} size="sm" disabled={busy}>
-          {label}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-w-64">
-        {heading && <DropdownMenuLabel>{heading}</DropdownMenuLabel>}
-        {actions.map((action) => (
-          <DropdownMenuItem key={action.id} onSelect={() => action.onSelect()}>
-            {action.short ?? action.label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

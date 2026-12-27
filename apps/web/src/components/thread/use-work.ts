@@ -11,13 +11,14 @@ import { formatTaskClock, formatWhen, groupTasks, taskGroup, taskWhen, upperFirs
 import { useBookPickedTime } from "@/components/tasks/use-book-picked";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import type { LeadTone } from "@/components/thread/lead-tone";
-import { useOnMyWay } from "@/components/thread/on-my-way";
+import { onMyWayChoices, useOnMyWay } from "@/components/thread/on-my-way";
 import { isLate, owedTitle } from "@/components/thread/payment-lines";
 import { pinnedSnippet } from "@/components/thread/pinned-banner";
 import type { Money, NextAction } from "@/components/thread/use-money";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
+import { useCompany } from "@/lib/api/companies";
 import { readCoveredThrough } from "@/lib/api/conversations";
 import { ApiError } from "@/lib/api/error";
 import { useConversationNotes, useMessages } from "@/lib/api/messages";
@@ -131,7 +132,8 @@ export function useWork({
   const checklist = useConversationTasks(id);
   const everyNote = useConversationNotes(id).notes;
   const newest = useMessages(id).data?.pages[0]?.data ?? [];
-  const goingThere = useOnMyWay(id, contactLocale);
+  const company = useCompany();
+  const goingThere = useOnMyWay(id, onMyWayChoices(contactLocale, company.data?.locale ?? null));
   const setDone = useTaskDone(id);
   // What was new when it was opened stays new until it is left.
   const seenUntil = useRef(later(conversation.last_read_at, readCoveredThrough(id, userId))).current;

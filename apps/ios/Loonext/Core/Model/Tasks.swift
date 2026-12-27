@@ -295,6 +295,28 @@ struct LastTask: Codable, Sendable {
     let done_at: String
 }
 
+/// One answer to "how far off are you", and the text it sends the customer.
+struct OnMyWayChoice: Codable, Sendable {
+    let minutes: Int
+    let text: String
+}
+
+/// The visit of today, as the customer knows it (D296).
+struct TaskOnMyWay: Codable, Sendable {
+    /// Whoever told them they are driving there, and when they said they'd arrive.
+    struct Coming: Codable, Sendable {
+        let by: String
+        let there_at: String
+    }
+
+    let coming: Coming?
+    /// Somebody told them so just now, and it never arrived.
+    var failed: Bool
+    /// What this member can tell them now.
+    var choices: [OnMyWayChoice]
+    let conversation_id: String
+}
+
 struct TaskDetail: Codable, Sendable {
     let id: String
     let company_id: String
@@ -314,6 +336,8 @@ struct TaskDetail: Codable, Sendable {
     var next_task: NextTask? = nil
     /// Open, and done before: the last time it was.
     var last_task: LastTask? = nil
+    /// On the day of the visit. Nil when there is nothing to say, and withheld at 'none'.
+    var on_my_way: TaskOnMyWay? = nil
     var calendar_hold: Bool?
     let created_by_user_id: String
     let created_at: String

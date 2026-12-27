@@ -68,6 +68,8 @@ final class TaskDetailModel {
     @ObservationIgnored private var waitingForScope: [Edit] = []
     @ObservationIgnored private var hasReadNotes = false
     @ObservationIgnored private var checklistChanges = 0
+    /// The words of the last "On my way" that isn't known to have gone out.
+    @ObservationIgnored private var lastTold: (words: String, key: String)?
 
     init(graph: AppGraph, companyId: String, taskId: String) {
         self.graph = graph
@@ -446,6 +448,24 @@ final class TaskDetailModel {
         ) {
             self.changeChecklist(ChecklistChange(add: [line], at: at))
         }
+    }
+
+    /// D296: tells the customer somebody is driving there. It goes now or not at all: a text
+    /// about twenty minutes isn't kept on the phone until there is signal again.
+    func sayOnMyWay(_ choice: OnMyWayChoice) {
+        guard let offer = task?.on_my_way else { return }
+        // The answer may be lost after the text went out, and the same words again never send a second one.
+        let key = lastTold?.words == choice.text ? lastTold?.key ?? UUID().uuidString : UUID().uuidString
+        lastTold = (choice.text, key)
+        showAndSave({ task in
+            task.on_my_way?.failed = false
+            task.on_my_way?.choices = []
+        }, { [self] in
+            _ = try await MessagingRepository(api: graph.api).send(
+                companyId: companyId, conversationId: offer.conversation_id, body: choice.text, media: nil, idempotencyKey: key
+            )
+            lastTold = nil
+        })
     }
 
     func toggleConfirmed() {
