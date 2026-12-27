@@ -1371,6 +1371,12 @@ export function louFlagShownProblem(reference: string): string {
   const shown = reference.replace(/^flag\s+/u, "");
   return `[[${reference}]] points at a text your answer has not shown. Show the text first, whole, as [[${shown}]] or in [[rows ...]] with that column, and put [[${reference}]] on a line under it. The note never stands in for the text.`;
 }
+export function louFlagCutProblem(reference: string): string {
+  return `[[${reference}]] points at a text that is too long to be shown whole, and a note stands only under a whole text. Leave the note out: Loonext says where the text is cut and that the rest is in Loonext.`;
+}
+export function louDraftCutProblem(reference: string): string {
+  return `[[${reference}]] is too long for a draft: it would stop in the middle. Leave it out of the draft.`;
+}
 export const LOU_CONVERT_ALONE_PROBLEM =
   "A conversion stands in a sentence of its own with no words of yours around it: write [[convert 5 gallons to litres]] and nothing else on that line. Loonext writes the whole sentence.";
 

@@ -101,7 +101,7 @@ export function louSearchSql(numbers: readonly number[], kinds: readonly LouSear
              when 'contact' then concat_ws(chr(10), nullif(btrim(c.name), ''), nullif(btrim(c.business_name), ''), nullif(btrim(c.notes), ''))
              when 'call' then v.voicemail_transcript
              when 'task_comment' then n.body
-           end, ${LOU_SEARCH_WORDS_CHARS}) as words,
+           end, ${LOU_SEARCH_WORDS_CHARS + 1}) as words,
            coalesce(m.conversation_id, t.conversation_id, v.conversation_id) as conversation_id,
            coalesce(t.contact_id, v.contact_id) as contact_id,
            coalesce(t.contact_id, v.contact_id, p.contact_id, o.contact_id) as customer_id,
@@ -162,6 +162,23 @@ export function louWrittenBy(kind: unknown, direction: unknown): LouWrittenBy {
   return direction === "outbound" || direction === "note" ? "crew" : "unknown";
 }
 
+/** What ends the start of a record's words when the rest was left behind. */
+const CUT = "…";
+
+/**
+ * The start of a record's words. One letter more than is handed over is read, so that a cut
+ * is known for one: the words then end in "…", and an answer says that they were cut.
+ */
+function started(words: string): string {
+  const letters = Array.from(words);
+  return letters.length > LOU_SEARCH_WORDS_CHARS ? `${letters.slice(0, LOU_SEARCH_WORDS_CHARS).join("")}${CUT}` : words;
+}
+
+/** Whether a search handed over the start of a record's words and not all of them. */
+export function louSearchWordsCut(words: unknown): boolean {
+  return typeof words === "string" && words.endsWith(CUT) && Array.from(words).length > LOU_SEARCH_WORDS_CHARS;
+}
+
 function found(row: Record<string, unknown>): Record<string, unknown> | null {
   // An entry whose row could not be read has no words. It is left out.
   if (typeof row.words !== "string" || row.words.length === 0) return null;
@@ -176,6 +193,7 @@ function found(row: Record<string, unknown>): Record<string, unknown> | null {
     if (value === null || value === undefined) continue;
     out[field] = value instanceof Date ? value.toISOString() : value;
   }
+  out.words = started(row.words);
   return out;
 }
 

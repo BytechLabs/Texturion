@@ -14,6 +14,7 @@ import {
   louSearchInput,
   louSearchSql,
   louSearchTool,
+  louSearchWordsCut,
   louWrittenBy,
 } from "./lou-search";
 
@@ -87,7 +88,7 @@ describe("the one select", () => {
   const query = louSearchSql(NUMBERS, ["message", "task"], 8);
 
   it("carries the question, the kinds and the limit as values, never as text", () => {
-    expect(query.values).toEqual([`[${NUMBERS.join(",")}]`, ["message", "task"], 8, LOU_SEARCH_WORDS_CHARS]);
+    expect(query.values).toEqual([`[${NUMBERS.join(",")}]`, ["message", "task"], 8, LOU_SEARCH_WORDS_CHARS + 1]);
     expect(query.text).not.toContain("0.1");
     expect(query.text).not.toContain("'task',");
     expect(query.text).toContain("$1::lou_search.halfvec(256)");
@@ -271,6 +272,26 @@ describe("the search tool", () => {
       ["unknown", false],
     ]);
     expect(JSON.stringify(result)).not.toContain("direction");
+  });
+
+  it("ends the start of a longer record in three dots, so that an answer can say it was cut", async () => {
+    // The statement reads one letter more than is handed over, and that letter is how a cut is known.
+    const long = `${"é".repeat(LOU_SEARCH_WORDS_CHARS)}x`;
+    const fits = "é".repeat(LOU_SEARCH_WORDS_CHARS);
+    // Counted in letters as a person reads them: half of a sign made of two is never handed over.
+    const signs = `${"🚒".repeat(LOU_SEARCH_WORDS_CHARS)}🚒`;
+    const { reader } = answering([
+      { kind: "message", id: "20000000-0000-4000-8000-000000000011", at: AT, words: long, direction: "inbound" },
+      { kind: "message", id: "20000000-0000-4000-8000-000000000012", at: AT, words: fits, direction: "inbound" },
+      { kind: "message", id: "20000000-0000-4000-8000-000000000013", at: AT, words: signs, direction: "inbound" },
+      { kind: "message", id: "20000000-0000-4000-8000-000000000014", at: AT, words: "Thanks…", direction: "inbound" },
+    ]);
+    const result = (await louSearchTool.run({ about: "a noise" }, { reader, embed })) as { found: { words: string }[] };
+    expect(result.found.map((hit) => hit.words)).toEqual([`${fits}…`, fits, `${"🚒".repeat(LOU_SEARCH_WORDS_CHARS)}…`, "Thanks…"]);
+    expect(result.found.map((hit) => louSearchWordsCut(hit.words))).toEqual([true, false, true, false]);
+    // Three dots a customer typed at the end of a text that fits are the customer's.
+    expect(louSearchWordsCut(`${"é".repeat(LOU_SEARCH_WORDS_CHARS - 1)}…`)).toBe(false);
+    expect(louSearchWordsCut(null)).toBe(false);
   });
 
   it("embeds the question that was checked, not the one that was sent", async () => {

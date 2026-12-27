@@ -40,6 +40,7 @@
 import { LouToolRefusalError } from "./lou-loop";
 import type { LouTool } from "./lou-loop";
 import { LOU_FOLLOWS, LOU_READABLE } from "./lou-query";
+import { louSearchWordsCut } from "./lou-search";
 import { LOU_UNITS_KNOWN, louConvert } from "./lou-units";
 import {
   LOU_AGREE_PROBLEM,
@@ -63,8 +64,10 @@ import {
   louConvertNotTypedProblem,
   louDayWord,
   louDraftClaimProblem,
+  louDraftCutProblem,
   louDraftFillProblem,
   louEverydayWord,
+  louFlagCutProblem,
   louFlagShownProblem,
   louHasSign,
   louIsSum,
@@ -179,6 +182,10 @@ interface Words {
   readonly moreRows: (count: number) => string;
   readonly moreUnread: string;
   readonly moreThan: (count: number) => string;
+  /** Stands right after a value that is shown in part, where it was cut. */
+  readonly cutHere: string;
+  /** Ends an answer that showed some rows of a lookup one by one: how many of how many found. */
+  readonly shownOf: (shown: number, found: string, looked: string) => string;
   readonly nothing: string;
   /** For a value of another record, reached through a link: none is linked, or the linked one is not there to read, such as one in the Trash. */
   readonly nothingThere: string;
@@ -259,6 +266,8 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     moreRows: (count) => `and ${count} more`,
     moreUnread: "and more that were not read",
     moreThan: (count) => `more than ${count}`,
+    cutHere: " (cut here, the rest is in Loonext)",
+    shownOf: (shown, found, looked) => `Shown: ${shown} of ${found} found (${looked}).`,
     nothing: "nothing saved",
     nothingThere: "nothing to show",
     yes: "yes",
@@ -325,6 +334,8 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     moreRows: (count) => `et ${count} de plus`,
     moreUnread: "et d'autres qui n'ont pas été lus",
     moreThan: (count) => `plus de ${count}`,
+    cutHere: " (coupé ici, la suite est dans Loonext)",
+    shownOf: (shown, found, looked) => `Affichés : ${shown} sur ${found} trouvés (${looked}).`,
     nothing: "rien d'enregistré",
     nothingThere: "rien à afficher",
     yes: "oui",
@@ -397,10 +408,16 @@ const MARKS = /["“”«»„‟]/g;
  * nothing in them that could pass for the end of the quotation they are shown in.
  */
 function folded(text: string, most = LOU_VALUE_CHARS): string {
-  // Cut first, so that a very long value costs no more to tidy than a short one.
-  const tidy = text.slice(0, LOU_VALUE_READ).replaceAll(HIDDEN, " ").replaceAll(MARKS, "'").split(/\s+/).join(" ").trim();
+  const tidy = tidied(text);
   if (tidy.length <= most && text.length <= LOU_VALUE_READ) return tidy;
-  return `${tidy.slice(0, most).trimEnd()}…`;
+  // A sign made of two halves is cut before it, never through it.
+  const kept = tidy.slice(0, most).replace(/[\uD800-\uDBFF]$/u, "");
+  return `${kept.trimEnd()}…`;
+}
+
+/** One line of somebody's words. Read to a bound first, so that a very long value costs no more to tidy than a short one. */
+function tidied(text: string): string {
+  return text.slice(0, LOU_VALUE_READ).replaceAll(HIDDEN, " ").replaceAll(MARKS, "'").split(/\s+/).join(" ").trim();
 }
 
 function isWords(value: unknown): value is string {
@@ -809,6 +826,18 @@ function noneWords(lookup: LouLookup, showing: LouShowing, ledger?: LouLedger): 
 /** A value of a lookup that counts by an id is an id. */
 function hidden(lookup: LouLookup, column: string): boolean {
   return isId(column) || (lookup.kind === "groups" && column === "value" && isId(String(lookup.input.count_by)));
+}
+
+/**
+ * Whether an answer shows less of a value than the record holds: a long text is shown to a
+ * bound, and a search hands over only the start of a record's words. The end can be the part
+ * that matters, so a value that was cut is never taken for one shown whole.
+ */
+function isCut(lookup: LouLookup, row: Row, column: string): boolean {
+  const value = row[column];
+  if (!isWords(value)) return false;
+  if (lookup.tool === "search" && column === "words" && louSearchWordsCut(value)) return true;
+  return value.length > LOU_VALUE_READ || tidied(value).length > LOU_VALUE_CHARS;
 }
 
 /** One value of one row, as a part that says where it is from. */
@@ -1490,6 +1519,9 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   const flagged = new Set<string>();
   /** Every value shown whole so far, outside a draft: a note stands only under the text it is about. */
   const shownWhole = new Set<string>();
+  /** The lookups the answer shows whole somewhere, as a list, a count or a sum, and the rows of each lookup it shows one by one. */
+  const everWhole = new Set<string>();
+  const rowsShown = new Map<string, Set<number>>();
   const noned = new Set<string>();
   /** Words about how a record stands, from sentences that showed nothing yet. */
   let standing: string[] = [];
@@ -1773,9 +1805,12 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       if (!Object.hasOwn(row, column)) { problem(`[[${reference}]] names a column that ${ref} did not return.${columnsOf(lookup)}`); return; }
       used.add(ref);
       valued.add(ref);
+      rowsShown.set(ref, (rowsShown.get(ref) ?? new Set<number>()).add(Number(index)));
       backs(lookup, [column], [row]);
       if (drafting) {
         if (!draftMayFill(lookup, row, column)) { problem(louDraftFillProblem(reference)); return; }
+        // A customer would be sent a text that stops in the middle, and nothing of the server's stands in a draft to say so.
+        if (isCut(lookup, row, column)) { problem(louDraftCutProblem(reference)); return; }
         // The value alone: a record's name and its customer beside it would be sent to the customer with the rest.
         if (!says(row[column])) { problem(`[[${reference}]] is empty, and a draft cannot say so to a customer. Leave it out of the draft.`); return; }
         parts.push({ ...valuePart(lookup, row, column, showing), draft: true });
@@ -1784,8 +1819,10 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         return;
       }
       parts.push(shownPart(lookup, row, column, showing));
-      shownWhole.add(`${ref}.${index}.${column}`);
       sentence.push({ ref, row: index, column, at: parts.length - 1 });
+      if (isCut(lookup, row, column)) parts.push(server(WORDS[showing.locale].cutHere));
+      else shownWhole.add(`${ref}.${index}.${column}`);
+      // What the server writes beside the row goes after where the value was cut.
       placed.set(`${ref}.${index}`, parts.length - 1);
       return;
     }
@@ -1808,6 +1845,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       used.add(ref);
       valued.add(ref);
       whole.add(ref);
+      everWhole.add(ref);
       const shown = lookup.rows.slice(0, LOU_FACTS_ROWS_SHOWN);
       for (const column of columns) if (SAID_COLUMNS.has(ownName(column)) && bothWrite(lookup, column)) texts.push({ lookup, rows: shown.filter((row) => holds(row, column)), column });
       // What holds for the rows shown is not known of rows that were not: then a column backs nothing.
@@ -1826,7 +1864,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
           const lead = `${at > 0 ? ", " : ""}${bare ? "" : `${said(column)}: `}`;
           if (lead !== "") parts.push(server(lead));
           parts.push(shownPart(lookup, row, column, showing));
-          shownWhole.add(`${ref}.${lookup.rows.indexOf(row) + 1}.${column}`);
+          if (isCut(lookup, row, column)) parts.push(server(WORDS[showing.locale].cutHere));
+          else shownWhole.add(`${ref}.${lookup.rows.indexOf(row) + 1}.${column}`);
         }
         // A line of a list is read by itself, so it says which record it is, and whose words a text is.
         if (lookup.kind === "rows") parts.push(...labelParts(lookup, row, labelsOf(row, held, lookup.tool === "search"), showing, saidBy(lookup, row, held)));
@@ -1862,6 +1901,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       used.add(ref);
       valued.add(ref);
       whole.add(ref);
+      everWhole.add(ref);
       backs(lookup, [column], lookup.rows);
       tallied = true;
       // What was added up stands beside the sum, in the server's words.
@@ -1891,6 +1931,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       used.add(lookup.ref);
       valued.add(lookup.ref);
       whole.add(lookup.ref);
+      everWhole.add(lookup.ref);
       backs(lookup, [], []);
       tallied = true;
       if (lookup.kind === "count") parts.push(server(String(lookup.count ?? 0)));
@@ -1926,7 +1967,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       if (!holds(row, column) || !FLAG_TEXTS.has(ownName(column))) { problem(LOU_FLAG_TEXT_PROBLEM); return; }
       // The note is no way to show a text, and no way to hide one: the person has the whole text above it, and reads it for themselves.
       const key = `${ref}.${index}.${column}`;
-      if (!shownWhole.has(key)) { problem(louFlagShownProblem(reference)); return; }
+      if (!shownWhole.has(key)) { problem(isCut(lookup, row, column) ? louFlagCutProblem(reference) : louFlagShownProblem(reference)); return; }
       used.add(ref);
       nothing = true;
       // Said once of each text, however often it is pointed at.
@@ -2113,6 +2154,19 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   if (ledger.lookups.length > 0) spoken(heading);
   // Said with nothing shown after it, it is said of nothing.
   for (const word of standing) problem(louStandingProblem(word));
+  // Rows shown one by one say nothing of the rows that were not: of five texts found, two can stand there and read as all of
+  // them. A list says how many more there are, and a count or a sum is of every row. Without one, the server says it.
+  let ended = false;
+  for (const [ref, rows] of rowsShown) {
+    const lookup = ledger.get(ref);
+    if (lookup?.kind !== "rows" || everWhole.has(ref)) continue;
+    if (!lookup.more && rows.size >= lookup.rows.length) continue;
+    // The first row of an order is the one that was asked for: the last text, the next visit.
+    if (rows.size === 1 && rows.has(1) && Array.isArray(lookup.input.order) && lookup.input.order.length > 0) continue;
+    const found = lookup.more ? WORDS[showing.locale].moreThan(lookup.rows.length) : String(lookup.rows.length);
+    parts.push(server(`${ended ? "\n" : "\n\n"}${WORDS[showing.locale].shownOf(rows.size, found, ledger.words(lookup))}`));
+    ended = true;
+  }
   if (problems.length > 0) return { ok: false, problems, used: [...used] };
   return { ok: true, text: louPartsText(parts, showing), parts, used: [...used] };
 }
@@ -2339,6 +2393,7 @@ export function louFound(ledger: LouLedger, draft: readonly LouPart[] = []): Lou
       parts.push(server("\n- "));
       for (const [at, column] of columns.entries()) {
         parts.push(server(`${at > 0 ? ", " : ""}${said(columnShown(lookup, column))}: `), valuePart(lookup, row, column, showing));
+        if (isCut(lookup, row, column)) parts.push(server(words.cutHere));
       }
     }
     const left = rest(lookup, shown.length, showing);
