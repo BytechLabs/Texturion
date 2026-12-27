@@ -87,16 +87,18 @@ import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
 import com.loonext.android.ui.theme.isDarkTheme
+import com.loonext.android.core.time.TwoClocks
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
 import java.time.Instant
+import java.time.LocalTime
 import java.util.UUID
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
-private fun java.time.LocalTime.clockLabel(): String = TimestampFormat.clock(this)
+private fun LocalTime.clockLabel(): String = TimestampFormat.clock(this)
 
 private data class ComposeIntentKey(
     val recipient: String,
@@ -664,7 +666,7 @@ private fun NewConversationLoaded(
                                 "time" to localTime.clockLabel(),
                             ),
                         )
-                    } else {
+                    } else if (!TwoClocks.sameClock(localTime.clockLabel(), LocalTime.now().clockLabel())) {
                         Text(
                             t(
                                 "thread.theirTime",

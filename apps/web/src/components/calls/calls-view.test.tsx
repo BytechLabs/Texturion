@@ -219,7 +219,7 @@ describe("CallsView (#129)", () => {
       }),
     ];
     mount(<CallsView />);
-    const recent = screen.getByRole("heading", { name: "Recent calls" }).closest("section")!;
+    const recent = screen.getByRole("region", { name: "Recent calls" });
     expect(within(recent).getByText("You called, 3m 12s")).toBeInstanceOf(Element);
     expect(within(recent).getByText("Called, no answer")).toBeInstanceOf(Element);
     expect(within(recent).queryByText("Missed")).toBeNull();

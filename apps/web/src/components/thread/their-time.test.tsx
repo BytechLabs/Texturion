@@ -67,8 +67,8 @@ describe(TheirTime, () => {
   });
 
   it.each([
-    ["area_code", "chez lui, d&#x27;après son indicatif régional."],
-    ["contact", "chez lui."],
+    ["area_code", "là-bas, d&#x27;après son indicatif régional."],
+    ["contact", "là-bas."],
     ["company", "à votre entreprise."],
   ] as const)("renders the %s clock in Canadian French", (source, ending) => {
     const html = renderToStaticMarkup(

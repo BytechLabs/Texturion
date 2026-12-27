@@ -72,7 +72,7 @@ describe("searching everything", () => {
   it("puts what the words name before what mentions them", async () => {
     found(dana);
     await type("new");
-    expect(rows().slice(0, 3)).toEqual(["New conversation", "New task", "Dana ReyesThanks"]);
+    expect(rows().slice(0, 3)).toEqual(["New text", "New task", "Dana ReyesThanks"]);
   });
 
   it("says when nothing matches", async () => {

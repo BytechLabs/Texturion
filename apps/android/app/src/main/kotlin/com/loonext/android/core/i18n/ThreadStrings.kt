@@ -1330,7 +1330,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.next" to "Suivant",
         "thread.sendAt" to "Envoyer à",
         "thread.schedule" to "Programmer",
-        "thread.quietHoursTitle" to "Ça arrive tard chez lui",
+        "thread.quietHoursTitle" to "Ça arrive tard là-bas",
         "thread.scheduleAnyway" to "Programmer quand même",
         "thread.pickAnotherTime" to "Choisir une autre heure",
 
@@ -1363,13 +1363,13 @@ object ThreadStrings : AppStrings.Section {
         "thread.fromNumber" to "De : {number}",
         "thread.fromLabel" to "De",
         "thread.sendText" to "Envoyer le texto",
-        "thread.lateThereTitle" to "Il est tard chez lui",
+        "thread.lateThereTitle" to "Il est tard là-bas",
         "thread.lateThereBody" to "Il est {time} à ce numéro. Envoyer quand même ?",
         "thread.lateThereUnknown" to "entre 20 h et 8 h",
         "thread.wait" to "Attendre",
         "thread.theirTimeAskFirst" to
             "Il est {time} chez ce client. Nous demanderons avant d'envoyer.",
-        "thread.theirTime" to "Il est {time} chez lui.",
+        "thread.theirTime" to "Il est {time} là-bas.",
 
         // --- The banner that stands in for the composer -------------------------
         // Copied from web's `sections/thread.ts` sentence by sentence wherever
@@ -1539,9 +1539,9 @@ object ThreadStrings : AppStrings.Section {
         "thread.agoSinceWriting" to "depuis que vous avez commencé à écrire",
 
         // --- The destination clock ---------------------------------------------------------
-        "thread.theirTimeSet" to "Il est environ {time} chez lui.",
+        "thread.theirTimeSet" to "Il est environ {time} là-bas.",
         "thread.theirTimeAreaCode" to
-            "Il est environ {time} chez lui, d'après son indicatif régional.",
+            "Il est environ {time} là-bas, d'après son indicatif régional.",
         "thread.theirTimeUnknown" to
             "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
         "thread.setTheirTimezone" to "Régler son fuseau horaire",
