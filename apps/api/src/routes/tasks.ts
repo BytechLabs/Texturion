@@ -2552,6 +2552,8 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     thread?: { contact: { id: string; name: string | null; deleted_at?: string | null } | null } | null;
     calendar_hold?: { link_state: string }[];
     booked?: TaskBooking[];
+    series_id: string | null;
+    occurrence_no: number | null;
     // Null for a call-anchored task (D64).
     messages: { id: string; body: string; done_at: string | null } | null;
     [key: string]: unknown;
@@ -2585,7 +2587,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
 
   const { messages, done_state, done_by, source_call, linked_contact: _linked, thread, reminders, calendar_hold, booked, ...task } = row;
   // Conversation-derived reads run beside the access check and are dropped at 'none'.
-  const [profiles, subscriptionRes, labelled, viewerLevel, attachmentUnions, activity, photoShare, theirTexts] =
+  const [profiles, subscriptionRes, labelled, viewerLevel, attachmentUnions, activity, photoShare, theirTexts, neighbour] =
     await Promise.all([
       profilesRead,
       // #689 D: whether THIS member follows the task. A remembered unfollow is a
@@ -2625,6 +2627,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
       row.conversation_id === null && itsCustomer
         ? latestConversationWith(c, db, itsCustomer.id)
         : null,
+      neighbourInSeries(db, companyId, row),
     ]);
   const subscription = unwrap<{ unsubscribed_at: string | null }[]>(
     subscriptionRes,
@@ -2672,9 +2675,43 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     source_call: publicSourceCall(source_call),
     attachments: attachmentUnions.get(id) ?? [],
     photo_share: canShare ? photoShare : null,
+    next_task: done && neighbour ? { id: neighbour.id, due_on: neighbour.due_on, due_at: neighbour.due_at, scheduled_at: neighbour.scheduled_at } : null,
+    last_task: !done && neighbour && labelled.repeat?.kind === "after_done" ? { id: neighbour.id, done_at: neighbour.done_state } : null,
     activity,
   });
 });
+
+/** A series keeps two ahead. A few more, because they aren't always finished in order. */
+const SERIES_READ = 10;
+
+interface SeriesNeighbour {
+  id: string;
+  due_on: string | null;
+  due_at: string | null;
+  scheduled_at: string | null;
+  done_state: string | null;
+}
+
+/** Of a task that repeats: the next one nobody has finished once this one is, and until then the last one that is. */
+async function neighbourInSeries(
+  db: Db,
+  companyId: string,
+  row: { series_id: string | null; occurrence_no: number | null; done_state?: string | null },
+): Promise<SeriesNeighbour | null> {
+  if (!row.series_id || row.occurrence_no === null) return null;
+  const isDone = Boolean(row.done_state);
+  const series = db
+    .from("tasks")
+    .select(`id,due_on,due_at,scheduled_at:task_scheduled_start,${TASK_DONE_SELECT}`)
+    .eq("company_id", companyId)
+    .eq("series_id", row.series_id)
+    .is("deleted_at", null);
+  const found = await (isDone ? series.gt("occurrence_no", row.occurrence_no) : series.lt("occurrence_no", row.occurrence_no))
+    .order("occurrence_no", { ascending: false })
+    .limit(SERIES_READ);
+  const others = unwrap<SeriesNeighbour[]>(found, "task series lookup");
+  return (isDone ? others.findLast((task) => task.done_state === null) : others.find((task) => task.done_state !== null)) ?? null;
+}
 
 /** The customer's newest conversation this member may read, or null. */
 async function latestConversationWith(c: Context<AppEnv>, db: Db, contactId: string): Promise<string | null> {

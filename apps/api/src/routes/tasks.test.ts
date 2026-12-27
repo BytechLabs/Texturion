@@ -1778,6 +1778,50 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
     expect(body.photo_share).toEqual({ expires_at: "2026-08-01T00:00:00.000Z", text });
   });
 
+  describe("a task that repeats", () => {
+    const SERIES_ID = "55555555-0000-4000-8000-000000000055";
+    const other = (id: string, done_state: string | null, due_on: string) => ({ id, due_on, due_at: null, scheduled_at: null, done_state });
+
+    async function detail(task: Record<string, unknown>, others: unknown[], kind = "after_done") {
+      const reads: URL[] = [];
+      const read = stubRoute(restMatch(env, "GET", "tasks"), ({ url }) => {
+        reads.push(url);
+        return url.searchParams.has("series_id") ? others : [taskRow({ series_id: SERIES_ID, occurrence_no: 4, ...task })];
+      });
+      stubFetch(
+        jwksRoute(auth),
+        membersRoute(),
+        numberAccessRoute(),
+        subscriptionRoute(),
+        read.route,
+        stubRoute(restMatch(env, "GET", "task_series"), () => [{ id: SERIES_ID, kind, unit: "month", every: 6, ends_kind: "never" }]).route,
+        ...["profiles", "attachments", "message_attachments", "messages", "conversation_events", "task_comments", "task_tags"].map(
+          (table) => stubRoute(restMatch(env, "GET", table), () => []).route,
+        ),
+      );
+      const body = await (await request("GET", `/v1/tasks/${TASK_ID}`)).json<Record<string, unknown>>();
+      return { next: body.next_task, last: body.last_task, asked: reads.find((url) => url.searchParams.has("series_id"))?.searchParams };
+    }
+
+    it("says which one comes next once it is done", async () => {
+      const { next, last, asked } = await detail({ done_state: "2026-07-02T12:00:00.000Z" },
+        [other("later", null, "2026-09-02"), other("next", null, "2026-08-02"), other("early", "2026-07-20T12:00:00.000Z", "2026-07-02")]);
+      expect(next).toEqual({ id: "next", due_on: "2026-08-02", due_at: null, scheduled_at: null });
+      expect(last).toBeNull();
+      expect(asked?.get("occurrence_no")).toBe("gt.4");
+      expect(asked?.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    });
+
+    it("says when it was done last, for work that waits for the one before it", async () => {
+      const before = [other("skipped", null, "2026-06-01"), other("done", "2026-01-15T18:00:00.000Z", "2026-01-15")];
+      const { next, last, asked } = await detail({}, before);
+      expect(last).toEqual({ id: "done", done_at: "2026-01-15T18:00:00.000Z" });
+      expect(next).toBeNull();
+      expect(asked?.get("occurrence_no")).toBe("lt.4");
+      expect((await detail({}, before, "schedule")).last).toBeNull();
+    });
+  });
+
   it("#2: a note promoted to a task surfaces the source note's OWN files in the union", async () => {
     // Regression: promoting a note used to LOSE the note's files — create_task
     // set tasks.message_id but not the source note's messages.task_id, so

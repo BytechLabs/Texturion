@@ -334,6 +334,24 @@ final class TaskDetailModel {
         save { [self] in try await update(body) }
     }
 
+    /// The same work, that many months from today.
+    func doAgain(months: Int) {
+        save { [self] in
+            try await update(taskAgainBody(months: months))
+            AppRouter.shared.notice = Toast.undoable(
+                id: AppRouter.newNoticeId(),
+                text: text("contactsTasks.againSet"),
+                locale: UiLocaleStore.shared.resolved
+            ) {
+                self.stopRepeating()
+            }
+        }
+    }
+
+    private func stopRepeating() {
+        save { [self] in try await update(.object(["repeat": .null])) }
+    }
+
     func setCustomer(_ customer: Contact) {
         save { [self] in
             let conversationId = await findBookingConversation(graph: graph, companyId: companyId, contact: customer)
