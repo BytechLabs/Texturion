@@ -134,10 +134,12 @@ describe("the select Lou's query tool writes", () => {
 
   it("never reads an amount without its currency", () => {
     expect(louQuerySql({ table: "payment_requests", columns: ["description", "amount_cents"] }).query.text).toBe(
-      'select "description", "amount_cents", "currency" from "payment_requests" limit $1',
+      'select "description", "amount_cents", "currency", "status" from "payment_requests" limit $1',
     );
-    // Asked for already, it is read once. And a table with no amounts is read as asked.
-    expect(louQuerySql({ table: "quotes", columns: ["currency", "amount_cents"] }).query.text).toBe('select "currency", "amount_cents" from "quotes" limit $1');
+    // An amount is read with how its record stands, so that it is never shown as money that came in.
+    // Asked for already, each is read once. And a table with no amounts is read as asked.
+    expect(louQuerySql({ table: "quotes", columns: ["currency", "amount_cents"] }).query.text).toBe('select "currency", "amount_cents", "status" from "quotes" limit $1');
+    expect(louQuerySql({ table: "quotes", columns: ["status", "currency", "amount_cents"] }).query.text).toBe('select "status", "currency", "amount_cents" from "quotes" limit $1');
     expect(louQuerySql({ table: "tasks", columns: ["title"] }).query.text).toBe('select "title" from "tasks" limit $1');
   });
 
@@ -416,6 +418,7 @@ describe("a column of the record a row leads to", () => {
     expect(louQuerySql({ table: "quotes", columns: ["replaces_quote_id.amount_cents"] }).names).toEqual({
       followed_1: "replaces_quote_id.amount_cents",
       followed_2: "replaces_quote_id.currency",
+      followed_3: "replaces_quote_id.status",
     });
   });
 

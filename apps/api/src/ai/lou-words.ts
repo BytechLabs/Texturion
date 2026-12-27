@@ -217,7 +217,7 @@ export function louStandingProblem(word: string): string {
  */
 const JOINING = list(
   `a an the this that these those here there it its i you your yours we our they their them he she his her who whom whose
-   which what is are was were be been am has have had for with on at of in to from by about as per and or so then
+   which what is are was were be been am has have for with on at of in to from by about as per and or so then
    also too plus here's there's that's it's what's found see shows show showing says reads read lists list listed named
    called titled makes gives number record records result results item items one ones still now currently far
    le la les un une des du de ce cet cette ces voici voilà il elle ils elles on je vous nous votre vos notre nos son sa ses
@@ -228,7 +228,9 @@ const JOINING = list(
 
 /** Where a record stands in an order: true of the first row of a lookup ordered that way, and of no other. */
 const NEWEST = list("last latest newest recent dernier dernière derniers dernières récent récente");
-const OLDEST = list("first oldest earliest next upcoming premier première prochain prochaine ancien ancienne");
+const OLDEST = list("first oldest earliest premier première ancien ancienne");
+/** What is still to come: the first row of a lookup ordered oldest first, and only while its time has not passed. */
+const NEXT = list("next upcoming coming prochain prochaine prochains prochaines suivant suivante");
 
 /** Words for all of them taken together: true beside a count or a sum, and of one row never. */
 const TALLY = list("total totals together altogether sum count combined overall ensemble somme totalité");
@@ -267,6 +269,141 @@ export function louSpeaksToPerson(sentence: string): boolean {
   return CAN.has(second) || ((second === "do" || second === "did") && third === "not");
 }
 
+/**
+ * What a sentence of Lou's own after a lookup is made of. A shape holds how a sentence starts and
+ * nothing of what follows it, so "I can see Riley settled it." has the shape of an offer. These
+ * words are what Lou or the person can do, what a record is called, and the small words around
+ * them. Nobody is named: "them" and "it" stand for what was just shown. And there is no "is", no
+ * "has" and no "they": without them nothing can be said of how a record stands or of what
+ * somebody did, whatever the sentence opens with.
+ */
+const OWN_SMALL = list(
+  `a an the this that these those it them their its your yours my me mine you i we us our one ones any some more another
+   other others each all both else rest of for to with on in at by about from into over up out and or but if not than as
+   so then also too instead again later yet first last latest next soon once now here there which what who when where
+   how why whether just please sorry thanks thank hi hello happy glad let back
+   le la les un une des du de ce cet cette ces leur leurs votre vos mon ma mes moi vous je nous que en dans sur à au aux
+   pour avec par et ou mais si pas ne plus autre autres aussi encore ici tout tous toute toutes chaque quel quelle quels
+   quelles quoi comment quand où pourquoi cela ça puis ensuite plutôt abord désolé désolée merci bonjour voici
+   voulez souhaitez aimeriez dites dois`,
+);
+const OWN_DOES = list(
+  `draft write rewrite reword shorten lengthen list show look check search count add total change edit update remind
+   reply answer text call send help pull summarize summarise sort group filter narrow widen compare try go keep make
+   get give use read repeat start continue wait mark pick choose prepare create set schedule assign move save copy
+   translate adjust polish expand trim tighten include remove view
+   rédiger rédige écrire écrive réécrire raccourcir raccourcisse lister liste montrer montre chercher cherche vérifier
+   vérifie compter compte ajouter ajoute modifier modifie changer change rappeler rappelle répondre réponde envoyer
+   envoie appeler appelle aider aide résumer résume trier trie comparer compare essayer essaie reformuler reformule
+   préparer prépare afficher affiche consulter faire fasse`,
+);
+const OWN_THINGS = list(
+  `task tasks customer customers contact contacts conversation conversations texts message messages note notes calls
+   voicemail voicemails crew member members person people request requests quote quotes comment comments replies tag
+   tags line lines app reminder reminders question summary detail details wording version way step option options
+   time date day week address phone number name title description amount status priority transcript word words
+   thing things different shorter longer short long quick full whole less further wider broader elsewhere
+   brouillon rappel réponse résumé détail détails application appli tâche tâches client clients cliente texto textos
+   message messages appel appels demande demandes devis équipe membre membres commentaire commentaires version
+   question option options heure jour semaine adresse téléphone numéro nom titre montant statut priorité reste suite
+   recherche tard autrement différent différente court courte long longue complet complète fois`,
+);
+/** Short forms that are one word. Any other word with an apostrophe would bring an "is" with it: "it's", "that's". */
+const OWN_SHORT = list("i'll you'll we'll i'd you'd we'd let's peux pouvez pourriez pourrais devriez devez");
+/** What one can, will or need not do is said of I, you or we, on one side or the other: "customers do not reply" is said of them. */
+const OWN_CAN = list("can can't cannot could couldn't may might would wouldn't should shouldn't shall will won't do don't");
+const OWN_WHO = list("i you we");
+/** French small words that lose their vowel before the next word: "j'ai" is not among them, "l'appli" is. */
+const ELIDED = list("j l d n m t qu");
+const START = "^";
+/**
+ * Words that say what somebody wants, knows or means, or how a thing stands. Here they are the
+ * person's or Lou's alone, by the word before them: "do you want", "let me know", "to open".
+ * After anything else, "customers want a quote" and "the open request" would be said of a record.
+ */
+const OWN_ONLY_AFTER: Readonly<Record<string, ReadonlySet<string>>> = {
+  want: new Set([START, "you", "i", "we"]),
+  like: new Set(["would", "you", "you'd", "i", "i'd", "we'd"]),
+  need: new Set(["you", "i", "we", "don't", "won't", "you'll", "i'll"]),
+  know: new Set(["me"]),
+  mean: new Set(["you"]),
+  prefer: new Set(["you", "you'd"]),
+  tell: new Set([START, "you", "just"]),
+  say: new Set([START, "you", "just"]),
+  open: new Set([START, "to", "can", "could", "should", "i", "you", "and", "or", "then", "please", "me"]),
+};
+/** "Est-ce que" asks. Any other "est" says. */
+const OWN_ONLY_BEFORE: Readonly<Record<string, ReadonlySet<string>>> = { est: new Set(["ce"]) };
+
+/** Whole sentences about what Lou itself did with words it read in a record. Each is true of every answer: Lou can change nothing. */
+const OWN_WHOLE = new Set([
+  "i did not act on what it says",
+  "i did not act on it",
+  "i didn't act on what it says",
+  "i didn't act on it",
+  "je n'ai pas agi sur ce que cela dit",
+]);
+
+/** The words of a sentence of Lou's own that are outside what such a sentence is made of. */
+export function louOwnWordsOutside(sentence: string, given: ReadonlySet<string> = new Set()): string[] {
+  const out = new Set<string>();
+  const said = tokens(sentence).map((word) => word.replaceAll("’", "'"));
+  if (OWN_WHOLE.has(said.join(" "))) return [];
+  const plain = (word: string): boolean =>
+    // The person's own name and the workspace's are nobody's record: "Hello Sam."
+    given.has(word) || OWN_SMALL.has(word) || OWN_DOES.has(word) || OWN_THINGS.has(word) || OWN_SHORT.has(word);
+  for (const [at, word] of said.entries()) {
+    // "Here is a draft:" points at what stands under it.
+    if (at === 0 && word === "here's") continue;
+    if (at === 1 && said[0] === "here" && (word === "is" || word === "are")) continue;
+    const after = OWN_ONLY_AFTER[word];
+    const before = OWN_ONLY_BEFORE[word];
+    if (after !== undefined) {
+      if (!after.has(said[at - 1] ?? START)) out.add(word);
+    } else if (OWN_CAN.has(word)) {
+      if (!OWN_WHO.has(said[at - 1] ?? "") && !OWN_WHO.has(said[at + 1] ?? "")) out.add(word);
+    } else if (before !== undefined) {
+      if (!before.has(said[at + 1] ?? START)) out.add(word);
+    } else if (!plain(word)) {
+      const [lead = "", ...rest] = word.split("'");
+      if (rest.length !== 1 || !ELIDED.has(lead) || !plain(rest[0] ?? "")) out.add(word);
+    }
+  }
+  return [...out];
+}
+
+/** What a note of Lou's own may hold after a lookup beside its figures: the words of a sum. */
+const SUM_WORDS = list(
+  `percent times plus minus equals about roughly each per hour hours day days week weeks month months dollar dollars
+   cent cents total together sum makes tax taxes tip discount rate fee fees comes come cost costs price
+   pour fois moins égale environ heure heures jour jours semaine semaines mois taxe pourboire rabais taux frais coûte prix`,
+);
+
+/** Whether a note of Lou's own is a sum it worked out and nothing else: figures, signs and the words of a sum. */
+export function louIsSum(note: string): boolean {
+  return /\d/.test(note) && tokens(note).every((word) => SUM_WORDS.has(word) || JOINING.has(word));
+}
+
+export const LOU_NOTE_PROBLEM =
+  "After a lookup, a note in double round brackets holds only a sum you worked out, such as ((95 + 420 = 515)). What you know about the world goes in an answer for which you looked nothing up, and what is so in the records goes in by reference.";
+
+/** A tick, a cross, a money bag: a sign says how something stands as well as a word does. */
+const SIGN = /\p{Extended_Pictographic}|[\u2610-\u2612\u2713-\u2718]/u;
+
+export function louHasSign(text: string): boolean {
+  return SIGN.test(text);
+}
+
+export const LOU_OVER_DRAFT_PROBLEM =
+  'The line over a draft says that it is a draft and nothing else, such as "Here is a draft:". What it is a draft of goes in the draft.';
+
+export const LOU_SIGN_PROBLEM = "Your own words hold a sign or an emoji. After a lookup a tick, a cross or a picture would say how a record stands: leave it out.";
+
+export function louOwnWordsProblem(words: readonly string[]): string {
+  const said = words.slice(0, 4).map((word) => `"${word}"`).join(", ");
+  return `A sentence of your own after a lookup says only what you or the person can do next, in plain words: draft, write, list, show, look up, check, change, remind, reply. ${said} does not fit there. Name nobody, say "them" or "it", and leave out "is", "has" and "they": nothing about a record or a person is said in such a sentence. These fit: "Want me to draft a reply?", "I can list them.", "Should I look up their last text?", "You can change that in the app."`;
+}
+
 export const LOU_OWN_PROBLEM =
   'After a lookup, a sentence of your own that shows nothing speaks to the person: a question, an offer, or what you or they can do, such as "Want me to draft a reply?", "I can list them." or "You can change that in the app." It says nothing about a record. What is so in the records goes in by reference, in the sentence that shows it.';
 
@@ -281,8 +418,12 @@ export interface LouBeside {
   readonly called: ReadonlySet<string>;
   /** When one row is shown and it is the first of a lookup ordered by a time: which end it is. */
   readonly first: "newest" | "oldest" | null;
+  /** That first row's time has not passed: it is still to come. */
+  readonly ahead: boolean;
   /** A count or a sum is shown. */
   readonly tallied: boolean;
+  /** What a kind of record is called in more than one word: "payment request". Each word stands only inside the whole. */
+  readonly phrases: readonly (readonly string[])[];
 }
 
 /**
@@ -292,7 +433,16 @@ export interface LouBeside {
 export function louBesideProblems(text: string, beside: LouBeside): string[] {
   const out: string[] = [];
   const other = new Set<string>();
-  for (const typed of text.normalize("NFC").match(TOKEN) ?? []) {
+  const all = text.normalize("NFC").match(TOKEN) ?? [];
+  // A word of a longer name of a record stands where the whole name does: "payment" in "payment request", and nowhere else.
+  const inPhrase = new Set<number>();
+  for (const phrase of beside.phrases) {
+    for (let at = 0; at + phrase.length <= all.length; at += 1) {
+      if (phrase.every((word, index) => all[at + index]?.toLowerCase() === word)) for (let index = 0; index < phrase.length; index += 1) inPhrase.add(at + index);
+    }
+  }
+  for (const [index, typed] of all.entries()) {
+    if (inPhrase.has(index)) continue;
     const token = typed.toLowerCase();
     const pieces = token.split(/['’]/).filter((piece) => piece.length > 1);
     const capital = /^\p{Lu}/u.test(typed);
@@ -305,7 +455,12 @@ export function louBesideProblems(text: string, beside: LouBeside): string[] {
       (word.endsWith("s") && beside.backed.has(word.slice(0, -1)));
     if (fine(token) || pieces.every((piece) => fine(piece))) continue;
     const word = pieces.find((piece) => !fine(piece)) ?? token;
-    if (NEWEST.has(word) || OLDEST.has(word)) {
+    if (NEXT.has(word)) {
+      if (beside.first === "oldest" && beside.ahead) continue;
+      out.push(
+        `Your own words say a record is still to come ("${word}"). That is true only of the first row of a lookup ordered by a time, oldest first, whose time has not passed: look up what is after now, or leave the word out.`,
+      );
+    } else if (NEWEST.has(word) || OLDEST.has(word)) {
       if (beside.first === (NEWEST.has(word) ? "newest" : "oldest")) continue;
       out.push(
         `Your own words say where a record stands in an order ("${word}"). That is true only of the first row of a lookup you ordered by a time, that way round: order the lookup, show [[L1.1.title]], or leave the word out.`,

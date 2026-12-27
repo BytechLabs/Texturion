@@ -630,6 +630,11 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC"): LouSe
       const currency = { ...read, column: "currency", kind: "text" };
       if (!wanted.has(keyOf(currency))) wanted.set(keyOf(currency), currency);
     }
+    // Nor without how its record stands, where the table says: an amount asked for is not an amount that came in.
+    if (read.column.endsWith("_cents") && own(own(LOU_READABLE, read.table), "status") !== undefined) {
+      const status = { ...read, column: "status", kind: own(own(LOU_READABLE, read.table), "status") ?? "text" };
+      if (!wanted.has(keyOf(status))) wanted.set(keyOf(status), status);
+    }
     // Nor a text without who wrote it: the customer, or the crew. Shown beside a customer's name, the crew's reply would read as the customer's.
     if (read.table === "messages" && read.column === "body") {
       const direction = { ...read, column: "direction", kind: own(own(LOU_READABLE, "messages"), "direction") ?? "text" };
