@@ -125,6 +125,35 @@ describe("GET /v1/quotes", () => {
     expect(data[0]).not.toHaveProperty("message");
   });
 
+  it("goes by the last text: a reminder that arrived carries the link, and one that didn't says so", async () => {
+    const failed = { status: "failed", error_reason: "content_blocked", error_code: "40002", created_at: inDays(-1) };
+    const arrived = { ...failed, status: "delivered" };
+    const reminded = { message_id: "m-1", reminder_message_id: "r-1", message: arrived, reminder: failed };
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/quotes", () => [
+      row({ id: "reminder-lost", ...reminded }),
+      row({ id: "opened-before", ...reminded, status: "viewed", viewed_at: inDays(-2) }),
+      row({ id: "opened-since", ...reminded, status: "viewed", viewed_at: inDays(-0.5) }),
+      row({ id: "both-lost", ...reminded, message: failed }),
+      row({ id: "reminder-arrived", ...reminded, message: failed, reminder: arrived }),
+      row({ id: "answered", ...reminded, status: "accepted" }),
+    ]);
+    sb.on("GET", "/rest/v1/tasks", () => []);
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", { companyId: COMPANY_ID });
+    const { data } = await res.json<{ data: { id: string; failed_text: unknown }[] }>();
+    const lost = { message_id: "r-1", send_again: true, reminder: true };
+    expect(data.map((quote) => [quote.id, quote.failed_text])).toEqual([
+      ["reminder-lost", lost],
+      ["opened-before", lost],
+      ["opened-since", null],
+      ["both-lost", { message_id: "r-1", send_again: true }],
+      ["reminder-arrived", null],
+      ["answered", null],
+    ]);
+    for (const hidden of ["reminder", "reminder_message_id"]) expect(data[0]).not.toHaveProperty(hidden);
+  });
+
   it("lets a draft be changed when its text never arrived, and not while it is on its way", async () => {
     const sb = stubWithRole("member");
     sb.on("GET", "/rest/v1/quotes", () => ["failed", "queued"].map((status) =>

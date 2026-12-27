@@ -20,6 +20,7 @@ import { useRetryMessage } from "@/lib/api/messages";
 import { usePaymentRequests } from "@/lib/api/payments";
 import type { PaymentRequest } from "@/lib/api/payments";
 import { useActiveCompany } from "@/lib/company/provider";
+import { failedTitle } from "@/lib/failed-text";
 import { useNow } from "@/lib/use-now";
 
 const DAY_MS = 86_400_000;
@@ -145,7 +146,7 @@ function toneOf(state: PaymentRequestState): MoneyLine["tone"] {
 /** "$450 owed for 6 days", "$450 paid", "Refunded, $450". */
 function titleOf(row: PaymentRequest, owed: boolean, now: number, t: Translate): string {
   if (row.failed_text) {
-    return t("thread.leadRequestFailed", { amount: formatMoney(row.amount_cents, row.currency, row.currency, t.locale).replaceAll(" ", "\u00A0") });
+    return t(failedTitle("request", row.failed_text), { amount: formatMoney(row.amount_cents, row.currency, row.currency, t.locale).replaceAll(" ", "\u00A0") });
   }
   if (owed || row.state === "requested") return owedTitle(row, now, t);
   const amount = formatMoney(row.amount_cents, row.currency, row.currency, t.locale);
@@ -161,9 +162,6 @@ function titleOf(row: PaymentRequest, owed: boolean, now: number, t: Translate):
 /** What the title leaves out: how it was paid, that they were reminded. */
 function stateNote(row: PaymentRequest, canRemind: boolean, t: Translate): string {
   if (row.state === "paid" && row.paid_by) return t(PAID_BY_KEYS[row.paid_by]);
-  if (row.state === "refunded" && row.amount_refunded_cents !== null) {
-    return t("payments.refundedBack", { amount: formatMoney(row.amount_refunded_cents, row.currency, row.currency, t.locale) });
-  }
   if (row.state === "disputed") return t("payments.disputedNote");
   if (!row.failed_text && wasReminded(row, canRemind)) return t("quotes.reminded");
   return "";

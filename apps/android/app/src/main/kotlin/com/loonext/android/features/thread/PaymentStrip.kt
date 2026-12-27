@@ -107,8 +107,6 @@ internal fun paymentLine(
     val reminded = owed && failed == null && row.reminded_at != null && !row.can("remind")
     val note = when {
         state == PaymentState.PAID -> paidByKey(row.paid_by)?.let { t(it) }
-        state == PaymentState.REFUNDED && refunded != null ->
-            t("payments.refundedBack", "amount" to formatMoney(refunded, row.money, locale = locale))
         state == PaymentState.DISPUTED -> t("payments.disputedNote")
         reminded -> t("quotes.reminded")
         else -> null
@@ -136,7 +134,7 @@ internal fun paymentLine(
             else -> toneFor(state)
         },
         title = when {
-            failed != null -> t("thread.leadRequestFailed", "amount" to amount)
+            failed != null -> t(failed.requestTitle, "amount" to amount)
             owed || state == PaymentState.REQUESTED -> owedTitle(row, Instant.now())
             state == PaymentState.PAID -> t("thread.leadPaid", "amount" to amount)
             state == PaymentState.REFUNDED && refunded != null && refunded < row.amount_cents ->

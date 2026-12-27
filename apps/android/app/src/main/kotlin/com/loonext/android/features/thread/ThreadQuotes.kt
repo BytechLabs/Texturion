@@ -544,7 +544,7 @@ internal fun quoteLine(
         title = t(
             // How it ended is said here. While they still have to answer, the line under it says where it stands.
             when {
-                failed != null -> "thread.leadQuoteFailed"
+                failed != null -> failed.quoteTitle
                 open -> "quotes.lineFor"
                 status == QuoteStatus.ACCEPTED -> "thread.leadSaidYes"
                 status == QuoteStatus.DECLINED -> "thread.leadSaidNo"

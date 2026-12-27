@@ -64,26 +64,26 @@ private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: 
     val reminded = row.reminded_at != null && !row.can("remind")
     val since = parseServerTime(row.created_at)?.let { Duration.between(it, Instant.now()).toDays().coerceAtLeast(1) } ?: 1
     // They never got the request, so a reminder of it says nothing. It is sent again instead.
-    val failed = !sending && row.failed_text != null
-    val overdue = !sending && !failed && isLate(row)
+    val failed = row.failed_text.takeUnless { sending }
+    val overdue = !sending && failed == null && isLate(row)
     MenuRow(
         title = row.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) } ?: row.description,
         detail = row.description.takeIf { row.contact != null },
         amount = formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current),
         note = when {
             sending -> t("quotes.sending")
-            failed -> t("inbox.rowNotDelivered")
+            failed != null -> t(failed.note)
             reminded -> t("quotes.reminded")
             overdue -> t(if (since == 1L) "payments.forDay" else "payments.forDays", "days" to since.toString())
             else -> null
         },
         noteColor = when {
-            failed -> missedInk()
+            failed != null -> missedInk()
             overdue -> warningInk()
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
         sign = when {
-            failed -> Icons.Outlined.ErrorOutline
+            failed != null -> Icons.Outlined.ErrorOutline
             reminded && !sending -> Icons.AutoMirrored.Outlined.Send
             else -> null
         },
@@ -119,7 +119,7 @@ internal fun OutstandingQuotesPanel(
 @Composable
 private fun OutstandingQuoteRow(quote: Quote, chaser: QuoteChaser?, onOpen: () -> Unit) {
     val sending = chaser?.textingId == quote.id
-    val failed = !sending && quote.failed_text != null
+    val failed = quote.failed_text.takeUnless { sending }
     val canRemind = quote.failed_text == null && quote.allowed_actions?.contains("remind") == true
     val reminded = quote.reminded_at != null && !canRemind
     val opened = quote.shownStatus(System.currentTimeMillis()) == QuoteStatus.VIEWED
@@ -132,16 +132,16 @@ private fun OutstandingQuoteRow(quote: Quote, chaser: QuoteChaser?, onOpen: () -
         note = t(
             when {
                 sending -> "quotes.sending"
-                failed -> "inbox.rowNotDelivered"
+                failed != null -> failed.note
                 reminded -> "quotes.reminded"
                 opened -> "quotes.opened"
                 else -> "quotes.statusSent"
             },
         ),
-        noteColor = if (failed) missedInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+        noteColor = if (failed != null) missedInk() else MaterialTheme.colorScheme.onSurfaceVariant,
         sign = when {
             sending -> null
-            failed -> Icons.Outlined.ErrorOutline
+            failed != null -> Icons.Outlined.ErrorOutline
             reminded -> Icons.AutoMirrored.Outlined.Send
             opened -> Icons.Outlined.Visibility
             else -> null

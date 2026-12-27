@@ -56,7 +56,6 @@ vi.mock("@/lib/company/provider", () => ({
   // #239: the response-time panel resolves the company for its own query.
   useCompanyId: () => "co-1",
 }));
-vi.mock("@/lib/api/companies", () => ({ useCompany: () => ({ data: undefined }) }));
 vi.mock("@/lib/api/calendar", () => ({
   useCalendarAttention: () => ({ data: { attention: state.scheduleDecisions } }),
   useResolveCalendarAttention: () => ({ isPending: false, mutate: vi.fn() }),
@@ -317,6 +316,14 @@ describe("the list of what needs this member", () => {
     expect(page).toContain("You: On my way");
     expect(page).toContain("Audio message");
     expect(screen.getAllByText("Wendy Lead")).toHaveLength(4);
+  });
+
+  it("says when the last text to a waiting customer never arrived", () => {
+    state.forYou = queue({ waiting_on_you: [{ ...waitingItem, last_message: said({ direction: "outbound", body: "On my way", failed: true }) }] });
+    show();
+    const row = screen.getByRole("link", { name: /Wendy Lead/ }).textContent;
+    expect(row).toContain("Text not delivered");
+    expect(row).not.toContain("On my way");
   });
 
   it("says when somebody waits because nobody took their call, by when they called", () => {
