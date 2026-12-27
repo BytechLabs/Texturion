@@ -29,7 +29,7 @@ value. Formats are illustrative — real values come from the vendor dashboards.
 | Name | Secret? | Source (dashboard) | Example format |
 |------|:------:|--------------------|----------------|
 | `SUPABASE_URL` | yes | Supabase → Settings → API → Project URL | `https://abcdefghijklmnop.supabase.co` |
-| `SUPABASE_SECRET_KEY` | yes | Supabase → Settings → API → **Secret keys** | `sb_secret_xxxxxxxxxxxxxxxx` |
+| `SUPABASE_SECRET_KEY` | yes | Supabase → Settings → API → **Secret keys**. File links are signed with it too, so it stays long and random when the database is elsewhere | `sb_secret_xxxxxxxxxxxxxxxx` |
 | `SUPABASE_JWKS_URL` | yes | Constructed: `<SUPABASE_URL>/auth/v1/.well-known/jwks.json` | `https://abcdefghijklmnop.supabase.co/auth/v1/.well-known/jwks.json` |
 | `TELNYX_API_KEY` | yes | Telnyx → Account → API Keys (V2) | `KEYxxxxxxxxxxxxxxxxxxxxxxxx` |
 | `TELNYX_PUBLIC_KEY` | yes | Telnyx → Account → Public Key | base64 of 32 raw bytes, e.g. `e3b0c44298fc1c149afbf4c8996fb924...` (44 chars base64) |

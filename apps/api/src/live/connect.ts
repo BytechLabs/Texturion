@@ -2,6 +2,7 @@ import { keySetUnavailable, verifyAccessToken } from "../auth/jwt";
 import { askDirectly } from "./ask";
 import type { Env } from "../env";
 import { errorLogText } from "../observability/capture";
+import { networkOf } from "../public-links/guard";
 import type { FrameVersion } from "./frames";
 import { LiveSocket } from "./socket";
 import type { LiveWorld } from "./socket";
@@ -17,7 +18,7 @@ export async function connectLive(
   if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
     return new Response("This address takes a WebSocket.", { status: 426 });
   }
-  const from = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const from = networkOf(request.headers.get("cf-connecting-ip") ?? "unknown");
   const permit = await env.LIVE_CONNECT_RATE_LIMITER?.limit({ key: from });
   if (permit?.success === false) return new Response("Try again shortly.", { status: 429 });
   const asked = new URL(request.url).searchParams.get("vsn") ?? "1.0.0";

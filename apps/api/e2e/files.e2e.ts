@@ -103,6 +103,12 @@ describe("stored files", () => {
     try {
       expect((await save()).error?.message).toContain("No more files are taken");
       expect((await attachments().list(folder, { search: "one too many" })).data).toEqual([]);
+      // What a customer sends in still arrives.
+      const incoming = getDb(getEnv(h.env)).storage.from("mms-media");
+      h.sql(`update public.stored_files_total set most_bytes = ${before + 1000}, stored_bytes = ${before + 1000}`);
+      expect((await incoming.upload(`${folder}/in.jpg`, bytes("12345"), { contentType: "image/jpeg" })).error).toBeNull();
+      await incoming.remove([`${folder}/in.jpg`]);
+      h.sql(`update public.stored_files_total set stored_bytes = ${before}`);
     } finally {
       h.sql("update public.stored_files_total set most_bytes = default");
     }

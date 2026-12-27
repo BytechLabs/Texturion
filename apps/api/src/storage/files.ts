@@ -102,6 +102,9 @@ function uploadOf(headers: Headers, body: unknown): Upload {
   };
 }
 
+/** What customers send in. It keeps coming when a workspace's own uploads have to stop. */
+const INCOMING = "array['mms-media', 'voicemails']";
+
 /**
  * Lists one file and counts it towards the ceilings, or does neither
  * (20261231210000), and a workspace's own share of them (20261231230000).
@@ -131,7 +134,7 @@ with bucket as (
     stored_bytes = stored_bytes + $4::bigint - coalesce((select size from before), 0),
     uploads = case when month = date_trunc('month', now())::date then uploads + 1 else 1 end,
     month = date_trunc('month', now())::date
-  where stored_bytes + $4::bigint <= most_bytes
+  where stored_bytes + $4::bigint <= most_bytes * case when $1 = any (${INCOMING}) then 1.25 else 1 end
     and (uploads < most_uploads or month <> date_trunc('month', now())::date)
     and exists (select from share)
   returning true

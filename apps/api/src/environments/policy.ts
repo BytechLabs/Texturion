@@ -96,6 +96,10 @@ export function deployPostureRefusals(env: Env): string[] {
     if (isRigOrLoopbackHost(env.SUPABASE_URL)) {
       refusals.push("SUPABASE_URL is a rig or loopback database");
     }
+    // The links to files are signed with it.
+    if (env.SUPABASE_SECRET_KEY.length < 24) {
+      refusals.push("SUPABASE_SECRET_KEY is too short to be a secret");
+    }
     // Every error report and event goes through this key, and PostHog's alerts
     // cannot tell a quiet Worker from one that sends nothing.
     if (env.POSTHOG_API_KEY === undefined) {

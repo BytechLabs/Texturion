@@ -10,9 +10,10 @@ do $$
 begin
   if has_table_privilege('anon', 'public.stored_files_total', 'select, insert, update, delete')
      or has_table_privilege('authenticated', 'public.stored_files_total', 'select, insert, update, delete')
+     or has_table_privilege('service_role', 'public.stored_files_total', 'insert, delete, truncate')
      or has_table_privilege('authenticated', 'public.stored_files_month', 'select, insert, update, delete')
      or has_function_privilege('authenticated', 'public.settle_stored_files_total()', 'execute') then
-    raise exception 'SF-1 FAILED: somebody other than the server can reach the ceiling';
+    raise exception 'SF-1 FAILED: the ceiling can be reached by somebody else, or taken away';
   end if;
   raise notice 'SF-1 PASSED: only the server reaches the ceiling';
 end $$;

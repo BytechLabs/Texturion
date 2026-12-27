@@ -321,6 +321,22 @@ describe("a device that asks too much", () => {
     expect(world.allowed.mock.calls.length).toBeLessThanOrEqual(2);
   });
 
+  it("leaves its old line behind when it has to join again", async () => {
+    const device = world.device();
+    const token = world.person("ann", [TOPIC]);
+    await device.join(TOPIC, token);
+    world.allowed.mockRejectedValue(new Error("the database is away"));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(device.events()).toContain("phx_error");
+    world.allowed.mockImplementation(async (_, topics) => topics);
+    await device.join(TOPIC, token);
+    device.heard.length = 0;
+    await world.publish("contact.updated");
+    expect(device.events()).toEqual(["broadcast"]);
+    world.lines[0].close();
+    expect(device.events()).toEqual(["broadcast"]);
+  });
+
   it("closes on a message that is too long", async () => {
     const device = world.device();
     await device.socket.receive("x".repeat(40_000));

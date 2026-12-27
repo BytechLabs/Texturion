@@ -143,6 +143,15 @@ describe("local's start-up refusals: a rig configuration without its flag", () =
   });
 });
 
+it("production refuses a key too short to sign links with", () => {
+  expect(() =>
+    getEnv({
+      ...completeEnv(), DEPLOY_ENV: "production", POSTHOG_API_KEY: "phc_production_test_key",
+      SUPABASE_SECRET_KEY: "unused",
+    }),
+  ).toThrow(/SUPABASE_SECRET_KEY/);
+});
+
 describe("production's own sign-in", () => {
   it("does not start without its check for robots", () => {
     const production = {

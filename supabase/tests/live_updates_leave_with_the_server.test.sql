@@ -58,6 +58,13 @@ begin
   if v_again is distinct from '[]' or exists (select 1 from public.live_updates_taken) then
     raise exception 'LU-2 FAILED: an update nobody can take is tried for ever';
   end if;
+
+  perform realtime.send('{"seq": "soon"}', 'odd', 'company:lu', true);
+  perform realtime.send('{"seq": 3}', 'three', 'company:lu', true);
+  if jsonb_array_length(public.take_live_updates(500)) <> 2 then
+    raise exception 'LU-2 FAILED: one odd update holds up the others';
+  end if;
+  delete from public.live_updates_taken;
   raise notice 'LU-2 PASSED: an update is taken once, in order, and again until it arrives';
 end $$;
 

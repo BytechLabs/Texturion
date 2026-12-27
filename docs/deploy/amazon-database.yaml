@@ -60,6 +60,8 @@ Resources:
         rds.force_ssl: "1"
         password_encryption: scram-sha-256
         idle_in_transaction_session_timeout: "60000"
+        # Somebody who connects and says nothing holds a place this long.
+        authentication_timeout: "10"
         log_connections: "1"
 
   DatabaseLogs:
@@ -72,7 +74,7 @@ Resources:
     Type: AWS::Logs::MetricFilter
     Properties:
       LogGroupName: !Ref DatabaseLogs
-      FilterPattern: '?"authentication failed" ?"no pg_hba.conf entry" ?"too many connections"'
+      FilterPattern: '?"authentication failed" ?"no pg_hba.conf entry" ?"too many connections" ?"too many clients already" ?"canceling authentication due to timeout"'
       MetricTransformations:
         - MetricNamespace: Loonext
           MetricName: RefusedSignIns

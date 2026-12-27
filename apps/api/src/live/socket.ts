@@ -363,12 +363,14 @@ export class LiveSocket {
   private async room(companyId: string): Promise<Line> {
     const known = this.rooms.get(companyId);
     if (known !== undefined) return known;
+    // Only the line in use counts. One that was let go may still say something.
+    const isInUse = () => this.rooms.get(companyId) === entering;
     const entering = this.world.enter(companyId, {
       message: (text) => {
-        this.hear(companyId, text);
+        if (isInUse()) this.hear(companyId, text);
       },
       closed: () => {
-        this.lost(companyId);
+        if (isInUse()) this.lost(companyId);
       },
     });
     this.rooms.set(companyId, entering);
@@ -382,7 +384,9 @@ export class LiveSocket {
 
   /** A topic that has gone silent, or can't be checked: the device has to ask again. */
   private lost(companyId: string): void {
+    const room = this.rooms.get(companyId);
     this.rooms.delete(companyId);
+    room?.then((line) => line.close()).catch(() => undefined);
     for (const [name, channel] of this.channels) {
       if (channel.companyId === companyId) this.closeChannel(name, channel, "phx_error");
     }
