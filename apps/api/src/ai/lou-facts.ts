@@ -161,6 +161,8 @@ interface Words {
   readonly no: string;
   readonly records: string;
   readonly chosen: string;
+  /** Beside a record that was read with its customer and has none. */
+  readonly nobodys: string;
   readonly chosenOf: (count: number) => string;
   readonly row: string;
   readonly cut: string;
@@ -226,6 +228,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     no: "no",
     records: "records",
     chosen: "one chosen record",
+    nobodys: "no customer saved",
     chosenOf: (count) => `${count} chosen records`,
     row: "the record",
     cut: "…",
@@ -284,6 +287,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     no: "non",
     records: "éléments",
     chosen: "un élément choisi",
+    nobodys: "aucun client enregistré",
     chosenOf: (count) => `${count} éléments choisis`,
     row: "l'élément",
     cut: "…",
@@ -587,8 +591,9 @@ export class LouLedger {
       const key = tableOf(lookup) === "profiles" ? "user_id" : "id";
       for (const row of lookup.rows) {
         if (row[key] !== id) continue;
-        const column = labelOf(row);
-        if (column !== null) return String(row[column]);
+        // By its own name only. A task read with its customer and no title is not called by the customer's name.
+        const column = [...CALLED].find((one) => holds(row, one)) ?? (lookup.tool === "search" && holds(row, "words") ? "words" : undefined);
+        if (column !== undefined) return String(row[column]);
       }
     }
     return null;
@@ -1046,11 +1051,14 @@ function holds(row: Row, column: string): boolean {
  * in a way no rule reads as a name. With the record's own title and customer beside the time,
  * the person reads whose it is from the server.
  */
-function labelsOf(row: Row, shown: readonly string[]): string[] {
+function labelsOf(row: Row, shown: readonly string[], found = false): string[] {
   const out: string[] = [];
   const main = labelOf(row);
   if (main !== null && !shown.some((column) => NAMING_COLUMNS.includes(column) || column === "words")) out.push(main);
-  const customer = CUSTOMER_COLUMNS.find((column) => holds(row, column));
+  // Whose a record is stands beside it also when it is nobody's: a voicemail from a number no customer has, shown in an answer about a customer, would otherwise read as theirs.
+  // A search hands back the customer wherever there is one, so a found row without one has none. A customer's own row is nobody else's.
+  const nobodys = found ? "customer" : CUSTOMER_COLUMNS.find((column) => Object.hasOwn(row, column));
+  const customer = CUSTOMER_COLUMNS.find((column) => holds(row, column)) ?? (row.kind === "contact" ? undefined : nobodys);
   if (customer !== undefined && !out.includes(customer) && !shown.includes(customer)) out.push(customer);
   // Money says nothing of whether it came in. How its record stands is written beside every amount.
   for (const column of shown) {
@@ -1067,6 +1075,10 @@ function labelParts(lookup: LouLookup, row: Row, labels: readonly string[], show
   if (by !== "unknown") out.push(server(` (${WORDS[showing.locale].by[by]}`));
   for (const column of labels) {
     const at = out.length;
+    if (CUSTOMER_COLUMNS.includes(column) && !holds(row, column)) {
+      out.push(server(`${at === 0 ? " (" : ", "}${WORDS[showing.locale].nobodys}`));
+      continue;
+    }
     const name = valuePart(lookup, row, column, showing);
     // What a record is called needs no saying. Whose it is does: "(contact name: ...)" beside a crew member's name is not that person's other name.
     const lead = CUSTOMER_COLUMNS.includes(column) || ownName(column) === "status" ? `${said(column)}: ` : "";
@@ -1428,7 +1440,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       const row = lookup?.rows[Number(index) - 1];
       if (lookup === undefined || row === undefined) continue;
       const columns = sentence.filter((shown) => shown.ref === from && shown.row === index).map((shown) => shown.column);
-      const labels = labelsOf(row, columns);
+      const labels = labelsOf(row, columns, lookup.tool === "search");
       const beside = labelParts(lookup, row, labels, showing, saidBy(lookup, row, columns));
       if (labels.length === 0 && !columns.some((column) => NAMING_COLUMNS.includes(column) || column === "words")) {
         // A row that has no name of its own is at least one of what was looked for.
@@ -1567,7 +1579,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
           parts.push(shownPart(lookup, row, column, showing));
         }
         // A line of a list is read by itself, so it says which record it is, and whose words a text is.
-        if (lookup.kind === "rows") parts.push(...labelParts(lookup, row, labelsOf(row, held), showing, saidBy(lookup, row, held)));
+        if (lookup.kind === "rows") parts.push(...labelParts(lookup, row, labelsOf(row, held, lookup.tool === "search"), showing, saidBy(lookup, row, held)));
       }
       const left = rest(lookup, shown.length, showing);
       parts.push(server(left === null ? "\n" : `\n- ${left}\n`));
@@ -1663,6 +1675,15 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   const all = pieces(template);
   for (const [index, piece] of all.entries()) {
     let from = 0;
+    // A heading that a draft follows stood over no finding: it is a sentence of Lou's own, read before the draft's own references could take it for theirs.
+    if (piece.voice === "draft" && ledger.lookups.length > 0) {
+      closed();
+      // Under any other heading a draft would be read as what the heading says it is: "Their last text:".
+      const over = heading.toLowerCase();
+      if (over.trim() !== "" && !DRAFT_WORDS.some((word) => over.includes(word))) problem(LOU_OVER_DRAFT_PROBLEM);
+      spoken(heading);
+      heading = "";
+    }
     // Where the last sentence of Lou's before a draft begins: it may call what follows a draft.
     let tail = Number.POSITIVE_INFINITY;
     if (piece.voice === "lou" && all[index + 1]?.voice === "draft") {
@@ -1697,14 +1718,6 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     }
     wording(piece.text.slice(from), from);
     if (piece.voice !== "lou") closed();
-    // A heading that a draft follows stood over no finding: it is a sentence of Lou's own.
-    if (piece.voice === "draft" && ledger.lookups.length > 0) {
-      // Under any other heading a draft would be read as what the heading says it is: "Their last text:".
-      const over = heading.toLowerCase();
-      if (over.trim() !== "" && !DRAFT_WORDS.some((word) => over.includes(word))) problem(LOU_OVER_DRAFT_PROBLEM);
-      spoken(heading);
-      heading = "";
-    }
   }
   closed();
   if (ledger.lookups.length > 0) spoken(heading);

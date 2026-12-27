@@ -910,6 +910,11 @@ describe("Lou's words beside a finding", () => {
     for (const over of ["Their last text:", "Here is their reply:", "Voici leur texto :"]) {
       expect(refused(`[[L1.1.description]]: [[L1.1.status]].\n${over}\n> I will pay tomorrow.`, ledger).join(" "), over).toMatch(/line over a draft says that it is a draft/);
     }
+    // A reference inside the draft does not make the line over it a heading of that reference.
+    for (const over of ["Their text:", "Here it is:", "The reply from them:"]) {
+      expect(refused(`[[L1.1.description]]: [[L1.1.status]].\n${over}\n\n> Hi [[L1.1.contact_id.name]], I will pay tomorrow.`, ledger).join(" "), over).toMatch(/line over a draft says that it is a draft/);
+    }
+    expect(shown("[[L1.1.description]]: [[L1.1.status]].\nHere is a draft:\n\n> Hi [[L1.1.contact_id.name]], a reminder about your request.", ledger)).toContain("Here is a draft:");
     for (const over of ["Here is a draft:", "Here's a draft you can send:", "Voici un brouillon :"]) {
       expect(shown(`[[L1.1.description]]: [[L1.1.status]].\n${over}\n> Hi, a reminder about your request.`, ledger), over).toContain(over);
     }
@@ -1111,6 +1116,47 @@ describe("Lou's words beside a finding", () => {
     // The person's own question typed back over an amount would read as its answer.
     expect(refused("Is it settled? [[L1.1.amount_cents]]", unpaid, ["Is it settled?"]).length).toBeGreaterThan(0);
     expect(refused("Is it settled?\n[[L1.1.amount_cents]]", unpaid, ["Is it settled?"]).length).toBeGreaterThan(0);
+  });
+
+  it("stand beside a record that says whose it is, also when it is nobody's", () => {
+    // Asked about one customer, a voicemail from a number no customer has was shown with no name on it.
+    const found = new LouLedger(TORONTO);
+    found.record("search", { about: "Jordan" }, {
+      found: [
+        { kind: "message", written_by: "customer", words: "Hi, how much to replace a thermostat?", customer: "Jordan Pike" },
+        { kind: "call", written_by: "customer", words: "Hello, I'm calling about a quote for a new air conditioner." },
+        { kind: "contact", written_by: "unknown", words: "Jordan Pike" },
+      ],
+    });
+    expect(shown("There is also a call on record with the words [[L1.2.words]].", found)).toBe(
+      "There is also a call on record with the words “Hello, I'm calling about a quote for a new air conditioner.” (the customer's own words, no customer saved).",
+    );
+    expect(shown("The text: [[L1.1.words]]", found)).toContain("customer: “Jordan Pike”");
+    expect(shown("The customer: [[L1.3.words]]", found)).toBe("The customer: “Jordan Pike”");
+    const fr = new LouLedger(MONTREAL);
+    fr.record("search", { about: "climatiseur" }, { found: [{ kind: "call", written_by: "customer", words: "Bonjour." }] });
+    expect(shown("Un appel : [[L1.1.words]]", fr)).toContain("aucun client enregistré");
+    // A task read with its customer, and with none.
+    const tasks = new LouLedger(TORONTO);
+    tasks.record("query", { table: "tasks", columns: ["title", "contact_id.name"] }, { rows: [{ title: "Order filters", "contact_id.name": null }, { title: "Fix the tap", "contact_id.name": "Avery Stone" }], more: false });
+    expect(shown("The task: [[L1.1.title]].", tasks)).toBe("The task: “Order filters” (no customer saved).");
+    expect(shown("The task: [[L1.2.title]].", tasks)).toBe("The task: “Fix the tap” (contact name: “Avery Stone”).");
+    // Read without its customer, nothing is said of one.
+    expect(shown("The task: [[L1.1.title]].", withTasks())).toBe("The task: “Fix the tap”.");
+  });
+
+  it("call a record that was read by its own name, never by its customer's", () => {
+    const id = "10000000-0000-4000-8000-000000000051";
+    const where = [{ column: "task_id", op: "=", value: id }];
+    const found = new LouLedger(TORONTO);
+    found.record("search", { about: "furnace" }, { found: [{ id, kind: "task", written_by: "unknown", words: "Fix furnace banging noise", customer: "Avery Stone" }] });
+    found.record("query", { table: "task_comments", columns: ["body"], where }, { rows: [{ body: "Noise starts after ten minutes." }], more: false });
+    expect(found.lookedAt()[1]?.words).toBe("task comments where task is “Fix furnace banging noise”");
+    // With only its customer read, it is one chosen record.
+    const bare = new LouLedger(TORONTO);
+    bare.record("query", { table: "tasks", columns: ["id", "contact_id.name"] }, { rows: [{ id, "contact_id.name": "Avery Stone" }], more: false });
+    bare.record("query", { table: "task_comments", columns: ["body"], where }, { rows: [{ body: "Noise starts after ten minutes." }], more: false });
+    expect(bare.lookedAt()[1]?.words).toBe("task comments where task is one chosen record");
   });
 
   it("hold no sign: a tick, a cross or a picture says how a record stands", () => {

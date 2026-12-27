@@ -302,8 +302,9 @@ const OWN_THINGS = list(
    voicemail voicemails crew member members person people request requests quote quotes comment comments replies tag
    tags line lines app reminder reminders question summary detail details wording version way step option options
    time date day week address phone number name title description amount status priority transcript word words
-   thing things different shorter longer short long quick full whole less further wider broader elsewhere
-   brouillon rappel réponse résumé détail détails application appli tâche tâches client clients cliente texto textos
+   thing things anything something either schedule planner times transcripts due
+   different shorter longer short long quick full whole less further wider broader elsewhere
+   brouillon brouillons rappel rappels réponse réponses résumé résumés détail détails application appli tâche tâches client clients cliente texto textos
    message messages appel appels demande demandes devis équipe membre membres commentaire commentaires version
    question option options heure jour semaine adresse téléphone numéro nom titre montant statut priorité reste suite
    recherche tard autrement différent différente court courte long longue complet complète fois`,
