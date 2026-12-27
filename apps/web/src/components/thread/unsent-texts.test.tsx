@@ -273,9 +273,9 @@ it("asks the server before it says that a text wasn't sent", async () => {
   const arrived = new Set<string>();
   const answerSends = apiFetch.getMockImplementation()!;
   apiFetch.mockImplementation((path: string) => {
-    const [, keys] = path.split("/arrived?keys=");
-    if (keys === undefined) return answerSends(path);
-    return Promise.resolve({ data: decodeURIComponent(keys).split(",").filter((key) => arrived.has(key)) });
+    const [, asked] = path.split("/arrived?keys=");
+    if (asked === undefined) return answerSends(path);
+    return Promise.resolve({ data: decodeURIComponent(asked).split(",").filter((key) => arrived.has(key)) });
   });
   const first = openThread();
   type("On my way.");
