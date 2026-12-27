@@ -214,13 +214,6 @@ export function NumberAccessDialog({
         )}
 
         <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={save.isPending}
-          >
-            {t("common.cancel")}
-          </Button>
           <Button onClick={submit} disabled={save.isPending || isPending}>
             {save.isPending ? t("common.saving") : t("common.save")}
           </Button>

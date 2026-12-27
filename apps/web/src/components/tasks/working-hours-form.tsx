@@ -20,7 +20,7 @@ export function WorkingHoursForm({ person, saving, onSave }: {
   const [days, setDays] = useState(() =>
     Object.values(person.hours).some(Boolean) ? toFormState(person.hours) : usualWeek());
   return (
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+    <DialogContent className="sm:max-w-xl">
       <DialogHeader>
         <DialogTitle>{t("tasks.planHoursTitle", { name: person.name ?? t("tasks.teammate") })}</DialogTitle>
         <DialogDescription className="sr-only">{t("tasks.planHoursAria")}</DialogDescription>

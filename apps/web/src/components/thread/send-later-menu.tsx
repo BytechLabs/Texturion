@@ -253,9 +253,6 @@ export function SendLaterDialog({
           </p>
         )}
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {t("common.cancel")}
-          </Button>
           <Button
             disabled={!valid}
             onClick={() => {
