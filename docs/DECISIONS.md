@@ -11831,3 +11831,20 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **The inbox starts with what it shows**, such as "All", in the place of a title. Saved views are in that same list, under the built-in ones, with "Save these filters" only while filters are on. The button that held them is gone. While one is on, its name says what is filtered and no second row repeats it.
 - **Unread has one sign**, the bold name with a dot by the time.
 - A row stays shaded while its menu is open, so it is clear which one the menu is for.
+
+## D275 - one way to connect anything to Loonext
+
+Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks all come in through one door, with one set of permissions, one history and one page in Settings, "Connections".
+
+- **Two kinds of app.** An app for one person, such as Claude or ChatGPT, signs in with OAuth and PKCE and acts as that person. It reads, and it changes nothing except as a draft that the person confirms in Loonext. A bot for the company, such as Zapier or a company's own app, acts under its own name and is held to the phone numbers chosen for it.
+- **Who may connect.** Owners and admins from the start. Crew members once an owner switches it on.
+- **Included in both plans**, with daily ceilings and no charge per text.
+- **Private apps first.** A company makes an app for itself. A public directory of other people's apps is not built.
+- **What differs is data.** Anything that differs from one app, one company or one plan to the next is a row: a company's apps, each connection with its permissions and numbers, a limit set for one company or one app, and our own off switches are rows in the database. The permissions, the apps we register and every limit's starting and highest value are lists in the repository (`packages/shared/data`). Nothing in the code names an app.
+- **The floor is code.** No row can open it: one company's data is kept from another's by the database itself, nothing reaches billing, the team, phone numbers, ownership, sign-in, keys or permanent erasure, no app moves money, an app for one person never sends a text, a permission never gains a new power, and every limit has a highest value. A row above its highest value is cut back to it. Any other row that breaks the floor is ignored. Both are reported.
+- **Every limit is one list**, with what an app is told when it reaches one: 429 with `Retry-After`. A limit that cannot count refuses. A company in its first 14 days starts lower.
+- **Only carriers refusing an app's texts as spam stops its texting by itself.** It is the one automatic stop: the watcher in docs/AUP-ENFORCEMENT.md still only reports. Nothing a stranger can send switches anything off.
+- **Events leave within seconds**, through a queue. The five-minute job stays as the net.
+- **Today's API keys become app tokens.** Keys made before this get 12 months' notice that they lose self-declared consent and the quiet-hours override.
+- **Signs on a connection.** "Sign in again", "Not working" and "Texts stopped" need the owner and show in amber, with a dot on the way into Settings. "Paused" and "Texts back tomorrow" are plain grey words.
+- **Order.** The foundation, then Zapier and reading for Claude and ChatGPT, then drafts, then "Create an app", then the listings. Each step stays off until a reviewer who did not build it has checked it.

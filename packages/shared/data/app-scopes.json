@@ -1,0 +1,114 @@
+[
+  {
+    "scope": "conversations:read",
+    "kind": "read",
+    "person_app": true,
+    "company_app": true,
+    "asks_proof": false,
+    "registered_apps_only": false
+  },
+  {
+    "scope": "messages:read",
+    "kind": "read",
+    "person_app": true,
+    "company_app": true,
+    "asks_proof": false,
+    "registered_apps_only": false
+  },
+  {
+    "scope": "contacts:read",
+    "kind": "read",
+    "person_app": true,
+    "company_app": true,
+    "asks_proof": false,
+    "registered_apps_only": false
+  },
+  {
+    "scope": "tasks:read",
+    "kind": "read",
+    "person_app": true,
+    "company_app": true,
+    "asks_proof": false,
+    "registered_apps_only": false
+  },
+  {
+    "scope": "calls:read",
+    "kind": "read",
+    "person_app": true,
+    "company_app": true,
+    "asks_proof": false,
+    "registered_apps_only": false
+  },
+  {
+    "scope": "planner:read",
+    "kind": "read",
+    "person_app": true,
+    "company_app": true,
+    "asks_proof": false,
+    "registered_apps_only": false
+  },
+  {
+    "scope": "quotes:read",
+    "kind": "read",
+    "person_app": true,
+    "company_app": true,
+    "asks_proof": false,
+    "registered_apps_only": false
+  },
+  {
+    "scope": "drafts:write",
+    "kind": "draft",
+    "person_app": true,
+    "company_app": false,
+    "asks_proof": false,
+    "registered_apps_only": false
+  },
+  {
+    "scope": "contacts:write",
+    "kind": "write",
+    "person_app": false,
+    "company_app": true,
+    "asks_proof": false,
+    "registered_apps_only": false
+  },
+  {
+    "scope": "tasks:write",
+    "kind": "write",
+    "person_app": false,
+    "company_app": true,
+    "asks_proof": false,
+    "registered_apps_only": false
+  },
+  {
+    "scope": "planner:write",
+    "kind": "write",
+    "person_app": false,
+    "company_app": true,
+    "asks_proof": false,
+    "registered_apps_only": false
+  },
+  {
+    "scope": "messages:send",
+    "kind": "send",
+    "person_app": false,
+    "company_app": true,
+    "asks_proof": false,
+    "registered_apps_only": false
+  },
+  {
+    "scope": "messages:send_new",
+    "kind": "send",
+    "person_app": false,
+    "company_app": true,
+    "asks_proof": true,
+    "registered_apps_only": false
+  },
+  {
+    "scope": "webhooks:manage",
+    "kind": "manage",
+    "person_app": false,
+    "company_app": true,
+    "asks_proof": false,
+    "registered_apps_only": true
+  }
+]
