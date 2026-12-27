@@ -273,7 +273,49 @@ async function notifyCallActivity(
   }
 }
 
-function voicemailPreview(input: VoicemailNotificationInput): string | null {
+/**
+ * A caller who hid their number has no conversation, so their voicemail is only
+ * in Calls. Everybody who can see the line is told, or nobody would know.
+ */
+export async function notifyPrivateVoicemail(
+  env: Env,
+  db: SupabaseClient,
+  input: Omit<VoicemailNotificationInput, "conversationId"> & { phoneNumberId: string },
+): Promise<void> {
+  const viewers = await listConversationViewers(db, {
+    companyId: input.companyId,
+    phoneNumberId: input.phoneNumberId,
+  });
+  const preview = voicemailPreview(input);
+  const alert = (locale: Locale) => {
+    const copy = MISSED_CALL_COPY[locale];
+    return {
+      title: copy.voicemailTitle(copy.privateCaller),
+      body: preview ?? copy.voicemailDuration(input.seconds),
+      url: `${env.APP_ORIGIN}/calls/${input.callSessionId}`,
+    };
+  };
+  const failures: unknown[] = [];
+  await deliverPush(env, db, {
+    category: "voicemails",
+    companyId: input.companyId,
+    userIds: viewers.map((viewer) => viewer.user_id),
+    content: preview ? {
+      written: "people",
+      companyId: input.companyId,
+      withheld: (locale) => ({ body: MISSED_CALL_COPY[locale].voicemailInCalls }),
+    } : { written: "us" },
+    web: (locale) => ({ ...alert(locale), kind: "missed_call", call_session_id: input.callSessionId }),
+    native: (locale) => ({ kind: "missed_call", ...alert(locale) }),
+    collapseKey: `voicemail:${input.callSessionId}`,
+    failures,
+  });
+  if (failures.length > 0) {
+    throw new AggregateError(failures, `private voicemail alert: ${failures.length} delivery step(s) failed`);
+  }
+}
+
+function voicemailPreview(input: Pick<VoicemailNotificationInput, "intake" | "transcript">): string | null {
   const problem = input.intake?.problem?.trim();
   const address = input.intake?.address?.trim();
   const transcript = input.transcript?.trim();
