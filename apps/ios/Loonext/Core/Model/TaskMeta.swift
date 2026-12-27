@@ -168,6 +168,11 @@ func repeatOrdinal(_ nth: Int, locale: String?) -> String {
 /// it is done". Ends and paused are `taskRepeatDetailLine`'s job.
 func taskRepeatSummary(_ rule: TaskRepeatRule, locale: String?) -> String {
     let count = String(rule.interval)
+    if rule.isAfterDone, rule.unit == TaskRepeatUnit.month, rule.interval.isMultiple(of: 12) {
+        let years = rule.interval / 12
+        let key = years == 1 ? "contactsTasks.repeatAfterYearOne" : "contactsTasks.repeatAfterYearMany"
+        return AppStrings.translate(locale, key, ["n": String(years)])
+    }
     if rule.isAfterDone {
         let key: String
         switch rule.unit {

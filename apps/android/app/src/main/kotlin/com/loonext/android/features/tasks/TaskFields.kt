@@ -138,6 +138,12 @@ internal fun TaskFields(
     references: ReferenceSource? = null,
     /** Who each visit of a repeat can be texted to, empty when their name isn't known. */
     textingCustomer: String? = null,
+    /** Has the finished work done again, that many months from now. */
+    onAgain: ((months: Int) -> Unit)? = null,
+    /** When the next one is, once this one is finished. */
+    nextOne: (@Composable () -> Unit)? = null,
+    /** When it was done last, on the one that came after. */
+    lastOne: (@Composable () -> Unit)? = null,
     saveFailures: Int = 0,
 ) {
     val locale = LocalAppLocale.current
@@ -159,7 +165,7 @@ internal fun TaskFields(
     val flagged = TaskPriority.isFlagged(values.priority)
     val hasCrew = choices.hasCrew
     // A task that isn't made yet has no visit to book, so the day it's due comes first.
-    val offersDue = due == null && !saved
+    val offersDue = due == null && !saved && !done
 
     Column(modifier.fillMaxWidth()) {
         if (flagged) {
@@ -250,7 +256,9 @@ internal fun TaskFields(
                 startsFocused = typing == Typed.Notes,
             )
         }
-        if (values.repeat != null) {
+        lastOne?.invoke()
+        nextOne?.invoke()
+        if (values.repeat != null && nextOne == null) {
             FieldRow(Icons.Outlined.Repeat) {
                 FieldButton(
                     text = repeatSummary(values.repeat.toRepeat(countsFrom), locale),
@@ -277,20 +285,21 @@ internal fun TaskFields(
             if (offersDue) {
                 IconTextButton(Icons.Outlined.CalendarToday, t("contactsTasks.addDueDate"), onClick = { pick(Picking.Due) })
             }
-            if (hasCrew && !peopleAreOnVisits && values.assigneeIds.isEmpty()) {
+            if (hasCrew && !done && !peopleAreOnVisits && values.assigneeIds.isEmpty()) {
                 IconTextButton(Icons.Outlined.Group, t("contactsTasks.assignSomeone"), onClick = { pick(Picking.People) })
             }
-            if (values.repeat == null) {
+            if (values.repeat == null && !done) {
                 IconTextButton(Icons.Outlined.Repeat, t("contactsTasks.repeat"), onClick = { pick(Picking.Repeat) })
             }
+            if (values.repeat == null && done && onAgain != null) AgainMenu(onAgain)
             MoreDetails(
                 listOfNotNull(
-                    RecordAction(CHECKLIST, "contactsTasks.checklist", ActionGroup.STATE).takeIf { onAddChecklist != null },
-                    offer(Picking.Due, "contactsTasks.addDueDate").takeIf { due == null && !offersDue },
+                    RecordAction(CHECKLIST, "contactsTasks.checklist", ActionGroup.STATE).takeIf { onAddChecklist != null && !done },
+                    offer(Picking.Due, "contactsTasks.addDueDate").takeIf { due == null && !offersDue && !done },
                     offer(Picking.Customer, "contactsTasks.addCustomer").takeIf { values.customer == null && edits.onCustomer != null },
                     offer(Typed.Address, "contactsTasks.addAnAddress").takeIf { values.address.isEmpty() && typing != Typed.Address },
                     offer(Typed.Notes, "contactsTasks.addDetails").takeIf { values.notes.isEmpty() && typing != Typed.Notes },
-                    offer(Picking.Priority, "contactsTasks.priority").takeIf { !flagged },
+                    offer(Picking.Priority, "contactsTasks.priority").takeIf { !flagged && !done },
                     offer(Picking.Tags, "contactsTasks.tagAdd").takeIf { values.labels.isEmpty() },
                 ),
             ) { chosen ->
@@ -370,6 +379,27 @@ internal fun TaskFields(
 }
 
 private fun offer(detail: Enum<*>, label: String) = RecordAction(detail.name, label, ActionGroup.STATE)
+
+/** Finished work that is worth doing again later: a yearly service, a check after the winter. */
+@Composable
+private fun AgainMenu(onAgain: (months: Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconTextButton(Icons.Outlined.Repeat, t("contactsTasks.doAgain"), onClick = { open = true })
+        RecordMenu(
+            expanded = open,
+            onDismiss = { open = false },
+            actions = AGAIN_AFTER.map { months ->
+                if (months == 12) {
+                    RecordAction("$months", "contactsTasks.againYear", ActionGroup.STATE)
+                } else {
+                    RecordAction("$months", "contactsTasks.againMonths", ActionGroup.STATE, count = months)
+                }
+            },
+            onSelect = { months, _ -> onAgain(months.toInt()) },
+        )
+    }
+}
 
 /** What few tasks need, out of the way until it's asked for. */
 @Composable

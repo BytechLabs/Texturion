@@ -139,6 +139,19 @@ internal class TaskEditor(
         apply(before, mutations.setRepeat(companyId, taskId, repeat?.toRepeat(from?.day), firstDay = firstDue?.dueOn))
     }
 
+    fun doAgain(months: Int) = change { before, _ ->
+        apply(before, mutations.doAgain(companyId, taskId, months))
+        refresh()
+        graph.taskNotices.tryEmit(
+            TaskNotice(AppStrings.translate(locale, "contactsTasks.againSet")) {
+                change { again, _ ->
+                    apply(again, mutations.setRepeat(companyId, taskId, null))
+                    refresh()
+                }
+            },
+        )
+    }
+
     fun setCustomer(customer: Contact) = change(
         shown = {
             it.copy(contact_id = customer.id, contact = TaskContact(customer.id, customer.name), conversation_id = null, customer_conversation_id = null)

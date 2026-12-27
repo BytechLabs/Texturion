@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  doThisAgainTitle: "Do this again next year",
+  doThisAgainBody: "Finished a yearly service? Open the task, press Do this again and pick 3 months, 6 months or a year. It comes back by itself, with the customer, the address and your details, and it opens the last one with its photos.",
   weekCarriesOnTitle: "Next week from last week",
   weekCarriesOnBody: "Work that ran for several days goes on. Open next week in the Planner and press Book all: those tasks come first, with the same days, hours and people. Untick what is finished, and book the rest in one press.",
   clocksThatStoppedTitle: "The right hour in Western Canada",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   quotesFollowUpBody: "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
   forYouInOneListTitle: "For you is one short list",
   forYouInOneListBody: "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
-  inviteWithALinkTitle: "Invite somebody with a link",
-  inviteWithALinkBody: "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  doThisAgainTitle: "À refaire l’an prochain",
+  doThisAgainBody: "Un entretien annuel est terminé? Ouvrez la tâche, touchez Refaire cette tâche et choisissez 3 mois, 6 mois ou un an. Elle reviendra d’elle-même avec le client et l’adresse, et ouvrira la dernière avec ses photos.",
   weekCarriesOnTitle: "La semaine prochaine, comme celle d’avant",
   weekCarriesOnBody: "Un travail de plusieurs jours continue. Ouvrez la semaine prochaine dans le Planificateur et touchez Tout planifier : mêmes jours, mêmes heures, mêmes personnes. Décochez ce qui est terminé et planifiez le reste.",
   clocksThatStoppedTitle: "La bonne heure dans l’Ouest canadien",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   quotesFollowUpBody: "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
   forYouInOneListTitle: "Pour vous tient en une courte liste",
   forYouInOneListBody: "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
-  inviteWithALinkTitle: "Invitez quelqu’un avec un lien",
-  inviteWithALinkBody: "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
 };

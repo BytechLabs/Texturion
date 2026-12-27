@@ -89,6 +89,7 @@ class TaskDetailTest {
                             onBack = { opened += "back" },
                             onOpenConversation = { id, message -> opened += "conversation $id $message" },
                             onOpenContact = { opened += "customer $it" },
+                            onOpenTask = { opened += "task $it" },
                             modifier = Modifier.weight(1f),
                         )
                         TaskNoticeHost(server.graph, onOpenTask = {})
@@ -544,6 +545,57 @@ class TaskDetailTest {
         assertTrue(server.sent.single(), """"due_on":"${LocalDate.now()}"""" in server.sent.single())
         waitForText("Repeats")
         compose.onNodeWithText("Due today").assertExists()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `finished work offers to do it again, in place of what plans open work`() {
+        show(
+            """"done":true,"status":"done","assignee_ids":["usr_2"],"description":"Filter is 16 x 25. The key is with the neighbour."""",
+            """"contact":{"id":"p1","name":"Maria Alvarez"},"contact_id":"p1","addr_street":"14 Birch Lane"""",
+        )
+        listOf("Repeat", "Add due date", "Book a time").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        press("Do this again")
+        waitForText("In a year")
+        compose.keepPicture("do-again")
+        press("In a year")
+        waitForText("It comes back by itself.")
+        assertEquals(
+            """PATCH /v1/tasks/t1 {"repeat":{"kind":"after_done","unit":"month","every":12,"ends":{"kind":"never"},"books_itself":false}}""",
+            server.sent.single(),
+        )
+        press("Undo")
+        waitForSent(2)
+        assertEquals("""PATCH /v1/tasks/t1 {"repeat":null}""", server.sent.last())
+    }
+
+    private val yearly = """"repeat":{"id":"s1","kind":"after_done","unit":"month","every":12,"ends":{"kind":"never"}}"""
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `once it is done it says when the next one is, and opens it`() {
+        val nextYear = LocalDate.now().year + 1
+        show(""""done":true,"status":"done","assignee_ids":["usr_2"],"next_task":{"id":"t9","due_on":"$nextYear-12-31"}""", yearly)
+        compose.onNodeWithText("after it's done", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Do this again").assertDoesNotExist()
+        compose.keepPicture("next-one")
+        compose.onNode(hasText("Next one Dec 31, $nextYear") and hasClickAction()).performClick()
+        assertEquals(listOf("task t9"), opened)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the one that came back says when it was done last, and opens that`() {
+        val lastYear = LocalDate.now().year - 1
+        show(
+            """"due_on":"${LocalDate.now()}","assignee_ids":["usr_2"],"last_task":{"id":"t0","done_at":"$lastYear-01-15T18:00:00Z"}""",
+            """"contact":{"id":"p1","name":"Maria Alvarez"},"contact_id":"p1","addr_street":"14 Birch Lane"""",
+            yearly,
+        )
+        waitForText("Repeats 1 year after it's done")
+        compose.keepPicture("last-one")
+        compose.onNode(hasText("Last done Jan 15, $lastYear") and hasClickAction()).performClick()
+        assertEquals(listOf("task t0"), opened)
     }
 
     @Test

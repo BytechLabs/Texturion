@@ -1,0 +1,95 @@
+/**
+ * @vitest-environment happy-dom
+ *
+ * Finished work: what there was still to plan makes way for doing it again later.
+ */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { Toaster } from "@/components/ui/sonner";
+import { TaskDetailPanel } from "./task-detail-panel";
+
+const { apiFetch } = vi.hoisted(() => ({
+  apiFetch: vi.fn<(path: string, options?: { method?: string; body?: unknown }) => Promise<unknown>>(),
+}));
+
+vi.mock("@/lib/api/client", () => ({ apiFetch }));
+vi.mock("@/lib/company/provider", () => ({
+  useCompanyId: () => "c-1",
+  useActiveCompany: () => ({ companyId: "c-1", role: "owner" }),
+}));
+vi.mock("@/lib/api/team", () => ({
+  useMembers: () => ({ data: { data: [] } }), useActiveMembers: () => [], useHasTeammates: () => true,
+}));
+
+const finished = {
+  id: "t1", company_id: "c-1", title: "Service the furnace", description: "", done: true, status: "done",
+  message_id: null, conversation_id: null, contact: null, labels: [], priority: "normal", repeat: null, next_task: null,
+  due_at: null, due_on: null, scheduled_at: null, visits: [], assignee_ids: [], assignees: [], attachments: [], activity: [],
+  source_message: null, source_call: null, subscribed: false, viewer_level: "text", allowed_actions: ["reopen"],
+  confirmed_at: null, created_at: "2026-12-01T12:00:00.000Z", updated_at: "2026-12-01T12:00:00.000Z",
+};
+
+function open(task: object) {
+  apiFetch.mockImplementation(async (path) => (path === "/v1/tasks/t1" ? task : { data: [], next_cursor: null }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <TaskDetailPanel taskId="t1" />
+      <Toaster />
+    </QueryClientProvider>,
+  );
+}
+
+const saved = () => apiFetch.mock.calls.filter(([, options]) => options?.method === "PATCH").map(([, options]) => options?.body);
+
+beforeEach(() => {
+  apiFetch.mockReset();
+});
+afterEach(cleanup);
+
+describe("a finished task", () => {
+  it("offers to do it again, in place of what plans open work", async () => {
+    open(finished);
+    const again = await screen.findByRole("button", { name: "Do this again" });
+    for (const name of ["Repeat", "Add due date", "Assign someone", "Book a time"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    fireEvent.keyDown(again, { key: "Enter" });
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["In 3 months", "In 6 months", "In a year"]);
+  });
+
+  it("makes the next one without booking it, and Undo takes it back", async () => {
+    open(finished);
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Do this again" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "In a year" }));
+    await waitFor(() => expect(saved()).toEqual([
+      { repeat: { kind: "after_done", unit: "month", every: 12, ends: { kind: "never" }, books_itself: false } },
+    ]));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(saved()).toHaveLength(2));
+    expect(saved()[1]).toEqual({ repeat: null });
+  });
+
+  it("says when the next one is and opens it, instead of the rule behind it", async () => {
+    const nextYear = new Date().getFullYear() + 1;
+    open({
+      ...finished,
+      repeat: { id: "s1", kind: "after_done", unit: "month", every: 12, weekdays: null, month_day: null, nth: null, nth_weekday: null, ends: { kind: "never", on: null, after: null }, paused: false, stopped: false },
+      next_task: { id: "t2", due_on: `${nextYear}-12-31`, due_at: null, scheduled_at: null },
+    });
+    const link = await screen.findByRole("link", { name: `Next one Dec 31, ${nextYear}` });
+    expect(link.getAttribute("href")).toBe("/tasks?task=t2");
+    expect(screen.queryByRole("button", { name: "Do this again" })).toBeNull();
+    expect(screen.queryByText(/after it's done/)).toBeNull();
+  });
+
+  it("says on the one that came back when it was done last", async () => {
+    const lastYear = new Date().getFullYear() - 1;
+    open({ ...finished, done: false, status: "open", last_task: { id: "t0", done_at: `${lastYear}-01-15T18:00:00.000Z` } });
+    const link = await screen.findByRole("link", { name: `Last done Jan 15, ${lastYear}` });
+    expect(link.getAttribute("href")).toBe("/tasks?task=t0");
+    expect(screen.getByRole("button", { name: "Repeat" })).toBeInstanceOf(Element);
+  });
+});

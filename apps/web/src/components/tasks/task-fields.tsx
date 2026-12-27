@@ -33,7 +33,7 @@ import { AddButton, FieldButton, FieldLink, FieldRow, FieldText, PromptButton } 
 import { useTaskClock } from "./task-clock";
 import { dueText, dueWhen } from "./task-due";
 import type { TaskDue } from "./task-due";
-import { draftSummary, firstRepeatDay, isFlaggedPriority, PRIORITY_CHOICES, priorityLabelKey } from "./task-planning";
+import { AGAIN_AFTER, draftSummary, firstRepeatDay, isFlaggedPriority, PRIORITY_CHOICES, priorityLabelKey } from "./task-planning";
 import type { RepeatDraft } from "./task-planning";
 import { EditableLabelChips, LabelPicker, PRIORITY_SIGNS, RepeatField } from "./task-planning-ui";
 import { routeHref } from "./task-route";
@@ -89,6 +89,14 @@ export interface TaskFieldsProps {
   textingCustomer?: { name?: string | null };
   /** Books the first visit. */
   onBook?: () => void;
+  /** Once it is finished there is nothing left to plan about it. */
+  done?: boolean;
+  /** Has the finished work done again, that many months from now. */
+  onAgain?: (months: number) => void;
+  /** When the next one is, once this one is finished. */
+  nextOne?: ReactNode;
+  /** When it was done last, on the one that came after. */
+  lastOne?: ReactNode;
 }
 
 /** What a task can still say, chosen from "More". */
@@ -104,7 +112,7 @@ type Detail = "checklist" | "due" | "customer" | "address" | "notes" | "priority
 export function TaskFields({
   due, onDue, overdue, dueMarks, blockers, booking, bookedDay, assigneeIds, peopleAreOnVisits = false, onAssignees, customer, onCustomer, threadLink, reminder, address,
   onAddress,  addressSource, notes, onNotes, onAddChecklist, priority, onPriority, labels, onAddLabel, onNewLabel, onRemoveLabel, repeat, onRepeat,
-  repeatSaved = false, textingCustomer, onBook,
+  repeatSaved = false, textingCustomer, onBook, done = false, onAgain, nextOne, lastOne,
 }: TaskFieldsProps) {
   const t = useT();
   const hasTeammates = useHasTeammates();
@@ -113,7 +121,7 @@ export function TaskFields({
   /** The empty detail being filled in, which has its row until another one is. */
   const [adding, setAdding] = useState<Detail | null>(null);
   /** Until it is saved there is no visit to book, so the day it's due is the first thing to say. */
-  const offersDue = due === null && !repeatSaved;
+  const offersDue = due === null && !repeatSaved && !done;
   const isShown = (detail: Detail, filled: boolean) => filled || adding === detail;
 
   const today = dayInZone(clock.now, clock.timeZone);
@@ -217,7 +225,9 @@ export function TaskFields({
           ref={adding === "notes" ? focusField : undefined}
         />
       </FieldRow>}
-      {repeat && (
+      {lastOne}
+      {nextOne}
+      {repeat && !nextOne && (
         <FieldRow icon={Repeat}>
           <RepeatField {...repeatField}><FieldButton>{draftSummary(repeat, countsFrom, t)}</FieldButton></RepeatField>
         </FieldRow>
@@ -232,14 +242,14 @@ export function TaskFields({
       )}
         <Offers
           details={[
-            onAddChecklist && "checklist",
-            due === null && !offersDue && "due",
+            !done && onAddChecklist && "checklist",
+            !done && due === null && !offersDue && "due",
             customer === null && onCustomer && "customer",
             address === "" && "address",
             notes === "" && "notes",
-            !flagged && "priority",
+            !done && !flagged && "priority",
             labels.length === 0 && "label",
-          ].filter((detail) => Boolean(detail) && detail !== adding) as Detail[]}
+          ].filter((detail): detail is Detail => Boolean(detail) && detail !== adding)}
           onAdd={(detail) => {
             if (detail === "checklist") onAddChecklist?.();
             else setAdding(detail);
@@ -249,12 +259,13 @@ export function TaskFields({
           {offersDue && (
             <DueField value={due} onCommit={onDue}><PromptButton icon={CalendarDays}>{t("tasks.addDueDate")}</PromptButton></DueField>
           )}
-          {hasTeammates && !peopleAreOnVisits && assigneeIds.length === 0 && (
+          {hasTeammates && !done && !peopleAreOnVisits && assigneeIds.length === 0 && (
             <AssigneeField ariaLabel={t("tasks.assignee")} value={assigneeIds} onCommit={onAssignees}>
               <PromptButton icon={Users}>{t("tasks.assignSomeone")}</PromptButton>
             </AssigneeField>
           )}
-          {!repeat && <RepeatField {...repeatField}><PromptButton icon={Repeat}>{t("tasks.repeat")}</PromptButton></RepeatField>}
+          {!repeat && !done && <RepeatField {...repeatField}><PromptButton icon={Repeat}>{t("tasks.repeat")}</PromptButton></RepeatField>}
+          {!repeat && done && onAgain && <AgainMenu onAgain={onAgain} />}
         </Offers>
     </div>
   );
@@ -303,6 +314,23 @@ function Offers({ details, onAdd, children }: { details: Detail[]; onAdd: (detai
         </DropdownMenu>
       )}
     </div>
+  );
+}
+
+/** Finished work that is worth doing again later: a yearly service, a check after the winter. */
+function AgainMenu({ onAgain }: { onAgain: (months: number) => void }) {
+  const t = useT();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><PromptButton icon={Repeat}>{t("tasks.doAgain")}</PromptButton></DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {AGAIN_AFTER.map((months) => (
+          <DropdownMenuItem key={months} onSelect={() => onAgain(months)}>
+            {months === 12 ? t("tasks.againYear") : t("tasks.againMonths", { count: months })}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
