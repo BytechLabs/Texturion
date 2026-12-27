@@ -709,4 +709,39 @@ begin
   raise notice 'SN-8 PASSED: the Worker holds the membership check, not the client';
 end $$;
 
+-- ===========================================================================
+-- A missed call ends "later" as a text does, and only once for one call.
+-- ===========================================================================
+do $$
+declare
+  v_company constant uuid := 'da000000-0000-4000-8000-0000000000c1';
+  v_conversation constant uuid := 'da000000-0000-4000-8000-0000000000e1';
+  v_user constant uuid := 'da000000-0000-4000-8000-00000000000a';
+  v_call uuid;
+begin
+  delete from public.conversation_snoozes where conversation_id = v_conversation;
+  insert into public.conversation_snoozes (company_id, conversation_id, user_id, until)
+  values (v_company, v_conversation, v_user, now() + interval '2 days');
+
+  insert into public.calls (company_id, conversation_id, phone_number_id, call_session_id, direction, outcome)
+  values (v_company, v_conversation, 'da000000-0000-4000-8000-0000000000b1', 'da-answered', 'inbound', 'answered');
+  if not exists (select 1 from public.conversation_snoozes where conversation_id = v_conversation) then
+    raise exception 'A call somebody answered brought the customer back';
+  end if;
+
+  insert into public.calls (company_id, conversation_id, phone_number_id, call_session_id, direction, outcome)
+  values (v_company, v_conversation, 'da000000-0000-4000-8000-0000000000b1', 'da-missed', 'inbound', 'missed')
+  returning id into v_call;
+  if exists (select 1 from public.conversation_snoozes where conversation_id = v_conversation) then
+    raise exception 'A customer who phoned stayed hidden';
+  end if;
+
+  insert into public.conversation_snoozes (company_id, conversation_id, user_id, until)
+  values (v_company, v_conversation, v_user, now() + interval '2 days');
+  update public.calls set outcome = 'voicemail' where id = v_call;
+  if not exists (select 1 from public.conversation_snoozes where conversation_id = v_conversation) then
+    raise exception 'The voicemail of a call that already counted ended a new "later"';
+  end if;
+end $$;
+
 rollback;
