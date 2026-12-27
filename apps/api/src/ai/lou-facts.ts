@@ -1074,11 +1074,9 @@ function isCustomersNumber(column: string): boolean {
 function customerOf(row: Row, found: boolean): string | null {
   const byName = CUSTOMER_COLUMNS.find((column) => holds(row, column));
   if (byName !== undefined) return byName;
-  // A customer's own row is nobody else's.
-  if (row.kind === "contact") return null;
   if (found) {
     if (holds(row, "customer_phone")) return "customer_phone";
-    // A task and a call hold the link themselves. A text and a comment reach it through another record.
+    // A task and a call hold the link themselves. A text and a comment reach it through another record, and a customer's own row is nobody else's.
     const own = row.kind === "task" || row.kind === "call";
     // A found row leaves out what is empty, so no link is an empty link.
     return own && (row.customer_id ?? null) === null ? "customer" : null;

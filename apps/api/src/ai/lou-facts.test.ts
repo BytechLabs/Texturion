@@ -915,6 +915,9 @@ describe("Lou's words beside a finding", () => {
       "Sorry, you set another day.",
       "Sorry, it set another day.",
       "I draft replies.",
+      // Want and know are the person's or Lou's, by the word before them. After a thing they say what somebody wants.
+      "Sure, customers want a quote.",
+      "Sorry, customers know that.",
     ];
     for (const one of promised) expect(refused(`[[L1.1.description]]: [[L1.1.status]].\n${one}`, ledger).join(" "), one).toMatch(plainWords);
     // What Lou cannot do it may say it cannot, and the person can do it.
@@ -1677,6 +1680,8 @@ describe("an answer with nothing looked up", () => {
     const ledger = new LouLedger(TORONTO);
     const general = { person: ["How many litres are in a US gallon?"], names: ["Sam Reed", "Sample Heating"], people: [] };
     expect(shown("((1 US gallon = 3.785 litres.))", ledger, general)).toBe("1 US gallon = 3.785 litres. (my own working, not read from your records)");
+    // A yes about the world, with what is so beside it, is knowledge too.
+    expect(shown("((Yes, 1 US gallon = 3.785 litres.))", ledger, { ...general, person: ["Is a US gallon under 4 litres?"] })).toContain("Yes, 1 US gallon");
     // A question that names somebody in the records is about the records, and has to be looked up.
     const named = { person: ["Has Avery Stone settled the bill?"], names: ["Sam Reed", "Sample Heating"], people: ["avery", "stone"] };
     const aboutTheirs = /asks about their own records/;
