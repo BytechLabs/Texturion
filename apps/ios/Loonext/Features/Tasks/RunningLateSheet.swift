@@ -6,7 +6,7 @@ struct LatePeople: Identifiable, Equatable {
     var id: String { ids.joined(separator: ",") }
 }
 
-/// Pushes what somebody still has today back, shows the new times first, and tells the customers (D309).
+/// Pushes what somebody still has today back, shows the new times first, and then offers to text the customers (D309).
 struct RunningLateSheet: View {
     let people: [String]
     let meUserId: String
@@ -22,7 +22,6 @@ struct RunningLateSheet: View {
     @State private var move: DayMove?
     @State private var failure: String?
     @State private var attempt = 0
-    @State private var textsCustomers = true
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dismiss) private var dismiss
@@ -51,12 +50,6 @@ struct RunningLateSheet: View {
                         selection: $minutes,
                         label: text("contactsTasks.planLateBy")
                     )
-                    if let move, !move.texts.isEmpty {
-                        Toggle(text("contactsTasks.planLateText"), isOn: $textsCustomers)
-                            .font(.golos(15))
-                            .foregroundStyle(BrandColor.ink)
-                            .frame(minHeight: 44)
-                    }
                     visits
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -139,17 +132,10 @@ struct RunningLateSheet: View {
 
     private func save() {
         guard let move, ready else { return }
-        var change = move.change(textsCustomers: textsCustomers)
-        if textsCustomers { change.late = true }
-        var news = [counted(move.visits.count, "contactsTasks.planLateSavedOne", "contactsTasks.planLateSavedMany")]
-        if textsCustomers, !move.texts.isEmpty {
-            news.append(counted(move.texts.count, "contactsTasks.planLateTextOne", "contactsTasks.planLateTextMany"))
-        }
-        onMove(change, news.joined(separator: " "))
-    }
-
-    private func counted(_ count: Int, _ one: String, _ many: String) -> String {
-        text(count == 1 ? one : many, ["count": String(count)])
+        var change = move.change(textsCustomers: true)
+        change.late = true
+        let saved = move.visits.count == 1 ? "contactsTasks.planLateSavedOne" : "contactsTasks.planLateSavedMany"
+        onMove(change, text(saved, ["count": String(move.visits.count)]))
     }
 }
 

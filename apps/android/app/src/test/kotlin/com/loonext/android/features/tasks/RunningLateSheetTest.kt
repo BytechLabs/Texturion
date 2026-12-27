@@ -75,7 +75,7 @@ class RunningLateSheetTest {
         waitFor("Avant")
         compose.keepPicture("running-late-fr-dark")
         button("Repousser les visites").assertIsEnabled()
-        compose.onNodeWithText("Sans texto : Maria Alvarez").assertExists()
+        compose.onNodeWithText("Pas de texto possible : Maria Alvarez").assertExists()
     }
 
     @Test
@@ -103,7 +103,6 @@ class RunningLateSheetTest {
     fun `with nothing left to move there is nothing to press`() {
         show { _, _ -> DayMove(to = day) }
         waitFor("No visits left to push back today.")
-        compose.onNodeWithText("Text the customers").assertDoesNotExist()
         button("Push back visits").assertIsNotEnabled()
     }
 }

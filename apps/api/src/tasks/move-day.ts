@@ -28,7 +28,7 @@ export interface DayMove {
 }
 
 export interface LateDay extends DayMove {
-  /** Customers whose visit moves and who get no text, so that somebody calls them. A nameless one is known by the task. */
+  /** Customers whose visit moves and who can't be texted, so that somebody calls them. */
   untold: string[];
 }
 
@@ -201,7 +201,7 @@ export function dayLater(plan: StoredPlan, ask: { date: string; person: string; 
   const moved = landed.filter((visit) => visit.was);
   const untold = moved.flatMap(({ task_id }) => {
     const task = plan.tasks.find(({ id }) => id === task_id);
-    return change.texts.includes(task_id) ? [] : task?.customer ?? (task?.customer_text ? task.title : []);
+    return task?.customer && !task.customer_text ? task.customer : [];
   });
   return { ...change, visits: moved, to: ask.date, full: [], untold: [...new Set(untold)] };
 }
@@ -228,7 +228,9 @@ function landing(
   }, now);
   const booked = new Map(week.bookings.map((booking) => [booking.id, booking]));
   const from = firstToldAbout(now, plan.timezone, isLate);
-  const textable = new Map(week.tasks.map(({ id, customer_text }) => [id, customer_text?.on ? { ...customer_text, from } : null]));
+  // Whoever is late picks who hears it, also a customer who gets no reminders.
+  const textable = new Map(week.tasks.map(({ id, customer_text }) =>
+    [id, customer_text && (customer_text.on || isLate) ? { ...customer_text, from } : null]));
   const texts = new Set<string>();
   const save = plan.blocks.flatMap((block) => {
     const booking = booked.get(block.id);

@@ -12137,14 +12137,15 @@ A visit can be booked before anybody is chosen for it. Everybody may then press 
 - **The text comes first.** It is sent before the visit is touched, and goes out even if the visit can't be changed.
 - The server does this for every text that says it, so the conversation, the task and all three apps behave the same.
 
-## D309 - "Running late" pushes the rest of the day back and tells the customers
+## D309 - "Running late" pushes the rest of the day back
 
 A job runs over at eleven. The painter then has four more visits, each booked by hand, and a customer waiting at each. Moving them took a form for each visit, and the text about a change waits ten minutes and is not sent at all within an hour of the visit. So nobody did it, and the customers called.
 
 - **Two ways in, where somebody already is.** On the visit they are driving to it stands under "On my way". The office, or whoever has a phone in hand, finds it behind a name on today in the Planner. It is offered only while that person has a visit left that they can still be late for.
-- **One question: how much later.** 30 minutes, 1 hour or 2 hours. The new times show at once, beside the old ones, before anything is saved.
+- **One question: how much later.** 30 minutes, 1 hour or 2 hours. The new times show at once, with the old ones, before anything is saved. Only visits that move are listed.
 - **Free time takes up the delay.** The next visit moves by all of it. A later one moves only as far as it has to, with half an hour left for the road, so a gap at lunch saves the afternoon.
 - **Work that has been going on for half an hour stays where it is.** So does the visit's length. Everybody on a visit moves with it.
-- **The text goes out within two minutes, and also just before the visit.** "Brightside Plumbing is running late, sorry. Your appointment is now at about 4:00 PM." One switch leaves it out. Nothing is asked about it afterwards.
+- **The customers are texted when somebody presses Send**, as after any other change. "Brightside Plumbing is running late, sorry. Your appointment is now at about 4:00 PM." It may go out just before the visit too. Without Send nobody hears anything.
+- **Whoever can't be texted is named**, a customer without a mobile number for example, so that somebody calls them.
 - **Undo puts every visit back**, and a text that hasn't left yet is not sent.
 - It doesn't watch where anybody is, and no visit ever moves by itself: somebody says that they are late.

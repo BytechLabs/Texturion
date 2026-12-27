@@ -2,8 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
-  runningLateTitle: "Running late? Tell everyone at once",
-  runningLateBody: "Press Running late under On my way, or on a name in the Planner. Pick 30 minutes, 1 hour or 2 hours, see the new times, and the rest of the day moves. Each customer gets a text with their new time right away.",
+  runningLateTitle: "Running late? Move the rest of your day",
+  runningLateBody: "Press Running late under On my way, or on a name in the Planner. Pick 30 minutes, 1 hour or 2 hours, see the new times, and the rest of the day moves. Press Send, and each customer gets their new time by text.",
   doneSaysWhenTitle: "See when work was finished",
   doneSaysWhenBody: "A finished task says the day and time it was done, and by whom. What was finished last is on top, in Tasks and on the customer’s page. Handy when a customer calls about it, or when you send the bill.",
   deletedTasksComeBackTitle: "Bring back a deleted task",
@@ -29,8 +29,8 @@ export const whatsNewEn = {
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
-  runningLateTitle: "En retard ? Avisez tout le monde d’un coup",
-  runningLateBody: "Touchez Signaler un retard sous En route, ou un nom dans le Planificateur. Choisissez 30 minutes, 1 heure ou 2 heures, voyez les nouvelles heures, et le reste suit. Chaque client reçoit sa nouvelle heure par texto.",
+  runningLateTitle: "En retard ? Repoussez le reste de la journée",
+  runningLateBody: "Touchez Signaler un retard sous En route, ou un nom dans le Planificateur. Choisissez 30 minutes, 1 heure ou 2 heures, et le reste de la journée suit. Touchez Envoyer, et chaque client reçoit sa nouvelle heure par texto.",
   doneSaysWhenTitle: "Voyez quand le travail a été terminé",
   doneSaysWhenBody: "Une tâche terminée dit le jour, l’heure et par qui. La dernière terminée est en haut, dans Tâches et sur la page du client. Pratique quand un client appelle à ce sujet ou quand vous envoyez la facture.",
   deletedTasksComeBackTitle: "Récupérez une tâche supprimée",

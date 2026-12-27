@@ -53,7 +53,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("shows the new times before anything is saved, and tells the customers", async () => {
+it("shows the new times before anything is saved", async () => {
   const onClose = open();
   await screen.findByText("Fix the sink");
   expect(rows()).toEqual(["Fix the sink; 2 – 4 PMWas 1 – 2 PM", "Look at the roof; 6 – 7 PMWas 5:30 – 6:30 PM; Sam Rivera, Dana Brightside"]);
@@ -64,21 +64,13 @@ it("shows the new times before anything is saved, and tells the customers", asyn
   fireEvent.click(screen.getByRole("button", { name: "Push back visits" }));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(saved()).toMatchObject({ save: SAVE, remove: [], texts: ["sink"], late: true });
-  expect(undoableToast.mock.calls[0][0].message).toBe("2 visits pushed back. 1 text will be sent.");
+  expect(undoableToast.mock.calls[0][0].message).toBe("2 visits pushed back.");
 });
 
 it("names the customers who get no text, so somebody calls them", async () => {
   apiFetch.mockResolvedValue({ ...late("30"), untold: ["Maria Alvarez", "Jake Thompson"] });
   open();
-  await expect(screen.findByText("Not texted: Maria Alvarez, Jake Thompson")).resolves.toBeInstanceOf(Element);
-});
-
-it("leaves the customers alone when asked", async () => {
-  open();
-  fireEvent.click(await screen.findByRole("checkbox", { name: "Text the customers" }));
-  fireEvent.click(screen.getByRole("button", { name: "Push back visits" }));
-  await waitFor(() => expect(saved()).toMatchObject({ save: SAVE, reminders: [{ task_id: "sink", on: false }] }));
-  expect(saved()).not.toHaveProperty("late");
+  await expect(screen.findByText("Can't be texted: Maria Alvarez, Jake Thompson")).resolves.toBeInstanceOf(Element);
 });
 
 it("names whoever is late when that is somebody else", async () => {

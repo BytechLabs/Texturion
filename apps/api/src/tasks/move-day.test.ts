@@ -179,15 +179,15 @@ describe("running late", () => {
     expect(move.texts).toEqual(["roof"]);
   });
 
-  it("names the customers whose visit moves without a text", () => {
+  it("offers a text to everybody it can reach, and names the others", () => {
     const reached = { customer: "Ana", customer_text: { customer: "Ana", on: true, from: `${TUESDAY}T12:00`, next: `${TUESDAY}T13:00` } };
     const move = later([
       visit("1", "roof", "sam", TUESDAY, 13, 14), visit("2", "sink", "sam", TUESDAY, 14, 15), visit("3", "tap", "sam", TUESDAY, 15, 16),
       visit("4", "own", "sam", TUESDAY, 16, 17), visit("5", "far", "sam", TUESDAY, 23, 23.5),
     ], 60, noon, {
       roof: reached, sink: { customer: "Bo", customer_text: { customer: "Bo", on: false } }, tap: { customer_text: { customer: null, on: false } },
-      far: { customer: "Cy" },
+      own: { customer: "Di" }, far: { customer: "Cy" },
     });
-    expect(move).toMatchObject({ texts: ["roof"], untold: ["Bo", "tap"] });
+    expect(move).toMatchObject({ texts: ["roof", "sink", "tap"], untold: ["Di"] });
   });
 });

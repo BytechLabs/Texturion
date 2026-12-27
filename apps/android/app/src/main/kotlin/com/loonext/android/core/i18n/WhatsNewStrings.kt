@@ -3,8 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
-        "whatsNew.runningLateTitle" to "Running late? Tell everyone at once",
-        "whatsNew.runningLateBody" to "Press Running late under On my way, or on a name in the Planner. Pick 30 minutes, 1 hour or 2 hours, see the new times, and the rest of the day moves. Each customer gets a text with their new time right away.",
+        "whatsNew.runningLateTitle" to "Running late? Move the rest of your day",
+        "whatsNew.runningLateBody" to "Press Running late under On my way, or on a name in the Planner. Pick 30 minutes, 1 hour or 2 hours, see the new times, and the rest of the day moves. Press Send, and each customer gets their new time by text.",
         "whatsNew.doneSaysWhenTitle" to "See when work was finished",
         "whatsNew.doneSaysWhenBody" to "A finished task says the day and time it was done, and by whom. What was finished last is on top, in Tasks and on the customer’s page. Handy when a customer calls about it, or when you send the bill.",
         "whatsNew.deletedTasksComeBackTitle" to "Bring back a deleted task",
@@ -30,8 +30,8 @@ object WhatsNewStrings : AppStrings.Section {
     )
 
     override val frCA = mapOf(
-        "whatsNew.runningLateTitle" to "En retard ? Avisez tout le monde d’un coup",
-        "whatsNew.runningLateBody" to "Touchez Signaler un retard sous En route, ou un nom dans le Planificateur. Choisissez 30 minutes, 1 heure ou 2 heures, voyez les nouvelles heures, et le reste suit. Chaque client reçoit sa nouvelle heure par texto.",
+        "whatsNew.runningLateTitle" to "En retard ? Repoussez le reste de la journée",
+        "whatsNew.runningLateBody" to "Touchez Signaler un retard sous En route, ou un nom dans le Planificateur. Choisissez 30 minutes, 1 heure ou 2 heures, et le reste de la journée suit. Touchez Envoyer, et chaque client reçoit sa nouvelle heure par texto.",
         "whatsNew.doneSaysWhenTitle" to "Voyez quand le travail a été terminé",
         "whatsNew.doneSaysWhenBody" to "Une tâche terminée dit le jour, l’heure et par qui. La dernière terminée est en haut, dans Tâches et sur la page du client. Pratique quand un client appelle à ce sujet ou quand vous envoyez la facture.",
         "whatsNew.deletedTasksComeBackTitle" to "Récupérez une tâche supprimée",

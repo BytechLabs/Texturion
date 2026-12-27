@@ -5,7 +5,6 @@ import { useState } from "react";
 
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { LoadError } from "@/components/ui/load-error";
@@ -27,7 +26,7 @@ function delayLabel(delay: (typeof DELAYS)[number], t: Translate): string {
   return delay === "60" ? t("tasks.planLateHour") : t("tasks.planLateHours", { count: Number(delay) / 60 });
 }
 
-/** Pushes what somebody still has today back, shows the new times first, and tells the customers (D309). */
+/** Pushes what somebody still has today back, shows the new times first, and then offers to text the customers (D309). */
 export function RunningLateDialog({ people, onClose }: {
   /** Who is late. Of several, all have the same visits. */
   people: string[];
@@ -38,7 +37,6 @@ export function RunningLateDialog({ people, onClose }: {
   const company = useCompany();
   const names = useMemberNames();
   const [by, setBy] = useState<(typeof DELAYS)[number]>(DELAYS[0]);
-  const [text, setText] = useState(true);
   const { data: move, isError, isPlaceholderData, refetch } = useRunningLate(people[0], by);
   const { save, saving } = useSaveBookings(mondayOf(dayKey(todayInZone(new Date(), company.data?.timezone ?? browserTimezone() ?? "UTC"))));
   const nameOf = (id: string) => names.get(id) ?? t("tasks.teammate");
@@ -46,15 +44,9 @@ export function RunningLateDialog({ people, onClose }: {
 
   function submit() {
     if (!move || !isReady) return;
-    const visits = move.visits.length;
-    const texts = text ? move.texts.length : 0;
-    save({
-      save: move.save, remove: [],
-      ...(text ? { texts: move.texts, late: true } : { reminders: move.texts.map((task_id) => ({ task_id, on: false })) }),
-    }, [
-      t(visits === 1 ? "tasks.planLateSavedOne" : "tasks.planLateSavedMany", { count: visits }),
-      texts > 0 && t(texts === 1 ? "tasks.planLateTextOne" : "tasks.planLateTextMany", { count: texts }),
-    ].filter(Boolean).join(" "), onClose);
+    const count = move.visits.length;
+    save({ save: move.save, remove: [], texts: move.texts, late: true },
+      t(count === 1 ? "tasks.planLateSavedOne" : "tasks.planLateSavedMany", { count }), onClose);
   }
 
   return (
@@ -86,13 +78,7 @@ export function RunningLateDialog({ people, onClose }: {
               {t("tasks.planLateUntold", { names: (move.untold ?? []).join(", ") })}
             </p>
           )}
-          <DialogFooter isPinned className="flex-col">
-            {move && move.texts.length > 0 && (
-              <label className="mr-auto flex min-h-9 items-center gap-2 text-sm">
-                <Checkbox checked={text} onCheckedChange={(checked) => setText(checked === true)} />
-                {t("tasks.planLateText")}
-              </label>
-            )}
+          <DialogFooter isPinned>
             <Button type="submit" size="sm" disabled={!isReady || saving}>{t("tasks.planLateMove")}</Button>
           </DialogFooter>
         </form>

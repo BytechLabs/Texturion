@@ -550,7 +550,7 @@ class PlannerTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `somebody late has the rest of their day pushed back, and the customers told`() {
+    fun `somebody late has the rest of their day pushed back`() {
         week = week.copy(can_run_late = listOf("sam"))
         show()
         fromName("Sam", "Running late")
@@ -560,27 +560,13 @@ class PlannerTest {
         compose.onNodeWithText("Dana, Sam", substring = true).assertExists()
         inSheet("1 hour").performClick()
         compose.waitUntil(10_000) { "sam 60" in lateAsks }
-        waitFor("Text the customers")
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Push back visits") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         inSheet("Push back visits").performClick()
-        waitFor("2 visits pushed back. 1 text will be sent.")
+        waitFor("2 visits pushed back.")
         assertEquals(listOf("sam 30", "sam 60"), lateAsks.toList())
         assertEquals(late.save, change(0).save)
         assertEquals(listOf("sink"), change(0).texts)
         assertEquals(true, change(0).late)
-    }
-
-    @Test
-    fun `without a text to the customers nothing is said to be late`() {
-        week = week.copy(can_run_late = listOf("sam"))
-        show()
-        fromName("Sam", "Running late")
-        waitFor("Text the customers")
-        inSheet("Text the customers").performClick()
-        inSheet("Push back visits").performClick()
-        waitFor("2 visits pushed back.")
-        assertEquals(listOf(TaskReminder("sink", on = false)), change(0).reminders)
-        assertEquals(null, change(0).late)
     }
 
     @Test

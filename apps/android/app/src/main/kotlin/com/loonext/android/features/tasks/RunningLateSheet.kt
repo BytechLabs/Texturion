@@ -30,7 +30,7 @@ import kotlinx.coroutines.CancellationException
 private val DELAYS = listOf(30, 60, 120)
 
 /**
- * Pushes what somebody still has today back, shows the new times first, and tells the customers (D309).
+ * Pushes what somebody still has today back, shows the new times first, and then offers to text the customers (D309).
  *
  * Mirrors apps/web/src/components/tasks/running-late-dialog.tsx.
  */
@@ -52,7 +52,6 @@ internal fun RunningLateSheet(
     var answer by remember { mutableStateOf<Pair<Int, DayMove>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    var textCustomers by remember { mutableStateOf(true) }
     LaunchedEffect(minutes, attempt) {
         error = null
         try {
@@ -67,26 +66,19 @@ internal fun RunningLateSheet(
     val move = answer?.second
     val isReady = move != null && error == null && answer?.first == minutes && move.save.isNotEmpty()
 
-    fun message(of: DayMove): String {
-        fun counted(count: Int, one: String, many: String) =
-            AppStrings.translate(locale, if (count == 1) one else many, mapOf("count" to "$count"))
-        val texts = if (textCustomers) of.texts.size else 0
-        return listOfNotNull(
-            counted(of.visits.size, "contactsTasks.planLateSavedOne", "contactsTasks.planLateSavedMany"),
-            if (texts > 0) counted(texts, "contactsTasks.planLateTextOne", "contactsTasks.planLateTextMany") else null,
-        ).joinToString(" ")
-    }
+    fun message(of: DayMove): String = AppStrings.translate(
+        locale,
+        if (of.visits.size == 1) "contactsTasks.planLateSavedOne" else "contactsTasks.planLateSavedMany",
+        mapOf("count" to "${of.visits.size}"),
+    )
 
     PlannerSheet(
         t("contactsTasks.planLate"),
         onDismiss,
         subtitle = people.joinToString(", ") { (nameOf(it) ?: teammate).replace(' ', '\u00A0') }.takeIf { people != listOf(meUserId) },
         footer = {
-            if (!move?.texts.isNullOrEmpty()) {
-                SwitchRow(t("contactsTasks.planLateText"), textCustomers) { textCustomers = it }
-            }
             Button(
-                onClick = { move?.let { onMove(it.change(textCustomers).copy(late = true.takeIf { textCustomers }), message(it)) } },
+                onClick = { move?.let { onMove(it.change(textCustomers = true).copy(late = true), message(it)) } },
                 enabled = isReady && !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
