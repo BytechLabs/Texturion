@@ -130,7 +130,7 @@ internal fun WorkPanel(
             if (work.tasksFailed) LoadError(onRetry = onRetryTasks, modifier = Modifier.padding(horizontal = 16.dp), variant = LoadErrorVariant.Inline)
             val (done, open) = work.tasks.filterNot { it.task.id in work.sold }.partition { it.task.done }
             var showsDone by rememberSaveable { mutableStateOf(false) }
-            (if (showsDone) open + done else open).forEach { row ->
+            val line = @Composable { row: TaskRow ->
                 TaskLine(
                     row = row,
                     lead = lead?.takeIf { it.id == row.task.id },
@@ -138,11 +138,13 @@ internal fun WorkPanel(
                     onOpen = onOpenTask?.let { openTask -> { openTask(row.task.id) } },
                 )
             }
+            open.forEach { line(it) }
             if (done.isNotEmpty()) {
                 FoldButton(
                     if (showsDone) t("thread.hideDone") else t("thread.showDone", "count" to "${done.size}"),
                     showsDone,
                 ) { showsDone = !showsDone }
+                if (showsDone) done.forEach { line(it) }
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -270,9 +272,9 @@ private fun TaskLine(
                 // It can't start yet, however urgent it is.
                 val blocker = task.blocked_by.takeUnless { task.done }
                 blocker?.let { BlockedLine(it, look?.ink ?: MaterialTheme.colorScheme.onSurface) }
-                if (!task.done) {
+                if (!task.done || row.line.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (blocker == null) PriorityMark(task.priority, look?.ink ?: priorityInk(task.priority))
+                        if (!task.done && blocker == null) PriorityMark(task.priority, look?.ink ?: priorityInk(task.priority))
                         if (row.line.isNotEmpty()) {
                             LineUnder(
                                 row.line,

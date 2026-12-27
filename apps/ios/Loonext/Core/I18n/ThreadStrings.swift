@@ -506,7 +506,7 @@ enum ThreadStrings {
             "thread.workTasks": "Tasks",
             "thread.workNotes": "Notes",
             "thread.showDone": "Show {count} done",
-            "thread.hideDone": "Hide what's done",
+            "thread.hideDone": "Hide done",
             "thread.addMoneyAria": "Send a quote or ask for a payment",
             "thread.whatHappened": "What happened",
             "thread.nothingHappened": "Nothing yet.",

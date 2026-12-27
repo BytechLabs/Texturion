@@ -88,7 +88,7 @@ struct DoneTasksSection: View {
                     .padding(.vertical, 8)
             }
             ForEach(done.data, id: \.id) { task in
-                TaskListRow(row: DatedTask(task, clock: clock), clock: clock, underHeading: false, context: context)
+                TaskListRow(row: DatedTask(task, clock: clock), clock: clock, underHeading: true, context: context)
             }
             if done.next_cursor != nil {
                 TaskListButton(title: text(loadingMore ? "contactsTasks.loading" : "contactsTasks.loadMore")) {
@@ -268,14 +268,24 @@ private struct TaskListRow: View {
 
     // MARK: - People
 
+    /// Beside the day it was finished stands who did, and no longer who it was given to.
     private var faces: [AssigneeFace] {
-        task.assigneeFaces { id in context.people.first { $0.user_id == id }?.display_name }
+        func name(_ id: String) -> String? { context.people.first { $0.user_id == id }?.display_name }
+        guard task.done else { return task.assigneeFaces(roster: name) }
+        return task.done_by_user_id.map { taskAssigneeFaces(ids: [$0], profiles: task.assignees, roster: name) } ?? []
+    }
+
+    private var finisher: String? {
+        guard task.done, let face = faces.first else { return nil }
+        return text("contactsTasks.doneBy", ["name": face.name ?? text("contactsTasks.teammate")])
     }
 
     /// Nobody leaves the space empty: assigning is in the row's menu.
     @ViewBuilder
     private var assignButton: some View {
-        if !faces.isEmpty {
+        if task.done {
+            people
+        } else if !faces.isEmpty {
             Button { context.onAssign(row) } label: { people }
                 .buttonStyle(.plain)
                 .accessibilityValue(task.title)
@@ -283,7 +293,7 @@ private struct TaskListRow: View {
     }
 
     private var people: some View {
-        AssigneeStack(faces: faces, ground: BrandColor.canvas)
+        AssigneeStack(faces: faces, ground: BrandColor.canvas, label: finisher)
             .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
             .padding(.leading, isLargeText ? 44 : 0)
             .contentShape(Rectangle())

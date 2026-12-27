@@ -10,8 +10,21 @@
   ],
   "entries": [
     {
+      "id": "doneSaysWhen",
+      "date": "2026-12-28",
+      "href": "/tasks",
+      "en": {
+        "title": "See when work was finished",
+        "body": "A finished task says the day and time it was done, and by whom. What was finished last is on top, in Tasks and on the customer’s page. Handy when a customer calls about it, or when you send the bill."
+      },
+      "fr": {
+        "title": "Voyez quand le travail a été terminé",
+        "body": "Une tâche terminée dit le jour, l’heure et par qui. La dernière terminée est en haut, dans Tâches et sur la page du client. Pratique quand un client appelle à ce sujet ou quand vous envoyez la facture."
+      }
+    },
+    {
       "id": "deletedTasksComeBack",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "href": "/tasks",
       "en": {
         "title": "Bring back a deleted task",
@@ -24,7 +37,7 @@
     },
     {
       "id": "onMyWayFromTask",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "href": "/tasks",
       "en": {
         "title": "Say you’re on your way from the task",
@@ -37,7 +50,7 @@
     },
     {
       "id": "doThisAgain",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "href": "/tasks",
       "en": {
         "title": "Yearly work comes back by itself",
@@ -50,7 +63,7 @@
     },
     {
       "id": "weekCarriesOn",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "href": "/tasks/planner",
       "en": {
         "title": "Next week from last week",
@@ -62,73 +75,34 @@
       }
     },
     {
-      "id": "clocksThatStopped",
-      "date": "2026-12-27",
-      "href": "/tasks",
-      "en": {
-        "title": "The right hour in Western Canada",
-        "body": "British Columbia, Alberta, Manitoba and Yukon no longer change their clocks. An older Android phone could show a visit there an hour early. It shows the right hour now."
-      },
-      "fr": {
-        "title": "La bonne heure dans l’Ouest canadien",
-        "body": "La Colombie-Britannique, l’Alberta, le Manitoba et le Yukon ne changent plus d’heure. Un ancien téléphone Android pouvait y afficher une visite une heure trop tôt. Il affiche maintenant la bonne heure."
-      }
-    },
-    {
-      "id": "addADay",
-      "date": "2026-12-27",
-      "href": "/tasks",
-      "en": {
-        "title": "One more day in one press",
-        "body": "When a task takes another day, press “Add a day” on it. The same people and hours are filled in, on the next day they work. A visit nobody is going to now stands out there too."
-      },
-      "fr": {
-        "title": "Un jour de plus en un geste",
-        "body": "Quand une tâche prend un jour de plus, touchez « Ajouter un jour ». Les mêmes personnes et heures sont remplies, au prochain jour travaillé. Une visite sans personne se remarque aussi."
-      }
-    },
-    {
-      "id": "reminderLost",
-      "date": "2026-12-27",
-      "href": "/for-you",
-      "en": {
-        "title": "Know when a reminder didn’t arrive",
-        "body": "A reminder about a quote or a payment that never reached your customer now says so, in the conversation and in For you. Press “Send again” to try once more."
-      },
-      "fr": {
-        "title": "Sachez quand un rappel n’est pas arrivé",
-        "body": "Un rappel de devis ou de paiement qui n’a jamais atteint votre client le dit maintenant, dans la conversation et dans Pour vous. Touchez « Renvoyer » pour réessayer."
-      }
-    },
-    {
       "id": "chaseFromForYou",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "href": "/for-you",
       "en": {
         "title": "Chase a quote from For you",
-        "body": "Press a quote with no answer to note that they said yes, or to send it again when it never arrived. A payment request that didn’t get through can be sent again there too."
+        "body": "Press a quote with no answer to note that they said yes. A quote, a reminder or a payment request that never reached your customer says so now, and “Send again” tries once more."
       },
       "fr": {
         "title": "Relancez un devis depuis Pour vous",
-        "body": "Touchez un devis sans réponse pour noter un oui, ou pour le renvoyer s’il n’est jamais arrivé. Une demande de paiement qui n’est pas passée se renvoie au même endroit."
+        "body": "Touchez un devis sans réponse pour noter un oui. Un devis, un rappel ou une demande de paiement qui n’a jamais atteint votre client le dit maintenant, et « Renvoyer » réessaie."
       }
     },
     {
       "id": "bookFromTheTask",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "href": "/tasks",
       "en": {
         "title": "Book a visit without leaving the task",
-        "body": "A task now shows every visit still ahead. Press one to change the time or who goes, or press “Book a time” for the first one. A visit comes off in the same place, and Undo puts it back."
+        "body": "A task shows every visit still ahead. Press one to change the time or who goes. Does it take longer? Press “Add a day”: the same people and hours are filled in. Undo puts anything back."
       },
       "fr": {
         "title": "Planifiez une visite sans quitter la tâche",
-        "body": "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va, ou « Planifier une visite » pour la première. Une visite se retire au même endroit, et « Annuler » la remet."
+        "body": "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va. Un jour de plus? « Ajouter un jour » reprend les mêmes personnes et heures. « Annuler » remet tout."
       }
     },
     {
       "id": "crewsShareARow",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "href": "/tasks/planner",
       "en": {
         "title": "A crew is one row in the Planner",
@@ -140,34 +114,21 @@
       }
     },
     {
-      "id": "visitSaysWhere",
-      "date": "2026-12-27",
-      "href": "/tasks/planner",
-      "en": {
-        "title": "Every visit says where to go",
-        "body": "The Planner shows whose visit it is and the street, so nobody has to open the task to find out. Press the task’s name to see the rest."
-      },
-      "fr": {
-        "title": "Chaque visite dit où aller",
-        "body": "Le Planificateur montre pour qui est la visite et la rue, sans avoir à ouvrir la tâche. Appuyez sur le nom de la tâche pour voir le reste."
-      }
-    },
-    {
       "id": "plannerOpensAhead",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "href": "/tasks/planner",
       "en": {
         "title": "The Planner opens where the work is",
-        "body": "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Book all keeps weekends free until you say you work them."
+        "body": "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Every visit says whose it is and the street. Book all keeps weekends free until you say you work them."
       },
       "fr": {
         "title": "Le Planificateur s’ouvre là où il y a du travail",
-        "body": "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi, pas une semaine finie. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures."
+        "body": "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi. Chaque visite dit pour qui elle est et la rue. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures."
       }
     },
     {
       "id": "quotesFollowUp",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "href": "/inbox",
       "en": {
         "title": "Quotes follow up for you",
@@ -176,6 +137,32 @@
       "fr": {
         "title": "Les devis font leur propre suivi",
         "body": "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui »."
+      }
+    },
+    {
+      "id": "automaticTextsStartOff",
+      "date": "2026-12-28",
+      "href": "/settings/automatic-texts",
+      "en": {
+        "title": "Automatic texts are off until you turn them on",
+        "body": "“Text the customer back” in an emergency and “Ask how it went after a task” are now off, unless you had set them yourself. Your team still gets the emergency alert. Turn on what you want in Settings."
+      },
+      "fr": {
+        "title": "Les textos automatiques sont désactivés au départ",
+        "body": "La réponse au client en cas d’urgence et « Demander comment ça s’est passé » sont désactivées, sauf si vous les aviez réglées. Votre équipe reçoit toujours l’alerte. Activez ce que vous voulez dans les paramètres."
+      }
+    },
+    {
+      "id": "codeBeforeDeleting",
+      "date": "2026-12-27",
+      "href": "/trash",
+      "en": {
+        "title": "A code before anything is gone for good",
+        "body": "Deleting forever, erasing a customer, deleting more than 50 things in an hour and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes."
+      },
+      "fr": {
+        "title": "Un code avant de supprimer pour de bon",
+        "body": "Un code, reçu par courriel ou donné par votre application d’authentification, est demandé pour supprimer définitivement, effacer un client, supprimer plus de 50 choses en une heure ou nommer un administrateur."
       }
     },
     {

@@ -27,8 +27,11 @@ struct TaskItem: Codable, Sendable {
     let created_by_user_id: String
     let created_at: String
     let updated_at: String
-    let done: Bool
-    let status: String
+    var done: Bool
+    /// When it was finished, and by whom.
+    var done_at: String? = nil
+    var done_by_user_id: String? = nil
+    var status: String
     let contact: TaskContact?
     /// Present on checklist rows (GET /v1/conversations/:id/tasks).
     let attachment_count: Int?
@@ -83,6 +86,17 @@ struct TaskItem: Codable, Sendable {
 
     /// A task with no message owns its done state (D64).
     var isCallTask: Bool { message_id == nil }
+
+    /// It as it is once ticked, or opened again, before the server has answered.
+    func ticked(_ isDone: Bool) -> TaskItem {
+        var task = self
+        task.done = isDone
+        task.done_at = isDone ? isoTimestamp(Date()) : nil
+        task.status = isDone ? "done" : "open"
+        // They were for the old state.
+        task.allowed_actions = nil
+        return task
+    }
 }
 
 /// One line of a task's checklist. The id is made on the phone, so sending a line twice adds it once.
@@ -343,6 +357,9 @@ struct TaskDetail: Codable, Sendable {
     let created_at: String
     var updated_at: String
     var done: Bool
+    /// When it was finished, and by whom.
+    var done_at: String? = nil
+    var done_by_user_id: String? = nil
     let status: String
     var assignee: TaskProfile?
     let created_by: TaskProfile?

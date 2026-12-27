@@ -31,10 +31,13 @@ import { useCrewNames } from "./use-crew-names";
 export function AssigneeStack({
   names,
   memberIds,
+  label,
   className,
 }: {
   names: readonly string[];
   memberIds: readonly string[];
+  /** What is read out instead of who the task is given to. */
+  label?: string;
   className?: string;
 }) {
   const t = useT();
@@ -49,7 +52,7 @@ export function AssigneeStack({
   return (
     <span
       role="img"
-      aria-label={t("tasks.assigneesAria", { names: spoken })}
+      aria-label={label ?? t("tasks.assigneesAria", { names: spoken })}
       className={cn("flex shrink-0 items-center gap-0.5", className)}
     >
       {shown.map((name, index) => (

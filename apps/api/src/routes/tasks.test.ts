@@ -774,19 +774,23 @@ describe("GET /v1/tasks — list filters + derived status", () => {
       taskRow({
         id: "77777777-0000-4000-8000-000000000078",
         done_state: "2026-07-02T14:00:00.000Z",
+        done_by: "77777777-0000-4000-8000-0000000000f3",
       }),
     ]);
     stubFetch(jwksRoute(auth), membersRoute(), list.route);
 
     const response = await request("GET", "/v1/tasks?status=done");
     const body = await response.json<{
-      data: { id: string; done: boolean; status: string; messages?: unknown }[];
+      data: { id: string; done: boolean; done_at: string | null; status: string; messages?: unknown }[];
     }>();
     // Row 1: done_at null → open. Row 2: done_at set → done. The join artifact
     // is stripped from the response (completion is derived, not stored).
-    expect(body.data[0]).toMatchObject({ done: false, status: "open", calendar_hold: true });
-    expect(body.data[1]).toMatchObject({ done: true, status: "done", calendar_hold: false });
-    expect(body.data[0]).not.toHaveProperty("done_state");
+    expect(body.data[0]).toMatchObject({ done: false, done_at: null, status: "open", calendar_hold: true });
+    expect(body.data[1]).toMatchObject({
+      done: true, done_at: "2026-07-02T14:00:00.000Z", status: "done", calendar_hold: false,
+      done_by_user_id: "77777777-0000-4000-8000-0000000000f3",
+    });
+    for (const artifact of ["done_state", "done_by"]) expect(body.data[1]).not.toHaveProperty(artifact);
   });
 
   it("#718: a message source carries its direction, so a note reads as a note", async () => {
@@ -854,6 +858,24 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     await request("GET", "/v1/tasks?status=done");
     expect(list.calls[0].url.searchParams.get("task_done_at")).toBe(
       "not.is.null",
+    );
+  });
+
+  it("lists what was finished last first, on the next page too", async () => {
+    const finished = ["2026-07-03T09:00:00Z", "2026-07-02T09:00:00Z", "2026-07-01T09:00:00Z"].map((done_state, at) =>
+      taskRow({ id: `77777777-0000-4000-8000-0000000000d${at}`, created_at: "2026-01-05T09:00:00Z", done_state }));
+    const page1 = listStub(finished);
+    stubFetch(jwksRoute(auth), membersRoute(), page1.route);
+    const answer = await request("GET", "/v1/tasks?status=done&limit=2");
+    const { next_cursor } = await answer.json<{ next_cursor: string }>();
+    expect(page1.calls[0].url.searchParams.get("order")).toBe("task_done_at.desc,id.desc");
+
+    vi.unstubAllGlobals();
+    const page2 = listStub([]);
+    stubFetch(jwksRoute(auth), membersRoute(), page2.route);
+    await request("GET", `/v1/tasks?status=done&limit=2&cursor=${encodeURIComponent(next_cursor)}`);
+    expect(page2.calls[0].url.searchParams.get("or")).toBe(
+      "(task_done_at.lt.2026-07-02T09:00:00Z,and(task_done_at.eq.2026-07-02T09:00:00Z,id.lt.77777777-0000-4000-8000-0000000000d1))",
     );
   });
 
@@ -1188,8 +1210,7 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     }>();
     const [row] = body.data;
     // Derived + projected fields.
-    expect(row.done).toBe(false);
-    expect(row.status).toBe("open");
+    expect(row).toMatchObject({ done: false, done_at: null, status: "open" });
     expect(row.lat).toBe(43.6426); // the task's own geocode reaches the client
     expect(row.contact).toEqual({
       id: CONTACT_ID,
@@ -1199,7 +1220,6 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     });
     // View-only columns never leak into the task contract.
     for (const leak of [
-      "done_at",
       "contact_id",
       "contact_name",
       "contact_lat",
@@ -1307,6 +1327,10 @@ describe("GET /v1/conversations/:id/tasks — checklist", () => {
     ]);
     const list = stubRoute(restMatch(env, "GET", "tasks"), () => [
       taskRow({ id: TASK_ID, messages: { id: MESSAGE_ID, done_at: null } }),
+      taskRow({
+        id: "77777777-0000-4000-8000-0000000000e2",
+        done_state: "2026-07-02T14:00:00.000Z",
+      }),
     ]);
     const union = unionStubs();
     const link = (title: string, over: object = {}) => ({
@@ -1352,6 +1376,7 @@ describe("GET /v1/conversations/:id/tasks — checklist", () => {
       // The first open one it waits for.
       blocked_by: "Order the lumber",
     });
+    expect(body.data[1]).toMatchObject({ done: true, done_at: "2026-07-02T14:00:00.000Z", status: "done" });
     // Checklist read is company-scoped + live-only, ordered created_at asc.
     const q = list.calls[0].url.searchParams;
     // A visit today leads the conversation, so each one says when it is.

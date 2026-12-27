@@ -30,6 +30,7 @@ export function taskSearchParams(
     assigned_user_id: filters.assigned_user_id,
     unassigned: filters.unassigned ? true : undefined,
     conversation_id: filters.conversation_id,
+    contact_id: filters.contact_id,
     due_before: filters.due_before,
     due_after: filters.due_after,
     q: filters.q,

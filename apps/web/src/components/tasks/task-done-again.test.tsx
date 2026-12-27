@@ -18,14 +18,18 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
 vi.mock("@/lib/company/provider", () => ({
   useCompanyId: () => "c-1",
-  useActiveCompany: () => ({ companyId: "c-1", role: "owner" }),
+  useActiveCompany: () => ({ companyId: "c-1", role: "owner", userId: "u-1" }),
 }));
+const team = vi.hoisted(() => ({ size: 2 }));
 vi.mock("@/lib/api/team", () => ({
-  useMembers: () => ({ data: { data: [] } }), useActiveMembers: () => [], useHasTeammates: () => true,
+  useMembers: () => ({ data: { data: [{ user_id: "u-2", display_name: "Sam Rivera" }] } }),
+  useActiveMembers: () => [],
+  useHasTeammates: () => team.size > 1,
 }));
 
 const finished = {
   id: "t1", company_id: "c-1", title: "Service the furnace", description: "", done: true, status: "done",
+  done_at: "2020-01-15T18:10:00.000Z", done_by_user_id: "u-2",
   message_id: null, conversation_id: null, contact: null, labels: [], priority: "normal", repeat: null, next_task: null,
   due_at: null, due_on: null, scheduled_at: null, visits: [], assignee_ids: [], assignees: [], attachments: [], activity: [],
   source_message: null, source_call: null, subscribed: false, viewer_level: "text", allowed_actions: ["reopen"],
@@ -47,10 +51,37 @@ const saved = () => apiFetch.mock.calls.filter(([, options]) => options?.method 
 
 beforeEach(() => {
   apiFetch.mockReset();
+  team.size = 2;
 });
 afterEach(cleanup);
 
 describe("a finished task", () => {
+  it("says when it was done and by whom, in place of when it was due", async () => {
+    open({ ...finished, due_on: "2020-01-10", scheduled_at: "2020-01-14T18:10:00.000Z" });
+    await expect(screen.findByText(/^Done Jan 15, 2020, .*:10\s[AP]M by Sam Rivera$/)).resolves.toBeDefined();
+    expect(screen.getByText(/^Was booked Jan 14, 2020/)).toBeDefined();
+    expect(screen.queryByRole("button", { name: /^Due/ })).toBeNull();
+    cleanup();
+    open({ ...finished, done_by_user_id: "u-1" });
+    await expect(screen.findByText(/by you$/)).resolves.toBeDefined();
+  });
+
+  it("names whoever finished it once, and somebody else it was given to as well", async () => {
+    open({ ...finished, assignee_ids: ["u-2"] });
+    await expect(screen.findByText(/by Sam Rivera$/)).resolves.toBeDefined();
+    expect(screen.queryByRole("button", { name: "Sam Rivera" })).toBeNull();
+    cleanup();
+    open({ ...finished, done_by_user_id: "u-1", assignee_ids: ["u-2"] });
+    await expect(screen.findByText(/by you$/)).resolves.toBeDefined();
+    expect(screen.getByRole("button", { name: "Sam Rivera" })).toBeDefined();
+  });
+
+  it("leaves out who, working alone", async () => {
+    team.size = 1;
+    open(finished);
+    await expect(screen.findByText(/^Done Jan 15, 2020, .*:10\s[AP]M$/)).resolves.toBeDefined();
+  });
+
   it("offers to do it again, in place of what plans open work", async () => {
     open(finished);
     const again = await screen.findByRole("button", { name: "Do this again" });

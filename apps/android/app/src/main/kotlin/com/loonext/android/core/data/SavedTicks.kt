@@ -5,7 +5,6 @@ import com.loonext.android.core.model.ChecklistLine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -20,6 +19,8 @@ data class SavedTick(
     val done: Boolean,
     val at: String,
     val checklist: ChecklistChange? = null,
+    /** Who ticked it. */
+    val by: String? = null,
 )
 
 /**
@@ -59,9 +60,9 @@ private class Shown(private val ticks: List<SavedTick>, private val lists: List<
             if ("done" in value) {
                 fields["done"] = JsonPrimitive(tick.done)
                 if ("status" in value) fields["status"] = JsonPrimitive(if (tick.done) "done" else "open")
-            } else {
-                fields["done_at"] = if (tick.done) JsonPrimitive(tick.at) else JsonNull
             }
+            if ("done_at" in value) fields["done_at"] = JsonPrimitive(tick.at.takeIf { tick.done })
+            if ("done_by_user_id" in value) fields["done_by_user_id"] = JsonPrimitive(tick.by.takeIf { tick.done })
         }
         val changes = lists.filter { it.taskId != null && it.taskId == value.text("id") }
         val list = value["checklist"]

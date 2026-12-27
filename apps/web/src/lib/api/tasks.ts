@@ -869,7 +869,7 @@ export function useDeleteTask(conversationId: string) {
 function checklistPatchDone(
   data: { data: ChecklistTask[] } | undefined,
   match: { messageId: string | null; taskId: string },
-  done: boolean,
+  done: Pick<Message, "done_at" | "done_by_user_id">,
 ): { data: ChecklistTask[] } | undefined {
   if (!data) return data;
   let changed = false;
@@ -880,7 +880,8 @@ function checklistPatchDone(
         : task.message_id === match.messageId;
     if (!same) return task;
     changed = true;
-    return { ...task, done, status: done ? "done" : "open" };
+    const isDone = done.done_at !== null;
+    return { ...task, ...done, done: isDone, status: isDone ? "done" : "open" };
   });
   if (!changed) return data;
   return { data: next };
@@ -938,7 +939,7 @@ export function useToggleTaskDone(conversationId: string) {
 
       queryClient.setQueryData<{ data: ChecklistTask[] }>(
         checklistKey,
-        (data) => checklistPatchDone(data, input, input.done),
+        (data) => checklistPatchDone(data, input, messagePatch),
       );
       if (input.messageId !== null) {
         if (previousThread) {
@@ -987,7 +988,7 @@ export function useToggleTaskDone(conversationId: string) {
           checklistPatchDone(
             data,
             { messageId: message.id, taskId: input.taskId },
-            message.done_at !== null,
+            { done_at: message.done_at, done_by_user_id: message.done_by_user_id },
           ),
       );
       // Surface the message_done / message_undone line in the open timeline.
