@@ -124,6 +124,18 @@ Cloudflare Workers AI published rates, fetched 2026‑12‑26
 | `@cf/meta/llama-3.1-8b-instruct-fast` | reply drafting, voicemail intake, catch-up | $0.045/M in · $0.384/M out |
 | `@cf/openai/whisper-large-v3-turbo` | voicemail transcripts | $0.0005 / audio minute |
 
+Lou as an agent (D264) is not released and costs nothing yet. Its model prices are in
+`apps/api/src/ai/lou-model.ts`. Telnyx default tier, fetched 2026‑12‑27
+(`telnyx.com/pricing/inference-api`):
+
+| Model | Used by | Rate |
+|---|---|---|
+| `zai-org/GLM-5.3-Flash` at Telnyx | Lou as an agent, first choice | $0.135/M read, $0.027/M read from cache, $0.45/M written |
+
+The same model on Telnyx's priority tier is ten times that, which is over Lou's limit of
+one dollar a million, so every request names the default tier. Lou's second choice is the
+Gemma 4 row above.
+
 The ledger counts **requests**, not tokens, so each rate is converted to a
 worst‑case cost per request using the bounds the feature code already enforces:
 

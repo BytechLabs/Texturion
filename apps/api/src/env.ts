@@ -457,6 +457,12 @@ const envSchema = z.object({
    */
   TELNYX_BILLING_GROUP_ID: z.string().min(1).optional(),
   /**
+   * D264: a Telnyx key for Lou's model and nothing else, so the key that buys
+   * numbers and sends texts is never the one that goes out with a prompt. UNSET,
+   * Lou's Telnyx model is not asked and the one at Cloudflare answers.
+   */
+  TELNYX_AI_API_KEY: z.string().min(1).optional(),
+  /**
    * Calls v3 (#170) — the per-call session Durable Object namespace
    * (wrangler.jsonc `CALL_SESSIONS` → class CallSessionDO). Optional so every
    * existing test fixture boots without it; the v3 inbound path guards on its

@@ -34,6 +34,7 @@ value. Formats are illustrative — real values come from the vendor dashboards.
 | `TELNYX_API_KEY` | yes | Telnyx → Account → API Keys (V2) | `KEYxxxxxxxxxxxxxxxxxxxxxxxx` |
 | `TELNYX_PUBLIC_KEY` | yes | Telnyx → Account → Public Key | base64 of 32 raw bytes, e.g. `e3b0c44298fc1c149afbf4c8996fb924...` (44 chars base64) |
 | `TELNYX_VOICE_CONNECTION_ID` | yes | Telnyx → Voice → the **Call-Control application** you create once ([04](./04-telnyx.md) §1) | numeric id, e.g. `2593906985...` |
+| `TELNYX_AI_API_KEY` | no | Telnyx → Account → API Keys (V2): a second key, used only for Lou's model (D264). Unset, Lou's model at Telnyx is not asked. | `KEYxxxxxxxxxxxxxxxxxxxxxxxx` |
 | `STRIPE_SECRET_KEY` | yes | Stripe → Developers → API keys (**restricted** `rk_` for runtime) | `rk_live_xxxxxxxxxxxx` (or `sk_live_...`) |
 | `STRIPE_WEBHOOK_SECRET` | yes | Stripe → Developers → Webhooks → endpoint → Signing secret | `whsec_xxxxxxxxxxxxxxxx` |
 | `STRIPE_OWNER_PORTAL_CONFIG_ID` | no (otherwise resolves the Stripe account default) | Owner Stripe customer portal configuration in [03 Stripe](./03-stripe.md#4-configure-the-customer-portal) | `bpc_...` |
