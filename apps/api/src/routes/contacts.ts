@@ -1708,10 +1708,7 @@ contactsRoutes.get("/contacts/export", requireCapability("contacts.bulk"), async
   if (rawQ && rawQ.length > 200) {
     throw new ApiError("validation_failed", "q: too long (max 200).");
   }
-  const addressSearch = rawQ ? orIlikeValue(rawQ) : "";
   const exportTagJoin = byTag ? ",contact_tags!inner(tag_id)" : "";
-  const exportAddressJoin = addressSearch ? ",contact_addresses()" : "";
-  const matches = rawQ ? contactSearchOr(rawQ) : null;
 
   interface ExportRow {
     id: string;
@@ -1730,26 +1727,18 @@ contactsRoutes.get("/contacts/export", requireCapability("contacts.bulk"), async
   const rows: ExportRow[] = [];
   let truncated = false;
   for (;;) {
-    let query = db
-      .from("contacts")
-      .select(
-        "id,name,phone_e164,consent_source,consent_at,created_at," +
-        "email,business_name,address,notes,custom_fields," +
-        `contact_phones(phone_e164)${exportTagJoin}${exportAddressJoin}`,
-      )
-      .eq("company_id", companyId)
+    const columns =
+      "id,name,phone_e164,consent_source,consent_at,created_at," +
+      "email,business_name,address,notes,custom_fields," +
+      `contact_phones(phone_e164)${exportTagJoin}`;
+    // The list's own search, so the file holds the people on the screen.
+    let query = (rawQ
+      ? db.rpc("api_contacts_matching", { p_company: companyId, p_q: rawQ }).select(columns)
+      : db.from("contacts").select(columns).eq("company_id", companyId))
       .is("deleted_at", null)
       .is("merged_into", null);
     if (byTag) query = query.eq("contact_tags.tag_id", tagFilter);
     if (selectedIds) query = query.in("id", selectedIds);
-    if (matches) {
-      query = addressSearch
-        ? query
-            .eq("contact_addresses.company_id", companyId)
-            .ilike("contact_addresses.address", `*${addressSearch}*`)
-            .or(`${matches},contact_addresses.not.is.null`)
-        : query.or(matches);
-    }
 
     const last = rows.at(-1);
     if (last) {
