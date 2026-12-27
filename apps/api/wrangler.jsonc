@@ -398,6 +398,14 @@
         "type": "ratelimit",
         "namespace_id": "1403",
         "simple": { "limit": 5, "period": 60 }
+      },
+      {
+        // GET /storage/v1/object/sign/…, keyed on the file. A player that seeks
+        // through a voicemail asks for many small parts of it.
+        "name": "FILE_LINK_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1404",
+        "simple": { "limit": 300, "period": 60 }
       }
     ]
   },

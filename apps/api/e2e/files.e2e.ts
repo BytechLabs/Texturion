@@ -91,6 +91,28 @@ describe("stored files", () => {
     expect(nowhere.error).toMatchObject({ statusCode: "404", message: "Bucket not found" });
   });
 
+  it.runIf(process.env.LOONEXT_E2E_DATABASE_URL)("stops at the ceiling for everybody together", async () => {
+    const path = `${folder}/one too many.txt`;
+    const total = () =>
+      Number(h.sql("select stored_bytes from public.stored_files_total").trim());
+    const before = total();
+    const save = () =>
+      attachments().upload(path, bytes("12345"), { contentType: "text/plain", upsert: true });
+
+    h.sql(`update public.stored_files_total set most_bytes = ${before + 4}`);
+    try {
+      expect((await save()).error?.message).toContain("at the ceiling");
+      expect((await attachments().list(folder, { search: "one too many" })).data).toEqual([]);
+    } finally {
+      h.sql("update public.stored_files_total set most_bytes = default");
+    }
+    await save();
+    await save();
+    expect(total()).toBe(before + 5);
+    await attachments().remove([path]);
+    expect(total()).toBe(before);
+  });
+
   it("lists a folder by name, a page at a time", async () => {
     const inside = `${folder}/list`;
     for (const name of ["b.txt", "a.txt", "deeper/c.txt"]) {

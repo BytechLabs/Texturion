@@ -53,6 +53,7 @@ import { notifyOverdueTasksJob } from "./tasks/overdue-notice";
 import { notifyVisitsJob } from "./tasks/visit-notice";
 import { runTaskRepeatsJob } from "./tasks/repeat-job";
 import { runCalendarSyncJob } from "./calendar/worker";
+import { settleStoredFilesTotal } from "./storage/ceiling";
 import { app, CRON_JOBS } from "./index";
 import {
   failStuckOutboundSends,
@@ -593,6 +594,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
     expect(runs("45 15 * * *")).toEqual([reconcileOptOuts]);
     // Both ledger retentions ride the same daily slot (#231).
     expect(runs("30 15 * * *")).toEqual([
+      settleStoredFilesTotal,
       pruneWebhookEvents,
       // #581: strangers' numbers and IPs from the website widget. Its prune
       // function shipped with the table, granted to service_role, and had no

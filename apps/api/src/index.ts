@@ -94,6 +94,7 @@ import { marketingRoutes } from "./routes/marketing";
 import { widgetRoutes } from "./routes/widget";
 import { contactsRoutes } from "./routes/contacts";
 import { conversationsRoutes } from "./routes/conversations";
+import { settleStoredFilesTotal } from "./storage/ceiling";
 import { trashRoutes } from "./routes/trash";
 import { purgeTrash } from "./trash/purge";
 import { processCustomerErasures } from "./trash/customer-erasure";
@@ -820,6 +821,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:daily-call-spend", runDailyCallSpendJob),
   ],
   "30 15 * * *": [
+    job("job:stored-files-total", settleStoredFilesTotal),
     job("job:prune-webhook-events", pruneWebhookEvents),
     // #581: the widget's proof-of-number rows. Beside the others because it is
     // the same kind of obligation — except these are strangers' numbers and

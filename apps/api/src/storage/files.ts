@@ -102,31 +102,55 @@ function uploadOf(headers: Headers, body: unknown): Upload {
   };
 }
 
-const LIST_FILE = (onConflict: string) => `
+/**
+ * Lists one file and counts it towards the ceilings, or does neither
+ * (20261231210000). `counts` says when a file already listed may be replaced.
+ */
+const LIST_FILE = (onConflict: string, counts: string) => `
 with bucket as (
   select file_size_limit as most, allowed_mime_types as types from storage.buckets where id = $1
+), before as (
+  select (metadata->>'size')::bigint as size from storage.objects where bucket_id = $1 and name = $2
+), counted as (
+  update public.stored_files_total set
+    stored_bytes = stored_bytes + $4::bigint - coalesce((select size from before), 0),
+    uploads = case when month = date_trunc('month', now())::date then uploads + 1 else 1 end,
+    month = date_trunc('month', now())::date
+  where stored_bytes + $4::bigint <= most_bytes
+    and (uploads < most_uploads or month <> date_trunc('month', now())::date)
+    and exists (
+      select from bucket
+      where (most is null or $4::bigint <= most) and (types is null or $5 = any (types))
+    ) and ${counts}
+  returning true
 ), saved as (
   insert into storage.objects (bucket_id, name, metadata, version)
-  select $1, $2, $3::jsonb, gen_random_uuid()::text from bucket
-  where (most is null or $4::bigint <= most) and (types is null or $5 = any (types))
+  select $1, $2, $3::jsonb, gen_random_uuid()::text from counted
   on conflict (bucket_id, name) do ${onConflict}
   returning id, xmax = 0 as is_new
 )
 select (select count(*) from bucket)::text as buckets,
        (select $4::bigint <= most from bucket)::text as fits,
        (select $5 = any (types) from bucket)::text as allowed,
+       (select count(*) from before)::text as before,
+       (select count(*) from counted)::text as counted,
        (select id from saved)::text as id,
        (select is_new from saved)::text as is_new`;
 
-const ONLY_NEW = LIST_FILE("nothing");
+const ONLY_NEW = LIST_FILE("nothing", "not exists (select from before)");
 const NEW_OR_REPLACED = LIST_FILE(
   "update set metadata = excluded.metadata, version = excluded.version, updated_at = now()",
+  "true",
 );
 
 const FORGET_FILES = `
 with gone as (
   delete from storage.objects where bucket_id = $1 and name in (select json_array_elements_text($2::json))
-  returning id, bucket_id, name
+  returning id, bucket_id, name, (metadata->>'size')::bigint as size
+), counted as (
+  update public.stored_files_total
+  set stored_bytes = greatest(0, stored_bytes - (select sum(size) from gone))
+  where exists (select from gone)
 )
 select coalesce(json_agg(gone), '[]')::text as body from gone`;
 
@@ -195,6 +219,9 @@ class Files {
         "invalid_mime_type",
         `mime type ${contentType} is not supported`,
       );
+    }
+    if (listed.counted === "0" && (replace || listed.before === "0")) {
+      throw new Error("no more files are taken: every workspace together is at the ceiling");
     }
     if (listed.id === null) {
       throw new FileRefusalError("409", "Duplicate", "The resource already exists");

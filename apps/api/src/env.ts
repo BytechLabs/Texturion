@@ -577,6 +577,9 @@ const envSchema = z.object({
    */
   PUBLIC_LINK_RATE_LIMITER: rateLimiterSchema.optional(),
 
+  /** How often one stored file may be opened from its links, keyed on the file. */
+  FILE_LINK_RATE_LIMITER: rateLimiterSchema.optional(),
+
   /** Signed-out calendar feed and unsubscribe requests, per connection. */
   CALENDAR_FEED_RATE_LIMITER: rateLimiterSchema.optional(),
   UNSUBSCRIBE_RATE_LIMITER: rateLimiterSchema.optional(),

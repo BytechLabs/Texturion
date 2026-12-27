@@ -246,6 +246,7 @@
       "cron": "30 15 * * *",
       "class": "run",
       "jobs": [
+        "job:stored-files-total",
         "job:prune-webhook-events",
         "job:prune-widget-verifications",
         "job:prune-webhook-deliveries",

@@ -33,6 +33,10 @@ fileRoutes.get(`${SIGNED_FILE_PATH}:bucket/:path{.+}`, async (c) => {
   const isSigned = await isSignedLink(env, FILE_LINK_PURPOSE, signedFile(key, until), signature);
   if (!isSigned || !(Number(until) * 1000 > Date.now())) return c.text("This link has ended.", 400);
 
+  // Each open costs a little, so one link can't be opened without end.
+  const permit = await env.FILE_LINK_RATE_LIMITER?.limit({ key });
+  if (permit?.success === false) return c.text("Opened too often. Try again in a minute.", 429);
+
   const wantsRange = c.req.header("Range") !== undefined;
   let file: R2ObjectBody | R2Object | null;
   try {
