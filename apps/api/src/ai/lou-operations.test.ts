@@ -645,6 +645,43 @@ describe("a request Lou wrote is read by the route's own schema first", () => {
     });
   });
 
+  it("reads its own answer the same way a second time", () => {
+    // The plan's schema fills in a person's word on every visit. It must not come back.
+    const publish = rowOf("POST /v1/dispatch/publish");
+    const plan = {
+      day: "2027-01-04",
+      revision: 3,
+      blocks: [
+        {
+          id: "10000000-0000-4000-8000-0000000000b1",
+          task_id: "10000000-0000-4000-8000-0000000000c1",
+          updated_at: "2027-01-03T12:00:00Z",
+          remove: false,
+          assignee_id: "10000000-0000-4000-8000-0000000000a1",
+          starts_at: "2027-01-04T15:00:00Z",
+          ends_at: "2027-01-04T16:00:00Z",
+          visit: true,
+          locked: false,
+        },
+      ],
+      details: [],
+    };
+    const first = louCheckRequest(publish, plan);
+    expect(first).toMatchObject({ ok: true, press: "customer_or_money" });
+    expect(JSON.stringify(first)).not.toContain("confirm_address");
+    expect(louCheckRequest(publish, first.ok ? first.body : null)).toEqual(first);
+
+    for (const [op, body] of [
+      ["PATCH /v1/tasks/:id", { title: "  Fix the gate  ", due_on: "2027-01-04" }],
+      ["POST /v1/trash/restore", { kind: "file", id: "10000000-0000-4000-8000-0000000000e1" }],
+      ["DELETE /v1/contacts/:id", null],
+    ] as const) {
+      const once = louCheckRequest(rowOf(op), body);
+      expect(once.ok, op).toBe(true);
+      expect(louCheckRequest(rowOf(op), once.ok ? once.body : null), op).toEqual(once);
+    }
+  });
+
   it("reads every row's schema without a fault, whatever is thrown at it", () => {
     for (const row of LOU_OPERATIONS) {
       for (const body of [null, {}, [], "x", 0, { a: { b: { c: [] } } }]) {

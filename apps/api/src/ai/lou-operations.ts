@@ -577,6 +577,16 @@ function carries(value: unknown, names: readonly string[], found: Set<string>, d
   }
 }
 
+function withoutPersonsWord(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutPersonsWord);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !LOU_PERSON_ONLY.includes(key))
+      .map(([key, inner]) => [key, withoutPersonsWord(inner)]),
+  );
+}
+
 /**
  * The fields in a request that Lou may not send. A proposal that names any is refused
  * whole: dropping the field and carrying on would send something nobody wrote.
@@ -630,7 +640,11 @@ export type LouRequestCheck =
   | { readonly ok: true; readonly body: unknown; readonly query: unknown; readonly press: LouPress; readonly reaches: readonly LouReach[] }
   /** It carries fields Lou may not send. */
   | { readonly ok: false; readonly why: "not_lous"; readonly fields: readonly string[] }
-  /** The route would not take it. `problems` are the schema's own words, with no value from the request. */
+  /**
+   * The route would not take it. `problems` are the schema's own words, with no value
+   * from the request. They can name a field the request made up, so they go back to the
+   * model and nowhere else: not into a log, and not in front of a person.
+   */
   | { readonly ok: false; readonly why: "not_valid"; readonly problems: readonly string[] };
 
 const NOTHING = z.union([z.null(), z.undefined(), z.strictObject({})]);
@@ -667,7 +681,10 @@ export function louCheckRequest(operation: LouOperation, body: unknown, query: u
   const reaches = LOU_REACHES.filter((way) => ways.has(way));
   return {
     ok: true,
-    body: operation.body === null ? null : readBody.data,
+    // What was written carried no person's word, so one that is here now was filled in
+    // by the schema. It is taken out again: the press sets it, and what comes back from
+    // this check can be checked again and reads the same.
+    body: operation.body === null ? null : withoutPersonsWord(readBody.data),
     query: operation.query === null ? null : readQuery.data,
     press: reaches.length > 0 ? "customer_or_money" : operation.press,
     reaches,
