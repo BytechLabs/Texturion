@@ -20,7 +20,7 @@ import com.loonext.android.ui.common.plainText
  * The line says it all until five quotes have been answered. From then on it opens
  * on the rate, and the 30 days before. Customers somebody only marked as quoted are
  * listed too, because no other list has them. How many quotes have no answer is
- * "Quotes with no answer", and isn't said again here.
+ * "Quotes to follow up", and isn't said again here.
  */
 @Composable
 fun PipelineCard(report: PipelineReportResponse, onOpenConversation: (String) -> Unit) {

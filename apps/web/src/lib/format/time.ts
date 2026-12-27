@@ -423,6 +423,11 @@ export function formatShortWeekday(date: string, locale: string): string {
   return getFormatter(locale, "UTC", { weekday: "short" }).format(new Date(date));
 }
 
+/** An instant's day where the reader is, as "Wed". */
+export function formatWeekday(iso: string, locale: string): string {
+  return getFormatter(locale, browserTimezone(), { weekday: "short" }).format(new Date(iso));
+}
+
 /** Two `yyyy-MM-dd` days as "Dec 21 – 27", or "Dec 28 – Jan 3" across two years. */
 export function formatWallDays(first: string, last: string, locale: string): string {
   const formatter = getFormatter(locale, "UTC", { month: "short", day: "numeric" });

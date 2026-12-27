@@ -60,6 +60,9 @@ fun QuoteCustomerSheet(
     val locale = LocalAppLocale.current
     var amount by rememberSaveable(contactId) { mutableStateOf("") }
     var work by rememberSaveable(contactId) { mutableStateOf("") }
+    var remindChoice by rememberSaveable(contactId) { mutableStateOf<Boolean?>(null) }
+    val lastReminded = rememberLastReminded(repo, companyId)
+    val autoRemind = remindChoice ?: lastReminded
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val cents = Payments.parseAmountToCents(amount, locale)?.takeIf { it > 0 }
@@ -74,7 +77,7 @@ fun QuoteCustomerSheet(
         scope.launch {
             try {
                 val expiry = Quotes.defaultExpiry(System.currentTimeMillis())
-                val quote = repo.createForContact(companyId, contactId, cents, work.trim(), expiry)
+                val quote = repo.createForContact(companyId, contactId, cents, work.trim(), expiry, autoRemind)
                 if (sendNow) {
                     try {
                         repo.send(companyId, quote.id)
@@ -140,6 +143,7 @@ fun QuoteCustomerSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            RemindChoice(autoRemind, { remindChoice = it }, enabled = !busy)
             problem?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
