@@ -1,126 +1,32 @@
-import { CountryText } from "@/components/marketing/country";
-import { PlanPrice } from "@/components/marketing/pricing/plan-price";
-import { TradePage } from "@/components/marketing/trades/trade-page";
-import type { TradeContent } from "@/components/marketing/trades/trade-page";
+import { PublicPage } from "@/components/marketing/page/public-page";
+import { SavedRepliesPicker } from "@/components/marketing/trades/saved-replies-picker";
 import { hvacScript } from "@/components/marketing/trades/scripts";
-import { JsonLd } from "@/components/marketing/ui/json-ld";
+import { TradeThread } from "@/components/marketing/trades/trade-thread";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
-import { hvacCopy } from "@/i18n/marketing/for-hvac";
-import { fill } from "@/i18n/marketing/home";
-import { ActivationText } from "@/components/marketing/activation-text";
-import { activationChip } from "@/lib/marketing/activation";
-import { breadcrumbJsonLd } from "@/lib/marketing/seo";
+import { HVAC_WORDS, hvacCopy } from "@/i18n/marketing/for-hvac";
+import { LIVE_ROUTES } from "@/lib/marketing/site";
 
-const PATH = "/for/hvac";
-
-/** /for/hvac, composed once for both languages. See `plumbers-page.tsx`. */
-export function HvacPageBody({
-  locale = "en",
-}: {
-  locale?: MarketingLocale;
-}) {
+/** /for/hvac, in both languages. */
+export function HvacPageBody({ locale = "en" }: { locale?: MarketingLocale }) {
   const copy = hvacCopy(locale);
-  const french = locale === "fr-CA";
-
-  const content: TradeContent = {
-    slug: "hvac",
-    displayName: copy.displayName,
-
-    dateline: copy.dateline,
-    h1: copy.h1,
-    heroSub: (
-      <>
-        {`${copy.heroSubBefore} `}
-        <PlanPrice plan="starter" />
-        {` ${copy.heroSubAfter}`}
-      </>
-    ),
-    heroTruth: fill(copy.heroTruth, { chip: activationChip(locale) }),
-
-    painH2: copy.painH2,
-    painBody: [copy.painBodyOne, copy.painBodyTwo],
-
-    threadH2: copy.threadH2,
-    threadLede: copy.threadLede,
-    script: hvacScript(locale),
-    threadAriaLabel: copy.threadAriaLabel,
-
-    useCasesH2: copy.useCasesH2,
-    useCases: [
-      { title: copy.useCaseTriageTitle, body: copy.useCaseTriageBody },
-      { title: copy.useCaseFaultTitle, body: copy.useCaseFaultBody },
-      { title: copy.useCaseQuoteTitle, body: copy.useCaseQuoteBody },
-      {
-        title: copy.useCaseMaintenanceTitle,
-        body: copy.useCaseMaintenanceBody,
-      },
-    ],
-
-    savedRepliesH2: copy.savedRepliesH2,
-    savedRepliesIntro: copy.savedRepliesIntro,
-    savedReplies: [
-      { name: copy.replyOnMyWayName, text: copy.replyOnMyWayText },
-      { name: copy.replyFilterName, text: copy.replyFilterText },
-      { name: copy.replyQuoteName, text: copy.replyQuoteText },
-      { name: copy.replyBookingName, text: copy.replyBookingText },
-      { name: copy.replySeasonName, text: copy.replySeasonText },
-      { name: copy.replyReviewName, text: copy.replyReviewText },
-    ],
-    savedRepliesCaption: copy.savedRepliesCaption,
-
-    featuresH2: copy.featuresH2,
-    features: [
-      { title: copy.featureDispatchTitle, body: copy.featureDispatchBody },
-      { title: copy.featureSeasonalTitle, body: copy.featureSeasonalBody },
-      { title: copy.featureFollowUpTitle, body: copy.featureFollowUpBody },
-      { title: copy.featureMechanicalTitle, body: copy.featureMechanicalBody },
-    ],
-
-    pricingBody: (
-      <>
-        {`${copy.pricingBodyBefore} `}
-        <PlanPrice plan="pro" />
-        {copy.pricingBodyAfter}
-      </>
-    ),
-
-    faqH2: copy.faqH2,
-    faqs: [
-      { q: copy.faqRemindersQ, a: copy.faqRemindersA },
-      { q: copy.faqSurgeQ, a: copy.faqSurgeA },
-      { q: copy.faqPhotosQ, a: copy.faqPhotosA },
-      {
-        q: copy.faqSeatsQ,
-        a: (
-          <>
-            {`${copy.faqSeatsBefore} `}
-            <PlanPrice plan="starter" />
-            {` ${copy.faqSeatsMiddle} `}
-            <PlanPrice plan="pro" />
-            {` ${copy.faqSeatsAfter}`}
-          </>
-        ),
-      },
-      { q: copy.faqQuotesQ, a: copy.faqQuotesA },
-      {
-        q: copy.faqRegisterQ,
-        a: <CountryText us={copy.faqRegisterUs} ca={copy.faqRegisterCa} />,
-      },
-    ],
-
-    finalH2: copy.finalH2,
-    finalSub: <ActivationText text={copy.finalSub} locale={locale} />,
-  };
-
   return (
-    <>
-      <JsonLd
-        data={breadcrumbJsonLd([
-          { name: copy.breadcrumbHome, path: french ? "/fr" : "/" },
-          { name: copy.breadcrumbSelf, path: french ? "/fr/cvca" : PATH },
-        ])}
-      />
-      <TradePage content={content} locale={locale} />
-    </>
+    <PublicPage
+      path={LIVE_ROUTES.forHvac}
+      words={HVAC_WORDS[locale]}
+      pictures={[
+        <TradeThread key="thread" script={hvacScript(locale)} locale={locale} />,
+        <SavedRepliesPicker
+          key="replies"
+          replies={[
+            { name: copy.replySeasonName, text: copy.replySeasonText },
+            { name: copy.replyFilterName, text: copy.replyFilterText },
+            { name: copy.replyBookingName, text: copy.replyBookingText },
+          ]}
+          locale={locale}
+        />,
+      ]}
+      seeAlso={[LIVE_ROUTES.featuresCalls, LIVE_ROUTES.featuresBusinessNumber, LIVE_ROUTES.featuresTasks]}
+      locale={locale}
+    />
   );
 }
