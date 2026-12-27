@@ -107,11 +107,11 @@ final class CallsLogicTests: XCTestCase {
         XCTAssertEqual("Voicemail", callOutcomeLabel(call(outcome: "voicemail")))
         XCTAssertEqual("Answered", callOutcomeLabel(call(outcome: "answered")))
         XCTAssertEqual(
-            "Answered, 4m 32s",
+            "Answered, 4 min",
             callOutcomeLabel(call(outcome: "answered", forwardSeconds: 272))
         )
         XCTAssertEqual(
-            "You called, 58s",
+            "You called, 58 sec",
             callOutcomeLabel(call(
                 outcome: "answered",
                 direction: "outbound",
@@ -143,16 +143,16 @@ final class CallsLogicTests: XCTestCase {
         XCTAssertEqual("Message vocal", callOutcomeLabel(voicemail, locale: locale))
         voicemail.routing = "after_hours"
         XCTAssertEqual("Message vocal. Hors des heures, personne de garde", callOutcomeLabel(voicemail, locale: locale))
-        XCTAssertEqual("Répondu par Sam, 1 min 6 s", callOutcomeLabel(answered, locale: locale))
+        XCTAssertEqual("Répondu par Sam, 1 min", callOutcomeLabel(answered, locale: locale))
         XCTAssertEqual("Appel en cours…", callOutcomeLabel(call(direction: "outbound"), locale: locale))
-        XCTAssertEqual("Answered by Sam, 1m 6s", callOutcomeLabel(answered, locale: "en"))
+        XCTAssertEqual("Answered by Sam, 1 min", callOutcomeLabel(answered, locale: "en"))
     }
 
     func testAnsweredCallNamesTheActingPlacerOrAnswerer() {
         // #191: name the placer of an outbound call and the answerer of an
         // inbound one, mirroring the web's callOutcomeLabel exactly.
         XCTAssertEqual(
-            "Sam called, 3m 12s",
+            "Sam called, 3 min",
             callOutcomeLabel(call(
                 outcome: "answered",
                 direction: "outbound",
@@ -161,7 +161,7 @@ final class CallsLogicTests: XCTestCase {
             ))
         )
         XCTAssertEqual(
-            "Answered by Sam, 4m 32s",
+            "Answered by Sam, 4 min",
             callOutcomeLabel(call(
                 outcome: "answered",
                 direction: "inbound",
@@ -444,23 +444,23 @@ final class CallsLogicTests: XCTestCase {
     }
 
     func testDurationsFormatLikeTheWeb() {
-        XCTAssertEqual("58s", formatCallDuration(58))
-        XCTAssertEqual("4m 32s", formatCallDuration(272))
-        XCTAssertEqual("2m", formatCallDuration(120))
-        XCTAssertEqual("0s", formatCallDuration(-5))
+        XCTAssertEqual("58 sec", formatCallDuration(58))
+        XCTAssertEqual("4 min", formatCallDuration(272))
+        XCTAssertEqual("2 min", formatCallDuration(120))
+        XCTAssertEqual("0 sec", formatCallDuration(-5))
     }
 
     func testACallOverAnHourReadsWithHours() {
         // #570: it read "183m 12s". Nothing caps talk time — the timeouts in the
         // call code bound RINGING and a transfer, not a connected call.
-        XCTAssertEqual("3h 3m", formatCallDuration(3 * 3600 + 3 * 60 + 12))
-        XCTAssertEqual("1h", formatCallDuration(3600))
+        XCTAssertEqual("3 hr 3 min", formatCallDuration(3 * 3600 + 3 * 60 + 12))
+        XCTAssertEqual("1 hr", formatCallDuration(3600))
         // The hour boundary, both sides.
-        XCTAssertEqual("59m 59s", formatCallDuration(3599))
-        XCTAssertEqual("1h", formatCallDuration(3601))
-        // Seconds are dropped past an hour and kept under one.
-        XCTAssertEqual("1h", formatCallDuration(3600 + 59))
-        XCTAssertEqual("59s", formatCallDuration(59))
+        XCTAssertEqual("59 min", formatCallDuration(3599))
+        XCTAssertEqual("1 hr", formatCallDuration(3601))
+        // Seconds are kept under a minute only.
+        XCTAssertEqual("1 hr", formatCallDuration(3600 + 59))
+        XCTAssertEqual("59 sec", formatCallDuration(59))
     }
 
     func testTheLiveClockAndTheLoggedDurationAgree() {
@@ -469,7 +469,7 @@ final class CallsLogicTests: XCTestCase {
         // depending on whether it was still happening.
         let oneHourTwoMinutes = 3600 + 2 * 60 + 33
         XCTAssertEqual("1:02:33", formatTimer(elapsedMs: oneHourTwoMinutes * 1000))
-        XCTAssertEqual("1h 2m", formatCallDuration(oneHourTwoMinutes))
+        XCTAssertEqual("1 hr 2 min", formatCallDuration(oneHourTwoMinutes))
     }
 
     func testTheLiveTimerFormatsMinutesAndHours() {

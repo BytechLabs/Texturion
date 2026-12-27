@@ -43,11 +43,11 @@ class ContactCallsLogicTest {
         assertEquals("Voicemail", callOutcomeLabel(call(outcome = "voicemail")))
         assertEquals("Answered", callOutcomeLabel(call(outcome = "answered")))
         assertEquals(
-            "Answered, 4m 32s",
+            "Answered, 4 min",
             callOutcomeLabel(call(outcome = "answered", forwardSeconds = 272)),
         )
         assertEquals(
-            "You called, 58s",
+            "You called, 58 sec",
             callOutcomeLabel(
                 call(outcome = "answered", direction = "outbound", forwardSeconds = 58),
             ),
@@ -68,7 +68,7 @@ class ContactCallsLogicTest {
     @Test
     fun `#191 an answered call names the acting placer or answerer`() {
         assertEquals(
-            "Sam called, 3m 12s",
+            "Sam called, 3 min",
             callOutcomeLabel(
                 call(
                     outcome = "answered",
@@ -79,7 +79,7 @@ class ContactCallsLogicTest {
             ),
         )
         assertEquals(
-            "Answered by Sam, 4m 32s",
+            "Answered by Sam, 4 min",
             callOutcomeLabel(
                 call(
                     outcome = "answered",
@@ -102,10 +102,10 @@ class ContactCallsLogicTest {
 
     @Test
     fun `durations and timers format like the call log`() {
-        assertEquals("58s", formatCallDuration(58))
-        assertEquals("4m 32s", formatCallDuration(272))
-        assertEquals("2m", formatCallDuration(120))
-        assertEquals("0s", formatCallDuration(-5))
+        assertEquals("58 sec", formatCallDuration(58))
+        assertEquals("4 min", formatCallDuration(272))
+        assertEquals("2 min", formatCallDuration(120))
+        assertEquals("0 sec", formatCallDuration(-5))
         assertEquals("0:00", formatTimer(0))
         assertEquals("0:42", formatTimer(42_000))
         assertEquals("12:04", formatTimer((12 * 60 + 4) * 1000L))
@@ -167,7 +167,7 @@ class ContactCallsLogicTest {
         val missed = call(outcome = "missed").copy(ended_reason = "caller_hung_up")
         val answered = call(outcome = "answered", forwardSeconds = 66, answeredByName = "Sam")
         assertEquals("Manqué. L'appelant a raccroché", callOutcomeLabel(missed, locale))
-        assertEquals("Répondu par Sam, 1 min 6 s", callOutcomeLabel(answered, locale))
-        assertEquals("1 min 6 s", formatCallDuration(66, locale))
+        assertEquals("Répondu par Sam, 1 min", callOutcomeLabel(answered, locale))
+        assertEquals("1 min", formatCallDuration(66, locale))
     }
 }

@@ -33,12 +33,13 @@ import {
 import { useMembers } from "@/lib/api/team";
 import { useNotificationsUnreadCount } from "@/lib/api/notifications";
 import { ApiError } from "@/lib/api/error";
-import { formatCallDuration } from "@/lib/format/call";
 import { formatPhone } from "@/lib/format/phone";
 import { useSoftphone } from "@/lib/softphone/provider";
 import { CALL_SHORTCUTS } from "@/lib/softphone/shortcuts";
 import type { CallInfo } from "@/lib/softphone/state";
 import { cn } from "@/lib/utils";
+
+import { liveDurationLabel } from "./ongoing-call-card";
 
 const CALL_PHASE = {
   ringing: { icon: PhoneIncoming, label: "shell.incomingCall" },
@@ -51,18 +52,12 @@ const CALL_ROW = "pointer-events-auto flex min-w-0 items-center gap-x-3 gap-y-2"
 const END_BUTTON = "bg-[var(--app-call-ring-fill)] text-[var(--app-call-ring-label)] hover:bg-[var(--app-call-ring-fill)]/80 hover:text-[var(--app-call-ring-label)]";
 
 function LiveTimer({ since }: { since: number }) {
-  const t = useT();
-  const [elapsed, setElapsed] = useState(() =>
-    Math.max(0, Math.floor((Date.now() - since) / 1000)),
-  );
+  const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    const id = window.setInterval(
-      () => setElapsed(Math.max(0, Math.floor((Date.now() - since) / 1000))),
-      1000,
-    );
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
-  }, [since]);
-  return <span className="tabular-nums">{formatCallDuration(elapsed, t)}</span>;
+  }, []);
+  return <span className="tabular-nums">{liveDurationLabel(new Date(since).toISOString(), now)}</span>;
 }
 
 function CallIdentity({ call }: { call: CallInfo }) {

@@ -64,7 +64,7 @@ function OutcomeText({ call, missed, fresh, times }: { call: Call; missed: boole
   const t = useT();
   const label = fresh ? t("misc.callNewVoicemail") : callOutcomeLabel(call, t, times);
   // #566: THE one flexible element on this line, and the only one that can be
-  // long — `callOutcomeLabel` renders "Answered by <display_name> · 4m 32s", and
+  // long — `callOutcomeLabel` renders "Answered by <display_name> · 4 min", and
   // display_name is capped at 80 characters (routes/me.ts), so this string
   // reaches ~100. Unconstrained it wrapped between words, grew the row, and
   // starved the screening chip beside it. `title` keeps the full text reachable

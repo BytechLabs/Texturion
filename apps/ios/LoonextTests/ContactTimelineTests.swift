@@ -148,7 +148,7 @@ final class ContactTimelineTests: XCTestCase {
         // "0s" on a missed call reads as a fault rather than as an absence.
         XCTAssertEqual(
             timelineDetail(entry(kind: "call", status: "answered", talk: 245)),
-            "Talked for 4m 5s"
+            "Talked for 4 min"
         )
         XCTAssertEqual(
             timelineDetail(entry(kind: "call", status: "missed", talk: 0)),
@@ -175,11 +175,6 @@ final class ContactTimelineTests: XCTestCase {
         XCTAssertEqual(timelineDetail(entry(status: "closed")), "Closed")
         XCTAssertEqual(timelineDetail(entry(status: "open")), "Open")
         XCTAssertEqual(timelineTitle(entry()), "Conversation")
-    }
-
-    func testTalkTimeDropsTheMinutesWhenThereAreNone() {
-        XCTAssertEqual(timelineTalkTime(45), "45s")
-        XCTAssertEqual(timelineTalkTime(60), "1m 0s")
     }
 
     /// #517 — the row says WHO took the call, or falls back rather than

@@ -71,7 +71,7 @@ object TrashStrings : AppStrings.Section {
         "trash.callWithVoicemail" to
             "Includes a voicemail",
         "trash.voicemailLength" to
-            "{seconds}s voicemail",
+            "Voicemail, {duration}",
         "trash.deletedByLine" to
             "Deleted {when} by {who}",
         "trash.deletedByUnknown" to
@@ -180,7 +180,7 @@ object TrashStrings : AppStrings.Section {
         "trash.callWithVoicemail" to
             "Comprend un message vocal",
         "trash.voicemailLength" to
-            "Message vocal de {seconds} s",
+            "Message vocal, {duration}",
         "trash.deletedByLine" to
             "Supprimé {when} par {who}",
         "trash.deletedByUnknown" to

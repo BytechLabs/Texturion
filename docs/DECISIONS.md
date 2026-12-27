@@ -11888,3 +11888,11 @@ The Planner runs from Monday to Sunday, and the month somebody picks a day in st
 
 - **Both phones start every month on Monday**, whatever the phone's region is. Dates are still written the phone's way. The website's date fields are the browser's own and follow the computer.
 - On Android the month is also in the app's language when that differs from the phone's.
+
+## D285 - A call's length is one figure in words
+
+A finished call read "4m 32s" beside "12m", which means twelve minutes ago.
+
+- "58 sec", "4 min", "1 hr 20 min": seconds only under a minute, minutes from then on, always rounded down so it agrees with the clock the call showed. This replaces the seconds D38 and #570 kept under an hour.
+- The same words as the response time on For you, on every list, in the conversation, on tasks and in the Trash.
+- A call that is still going shows a clock, "4:32", on the website as on the phones.
