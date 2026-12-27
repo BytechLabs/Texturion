@@ -2061,7 +2061,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.usageExtraSoFar" to "{amount} de plus jusqu'ici.",
         "settingsMore.usageExtraByEnd" to "Environ {amount} de plus d'ici la fin de la période.",
         "settingsMore.usageDelivered" to "Textos livrés",
-        "settingsMore.usageNotDelivered" to "{count} ne sont pas passés",
+        "settingsMore.usageNotDelivered" to "{count} en échec",
         "settingsMore.usageOnTheWay" to "{count} encore en route",
         "settingsMore.usageMessagesCount" to "{count} messages",
         "settingsMore.usageOnlyOwnerCap" to "Seul le propriétaire peut changer ceci",

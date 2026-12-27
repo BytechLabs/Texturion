@@ -75,9 +75,9 @@ function Offer({ company }: { company: CompanyView }) {
           update.reset();
           setOpen(true);
         }}
-        className="tap-target flex min-h-9 items-center gap-2 rounded-l-full py-1 pl-3 pr-1 text-[13px] font-medium text-app-ink transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="tap-target flex min-h-9 items-center gap-2 rounded-l-full py-1 pl-3 pr-1 text-left text-[13px] font-medium text-app-ink transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <MessageSquareReply className="size-4" strokeWidth={1.75} aria-hidden />
+        <MessageSquareReply className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
         {t("appShell.mctbEnabledLabel")}
       </button>
       <button

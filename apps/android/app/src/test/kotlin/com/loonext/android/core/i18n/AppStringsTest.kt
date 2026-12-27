@@ -101,6 +101,11 @@ class AppStringsTest {
     }
 
     @Test
+    fun `a French quote mark stays on the line of its word`() {
+        assertEquals("Utiliser «\u00A0Lou\u00A0»", AppStrings.translate("fr-CA", "common.pickerUseTyped", mapOf("value" to "Lou")))
+    }
+
+    @Test
     fun `a missing key falls back to English and then to itself`() {
         // The key rather than a blank, deliberately: an English sentence is a
         // lost translation, a blank is a lost product.

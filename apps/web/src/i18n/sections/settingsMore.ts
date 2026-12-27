@@ -1841,7 +1841,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   usageExtraSoFar: "{amount} de plus jusqu'ici.",
   usageExtraByEnd: "Environ {amount} de plus d'ici la fin de la période.",
   usageDelivered: "Textos livrés",
-  usageNotDelivered: "{count} ne sont pas passés",
+  usageNotDelivered: "{count} en échec",
   usageOnTheWay: "{count} encore en route",
   usageMessagesCount: "{count} messages",
   usageOnlyOwnerCap: "Seul le propriétaire peut changer ceci",
