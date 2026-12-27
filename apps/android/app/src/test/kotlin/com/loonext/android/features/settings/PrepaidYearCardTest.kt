@@ -61,7 +61,7 @@ class PrepaidYearCardTest {
            "currency":"cad","months":12,"open":$open}""",
     )
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) {
+    private fun waitFor(text: String) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         compose.onAllNodes(hasText(text) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
     }

@@ -23,6 +23,7 @@ import com.loonext.android.core.model.Page
 import com.loonext.android.core.contacts.ContactImport
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.pathSegment
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
@@ -34,7 +35,6 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import java.time.Clock
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 /** Field limits mirrored client-side (server is authoritative). */
 const val CONTACT_NAME_MAX = 200
@@ -236,17 +236,14 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
     suspend fun revokeOptOut(companyId: String, contactId: String): OptOut =
         api.post("/v1/contacts/${pathSegment(contactId)}/opt-out/revoke", companyId = companyId)
 
-    /**
-     * The contact's existing conversation, found the way the web does (#82):
-     * the inbox list's q search on the phone. Null = no thread yet (compose).
-     */
-    suspend fun findConversation(companyId: String, phoneE164: String): ConversationListItem? {
+    /** The customer's conversations, newest first: the list can only be searched, so their number finds them. */
+    suspend fun conversations(companyId: String, contact: Contact): List<ConversationListItem> {
         val page: Page<ConversationListItem> = api.get(
             "/v1/conversations",
-            query = mapOf("q" to phoneE164, "limit" to "1"),
+            query = mapOf("q" to contact.phone_e164, "limit" to "25"),
             companyId = companyId,
         )
-        return page.data.firstOrNull()
+        return page.data.filter { it.contact_id == contact.id }
     }
 
     /**
@@ -475,52 +472,6 @@ object ConsentSource {
 }
 
 /**
- * The record-attribution caption (#191): who added the contact, and who last
- * edited it when that was someone else. Ported from the web contact page's
- * RecordAttribution so the two clients never phrase it differently.
- *
- * The API resolves each actor to a company-member display name (the same join
- * message-sender and task-actor names already use) and returns null for
- * contacts that predate attribution — so a missing name renders NOTHING rather
- * than "Added by unknown". Both lines are null when neither actor resolves; the
- * edited line is null when it would only echo the added line.
- */
-data class ContactAttribution(val added: String?, val edited: String?)
-
-fun contactAttribution(
-    createdByName: String?,
-    createdAt: String?,
-    updatedByName: String?,
-    clock: Clock = Clock.systemDefaultZone(),
-    // #228: last and defaulted — the tests that pin the English still pass it
-    // nothing, and the screen passes the reader's language.
-    locale: String? = null,
-): ContactAttribution {
-    val added = createdByName?.trim()?.ifEmpty { null }
-    val edited = updatedByName?.trim()?.ifEmpty { null }
-    val addedLine = added?.let {
-        val date = parseServerTime(createdAt)
-            ?.atZone(clock.zone)
-            ?.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
-        if (date != null) {
-            AppStrings.translate(
-                locale,
-                "contactsTasks.addedByOn",
-                mapOf("who" to it, "date" to date),
-            )
-        } else {
-            AppStrings.translate(locale, "contactsTasks.addedBy", mapOf("who" to it))
-        }
-    }
-    val editedLine = if (edited != null && edited != added) {
-        AppStrings.translate(locale, "contactsTasks.editedBy", mapOf("who" to edited))
-    } else {
-        null
-    }
-    return ContactAttribution(added = addedLine, edited = editedLine)
-}
-
-/**
  * How a customer agreed to be texted, in the web contact page's words:
  *  - no consent recorded → the teaching sentence,
  *  - inbound_sms → "Consent: they texted you first, Jul 8",
@@ -546,7 +497,7 @@ fun consentLine(
     }
     val date = parseServerTime(consentAt)
         ?.atZone(clock.zone)
-        ?.format(DateTimeFormatter.ofPattern("MMM d"))
+        ?.let { TimestampFormat.shortDate(it.toLocalDate(), locale) }
     val suffix = if (date != null) ", $date" else ""
     if (consentSource == ConsentSource.INBOUND_SMS) {
         return AppStrings.translate(locale, "contactsTasks.consentTextedFirst") + suffix

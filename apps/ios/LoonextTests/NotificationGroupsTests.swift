@@ -111,6 +111,7 @@ final class NotificationGroupsTests: XCTestCase {
 
     func testTheListInBothThemes() async throws {
         try await keepList("notifications")
+        try await keepList("notifications french", locale: MessageLocale.frCA)
     }
 
     func testTheListWhileAlertsArePausedInBothThemes() async throws {
@@ -129,7 +130,7 @@ final class NotificationGroupsTests: XCTestCase {
 
     private func keepList(_ name: String, pause: String = "", locale: String = MessageLocale.en) async throws {
         try await keepPictures(
-            name, height: 620,
+            name, height: 620, locale: locale,
             answers: [
                 "GET /v1/notifications": Self.feed,
                 "GET /v1/notifications/unread-count": #"{"count":3\#(pause)}"#,
@@ -144,7 +145,6 @@ final class NotificationGroupsTests: XCTestCase {
                 onOpenTask: { _ in },
                 onOpenWebhooks: {}
             )
-            .environment(\.appLocale, locale)
         }
     }
 

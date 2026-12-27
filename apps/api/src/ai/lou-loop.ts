@@ -1,5 +1,5 @@
 /**
- * Lou's loop: ask the model, run the tools it asks for, ask again, stop (D264).
+ * Lou's loop: ask the model, run the tools it asks for, ask again, stop (D267).
  *
  * The loop is where the limits live, so that no tool and no prompt has to remember them:
  *

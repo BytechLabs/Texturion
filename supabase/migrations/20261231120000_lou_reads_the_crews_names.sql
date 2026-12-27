@@ -1,4 +1,4 @@
--- Lou knows the crew by name (D264).
+-- Lou knows the crew by name (D267).
 --
 -- Tasks, conversations and the planner name people by id, and the name behind
 -- an id is in public.profiles, which belongs to no workspace: one person can be

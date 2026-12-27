@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddTask
 import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -94,6 +95,7 @@ fun TasksTab(
 
     var filters by rememberSaveable(companyId, stateSaver = TaskListFiltersSaver) { mutableStateOf(TaskListFilters()) }
     var search by rememberSaveable(companyId) { mutableStateOf("") }
+    var searching by rememberSaveable(companyId) { mutableStateOf(false) }
     var showDone by rememberSaveable(companyId) { mutableStateOf(false) }
     var selection by remember(companyId) { mutableStateOf<Set<String>?>(null) }
     var refreshKey by remember(companyId) { mutableIntStateOf(0) }
@@ -259,23 +261,34 @@ fun TasksTab(
         Column(Modifier.fillMaxSize()) {
             Column(
                 Modifier.cappedAtLargeText().padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val narrowing: @Composable () -> Unit = {
+                    if (!searching && search.isEmpty()) {
+                        PaperIconButton(Icons.Outlined.Search, t("contactsTasks.searchTasks"), onClick = { searching = true })
+                    }
+                    TaskFilterMenu(filters, onChange = { filters = it }, tags)
+                }
                 TasksHeader(
                     isPicking = selection != null,
                     onPlanner = { plannerOpen = true },
                     onSelect = { selection = emptySet() }.takeIf { selection == null && !openTasks.isNullOrEmpty() },
                     onExport = { csv.start("tasks.csv") }.takeIf { MemberRole.has(role, Capability.CONTACTS_BULK) },
                     isExporting = csv.isSaving,
+                    // With nobody to pick, there is no second row for these to end.
+                    leading = narrowing.takeUnless { showPeople },
                 )
-                TaskFilterBar(
-                    search = search,
-                    onSearch = { search = it },
-                    filters = filters,
-                    onChange = { filters = it },
-                    teammates = people.filter { it.user_id != me.user_id }.takeIf { showPeople },
-                    tags = tags,
-                )
+                if (showPeople) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f)) {
+                            TaskOwnerPicker(filters, onChange = { filters = it }, teammates = people.filter { it.user_id != me.user_id })
+                        }
+                        narrowing()
+                    }
+                }
+                if (searching || search.isNotEmpty()) {
+                    TaskSearch(search, onSearch = { search = it }, onClose = { searching = false })
+                }
             }
             RefreshBox(
                 isRefreshing = pulling,
@@ -310,7 +323,6 @@ fun TasksTab(
                             memberName = ::memberName,
                             onOpen = { onOpenTask(it.id) },
                             onToggleDone = ::toggleDone,
-                            onAssign = { assigning = it },
                             onToggleSelected = { task ->
                                 selection = selection?.let { if (task.id in it) it - task.id else it + task.id }
                             },
@@ -323,6 +335,7 @@ fun TasksTab(
                                     mutations = mutations,
                                     companyId = companyId,
                                     onToggleDone = ::toggleDone,
+                                    onAssign = { it: Task -> assigning = it }.takeIf { showPeople },
                                     onOpen = onOpenTask,
                                     onChanged = { refreshKey++ },
                                     onMessage = ::say,
@@ -417,6 +430,7 @@ private fun TasksHeader(
     onSelect: (() -> Unit)?,
     onExport: (() -> Unit)?,
     isExporting: Boolean,
+    leading: (@Composable () -> Unit)?,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
@@ -425,6 +439,7 @@ private fun TasksHeader(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ScreenTitle(t("contactsTasks.tasksTitle"), Modifier.weight(1f))
+        leading?.invoke()
         PaperIconButton(Icons.Outlined.EditCalendar, t("contactsTasks.planner"), onClick = onPlanner, Modifier.stepsAside(isPicking))
         Box(Modifier.stepsAside(isPicking)) {
             PaperIconButton(Icons.Outlined.MoreVert, t("thread.more"), onClick = { menuOpen = true })

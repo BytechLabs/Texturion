@@ -1,5 +1,5 @@
 /**
- * How Lou learns what it may propose: the list, and what one operation takes (D264).
+ * How Lou learns what it may propose: the list, and what one operation takes (D267).
  *
  * The list goes in Lou's instructions, because it is short, the same for everybody with
  * one role, and cheaper to read from the provider's cache than to fetch with a turn. What

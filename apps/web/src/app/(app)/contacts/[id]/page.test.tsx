@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render as mount, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render as mount, screen, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,7 +15,21 @@ import ContactDetailPage from "./page";
  */
 const blockedRows = { current: [] as { id: string; phone_e164: string }[] };
 
+const list = (rows: object[]) => ({
+  data: { pages: [{ data: rows, next_cursor: null }], pageParams: [] },
+  isPending: false,
+  isError: false,
+  hasNextPage: false,
+  isFetchingNextPage: false,
+  fetchNextPage: vi.fn(),
+  refetch: vi.fn(),
+});
+
 const state = {
+  calls: [] as object[],
+  files: [] as object[],
+  tasks: [] as object[],
+  fields: [] as object[],
   contact: null as unknown as ContactDetail,
   conversations: undefined as unknown,
   query: "",
@@ -48,8 +62,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/contacts/c-1",
   useSearchParams: () => new URLSearchParams(state.query),
 }));
-// #740: the lists behind the tabs. Each stub names itself so a test can tell
-// which list is on screen; the rows are theirs to test.
+// The lists behind the folded rows. Each stub names itself; the rows are theirs to test.
 vi.mock("@/components/inbox/conversation-row", () => ({
   ConversationRow: () => <li>conversation-row</li>,
 }));
@@ -57,15 +70,7 @@ vi.mock("@/components/calls/call-row", () => ({
   CallRow: () => <li>call-row</li>,
 }));
 vi.mock("@/lib/api/gallery", () => ({
-  useAttachmentGallery: () => ({
-    data: undefined,
-    isPending: false,
-    isError: false,
-    hasNextPage: false,
-    isFetchingNextPage: false,
-    fetchNextPage: vi.fn(),
-    refetch: vi.fn(),
-  }),
+  useAttachmentGallery: () => list(state.files),
 }));
 vi.mock("@/lib/api/contacts", () => ({
   useContact: () => ({
@@ -76,9 +81,6 @@ vi.mock("@/lib/api/contacts", () => ({
     refetch: vi.fn(),
   }),
   useUpdateContact: () => ({ isPending: false, mutate: vi.fn() }),
-  // #291: the address list mounts under the address field. No rows and no
-  // pending writes, so it renders its "Add another address" affordance and
-  // these assertions stay about the record above it.
   useAddContactAddress: () => ({
     isPending: false,
     mutate: vi.fn(),
@@ -86,9 +88,6 @@ vi.mock("@/lib/api/contacts", () => ({
   }),
   useUpdateContactAddress: () => ({ isPending: false, mutate: vi.fn() }),
   useRemoveContactAddress: () => ({ isPending: false, mutate: vi.fn() }),
-  // #291: the phone list mounts at the top of the record. No rows and no
-  // pending writes, so it renders its "Add another number" affordance and
-  // these assertions stay about the record below it.
   useAddContactPhone: () => ({
     isPending: false,
     mutate: vi.fn(),
@@ -114,11 +113,6 @@ vi.mock(import("@/lib/hooks/use-records-delete"), async (original) => ({
   ...await original(),
   useDeletedToast: () => vi.fn(),
 }));
-// #291: the page mounts ContactCustomFields, whose hook reaches
-// CompanyProvider — which this static-render harness does not set up. An empty
-// definition list is the state for every workspace that has not defined any,
-// and it makes the component render nothing, which is what these assertions
-// about the record above it assume.
 // An owner, so the menu offers everything it can.
 vi.mock("@/lib/company/provider", () => ({
   useCompanyId: () => "company-1",
@@ -132,7 +126,7 @@ vi.mock("@/lib/api/blocked-senders", () => ({
   useUnblockSender: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/lib/api/contact-fields", () => ({
-  useContactFields: () => ({ isPending: false, data: { data: [], cap: 10 } }),
+  useContactFields: () => ({ isPending: false, data: { data: state.fields, cap: 10 } }),
   useSaveContactFields: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }));
 vi.mock("@/lib/api/team", () => ({
@@ -178,18 +172,10 @@ vi.mock("@/lib/api/record-activity", () => ({
 }));
 // #690: the linked-tasks list is its own query; this harness mounts no client.
 vi.mock("@/lib/api/task-links", () => ({
-  useLinkedTasks: () => ({ data: undefined }),
+  useLinkedTasks: () => ({ data: { data: state.tasks } }),
 }));
 vi.mock("@/lib/api/calls", () => ({
-  useCalls: () => ({
-    data: undefined,
-    isPending: false,
-    isError: false,
-    hasNextPage: false,
-    isFetchingNextPage: false,
-    fetchNextPage: vi.fn(),
-    refetch: vi.fn(),
-  }),
+  useCalls: () => list(state.calls),
   useVoicemailUrl: () => ({
     data: undefined,
     isFetching: false,
@@ -247,6 +233,10 @@ beforeEach(() => {
   state.conversations = undefined; // no existing conversation by default
   state.query = "";
   state.pending = false;
+  state.calls = [];
+  state.files = [];
+  state.tasks = [];
+  state.fields = [];
   blockedRows.current = [];
   activityReads.length = 0;
   router.push.mockReset();
@@ -273,25 +263,19 @@ describe("/contacts/[id] opens in one wave", () => {
     expect(activityReads).toContainEqual(["contact", "c-1", null]);
   });
 
-  it("switches tabs with replaceState, keeping the other params, and no router call", () => {
+  it("opens the edit form in the URL, keeping the other params, and no router call", () => {
     window.history.replaceState(null, "", "/contacts/c-1?from=calls");
     const replace = vi.spyOn(window.history, "replaceState");
     mount(<ContactDetailPage params={resolvedParams("c-1")} />);
-    const tabs = screen.getAllByRole("radiogroup", { name: "Contact sections" });
-    const desktop = tabs.find((group) => group.className.includes("lg:flex"))!;
-    fireEvent.click(
-      Array.from(desktop.querySelectorAll('[role="radio"]')).find(
-        (radio) => radio.textContent === "Calls",
-      ) as HTMLElement,
-    );
-    expect(replace).toHaveBeenCalledWith(null, "", "/contacts/c-1?from=calls&tab=calls");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(replace).toHaveBeenCalledWith(null, "", "/contacts/c-1?from=calls&edit=details");
     expect(router.replace).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
   });
 });
 
 describe("/contacts/[id] tags and unmerge (#695)", () => {
-  it("shows the tags the customer carries, each with a way to remove it", () => {
+  it("shows the tags the customer carries, and changes them in the form", async () => {
     state.contact = contact({
       tags: [
         { id: "t-1", name: "Property manager", color: null },
@@ -300,8 +284,12 @@ describe("/contacts/[id] tags and unmerge (#695)", () => {
     });
     const html = render("c-1");
     expect(html).toContain("Property manager");
-    expect(html).toContain("Remove tag Warranty");
-    expect(html).toContain("Add a tag");
+    expect(html).not.toContain("Remove tag Warranty");
+    state.query = "edit=details";
+    mount(<ContactDetailPage params={resolvedParams("c-1")} />);
+    const form = await screen.findByRole("dialog", { name: "Edit contact" });
+    expect(within(form).getByRole("button", { name: "Remove tag Warranty" })).toBeInstanceOf(Element);
+    expect(within(form).getByRole("button", { name: "Add a tag" })).toBeInstanceOf(Element);
   });
 
   it("says what was merged in, and offers Unmerge to someone who can merge", () => {
@@ -351,55 +339,6 @@ describe("/contacts/[id] Message action (#73)", () => {
   });
 });
 
-describe("/contacts/[id] record attribution (#191)", () => {
-  it("shows who added the contact when the name resolves", () => {
-    state.contact = contact({
-      created_by_name: "Sam Cortez",
-      created_at: "2026-07-01T00:00:00Z",
-    });
-    const html = render("c-1");
-    expect(html).toContain("Added by Sam Cortez on");
-  });
-
-  it("shows nothing when the actor name is null (older contact)", () => {
-    state.contact = contact({ created_by_name: null, updated_by_name: null });
-    const html = render("c-1");
-    expect(html).not.toContain("Added by");
-    expect(html).not.toContain("Edited by");
-  });
-
-  it("adds an edited line only when a different member last edited it", () => {
-    state.contact = contact({
-      created_by_name: "Sam Cortez",
-      updated_by_name: "Dana Rivera",
-    });
-    const html = render("c-1");
-    expect(html).toContain("Added by Sam Cortez on");
-    expect(html).toContain("Edited by Dana Rivera");
-  });
-
-  it("omits the edited line when the same member added and last edited it", () => {
-    state.contact = contact({
-      created_by_name: "Sam Cortez",
-      updated_by_name: "Sam Cortez",
-    });
-    const html = render("c-1");
-    expect(html).toContain("Added by Sam Cortez on");
-    expect(html).not.toContain("Edited by");
-  });
-});
-
-describe("/contacts/[id] activity (#714)", () => {
-  it("shows the one activity timeline in place of the History and Call history cards", () => {
-    const html = render("c-1");
-    expect(html).toContain("Activity");
-    expect(html).toContain("Texts, calls and changes show up here as they happen.");
-    // Nothing to sort through yet, so nothing to filter it with (D244).
-    expect(html).not.toContain("Changes");
-    expect(html).not.toContain("Call history");
-  });
-});
-
 it("shows the affected counts and requires ERASE before submitting", async () => {
   erase.mockClear();
   openMenu();
@@ -432,93 +371,152 @@ describe("/contacts/[id] menu", () => {
   });
 });
 
-describe("/contacts/[id] sections (#740)", () => {
-  const withThreads = () => {
-    state.conversations = {
-      pages: [{ data: [{ id: "conv-9", status: "open" }], next_cursor: null }],
-      pageParams: [],
-    };
-  };
-  const tabs = ["activity", "conversations", "calls", "tasks", "files"] as const;
-  const marks = {
-    activity: "Texts, calls and changes show up here",
-    conversations: "conversation-row",
-    calls: "No calls yet",
-    tasks: "No tasks yet",
-    files: "Photos and files from",
-  };
+const page = () => mount(<ContactDetailPage params={resolvedParams("c-1")} />);
+const fold = (name: string) => screen.queryByRole("button", { name });
 
-  it("offers every section as a tab, on a phone and on a desktop", () => {
-    const html = render("c-1");
-    for (const label of ["Details", "Activity", "Conversations", "Calls", "Tasks", "Files"]) {
-      expect(html).toContain(label);
+describe("/contacts/[id] details", () => {
+  it("shows only what is filled in", () => {
+    page();
+    for (const label of ["Business", "Address", "Email", "Notes", "Tags"]) {
+      expect(screen.queryByText(label)).toBeNull();
     }
-  });
-
-  it("shows one list at a time, whichever tab the link names", () => {
-    withThreads();
-    for (const tab of tabs) {
-      state.query = `tab=${tab}`;
-      const html = render("c-1");
-      expect(html, tab).toContain(marks[tab]);
-      for (const other of tabs.filter((name) => name !== tab)) {
-        expect(html, `${tab} hides ${other}`).not.toContain(marks[other]);
-      }
-    }
-  });
-
-  it("keeps the details column on screen beside any tab", () => {
-    state.query = "tab=calls";
-    expect(render("c-1")).toContain("contact-name");
-  });
-
-  it("hides empty detail fields behind Add details", () => {
-    const html = render("c-1");
-    expect(html).toContain("Add details");
-    expect(html).toContain("contact-name");
-    for (const id of ["contact-business", "contact-address", "contact-email", "contact-notes"]) {
-      expect(html).not.toContain(id);
-    }
-  });
-
-  it("shows the fields that are filled, and offers more numbers and addresses on request", () => {
+    cleanup();
     state.contact = contact({
       business_name: "Maple Property Group",
       address: "12 Elm St",
+      addresses: [
+        { id: "a-1", label: "Home", address: "12 elm st ", is_primary: true, created_at: "" },
+        { id: "a-2", label: "Rental", address: "88 Mill Rd", is_primary: false, created_at: "" },
+      ],
       email: "dana@example.com",
-      notes: "Gate code 4411",
+      notes: "Side door sticks",
     });
-    mount(<ContactDetailPage params={resolvedParams("c-1")} />);
-    for (const label of ["Business", "Address", "Email", "Notes"]) {
-      expect(screen.getByLabelText(label)).toBeInstanceOf(Element);
-    }
-    expect(screen.queryByText("Add another number")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add details" }));
-    expect(screen.getByText("Add another number")).toBeInstanceOf(Element);
-    expect(screen.getByText("Add another address")).toBeInstanceOf(Element);
-    expect(screen.queryByRole("button", { name: "Add details" })).toBeNull();
+    page();
+    expect(screen.getByText("Maple Property Group")).toBeInstanceOf(Element);
+    expect(screen.getByRole("link", { name: "88 Mill Rd" }).getAttribute("href")).toContain("maps/search/?api=1&query=88+Mill+Rd");
+    expect(screen.getByRole("link", { name: "dana@example.com" }).getAttribute("href")).toBe("mailto:dana@example.com");
+    // The main address is on the list of addresses too.
+    expect(screen.queryByText("Home")).toBeNull();
   });
 
-  it("keeps the header actions, tags and consent reachable on every tab", () => {
-    for (const query of ["", "tab=files", "tab=calls"]) {
-      state.query = query;
-      const html = render("c-1");
-      expect(html).toContain("Message");
-      expect(html).toContain("Add a tag");
-      expect(html).toContain("No consent recorded yet");
-      expect(html).toContain("More actions for");
-    }
+  it("words the workspace's own fields, and leaves out what nobody has asked", () => {
+    state.fields = [
+      { key: "gate", label: "Gate code", kind: "text" },
+      { key: "dog", label: "Dog on site", kind: "checkbox" },
+      { key: "roof", label: "Flat roof", kind: "checkbox" },
+    ];
+    state.contact = contact({ custom_fields: { gate: "4821", dog: "yes" } });
+    page();
+    expect(screen.getByText("4821")).toBeInstanceOf(Element);
+    expect(screen.getByText("Yes")).toBeInstanceOf(Element);
+    expect(screen.queryByText("Flat roof")).toBeNull();
   });
 
-  it("opens the timezone picker when a link asks for it", () => {
-    const picker = 'id="contact-timezone"';
-    expect(render("c-1")).not.toContain(picker);
-    state.query = "edit=timezone";
-    expect(render("c-1")).toContain(picker);
+  it("offers a text, a call and a copy on another number, and only the copy once it opted out", () => {
+    const phones = [
+      { id: "p-1", phone_e164: "+12125550177", label: "Office", created_at: "" },
+      { id: "p-2", phone_e164: "+12125550178", label: null, created_at: "", opted_out: true },
+    ];
+    state.contact = contact({ phones });
+    page();
+    const menu = (number: string) => {
+      fireEvent.keyDown(screen.getByRole("button", { name: `More actions for ${number}` }), { key: "Enter" });
+      const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      return items;
+    };
+    expect(menu("(212) 555-0177")).toEqual(["Message", "Call", "Copy number"]);
+    expect(menu("(212) 555-0178")).toEqual(["Copy number"]);
+    expect(screen.getByText("Opted out of texts")).toBeInstanceOf(Element);
   });
 
-  it("identifies call consent on the contact", () => {
+  it("says their time only when it isn't ours", () => {
+    state.contact = contact({ timezone_resolved: new Intl.DateTimeFormat().resolvedOptions().timeZone });
+    expect(render()).not.toContain(" there<");
+    state.contact = contact({ timezone_resolved: "Pacific/Kiritimati" });
+    expect(render()).toMatch(/\d (AM|PM) there</);
+  });
+});
+
+describe("/contacts/[id] opted out", () => {
+  it("offers the way back only when there is one here", () => {
+    state.contact = contact({ opted_out: true, opt_out_source: "manual" });
+    page();
+    expect(screen.getByRole("button", { name: "Mark opted in again" })).toBeInstanceOf(Element);
+    cleanup();
+    state.contact = contact({ opted_out: true, opt_out_source: "stop_keyword" });
+    page();
+    expect(screen.getByText("Only they can opt back in, by texting START.")).toBeInstanceOf(Element);
+    expect(screen.queryByRole("button", { name: "Mark opted in again" })).toBeNull();
+  });
+});
+
+describe("/contacts/[id] tasks", () => {
+  const task = (n: number, over = {}) => ({ id: `t-${n}`, number: n, title: `Task ${n}`, done: false, due_at: null, how: [], ...over });
+
+  it("has no Tasks part when there are none", () => {
+    page();
+    expect(screen.queryByRole("heading", { name: "Tasks" })).toBeNull();
+  });
+
+  it("shows five open ones, soonest first, and the rest and the done ones on request", () => {
+    state.tasks = [
+      ...Array.from({ length: 6 }, (_, n) => task(n + 1)),
+      task(7, { due_at: "2099-01-05T15:00:00Z" }),
+      task(8, { done: true }),
+    ];
+    page();
+    const titles = () => screen.getAllByRole("button", { name: /^Task \d/ }).map((row) => row.textContent);
+    expect(titles()).toHaveLength(5);
+    expect(titles()[0]).toMatch(/^Task 7Due Jan 5, 2099/);
+    fireEvent.click(screen.getByRole("button", { name: "Show all (7)" }));
+    expect(titles()).toHaveLength(7);
+    fireEvent.click(screen.getByRole("button", { name: "Show 1 done" }));
+    expect(titles()).toContain("Task 8");
+  });
+});
+
+describe("/contacts/[id] folded rows", () => {
+  it("draws no row with nothing behind it, and no Conversations for the one it already opens", () => {
+    state.conversations = list([{ id: "conv-9", contact_id: "c-1" }]).data;
+    page();
+    for (const name of ["Photos and files", "Calls", "Conversations"]) expect(fold(name)).toBeNull();
+    expect(fold("What happened")).toBeInstanceOf(Element);
+  });
+
+  it("opens a list in place, and the one a link names", () => {
+    state.conversations = list([{ id: "conv-9", contact_id: "c-1" }, { id: "conv-8", contact_id: "c-1" }]).data;
+    state.calls = [{ id: "call-1" }];
+    page();
+    expect(screen.queryByText("call-row")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Calls" }));
+    expect(screen.getByText("call-row")).toBeInstanceOf(Element);
+    cleanup();
+    state.query = "tab=conversations";
+    page();
+    expect(screen.getAllByText("conversation-row")).toHaveLength(2);
+    expect(screen.queryByText("call-row")).toBeNull();
+  });
+});
+
+describe("/contacts/[id] edit form", () => {
+  it("holds every field, filled in or not, and how they agreed to texts", async () => {
     state.contact = contact({ consent_source: "inbound_call" });
-    expect(render()).toContain("Consent: they called you first");
+    state.query = "edit=details";
+    page();
+    const form = within(await screen.findByRole("dialog", { name: "Edit contact" }));
+    for (const label of ["Name", "Business", "Address", "Email", "Notes", "Time zone", "Language of automatic texts"]) {
+      expect(form.getByLabelText(label)).toBeInstanceOf(Element);
+    }
+    expect(form.getByText("Add another number")).toBeInstanceOf(Element);
+    expect(form.getByText("Add another address")).toBeInstanceOf(Element);
+    expect(form.getByText("Consent: they called you first")).toBeInstanceOf(Element);
+  });
+
+  it("opens at the time zone when a link asks for it", async () => {
+    state.query = "edit=timezone";
+    page();
+    await screen.findByRole("dialog", { name: "Edit contact" });
+    expect(document.activeElement).toBe(document.querySelector("#contact-timezone"));
   });
 });

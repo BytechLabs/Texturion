@@ -47,6 +47,8 @@ struct SelectField<Value: Hashable>: View {
     var triggerIcon: String?
     /// The words and the arrow alone, for a list with one on every row.
     var quiet: Bool
+    /// The workspace's only number, to copy from this menu while no list of numbers is drawn.
+    var onlyLine: PhoneNumberSummary?
     let onSelect: @MainActor (Value) -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -60,6 +62,7 @@ struct SelectField<Value: Hashable>: View {
         fillsWidth: Bool = false,
         triggerIcon: String? = nil,
         quiet: Bool = false,
+        onlyLine: PhoneNumberSummary? = nil,
         onSelect: @escaping @MainActor (Value) -> Void
     ) {
         self.options = options
@@ -70,6 +73,7 @@ struct SelectField<Value: Hashable>: View {
         self.fillsWidth = fillsWidth
         self.triggerIcon = triggerIcon
         self.quiet = quiet
+        self.onlyLine = onlyLine
         self.onSelect = onSelect
     }
 
@@ -100,9 +104,10 @@ struct SelectField<Value: Hashable>: View {
             }
             if let number = chosen?.copyValue {
                 Divider()
-                Button(AppStrings.translate(appLocale, "contactsTasks.copyNumber"), systemImage: "doc.on.doc") {
-                    copyPhoneNumber(number, locale: appLocale)
-                }
+                copyButton(number)
+            }
+            if let onlyLine, let number = onlyLine.number_e164 {
+                Section(phoneLineName(onlyLine)) { copyButton(number) }
             }
         } label: {
             if let triggerIcon {
@@ -126,6 +131,12 @@ struct SelectField<Value: Hashable>: View {
         .disabled(!enabled)
         .accessibilityLabel(label)
         .accessibilityValue(chosen?.title ?? "")
+    }
+
+    private func copyButton(_ number: String) -> some View {
+        Button(AppStrings.translate(appLocale, "contactsTasks.copyNumber"), systemImage: "doc.on.doc") {
+            copyPhoneNumber(number, locale: appLocale)
+        }
     }
 
     private func choice(_ option: SelectOption<Value>) -> some View {
