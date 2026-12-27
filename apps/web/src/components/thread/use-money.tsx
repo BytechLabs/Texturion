@@ -18,6 +18,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useT } from "@/i18n/provider";
@@ -58,6 +59,8 @@ export interface MoneyLine {
   state?: string;
   /** The work. */
   detail: string;
+  /** What a customer who can still pick is choosing between, above the menu. */
+  prices?: { name: string; amount: string }[];
   main?: NextAction;
   /** Everything else, in the menu. */
   more: LineAction[];
@@ -76,6 +79,8 @@ export interface Money {
   actions: MoneyAction[];
   /** What a line or an action opened: a form, or a question. */
   panel: ReactNode;
+  /** Leaves the form that is open, if one is. */
+  onClose: (() => void) | null;
   /** What a line opened over the conversation. */
   dialog: ReactNode;
   failed: boolean;
@@ -121,9 +126,9 @@ export function useMoney({
       start("payment");
     },
   });
-  const writing = quotes.writing || form === "payment";
+  const onClose = quotes.onClose ?? (form === "payment" ? () => setForm(null) : null);
   const lines = [...payments, ...quotes.lines]
-    .map((line) => (writing ? withoutButton(line) : line))
+    .map((line) => (onClose ? withoutButton(line) : line))
     .toSorted((a, b) => a.rank - b.rank);
   const actions: MoneyAction[] = canSend
     ? [{ id: "quote", label: t("quotes.newQuote"), icon: ReceiptText, onSelect: () => start("quote") }]
@@ -153,6 +158,7 @@ export function useMoney({
         />
       </>
     ),
+    onClose,
     dialog: quotes.dialog,
     failed: requests.isLoadingError || quoteList.isLoadingError,
     retry: () => {
@@ -204,10 +210,11 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
   // it in the menu unless the conversation leads with it.
   const showsStep = lead?.action !== undefined || line.toBook !== undefined;
   const more = showsStep ? line.more : [...(line.main?.actions ?? []), ...line.more];
+  const opens = more.length > 0 || line.prices !== undefined;
   const look = cn(
     "flex min-w-0 flex-1 basis-52 items-center gap-2.5 px-4 py-2 text-left",
-    more.length > 0 && !tone && "transition-colors hover:bg-app-hover",
-    more.length > 0 && "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    opens && !tone && "transition-colors hover:bg-app-hover",
+    opens && "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
   );
   const step = showsStep && line.main;
   const words = (
@@ -226,7 +233,7 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
         {/* The arrow takes no room of its own, so it never drops to a line by itself. */}
         <span className="line-clamp-2 break-words pr-4.5 font-medium tabular-nums">
           {title}
-          {more.length > 0 && <ChevronDown className="-mr-4.5 ml-1 inline size-3.5 align-[-2px] opacity-60" strokeWidth={1.75} aria-hidden />}
+          {opens && <ChevronDown className="-mr-4.5 ml-1 inline size-3.5 align-[-2px] opacity-60" strokeWidth={1.75} aria-hidden />}
         </span>
         {state && <span className={cn("block text-[13px]", quiet)}>{state}</span>}
         <span className={cn("break-words text-[13px]", state ? "line-clamp-1" : "line-clamp-2", quiet)}>{detail}</span>
@@ -235,12 +242,19 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
   );
   return (
     <li className={cn("flex flex-wrap items-center text-[14px]", tone && LEAD_TONES[tone])}>
-      {more.length === 0 ? <div className={look}>{words}</div> : (
+      {!opens ? <div className={look}>{words}</div> : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" className={look}>{words}</button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
+          <DropdownMenuContent align="start" className="max-w-80">
+            {line.prices?.map(({ name, amount }) => (
+              <DropdownMenuLabel key={name + amount} className="flex justify-between gap-6 font-normal">
+                <span className="min-w-0 break-words">{name}</span>
+                <span className="font-medium tabular-nums">{amount}</span>
+              </DropdownMenuLabel>
+            ))}
+            {line.prices && more.length > 0 && <DropdownMenuSeparator />}
             {more.map((action) => (
               <DropdownMenuItem
                 key={action.id}

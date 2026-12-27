@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, ChevronDown, ChevronRight, CirclePause, Pin, Plus } from "lucide-react";
+import { CalendarClock, ChevronDown, ChevronRight, CirclePause, Pin, Plus, X } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -89,7 +89,7 @@ export function WorkPanel({
       <Who lines={who} tags={tags} onOpen={onOpenDetails} />
 
       {hasMoney && (
-        <Section title={t("thread.workMoney")} add={money.actions}>
+        <Section title={t("thread.workMoney")} add={money.actions} onClose={money.onClose}>
           {money.failed && <LoadError variant="inline" className="px-4 py-1.5" onRetry={() => money.retry()} />}
           <div className="px-4 pb-3 empty:hidden">{money.panel}</div>
           <MoneyLines lines={money.lines} pressing={lead} />
@@ -183,17 +183,26 @@ function Who({ lines, tags, onOpen }: { lines: readonly string[]; tags: readonly
 function Section({
   title,
   add,
+  onClose,
   children,
 }: {
   title: string;
   add?: readonly { id: string; label: string; onSelect: () => void }[];
+  /** While a form is open here, the way out stands where the way in was. */
+  onClose?: (() => void) | null;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <section className="py-2">
       <div className="flex min-h-9 items-center justify-between pl-4 pr-2">
         <h2 className="text-[14px] font-semibold text-app-ink">{title}</h2>
-        {add && <AddButton actions={add} />}
+        {onClose && (
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={t("common.cancel")} onClick={onClose} className="tap-target rounded-full text-app-muted">
+            <X strokeWidth={1.75} aria-hidden />
+          </Button>
+        )}
+        {add && !onClose && <AddButton actions={add} />}
       </div>
       {children}
     </section>

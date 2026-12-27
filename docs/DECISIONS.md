@@ -11960,10 +11960,11 @@ Quotes are won by whoever follows up, and following up meant opening For you eve
 
 A painter asked for "a price" often has two or three: a repair or a new one, one coat or two. Sending three quotes left three links open at once, and nobody could tell which one stood.
 
-- **"Add another price" under the amount** turns it into named prices, three at the most. With one price there is no name to give, so the usual quote is as short to write as before.
+- **"Add another price" under the amount** turns it into named prices, three at the most. With one price there is no name to give, so the usual quote is as short to write as before. The form asks for the work first, as the customer reads it.
+- **The way out of a form about money is on its heading**, where the plus was, so it never sits among the buttons that remove a price.
 - **The customer picks.** Their page lists the prices with none chosen for them. The button says the price it accepts. A yes without a price is refused, from the page and from the crew.
 - **From then on the quote is the price they picked.** Its amount and its words are that one's ("Paint the hall: Two coats"), so the task to book, the payment and the history need to know nothing about the others. Taking the yes back puts every price on offer again.
-- **While they can still pick, the crew sees how far it goes**, "Quote for $1,800 to $2,400", and totals count the lowest. A no is to all of them: "Said no to every price".
+- **While they can still pick, the crew sees how far it goes**, "Quote for $1,800 to $2,400", and totals count the lowest. The menu behind that line starts with each price, to read out when the customer rings. A no is to all of them: "Said no to every price".
 - The text says how many there are and the lowest, so nobody is surprised by the page.
 - When the customer says yes on the phone, "They said yes" asks which price.
 - An app that knows only one price can still change such a quote. It then has that one price.

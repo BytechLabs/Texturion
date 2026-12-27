@@ -130,7 +130,7 @@ function QuoteCustomerDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("quotes.quoteFor", { name: customerName })}</DialogTitle>
-          <DialogDescription>{t("quotes.expiresInDays", { days: String(QUOTE_EXPIRY_DAYS) })}</DialogDescription>
+          <DialogDescription>{t(options ? "quotes.pricesExpireInDays" : "quotes.expiresInDays", { days: String(QUOTE_EXPIRY_DAYS) })}</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3"
@@ -139,14 +139,6 @@ function QuoteCustomerDialog({
             submit(true);
           }}
         >
-          <QuotePrices
-            id="quote-amount"
-            prices={prices}
-            onChange={(next) => {
-              setPrices(next);
-              setError(null);
-            }}
-          />
           <div className="space-y-1.5">
             <Label htmlFor="quote-work">{t("quotes.descriptionLabel")}</Label>
             <Textarea
@@ -162,6 +154,14 @@ function QuoteCustomerDialog({
               }}
             />
           </div>
+          <QuotePrices
+            id="quote-amount"
+            prices={prices}
+            onChange={(next) => {
+              setPrices(next);
+              setError(null);
+            }}
+          />
           <RemindChoice id="quote-remind" checked={autoRemind} onCheckedChange={setRemind} />
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter>

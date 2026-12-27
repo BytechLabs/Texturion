@@ -7,6 +7,7 @@ import { chosenQuoteWork, DEFAULT_LOCALE, isLocale } from "@loonext/shared";
 import type { Locale, QuoteOption } from "@loonext/shared";
 
 import { DocumentLanguage } from "@/components/marketing/document-language";
+import { ChoiceCards } from "@/components/ui/choice-cards";
 import { publicEnv } from "@/env";
 import { makeTranslate } from "@/i18n/provider";
 
@@ -246,24 +247,19 @@ export function QuotePage({
           <form className="mt-8 flex flex-col gap-3" onSubmit={(event) => { void accept(event); }}>
             {/* Side by side, none picked for them: which one is the decision (D282). */}
             {options && (
-              <fieldset className="mb-3 divide-y divide-border border-y border-border" disabled={busy}>
-                <legend className="sr-only">{t("quotes.choosePrice")}</legend>
-                {options.map((choice, index) => (
-                  <label key={choice.name + String(index)} className="flex min-h-14 cursor-pointer items-center gap-3 py-3 text-[17px]">
-                    <input
-                      type="radio"
-                      name="price"
-                      className="size-5 shrink-0 accent-primary"
-                      checked={option === index}
-                      onChange={() => setOption(index)}
-                    />
-                    <span className="min-w-0 flex-1 break-words">{choice.name}</span>
-                    <span className="font-semibold tabular-nums">
-                      {formatAmount(choice.amount_cents, quote.currency, locale)}
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
+              <ChoiceCards
+                large
+                className="mt-0 mb-3 divide-y divide-border border-y border-border"
+                ariaLabel={t("quotes.choosePrice")}
+                value={option === null ? null : String(option)}
+                onChange={(next) => setOption(Number(next))}
+                disabled={busy}
+                options={options.map((choice, index) => ({
+                  value: String(index),
+                  label: choice.name,
+                  aside: formatAmount(choice.amount_cents, quote.currency, locale),
+                }))}
+              />
             )}
             <label className="flex flex-col gap-1.5 text-[15px] font-medium">
               {t("quotes.acceptNameLabel")}

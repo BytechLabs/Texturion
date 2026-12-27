@@ -1,6 +1,5 @@
 "use client";
 
-import { X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -88,11 +87,11 @@ export function AskForPayment({
     onOpenChange(true);
     onPrefillUsed?.();
   }, [prefill, onPrefillUsed, onOpenChange]);
-  // The space above the composer is short on a phone, so the form opens at its
-  // first question and scrolls to its buttons.
+  // The space above the composer is short on a phone, so the form opens under its
+  // heading, where the way out is, and scrolls to its buttons.
   const focusAmount = useCallback((input: HTMLInputElement | null) => {
     input?.focus({ preventScroll: true });
-    input?.closest("[data-payment-form]")?.scrollIntoView({ block: "start" });
+    input?.closest("section")?.scrollIntoView({ block: "start" });
   }, []);
   // One key for one ask: a retry keeps it, and changing what is typed is another ask.
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
@@ -188,37 +187,32 @@ export function AskForPayment({
   }
 
   return (
-    <div data-payment-form className="pt-2">
-      <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <Label htmlFor="payment-amount" className="text-[12px] text-app-muted">
-            {t("payments.amountLabel")}
-          </Label>
-          <div className="relative">
-            <span
-              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-app-muted"
-              aria-hidden
-            >
-              {currency === "cad" ? "CA$" : "US$"}
-            </span>
-            <Input
-              id="payment-amount"
-              value={amount}
-              onChange={(event) => {
-                setAmount(event.target.value);
-                setIdempotencyKey(crypto.randomUUID());
-              }}
-              // The phone keyboard a number belongs on, and the one this is
-              // typed on nine times out of ten.
-              inputMode="decimal"
-              ref={focusAmount}
-              className="pl-11"
-            />
-          </div>
+    <div>
+      <div>
+        <Label htmlFor="payment-amount" className="text-[12px] text-app-muted">
+          {t("payments.amountLabel")}
+        </Label>
+        <div className="relative">
+          <span
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-app-muted"
+            aria-hidden
+          >
+            {currency === "cad" ? "CA$" : "US$"}
+          </span>
+          <Input
+            id="payment-amount"
+            value={amount}
+            onChange={(event) => {
+              setAmount(event.target.value);
+              setIdempotencyKey(crypto.randomUUID());
+            }}
+            // The phone keyboard a number belongs on, and the one this is
+            // typed on nine times out of ten.
+            inputMode="decimal"
+            ref={focusAmount}
+            className="pl-11"
+          />
         </div>
-        <Button type="button" size="icon-sm" variant="ghost" className="mb-1" aria-label={t("common.cancel")} onClick={() => onOpenChange(false)}>
-          <X strokeWidth={1.75} aria-hidden />
-        </Button>
       </div>
       <div className="mt-2">
         <Label

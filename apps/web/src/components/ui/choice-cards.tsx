@@ -10,6 +10,8 @@ export interface ChoiceCard<T extends string> {
   label: string;
   /** What choosing it means, one or two lines under the label. A line break starts a new one. */
   description?: string;
+  /** What it costs, at the end of its line. */
+  aside?: string;
 }
 
 /**
@@ -31,6 +33,7 @@ export function ChoiceCards<T extends string>({
   onClear,
   ariaLabel,
   disabled = false,
+  large = false,
   className,
 }: {
   value: T | null;
@@ -39,6 +42,8 @@ export function ChoiceCards<T extends string>({
   onClear?: () => void;
   ariaLabel: string;
   disabled?: boolean;
+  /** For a customer's page, where this is the one decision. */
+  large?: boolean;
   className?: string;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -77,7 +82,10 @@ export function ChoiceCards<T extends string>({
             tabIndex={chosen || (at === -1 && index === 0) ? 0 : -1}
             disabled={disabled}
             onClick={() => (chosen && onClear ? onClear() : onChange(option.value))}
-            className="group flex min-h-11 w-full items-center gap-3 rounded-md py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={cn(
+              "group flex min-h-11 w-full items-center gap-3 rounded-md py-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              large && "min-h-14 text-[17px]",
+            )}
           >
             <span
               aria-hidden
@@ -91,13 +99,14 @@ export function ChoiceCards<T extends string>({
               {chosen && <span className="size-2.5 rounded-full bg-primary" />}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium">{option.label}</span>
+              <span className={cn("block break-words", !large && "font-medium")}>{option.label}</span>
               {option.description && (
                 <span className="mt-0.5 block text-sm whitespace-pre-line text-muted-foreground">
                   {option.description}
                 </span>
               )}
             </span>
+            {option.aside && <span className={cn("tabular-nums", large ? "font-semibold" : "font-medium")}>{option.aside}</span>}
           </button>
         );
       })}

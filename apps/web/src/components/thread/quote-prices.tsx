@@ -1,6 +1,5 @@
 import { CircleMinus, Plus } from "lucide-react";
 import { useEffect, useRef } from "react";
-import type { ReactNode, RefCallback } from "react";
 
 import {
   billingCurrencyOf,
@@ -37,11 +36,21 @@ type Priced = Pick<Quote, "amount_cents" | "currency" | "options" | "chosen_opti
 const onOffer = (quote: Pick<Quote, "options" | "chosen_option">) =>
   quote.chosen_option === undefined || quote.chosen_option === null ? quote.options : null;
 
-/** "$450", or "$450 to $2,100" while they can still pick. */
-export function quotePrice(quote: Priced, t: Translate): string {
+const moneyIn = (quote: Pick<Quote, "currency">, t: Translate) => {
   const currency = billingCurrencyOf(quote.currency);
   // An amount stays in one piece where the line has to wrap.
-  const money = (cents: number) => formatMoney(cents, currency, currency, t.locale).replaceAll(" ", "\u00A0");
+  return (cents: number) => formatMoney(cents, currency, currency, t.locale).replaceAll(" ", "\u00A0");
+};
+
+/** What they are choosing between, to read out when they ring. */
+export function pricesOnOffer(quote: Priced, t: Translate): { name: string; amount: string }[] | undefined {
+  const money = moneyIn(quote, t);
+  return onOffer(quote)?.map((option) => ({ name: option.name, amount: money(option.amount_cents) }));
+}
+
+/** "$450", or "$450 to $2,100" while they can still pick. */
+export function quotePrice(quote: Priced, t: Translate): string {
+  const money = moneyIn(quote, t);
   const options = onOffer(quote);
   const high = options ? highestQuotePrice(options) : quote.amount_cents;
   return high > quote.amount_cents
@@ -77,15 +86,12 @@ export function readPrices(prices: readonly TypedPrice[], locale: Locale): ReadP
 }
 
 /** The amount, or two or three named ones the customer picks from (D282). */
-export function QuotePrices({ id, labelClassName, prices, onChange, amountRef, close }: {
+export function QuotePrices({ id, labelClassName, prices, onChange }: {
   id: string;
   /** As the other labels of the form it is in. */
   labelClassName?: string;
   prices: readonly TypedPrice[];
   onChange: (prices: TypedPrice[]) => void;
-  amountRef?: RefCallback<HTMLInputElement>;
-  /** The way out of the form, beside the first line. */
-  close?: ReactNode;
 }) {
   const t = useT();
   const several = prices.length > 1;
@@ -104,10 +110,9 @@ export function QuotePrices({ id, labelClassName, prices, onChange, amountRef, c
     <div>
       {several ? (
         <div ref={list} className="space-y-1.5">
-          <div className={cn("grid grid-cols-[1fr_5.5rem_2rem] sm:grid-cols-[1fr_6.5rem_2rem] items-end gap-2 text-sm font-medium", labelClassName)}>
-            <span aria-hidden>{t("quotes.priceName")}</span>
-            <span aria-hidden>{t("quotes.amountLabel")}</span>
-            {close}
+          <div aria-hidden className={cn("grid grid-cols-[1fr_5.5rem_2rem] sm:grid-cols-[1fr_6.5rem_2rem] gap-2 text-sm font-medium", labelClassName)}>
+            <span>{t("quotes.priceName")}</span>
+            <span>{t("quotes.amountLabel")}</span>
           </div>
           {prices.map((price, index) => {
             const number = String(index + 1);
@@ -145,21 +150,17 @@ export function QuotePrices({ id, labelClassName, prices, onChange, amountRef, c
           })}
         </div>
       ) : (
-        <div className="flex items-end gap-2">
-          <div className="min-w-0 flex-1">
-            <Label htmlFor={id} className={labelClassName}>{t("quotes.amountLabel")}</Label>
-            <Input
-              id={id}
-              ref={amountRef}
-              inputMode="decimal"
-              autoComplete="off"
-              className={cn("tabular-nums", !labelClassName && "mt-1.5")}
-              value={prices[0].amount}
-              onChange={(event) => change(0, { amount: event.target.value })}
-            />
-          </div>
-          {close}
-        </div>
+        <>
+          <Label htmlFor={id} className={labelClassName}>{t("quotes.amountLabel")}</Label>
+          <Input
+            id={id}
+            inputMode="decimal"
+            autoComplete="off"
+            className={cn("tabular-nums", !labelClassName && "mt-1.5")}
+            value={prices[0].amount}
+            onChange={(event) => change(0, { amount: event.target.value })}
+          />
+        </>
       )}
       {prices.length < QUOTE_OPTIONS_MAX && (
         <Button

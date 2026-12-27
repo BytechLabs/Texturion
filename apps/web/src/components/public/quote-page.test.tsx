@@ -68,7 +68,7 @@ describe(QuotePage, () => {
       accept_token: "test-accept-credential",
     }} />);
 
-    expect(screen.getAllByRole("radio").filter((radio) => (radio as HTMLInputElement).checked)).toEqual([]);
+    expect(screen.getAllByRole("radio").filter((radio) => radio.getAttribute("aria-checked") === "true")).toEqual([]);
     fireEvent.change(screen.getByRole("textbox", { name: "Your name" }), { target: { value: "Dana" } });
     expect(screen.getByRole("button", { name: "Accept this quote" })).toHaveProperty("disabled", true);
     fireEvent.click(screen.getByRole("radio", { name: /Two coats/u }));
