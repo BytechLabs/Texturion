@@ -11,14 +11,16 @@ import { loadDraft, openComposerDraftsFor } from "@/lib/messaging/composer-draft
 import { Composer } from "./composer";
 import { DeliveryState } from "./message-bubble";
 
-const { apiFetch, toastError, toastInfo } = vi.hoisted(() => ({
+const { apiFetch, toastError, toastInfo, toastCustom, toastDismiss } = vi.hoisted(() => ({
   apiFetch: vi.fn(),
   toastError: vi.fn(),
   toastInfo: vi.fn(),
+  toastCustom: vi.fn(),
+  toastDismiss: vi.fn(),
 }));
 
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
-vi.mock("sonner", () => ({ toast: { error: toastError, info: toastInfo } }));
+vi.mock("sonner", () => ({ toast: { error: toastError, info: toastInfo, custom: toastCustom, dismiss: toastDismiss } }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn() }),
@@ -72,6 +74,8 @@ afterEach(() => {
   apiFetch.mockReset();
   toastError.mockClear();
   toastInfo.mockClear();
+  toastCustom.mockClear();
+  toastDismiss.mockClear();
 });
 
 it("reopens a private draft in Note mode with Save note", async () => {
@@ -158,9 +162,10 @@ describe("a note that didn't save", () => {
     fireEvent.change(noteBox(), { target: { value: "Gate code is on the door" } });
     await refuse();
     expect(noteBox().value).toBe("Gate code is on the door");
-    const [, notice] = toastError.mock.lastCall ?? [];
-    expect(notice).toMatchObject({ description: "Dog in the yard", duration: Infinity });
-    act(() => notice.action.onClick());
+    const notice = render(toastCustom.mock.lastCall?.[0](1));
+    expect(notice.getByRole("alert").textContent).toContain("Dog in the yard");
+    fireEvent.click(notice.getByRole("button", { name: "Try again" }));
+    expect(toastDismiss).toHaveBeenCalledOnce();
     await waitFor(() => expect(saves()).toHaveLength(2));
     expect(saves()[1]).toEqual(saves()[0]);
   });
@@ -169,8 +174,9 @@ describe("a note that didn't save", () => {
     await save("Ask @Sam", 1);
     fireEvent.change(noteBox(), { target: { value: "Gate code is on the door" } });
     await refuse(new ApiError("validation_failed", "Sam can't see this conversation.", 422));
-    expect(toastError).toHaveBeenCalledWith("Sam can't see this conversation.", expect.objectContaining({
-      description: "Ask @Sam", action: expect.objectContaining({ label: "Copy text" }),
-    }));
+    const notice = render(toastCustom.mock.lastCall?.[0](1));
+    expect(notice.getByRole("alert").textContent).toContain("Sam can't see this conversation.");
+    expect(notice.getByRole("button", { name: "Copy text" })).toBeInstanceOf(Element);
+    expect(notice.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 });
