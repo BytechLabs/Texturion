@@ -392,7 +392,11 @@ describe("the language of Lou's own words", () => {
     expect(said("It is not unpaid")).toEqual(["paid"]);
     // "Not" reaches a few words in its own clause and no further, and "no" denies nothing.
     expect(said("Not to worry, you have paid")).toEqual(["paid"]);
-    expect(said("No rush, it is paid")).toEqual(["paid"]);
+    expect(said("That is not it, you paid")).toEqual(["paid"]);
+    expect(said("It is not. You paid")).toEqual(["paid"]);
+    expect(said("No rush it is paid")).toEqual(["paid"]);
+    // Nobody and none deny, and so does a contraction typed without its apostrophe.
+    for (const one of ["Nobody has paid", "None of it was paid", "Avery hasnt paid", "They didnt get paid"]) expect(said(one), one).toEqual(["not paid"]);
     expect(said("It is not a problem at all that you paid")).toEqual(["paid"]);
     expect(said("The visit is not confirmed (the bill is settled)")).toEqual(["not confirmed", "settled"]);
     // One way to write each: the word as typed is kept for telling Lou what to leave out.
@@ -406,6 +410,11 @@ describe("the language of Lou's own words", () => {
     expect(said("La facture est impayée")).toEqual(["not payé"]);
     expect(said("C'est payé, merci")).toEqual(["payé"]);
     expect(said("Ce n'est jamais confirmé")).toEqual(["not confirmé"]);
+    // "Ne" denies alone or joined to the next word, and "pas" and "jamais" where speech drops it.
+    expect(said("Ce n'est plus confirmé")).toEqual(["not confirmé"]);
+    expect(said("Elle ne l'a plus payé")).toEqual(["not payé"]);
+    expect(said("C'est pas payé")).toEqual(["not payé"]);
+    expect(said("C'est jamais confirmé")).toEqual(["not confirmé"]);
     expect(said("Nothing here stands for anything")).toEqual([]);
   });
 

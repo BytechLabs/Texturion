@@ -196,6 +196,9 @@ interface Words {
   readonly unlooked: string;
   /** Under a draft: which record its values were filled in from. */
   readonly draftFrom: string;
+  /** Under a draft: what it says on the person's word alone, and how the record itself stands. */
+  readonly yourWord: (words: string) => string;
+  readonly statusNow: string;
   /** Whose words a text is, when its own row says. */
   readonly by: Readonly<Record<"crew" | "customer", string>>;
 }
@@ -264,6 +267,8 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     draft: "Draft, written by Lou. Check it before you send it:",
     unlooked: "(I did not look at your records for this.)",
     draftFrom: "Filled in from",
+    yourWord: (words) => `From your message, not from your records: ${words}.`,
+    statusNow: "Status in your records:",
     by: { crew: "the crew's own words", customer: "the customer's own words" },
   },
   fr: {
@@ -325,6 +330,8 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     draft: "Brouillon, rédigé par Lou. Vérifiez-le avant de l'envoyer :",
     unlooked: "(Je n'ai pas consulté vos données pour cela.)",
     draftFrom: "Rempli à partir de",
+    yourWord: (words) => `D'après votre message, pas d'après vos dossiers : ${words}.`,
+    statusNow: "Statut dans vos dossiers :",
     by: { crew: "les mots de l'équipe", customer: "les mots du client" },
   },
 };
@@ -1390,7 +1397,7 @@ export function louPartsText(parts: readonly LouPart[], showing: LouShowing): st
  * Fill the model's references in from the lookups. A reference to something that was not
  * looked up, or was not found, is a problem and nothing is shown.
  */
-export function louRender(template: string, ledger: LouLedger, given: readonly string[] = []): LouRendered {
+export function louRender(template: string, ledger: LouLedger, given: readonly string[] = [], person: readonly string[] = []): LouRendered {
   /** The words of the names the server gave: the person's own and the workspace's. */
   const own = new Set<string>();
   wordsIn(given, own);
@@ -1916,10 +1923,11 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     // A draft goes to one customer, so what it fills in is one record's, and a name typed in it is that record's.
     // Nothing in the draft says whose a value is, so the server says it under the draft, where the person reads it and the customer never does.
     const [filled] = drafted;
-    if (piece.voice === "draft" && filled !== undefined) {
-      const lookup = ledger.get(filled.ref);
-      const row = lookup?.rows[Number(filled.row) - 1];
-      if (drafted.some((one) => one.ref !== filled.ref || one.row !== filled.row)) {
+    if (piece.voice === "draft") {
+      const lookup = filled === undefined ? undefined : ledger.get(filled.ref);
+      const row = filled === undefined ? undefined : lookup?.rows[Number(filled.row) - 1];
+      const several = filled !== undefined && drafted.some((one) => one.ref !== filled.ref || one.row !== filled.row);
+      if (several) {
         problem(
           "A draft fills in values of one row of one lookup, so that Loonext can say under it whose they are. Look the record up with all the draft needs, following a link with a dot, as in contact_id.name, and fill in from that one row.",
         );
@@ -1937,6 +1945,45 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         const broke = parts.at(-1)?.text.endsWith("\n") === true;
         parts.push(server(`${broke ? "" : "\n"}${WORDS[showing.locale].draftFrom}`), ...one, server("\n"));
       }
+      // What a draft says of how something stands, "paid", "cancelled", "confirmed", a customer takes as the crew's word.
+      // A status filled into the draft stands behind it. So does the person's own word, said the same way in their last
+      // messages, and then the line under the draft says that it is their word and not their records', with how the
+      // record itself stands. With neither behind it, the draft is not shown.
+      const typed = piece.text.replaceAll(REFERENCE, " ");
+      const claims = louClaims(typed);
+      const record = several || lookup === undefined || row === undefined ? null : { lookup, row };
+      if (claims.length > 0) {
+        const claimed = (claim: { readonly word: string; readonly not: boolean }): string => `${claim.not ? "not " : ""}${claim.word}`;
+        // "Has Avery paid?" asks, and says nothing of how it stands. Neither does a description that reads "Not yet paid".
+        const statuses = record === null ? [] : drafted.filter((one) => ownName(one.column) === "status").map((one) => record.row[one.column]);
+        const byStatus = new Set(statuses.flatMap((status) => (isWords(status) ? louClaims(status).map(claimed) : [])));
+        // The person's word counts for the record the draft is for. A sentence that names somebody else says nothing of this one:
+        // "Riley has paid. Draft a text to Avery."
+        const about = new Set<string>();
+        wordsIn([typed], about);
+        if (record !== null) {
+          wordsIn(Object.values(record.row), about);
+          for (const word of lookedForWords(record.lookup, ledger)) about.add(word);
+        }
+        const stated = louStated(person.slice(-3)).filter((theirs) => [...typedNames(theirs, ledger, own).names].every((name) => about.has(name)));
+        const byPerson = new Set(stated.flatMap((theirs) => louClaims(theirs).map(claimed)));
+        const theirWord: string[] = [];
+        for (const claim of claims) {
+          if (byStatus.has(claimed(claim))) continue;
+          if (!byPerson.has(claimed(claim))) problem(louDraftClaimProblem(claim.typed));
+          else if (!theirWord.includes(claim.typed)) theirWord.push(claim.typed);
+        }
+        if (theirWord.length > 0) {
+          // On a line of its own, under the draft or under what the draft was filled in from.
+          const under = parts.at(-1)?.text.endsWith("\n") === true ? "" : "\n";
+          parts.push(server(`${under}${WORDS[showing.locale].yourWord(theirWord.map((word) => quoted(word, showing)).join(", "))}`));
+          const status = record === null ? undefined : Object.keys(record.row).find((column) => ownName(column) === "status" && holds(record.row, column));
+          if (record !== null && status !== undefined) {
+            parts.push(server(` ${WORDS[showing.locale].statusNow} `), valuePart(record.lookup, record.row, status, showing), server("."));
+          }
+          parts.push(server("\n"));
+        }
+      }
     }
   }
   closed();
@@ -1945,21 +1992,6 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   for (const word of standing) problem(louStandingProblem(word));
   if (problems.length > 0) return { ok: false, problems, used: [...used] };
   return { ok: true, text: louPartsText(parts, showing), parts, used: [...used] };
-}
-
-/**
- * What a draft says of how something stands, "paid", "cancelled", "confirmed", with nothing behind it: the
- * customer would take it as the crew's word. It stands when the person typed the word in their
- * last messages, or a value filled into that draft says it.
- */
-function draftClaims(template: string, parts: readonly LouPart[], heard: LouHeard): string[] {
-  // A claim is backed by the same claim said the same way: "Avery has not paid" stands behind "not paid" and never behind "paid".
-  const claimed = (claim: { readonly word: string; readonly not: boolean }): string => `${claim.not ? "not " : ""}${claim.word}`;
-  // "Has Avery paid?" asks, and says nothing of how it stands. Neither does a description that reads "Not yet paid".
-  const statuses = parts.filter((part) => part.kind === "record" && part.draft === true && ownName(part.column) === "status").map((part) => part.text);
-  const backed = new Set([...louStated(heard.person.slice(-3)), ...statuses].flatMap((text) => louClaims(text).map(claimed)));
-  const bare = voiced(template, "draft").flatMap((draft) => louClaims(draft).filter((claim) => !backed.has(claimed(claim))));
-  return [...new Set(bare.map((claim) => claim.typed))];
 }
 
 export type LouChecked =
@@ -2039,10 +2071,10 @@ function exampleOf(ledger: LouLedger): string {
 
 export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHeard | readonly string[]): LouChecked {
   const template = cited(lined(written), ledger);
-  const rendered = louRender(template, ledger, Array.isArray(heard) ? [] : (heard as LouHeard).names);
+  const known: LouHeard = "person" in heard ? heard : { person: heard, names: [] };
+  const rendered = louRender(template, ledger, known.names, known.person);
   const { showing } = ledger;
   const words = WORDS[showing.locale];
-  const known: LouHeard = "person" in heard ? heard : { person: heard, names: [] };
   const read = { texts: ledger.texts(), numbers: ledger.numbers(), lookups: ledger.lookups.length };
   const problems: string[] = [];
   const told = (found: readonly string[]): void => {
@@ -2087,7 +2119,6 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
     .map((piece) => piece.text.replaceAll(CONVERT_OF, CONVERT_STANDS).replaceAll(REFERENCE, " "))
     .join(" ");
   if (louSentences(around).some((sentence) => sentence.includes(CONVERT_STANDS) && /[\p{L}\d]/u.test(sentence))) told([LOU_CONVERT_ALONE_PROBLEM]);
-  if (rendered.ok) for (const word of draftClaims(template, rendered.parts, known)) told([louDraftClaimProblem(word)]);
   // A sum is worked out again here, in a note and in a draft alike: the model's arithmetic is as good as its facts.
   for (const text of [...voiced(template, "own"), ...voiced(template, "draft")]) {
     for (const sum of louSums(text, ledger.showing.locale)) if (!sum.right) told([louSumProblem(sum)]);
@@ -2128,11 +2159,10 @@ export function louDraftKept(written: string, ledger: LouLedger, heard: LouHeard
     .join("\n");
   if (only === "") return [];
   // Read as an answer that is the draft alone: what it fills in is filled in, and refused, the same way.
-  const rendered = louRender(only, ledger, heard.names);
+  const rendered = louRender(only, ledger, heard.names, heard.person);
   if (!rendered.ok) return [];
   const read = { texts: ledger.texts(), numbers: ledger.numbers(), lookups: ledger.lookups.length };
   if (voiced(only, "draft").some((draft) => louWordProblems("draft", draft, read, heard).length > 0)) return [];
-  if (draftClaims(only, rendered.parts, heard).length > 0) return [];
   return rendered.parts;
 }
 

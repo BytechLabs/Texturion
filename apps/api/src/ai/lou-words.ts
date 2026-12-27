@@ -1388,8 +1388,15 @@ const CLAIM_AS: Readonly<Record<string, string>> = {
 };
 const CLAIM_FLIPPED = list("unpaid impayé impayée");
 
-/** Says that what follows is not so. "No" is left out: "No rush, it is paid" says that it is. */
-const NOT = list("not never cannot ne pas jamais plus aucun aucune");
+/**
+ * Says that what follows is not so. In French "ne" does, alone or joined to the next word, and "pas" and "jamais" where
+ * it is dropped in speech. "No" is left out: "No rush it is paid" says that it is.
+ */
+const NOT = list(
+  `not never cannot nobody none
+   hasnt havent hadnt isnt arent wasnt werent didnt doesnt dont wont cant couldnt wouldnt shouldnt
+   ne pas jamais`,
+);
 const isNot = (token: string): boolean => NOT.has(token) || /n['’]t$/u.test(token) || /^n['’]/u.test(token);
 /** How far before a claim "not" still reaches it, in words: "has not yet been fully paid". */
 const NOT_REACH = 4;

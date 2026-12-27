@@ -403,8 +403,9 @@ describe("one question whose take is kept while it runs", () => {
     expect(answer.outcome).toBe("model_failed");
     expect(kept.map(([what]) => what)).toEqual(["holds", "ended"]);
     // Nobody knows what the turn cost, so it counts as the most it could: what was held for it, less the search's share.
-    expect(kept[1]?.[1]).toBeLessThanOrEqual(kept[0]?.[1] ?? 0);
     expect(kept[1]?.[1]).toBeGreaterThan(0);
+    // And what a search may cost was held on top of it.
+    expect((kept[0]?.[1] ?? 0) - (kept[1]?.[1] ?? 0)).toBeCloseTo(LOU_SEARCH_RESERVE_CENTS, 9);
   });
 });
 

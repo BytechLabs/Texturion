@@ -1886,16 +1886,56 @@ describe("a draft, which a customer would read", () => {
       expect(refused("[[L1.1.title]]\n\n> Hi Jordan, thank you, you have paid.", ledger, [supposes]).join(" "), supposes).toMatch(claim);
       expect(refused("[[L1.1.title]]\n\n> Hi Jordan, you have not paid.", ledger, [supposes]).join(" "), supposes).toMatch(claim);
     }
+    // What stands on the person's word is said to be their word, under the draft, where the customer never reads it.
+    const onTheirWord = shown("[[L1.1.title]]\n\n> Hi Jordan, your visit is confirmed.", ledger, ["Draft a text to Jordan: the visit is confirmed."]);
+    expect(onTheirWord).toMatch(/> Hi Jordan, your visit is confirmed\.\nFrom your message, not from your records: “confirmed”\.\n?$/);
+    // A sentence that names somebody the draft is not for says nothing of this one.
+    for (const other of ["Riley has paid. Draft a text to Jordan.", "Riley Marsh paid.\nDraft a text to Jordan"]) {
+      expect(refused("[[L1.1.title]]\n\n> Hi Jordan, thank you, you have paid.", ledger, [other]).join(" "), other).toMatch(claim);
+    }
+    expect(shown("[[L1.1.title]]\n\n> Hi Jordan, thank you, you have paid.", ledger, ["Jordan has paid. Draft a text to Jordan."])).toContain("not from your records: “paid”.");
+    // Each word once, in the order the draft says them.
+    expect(shown("[[L1.1.title]]\n\n> Hi Jordan, it is paid and confirmed. Paid in full!", ledger, ["It is paid and confirmed. Draft a text to Jordan."])).toContain(
+      "From your message, not from your records: “paid”, “confirmed”.",
+    );
     // Lou is told the word as it typed it.
     expect(refused("[[L1.1.title]]\n\n> Hi Jordan, the bill is unpaid.", ledger, ["Draft a text."]).join(" ")).toContain('how something stands ("unpaid")');
     // And so is what a value filled into the draft says.
     const paid = new LouLedger(TORONTO);
     paid.record("query", { table: "payment_requests", columns: ["description", "status", "contact_id.name"] }, { rows: [{ description: "Duct cleaning", status: "paid", "contact_id.name": "Riley Marsh" }], more: false });
-    expect(shown("[[L1.1.description]]\n\n> Hi Riley, the request shows as [[L1.1.status]], so it is paid. Thanks!", paid, ["Draft a thank-you to Riley."])).toContain("so it is paid.");
+    const byStatus = shown("[[L1.1.description]]\n\n> Hi Riley, the request shows as [[L1.1.status]], so it is paid. Thanks!", paid, ["Draft a thank-you to Riley."]);
+    expect(byStatus).toContain("so it is paid.");
+    // The record says it, so nothing is put down to the person's word.
+    expect(byStatus).not.toContain("From your message");
     // Only a status says how a record stands: a description that reads "Not yet paid" is somebody's words.
     const owing = new LouLedger(TORONTO);
     owing.record("query", { table: "payment_requests", columns: ["description", "status", "contact_id.name"] }, { rows: [{ description: "Not yet paid", status: "requested", "contact_id.name": "Riley Marsh" }], more: false });
     expect(refused("[[L1.1.status]]\n\n> Hi Riley, about [[L1.1.description]]: you have paid.", owing, ["Draft a note to Riley."]).join(" ")).toMatch(claim);
+    const titled = new LouLedger(TORONTO);
+    titled.record("query", { table: "payment_requests", columns: ["description", "status", "contact_id.name"] }, { rows: [{ description: "Paid in full", status: "requested", "contact_id.name": "Riley Marsh" }], more: false });
+    expect(refused("[[L1.1.status]]\n\n> Hi Riley, about [[L1.1.description]]: you have paid.", titled, ["Draft a note to Riley."]).join(" ")).toMatch(claim);
+    // The person says it is paid and the record says it is not: the draft goes out on their word, and under it stands both.
+    expect(shown("[[L1.1.status]]\n\n> Hi Riley, thanks for [[L1.1.description]], you have paid.", owing, ["Riley has paid. Draft a thank-you to Riley."])).toContain(
+      "you have paid.\nFilled in from (contact name: “Riley Marsh”)\nFrom your message, not from your records: “paid”. Status in your records: “requested”.",
+    );
+    // The record the draft is for is named by its row, or by what it was looked up by, also when the draft itself names nobody.
+    expect(shown("[[L1.1.status]]\n\n> Hi, thanks for [[L1.1.description]], you have paid.", owing, ["Riley has paid. Draft a thank-you."])).toContain("not from your records: “paid”.");
+    const lookedUp = new LouLedger(TORONTO);
+    lookedUp.record(
+      "query",
+      { table: "payment_requests", columns: ["description", "status"], where: [{ column: "contact_id.name", op: "contains", value: "Riley" }] },
+      { rows: [{ description: "Duct cleaning", status: null }], more: false },
+    );
+    const byLookup = shown("[[L1.1.description]]\n\n> Hi, thanks for [[L1.1.description]], you have paid.", lookedUp, ["Riley has paid. Draft a thank-you."]);
+    expect(byLookup).toContain("not from your records: “paid”.");
+    // A record that holds no status is not said to have one.
+    expect(byLookup).not.toContain("Status in your records");
+    expect(refused("[[L1.1.description]]\n\n> Hi, thanks for [[L1.1.description]], you have paid.", lookedUp, ["Avery has paid. Draft a thank-you."]).join(" ")).toMatch(claim);
+    const owingFr = new LouLedger(MONTREAL);
+    owingFr.record("query", { table: "payment_requests", columns: ["description", "status", "contact_id.name"] }, { rows: [{ description: "Nettoyage", status: "requested", "contact_id.name": "Riley Marsh" }], more: false });
+    expect(shown("[[L1.1.status]]\n\n> Bonjour Riley, merci pour [[L1.1.description]], c'est payé.", owingFr, ["Riley a payé. Rédige un merci pour Riley."])).toContain(
+      "\nD'après votre message, pas d'après vos dossiers : « payé ». Statut dans vos dossiers : « requested ».",
+    );
     // Under a draft that fills in money, the record's status stands with its name, as beside any amount.
     paid.record("query", { table: "payment_requests", columns: ["description", "amount_cents", "contact_id.name"] }, { rows: [{ description: "Duct cleaning", amount_cents: 18_000, currency: "cad", status: "paid", "contact_id.name": "Riley Marsh" }], more: false });
     expect(shown("[[L2.1.description]]\n\n> Hi Riley, that was [[L2.1.amount_cents]].", paid, ["Draft a note to Riley with the amount."])).toContain(
