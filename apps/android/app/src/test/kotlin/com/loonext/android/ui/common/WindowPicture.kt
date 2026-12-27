@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import java.io.File
 
 /** Android's config_prefDialogWidth, which a dialog takes on a phone when its content fits. */
 private const val DIALOG_WIDTH_DP = 320
@@ -35,7 +36,8 @@ fun AndroidComposeTestRule<*, out ComponentActivity>.pictureOfAllWindows(): Bitm
             val at = IntArray(2).also(window::getLocationOnScreen)
             // Nothing lays a dialog's own window out here, so it is dimmed and centred as a phone does.
             val params = window.layoutParams as? WindowManager.LayoutParams
-            val isDialog = params?.type == WindowManager.LayoutParams.TYPE_APPLICATION && window.height < base.height
+            val isDialog = params?.type == WindowManager.LayoutParams.TYPE_APPLICATION &&
+                window.height < base.height - top
             if (isDialog) {
                 val widest = (DIALOG_WIDTH_DP * activity.resources.displayMetrics.density).toInt()
                 if (window.width > widest) {
@@ -56,4 +58,11 @@ fun AndroidComposeTestRule<*, out ComponentActivity>.pictureOfAllWindows(): Bitm
         }
     }
     return Bitmap.createBitmap(base, 0, top, base.width, base.height - top)
+}
+
+/** Keeps that picture with the build's own, for a pull request. */
+fun AndroidComposeTestRule<*, out ComponentActivity>.keepPicture(name: String) {
+    waitForIdle()
+    val file = File("build/screenshots/evidence/$name.png").apply { parentFile?.mkdirs() }
+    file.outputStream().use { pictureOfAllWindows().compress(Bitmap.CompressFormat.PNG, 100, it) }
 }

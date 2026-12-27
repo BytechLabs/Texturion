@@ -11,6 +11,7 @@ import { useTheme } from "next-themes"
 import { Toaster as Sonner } from 'sonner';
 import type { ToasterProps } from 'sonner';
 
+import { setNotices } from "@/components/ui/notices-in-reach";
 import { useT } from "@/i18n/provider";
 
 export const TOAST_SHORTCUT = {
@@ -25,6 +26,7 @@ function Toaster(props: ToasterProps) {
 
   return (
     <Sonner
+      ref={setNotices}
       theme={theme as ToasterProps["theme"]}
       hotkey={TOAST_SHORTCUT.hotkey}
       containerAriaLabel={label}
@@ -45,7 +47,8 @@ function Toaster(props: ToasterProps) {
       // `--app-r-…` are set only inside the signed-in app.
       toastOptions={{
         classNames: {
-          toast: "group-[.toaster]:border-app-line group-[.toaster]:shadow-lg",
+          // A dialog switches presses off for everything outside it, and a notice is outside.
+          toast: "pointer-events-auto group-[.toaster]:border-app-line group-[.toaster]:shadow-lg",
           actionButton: "h-8! rounded-[var(--app-r-ctrl,var(--radius))]! px-3! text-[13px]!",
         },
       }}
