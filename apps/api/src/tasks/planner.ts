@@ -2,7 +2,7 @@ import { companySettingDefault, hasBusinessHours, instantForWallClock, wallClock
 import type { BusinessHours, Weekday } from "@loonext/shared";
 
 import { assignedPlan, dispatchConflicts } from "./dispatch";
-import type { DispatchChange, DispatchDay, DispatchPlan, StoredPlan, WorkerHours } from "./dispatch";
+import type { DispatchChange, DispatchDay, DispatchPlan, DispatchTask, StoredPlan, WorkerHours } from "./dispatch";
 import { publicRepeat } from "./repeat";
 import type { PublicRepeat } from "./repeat";
 import { visitTextSendAt } from "./visit-texts";
@@ -70,6 +70,10 @@ export interface PlannerWeek {
     done: boolean;
     /** It has a visit today or later. One that is over puts the task back on the list to book. */
     booked: boolean;
+    /** It ran for several days in the week before the ones asked for, and has nothing booked since. */
+    goes_on: boolean;
+    /** The day of its last visit, for a task that is waiting for the next one. */
+    last_day: string | null;
     /** It is booked again by itself each time it comes round. */
     repeats: boolean;
     /** How it repeats, or did before it was stopped. */
@@ -216,6 +220,12 @@ function savedBooking(block: StoredPlan["blocks"][number], timeZone: string): Om
   };
 }
 
+/** A job that ran for several days before the ones asked for, with nothing booked since. It mostly isn't finished. */
+export function goesOn(task: DispatchTask, plan: Pick<StoredPlan, "days">): boolean {
+  return !task.done && !task.repeats && (task.days_before ?? 0) > 1 && Boolean(task.last_visit_ends) &&
+    ms(task.last_visit_ends ?? "") <= ms(plan.days[0].start);
+}
+
 /** Somebody is still to work that day, or a visit is still to end. */
 function hasWorkLeft(plan: StoredPlan, day: DispatchDay, now: number): boolean {
   const visits = plan.blocks.some((block) => ms(block.ends_at) > now &&
@@ -250,18 +260,23 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
         }];
       })),
     })),
-    tasks: plan.tasks.map((task) => ({
-      id: task.id, title: task.title, place: [task.customer, task.street].filter((part) => part !== null && part !== undefined),
-      done: task.done, repeats: task.repeats ?? false,
-      repeat: task.series ? publicRepeat(task.series) : null,
-      booked: Boolean(task.last_visit_ends) && wallClock(ms(task.last_visit_ends ?? "") - 1, plan.timezone).date >= today,
-      due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),
-      minutes: task.dispatch_estimate, assignee_ids: task.assignee_ids ?? [],
-      customer_text: task.customer_text ? {
-        ...task.customer_text, from: wallTime(textable),
-        next: task.next_visit_starts ? wallTime(wallClock(ms(task.next_visit_starts), plan.timezone)) : null,
-      } : null,
-    })),
+    tasks: plan.tasks.map((task) => {
+      const lastDay = task.last_visit_ends ? wallClock(ms(task.last_visit_ends) - 1, plan.timezone).date : null;
+      const booked = lastDay !== null && lastDay >= today;
+      const goes_on = goesOn(task, plan);
+      return {
+        id: task.id, title: task.title, place: [task.customer, task.street].filter((part) => part !== null && part !== undefined),
+        done: task.done, repeats: task.repeats ?? false,
+        repeat: task.series ? publicRepeat(task.series) : null,
+        booked, goes_on, last_day: booked && !goes_on ? null : lastDay,
+        due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),
+        minutes: task.dispatch_estimate, assignee_ids: task.assignee_ids ?? [],
+        customer_text: task.customer_text ? {
+          ...task.customer_text, from: wallTime(textable),
+          next: task.next_visit_starts ? wallTime(wallClock(ms(task.next_visit_starts), plan.timezone)) : null,
+        } : null,
+      };
+    }),
     bookings: plan.blocks.map((block) => ({
       ...savedBooking(block, plan.timezone), warning: warned.get(block.id) ?? null,
     })),

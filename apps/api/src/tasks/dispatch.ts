@@ -37,6 +37,8 @@ export interface DispatchTask {
   last_visit_ends?: string | null;
   /** The first one that has yet to begin. */
   next_visit_starts?: string | null;
+  /** On how many days somebody was booked for it, in the week before the days asked for. */
+  days_before?: number;
   /** Null when there is no customer to text. */
   customer_text?: { customer: string | null; on: boolean } | null;
 }

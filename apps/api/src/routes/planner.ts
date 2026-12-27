@@ -87,6 +87,8 @@ const fillRequest = z.object({
   from: date,
   /** Who the tasks nobody is on go to. */
   people: z.string().transform((ids) => ids.split(",")).pipe(z.array(id).min(1).max(50)).optional(),
+  /** Whether jobs that ran for days go on as they were. An app that can't show one task on several days leaves it out. */
+  carry: z.enum(["true", "false"]).default("false"),
 });
 
 const openHours = z.object({ open: localTime, close: localTime }).nullable().optional();
@@ -157,14 +159,14 @@ plannerRoutes.get("/planner/move", requireCapability("conversations.note"), asyn
 
 /** A day, a time and somebody for every task still to book. Saving it is a plain save of its answer. */
 plannerRoutes.get("/planner/fill", requireCapability("conversations.note"), async (c) => {
-  const { from, people } = parseWith(fillRequest, c.req.query());
+  const { from, people, carry } = parseWith(fillRequest, c.req.query());
   const now = Date.now();
   const [before, plan] = await Promise.all([
     readPlan(c, { day: shiftDay(from, -14), days: 14 }), readPlan(c, { day: from, days: 14 }),
   ]);
   if (from < plannerWeek(plan, now).today) throw refusal("hours");
   if (people?.some((asked) => !plan.members.some((member) => member.id === asked))) throw refusal("not_found");
-  return c.json(fillWeek(plan, before.blocks, people, now));
+  return c.json(fillWeek(plan, before.blocks, people, now, carry === "true"));
 });
 
 plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), async (c) => {
