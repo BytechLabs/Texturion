@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 
-import { billingCurrencyOf, formatMoney } from "@loonext/shared";
-
 import { firstMenuRows, MenuRow, MenuRowSign } from "@/components/for-you/menu-row";
 import { ShowAll } from "@/components/for-you/row";
 import { Section } from "@/components/for-you/section";
-import { useLocale, useT } from "@/i18n/provider";
+import { quotePrice } from "@/components/thread/quote-prices";
+import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useOutstandingQuotes, useRemindAboutQuote } from "@/lib/api/quotes";
 import type { Quote } from "@/lib/api/quotes";
@@ -19,7 +18,7 @@ import { contactDisplayName } from "@/lib/format/phone";
  * everything has been answered.
  */
 export function OutstandingQuotesSection() {
-  const { locale, t } = useLocale();
+  const t = useT();
   const quotes = useOutstandingQuotes();
   const remind = useRemindAboutQuote();
   const [showAll, setShowAll] = useState(false);
@@ -32,7 +31,6 @@ export function OutstandingQuotesSection() {
   return (
     <Section label={t("quotes.outstandingTitle")} figure={waiting.length}>
       {rows.map((quote) => {
-        const currency = billingCurrencyOf(quote.currency);
         const canRemind = !quote.failed_text && (quote.allowed_actions?.includes("remind") ?? false);
         const sending = remind.isPending && remind.variables === quote.id;
         return (
@@ -41,7 +39,7 @@ export function OutstandingQuotesSection() {
             conversationId={quote.conversation_id}
             title={quote.contact ? contactDisplayName(quote.contact, t) : quote.description}
             detail={quote.contact ? quote.description : null}
-            amount={formatMoney(quote.amount_cents, currency, currency, locale)}
+            amount={quotePrice(quote, t)}
             note={sending ? t("quotes.sending") : <QuoteNote quote={quote} canRemind={canRemind} />}
             busy={sending}
             error={remind.isError && remind.variables === quote.id

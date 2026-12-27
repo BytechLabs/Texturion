@@ -42,6 +42,31 @@ import { instantForWallClock, wallClockInZone } from "./two-clocks";
 /** How long a price holds unless somebody says otherwise. */
 export const QUOTE_EXPIRY_DAYS = 14;
 
+/** One of the prices a customer can pick from (D282). */
+export interface QuoteOption {
+  name: string;
+  amount_cents: number;
+}
+
+/** More than this is a price list, and nobody can weigh it on a phone. */
+export const QUOTE_OPTIONS_MAX = 3;
+
+export const QUOTE_OPTION_NAME_MAX = 60;
+
+/** What a quote with several prices is counted and listed at while nobody has picked one. */
+export function lowestQuotePrice(options: readonly QuoteOption[]): number {
+  return Math.min(...options.map((option) => option.amount_cents));
+}
+
+export function highestQuotePrice(options: readonly QuoteOption[]): number {
+  return Math.max(...options.map((option) => option.amount_cents));
+}
+
+/** What the work is called once they picked a price. The database writes the same words. */
+export function chosenQuoteWork(description: string, option: QuoteOption): string {
+  return `${description}: ${option.name.trim()}`;
+}
+
 /**
  * Every status a quote row may hold.
  *
@@ -280,26 +305,57 @@ const QUOTE_REMINDER_SMS: typeof QUOTE_SMS = {
     `Consultez-le et répondez ici :\n${url}`,
 };
 
+/** With several prices the text says how many, and the lowest. */
+const QUOTE_OPTIONS_SMS: Record<
+  Locale,
+  (business: string, count: number, amount: string, description: string, url: string) => string
+> = {
+  en: (business, count, amount, description, url) =>
+    `${business}: ${count} prices for ${description}, from ${amount}.\n` +
+    `See them and pick one here:\n${url}`,
+  "fr-CA": (business, count, amount, description, url) =>
+    `${business} : ${count} prix pour ${description}, à partir de ${amount}.\n` +
+    `Consultez-les et choisissez ici :\n${url}`,
+};
+
+const QUOTE_OPTIONS_REMINDER_SMS: typeof QUOTE_OPTIONS_SMS = {
+  en: (business, count, amount, description, url) =>
+    `${business}: your ${count} prices for ${description}, from ${amount}, are still open.\n` +
+    `See them and answer here:\n${url}`,
+  "fr-CA": (business, count, amount, description, url) =>
+    `${business} : vos ${count} prix pour ${description}, à partir de ${amount}, sont toujours valides.\n` +
+    `Consultez-les et répondez ici :\n${url}`,
+};
+
 interface QuoteSmsArgs {
   businessName: string;
   amountCents: number;
   currency: BillingCurrency;
   description: string;
+  /** How many prices there are to pick from. `amountCents` is then the lowest. */
+  prices?: number;
   url: string;
   /** The CUSTOMER's language. See paymentRequestSms — required, not defaulted. */
   locale: Locale;
 }
 
-function composeQuoteSms(words: typeof QUOTE_SMS, args: QuoteSmsArgs): string {
+function composeQuoteSms(
+  words: typeof QUOTE_SMS,
+  several: typeof QUOTE_OPTIONS_SMS,
+  args: QuoteSmsArgs,
+): string {
   const amount = formatMoney(args.amountCents, args.currency, args.currency, args.locale);
+  if (args.prices !== undefined && args.prices > 1) {
+    return several[args.locale](args.businessName.trim(), args.prices, amount, args.description.trim(), args.url);
+  }
   return words[args.locale](args.businessName.trim(), amount, args.description.trim(), args.url);
 }
 
 export function quoteSms(args: QuoteSmsArgs): string {
-  return composeQuoteSms(QUOTE_SMS, args);
+  return composeQuoteSms(QUOTE_SMS, QUOTE_OPTIONS_SMS, args);
 }
 
 /** A nudge about a quote they have not answered. */
 export function quoteReminderSms(args: QuoteSmsArgs): string {
-  return composeQuoteSms(QUOTE_REMINDER_SMS, args);
+  return composeQuoteSms(QUOTE_REMINDER_SMS, QUOTE_OPTIONS_REMINDER_SMS, args);
 }

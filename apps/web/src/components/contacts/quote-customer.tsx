@@ -4,10 +4,12 @@ import { FileText, ListChecks, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { billingCurrencyOf, formatMoney, parseMoneyInputToCents, QUOTE_EXPIRY_DAYS, roleHasCapability } from "@loonext/shared";
+import { QUOTE_EXPIRY_DAYS, roleHasCapability } from "@loonext/shared";
 
 import { NewTaskButton, openNewTask } from "@/components/tasks/new-task";
 import type { NewTaskContext } from "@/components/tasks/new-task";
+import { ONE_PRICE, QuotePrices, quotePrice, readPrices } from "@/components/thread/quote-prices";
+import type { TypedPrice } from "@/components/thread/quote-prices";
 import { RemindChoice } from "@/components/thread/remind-choice";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +26,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/i18n/provider";
@@ -93,20 +94,19 @@ function QuoteCustomerDialog({
   const navigate = useNavigate();
   const company = useCompany();
   const quote = useQuoteCustomer(contactId);
-  const [amount, setAmount] = useState("");
+  const [prices, setPrices] = useState<readonly TypedPrice[]>(ONE_PRICE);
   const [work, setWork] = useState("");
   const [remind, setRemind] = useState<boolean | null>(null);
   const lastReminded = useLastQuoteReminded(open);
   const [error, setError] = useState<string | null>(null);
 
-  const cents = parseMoneyInputToCents(amount, locale);
-  const currency = billingCurrencyOf(company.data?.billing_currency);
+  const { amountCents, options, missing } = readPrices(prices, locale);
   const autoRemind = remind ?? lastReminded;
   const words = (cause: unknown) => (cause instanceof ApiError ? cause.message : t("quotes.createFailed"));
 
   function submit(sendNow: boolean) {
-    if (cents === null || cents <= 0) {
-      setError(t("quotes.needAmount"));
+    if (amountCents === null || missing) {
+      setError(t(missing ?? "quotes.needAmount"));
       return;
     }
     if (work.trim() === "") {
@@ -114,7 +114,7 @@ function QuoteCustomerDialog({
       return;
     }
     setError(null);
-    quote.mutate({ amountCents: cents, description: work.trim(), autoRemind, sendNow }, {
+    quote.mutate({ amountCents, options, description: work.trim(), autoRemind, sendNow }, {
       onSuccess: ({ quote: saved, sendError }) => {
         if (sendError) toast.error(words(sendError));
         onOpenChange(false);
@@ -139,19 +139,14 @@ function QuoteCustomerDialog({
             submit(true);
           }}
         >
-          <div className="space-y-1.5">
-            <Label htmlFor="quote-amount">{t("quotes.amountLabel")}</Label>
-            <Input
-              id="quote-amount"
-              inputMode="decimal"
-              autoComplete="off"
-              value={amount}
-              onChange={(event) => {
-                setAmount(event.target.value);
-                setError(null);
-              }}
-            />
-          </div>
+          <QuotePrices
+            id="quote-amount"
+            prices={prices}
+            onChange={(next) => {
+              setPrices(next);
+              setError(null);
+            }}
+          />
           <div className="space-y-1.5">
             <Label htmlFor="quote-work">{t("quotes.descriptionLabel")}</Label>
             <Textarea
@@ -175,8 +170,10 @@ function QuoteCustomerDialog({
             </Button>
             <Button type="submit" disabled={quote.isPending}>
               {quote.isPending && t("quotes.sending")}
-              {!quote.isPending && (cents !== null && cents > 0
-                ? t("quotes.sendFor", { amount: formatMoney(cents, currency, currency, locale) })
+              {!quote.isPending && (amountCents !== null
+                ? t("quotes.sendFor", {
+                    amount: quotePrice({ amount_cents: amountCents, options, currency: company.data?.billing_currency ?? "" }, t),
+                  })
                 : t("quotes.sendQuote"))}
             </Button>
           </DialogFooter>

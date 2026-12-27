@@ -240,6 +240,18 @@ describe("#228 the quote text speaks the customer's language", () => {
   });
 });
 
+describe("D282 a text with several prices", () => {
+  it.each([
+    ["en", "Apex: 3 prices for Water heater, from $450.\nSee them and pick one here:\nhttps://x.test/q/1"],
+    ["fr-CA", "Apex : 3 prix pour Water heater, à partir de 450 $.\nConsultez-les et choisissez ici :\nhttps://x.test/q/1"],
+  ] as const)("says how many, and the lowest: %s", (locale, text) => {
+    const several = { businessName: "Apex", amountCents: 45_000, currency: "cad", description: "Water heater", url: "https://x.test/q/1", prices: 3, locale } as const;
+    expect(quoteSms(several).replace(/[\u00a0\u202f]/g, " ")).toBe(text);
+    expect(quoteReminderSms(several)).toContain("3");
+    expect(quoteSms({ ...several, prices: 1 })).toContain(locale === "en" ? "See the quote" : "Consultez le devis");
+  });
+});
+
 describe("D274 when a quote reminds the customer by itself", () => {
   const TORONTO = "America/Toronto";
   // Sent on a Wednesday at 9 PM there, which is Thursday in UTC.

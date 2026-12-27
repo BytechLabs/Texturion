@@ -332,6 +332,24 @@ describe("quote draft mutations", () => {
     });
   });
 
+  it.each([
+    ["new prices", { options: [{ name: "Tank", amount_cents: 210_000 }, { name: "Patch", amount_cents: 90_000 }] },
+      { amount_cents: 90_000, options: [{ name: "Tank", amount_cents: 210_000 }, { name: "Patch", amount_cents: 90_000 }] }],
+    ["one price from an app that knows no others", { amount_cents: 46_000 }, { amount_cents: 46_000, options: null }],
+  ])("D282: keeps the prices of a draft whole with %s", async (_name, sent, written) => {
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/quotes", () => [row({ status: "draft" })]);
+    sb.on("GET", "/rest/v1/conversations", () => [{ id: CONVERSATION_ID, phone_number_id: null }]);
+    sb.on("PATCH", "/rest/v1/quotes", ({ body }) => [row({ status: "draft", ...body as object })]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const response = await apiRequest(app, env, await auth.token(), `/v1/quotes/${QUOTE_ID}`, {
+      method: "PATCH", companyId: COMPANY_ID, body: sent,
+    });
+    expect(response.status).toBe(200);
+    expect(sb.find("PATCH", "/rest/v1/quotes")[0]?.body).toMatchObject(written);
+  });
+
   it("refuses deletion after a send has claimed the draft", async () => {
     const sb = stubWithRole("owner");
     sb.on("GET", "/rest/v1/quotes", () => [row({ status: "draft" })]);
@@ -411,6 +429,37 @@ describe("quote decisions", () => {
     });
   });
 
+  describe("D282: with several prices", () => {
+    const options = [{ name: "Repair", amount_cents: 45_000 }, { name: "New heater", amount_cents: 210_000 }];
+    async function sayYes(body?: unknown) {
+      const sb = stubWithRole("member");
+      sb.on("GET", "/rest/v1/quotes", () => [row({ message_id: "m-1", options })]);
+      sb.on("POST", "/rest/v1/rpc/api_record_quote_decision", () => true);
+      sb.on("POST", "/rest/v1/rpc/create_task", () => ({ outcome: "created", task: { id: "t-1" } }));
+      stubFetch(jwksRoute(auth), sb.route);
+      const response = await apiRequest(app, env, await auth.token(), `/v1/quotes/${QUOTE_ID}/accept`, {
+        method: "POST", companyId: COMPANY_ID, ...(body ? { body } : {}),
+      });
+      return { sb, response };
+    }
+
+    it("books the one they said yes to", async () => {
+      const { sb, response } = await sayYes({ option: 1 });
+      expect(response.status, await response.clone().text()).toBe(200);
+      expect(sb.find("POST", "/rest/v1/rpc/api_record_quote_decision")[0]?.body).toMatchObject({ p_option: 1 });
+      expect(sb.find("POST", "/rest/v1/rpc/create_task")[0]?.body).toMatchObject({
+        p_title: "Replace the water heater: New heater",
+      });
+    });
+
+    it.each([undefined, {}, { option: 2 }, { option: "1" }])("records nothing without a price they can have: %j", async (body) => {
+      const { sb, response } = await sayYes(body);
+      expect(response.status).toBe(422);
+      await expect(response.json()).resolves.toMatchObject({ error: { message_key: "apiRefusals.quotePriceNeeded" } });
+      expect(sb.find("POST", "/rest/v1/rpc/api_record_quote_decision")).toHaveLength(0);
+    });
+  });
+
   it("makes no task when the quote was answered in the meantime", async () => {
     const sb = stubWithRole("member");
     sb.on("GET", "/rest/v1/quotes", () => [row({ message_id: "m-1" })]);
@@ -476,6 +525,38 @@ describe("POST /v1/quotes", () => {
     const [written] = sb.find("POST", "/rest/v1/quotes");
     expect((written.body as { status: string }).status).toBe("draft");
     expect((written.body as { company_id: string }).company_id).toBe(COMPANY_ID);
+  });
+
+  it("D282: lists a quote with several prices at the lowest", async () => {
+    const sb = stubWithRole("member");
+    stubCreate(sb);
+    stubFetch(jwksRoute(auth), sb.route);
+    const options = [{ name: " New heater ", amount_cents: 210_000 }, { name: "Repair", amount_cents: 45_000 }];
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", {
+      companyId: COMPANY_ID, method: "POST", body: { ...body(), amount_cents: 210_000, options },
+    });
+    expect(res.status).toBe(201);
+    expect(sb.find("POST", "/rest/v1/quotes")[0]?.body).toMatchObject({
+      amount_cents: 45_000,
+      options: [{ name: "New heater", amount_cents: 210_000 }, { name: "Repair", amount_cents: 45_000 }],
+    });
+  });
+
+  it.each([
+    ["one", [{ name: "Repair", amount_cents: 1 }]],
+    ["four", Array.from({ length: 4 }, () => ({ name: "Repair", amount_cents: 1 }))],
+    ["a nameless one", [{ name: " ", amount_cents: 1 }, { name: "Repair", amount_cents: 1 }]],
+    ["a free one", [{ name: "Look", amount_cents: 0 }, { name: "Repair", amount_cents: 1 }]],
+  ])("D282: refuses %s among the prices", async (_name, options) => {
+    const sb = stubWithRole("member");
+    stubCreate(sb);
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", {
+      companyId: COMPANY_ID, method: "POST", body: { ...body(), options },
+    });
+    expect(res.status).toBe(422);
+    expect(sb.find("POST", "/rest/v1/quotes")).toHaveLength(0);
   });
 
   describe("from a customer's own page", () => {

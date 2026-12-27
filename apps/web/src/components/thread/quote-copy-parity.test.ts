@@ -67,6 +67,15 @@ const SHARED_KEYS = [
   "replaces",
   "bookWork",
   "lineFor",
+  "addPrice",
+  "priceName",
+  "priceNameOf",
+  "priceAmountOf",
+  "removePrice",
+  "needPriceNames",
+  "priceRange",
+  "leadSaidNoToPrices",
+  "whichPrice",
   "booked",
   "opened",
   "sendQuote",
@@ -93,7 +102,7 @@ describe("#287 the quote strip reads the same on all three clients", () => {
       expect(source.length, platform).toBeGreaterThan(1000);
     }
     expect(Object.keys(SOURCES)).toHaveLength(2);
-    expect(SHARED_KEYS).toHaveLength(32);
+    expect(SHARED_KEYS).toHaveLength(41);
   });
 
   it("carries every sentence in English, on both phones", () => {

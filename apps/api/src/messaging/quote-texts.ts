@@ -1,5 +1,5 @@
 import { billingCurrencyOf, estimateSegments, quoteReminderSms, resolveLocale } from "@loonext/shared";
-import type { MessageAutomation, quoteSms } from "@loonext/shared";
+import type { MessageAutomation, QuoteOption, quoteSms } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Env } from "../env";
@@ -16,6 +16,7 @@ export interface QuoteToText {
   amount_cents: number;
   currency: string;
   description: string;
+  options?: readonly QuoteOption[] | null;
   expires_at: string;
 }
 
@@ -83,6 +84,7 @@ export async function mintQuoteText(
     amountCents: row.amount_cents,
     currency: billingCurrencyOf(row.currency),
     description: row.description,
+    prices: row.options?.length,
     // The carrier receives the live link. The app and integrations see a placeholder.
     url: `${args.appOrigin.replace(/\/$/, "")}/q/${link.token}`,
   });

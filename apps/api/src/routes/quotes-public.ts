@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 
-import { effectiveQuoteStatus, resolveLocale } from '@loonext/shared';
-import type { QuoteState } from '@loonext/shared';
+import { chosenQuoteWork, effectiveQuoteStatus, resolveLocale } from '@loonext/shared';
+import type { QuoteOption, QuoteState } from '@loonext/shared';
 
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
@@ -52,7 +52,7 @@ import { startQuotedWork } from "../tasks/quoted-work";
  */
 
 const PUBLIC_COLUMNS =
-  "id,amount_cents,currency,description,status,expires_at,viewed_at,decided_at,decision_version";
+  "id,amount_cents,currency,description,options,status,expires_at,viewed_at,decided_at,decision_version";
 
 /*
  * The accept path reads one more column than the customer is ever shown:
@@ -81,6 +81,7 @@ interface PublicQuoteRow extends QuoteState {
   amount_cents: number;
   currency: string;
   description: string;
+  options: QuoteOption[] | null;
   viewed_at: string | null;
   decided_at: string | null;
   decision_version: number;
@@ -187,6 +188,8 @@ publicQuoteRoutes.get("/q/:token", publicLinkGuard(), async (c) => {
     amount_cents: row.amount_cents,
     currency: row.currency,
     description: row.description,
+    // Once they picked one, the amount and the words are that one's.
+    options: status === "accepted" ? null : row.options,
     status,
     expires_at: row.expires_at,
     /** Whether pressing accept would do anything, decided here not on a client. */
@@ -198,7 +201,7 @@ publicQuoteRoutes.get("/q/:token", publicLinkGuard(), async (c) => {
 
 /** Accept using a single-use credential issued by the public quote page. */
 publicQuoteRoutes.post("/q/:token/accept", publicLinkGuard(), async (c) => {
-  const body = await c.req.json<{ name?: unknown }>().catch(() => null);
+  const body = await c.req.json<{ name?: unknown; option?: unknown }>().catch(() => null);
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   if (name.length === 0 || name.length > 120) {
     return errorResponse(c, "validation_failed", "Enter your name to accept this quote.", {
@@ -248,6 +251,13 @@ publicQuoteRoutes.post("/q/:token/accept", publicLinkGuard(), async (c) => {
     return c.json({ accepted: false, status }, 409);
   }
 
+  // The page asks which price before it can be pressed, so this is not a customer's slip.
+  const option = typeof body?.option === "number" ? body.option : null;
+  const chosen = option === null ? undefined : row.options?.[option];
+  if (row.options && !chosen) {
+    return c.json({ accepted: false, status }, 409);
+  }
+
   const accepted = unwrap<boolean>(await db.rpc("api_record_quote_decision", {
     p_company_id: resolved.company_id,
     p_quote_id: row.id,
@@ -257,6 +267,7 @@ publicQuoteRoutes.post("/q/:token/accept", publicLinkGuard(), async (c) => {
     p_name: name,
     p_reason: null,
     p_country: country,
+    p_option: chosen ? option : null,
   }), "quote acceptance");
   if (!accepted) {
     const [current] = unwrap<QuoteState[]>(await db.from("quotes").select("status,expires_at")
@@ -280,7 +291,11 @@ publicQuoteRoutes.post("/q/:token/accept", publicLinkGuard(), async (c) => {
   }
 
   // The customer isn't a member, so the task is made by whoever wrote the price.
-  await startQuotedWork(c, { companyId: resolved.company_id, actorId: row.created_by, quote: row });
+  await startQuotedWork(c, {
+    companyId: resolved.company_id,
+    actorId: row.created_by,
+    quote: chosen ? { ...row, description: chosenQuoteWork(row.description, chosen) } : row,
+  });
 
   return c.json({ accepted: true, status: "accepted" });
 });

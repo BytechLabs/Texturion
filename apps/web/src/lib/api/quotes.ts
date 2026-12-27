@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { QUOTE_EXPIRY_DAYS } from "@loonext/shared";
-import type { QuoteStatus } from "@loonext/shared";
+import type { QuoteOption, QuoteStatus } from "@loonext/shared";
 
 import { useCompanyId } from "@/lib/company/provider";
 
@@ -27,7 +27,10 @@ export interface Quote {
   allowed_actions?: readonly string[];
   conversation_id: string;
   contact_id: string;
+  /** The lowest price while they can still pick one of `options`, then the one they picked (D282). */
   amount_cents: number;
+  options?: QuoteOption[] | null;
+  chosen_option?: number | null;
   currency: string;
   description: string;
   /** What a person DID. Compared against when a transition is checked. */
@@ -120,6 +123,7 @@ export function useCreateQuote(conversationId: string) {
   return useMutation({
     mutationFn: (args: {
       amountCents: number;
+      options: QuoteOption[] | null;
       description: string;
       expiresAt: string;
       autoRemind: boolean;
@@ -134,6 +138,7 @@ export function useCreateQuote(conversationId: string) {
           // No contact either: the conversation knows whose number it is, and
           // the server reads it. See the note on the route's schema.
           amount_cents: args.amountCents,
+          options: args.options,
           // No currency: the server resolves it from the workspace. See the
           // note on the route's schema — asking a crew which currency they
           // bill in, at the moment they are naming a price, invites a quote
@@ -164,13 +169,14 @@ export function useQuoteCustomer(contactId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (args: { amountCents: number; description: string; autoRemind: boolean; sendNow: boolean }) => {
+    mutationFn: async (args: { amountCents: number; options: QuoteOption[] | null; description: string; autoRemind: boolean; sendNow: boolean }) => {
       const quote = await apiFetch<Quote>("/v1/quotes", {
         method: "POST",
         companyId,
         body: {
           contact_id: contactId,
           amount_cents: args.amountCents,
+          options: args.options,
           description: args.description,
           expires_at: new Date(Date.now() + QUOTE_EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString(),
           auto_remind: args.autoRemind,
@@ -217,7 +223,7 @@ export function useChangeQuoteDraft(conversationId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (action: { id: string; draft?: { amount_cents: number; description: string; expires_at: string; auto_remind: boolean } }) =>
+    mutationFn: (action: { id: string; draft?: { amount_cents: number; options: QuoteOption[] | null; description: string; expires_at: string; auto_remind: boolean } }) =>
       apiFetch<Quote | { deleted: true }>(`/v1/quotes/${action.id}`, {
         method: action.draft ? "PATCH" : "DELETE",
         companyId,
@@ -235,11 +241,17 @@ export function useQuoteDecision(conversationId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, action, reason }: { id: string; action: QuoteDecisionAction; reason?: string }) =>
+    mutationFn: ({ id, action, ...body }: {
+      id: string;
+      action: QuoteDecisionAction;
+      reason?: string;
+      /** Which of several prices they said yes to. */
+      option?: number;
+    }) =>
       apiFetch<unknown>(`/v1/quotes/${id}/${action}`, {
         method: "POST",
         companyId,
-        body: reason === undefined ? undefined : { reason },
+        body: Object.values(body).some((value) => value !== undefined) ? body : undefined,
       }),
     onSuccess: async (_, { action }) => {
       // A yes makes a task, and taking it back removes it.

@@ -7,18 +7,19 @@ import {
   billingCurrencyOf,
   formatMoney,
   isQuoteDecided,
-  parseMoneyInputToCents,
   QUOTE_EXPIRY_DAYS,
   QUOTE_STATUS_KEYS,
 } from "@loonext/shared";
 import type { QuoteStatus } from "@loonext/shared";
 
 import { BookTaskDialog } from "@/components/tasks/book-task-dialog";
+import { ONE_PRICE, pricesOf, QuotePrices, quotePrice, readPrices } from "@/components/thread/quote-prices";
+import type { TypedPrice } from "@/components/thread/quote-prices";
 import { RemindChoice } from "@/components/thread/remind-choice";
 import type { LineAction, MoneyLine } from "@/components/thread/use-money";
 import { Button } from "@/components/ui/button";
+import { ChoiceCards } from "@/components/ui/choice-cards";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { Textarea } from "@/components/ui/textarea";
@@ -121,13 +122,15 @@ export function useQuoteLines({
   const decision = useQuoteDecision(conversationId);
   const changeDraft = useChangeQuoteDraft(conversationId);
 
-  const [amount, setAmount] = useState("");
+  const [prices, setPrices] = useState<readonly TypedPrice[]>(ONE_PRICE);
   const [description, setDescription] = useState("");
   /** Null until somebody presses it. */
   const [remindChoice, setRemindChoice] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** Every answer but a yes is asked about first. */
   const [quoteDecision, setQuoteDecision] = useState<{ id: string; action: Exclude<QuoteDecisionAction, "accept"> } | null>(null);
+  /** A yes to one of several prices: which one. */
+  const [choosing, setChoosing] = useState<{ quote: Quote; option: number | null } | null>(null);
   const [reason, setReason] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
   /** The sent quote the form is writing another version of. */
@@ -148,20 +151,19 @@ export function useQuoteLines({
 
   const account = usePayoutAccount(canSend && rows.some((quote) => quote.effective_status === "accepted"));
   const canCharge = account.data?.charges_enabled === true;
-  const textError = send.error ?? remind.error ?? reminders.error ?? (quoteDecision ? null : decision.error);
+  const textError = send.error ?? remind.error ?? reminders.error ?? (quoteDecision || choosing ? null : decision.error);
   const saving = create.isPending || changeDraft.isPending || send.isPending;
-  const typedCents = parseMoneyInputToCents(amount, locale);
   const formQuote = quotes.data?.data.find((quote) => quote.id === (editId ?? revising?.id));
   const autoRemind = remindChoice ?? formQuote?.auto_remind ?? lastReminded;
-  const formCurrency = billingCurrencyOf(formQuote?.currency ?? company.data?.billing_currency);
-  const typedAmount = typedCents !== null && typedCents > 0
-    ? formatMoney(typedCents, formCurrency, formCurrency, locale)
-    : null;
+  const { amountCents, options, missing } = readPrices(prices, locale);
+  const typedAmount = amountCents === null
+    ? null
+    : quotePrice({ amount_cents: amountCents, options, currency: formQuote?.currency ?? company.data?.billing_currency ?? "" }, t);
 
-  const filledIn = typedAmount !== null && description.trim().length > 0;
+  const filledIn = amountCents !== null && !missing && description.trim().length > 0;
 
   function openForm(quote: Quote) {
-    setAmount((quote.amount_cents / 100).toFixed(2));
+    setPrices(pricesOf(quote));
     setDescription(quote.description);
     setRemindChoice(null);
     setError(null);
@@ -184,20 +186,23 @@ export function useQuoteLines({
   }
 
   /** Heard on the phone. The line then offers to book the work, so a slip is only undone. */
-  function recordYes(id: string) {
-    decision.mutate({ id, action: "accept" }, {
-      onSuccess: () => undoableToast({
-        message: t("quotes.markAccepted"),
-        undoLabel: t("thread.undo"),
-        onUndo: () => decision.mutate({ id, action: "undo-acceptance" }),
-      }),
+  function recordYes(id: string, option?: number) {
+    decision.mutate({ id, action: "accept", option }, {
+      onSuccess: () => {
+        setChoosing(null);
+        undoableToast({
+          message: t("quotes.markAccepted"),
+          undoLabel: t("thread.undo"),
+          onUndo: () => decision.mutate({ id, action: "undo-acceptance" }),
+        });
+      },
     });
   }
 
   function closeForm() {
     setEditId(null);
     setRevising(null);
-    setAmount("");
+    setPrices(ONE_PRICE);
     setDescription("");
     setRemindChoice(null);
     setError(null);
@@ -207,9 +212,8 @@ export function useQuoteLines({
   /** The draft is saved first either way, so a text that fails loses nothing typed. */
   function submit(sendNow: boolean) {
     setError(null);
-    const amountCents = parseMoneyInputToCents(amount, locale);
-    if (amountCents === null || amountCents <= 0) {
-      setError(t("quotes.needAmount"));
+    if (amountCents === null || missing) {
+      setError(t(missing ?? "quotes.needAmount"));
       return;
     }
     if (description.trim().length === 0) {
@@ -224,7 +228,7 @@ export function useQuoteLines({
     if (editId) {
       changeDraft.mutate({
         id: editId,
-        draft: { amount_cents: amountCents, description: description.trim(), expires_at: expiresAt, auto_remind: autoRemind },
+        draft: { amount_cents: amountCents, options, description: description.trim(), expires_at: expiresAt, auto_remind: autoRemind },
       }, {
         onSuccess: () => finish(editId),
         onError: () => setError(t("quotes.editDraftFailed")),
@@ -234,6 +238,7 @@ export function useQuoteLines({
     create.mutate(
       {
         amountCents,
+        options,
         description: description.trim(),
         expiresAt,
         autoRemind,
@@ -254,9 +259,7 @@ export function useQuoteLines({
   }
 
   function toLine(quote: Quote): MoneyLine {
-    // A quote keeps the currency it was written in.
-    const currency = billingCurrencyOf(quote.currency);
-    const price = formatMoney(quote.amount_cents, currency, currency, t.locale);
+    const price = quotePrice(quote, t);
     const status = quote.effective_status;
     const allows = (action: string) => canSend && (quote.allowed_actions?.includes(action) ?? false);
     const open = status === "sent" || status === "viewed";
@@ -299,7 +302,11 @@ export function useQuoteLines({
         openForm(quote);
       });
     }
-    if (allows("accept")) step("accept", t("quotes.markAccepted"), () => recordYes(quote.id));
+    if (allows("accept")) step("accept", t("quotes.markAccepted"), () => {
+      if (!quote.options) return recordYes(quote.id);
+      decision.reset();
+      setChoosing({ quote, option: null });
+    });
     for (const action of ["decline", "withdraw", "undo_acceptance"] as const) {
       // Away from "Send a reminder", which a slip would text the customer with.
       if (action === "withdraw" && reminder && canSend) {
@@ -336,7 +343,9 @@ export function useQuoteLines({
       rank: failed ? 0 : rankOf(status, toBook !== null),
       icon: failed ? CircleAlert : iconOf(status, booked, Boolean(waiting)),
       tone: failed ? "failed" : (status === "accepted" ? "good" : undefined),
-      title: t(failed ? "thread.leadQuoteFailed" : TITLES[status], { amount: price }),
+      title: status === "declined" && !failed && quote.options
+        ? t("quotes.leadSaidNoToPrices")
+        : t(failed ? "thread.leadQuoteFailed" : TITLES[status], { amount: price }),
       state: since.filter(Boolean).join(", "),
       detail: quote.description,
       toBook: toBook ?? undefined,
@@ -389,6 +398,37 @@ export function useQuoteLines({
         </ConfirmDialog>
       )}
 
+      {choosing?.quote.options && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !decision.isPending) setChoosing(null);
+          }}
+          title={t("quotes.whichPrice")}
+          confirmLabel={t("quotes.markAccepted")}
+          tone="default"
+          pending={decision.isPending}
+          confirmDisabled={choosing.option === null}
+          onConfirm={() => choosing.option !== null && recordYes(choosing.quote.id, choosing.option)}
+        >
+          <ChoiceCards
+            ariaLabel={t("quotes.whichPrice")}
+            value={choosing.option === null ? null : String(choosing.option)}
+            onChange={(option) => setChoosing({ ...choosing, option: Number(option) })}
+            disabled={decision.isPending}
+            options={choosing.quote.options.map((option, index) => {
+              const currency = billingCurrencyOf(choosing.quote.currency);
+              return {
+                value: String(index),
+                label: option.name,
+                description: formatMoney(option.amount_cents, currency, currency, t.locale),
+              };
+            })}
+          />
+          {decision.isError && <p role="alert" className="text-sm text-destructive">{t("quotes.decisionFailed")}</p>}
+        </ConfirmDialog>
+      )}
+
       <ConfirmDialog
         open={deleteId !== null}
         onOpenChange={(open) => {
@@ -413,31 +453,27 @@ export function useQuoteLines({
 
       {showForm && (
         <div data-quote-form className="space-y-2 pt-2">
-          <div className="flex items-end gap-2">
-            <div className="min-w-0 flex-1">
-              <Label htmlFor="quote-line-amount" className="text-[12px] text-app-muted">{t("quotes.amountLabel")}</Label>
-              <Input
-                id="quote-line-amount"
-                key={editId ?? revising?.id ?? "new"}
-                ref={focusAmount}
-                inputMode="decimal"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                className="tabular-nums"
-              />
-            </div>
-            <Button type="button" size="icon-sm" variant="ghost" className="mb-1" aria-label={t("common.cancel")} disabled={saving} onClick={() => {
-              // A new quote keeps what was typed, in case the press was a slip.
-              if (editId || revising) {
-                closeForm();
-              } else {
-                onCloseDraft();
-                setError(null);
-              }
-            }}>
-              <X strokeWidth={1.75} aria-hidden />
-            </Button>
-          </div>
+          <QuotePrices
+            key={editId ?? revising?.id ?? "new"}
+            id="quote-line-amount"
+            labelClassName="text-[12px] text-app-muted"
+            amountRef={focusAmount}
+            prices={prices}
+            onChange={setPrices}
+            close={
+              <Button type="button" size="icon-sm" variant="ghost" aria-label={t("common.cancel")} disabled={saving} onClick={() => {
+                // A new quote keeps what was typed, in case the press was a slip.
+                if (editId || revising) {
+                  closeForm();
+                } else {
+                  onCloseDraft();
+                  setError(null);
+                }
+              }}>
+                <X strokeWidth={1.75} aria-hidden />
+              </Button>
+            }
+          />
           <div>
             <Label htmlFor="quote-line-work" className="text-[12px] text-app-muted">{t("quotes.descriptionLabel")}</Label>
             <Textarea

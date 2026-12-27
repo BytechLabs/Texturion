@@ -355,6 +355,11 @@ describe("eventSentence, quotes (D223)", () => {
     expect(said("quote_declined", null)).toBe("They said no to the quote: $450, Paint the hall");
   });
 
+  it("D282: says how far several prices went", () => {
+    const several = { amount_cents: 45_000, highest_cents: 90_000, currency: "cad", description: "Paint the hall" };
+    expect(said("quote_declined", null, several)).toBe("They said no to the quote: $450 to $900, Paint the hall");
+  });
+
   it("stands alone when the row has no figure", () => {
     expect(said("quote_withdrawn", "sam", { quote_id: "q1" })).toBe("Sam Ortiz withdrew the quote");
   });
