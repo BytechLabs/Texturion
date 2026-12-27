@@ -79,8 +79,8 @@ internal fun PersonRow(
     val time: (@Composable () -> Unit)? = at?.let {
         {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (isNew) AttentionDot()
                 Timestamp(it, textStyle = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (isNew) AttentionDot()
             }
         }
     }
