@@ -9,6 +9,7 @@ import {
 import { useRef } from "react";
 
 import { ServiceWorkerRegistrar } from "@/components/notifications/service-worker-registrar";
+import { PointerFocus } from "@/components/ui/pointer-focus";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api/error";
@@ -95,6 +96,7 @@ export function AppProviders({
           prompt-free — permission requests stay in settings (G8). PWA is an
           app concern; marketing pages don't register a worker. */}
       <ServiceWorkerRegistrar />
+      <PointerFocus />
     </QueryClientProvider>
   );
 }
