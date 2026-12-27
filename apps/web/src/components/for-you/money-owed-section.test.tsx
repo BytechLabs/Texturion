@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { OwedPayment, PaymentChange } from "@/lib/api/payments";
 
 import { MoneyOwedSection } from "./money-owed-section";
+import { PanelLines } from "./section";
 
 const world = vi.hoisted(() => ({
   rows: [] as OwedPayment[],
@@ -137,6 +138,18 @@ it("says when only the reminder never arrived", () => {
   render(<MoneyOwedSection />);
   expect(screen.getByText("Reminder not delivered")).toBeInstanceOf(Element);
   expect(choices()[0]).toBe("Send again");
+});
+
+it("says on the closed line that a request never arrived, before what is late, and puts it first", () => {
+  world.rows = [
+    owed({ contact: { name: "Old Debt", phone_e164: "+14155550100" }, created_at: "2026-01-01T09:00:00Z" }),
+    owed({ id: "p2", contact: { name: "Nina Cole", phone_e164: "+14155550101" }, failed_text: { message_id: "m1", send_again: true } }),
+  ];
+  render(<PanelLines><MoneyOwedSection /></PanelLines>);
+  const line = screen.getByRole("button", { name: /1 not delivered/ });
+  expect(line.textContent).not.toContain("overdue");
+  fireEvent.click(line);
+  expect(screen.getAllByText(/Old Debt|Nina Cole/).map((name) => name.textContent)).toEqual(["Nina Cole", "Old Debt"]);
 });
 
 it("doesn't offer to send again what can't arrive, or to somebody who can't text", () => {
