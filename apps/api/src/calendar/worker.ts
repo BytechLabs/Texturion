@@ -2531,11 +2531,11 @@ export function calendarOwnerDisclosurePayload(
   if (reason === "cleanup_failed") {
     return {
       title: french
-        ? "Le nettoyage du calendrier doit être vérifié"
-        : "Calendar cleanup needs review",
+        ? "Vérifiez votre calendrier déconnecté"
+        : "Check your disconnected calendar",
       body: french
-        ? "Loonext a déconnecté ce calendrier, mais n'a pas pu confirmer la suppression des anciennes données Loonext chez le fournisseur. Vérifiez ce calendrier et ses accès."
-        : "Loonext disconnected this calendar but could not confirm removal of old Loonext data at the provider. Review that calendar and its access.",
+        ? "Ce calendrier est déconnecté, mais nous n'avons pas pu vérifier que tout ce que Loonext y a ajouté est parti. Supprimez ce qui reste et retirez l'accès de Loonext."
+        : "This calendar is disconnected, but we couldn't check that everything Loonext added is gone from it. Delete what's left there, and remove Loonext's access.",
       url: `${appOrigin}/settings/account`,
     };
   }
@@ -2545,11 +2545,11 @@ export function calendarOwnerDisclosurePayload(
       : "Your calendar needs attention",
     body: reason === "reauth_required"
       ? (french
-        ? "Reconnectez votre calendrier dans Loonext pour reprendre la synchronisation et les rappels en attente."
-        : "Reconnect your calendar in Loonext to resume sync and held reminders.")
+        ? "Nous n'arrivons pas à le joindre, alors les rappels attendent. Reconnectez-le dans Loonext."
+        : "We can't reach it, so reminders are waiting. Reconnect it in Loonext.")
       : (french
-        ? "La synchronisation du calendrier n'a pas été vérifiée récemment. Les rappels restent en attente jusqu'à une nouvelle vérification."
-        : "Calendar sync has not been verified recently. Reminders stay held until it is verified again."),
+        ? "Il ne répond plus depuis un moment. Les rappels attendent son retour."
+        : "It hasn't answered for a while. Reminders wait until it does."),
     url: `${appOrigin}/settings/account`,
   };
 }

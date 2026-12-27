@@ -257,7 +257,7 @@ export const domainEn = {
   scheduledHoldRateLimit: "The workspace has reached its hourly texting limit.",
   scheduledHoldQuietHours: "This text is waiting until the customer's quiet hours end.",
   scheduledHoldOptOutUnresolved: "Review the customer's opt-out request before this text can send.",
-  scheduledHoldCalendarUnverified: "Calendar sync is disconnected or has not checked in recently, so this reminder is waiting. It will send after sync is verified again.",
+  scheduledHoldCalendarUnverified: "Your calendar is disconnected or hasn't answered for a while, so this reminder is waiting. It goes out once the calendar is back.",
   scheduledHoldExpired: "The send window passed before this could go, so it was not sent. A late message is usually worse than none.",
   scheduledHoldInvalidDestination: "We cannot text this number any more, so this was not sent.",
   scheduledHoldAuthorLostAccess:
@@ -547,7 +547,7 @@ export const domainFr: Translated<typeof domainEn> = {
   scheduledHoldRateLimit: "L’espace a atteint sa limite horaire de textos.",
   scheduledHoldQuietHours: "Ce texto attend la fin des heures de tranquillité du client.",
   scheduledHoldOptOutUnresolved: "Examinez la demande de désabonnement du client avant l’envoi de ce texto.",
-  scheduledHoldCalendarUnverified: "La synchronisation du calendrier est déconnectée ou n'a pas été vérifiée récemment, alors ce rappel est en attente. Il partira après une nouvelle vérification.",
+  scheduledHoldCalendarUnverified: "Votre calendrier est déconnecté ou ne répond plus depuis un moment, alors ce rappel attend. Il partira dès que le calendrier sera de retour.",
   scheduledHoldExpired: "La fenêtre d'envoi est passée avant que ceci ne parte, alors le message n'a pas été envoyé. Un message en retard vaut habituellement moins que pas de message du tout.",
   scheduledHoldInvalidDestination: "Nous ne pouvons plus texter ce numéro, alors ceci n'a pas été envoyé.",
   scheduledHoldAuthorLostAccess:

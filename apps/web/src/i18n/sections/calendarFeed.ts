@@ -67,13 +67,13 @@ export const calendarFeedEn = {
 
   disconnected: "Disconnected",
   connectionError:
-    "Loonext could not verify this calendar. Reconnect it to resume syncing.",
+    "We can't reach this calendar. Reconnect it to keep both sides up to date.",
   connectionRetrying:
-    "A calendar update failed. Loonext will retry automatically.",
+    "The last update didn't go through. We'll keep trying.",
   connectionStale:
-    "Calendar sync has not been verified recently. Reminders stay paused until verification succeeds.",
+    "This calendar hasn't answered for a while. Reminders wait until it does.",
   connectionCleanupFailed:
-    "Loonext disconnected this calendar but could not confirm removal of old Loonext data at the provider. Review that calendar and its access.",
+    "This calendar is disconnected, but we couldn't check that everything Loonext added is gone from it. Delete what's left there, and remove Loonext's access.",
   connectionDisconnecting: "Disconnecting. You can connect again once this is done.",
 
   attentionTitle: "Changed in your calendar",
@@ -108,23 +108,23 @@ export const calendarFeedEn = {
   resolutionFailed: "That didn't save. Try again.",
   movedDateRequired: "Choose the new date and time first.",
   movedDateAmbiguous:
-    "That clock time happens twice because daylight saving time ends. Choose a different time.",
+    "The clocks go back that night, so this time happens twice. Choose a different one.",
   movedDateNonexistent:
-    "That clock time does not exist because daylight saving time starts. Choose a different time.",
+    "The clocks go forward that night and skip this time. Choose a different one.",
 
   reauthorize: "Reconnect",
   disconnect: "Disconnect",
   disconnectTitle: "Disconnect this calendar?",
   connectedToast: "Calendar connected.",
   replacementRequiresDisconnect:
-    "A different calendar is already connected. Disconnect it before connecting this one.",
+    "Another calendar is already connected. Disconnect it first.",
   disconnectInProgress:
-    "Calendar cleanup is still in progress. Wait for it to finish before reconnecting.",
+    "Your old calendar is still disconnecting. Try again in a few minutes.",
   disconnectedToast: "Calendar disconnected.",
-  authorizationFailed: "Calendar sign-in could not be completed. Try again.",
-  disconnectFailed: "That calendar could not be disconnected. Try again.",
-  connectionsLoading: "Loading calendar connections…",
-  connectionsLoadFailed: "Your calendar connections could not be loaded.",
+  authorizationFailed: "The calendar sign-in didn't finish. Try again.",
+  disconnectFailed: "That calendar didn't disconnect. Try again.",
+  connectionsLoading: "Loading your calendars…",
+  connectionsLoadFailed: "We couldn't load your calendars.",
 } as const;
 
 export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
@@ -173,13 +173,13 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
 
   disconnected: "Déconnecté",
   connectionError:
-    "Loonext n'a pas pu vérifier ce calendrier. Reconnectez-le pour reprendre la synchronisation.",
+    "Nous n'arrivons pas à joindre ce calendrier. Reconnectez-le pour garder les deux côtés à jour.",
   connectionRetrying:
-    "Une mise à jour du calendrier a échoué. Loonext réessaiera automatiquement.",
+    "La dernière mise à jour n'est pas passée. Nous continuons d'essayer.",
   connectionStale:
-    "La synchronisation du calendrier n'a pas été vérifiée récemment. Les rappels restent en pause jusqu'à une vérification réussie.",
+    "Ce calendrier ne répond plus depuis un moment. Les rappels attendent son retour.",
   connectionCleanupFailed:
-    "Loonext a déconnecté ce calendrier, mais n'a pas pu confirmer la suppression des anciennes données Loonext chez le fournisseur. Vérifiez ce calendrier et ses accès.",
+    "Ce calendrier est déconnecté, mais nous n'avons pas pu vérifier que tout ce que Loonext y a ajouté est parti. Supprimez ce qui reste et retirez l'accès de Loonext.",
   connectionDisconnecting:
     "Déconnexion en cours. Vous pourrez connecter un calendrier de nouveau ensuite.",
 
@@ -215,23 +215,23 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   resolutionFailed: "Ça n'a pas été enregistré. Réessayez.",
   movedDateRequired: "Choisissez d'abord la nouvelle date et l'heure.",
   movedDateAmbiguous:
-    "Cette heure se produit deux fois à la fin de l'heure avancée. Choisissez une autre heure.",
+    "On recule l'heure cette nuit-là, alors cette heure arrive deux fois. Choisissez-en une autre.",
   movedDateNonexistent:
-    "Cette heure n'existe pas au début de l'heure avancée. Choisissez une autre heure.",
+    "On avance l'heure cette nuit-là et cette heure est sautée. Choisissez-en une autre.",
 
   reauthorize: "Reconnecter",
   disconnect: "Déconnecter",
   disconnectTitle: "Déconnecter ce calendrier ?",
   connectedToast: "Calendrier connecté.",
   replacementRequiresDisconnect:
-    "Un autre calendrier est déjà connecté. Déconnectez-le avant de connecter celui-ci.",
+    "Un autre calendrier est déjà connecté. Déconnectez-le d'abord.",
   disconnectInProgress:
-    "Le nettoyage du calendrier est toujours en cours. Attendez qu’il soit terminé avant de vous reconnecter.",
+    "Votre ancien calendrier est encore en cours de déconnexion. Réessayez dans quelques minutes.",
   disconnectedToast: "Calendrier déconnecté.",
   authorizationFailed:
-    "La connexion au calendrier n'a pas pu être terminée. Réessayez.",
-  disconnectFailed: "Ce calendrier n'a pas pu être déconnecté. Réessayez.",
-  connectionsLoading: "Chargement des connexions de calendrier…",
+    "La connexion au calendrier ne s'est pas terminée. Réessayez.",
+  disconnectFailed: "Ce calendrier ne s'est pas déconnecté. Réessayez.",
+  connectionsLoading: "Chargement de vos calendriers…",
   connectionsLoadFailed:
-    "Vos connexions de calendrier n'ont pas pu être chargées.",
+    "Nous n'avons pas pu charger vos calendriers.",
 };

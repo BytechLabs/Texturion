@@ -63,8 +63,8 @@ object CalendarFeedStrings : AppStrings.Section {
         "calendarFeed.newDateTimeZone" to "This time is in {zone}.",
         "calendarFeed.saveMovedDate" to "Save new time",
         "calendarFeed.resolutionFailed" to "That didn't save. Try again.",
-        "calendarFeed.movedDateAmbiguous" to "That clock time happens twice because daylight saving time ends. Choose a different time.",
-        "calendarFeed.movedDateNonexistent" to "That clock time does not exist because daylight saving time starts. Choose a different time.",
+        "calendarFeed.movedDateAmbiguous" to "The clocks go back that night, so this time happens twice. Choose a different one.",
+        "calendarFeed.movedDateNonexistent" to "The clocks go forward that night and skip this time. Choose a different one.",
     )
 
     override val frCA = mapOf(
@@ -125,7 +125,7 @@ object CalendarFeedStrings : AppStrings.Section {
         "calendarFeed.newDateTimeZone" to "Cette heure est dans le fuseau {zone}.",
         "calendarFeed.saveMovedDate" to "Enregistrer la nouvelle heure",
         "calendarFeed.resolutionFailed" to "Ça n'a pas été enregistré. Réessayez.",
-        "calendarFeed.movedDateAmbiguous" to "Cette heure se produit deux fois à la fin de l'heure avancée. Choisissez une autre heure.",
-        "calendarFeed.movedDateNonexistent" to "Cette heure n'existe pas au début de l'heure avancée. Choisissez une autre heure.",
+        "calendarFeed.movedDateAmbiguous" to "On recule l'heure cette nuit-là, alors cette heure arrive deux fois. Choisissez-en une autre.",
+        "calendarFeed.movedDateNonexistent" to "On avance l'heure cette nuit-là et cette heure est sautée. Choisissez-en une autre.",
     )
 }

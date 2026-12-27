@@ -88,8 +88,8 @@ function expectRefused(message: RegExp) {
   expect(mocks.toastError).toHaveBeenCalledWith(expect.stringMatching(message));
 }
 
-const DST_GAP = /does not exist because daylight saving time starts/i;
-const DST_FOLD = /happens twice because daylight saving time ends/i;
+const DST_GAP = /clocks go forward that night and skip this time/;
+const DST_FOLD = /clocks go back that night, so this time happens twice/;
 
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();

@@ -208,8 +208,8 @@ describe("#245 two-way calendar settings", () => {
 
     it.each([
       ["connected", "success", "Calendar connected."],
-      ["replacement_requires_disconnect", "error", "A different calendar is already connected. Disconnect it before connecting this one."],
-      ["disconnect_in_progress", "error", "Calendar cleanup is still in progress. Wait for it to finish before reconnecting."],
+      ["replacement_requires_disconnect", "error", "Another calendar is already connected. Disconnect it first."],
+      ["disconnect_in_progress", "error", "Your old calendar is still disconnecting. Try again in a few minutes."],
     ] as const)("says how it went when it is %s", (outcome, kind, words) => {
       window.history.replaceState({}, "", RETURN);
       mocks.finish.mockImplementation((_input, options) => options.onSuccess({ outcome }));
@@ -227,7 +227,7 @@ describe("#245 two-way calendar settings", () => {
       setView();
       renderCard();
       expect(mocks.toastError).toHaveBeenCalledExactlyOnceWith(
-        "Calendar sign-in could not be completed. Try again.",
+        "The calendar sign-in didn't finish. Try again.",
       );
     });
 
@@ -256,7 +256,7 @@ describe("#245 two-way calendar settings", () => {
 
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith(
-        "Calendar sign-in could not be completed. Try again.",
+        "The calendar sign-in didn't finish. Try again.",
       ),
     );
     expect(window.location.search).toBe("");
@@ -273,7 +273,7 @@ describe("#245 two-way calendar settings", () => {
 
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith(
-        "A different calendar is already connected. Disconnect it before connecting this one.",
+        "Another calendar is already connected. Disconnect it first.",
       ),
     );
     expect(window.location.search).toBe("?tab=personal");
@@ -290,7 +290,7 @@ describe("#245 two-way calendar settings", () => {
 
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith(
-        "Calendar cleanup is still in progress. Wait for it to finish before reconnecting.",
+        "Your old calendar is still disconnecting. Try again in a few minutes.",
       ),
     );
     expect(window.location.search).toBe("?tab=personal");
@@ -338,7 +338,7 @@ describe("#245 two-way calendar settings", () => {
     renderCard();
 
     press("Google Calendar Action needed maria@example.com");
-    expect(screen.getByText(/could not verify this calendar/i)).toBeInstanceOf(Element);
+    expect(screen.getByText(/can't reach this calendar/)).toBeInstanceOf(Element);
     expect(screen.queryByText(/never imports other events/i)).toBeNull();
     press("Reconnect");
     expect(mocks.authorize).toHaveBeenCalledWith(
@@ -368,7 +368,7 @@ describe("#245 two-way calendar settings", () => {
     ];
     renderCard();
     press("Google Calendar Action needed maria@example.com");
-    expect(screen.getByText(/Reminders stay paused/i)).toBeInstanceOf(Element);
+    expect(screen.getByText(/Reminders wait until it does/)).toBeInstanceOf(Element);
   });
 
   it("asks nobody to do anything about a failure that is retried", () => {
@@ -380,7 +380,7 @@ describe("#245 two-way calendar settings", () => {
     ]);
     renderCard();
 
-    expect(screen.getByText(/retry automatically/i)).toBeInstanceOf(Element);
+    expect(screen.getByText(/keep trying/)).toBeInstanceOf(Element);
     expect(screen.queryByText("Action needed")).toBeNull();
   });
 
@@ -401,7 +401,7 @@ describe("#245 two-way calendar settings", () => {
     press("Google Calendar Action needed Disconnected");
     const warning = screen.getByRole("dialog").textContent ?? "";
     expect(warning).toMatch(
-      /disconnected.*could not confirm removal/i,
+      /disconnected.*couldn't check/,
     );
     expect(warning).not.toMatch(/customer|task|address/i);
   });
@@ -433,7 +433,7 @@ describe("#245 two-way calendar settings", () => {
     mocks.view.isError = true;
     renderCard();
 
-    expect(screen.getByRole("alert").textContent).toMatch(/could not be loaded/i);
+    expect(screen.getByRole("alert").textContent).toMatch(/couldn't load your calendars/);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(mocks.refetch).toHaveBeenCalledOnce();
   });
@@ -443,7 +443,7 @@ describe("#245 two-way calendar settings", () => {
     renderCard();
 
     expect(screen.getByRole("status").textContent).toMatch(
-      /Loading calendar connections/i,
+      /Loading your calendars/,
     );
   });
 
