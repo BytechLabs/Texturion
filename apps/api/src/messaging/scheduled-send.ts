@@ -84,6 +84,8 @@ const SCAN_LIMIT = 100;
  */
 const LEASE_SECONDS = 300;
 const LATE_SEND_MS = 10 * 60 * 1000;
+/** For this long a text is still the answer to what the customer wrote. */
+const ANSWER_MS = 60 * 60 * 1000;
 
 interface ScheduledRow {
   id: string;
@@ -98,6 +100,8 @@ interface ScheduledRow {
   /** #237: the job this reminds about, or null for a text a person wrote. */
   task_id: string | null;
   origin: string;
+  /** D275: it answers what the customer just wrote. */
+  is_answer?: boolean;
   reminder_offset_minutes?: number | null;
   /** 'pending' or 'held' as claimed; a held row is retried every minute. */
   status?: string;
@@ -656,7 +660,10 @@ export async function runScheduledSendJob(
         continue;
       }
 
-      if (holdsOnReply(row, settings) && customerReplied(row, destination)) {
+      // It goes at any hour, whatever they wrote after it and before a calendar agrees.
+      const isAnswer = row.is_answer === true && now.getTime() - Date.parse(row.send_at) < ANSWER_MS;
+
+      if (!isAnswer && holdsOnReply(row, settings) && customerReplied(row, destination)) {
         await hold(env, db, row, "customer_replied");
         summary.held += 1;
         continue;
@@ -684,7 +691,7 @@ export async function runScheduledSendJob(
       // the five-minute pull loop can verify the connection and the next sweep
       // will retry it without anybody recreating the reminder.
       if (
-        settings.hold_reminders_unverified_calendar &&
+        !isAnswer && settings.hold_reminders_unverified_calendar &&
         !(await linkedCalendarsVerifiedRecently(db, row, now))
       ) {
         await hold(env, db, row, "calendar_unverified");
@@ -692,7 +699,7 @@ export async function runScheduledSendJob(
         continue;
       }
 
-      if (row.origin !== "human" || now.getTime() - Date.parse(row.send_at) > LATE_SEND_MS) {
+      if (!isAnswer && (row.origin !== "human" || now.getTime() - Date.parse(row.send_at) > LATE_SEND_MS)) {
         const clock = await resolveDestinationClock(db, {
           companyId: row.company_id,
           phoneE164: destination.to,

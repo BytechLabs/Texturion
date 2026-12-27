@@ -4,7 +4,7 @@ import { instantAt, isWeekend, loosePlan, plannerWeek, USUAL_END, USUAL_START, w
 import type { BookingToSave } from "./planner";
 
 /** How long a visit is when nobody has said. */
-const USUAL_MINUTES = 120;
+export const USUAL_MINUTES = 120;
 /** What one save takes. */
 const MOST_BOOKINGS = 200;
 const MINUTE = 60_000;
@@ -23,7 +23,7 @@ export interface FilledWeek {
 }
 
 /** A workspace that never set hours works the usual ones here, so nothing is booked at midnight or on a Sunday. */
-function withUsualHours(plan: DispatchPlan): DispatchPlan {
+export function withUsualHours(plan: DispatchPlan): DispatchPlan {
   const usual = (day: DispatchDay, time: string) => new Date(instantAt(day.date, time, plan.timezone) ?? ms(day.start)).toISOString();
   return {
     ...plan,

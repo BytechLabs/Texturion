@@ -11955,3 +11955,18 @@ Quotes are won by whoever follows up, and following up meant opening For you eve
 - **Where a quote or a payment stands has a line of its own**: "Opened, no answer, reminder Wed", and the work under it. In one sentence it read as if the work was on Wednesday. The conversation says the same words under "Quote for $1,850", so nobody chases a customer who is about to hear from us.
 - The conversation says that the text went by itself: "Sent automatically: Quote reminder".
 - It counts as a text like any other, and the same rules decide whether it may go.
+
+## D275 - a customer picks the time by answering a text
+
+Agreeing on a time took a crew four texts and a day. Now a person presses "Offer times" where a visit is booked, and the customer gets one text with two or three times and answers with the number of one.
+
+- **There is no link and no page.** A number in the conversation is the whole of it, so there is nothing to sign in to and nothing to forward. It can choose between the times offered to that customer, for that task, and it can do nothing else.
+- **The times come from the planner's real gaps**, on different days, and each can be changed or removed. What is offered to one customer counts as taken when the next one is offered times. Work on a line the person can't open counts as taken too, without saying what it is.
+- **The text is shown before it goes, and only the text that was shown is sent.** The server writes it. It leaves out the task's title, because that is the crew's own note.
+- **The answer has to be a number and nothing more.** "2 bathrooms" is for a person to read. It books by itself only while the times are the last thing we texted, for three days, and until two hours before the visit. Then the visit is in the planner like any other, the people going are told, the customer gets one text that says so, and the task says that the customer agreed.
+- **An answer that can't be booked by itself is never dropped.** The crew is alerted, and the conversation and the task show the time it stands for, with "Book it".
+- **The confirmation goes at any hour**, because it answers what they just wrote. If it can't go, the crew is told, like for every other text about a visit.
+- Offered times are not sent again later as they were. Somebody offers new ones.
+- **It has no setting.** Nothing happens until a person presses it for one customer. Lou can't press it, and neither can a connected app. A switch of ours, `kill:visit-answers`, stops answers from booking by themselves.
+- A number is a rating only once "How did it go?" has been texted, and not when it answers offered times.
+- When the customer's clock isn't the business's, every one of these texts names the time zone.

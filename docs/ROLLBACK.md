@@ -27,6 +27,7 @@ node scripts/ops/set-flag.mjs --list
 | `kill:calls` | No new calls placed or accepted (the WebRTC token is refused) | **Calls already in progress are never dropped.** Texting is untouched |
 | `kill:realtime` | Clients stop subscribing and fall back to polling | The inbox — slower, never wrong |
 | `kill:outbound-send` | **All outbound SMS stops**, at the one dispatch choke point | Everything inbound. Nothing queued is lost |
+| `kill:visit-answers` | A customer's answer to offered times no longer books a visit by itself | The answer reaches the crew, who book it with one press |
 
 ```bash
 node scripts/ops/set-flag.mjs --key kill:calls --off --note "telnyx 5xx storm" --apply

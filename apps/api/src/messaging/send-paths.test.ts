@@ -139,6 +139,8 @@ describe("the outbound gate cannot be bypassed (#331)", () => {
       // the same gates. Before this the route minted link tokens and sent
       // nothing, so it reached no carrier and appeared on no list.
       "routes/quotes.ts",
+      // D275: times a customer can pick from, pressed by a person.
+      "routes/visit-offers.ts",
     ]);
   });
 });

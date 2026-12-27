@@ -123,6 +123,13 @@ const SEND_SITES: Record<string, { shape: string; why: string }> = {
       "hatch rather than a hole. If quotes ever gain a way to originate a " +
       "thread, that path is human-initiating and needs compose.ts's 409",
   },
+  "routes/visit-offers.ts": {
+    shape: "reply-exempt",
+    why:
+      "D275 times offered for a visit. routes/quotes.ts's shape: a person reads " +
+      "the text and presses for one customer, in the thread the task came from. " +
+      "It can't start a conversation, and nothing sends it by itself",
+  },
   "messaging/quote-texts.ts": {
     shape: "automated-and-held",
     why:

@@ -303,6 +303,11 @@ export const LOU_NEVER: readonly string[] = [
   "POST /v1/device-push-tokens",
   "DELETE /v1/device-push-tokens",
   "POST /v1/dispatch/preview",
+  // Which times a customer is offered, and what they answered, is between a person and them.
+  "POST /v1/visit-offers/preview",
+  "POST /v1/visit-offers",
+  "POST /v1/visit-offers/:id/book",
+  "DELETE /v1/visit-offers/:id",
   "POST /v1/exports",
   "POST /v1/exports/usage",
   "POST /v1/calls/live/decline-mine",

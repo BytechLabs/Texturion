@@ -802,6 +802,13 @@ export {
   parseRatingReply,
 } from "./job-ratings";
 export {
+  FEWEST_OFFERED_TIMES,
+  MOST_OFFERED_TIMES,
+  parsePickedNumber,
+  visitOfferTexts,
+  type VisitOfferTexts,
+} from "./visit-offers";
+export {
   AUTOMATIC_TEXT_BOUNDS,
   AUTOMATIC_TEXT_DEFAULTS,
   AUTOMATIC_TEXT_KEYS,

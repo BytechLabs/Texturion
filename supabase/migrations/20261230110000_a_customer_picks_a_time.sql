@@ -135,7 +135,13 @@ begin
   if v_offer.id is null or v_offer.message_id is not null or v_offer.closed_at is not null
     or not exists (select 1 from public.messages m where m.id = p_message_id and m.company_id = p_company_id
       and m.conversation_id = v_offer.conversation_id and m.direction = 'outbound')
-  then return false; end if;
+  then
+    -- A text whose answer wouldn't count must not go out by itself later.
+    update public.messages m set status = 'failed', error_code = 'send_interrupted'
+     where m.company_id = p_company_id and m.id = p_message_id and m.status = 'queued' and m.telnyx_message_id is null
+       and m.idempotency_key = 'visit-offer:' || p_id;
+    return false;
+  end if;
   update public.visit_offers o set closed_at = coalesce(o.closed_at, now()), picked = null
    where o.company_id = p_company_id and o.id <> p_id and o.booked_at is null and o.message_id is not null
      and (o.closed_at is null or o.picked is not null)

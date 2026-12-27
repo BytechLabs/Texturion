@@ -113,6 +113,15 @@ export const FEATURE_FLAGS = {
     owner: "founder",
     removeBy: "2030-01-01",
   },
+  "kill:visit-answers": {
+    what:
+      "Stops a customer's answer to offered times from booking a visit by " +
+      "itself. The answer still reaches the crew, who book it with one press.",
+    default: true,
+    kind: "kill-switch",
+    owner: "founder",
+    removeBy: "2030-01-01",
+  },
 } as const satisfies Record<string, FlagSpec>;
 
 export type FlagKey = keyof typeof FEATURE_FLAGS;

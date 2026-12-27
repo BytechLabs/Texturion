@@ -41,7 +41,8 @@ function localDay(instant: string, timeZone: string): string {
 /** Tells everybody whose bookings on these tasks changed, except the person who changed them. */
 export async function tellBooked(env: Env, db: SupabaseClient, change: {
   companyId: string;
-  actorId: string;
+  /** Null when a customer picked the time, so everybody going hears. */
+  actorId: string | null;
   timezone: string;
   tasks: Pick<DispatchTask, "id" | "title" | "conversation_id">[];
   before: UpcomingBooking[];

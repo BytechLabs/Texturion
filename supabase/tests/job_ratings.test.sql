@@ -299,7 +299,7 @@ begin
   -- A digit is an answer only once the question has gone out.
   if public.api_record_job_rating(
     '5f000000-0000-4000-8000-0000000000c1'::uuid,
-    '5f000000-0000-4000-8000-0000000000e1'::uuid, 1::smallint) ->> 'outcome' <> 'nothing_asked' then
+    '5f000000-0000-4000-8000-0000000000e1'::uuid, 1::smallint) ->> 'outcome' is distinct from 'nothing_asked' then
     raise exception 'JR-7 FAILED: a digit was recorded before anybody asked';
   end if;
   insert into public.scheduled_messages

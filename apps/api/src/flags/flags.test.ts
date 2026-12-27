@@ -70,12 +70,13 @@ describe("the registry is the roster", () => {
     }
   });
 
-  it("covers exactly the four subsystems the issue names", () => {
+  it("covers exactly the subsystems that can be stopped", () => {
     expect(killSwitchKeys().toSorted()).toEqual([
       "kill:ai",
       "kill:calls",
       "kill:outbound-send",
       "kill:realtime",
+      "kill:visit-answers",
     ]);
   });
 
