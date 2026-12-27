@@ -2071,9 +2071,22 @@ tasksRoutes.post(
         companyId, actorUserId: userId, people, applied: result.applied ?? [],
       });
     }
-    return c.json(response);
+    const told = body.action === "delete"
+      ? await customersTold(db, companyId, (result.applied ?? []).map(({ id }) => id))
+      : 0;
+    return c.json({ ...response, ...(told > 0 && { customers_told: told }) });
   },
 );
+
+/** How many customers get a text because these tasks were deleted. */
+async function customersTold(db: Db, companyId: string, taskIds: string[]): Promise<number> {
+  if (taskIds.length === 0) return 0;
+  const { data } = await db.from("scheduled_messages").select("conversation_id")
+    .eq("company_id", companyId).eq("origin", "correction").eq("status", "pending").in("task_id", taskIds);
+  // The tasks are deleted by now, so failing to count is no reason to say that it failed.
+  if (!data) console.warn("bulk delete: couldn't count the customers who are told");
+  return new Set((data ?? []).map((row) => row.conversation_id)).size;
+}
 
 tasksRoutes.get("/tasks/geocode-progress", requireCapability("conversations.read"), async (c) => {
   const db = getDb(getEnv(c.env));
