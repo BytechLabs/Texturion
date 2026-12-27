@@ -284,7 +284,13 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
   };
 }
 
-/** Null when a time doesn't exist that day, or a booking runs past 12 hours. */
+/** When a visit is over: the next morning when it ends no later than it starts, also on the night the clocks change. */
+function endOf({ date, start, end }: Pick<BookingToSave, "date" | "start" | "end">, timeZone: string): number | null {
+  if (end > start) return instantAt(date, end, timeZone);
+  return instantAt(new Date(ms(date) + DAY).toISOString().slice(0, 10), end, timeZone);
+}
+
+/** Null when a booking runs past 12 hours. */
 export function bookingChanges(
   plan: StoredPlan, save: BookingToSave[], remove: string[],
 ): BookingChange[] | null {
@@ -296,10 +302,8 @@ export function bookingChanges(
   });
   for (const booking of save) {
     const from = instantAt(booking.date, booking.start, plan.timezone);
-    const sameDay = instantAt(booking.date, booking.end, plan.timezone);
-    if (from === null || sameDay === null) return null;
-    const until = sameDay > from ? sameDay : sameDay + DAY;
-    if (until - from > LONGEST_BOOKING) return null;
+    const until = endOf(booking, plan.timezone);
+    if (from === null || until === null || until - from > LONGEST_BOOKING) return null;
     const visit = Boolean(tasks.get(booking.task_id)?.address);
     const id = booking.id ?? crypto.randomUUID();
     changes.push({
