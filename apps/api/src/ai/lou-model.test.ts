@@ -432,6 +432,10 @@ describe("how many tokens a text is, at most", () => {
     ["", 0],
     ["abcd", 2],
     ["abc", 2],
+    ["Sam is free", 6],
+    // A digit or a sign is a token each.
+    ["2027-01-04", 10],
+    ['{"id":7}', 7],
     // A token a byte for what is not plain: an accent is two, an emoji four.
     ["é", 2],
     ["😀", 4],
@@ -442,9 +446,11 @@ describe("how many tokens a text is, at most", () => {
   });
 
   it("is never under what rows of ids and times come to", () => {
-    // Measured at about 2.1 characters a token with public tokenizers.
+    // Measured at 1.8 characters a token for rows and 1.3 for random signs, with public tokenizers.
     const row = '{"id":"10000000-0000-4000-8000-0000000000a1","due_at":"2027-01-04T15:00:00+00:00"}';
-    expect(louTokensIn(row)).toBeGreaterThanOrEqual(Math.ceil(row.length / 2.1));
+    expect(louTokensIn(row)).toBeGreaterThanOrEqual(Math.ceil(row.length / 1.8));
+    const signs = "!@#$%^&*()_+{}|:<>?~-=[];',./";
+    expect(louTokensIn(signs)).toBe(signs.length);
   });
 });
 

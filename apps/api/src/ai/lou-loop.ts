@@ -86,7 +86,8 @@ export interface LouLoopOptions<C> {
   /**
    * One turn from the model. In the app this is `askLou` with the models in use. When it
    * throws, a number in the error's `spentCents` is charged: what a turn that failed
-   * after it was sent may have cost.
+   * after it was sent may have cost. An error without one is charged the most the turn
+   * could cost.
    */
   readonly ask: (request: LouRequest) => Promise<LouTurn>;
   /**
@@ -147,9 +148,10 @@ function charged(cents: unknown, most: number): number {
   return typeof cents === "number" && Number.isFinite(cents) && cents >= 0 ? cents : most;
 }
 
-function spentBy(error: unknown): number {
+/** What a turn that threw may have cost. An error that does not say is charged the most the turn could cost. */
+function spentBy(error: unknown, most: number): number {
   const spent = (error as { spentCents?: unknown } | null)?.spentCents;
-  return charged(spent, 0);
+  return charged(spent, most);
 }
 
 /** Run one request to its end. Never throws: every way of stopping is an outcome. */
@@ -222,7 +224,7 @@ export async function runLouLoop<C>(options: LouLoopOptions<C>): Promise<LouLoop
       }
       turn = given;
     } catch (error) {
-      costCents += spentBy(error);
+      costCents += spentBy(error, most);
       return ended("model_failed", null);
     }
     costCents += charged(turn.costCents, most);

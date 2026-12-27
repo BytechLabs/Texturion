@@ -187,17 +187,24 @@ const UTF8 = new TextEncoder();
 /**
  * At most how many tokens a piece of text is. It is used where too high is the safe
  * mistake: what a turn may cost before it is asked, and what one cost when the provider
- * did not say. Two plain characters a token is on the high side for words and about
- * right for rows full of ids and times. Everything else counts a token a byte, because
+ * did not say. Plain letters and spaces count two a token, which is on the high side
+ * for words. Digits and signs count one each, because rows full of ids and times come
+ * to little more than a character a token. Everything else counts a token a byte:
  * accents, other scripts and emoji can come to less than a character a token, and a
  * customer chooses what they write.
  */
 export function louTokensIn(text: string): number {
-  let plain = 0;
+  let words = 0;
+  let ascii = 0;
   for (let at = 0; at < text.length; at += 1) {
-    if (text.charCodeAt(at) < 0x80) plain += 1;
+    const code = text.charCodeAt(at);
+    if (code >= 0x80) continue;
+    ascii += 1;
+    // A to Z in either case, and the space.
+    if (code === 0x20 || ((code | 0x20) >= 0x61 && (code | 0x20) <= 0x7A)) words += 1;
   }
-  return Math.ceil(plain / 2) + (plain === text.length ? 0 : UTF8.encode(text).length - plain);
+  const other = ascii === text.length ? 0 : UTF8.encode(text).length - ascii;
+  return Math.ceil(words / 2) + (ascii - words) + other;
 }
 
 function requestTokens(request: LouRequest): number {
