@@ -1,5 +1,6 @@
 package com.loonext.android.features.settings
 
+import android.content.ClipboardManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
@@ -77,10 +78,11 @@ class SettingsIndexLocalizationTest {
             "The role needs room above the copy control at 320 dp",
             role.fetchSemanticsNode().boundsInRoot.bottom < numberNode.fetchSemanticsNode().boundsInRoot.top,
         )
-        assertEquals(
-            "Copier le numéro",
-            numberNode.fetchSemanticsNode().config[SemanticsActions.OnLongClick].label,
-        )
+        assertEquals("Copier le numéro", numberNode.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        numberNode.performClick()
+        compose.waitForIdle()
+        val clipboard = compose.activity.getSystemService(ClipboardManager::class.java)
+        assertEquals(number, clipboard.primaryClip?.getItemAt(0)?.text.toString())
         compose.onNodeWithText("Confier ce téléphone à quelqu'un d'autre").performClick()
         compose.onNodeWithText("Confier ce téléphone ?").assertIsDisplayed()
         compose.onNodeWithText("Un message n'est pas encore envoyé", substring = true).assertIsDisplayed()
@@ -92,7 +94,7 @@ class SettingsIndexLocalizationTest {
         compose.onNodeWithText("Owner, Plumbing").assertIsDisplayed()
         assertEquals(
             "Copy number",
-            compose.onNodeWithText("(416) 555-0123").fetchSemanticsNode().config[SemanticsActions.OnLongClick].label,
+            compose.onNodeWithText("(416) 555-0123").fetchSemanticsNode().config[SemanticsActions.OnClick].label,
         )
         compose.onNodeWithText("Hand this phone to someone else").assertIsDisplayed()
     }

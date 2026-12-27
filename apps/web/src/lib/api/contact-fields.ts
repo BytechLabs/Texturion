@@ -52,9 +52,8 @@ export function useContactFields() {
 /**
  * Replace the whole set.
  *
- * Not per-field saves: there are at most ten, they are ordered relative to each
- * other, and they are edited together on one screen with a Save button. The
- * order in the array IS the order they appear on every contact.
+ * There are at most ten, and the order in the array is the order they appear on every
+ * contact.
  */
 export function useSaveContactFields() {
   const companyId = useCompanyId();
@@ -73,8 +72,9 @@ export function useSaveContactFields() {
           })),
         },
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: fieldsKey(companyId) });
+    onSuccess: (saved) => {
+      // The next edit sends the whole list, so it has to start from this one.
+      queryClient.setQueryData(fieldsKey(companyId), saved);
       // The contact panel renders values against these definitions, so a
       // renamed or removed field has to reach any contact already on screen.
       void queryClient.invalidateQueries({ queryKey: [companyId, "contacts"] });

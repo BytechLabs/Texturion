@@ -300,14 +300,16 @@ export async function galleryPage(
       contentType: row.content_type,
     })),
   );
-  const data = pageRows.map((row, index) => {
+  const data = pageRows.flatMap((row, index) => {
     const result = signed[index];
     if ("error" in result) {
-      throw new Error(
-        `gallery signed URL failed (${row.bucket}/${row.renderPath}): ${result.error}`,
-      );
+      const reason = `gallery signed URL failed (${row.bucket}/${row.renderPath}): ${result.error}`;
+      if (!result.isGone) throw new Error(reason);
+      // One lost file must not take every other photo with it.
+      console.error(reason);
+      return [];
     }
-    return {
+    return [{
       id: row.id,
       source: row.source,
       kind: attachmentKind(row.content_type),
@@ -323,7 +325,7 @@ export async function galleryPage(
       // will cost), so a client opening a lightbox needs this to know the
       // grid's URL is not the full-size bytes.
       variant: row.renderPath === row.objectPath ? "original" : "preview",
-    };
+    }];
   });
 
   return c.json({ data, next_cursor: nextCursor });

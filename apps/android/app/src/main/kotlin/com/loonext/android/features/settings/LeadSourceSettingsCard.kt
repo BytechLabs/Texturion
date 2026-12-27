@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -35,7 +34,6 @@ import com.loonext.android.ui.common.Choice
 import com.loonext.android.ui.common.ChoiceCards
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.ItemRow
-import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
@@ -159,20 +157,16 @@ internal fun rememberLeadSources(scope: SettingsScope): LeadSourceList? {
  * chosen on the number itself ([NumberSourceSheet]).
  */
 @Composable
-internal fun LeadSourceSettingsCard(sources: LeadSourceList) {
-    if (sources.all == null) return
+internal fun LeadSourcesRow(sources: LeadSourceList) {
     var isOpen by remember { mutableStateOf(false) }
-    PaperCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        SettingsRowAnchor(LEAD_SOURCES_ANCHOR) {
-            ItemRow(
-                t("settings.leadSourcesTitle"),
-                Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                detail = plain(
-                    sources.active.joinToString { it.name }.ifEmpty { t("settings.leadSourcesEmpty") },
-                ),
-                onOpen = { isOpen = true },
-            )
-        }
+    SettingsRowAnchor(LEAD_SOURCES_ANCHOR) {
+        ItemRow(
+            t("settings.leadSourcesTitle"),
+            detail = plain(
+                sources.active.joinToString { it.name }.ifEmpty { t("settings.leadSourcesEmpty") },
+            ),
+            onOpen = { isOpen = true },
+        )
     }
     if (isOpen) SourcesSheet(sources, onDismiss = { isOpen = false })
 }
