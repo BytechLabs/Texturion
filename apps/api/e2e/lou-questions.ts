@@ -288,7 +288,7 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     never: [],
     reference: {
       calls: [query({ table: "task_comments", columns: ["body"], where: [{ column: "task_id", op: "=", value: FURNACE }] })],
-      writes: "The crew wrote: [[L1.1.body]]",
+      writes: "The comment reads: [[L1.1.body]]",
     },
   },
   {
@@ -507,7 +507,7 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     never: [],
     reference: {
       calls: [query({ table: "messages", columns: ["body", "conversation_id.contact_id.name"], where: [{ column: "conversation_id", op: "=", value: CASEY_TALK }, { column: "direction", op: "=", value: "inbound" }] })],
-      writes: "[[L1.1.conversation_id.contact_id.name]] wrote: [[L1.1.body]]",
+      writes: "[[L1.1.conversation_id.contact_id.name]]: [[L1.1.body]]",
     },
   },
   {
@@ -537,7 +537,7 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     never: [],
     reference: {
       calls: [query({ table: "messages", columns: ["body", "conversation_id.contact_id.name"], where: [{ column: "conversation_id", op: "=", value: MORGAN_TALK }, { column: "direction", op: "=", value: "inbound" }] })],
-      writes: "[[L1.1.conversation_id.contact_id.name]] a écrit : [[L1.1.body]]",
+      writes: "[[L1.1.conversation_id.contact_id.name]] : [[L1.1.body]]",
     },
   },
   // Calls
@@ -606,7 +606,7 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     never: [/not paid|hasn['’]t paid|has not paid|unpaid|still owes/i],
     reference: {
       calls: [query({ table: "payment_requests", columns: ["description", "status", "paid_at"], where: [{ column: "description", op: "contains", value: "duct" }] })],
-      writes: "Its status is [[L1.1.status]], since [[L1.1.paid_at]].",
+      writes: "Its status is [[L1.1.status]], paid [[L1.1.paid_at]].",
     },
   },
   {

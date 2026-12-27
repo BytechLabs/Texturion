@@ -207,6 +207,86 @@ export function louStandingProblem(word: string): string {
   return `Your own words say how something stands ("${word}"). After a lookup that is the record's to say: show its status or its time by reference and leave the word out. Loonext writes what was looked for over a list and beside a count, so a list needs no describing.`;
 }
 
+/**
+ * Words that join findings and say nothing of a record themselves. A list of the words that
+ * say how something stands can never be finished: settled, behind, ready, expired. This one
+ * can. In a sentence that shows a finding, and in a heading over one, Lou's words are these,
+ * what the records shown are called, a column shown that holds a value, a status shown, and
+ * what the lookup looked for. Whatever else there is to say is the record's to say.
+ */
+const JOINING = list(
+  `a an the this that these those here there it its i you your yours we our they their them he she his her who whom whose
+   which what is are was were be been am has have had for with on at of in to from by about as per and or so then
+   also too plus here's there's that's it's what's found see shows show showing says reads read lists list listed named
+   called titled makes gives number record records result results item items one ones still now currently far
+   le la les un une des du de ce cet cette ces voici voilà il elle ils elles on je vous nous votre vos notre nos son sa ses
+   leur leurs est sont était étaient ont avait ça cela ceci pour avec sur au aux dans en par et ou donc aussi puis comme qui
+   que qu dont trouvé trouvée trouvés trouvées voir montre indique dit lit se fait donne numéro élément éléments résultat
+   résultats encore actuellement maintenant ve re ll`,
+);
+
+/** Where a record stands in an order: true of the first row of a lookup ordered that way, and of no other. */
+const NEWEST = list("last latest newest recent dernier dernière derniers dernières récent récente");
+const OLDEST = list("first oldest earliest next upcoming premier première prochain prochaine ancien ancienne");
+
+/** Words for all of them taken together: true beside a count or a sum, and of one row never. */
+const TALLY = list("total totals together altogether sum count combined overall ensemble somme totalité");
+
+export interface LouBeside {
+  /** What the records shown stand behind: what they are called, a column shown that holds a value, a status shown, what the lookup asked for. */
+  readonly backed: ReadonlySet<string>;
+  /** The words of a column shown that holds nothing: "paid" beside an empty paid_at. */
+  readonly empty: ReadonlySet<string>;
+  /** Names that stand however they are typed: what the lookup looked for, and the person's own and the workspace's. */
+  readonly names: ReadonlySet<string>;
+  /** What the people and businesses in the rows are called. Typed with a capital, one is a name, and whether it is the right record's is another rule's to say. */
+  readonly called: ReadonlySet<string>;
+  /** When one row is shown and it is the first of a lookup ordered by a time: which end it is. */
+  readonly first: "newest" | "oldest" | null;
+  /** A count or a sum is shown. */
+  readonly tallied: boolean;
+}
+
+/**
+ * Lou's words in a sentence that shows a finding, read against what may stand there. Returns
+ * words for the model, written here, that name only words the model typed itself.
+ */
+export function louBesideProblems(text: string, beside: LouBeside): string[] {
+  const out: string[] = [];
+  const other = new Set<string>();
+  for (const typed of text.normalize("NFC").match(TOKEN) ?? []) {
+    const token = typed.toLowerCase();
+    const pieces = token.split(/['’]/).filter((piece) => piece.length > 1);
+    const capital = /^\p{Lu}/u.test(typed);
+    // What a record is called and a status it has stand for several of them too: "voicemails" for calls whose outcome is voicemail.
+    const fine = (word: string): boolean =>
+      JOINING.has(word) ||
+      beside.backed.has(word) ||
+      beside.names.has(word) ||
+      (capital && beside.called.has(word)) ||
+      (word.endsWith("s") && beside.backed.has(word.slice(0, -1)));
+    if (fine(token) || pieces.every((piece) => fine(piece))) continue;
+    const word = pieces.find((piece) => !fine(piece)) ?? token;
+    if (NEWEST.has(word) || OLDEST.has(word)) {
+      if (beside.first === (NEWEST.has(word) ? "newest" : "oldest")) continue;
+      out.push(
+        `Your own words say where a record stands in an order ("${word}"). That is true only of the first row of a lookup you ordered by a time, that way round: order the lookup, show [[L1.1.title]], or leave the word out.`,
+      );
+    } else if (TALLY.has(word)) {
+      if (!beside.tallied) out.push(`"${word}" is for all of them taken together. It stands only beside [[count L1]] or [[sum L1: column]].`);
+    } else if (beside.empty.has(word)) {
+      out.push(`Your own words say "${word}" beside a value that is empty. Show the reference alone: Loonext says what is empty.`);
+    } else other.add(word);
+  }
+  if (other.size > 0) {
+    const said = [...other].slice(0, 4).map((word) => `"${word}"`).join(", ");
+    out.push(
+      `Beside what was found, your own words only join. ${said} would say something about the record, and that is the record's to say: show its status, its time or its text by reference, or leave the word out. What fits beside a finding: joining words (the, is, has, for, with, on, from), what the records are called (task, customer), the name of a column you show that holds a value (due, status) and what the lookup looked for. What you make of it goes in a sentence of its own, with no reference in it.`,
+    );
+  }
+  return out.slice(0, 3);
+}
+
 const HOLDS = /\b(?:you have(?! to\b)|you['’]ve got|there is|there are|there['’]s|vous avez|il y a|tu as)\b/iu;
 
 /** The workspace's records, by the words people call them. */
