@@ -11899,3 +11899,10 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **Today's API keys become app tokens.** Keys made before this get 12 months' notice that they lose self-declared consent and the quiet-hours override.
 - **Signs on a connection.** "Sign in again", "Not working" and "Texts stopped" need the owner and show in amber, with a dot on the way into Settings. "Paused" and "Texts back tomorrow" are plain grey words.
 - **Order.** The foundation, then Zapier and reading for Claude and ChatGPT, then drafts, then "Create an app", then the listings. Each step stays off until a reviewer who did not build it has checked it.
+
+## D298 - merging two customers loses nothing either of them had (amends D264)
+
+- **The customer you keep stays as they are.** Their address, email address and business name are not replaced.
+- **What the other one had goes along.** Their address joins the other addresses. A second email address, another business name and other answers in the workspace's own fields join the notes, one to a line, where people read and correct them.
+- **A yes or no that differs is not copied**, because "Dog: No" under a customer who has one is worse than nothing.
+- Undo takes all of it away again.
