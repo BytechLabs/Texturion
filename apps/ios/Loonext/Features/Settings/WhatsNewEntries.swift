@@ -3,28 +3,8 @@
 let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     WhatsNewEntry(
         date: "2026-12-27",
-        title: "whatsNew.bookFromTheTaskTitle",
-        body: "whatsNew.bookFromTheTaskBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-27",
-        title: "whatsNew.crewsShareARowTitle",
-        body: "whatsNew.crewsShareARowBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-27",
-        title: "whatsNew.visitSaysWhereTitle",
-        body: "whatsNew.visitSaysWhereBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-27",
-        title: "whatsNew.plannerOpensAheadTitle",
-        body: "whatsNew.plannerOpensAheadBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-27",
-        title: "whatsNew.yesOnThePhoneTitle",
-        body: "whatsNew.yesOnThePhoneBody"
+        title: "whatsNew.olderIphonesTitle",
+        body: "whatsNew.olderIphonesBody"
     ),
     WhatsNewEntry(
         date: "2026-12-26",
@@ -60,5 +40,30 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2026-12-26",
         title: "whatsNew.planTheWeekTitle",
         body: "whatsNew.planTheWeekBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
+        title: "whatsNew.tasksOneListTitle",
+        body: "whatsNew.tasksOneListBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
+        title: "whatsNew.plannerOneWeekTitle",
+        body: "whatsNew.plannerOneWeekBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
+        title: "whatsNew.bookedVisitsReachCustomersTitle",
+        body: "whatsNew.bookedVisitsReachCustomersBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
+        title: "whatsNew.leadSourcesCardTitle",
+        body: "whatsNew.leadSourcesCardBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
+        title: "whatsNew.setupInTheAppTitle",
+        body: "whatsNew.setupInTheAppBody"
     ),
 ]
