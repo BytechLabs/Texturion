@@ -21,6 +21,7 @@
 --     addresses of a deleted contact, a file whose text or task is gone.
 --   * A call whose voicemail was deleted is not read. A rule can hide a row and not a
 --     column, and the transcript is the part that was thrown away.
+--   * A customer that was merged into another is not read as a second customer.
 --
 -- A row that hangs off another is seen only when the row it hangs off is seen, and
 -- that question runs under these same rules. It is asked for everybody, whether or
@@ -102,7 +103,8 @@ begin
       when 'contact_addresses' then array['under contacts.contact_id']
       when 'contact_phones' then array['under contacts.contact_id']
       when 'contact_tags' then array['under contacts.contact_id']
-      when 'contacts' then array['open']
+      -- A customer that was merged into another lives on as that other one.
+      when 'contacts' then array['gone merged_into']
       when 'company_members' then array['open']
       when 'lead_sources' then array['open']
       when 'member_time_off' then array['open']

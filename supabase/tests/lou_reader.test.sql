@@ -311,7 +311,8 @@ end $$;
 -- What the app keeps from a plain member is not Lou's either: who is kept off
 -- which line, a teammate's private note and sign-in state, what a provider
 -- answered, and what a line the person may not see was last used for. For the
--- crew list and the numbers the whole of what Lou reads is written down here.
+-- crew list, the numbers and the ratings the whole of what Lou reads is written
+-- down here.
 do $$
 declare
   bad text;
@@ -339,6 +340,7 @@ begin
   for pinned in
     select * from (values
       ('company_members', 'company_id, created_at, deactivated_at, id, role, user_id'),
+      ('job_ratings', 'answered_at, asked_at, company_id, contact_id, conversation_id, created_at, id, score, task_id'),
       ('phone_numbers', 'company_id, country, created_at, id, label, number_e164, status, timezone')
     ) as l(relname, cols)
   loop
@@ -683,9 +685,15 @@ insert into public.contacts (id, company_id, phone_e164, deleted_at)
 values ('10000000-0000-4000-8000-0000000000d3', '10000000-0000-4000-8000-0000000000a1', '+15555550103', null),
        ('10000000-0000-4000-8000-0000000000d4', '10000000-0000-4000-8000-0000000000a1', '+15555550104', now());
 
+-- d5 was merged into d1: it has no deleted_at, and it is not a customer any more.
+insert into public.contacts (id, company_id, phone_e164, merged_into, merged_at)
+values ('10000000-0000-4000-8000-0000000000d5', '10000000-0000-4000-8000-0000000000a1', '+15555550105',
+        '10000000-0000-4000-8000-0000000000d1', now());
+
 insert into public.contact_phones (id, company_id, contact_id, phone_e164)
 values ('10000000-0000-4000-8000-0000000000c1', '10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-0000000000d1', '+15555550111'),
-       ('10000000-0000-4000-8000-0000000000c2', '10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-0000000000d4', '+15555550112');
+       ('10000000-0000-4000-8000-0000000000c2', '10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-0000000000d4', '+15555550112'),
+       ('10000000-0000-4000-8000-0000000000c5', '10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-0000000000d5', '+15555550115');
 
 insert into public.contact_addresses (id, company_id, contact_id, address)
 values ('10000000-0000-4000-8000-0000000000c3', '10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-0000000000d1', '1 Sample Street'),
@@ -764,6 +772,8 @@ begin
       ('a phone of the deleted contact', 'contact_phones', 'contact_id', '10000000-0000-4000-8000-0000000000d4', 0),
       ('an address of the deleted contact', 'contact_addresses', 'contact_id', '10000000-0000-4000-8000-0000000000d4', 0),
       ('a tag of the deleted contact', 'contact_tags', 'contact_id', '10000000-0000-4000-8000-0000000000d4', 0),
+      ('a customer that was merged into another', 'contacts', 'id', '10000000-0000-4000-8000-0000000000d5', 0),
+      ('a phone of the merged customer', 'contact_phones', 'contact_id', '10000000-0000-4000-8000-0000000000d5', 0),
       -- The twins that were kept.
       ('a kept note', 'messages', 'id', '10000000-0000-4000-8000-000000000035', 1),
       ('the file on a kept note', 'message_attachments', 'id', '10000000-0000-4000-8000-000000000042', 1),
