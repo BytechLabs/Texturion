@@ -1,21 +1,16 @@
 "use client";
 
-import { Check, CheckCheck, MailOpen, ShieldAlert, Trash2, UserPlus } from "lucide-react";
+import { Check, CheckCheck, MailOpen, ShieldAlert, Tag, Trash2, UserPlus } from "lucide-react";
 
 import { MemberAvatar, useMemberNames } from "@/components/inbox/member-avatar";
 import { SelectionBar } from "@/components/ui/selection-bar";
 import { TagChecklist } from "@/components/ui/tag-checklist";
-import {
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useT } from "@/i18n/provider";
 import { useTags } from "@/lib/api/tags";
 import { canEscalate, isEmpty, selectionCount } from '@/lib/inbox/bulk-selection';
 import type { BulkSelection } from '@/lib/inbox/bulk-selection';
+import type { RecordAction } from "@/lib/record-actions/types";
 
 /**
  * #275 — the selection bar over the inbox list.
@@ -81,6 +76,83 @@ export function BulkBar({
     selection.mode === "ids" &&
     loadedIds.length > 0 &&
     !loadedIds.every((id) => selection.ids.has(id));
+  const actions: RecordAction[] = [
+    {
+      id: "select-loaded",
+      label: t("inbox.bulkSelectAllLoaded", { count: loadedIds.length }),
+      icon: CheckCheck,
+      group: "primary",
+      allowed: showSelectLoaded,
+      onSelect: onSelectLoaded,
+    },
+    {
+      id: "select-matching",
+      // Explicit, and it says what it will do rather than "Select all".
+      label: t("inbox.bulkSelectAllMatching"),
+      icon: CheckCheck,
+      group: "primary",
+      allowed: showEscalate,
+      onSelect: onSelectAllMatching,
+    },
+    {
+      id: "read",
+      label: t("inbox.bulkMarkRead"),
+      icon: MailOpen,
+      group: "state",
+      allowed: hasPicked,
+      onSelect: onMarkRead,
+    },
+    {
+      id: "assign",
+      label: t("inbox.bulkAssignTo"),
+      icon: UserPlus,
+      group: "state",
+      allowed: hasPicked,
+      panel: (
+        <>
+          {[...memberNames.entries()].map(([userId, name]) => (
+            <DropdownMenuItem key={userId} onSelect={() => onAssign(userId)}>
+              <MemberAvatar name={name} memberId={userId} />
+              {name}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuItem onSelect={() => onAssign(null)}>{t("inbox.bulkNobody")}</DropdownMenuItem>
+        </>
+      ),
+    },
+    {
+      id: "tags",
+      label: t("inbox.bulkTags"),
+      icon: Tag,
+      group: "state",
+      allowed: hasPicked && (tags.data?.data.length ?? 0) > 0,
+      panel: (
+        <TagChecklist
+          tags={tags.data?.data ?? []}
+          itemTagIds={selectedTagIds}
+          selectionKey={selection.mode === "ids" ? [...selection.ids].toSorted().join(",") : "filter"}
+          onToggle={(tag, action) => onTag(tag.id, action)}
+        />
+      ),
+    },
+    {
+      id: "spam",
+      label: t("inbox.bulkSpam"),
+      icon: ShieldAlert,
+      group: "danger",
+      allowed: hasPicked,
+      onSelect: onSpam,
+    },
+    {
+      id: "delete",
+      label: t("trash.bulkDelete"),
+      icon: Trash2,
+      group: "danger",
+      allowed: hasPicked && onDelete !== undefined,
+      destructive: true,
+      onSelect: onDelete,
+    },
+  ];
 
   return (
     <SelectionBar
@@ -94,69 +166,7 @@ export function BulkBar({
         disabled: !hasPicked,
         onPress: onClose,
       }}
-      menu={
-        <>
-          {showSelectLoaded && (
-            <DropdownMenuItem onSelect={onSelectLoaded}>
-              <CheckCheck strokeWidth={1.75} aria-hidden />
-              {t("inbox.bulkSelectAllLoaded", { count: loadedIds.length })}
-            </DropdownMenuItem>
-          )}
-          {showEscalate && (
-            // Explicit, and it says what it will do rather than "Select all".
-            <DropdownMenuItem onSelect={onSelectAllMatching}>
-              <CheckCheck strokeWidth={1.75} aria-hidden />
-              {t("inbox.bulkSelectAllMatching")}
-            </DropdownMenuItem>
-          )}
-          {hasPicked && (
-            <>
-              {(showSelectLoaded || showEscalate) && <DropdownMenuSeparator />}
-              <DropdownMenuItem onSelect={onMarkRead}>
-                <MailOpen strokeWidth={1.75} aria-hidden />
-                {t("inbox.bulkMarkRead")}
-              </DropdownMenuItem>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  <UserPlus strokeWidth={1.75} aria-hidden />
-                  {t("inbox.bulkAssignTo")}
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="max-h-72 overflow-y-auto">
-                  {[...memberNames.entries()].map(([userId, name]) => (
-                    <DropdownMenuItem key={userId} onSelect={() => onAssign(userId)}>
-                      <MemberAvatar name={name} memberId={userId} />
-                      {name}
-                    </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuItem onSelect={() => onAssign(null)}>
-                    {t("inbox.bulkNobody")}
-                  </DropdownMenuItem>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-              {(tags.data?.data.length ?? 0) > 0 && (
-                <TagChecklist
-                  submenuLabel={t("inbox.bulkTags")}
-                  tags={tags.data?.data ?? []}
-                  itemTagIds={selectedTagIds}
-                  selectionKey={selection.mode === "ids" ? [...selection.ids].toSorted().join(",") : "filter"}
-                  onToggle={(tag, action) => onTag(tag.id, action)}
-                />
-              )}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={onSpam}>
-                <ShieldAlert strokeWidth={1.75} aria-hidden />
-                {t("inbox.bulkSpam")}
-              </DropdownMenuItem>
-              {onDelete && (
-                <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-                  <Trash2 strokeWidth={1.75} aria-hidden />
-                  {t("trash.bulkDelete")}
-                </DropdownMenuItem>
-              )}
-            </>
-          )}
-        </>
-      }
+      actions={actions}
     />
   );
 }

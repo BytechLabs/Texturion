@@ -8,7 +8,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MergeDialog } from "@/components/contacts/duplicate-contacts";
 import { SelectionBar } from "@/components/ui/selection-bar";
 import { TagChecklist } from "@/components/ui/tag-checklist";
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
 import { useBulkContacts } from '@/lib/api/contacts';
@@ -18,6 +17,7 @@ import { ApiError } from "@/lib/api/error";
 import { useTags } from "@/lib/api/tags";
 import type { ContactListItem } from "@/lib/api/types";
 import { useCanDeleteRecords, useDeletedToast } from "@/lib/hooks/use-records-delete";
+import type { RecordAction } from "@/lib/record-actions/types";
 
 /**
  * #695 - the selection bar over the customer list.
@@ -108,7 +108,6 @@ export function ContactsBulkBar({
         }
       : null;
 
-  const hasMenu = selected.length > 0 && (canExport || canDeleteRecords || (canMerge && mergePair !== null));
   const exportSelected = () =>
     exportContacts.mutate(
       { q: "", ids },
@@ -117,6 +116,34 @@ export function ContactsBulkBar({
           toast.error(cause instanceof ApiError ? cause.message : t("contacts.exportFailed")),
       },
     );
+
+  const actions: RecordAction[] = [
+    {
+      id: "export",
+      label: t("contacts.bulkExport"),
+      icon: Download,
+      group: "state",
+      allowed: selected.length > 0 && canExport,
+      onSelect: exportSelected,
+    },
+    {
+      id: "merge",
+      label: t("contacts.bulkMerge"),
+      icon: Merge,
+      group: "state",
+      allowed: canMerge && mergePair !== null,
+      onSelect: () => setMerging(mergePair),
+    },
+    {
+      id: "delete",
+      label: t("contacts.bulkDelete"),
+      icon: Trash2,
+      group: "danger",
+      allowed: selected.length > 0 && canDeleteRecords,
+      destructive: true,
+      onSelect: () => setConfirmingDelete(true),
+    },
+  ];
 
   return (
     <>
@@ -144,33 +171,7 @@ export function ContactsBulkBar({
               }
             : undefined
         }
-        menu={
-          hasMenu && (
-            <>
-              {canExport && (
-                <DropdownMenuItem onSelect={exportSelected}>
-                  <Download strokeWidth={1.75} aria-hidden />
-                  {t("contacts.bulkExport")}
-                </DropdownMenuItem>
-              )}
-              {canMerge && mergePair && (
-                <DropdownMenuItem onSelect={() => setMerging(mergePair)}>
-                  <Merge strokeWidth={1.75} aria-hidden />
-                  {t("contacts.bulkMerge")}
-                </DropdownMenuItem>
-              )}
-              {canDeleteRecords && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem variant="destructive" onSelect={() => setConfirmingDelete(true)}>
-                    <Trash2 strokeWidth={1.75} aria-hidden />
-                    {t("contacts.bulkDelete")}
-                  </DropdownMenuItem>
-                </>
-              )}
-            </>
-          )
-        }
+        actions={actions}
       />
 
       <MergeDialog pair={merging} onClose={() => setMerging(null)} />

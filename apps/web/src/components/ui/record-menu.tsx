@@ -133,7 +133,7 @@ function Item({ action, variant, onOpen }: {
       </kit.Label>
     );
   }
-  if (action.submenu ?? action.inside) {
+  if (action.submenu ?? action.inside ?? action.panel) {
     if (onOpen) {
       return (
         <kit.Item
@@ -153,7 +153,7 @@ function Item({ action, variant, onOpen }: {
           {icon}
           {action.label}
         </kit.SubTrigger>
-        <kit.SubContent>
+        <kit.SubContent className="max-h-72 overflow-y-auto">
           <Choices action={action} variant={variant} />
         </kit.SubContent>
       </kit.Sub>
@@ -193,6 +193,7 @@ function Item({ action, variant, onOpen }: {
 /** What is behind a line, mounted only while it is open. */
 function Choices({ action, variant }: { action: RecordAction; variant: Variant }) {
   const kit = KITS[variant];
+  if (action.panel) return action.panel;
   if (action.inside) {
     return action.inside.map((inner) => <Item key={inner.id} action={inner} variant={variant} />);
   }
