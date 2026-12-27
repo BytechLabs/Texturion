@@ -203,7 +203,6 @@ feature cannot ship undisclosed.
 | Third party | What reaches them | Why |
 |---|---|---|
 | **Telnyx** | Phone numbers, message content, call audio | They are the carrier. There is no texting without them |
-| **Supabase / AWS us-east-1** | Everything stored | Database, auth and file storage, until the move to Amazon and Cloudflare is finished |
 | **Cloudflare** | Every stored file (R2, eastern North America), everything in transit and the Worker runtime. Workers AI also receives message threads (suggested replies and conversation catch-ups), message text (task details), voicemail audio (transcripts), voicemail transcripts (suggested replies, voicemail intake and job addresses), and a crew member's own dictation after a call (call wrap-ups). Voicemail intake defaults to off. | Hosting and AI. Workers AI runs in the same account and network boundary. |
 | **Stripe** | Billing identifiers, no card data held by us | Payments |
 | **Amazon Web Services** | Everything stored but files (us-east-2); email addresses and notification copy | Database, sign-in, transactional email (D266) |
@@ -212,6 +211,8 @@ feature cannot ship undisclosed.
 | **PostHog** | Cookieless event counts from the web app, and scrubbed error reports (stack traces, request ids) from the web app, the API Worker and both mobile apps. No message content, names, or numbers | Product analytics and error tracking (D146) |
 
 ---
+
+Supabase (AWS us-east-1), our earlier database and file storage, keeps a copy of everything stored from before the move until it is deleted.
 
 Web and Android fetch map tiles from the OpenStreetMap Foundation. The map uses saved coordinates. Automatic lookup of contact and task street addresses is paused.
 

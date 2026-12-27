@@ -60,18 +60,17 @@ const SUBPROCESSORS = SUBPROCESSORS_BODY + SUBPROCESSORS_COPY;
 /**
  * Every third party, with the token each surface spells it with.
  *
- * The two spellings differ legitimately ("Supabase (on AWS)" vs
- * "Supabase / AWS us-east-1"), so the roster names the pairing rather than
+ * The two spellings differ legitimately ("Google" vs
+ * "Firebase Cloud Messaging"), so the roster names the pairing rather than
  * pretending the strings match. Declaring it here is the point: a NEW vendor added
  * to one document and not the other fails the count assertion below, and a vendor
  * added to neither fails nothing — which is correct, because it does not exist.
  */
 const VENDORS: { token: string; why: string }[] = [
   { token: "Telnyx", why: "the carrier: numbers, message content, call audio" },
-  { token: "Supabase", why: "database, sign-in and files, until the move is finished" },
   { token: "Cloudflare", why: "hosting, the Worker runtime, stored files, and Workers AI" },
   { token: "Stripe", why: "payments" },
-  { token: "Amazon Web Services", why: "database, sign-in, transactional email" },
+  { token: "Amazon Web Services", why: "database, sign-in, email" },
   { token: "Resend", why: "transactional email" },
   { token: "Google", why: "push to Android" },
   { token: "PostHog", why: "product analytics and error monitoring, every client" },
@@ -128,6 +127,11 @@ describe("#438 — DATA-INVENTORY.md and the subprocessors page name the same th
       "The subprocessors page has an entry the roster above does not list. Add it " +
         "to VENDORS and to DATA-INVENTORY.md.",
     ).toHaveLength(VENDORS.length);
+  });
+
+  it("says on both surfaces who keeps the copy from before the move", () => {
+    expect(INVENTORY).toMatch(/Supabase[^.]*until it is deleted/);
+    expect(SUBPROCESSORS).toMatch(/Supabase[^"]*until we delete it/);
   });
 
   it("discloses Workers AI on BOTH surfaces, which is the #389 divergence itself", () => {

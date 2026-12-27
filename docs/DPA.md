@@ -117,7 +117,10 @@ for this contract to disclose to one.
 
 ## 6. Sub-processors
 
-Current list, kept public and current: **Telnyx, Stripe, Supabase, Cloudflare, Amazon Web Services, Resend, Google, PostHog**
+Current list, kept public and current: **Telnyx, Stripe, Amazon Web Services, Cloudflare, Resend, Google, PostHog**
+
+Supabase was used before. It keeps a full copy of the data from before our
+move, in the United States, until we delete it.
 
 Web and Android maps load tiles from the OpenStreetMap Foundation. Automatic
 lookup of saved street addresses is paused.

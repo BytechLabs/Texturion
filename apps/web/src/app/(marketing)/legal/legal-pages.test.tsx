@@ -311,7 +311,6 @@ describe("privacy: the AI and sharing sections match the ledgers they summarize"
       const vendors = [
         "Telnyx",
         "Stripe",
-        "Supabase",
         "Cloudflare",
         "Amazon Web Services",
         "Resend",

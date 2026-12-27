@@ -54,7 +54,7 @@ export const legalPrivacyEn = {
   smsConsentBody:
     "When a business starts a conversation with a new contact, Loonext records that consent was attested, a name and a date. When someone texts STOP, the opt-out is recorded and future sends to that number are blocked.",
   whereOne:
-    "Our database and sign-in run on Amazon Web Services in its {region} region in the **United States**. Stored files, such as photos and voicemails, are kept with Cloudflare in eastern North America. This includes data sent to Loonext from Canada.",
+    "Our database and sign-in run on Amazon Web Services in its {region} region in the **United States**, also for businesses in Canada. Stored files, such as photos and voicemails, are kept with Cloudflare in eastern North America, which can be the United States or Canada. Supabase, which we used before, keeps a copy from before our move until we delete it.",
   whereTwo:
     "**AI processing.** {location} This applies to data sent by the features in section 7 while a request is being answered. {retention}",
   whereThree:
@@ -178,7 +178,7 @@ export const legalPrivacyFr: Translated<typeof legalPrivacyEn> = {
   smsConsentBody:
     "Lorsqu'une entreprise amorce une conversation avec un nouveau contact, Loonext consigne que le consentement a été attesté, un nom et une date. Lorsqu'une personne répond STOP par texto, le retrait est consigné et les envois futurs vers ce numéro sont bloqués.",
   whereOne:
-    "Notre base de données et la connexion fonctionnent chez Amazon Web Services, dans sa région {region} aux **États-Unis**. Les fichiers stockés, comme les photos et les messages vocaux, sont chez Cloudflare, dans l’est de l’Amérique du Nord. Cela comprend les données transmises à Loonext depuis le Canada.",
+    "Notre base de données et l’authentification fonctionnent chez Amazon Web Services, dans sa région {region} aux **États-Unis**, aussi pour les entreprises du Canada. Les fichiers stockés, comme les photos et les messages vocaux, sont chez Cloudflare, dans l’est de l’Amérique du Nord, ce qui peut être aux États-Unis ou au Canada. Supabase, que nous utilisions auparavant, garde une copie d’avant notre déménagement jusqu’à ce que nous la supprimions.",
   whereTwo:
     "**Traitement par l’IA.** {location} Cela concerne les données envoyées par les fonctions de la section 7 pendant le traitement de la requête. {retention}",
   whereThree:

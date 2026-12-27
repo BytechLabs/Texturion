@@ -21,7 +21,7 @@ export const securityEn = {
   claimRegionTitle: "Where your data is stored",
   claimRegionBefore:
     "Our database and sign-in run in the United States, on Amazon Web Services in the",
-  claimRegionAfter: "region. Stored files, such as photos and voicemails, are kept with Cloudflare in eastern North America. How we handle personal information is in our",
+  claimRegionAfter: "region. Stored files, such as photos and voicemails, are kept with Cloudflare in eastern North America. Supabase, which we used before, keeps a copy until we delete it. How we handle personal information is in our",
   privacyLink: "privacy policy",
   claimSubprocessorsTitle: "Sub-processors listed publicly",
   claimSubprocessorsBefore:
@@ -81,9 +81,9 @@ export const securityFr: Translated<typeof securityEn> = {
     "Nous excluons le contenu des messages, les noms, les adresses et les numéros de téléphone de la surveillance des erreurs et de l'analyse du produit (PostHog). Les rapports d'erreur retirent le corps des requêtes et réponses et masquent les formes de numéros et d'adresses courriel; les analyses enregistrent seulement des événements, des comptes et des identifiants, jamais le texte des messages.",
   claimRegionTitle: "Où vos données sont stockées",
   claimRegionBefore:
-    "Notre base de données et la connexion sont aux États-Unis, chez Amazon Web Services, dans la région",
+    "La région",
   claimRegionAfter:
-    "et les fichiers stockés, comme les photos et les messages vocaux, sont chez Cloudflare, dans l'est de l'Amérique du Nord. Notre façon de traiter les renseignements personnels est décrite dans notre",
+    "d'Amazon Web Services, aux États-Unis, garde notre base de données et l'authentification. Les fichiers stockés, comme les photos et les messages vocaux, sont chez Cloudflare, dans l'est de l'Amérique du Nord. Supabase, que nous utilisions auparavant, garde une copie jusqu'à ce que nous la supprimions. Notre façon de traiter les renseignements personnels est décrite dans notre",
   privacyLink: "politique de confidentialité",
   claimSubprocessorsTitle: "La liste des sous-traitants est publique",
   claimSubprocessorsBefore:
