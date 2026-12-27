@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "onMyWayFromTask",
+      "date": "2026-12-27",
+      "href": "/tasks",
+      "en": {
+        "title": "Say you’re on your way from the task",
+        "body": "On the day of a visit, open the task and press On my way beside the customer’s name. Pick how many minutes, and they get the text. The task then tells everybody who is on the way, and about when."
+      },
+      "fr": {
+        "title": "Dites « En route » depuis la tâche",
+        "body": "Le jour de la visite, ouvrez la tâche et touchez En route à côté du nom du client. Choisissez les minutes et le client reçoit le texto. La tâche dit ensuite à tout le monde qui est en route, et vers quelle heure."
+      }
+    },
+    {
       "id": "doThisAgain",
       "date": "2026-12-27",
       "href": "/tasks",

@@ -3,7 +3,7 @@
 import { CalendarClock, ChevronRight } from "lucide-react";
 
 import { LEAD_TONES } from "@/components/thread/lead-tone";
-import { NextStep } from "@/components/thread/use-money";
+import { NextStep } from "@/components/thread/next-step";
 import type { LeadLine } from "@/components/thread/use-work";
 import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/utils";

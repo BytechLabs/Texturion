@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.onMyWayFromTaskTitle" to "Say you’re on your way from the task",
+        "whatsNew.onMyWayFromTaskBody" to "On the day of a visit, open the task and press On my way beside the customer’s name. Pick how many minutes, and they get the text. The task then tells everybody who is on the way, and about when.",
         "whatsNew.doThisAgainTitle" to "Yearly work comes back by itself",
         "whatsNew.doThisAgainBody" to "Finished a yearly service? Open the task, press Do this again and pick every 3 months, every 6 months or every year. It comes back by itself with the customer and the address, and opens the last one with its photos.",
         "whatsNew.weekCarriesOnTitle" to "Next week from last week",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.plannerOpensAheadBody" to "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Book all keeps weekends free until you say you work them.",
         "whatsNew.quotesFollowUpTitle" to "Quotes follow up for you",
         "whatsNew.quotesFollowUpBody" to "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
-        "whatsNew.forYouInOneListTitle" to "For you is one short list",
-        "whatsNew.forYouInOneListBody" to "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.onMyWayFromTaskTitle" to "Dites « En route » depuis la tâche",
+        "whatsNew.onMyWayFromTaskBody" to "Le jour de la visite, ouvrez la tâche et touchez En route à côté du nom du client. Choisissez les minutes et le client reçoit le texto. La tâche dit ensuite à tout le monde qui est en route, et vers quelle heure.",
         "whatsNew.doThisAgainTitle" to "L’entretien annuel revient tout seul",
         "whatsNew.doThisAgainBody" to "Un entretien annuel est terminé? Ouvrez la tâche, touchez Refaire cette tâche, puis tous les 3 mois, tous les 6 mois ou chaque année. Elle revient avec le client et l’adresse, et ouvre la dernière avec ses photos.",
         "whatsNew.weekCarriesOnTitle" to "La semaine prochaine, comme celle d’avant",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.plannerOpensAheadBody" to "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi, pas une semaine finie. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
         "whatsNew.quotesFollowUpTitle" to "Les devis font leur propre suivi",
         "whatsNew.quotesFollowUpBody" to "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
-        "whatsNew.forYouInOneListTitle" to "Pour vous tient en une courte liste",
-        "whatsNew.forYouInOneListBody" to "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
     )
 }

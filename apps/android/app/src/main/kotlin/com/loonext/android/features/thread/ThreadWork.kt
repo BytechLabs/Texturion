@@ -35,6 +35,7 @@ import com.loonext.android.features.tasks.taskClock
 import com.loonext.android.features.tasks.taskWhen
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.LoadState
+import java.time.Instant
 import java.time.ZonedDateTime
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -261,10 +262,7 @@ internal fun rememberThreadWork(
         money = money,
         tasks = open,
         now = now,
-        coming = coming?.takeIf { it.driving }?.let {
-            val time = "time" to taskClock(it.thereAt.atZone(now.zone), locale).replace(' ', '\u00A0')
-            if (it.by == meUserId) t("thread.leadYouOnTheWay", time) else t("thread.leadOnTheWay", "name" to (names[it.by] ?: teammate), time)
-        },
+        coming = coming?.takeIf { it.driving }?.let { onTheWayWords(it.thereAt, now, names[it.by] ?: teammate, isMe = it.by == meUserId) },
         left = coming != null,
         canWrite = canWrite,
         onDone = controller::toggleTaskDone,
@@ -461,6 +459,13 @@ private fun onMyWayStep(controller: ThreadController, onText: suspend (String) -
         heading = t(OnMyWay.Copy.PROMPT),
         actions = OnMyWay.PRESETS.map { minutes -> LineAction(OnMyWay.presetLabel(minutes)) { sending = minutes } },
     )
+}
+
+/** "Sam arrives about 9:20 AM". */
+@Composable
+internal fun onTheWayWords(thereAt: Instant, now: ZonedDateTime, name: String, isMe: Boolean): String {
+    val time = "time" to taskClock(thereAt.atZone(now.zone), LocalAppLocale.current).replace(' ', '\u00A0')
+    return if (isMe) t("thread.leadYouOnTheWay", time) else t("thread.leadOnTheWay", "name" to name, time)
 }
 
 /** "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it. */
