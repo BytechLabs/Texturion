@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
+import { sendEach } from "@/lib/api/send-each";
 import { useChangeChecklist } from "@/lib/api/tasks";
 import type { ChecklistChange } from "@/lib/api/tasks";
 import type { ChecklistLine, TaskDetail } from "@/lib/api/types";
@@ -26,7 +27,7 @@ export function TaskChecklist({ task, readOnly = false }: { task: Pick<TaskDetai
   const { checklist: lines = [] } = task;
 
   const send = (next: ChecklistChange) =>
-    change.mutate(next, {
+    sendEach(change, next, {
       onError: (error) => {
         const isFull = error instanceof ApiError && error.code === "conflict";
         toast.error(t(isFull ? "apiRefusals.checklistFull" : "tasks.updateFailed"));

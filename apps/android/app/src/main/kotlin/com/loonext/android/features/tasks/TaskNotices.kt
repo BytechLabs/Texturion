@@ -10,6 +10,8 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.showOpen
 import com.loonext.android.ui.common.showUndo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * #724: what just happened to a task, said after the form or screen it happened on
@@ -24,6 +26,11 @@ data class TaskNotice(
     /** Offers to take it back. */
     val undo: (suspend () -> Unit)? = null,
 )
+
+/** Sends a change that goes through even when the screen it was pressed on closes right away. */
+internal fun AppGraph.finish(change: suspend () -> Unit) {
+    appScope.launch(Dispatchers.Main.immediate) { change() }
+}
 
 @Composable
 fun TaskNoticeHost(

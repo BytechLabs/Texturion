@@ -20,6 +20,7 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import java.util.UUID
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
@@ -140,6 +141,9 @@ internal data class BookingChange(
     /** Do the same to the visits after this one, for a task that repeats. */
     val later: Boolean? = null,
     val repeat: BookingRepeat? = null,
+    /** Only in Undo, sent back as it came: what each repeat said before, and when that was saved. */
+    val series: JsonElement? = null,
+    val saved_at: String? = null,
 )
 
 /**
@@ -202,6 +206,8 @@ private data class SaveBookings(
     val texts: List<String>?,
     val later: Boolean?,
     val repeat: BookingRepeat?,
+    val series: JsonElement?,
+    val saved_at: String?,
 )
 
 /** One visit of a day being moved, where it lands. */
@@ -332,7 +338,7 @@ internal class PlannerApi(
         "/v1/planner/bookings",
         SaveBookings(
             monday.toString(), LOADED_DAYS, task, change.save, change.remove, change.assignees, change.reminders,
-            change.texts, change.later, change.repeat,
+            change.texts, change.later, change.repeat, change.series, change.saved_at,
         ),
         companyId,
     )

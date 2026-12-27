@@ -179,6 +179,9 @@ struct BookingChange: Codable, Equatable, Sendable {
     /// Do the same to the visits after this one, for a task that repeats.
     var later: Bool? = nil
     var `repeat`: BookingRepeat? = nil
+    /// Only in Undo, sent back as it came: what each repeat said before, and when that was saved.
+    var series: JSONValue? = nil
+    var saved_at: String? = nil
 
     /// Takes these off the schedule, and with `later` the visits after them.
     static func removing(_ bookings: [PlannerBooking], later: Bool) -> BookingChange {
@@ -207,6 +210,8 @@ struct BookingsRequest: Encodable, Sendable {
     let texts: [String]?
     let later: Bool?
     let `repeat`: BookingRepeat?
+    let series: JSONValue?
+    let saved_at: String?
 
     init(day: String, task: String? = nil, change: BookingChange) {
         self.day = day
@@ -218,6 +223,8 @@ struct BookingsRequest: Encodable, Sendable {
         texts = change.texts
         later = change.later
         `repeat` = change.repeat
+        series = change.series
+        saved_at = change.saved_at
     }
 }
 
