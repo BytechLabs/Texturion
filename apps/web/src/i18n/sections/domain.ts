@@ -277,8 +277,8 @@ export const domainEn = {
   scheduledNothingWaiting: "Nothing is waiting to send. Anything you schedule shows up here.",
   scheduledPickerReassurance: "You can change or cancel it any time before it goes.",
   scheduledPresetCustom: "Pick a time",
-  scheduledPresetMonday: "Monday, 8:00 AM",
-  scheduledPresetTomorrow: "Tomorrow, 8:00 AM",
+  scheduledPresetMonday: "Monday, 8 AM",
+  scheduledPresetTomorrow: "Tomorrow, 8 AM",
   scheduledQuietHoursChoice: "You can send it anyway, or pick a time in their morning.",
   scheduledQuietHoursUnknown: "That time is inside this customer's quiet hours.",
 
