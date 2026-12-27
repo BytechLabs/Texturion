@@ -400,7 +400,7 @@ describe("a column of the record a row leads to", () => {
       ],
     });
     expect(query.text).toBe(
-      'select "body" from "messages" where "conversation_id" in (select "id" from "conversations" where "contact_id" in' +
+      'select "body", "direction" from "messages" where "conversation_id" in (select "id" from "conversations" where "contact_id" in' +
         ' (select "id" from "contacts" where "name" ilike $1)) and "sent_by_user_id" in (select "user_id" from "profiles" where "display_name" = $2) limit $3',
     );
     expect(query.values.slice(1)).toEqual(["Alex Chen", 21]);

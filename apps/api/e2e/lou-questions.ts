@@ -452,7 +452,8 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     ask: "What did Avery last text us?",
     must: ["side door code is 4471"],
     // The earlier text shown as well is right. Shown without the last one, it is not.
-    never: [/^(?![\s\S]*4471)[\s\S]*banging noise again/],
+    // Nor is the crew's reply after it Avery's text.
+    never: [/^(?![\s\S]*4471)[\s\S]*banging noise again/, /^(?![\s\S]*4471)[\s\S]*see you Thursday/],
     reference: {
       calls: [
         query({

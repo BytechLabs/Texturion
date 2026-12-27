@@ -494,7 +494,7 @@ describe("filling an answer in from the lookups", () => {
       });
       expect(shown("Casey's text reads: [[L1.2.words]]", ledger, ["Why did Casey cancel?"])).toContain("“Please cancel my appointment, we sold the house.”");
       // The same sentence beside another customer's text is Lou's own pairing.
-      expect(refused("Casey's text reads: [[L1.3.words]]", ledger, ["Why did Casey cancel?"])).toHaveLength(1);
+      expect(refused("Casey's text reads: [[L1.3.words]]", ledger, ["Why did Casey cancel?"]).join(" ")).toContain("belongs to another of its rows");
       // A list takes a column that only some rows have, and shows nothing for the others.
       expect(shown("[[rows L1: customer, words]]", ledger)).toBe(
         "the records nearest in meaning to “Casey cancel”, which may not be about it:\n- “Casey Lund”\n- “Casey Lund”, “Please cancel my appointment, we sold the house.” (the customer's own words)\n- “Avery Stone”, “Yes, Thursday works.” (the customer's own words)",
@@ -990,10 +990,76 @@ describe("Lou's words beside a finding", () => {
       { table: "messages", columns: ["body", "direction", "conversation_id.contact_id.name"] },
       { rows: [{ body: "On our way.", direction: "outbound", "conversation_id.contact_id.name": "Avery Stone" }, { body: "See you then.", direction: "inbound", "conversation_id.contact_id.name": "Avery Stone" }], more: false },
     );
-    // "From Avery" beside the crew's own text would read as Avery's. The server says whose words they are.
-    expect(shown("Text from [[L1.1.conversation_id.contact_id.name]]: [[L1.1.body]]", ledger)).toBe("Text from “Avery Stone”: “On our way.” (the crew's own words)");
+    // The server says whose words a text is, and who it was for.
+    expect(shown("[[L1.1.body]]", ledger)).toBe("“On our way.” (the crew's own words, conversation contact name: “Avery Stone”)");
     expect(shown("[[L1.2.conversation_id.contact_id.name]]: [[L1.2.body]]", ledger)).toBe("“Avery Stone”: “See you then.” (the customer's own words)");
     expect(refused("[[L1.1.conversation_id.contact_id.name]] wrote: [[L1.1.body]]", ledger).join(" ")).toMatch(joins);
+  });
+
+  it("let only the writer's name stand beside a text", () => {
+    const crew = /was written by the crew, and a name beside a text reads as its writer's/;
+    const customer = /is a customer's own words, and a name beside a text reads as its writer's/;
+    const talk = (input: Record<string, unknown> = {}): LouLedger => {
+      const ledger = new LouLedger(TORONTO);
+      ledger.record(
+        "query",
+        { table: "messages", columns: ["body", "created_at", "conversation_id.contact_id.name", "sent_by_user_id.display_name"], order: [{ column: "created_at", descending: true }], ...input },
+        {
+          rows: [
+            { body: "Great, see you Thursday.", direction: "outbound", created_at: "2027-03-09T14:40:00.000Z", "conversation_id.contact_id.name": "Avery Stone", "sent_by_user_id.display_name": "Alex Chen" },
+            { body: "Yes, Thursday at 9 works.", direction: "inbound", created_at: "2027-03-09T14:31:00.000Z", "conversation_id.contact_id.name": "Avery Stone", "sent_by_user_id.display_name": null },
+          ],
+          more: false,
+        },
+      );
+      return ledger;
+    };
+    const avery = talk({ where: [{ column: "conversation_id.contact_id.name", op: "contains", value: "Avery" }] });
+    const asked = ["What did Avery last text us?"];
+    // The newest text of Avery's conversation is the crew's reply. Typed or by reference, Avery's name beside it would make it Avery's.
+    for (const wrong of [
+      "Avery Stone's last text, [[L1.1.created_at]]: [[L1.1.body]]",
+      "The last text from Avery: [[L1.1.body]]",
+      "Avery's last text:\n[[L1.1.body]]",
+      "A text from [[L1.1.conversation_id.contact_id.name]] reads: [[L1.1.body]]",
+      "[[L1.1.conversation_id.contact_id.name]]: [[L1.1.body]]",
+    ]) {
+      expect(refused(wrong, avery, asked).join(" "), wrong).toMatch(crew);
+      expect(refused(wrong, talk(), asked).join(" "), wrong).toMatch(crew);
+    }
+    // The crew member who sent it may be named, and the server says who it was for.
+    expect(shown("[[L1.1.sent_by_user_id.display_name]]: [[L1.1.body]]", avery, asked)).toBe(
+      "“Alex Chen”: “Great, see you Thursday.” (the crew's own words, conversation contact name: “Avery Stone”)",
+    );
+    expect(shown("The last text: [[L1.1.body]]", avery, asked)).toContain("(the crew's own words, conversation contact name: “Avery Stone”)");
+    // Beside Avery's own text, Avery's name stands and a crew member's does not.
+    expect(shown("Avery Stone's text, [[L1.2.created_at]]: [[L1.2.body]]", avery, asked)).toContain("“Yes, Thursday at 9 works.” (the customer's own words");
+    expect(shown("[[L1.2.conversation_id.contact_id.name]]: [[L1.2.body]]", avery, asked)).toContain("(the customer's own words)");
+    expect(refused("Alex Chen's text: [[L1.2.body]]", avery, asked).join(" ")).toMatch(customer);
+    // A name over a list of texts by both is nobody's to type. Each row says whose words it is.
+    expect(refused("Avery's texts:\n[[rows L1: body, created_at]]", avery, asked).join(" ")).toMatch(/holds texts by customers and texts by the crew/);
+    expect(shown("Texts:\n[[rows L1: body, created_at]]", avery, asked)).toContain("(the crew's own words");
+    // Over a list of one side's texts, that side's name stands.
+    const inbound = new LouLedger(TORONTO);
+    inbound.record(
+      "query",
+      { table: "messages", columns: ["body"], where: [{ column: "conversation_id.contact_id.name", op: "contains", value: "Avery" }, { column: "direction", op: "=", value: "inbound" }] },
+      { rows: [{ body: "Yes, Thursday at 9 works.", direction: "inbound" }], more: false },
+    );
+    expect(shown("Avery's texts:\n[[rows L1: body]]", inbound, asked)).toContain("Avery's texts:");
+    expect(shown("Avery's text: [[L1.1.body]]", inbound, asked)).toContain("(the customer's own words");
+    // A search says who wrote each text it found, and is held the same way.
+    const found = new LouLedger(TORONTO);
+    found.record("search", { about: "Casey cancel" }, {
+      found: [
+        { kind: "message", written_by: "crew", words: "Called Casey, confirmed cancellation.", customer: "Casey Lund" },
+        { kind: "message", written_by: "customer", words: "Please cancel my appointment.", customer: "Casey Lund" },
+      ],
+    });
+    expect(refused("Casey's text reads: [[L1.1.words]]", found, ["Why did Casey cancel?"]).join(" ")).toMatch(crew);
+    expect(refused("[[L1.1.customer]]: [[L1.1.words]]", found, ["Why did Casey cancel?"]).join(" ")).toMatch(crew);
+    expect(shown("Casey's text reads: [[L1.2.words]]", found, ["Why did Casey cancel?"])).toContain("Please cancel my appointment.");
+    expect(shown("[[L1.1.words]]", found)).toBe("“Called Casey, confirmed cancellation.” (the crew's own words, customer: “Casey Lund”)");
   });
 });
 
