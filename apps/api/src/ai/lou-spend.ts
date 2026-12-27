@@ -1,5 +1,5 @@
 /**
- * Lou's purse: what a workspace may spend on Lou in a day and in a month (D264).
+ * Lou's purse: what a workspace may spend on Lou in a day and in a month (D267).
  *
  * Nobody sees credits. A workspace has one purse that everybody in it shares, so
  * one person can use all of it on a day the others use none. The ceilings are in

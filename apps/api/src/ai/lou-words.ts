@@ -1,5 +1,5 @@
 /**
- * Reading Lou's own words before a person sees them (D264).
+ * Reading Lou's own words before a person sees them (D267).
  *
  * A fact in an answer comes from a lookup, by reference, and the server writes
  * it. What is left is the model's own wording around the facts. This file says

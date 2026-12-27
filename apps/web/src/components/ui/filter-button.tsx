@@ -16,8 +16,8 @@ type FilterButtonProps = React.ComponentProps<typeof Button> & {
 };
 
 /**
- * #711: the Filter button every list puts beside its Views menu. It opens the
- * list's own filter popover and says how many filters are on.
+ * #711: every list's Filter button. It opens the list's own filter popover and
+ * says how many filters are on.
  *
  * The count is read out rather than hidden, so the button's visible words stay
  * inside its accessible name (WCAG 2.5.3).

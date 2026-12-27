@@ -22,18 +22,10 @@ enum TaskReferencesStrings {
             "taskRefs.relSubTask": "Sub-tasks",
             "taskRefs.removeLink": "Remove link",
             "taskRefs.stateDone": "Done",
-            "taskRefs.stateOpen": "Open",
             "taskRefs.errHasParent": "That task already has a parent. Remove the parent first.",
             "taskRefs.errRejected":
                 "That link can't be added. It would make a loop, or a task is at its "
                 + "limit of 50 links.",
-
-            // ── Linked tasks on a conversation or a contact ─────────────────
-            "taskRefs.linkedEmpty": "No linked tasks yet.",
-            "taskRefs.linkedLoadFailed": "Couldn't load the linked tasks.",
-            "taskRefs.howAnchored": "On this conversation",
-            "taskRefs.howMentioned": "Mentioned here",
-            "taskRefs.howPointsAt": "Points here",
 
             // ── The # picker ─────────────────────────────────────────────────
             "taskRefs.pickerTitle": "Point to",
@@ -58,19 +50,11 @@ enum TaskReferencesStrings {
             "taskRefs.relSubTask": "Sous-tâches",
             "taskRefs.removeLink": "Retirer le lien",
             "taskRefs.stateDone": "Terminée",
-            "taskRefs.stateOpen": "Ouverte",
             "taskRefs.errHasParent":
                 "Cette tâche a déjà une tâche parente. Retirez d'abord la parente.",
             "taskRefs.errRejected":
                 "Ce lien ne peut pas être ajouté. Il ferait une boucle, ou une tâche a "
                 + "atteint sa limite de 50 liens.",
-
-            // ── Linked tasks on a conversation or a contact ─────────────────
-            "taskRefs.linkedEmpty": "Aucune tâche liée pour l'instant.",
-            "taskRefs.linkedLoadFailed": "Impossible de charger les tâches liées.",
-            "taskRefs.howAnchored": "Sur cette conversation",
-            "taskRefs.howMentioned": "Mentionnée ici",
-            "taskRefs.howPointsAt": "Renvoie ici",
 
             // ── The # picker ─────────────────────────────────────────────────
             "taskRefs.pickerTitle": "Faire référence à",

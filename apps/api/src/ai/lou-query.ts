@@ -1,5 +1,5 @@
 /**
- * Lou's `query` tool: look up rows of the workspace, for the person asking (D264).
+ * Lou's `query` tool: look up rows of the workspace, for the person asking (D267).
  *
  * The model never writes SQL. It says which table, which columns and which conditions,
  * as data, and this file writes the one select: names are taken only from the list of

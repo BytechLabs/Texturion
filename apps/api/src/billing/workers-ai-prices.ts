@@ -127,7 +127,7 @@ export const WORKERS_AI_AUDIO_PRICES: Readonly<Record<string, number>> = {
  * billed on what they read and write nothing, so they have one rate and not two.
  */
 export const WORKERS_AI_EMBEDDING_PRICES: Readonly<Record<string, number>> = {
-  /** Lou's search (D264). Not released, so nothing is spent on it yet. Read 2026-12-27. */
+  /** Lou's search (D267). Not released, so nothing is spent on it yet. Read 2026-12-27. */
   "@cf/google/embeddinggemma-2": 0.0017,
 };
 

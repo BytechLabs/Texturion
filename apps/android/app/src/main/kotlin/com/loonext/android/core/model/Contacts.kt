@@ -1,6 +1,5 @@
 package com.loonext.android.core.model
 
-import com.loonext.android.core.i18n.AppStrings
 import kotlinx.serialization.Serializable
 
 /** The customer texted STOP and our webhook saw it: a block only they can lift. */
@@ -218,24 +217,6 @@ data class ImportResult(
 ) {
     @Serializable
     data class ImportRowError(val row: Int, val reason: String)
-}
-
-/**
- * #292/D49: how honest to be about the clock we are showing.
- *
- * "From their area code" is an inference a dispatcher may know better than —
- * a mobile number keeps its original code when its owner moves provinces.
- * "Using your timezone" is us admitting we do not know, which is the one they
- * most need to see before scheduling anything.
- *
- * #228: [locale] is last and defaulted, so the callers that pin the English are
- * untouched while the screen that knows the reader's language can pass it.
- */
-fun timezoneProvenanceLabel(source: String?, locale: String? = null): String = when (source) {
-    "contact" -> AppStrings.translate(locale, "domain.contactClockSetByCrew")
-    "area_code" -> AppStrings.translate(locale, "domain.contactClockFromAreaCode")
-    "company" -> AppStrings.translate(locale, "domain.contactClockUnknown")
-    else -> ""
 }
 
 /**

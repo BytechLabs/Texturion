@@ -1,7 +1,6 @@
 package com.loonext.android.features.tasks
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
@@ -30,12 +28,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,7 +71,6 @@ internal class TaskRowActions(
     val memberName: (String?) -> String?,
     val onOpen: (Task) -> Unit,
     val onToggleDone: (Task, Boolean) -> Unit,
-    val onAssign: (Task) -> Unit,
     val onToggleSelected: (Task) -> Unit,
     val menu: @Composable (task: Task, expanded: Boolean, onDismiss: () -> Unit) -> Unit,
 )
@@ -122,7 +117,7 @@ internal fun TaskList(
                     task = task,
                     time = time,
                     now = now,
-                    underHeading = namedDay,
+                    underHeading = namedDay || group == TaskGroup.Overdue,
                     selected = selection?.contains(task.id),
                     actions = actions,
                     modifier = Modifier.animateItem(),
@@ -239,11 +234,16 @@ internal fun TaskListRow(
     } else {
         Modifier.toggleable(selected, role = Role.Checkbox) { actions.onToggleSelected(task) }
     }
+    val names = if (actions.showPeople) {
+        taskAssigneeNames(task.assigneeIdList, task.assignees, actions.memberName)
+    } else {
+        emptyList()
+    }
     Box(modifier) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(pickedRowColor(selected == true, otherwise = Color.Transparent))
+                .background(pickedRowColor(selected == true || menuOpen, otherwise = Color.Transparent))
                 .then(press)
                 .padding(start = TASK_ROW_START),
         ) {
@@ -264,7 +264,7 @@ internal fun TaskListRow(
                     .padding(
                         top = ((TASK_TOUCH - line) / 2).coerceAtLeast(0.dp),
                         bottom = 10.dp,
-                        end = if (actions.showPeople) 12.dp else TASK_SIDE,
+                        end = if (names.isEmpty()) TASK_SIDE else 12.dp,
                     ),
             ) {
                 Text(
@@ -282,13 +282,10 @@ internal fun TaskListRow(
                 )
                 RowDetails(task, time, now, underHeading)
             }
-            if (actions.showPeople) {
-                RowPeople(
-                    task,
-                    names = taskAssigneeNames(task.assigneeIdList, task.assignees, actions.memberName),
-                    onAssign = { actions.onAssign(task) }.takeIf { selected == null },
-                    Modifier.align(Alignment.CenterVertically),
-                )
+            if (names.isNotEmpty()) {
+                Box(Modifier.align(Alignment.CenterVertically).padding(end = TASK_SIDE)) {
+                    AssigneeStack(names, memberIds = task.assigneeIdList, ring = MaterialTheme.colorScheme.background)
+                }
             }
         }
         actions.menu(task, menuOpen) { menuOpen = false }
@@ -298,7 +295,7 @@ internal fun TaskListRow(
 @Composable
 private fun RowDetails(task: Task, time: TaskWhen?, now: ZonedDateTime, underHeading: Boolean) {
     val locale = LocalAppLocale.current
-    val timing = time?.takeUnless { task.done }?.let { timingText(it, now, locale, underHeading) }
+    val timing = time?.takeUnless { task.done }?.let { taskTiming(it, now, locale, isOverdue(task, now), underHeading) }
     val customer = task.contact?.name?.ifBlank { null } ?: task.call?.let { taskCallerName(it, locale) }
     val place = listOfNotNull(customer, task.addr_street?.ifBlank { null }).joinToString(", ")
     FlowRow(
@@ -328,39 +325,23 @@ private fun RowDetails(task: Task, time: TaskWhen?, now: ZonedDateTime, underHea
     }
 }
 
-/** "9 AM" or "Due Fri 3 PM", read aloud with its full date. Null when the heading already said it. */
-private fun timingText(time: TaskWhen, now: ZonedDateTime, locale: String, underHeading: Boolean): TimedText? {
-    fun due(text: String) =
-        if (time.booked) text else AppStrings.translate(locale, "contactsTasks.dueWhen", mapOf("when" to text))
+/**
+ * "9 AM", "Due Fri 3 PM" or "Was due Dec 24", read aloud with its full date. Null when the heading
+ * already said it. Under "Overdue" the date is enough.
+ */
+internal fun taskTiming(
+    time: TaskWhen,
+    now: ZonedDateTime,
+    locale: String,
+    isLate: Boolean,
+    underHeading: Boolean = false,
+): TimedText? {
+    val key = if (isLate) "thread.leadWasDue" else "contactsTasks.dueWhen"
+    fun due(text: String) = if (time.booked) text else AppStrings.translate(locale, key, mapOf("when" to text))
 
-    val shown = formatWhen(time, now, locale, underHeading).ifEmpty { return null }
-    return TimedText(due(shown), due(exactWhen(time, locale)))
-}
-
-@Composable
-private fun RowPeople(task: Task, names: List<String?>, onAssign: (() -> Unit)?, modifier: Modifier = Modifier) {
-    if (names.isEmpty()) {
-        // Keeps its place while tasks are being selected, so the rows don't move.
-        val shown = if (onAssign == null) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier
-        SecondaryButton(
-            onClick = onAssign ?: {},
-            modifier = modifier.padding(end = TASK_SIDE).then(shown),
-            enabled = onAssign != null,
-            compact = true,
-        ) { Text(t("contactsTasks.assign")) }
-        return
-    }
-    val change = if (onAssign == null) {
-        Modifier
-    } else {
-        Modifier.clickable(onClickLabel = t("contactsTasks.assignPeople"), role = Role.Button, onClick = onAssign)
-    }
-    Box(
-        modifier.then(change).sizeIn(minWidth = TASK_TOUCH, minHeight = TASK_TOUCH).padding(end = TASK_SIDE),
-        contentAlignment = Alignment.CenterEnd,
-    ) {
-        AssigneeStack(names, memberIds = task.assigneeIdList, ring = MaterialTheme.colorScheme.background)
-    }
+    val shown = formatWhen(time, now, locale, underHeading && !isLate).ifEmpty { return null }
+    val visible = if (isLate && underHeading) shown.replaceFirstChar { it.uppercase() } else due(shown)
+    return TimedText(visible, due(exactWhen(time, locale)))
 }
 
 @Composable

@@ -2,8 +2,9 @@
 
 import { formatViewCount } from '@loonext/shared';
 import type { SavedViewFilters, SavedViewSurface } from '@loonext/shared';
-import { Bookmark, Check, Pencil, Star, Trash2, Users } from "lucide-react";
+import { Check, ChevronDown, Pencil, Star, Trash2, Users } from "lucide-react";
 import { useId, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -33,17 +34,18 @@ import { useActiveCompany } from "@/lib/company/provider";
 import { cn } from "@/lib/utils";
 
 /**
- * #711: the one Views control every list uses, beside its Filter button.
- *
- * The menu applies a view in one click. "Save these filters as a view…" shows
- * only when the filters on screen match no saved view, because saving what is
- * already saved is a second copy. Opening by default, renaming, sharing and
- * deleting live in Manage views, out of the way of the everyday choice.
- * *Applying: Zen of Clarity (secondary actions behind a menu) and Chunking (one
- * control for one concept).*
+ * What a list shows, as its title: the list's own queues, then the saved views, then
+ * "Save these filters" when the ones on screen aren't saved yet. Renaming, sharing,
+ * deleting and opening one by default live in Manage views, which is there once
+ * there is a view.
  */
-export function SavedViewsMenu({
+export function ListShownPicker<Queue extends string>({
   surface,
+  name,
+  queues,
+  queue,
+  onQueue,
+  disabled = false,
   isCurrent,
   onApply,
   currentFilters,
@@ -51,10 +53,15 @@ export function SavedViewsMenu({
   hasFilters,
   saveDescription,
   shareNote,
-  compact = false,
-  outlined = false,
 }: {
   surface: SavedViewSurface;
+  /** What is being chosen, for a screen reader. */
+  name: string;
+  queues: readonly { id: Queue; label: string }[];
+  queue: Queue;
+  /** `leavesView` when a saved view was on, whose filters then go with it. */
+  onQueue: (queue: Queue, leavesView: boolean) => void;
+  disabled?: boolean;
   /** Whether a saved view's filters are what is on screen. */
   isCurrent: (filters: SavedViewFilters) => boolean;
   onApply: (filters: SavedViewFilters) => void;
@@ -66,16 +73,13 @@ export function SavedViewsMenu({
   hasFilters: boolean;
   saveDescription: string;
   shareNote: string;
-  /** An icon button for a narrow list column; the label shows otherwise. */
-  compact?: boolean;
-  outlined?: boolean;
 }) {
   const t = useT();
   const { role } = useActiveCompany();
   const views = useSavedViews(surface);
   const rows = useMemo(() => views.data?.data ?? [], [views.data]);
   const [menuOpen, setMenuOpen] = useState(false);
-  // The badges sit inside a closed menu, so they are read only while it is pointed at, focused or open.
+  // The counts sit inside a closed menu, so they are read only while it is pointed at, focused or open.
   const [reaching, setReaching] = useState(false);
   const counts = useSavedViewCounts(
     surface,
@@ -87,77 +91,51 @@ export function SavedViewsMenu({
   const canShare = role === "owner" || role === "admin";
 
   const current = rows.find((view) => isCurrent(view.filters));
-  const label = current ? current.name : t("inbox.viewsMenu");
+  const label = current?.name ?? queues.find((entry) => entry.id === queue)?.label;
+  const canSave = hasFilters && !current;
 
   return (
     <>
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild>
-          <Button
+          <button
             type="button"
-            variant={outlined ? "outline" : "ghost"}
-            size={compact ? "icon-sm" : "sm"}
-            aria-label={compact ? t("inbox.viewsMenuAria", { current: label }) : undefined}
-            title={compact ? label : undefined}
-            className={cn(
-              "text-muted-foreground",
-              outlined ? "min-w-0 justify-start gap-1.5 px-2 text-app-ink" : "shrink-0",
-              current && "text-app-ink",
-            )}
+            disabled={disabled}
+            aria-label={`${name}: ${label}`}
+            className="-ml-1.5 flex min-h-9 min-w-0 items-center gap-1.5 rounded-app-ctrl px-1.5 text-xl font-semibold tracking-tight text-app-ink transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:text-app-muted data-[state=open]:bg-app-hover"
             onPointerEnter={() => setReaching(true)}
             onPointerLeave={() => setReaching(false)}
             onFocus={() => setReaching(true)}
             onBlur={() => setReaching(false)}
           >
-            <Bookmark
-              className="size-4 shrink-0"
-              strokeWidth={1.75}
-              fill={current ? "currentColor" : "none"}
-              aria-hidden
-            />
-            {!compact && <span className="max-w-32 truncate">{label}</span>}
-          </Button>
+            <span className="truncate">{label}</span>
+            <ChevronDown className="size-4 shrink-0 text-app-muted" strokeWidth={1.75} aria-hidden />
+          </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-64">
-          {rows.length === 0 ? (
-            <DropdownMenuItem disabled className="text-[13px] font-normal text-muted-foreground">
-              {t("tasks.viewsNone")}
-            </DropdownMenuItem>
-          ) : (
-            rows.map((view) => {
-              const count = counts.data?.counts[view.id];
-              return (
-                <DropdownMenuItem key={view.id} onSelect={() => onApply(view.filters)}>
-                  {view.shared && (
-                    <Users
-                      className="size-3.5 shrink-0"
-                      strokeWidth={1.75}
-                      aria-label={t("inbox.viewSharedAria")}
-                    />
-                  )}
-                  <span className="min-w-0 flex-1 truncate">{view.name}</span>
-                  {count !== undefined && count > 0 && (
-                    <span className="tabular-nums text-xs text-muted-foreground">
-                      {formatViewCount(count)}
-                    </span>
-                  )}
-                  {current?.id === view.id && (
-                    <Check className="size-4 text-primary" strokeWidth={1.75} aria-hidden />
-                  )}
-                </DropdownMenuItem>
-              );
-            })
-          )}
-          {((hasFilters && !current) || rows.length > 0) && <DropdownMenuSeparator />}
-          {hasFilters && !current && (
-            <DropdownMenuItem onSelect={() => setSaving(true)}>
-              {t("inbox.viewsSaveCurrent")}
-            </DropdownMenuItem>
+        <DropdownMenuContent align="start" className="w-64">
+          {queues.map((entry) => (
+            <Choice key={entry.id} chosen={!current && entry.id === queue} onSelect={() => onQueue(entry.id, current !== undefined)}>
+              {entry.label}
+            </Choice>
+          ))}
+          {rows.length > 0 && <DropdownMenuSeparator />}
+          {rows.map((view) => {
+            const count = counts.data?.counts[view.id];
+            return (
+              <Choice key={view.id} chosen={current?.id === view.id} onSelect={() => onApply(view.filters)}>
+                {view.name}
+                {count !== undefined && count > 0 && (
+                  <span className="ml-2 tabular-nums text-xs text-muted-foreground">{formatViewCount(count)}</span>
+                )}
+              </Choice>
+            );
+          })}
+          {(canSave || rows.length > 0) && <DropdownMenuSeparator />}
+          {canSave && (
+            <DropdownMenuItem onSelect={() => setSaving(true)}>{t("inbox.viewsSaveCurrent")}</DropdownMenuItem>
           )}
           {rows.length > 0 && (
-            <DropdownMenuItem onSelect={() => setManaging(true)}>
-              {t("inbox.viewsManage")}
-            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setManaging(true)}>{t("inbox.viewsManage")}</DropdownMenuItem>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -181,6 +159,15 @@ export function SavedViewsMenu({
         canShare={canShare}
       />
     </>
+  );
+}
+
+function Choice({ chosen, onSelect, children }: { chosen: boolean; onSelect: () => void; children: ReactNode }) {
+  return (
+    <DropdownMenuItem role="menuitemradio" aria-checked={chosen} onSelect={onSelect}>
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {chosen && <Check className="size-4 text-primary" strokeWidth={1.75} aria-hidden />}
+    </DropdownMenuItem>
   );
 }
 

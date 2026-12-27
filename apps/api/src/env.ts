@@ -489,7 +489,7 @@ const envSchema = z.object({
    */
   TELNYX_BILLING_GROUP_ID: z.string().min(1).optional(),
   /**
-   * D264: a Telnyx key for Lou's model and nothing else, so the key that buys
+   * D267: a Telnyx key for Lou's model and nothing else, so the key that buys
    * numbers and sends texts is never the one that goes out with a prompt. UNSET,
    * Lou's Telnyx model is not asked and the one at Cloudflare answers.
    */

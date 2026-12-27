@@ -1,142 +1,79 @@
 import SwiftUI
 
-/// #291 — the other places this customer is.
+/// The other places a customer is at, in the Edit form.
 ///
-/// Design notes, and the principles behind them:
-///
-/// - **It is absent until it has something to say.** Most contacts have one
-///   address, which the row above already holds; an empty "other addresses"
-///   list on every record would be a permanent question mark to serve the
-///   property manager with forty. *Applying: Zen of Clarity, and Prioritize
-///   Intent — complexity expands with the user's intent, not ahead of it.*
-/// - **The primary one is NAMED, not just first.** "Which address" is the
-///   question this list exists to answer, and ordering answers it only for
-///   somebody who knows the ordering means something.
-/// - **Removing takes one tap.** It is reversible by typing it again and
-///   nothing has been sent anywhere. *Applying: Ethical Friction, on the
-///   irreversible edge only.*
-///
-/// Mirrors the web and Android lists; `ContactAddressCopyTests` keeps the words
-/// the same.
+/// The one the van goes to says so, since its place in the list tells nobody anything.
 struct AddressList: View {
     let addresses: [ContactAddress]
-    let onAdd: (String?, String) -> Void
-    let onMakePrimary: (String) -> Void
-    let onRemove: (String) -> Void
+    let onAdd: (_ label: String?, _ address: String) async throws -> Void
+    let onMakePrimary: (_ addressId: String) async throws -> Void
+    let onRemove: (_ addressId: String) async throws -> Void
 
     @State private var adding = false
     @State private var draftLabel = ""
     @State private var draftAddress = ""
+    @State private var work = ContactFormWork()
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(addresses) { entry in
-                HStack(spacing: 8) {
-                    Image(systemName: "mappin.and.ellipse")
-                        .font(.scaled(IconSize.small, weight: .medium))
-                        .foregroundStyle(BrandColor.muted500)
-                    Text(line(for: entry))
-                        .font(.golos(13))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if entry.is_primary {
-                        Text(AppStrings.translate(appLocale, "contactsTasks.addressPrimary"))
-                            .font(.golos(11, weight: .semibold))
-                            .foregroundStyle(BrandColor.olive)
-                    } else {
-                        Button(
-                            AppStrings.translate(appLocale, "contactsTasks.addressMakePrimary")
-                        ) { onMakePrimary(entry.id) }
-                            .buttonStyle(.secondary)
-                            .controlSize(.small)
+                ContactFormEntry(
+                    label: contactEntryLabel(entry.label, or: "contactsTasks.address", locale: appLocale),
+                    value: entry.address,
+                    note: entry.is_primary ? text("contactsTasks.addressPrimary") : nil,
+                    menuLabel: AppStrings.translate(
+                        appLocale, "recordMenu.moreActionsFor", ["name": entry.address]
+                    )
+                ) {
+                    if !entry.is_primary {
+                        Button(text("contactsTasks.addressMakePrimary")) {
+                            work.run { try await onMakePrimary(entry.id) }
+                        }
                     }
-                    Button {
-                        onRemove(entry.id)
+                    Button(role: .destructive) {
+                        work.run { try await onRemove(entry.id) }
                     } label: {
-                        Image(systemName: "xmark")
-                            .font(.scaled(IconSize.small, weight: .medium))
-                            .foregroundStyle(BrandColor.muted500)
+                        Text(AppStrings.translate(
+                            appLocale, "contactsTasks.addressRemove", ["address": entry.address]
+                        ))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(
-                        AppStrings.translate(
-                            appLocale,
-                            "contactsTasks.addressRemove",
-                            ["address": entry.address]
-                        )
-                    )
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(BrandColor.canvas)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
             }
-
             if adding {
-                TextField(
-                    AppStrings.translate(appLocale, "contactsTasks.addressLabelPlaceholder"),
-                    text: $draftLabel
-                )
-                    .textFieldStyle(.roundedBorder)
-                    .font(.golos(13))
-                TextField(
-                    AppStrings.translate(appLocale, "contactsTasks.addressPlaceholder"),
-                    text: $draftAddress
-                )
-                    .textFieldStyle(.roundedBorder)
-                    .font(.golos(13))
-                HStack(spacing: 8) {
-                    Button(AppStrings.translate(appLocale, "contactsTasks.add")) {
-                        let address = draftAddress.trimmingCharacters(
-                            in: .whitespacesAndNewlines
-                        )
-                        guard !address.isEmpty else { return }
-                        let label = draftLabel.trimmingCharacters(
-                            in: .whitespacesAndNewlines
-                        )
-                        onAdd(label.isEmpty ? nil : label, address)
-                        draftLabel = ""
-                        draftAddress = ""
-                        adding = false
-                    }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .disabled(
-                        draftAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-                            .isEmpty
-                    )
-                    Button(AppStrings.translate(appLocale, "common.cancel")) {
-                        adding = false
-                        draftLabel = ""
-                        draftAddress = ""
-                    }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                }
+                TextField(text("contactsTasks.addressPlaceholder"), text: $draftAddress)
+                    .contactFormInput()
+                    .accessibilityLabel(text("contactsTasks.address"))
+                TextField(text("contactsTasks.addressLabelPlaceholder"), text: $draftLabel)
+                    .contactFormInput()
+                    .accessibilityLabel(text("contactsTasks.labelField"))
+                ContactFormAdding(isReady: !draftAddress.isBlank && !work.isBusy, onAdd: add, onCancel: stopAdding)
             } else {
-                Button {
-                    adding = true
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "plus")
-                        Text(AppStrings.translate(appLocale, "contactsTasks.addressAddAnother"))
-                    }
-                }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
+                ContactFormAddButton(title: text("contactsTasks.addressAddAnother")) { adding = true }
             }
+            if let failure = work.failure { ContactFormError(text: failure) }
         }
-        .padding(.top, 6)
+        .disabled(work.isBusy)
     }
 
-    private func line(for entry: ContactAddress) -> String {
-        guard let label = entry.label, !label.isEmpty else { return entry.address }
-        return "\(label) \(entry.address)"
+    private func text(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
+
+    private func add() {
+        let address = draftAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        let label = draftLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+        work.run {
+            try await onAdd(label.isEmpty ? nil : label, address)
+            stopAdding()
+        }
+    }
+
+    private func stopAdding() {
+        adding = false
+        draftLabel = ""
+        draftAddress = ""
+        work.failure = nil
     }
 }
-
-// #291: the primary one is named, not merely first — `contactsTasks.addressPrimary`
-// in the catalogue, beside `addressMakePrimary` and `addressAddAnother`. The three
-// module-level `let`s that used to hold these sentences are gone: nothing outside
-// this file read them, and a constant is a place a translator cannot reach.

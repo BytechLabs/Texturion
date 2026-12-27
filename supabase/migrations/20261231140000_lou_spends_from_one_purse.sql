@@ -1,4 +1,4 @@
--- What Lou has cost a workspace, by day, and the ceiling on it (D264).
+-- What Lou has cost a workspace, by day, and the ceiling on it (D267).
 --
 -- A workspace has one purse for Lou, shared by everybody in it. Nobody sees
 -- credits. Before a request runs, the server takes the most that request could

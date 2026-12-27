@@ -1,5 +1,5 @@
 /**
- * Facts in Lou's answers come from what was looked up, not from the model (D264).
+ * Facts in Lou's answers come from what was looked up, not from the model (D267).
  *
  * A model that restates records in its own words gets one wrong now and then:
  * it writes a name that is not there, or says "there are none" after looking

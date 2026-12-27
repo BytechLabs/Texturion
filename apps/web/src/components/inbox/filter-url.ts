@@ -233,29 +233,6 @@ export function clearAllFilters(): InboxUrlFilters {
 }
 
 // ---------------------------------------------------------------------------
-// §2.1 Open-only count
-// ---------------------------------------------------------------------------
-
-/**
- * §2.1: a single quiet count on the **Open** segment only ("what needs
- * handling"), never on Mine/All/Closed. This is the list filter that count is
- * measured against — the bare Open queue (secondary chips deliberately excluded
- * so the number is stable and means "open conversations," not "open matching my
- * current chips"). Reuses the real GET /v1/conversations endpoint; the cap
- * (§2.1: `9+`) means the first page always suffices.
- */
-export const OPEN_COUNT_FILTERS: ConversationFilters = { status: "open" };
-
-/** §2.1: counts cap at `9+` so the tab bar never becomes a KPI strip. */
-export const OPEN_COUNT_CAP = 9;
-
-/** Render the capped count ("" when 0 — the count only shows when `> 0`). */
-export function formatOpenCount(count: number): string {
-  if (count <= 0) return "";
-  return count > OPEN_COUNT_CAP ? `${OPEN_COUNT_CAP}+` : String(count);
-}
-
-// ---------------------------------------------------------------------------
 // §2.2 Secondary chip descriptors (shared by the bar + the `+ Filter` popover)
 // ---------------------------------------------------------------------------
 

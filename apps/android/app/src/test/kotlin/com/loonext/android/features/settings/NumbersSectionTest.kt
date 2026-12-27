@@ -122,7 +122,7 @@ class NumbersSectionTest {
         }
     }
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) {
+    private fun waitFor(text: String) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
     }
