@@ -10,7 +10,6 @@ import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
-import com.loonext.android.ui.common.CountPill
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.common.InitialsAvatar
@@ -30,14 +29,11 @@ import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.RefreshBox
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -51,7 +47,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,7 +56,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -71,13 +65,12 @@ import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ViewStream
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MarkEmailUnread
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Tune
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
 import androidx.compose.material3.AlertDialog
@@ -109,7 +102,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -133,7 +125,6 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.snooze.isSnoozed
-import com.loonext.android.core.snooze.DeferralKind
 import com.loonext.android.core.snooze.laterKind
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.ConversationActionId
@@ -146,7 +137,6 @@ import com.loonext.android.ui.common.RecordSubAction
 import com.loonext.android.ui.common.RecordViewer
 import com.loonext.android.ui.common.conversationActions
 import com.loonext.android.ui.common.laterChoices
-import java.time.Instant
 import java.time.ZoneId
 import com.loonext.android.core.snooze.snoozeReturnLabel
 import com.loonext.android.core.model.ConversationFilter
@@ -179,21 +169,18 @@ import com.loonext.android.ui.common.DsChip
 import com.loonext.android.ui.common.ActiveFilterChip
 import com.loonext.android.ui.common.ActiveFilterChips
 import com.loonext.android.ui.common.ListFilterButton
-import com.loonext.android.ui.common.ListViewsMenu
 import com.loonext.android.ui.common.ListViews
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.ViewsMenuEntry
 import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.UrgentBadge
-import com.loonext.android.ui.common.ScreenTitle
 import com.loonext.android.ui.common.SectionHeader
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SwipeAction
 import com.loonext.android.ui.common.SwipeActionRow
 import com.loonext.android.ui.common.formatPhone
-import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.Timestamp
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.touchTarget
@@ -207,14 +194,18 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.loonext.android.features.compose.MergeFields
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
+import com.loonext.android.core.model.PhoneNumberSummary
+import com.loonext.android.features.shell.onlyLine
+import com.loonext.android.features.shell.phoneLineName
+import com.loonext.android.ui.common.ListPicker
+import com.loonext.android.ui.common.SelectAction
 import com.loonext.android.ui.common.asToggleButton
-import com.loonext.android.ui.common.asButton
 import com.loonext.android.ui.common.cappedAtLargeText
+import com.loonext.android.ui.common.phoneNumberCopyAction
 import com.loonext.android.ui.common.selectableRow
 import com.loonext.android.ui.common.stepsAside
+import kotlinx.serialization.json.JsonObject
 
 // #280: internal rather than file-private so SavedViews.kt can translate a
 // stored view into a tab selection. Same module, same package.
@@ -313,6 +304,9 @@ fun InboxTab(
     modifier: Modifier = Modifier,
     phoneLineId: String? = null,
     onSelectPhoneLine: ((String?) -> Unit)? = null,
+    /** The workspace's queued texts, over the list. */
+    scheduledOpen: Boolean = false,
+    onCloseScheduled: () -> Unit = {},
 ) {
     // Threads and compose are ROUTES above the shell now (founder mandate:
     // nothing pushed shows the pill nav) — this tab is only ever the list, so
@@ -332,6 +326,8 @@ fun InboxTab(
         modifier = modifier,
         phoneLineId = phoneLineId,
         onSelectPhoneLine = onSelectPhoneLine,
+        scheduledOpen = scheduledOpen,
+        onCloseScheduled = onCloseScheduled,
     )
 }
 
@@ -599,8 +595,11 @@ private class InboxController(
      */
     val hasSecondaryFilters: Boolean get() = hasSecondaryInboxFilters(filterState)
 
-    fun selectTab(next: InboxStatusTab) {
-        if (tab == next) return
+    /** Picking a queue leaves a saved view, and keeps filters somebody set by hand. */
+    fun showQueue(next: InboxStatusTab) {
+        val leavesView = shownView != null
+        if (tab == next && !leavesView) return
+        if (leavesView) clearFilters()
         tab = next
         showPane()
     }
@@ -717,6 +716,11 @@ private class InboxController(
     /** #711: "Clear all" on the applied-filters line: everything but the tab. */
     fun clearSecondaryFilters() {
         if (activeFilterCount == 0) return
+        clearFilters()
+        showPane()
+    }
+
+    private fun clearFilters() {
         assignedToMe = false
         assigneeUserId = null
         unassignedOnly = false
@@ -726,7 +730,6 @@ private class InboxController(
         spamOnly = false
         snoozedOnly = false
         awaitingOnly = false
-        showPane()
     }
 
     // --- #280 saved views -------------------------------------------------
@@ -753,6 +756,19 @@ private class InboxController(
             unassignedOnly = unassignedOnly && !assignedToMe,
             lineId = lineId,
         )
+
+    /**
+     * The saved view on screen, if one is. The shell's phone line wins over a
+     * view's own, so with a line picked the view's is left out of the comparison.
+     */
+    val shownView: SavedView?
+        get() {
+            val selection = currentSelection.copy(lineId = activeLineFilter)
+            return savedViews.firstOrNull { view ->
+                val filters = if (shellLineId == null) view.filters else JsonObject(view.filters - "phone_number_id")
+                viewMatchesSelection(filters, selection)
+            }
+        }
 
     /**
      * Apply a saved view: every control at once, then ONE reload.
@@ -1526,8 +1542,10 @@ private fun InboxList(
     onTextContact: (String) -> Unit,
     onOpenTeam: () -> Unit,
     modifier: Modifier = Modifier,
-    phoneLineId: String? = null,
-    onSelectPhoneLine: ((String?) -> Unit)? = null,
+    phoneLineId: String?,
+    onSelectPhoneLine: ((String?) -> Unit)?,
+    scheduledOpen: Boolean,
+    onCloseScheduled: () -> Unit,
 ) {
     val repo = remember(graph) { MessagingRepository(graph.api) }
     val compact by graph.prefs.inboxCompact.collectAsState(initial = false)
@@ -1603,8 +1621,7 @@ private fun InboxList(
 
     var searchOpen by rememberSaveable(companyId) { mutableStateOf(false) }
     var filtersOpen by remember { mutableStateOf(false) }
-    /** #233: the workspace's queued texts. */
-    var scheduledSheetOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(controller, scheduledOpen) { if (scheduledOpen) controller.refreshScheduled() }
     val haptics = rememberHaptics()
 
     // Swipe-action outcomes (#185) surface here, at TAB scope, so the close
@@ -1648,22 +1665,7 @@ private fun InboxList(
                     .fillMaxSize()
                     .padding(horizontal = 18.dp),
             ) {
-                InboxScheduledLink(
-                    scheduledCount = controller.scheduled.size,
-                ) {
-                    controller.refreshScheduled()
-                    scheduledSheetOpen = true
-                }
                 InboxHeader(
-                    unreadCount = controller.pinnedRows.count { it.unread } +
-                        controller.rows.count { it.unread },
-                    compact = compact,
-                    isPicking = isPicking,
-                    onSearch = { searchOpen = true },
-                    onDisplayChange = { value -> scope.launch { graph.prefs.setInboxCompact(value) } },
-                )
-                Spacer(Modifier.height(10.dp))
-                InboxFilterRow(
                     controller = controller,
                     lineLabel = controller.lineId?.let(lines::get),
                     // Sharing a view is workspace configuration, so it rides
@@ -1672,9 +1674,15 @@ private fun InboxList(
                         me.memberships.firstOrNull { it.company_id == companyId }?.role,
                         Capability.SETTINGS_MANAGE,
                     ),
+                    onlyLine = onlyLine(me.company?.numbers.orEmpty()),
+                    compact = compact,
+                    isPicking = isPicking,
+                    onSearch = { searchOpen = true },
                     onFilter = { filtersOpen = true },
+                    onDisplayChange = { value -> scope.launch { graph.prefs.setInboxCompact(value) } },
                 )
-                InboxActiveFilters(controller, lines)
+                // A saved view's name already says what it filters.
+                if (controller.shownView == null) InboxActiveFilters(controller, lines)
                 Spacer(Modifier.height(10.dp))
                 // #476: first-run guidance, above the list and OUTSIDE the
                 // state switch below. Inside it (or inside the LazyColumn) the
@@ -1750,18 +1758,18 @@ private fun InboxList(
             )
         }
 
-        if (scheduledSheetOpen) {
+        if (scheduledOpen) {
             ScheduledSheet(
                 rows = controller.scheduled,
                 loadState = controller.scheduledLoad,
                 onRetry = controller::refreshScheduled,
                 onOpenConversation = { conversationId ->
-                    scheduledSheetOpen = false
+                    onCloseScheduled()
                     onOpen(conversationId)
                 },
                 onCancel = { controller.cancelScheduled(it) },
-                onDismiss = { scheduledSheetOpen = false },
-                lineMenu = onSelectPhoneLine?.let { select ->
+                onDismiss = onCloseScheduled,
+                lineMenu = onSelectPhoneLine?.takeIf { onlyLine(me.company?.numbers.orEmpty()) == null }?.let { select ->
                     {
                         val numbers = me.company?.numbers.orEmpty()
                         PhoneLineMenu(numbers, selectedPhoneLine(numbers, phoneLineId), onSelect = select)
@@ -1785,71 +1793,97 @@ private fun InboxList(
     }
 }
 
-/**
- * The name Compose's animation tooling shows for the unread chip's transition.
- *
- * A CONSTANT rather than a literal at the call site: `label = "…"` is the shape a
- * reader-facing string takes everywhere else in this file, and #228's ledger
- * cannot tell the two apart. Nobody using the app ever sees this one.
- */
-private const val UNREAD_BADGE_TRANSITION = "unreadBadge"
-
-@Composable
-private fun InboxScheduledLink(scheduledCount: Int, onClick: () -> Unit) {
-    val label = when (scheduledCount) {
-        0 -> t("inbox.scheduledTitle")
-        1 -> t("inbox.scheduledOneAria")
-        else -> t("inbox.scheduledManyAria", "count" to scheduledCount.toString())
-    }
-    SecondaryButton(
-        onClick = onClick,
-        modifier = Modifier
-            .semantics { contentDescription = label },
-        compact = true,
-    ) {
-        Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(IconSize.Default))
-        Spacer(Modifier.width(8.dp))
-        Text(t("inbox.scheduledTitle"))
-        if (scheduledCount > 0) CountPill(scheduledCount, modifier = Modifier.padding(start = 8.dp))
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
+/** The list's one row: what is shown, then search, filter and how the rows are drawn. */
 @Composable
 private fun InboxHeader(
-    unreadCount: Int,
+    controller: InboxController,
+    lineLabel: String?,
+    canShare: Boolean,
+    onlyLine: PhoneNumberSummary?,
     compact: Boolean,
     isPicking: Boolean,
     onSearch: () -> Unit,
+    onFilter: () -> Unit,
+    onDisplayChange: (Boolean) -> Unit,
+) {
+    var saveOpen by remember { mutableStateOf(false) }
+    val shown = controller.shownView
+    InboxHeaderRow(
+        selected = controller.tab,
+        onSelect = controller::showQueue,
+        views = ListViews(
+            entries = controller.savedViews.map { view ->
+                ViewsMenuEntry(
+                    id = view.id,
+                    name = view.name,
+                    count = controller.viewCounts[view.id],
+                    shared = view.shared,
+                    isDefault = view.id == controller.defaultViewId,
+                )
+            },
+            activeId = shown?.id,
+            canSaveCurrent = shown == null && controller.activeFilterCount > 0,
+            canShare = canShare,
+            onApply = { id -> controller.savedViews.firstOrNull { it.id == id }?.let(controller::applyView) },
+            onSaveCurrent = { saveOpen = true },
+            onDefault = controller::setDefaultView,
+            onRename = controller::renameView,
+            onShare = controller::shareView,
+            onDelete = controller::deleteView,
+        ),
+        filterCount = if (shown == null) controller.activeFilterCount else 0,
+        onlyLine = onlyLine,
+        compact = compact,
+        isPicking = isPicking,
+        onSearch = onSearch,
+        onFilter = onFilter,
+        onDisplayChange = onDisplayChange,
+    )
+    if (saveOpen) {
+        SaveViewSheet(
+            controller = controller,
+            lineLabel = lineLabel,
+            canShare = canShare,
+            onDismiss = { saveOpen = false },
+        )
+    }
+}
+
+@Composable
+private fun InboxHeaderRow(
+    selected: InboxStatusTab,
+    onSelect: (InboxStatusTab) -> Unit,
+    views: ListViews?,
+    filterCount: Int,
+    /** The number of a workspace with one, which no row above the list says. */
+    onlyLine: PhoneNumberSummary?,
+    compact: Boolean,
+    isPicking: Boolean,
+    onSearch: () -> Unit,
+    onFilter: () -> Unit,
     onDisplayChange: (Boolean) -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Weighted, so the buttons are measured first and keep their size: at the
-        // largest text size the chip wraps under the title instead of pushing the
-        // action buttons off the screen.
-        FlowRow(
-            Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            ScreenTitle(t("inbox.title"))
-            // Animated so the chip grows in, ticks its count, and shrinks away.
-            AnimatedContent(targetState = unreadCount, label = UNREAD_BADGE_TRANSITION) { count ->
-                if (count > 0) DsChip(t("inbox.unreadChip", "count" to count.toString()))
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        Row(Modifier.stepsAside(isPicking), verticalAlignment = Alignment.CenterVertically) {
-            PaperIconButton(
-                icon = Icons.Outlined.Search,
-                contentDescription = t("inbox.searchAria"),
-                onClick = onSearch,
+        Box(Modifier.weight(1f)) {
+            ListPicker(
+                title = t("inbox.title"),
+                queues = InboxStatusTab.entries.map { SelectOption(it, t(it.labelKey)) },
+                selected = selected,
+                onSelect = onSelect,
+                views = views,
             )
-            Spacer(Modifier.width(6.dp))
+        }
+        Row(
+            Modifier.stepsAside(isPicking),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PaperIconButton(Icons.Outlined.Search, t("inbox.searchAria"), onClick = onSearch)
+            ListFilterButton(count = filterCount, onClick = onFilter)
             SelectField(
                 options = listOf(
                     SelectOption(false, t("inbox.displayPreview")),
@@ -1858,7 +1892,11 @@ private fun InboxHeader(
                 selected = compact,
                 onSelect = onDisplayChange,
                 label = t("inbox.displayOptions"),
-                triggerIcon = Icons.Outlined.ViewStream,
+                triggerIcon = Icons.Outlined.MoreVert,
+                action = onlyLine?.number_e164?.let {
+                    val label = t("shell.copyNumber")
+                    SelectAction(label, description = phoneLineName(onlyLine), onSelect = phoneNumberCopyAction(it, label))
+                },
             )
         }
     }
@@ -2264,7 +2302,6 @@ private fun ConversationRow(
             .padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        // 42dp squircle avatar; unread = coral dot ringed in paper (spec 20).
         Box {
             // The shared avatar holds two wide initials on one line at large text sizes.
             val size = if (compact) 32.dp else 40.dp
@@ -2272,16 +2309,6 @@ private fun ConversationRow(
                 InitialsAvatar(name = name, size = size, shape = RoundedCornerShape(15.dp), glyph = 12.5.sp)
             } else {
                 PickedMark(isPicked, size)
-            }
-            if (row.unread) {
-                Box(
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .offset((-3).dp, (-3).dp)
-                        .size(13.dp)
-                        .background(MaterialTheme.colorScheme.surface, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { AttentionDot(size = 9.dp) }
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -2319,6 +2346,10 @@ private fun ConversationRow(
                     textStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (row.unread) {
+                    Spacer(Modifier.width(6.dp))
+                    AttentionDot(size = 8.dp)
+                }
                 if (compact && assigneeName != null) {
                     Spacer(Modifier.width(6.dp))
                     InitialsAvatar(assigneeName, size = 20.dp, glyph = 8.sp, memberId = row.assigned_user_id)
@@ -3446,91 +3477,6 @@ private fun BoxScope.BulkSelectionBar(
 // #280 saved views
 // ---------------------------------------------------------------------------
 
-/**
- * #711: the inbox's one control row. The status tabs, then the shared Filter
- * button and Views menu; saving the arrangement on screen sits in the Views menu
- * and shows only when it matches no saved view.
- */
-@Composable
-private fun InboxFilterRow(
-    controller: InboxController,
-    lineLabel: String?,
-    canShare: Boolean,
-    onFilter: () -> Unit,
-) {
-    var saveOpen by remember { mutableStateOf(false) }
-    val selection = controller.currentSelection
-    val matching = controller.savedViews.firstOrNull { viewMatchesSelection(it.filters, selection) }
-    InboxListControls(
-        selected = controller.tab,
-        onSelect = controller::selectTab,
-        filterCount = controller.activeFilterCount,
-        onFilter = onFilter,
-        views = ListViews(
-            entries = controller.savedViews.map { view ->
-                ViewsMenuEntry(
-                    id = view.id,
-                    name = view.name,
-                    count = controller.viewCounts[view.id],
-                    shared = view.shared,
-                    isDefault = view.id == controller.defaultViewId,
-                )
-            },
-            activeId = matching?.id,
-            canSaveCurrent = controller.isFiltered && matching == null,
-            canShare = canShare,
-            onApply = { id -> controller.savedViews.firstOrNull { it.id == id }?.let(controller::applyView) },
-            onSaveCurrent = { saveOpen = true },
-            onDefault = controller::setDefaultView,
-            onRename = controller::renameView,
-            onShare = controller::shareView,
-            onDelete = controller::deleteView,
-        ),
-    )
-    if (saveOpen) {
-        SaveViewSheet(
-            controller = controller,
-            lineLabel = lineLabel,
-            canShare = canShare,
-            onDismiss = { saveOpen = false },
-        )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun InboxListControls(
-    selected: InboxStatusTab,
-    onSelect: (InboxStatusTab) -> Unit,
-    filterCount: Int,
-    onFilter: () -> Unit,
-    views: ListViews?,
-) {
-    val showViewsLabel = LocalDensity.current.fontScale <= 1.3f
-    FlowRow(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        SelectField(
-            options = InboxStatusTab.entries.map { SelectOption(it, t(it.labelKey)) },
-            selected = selected,
-            onSelect = onSelect,
-            label = t("inbox.filterGroupStatus"),
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (views != null) {
-                ListViewsMenu(views, labelled = showViewsLabel)
-            }
-            ListFilterButton(count = filterCount, onClick = onFilter)
-        }
-    }
-}
-
 /** #711: the applied filters as removable chips, only while any is on. */
 @Composable
 private fun InboxActiveFilters(controller: InboxController, lines: Map<String, String>) {
@@ -3664,21 +3610,17 @@ internal fun InboxAuditBody(rows: List<ConversationListItem>, views: ListViews? 
     var compact by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(8.dp))
-        InboxScheduledLink(scheduledCount = 2, onClick = {})
-        InboxHeader(
-            unreadCount = rows.count { it.unread },
+        InboxHeaderRow(
+            selected = InboxStatusTab.Open,
+            onSelect = {},
+            views = views,
+            filterCount = 1,
+            onlyLine = null,
             compact = compact,
             isPicking = false,
             onSearch = {},
-            onDisplayChange = { compact = it },
-        )
-        Spacer(Modifier.height(10.dp))
-        InboxListControls(
-            selected = InboxStatusTab.Open,
-            onSelect = {},
-            filterCount = 1,
             onFilter = {},
-            views = views,
+            onDisplayChange = { compact = it },
         )
         Spacer(Modifier.height(10.dp))
         rows.forEachIndexed { index, row ->

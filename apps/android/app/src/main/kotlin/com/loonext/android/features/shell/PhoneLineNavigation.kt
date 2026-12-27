@@ -1,5 +1,6 @@
 package com.loonext.android.features.shell
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,6 +30,9 @@ internal fun selectedPhoneLine(numbers: List<PhoneNumberSummary>, rememberedId: 
     return lines.firstOrNull { it.id == rememberedId } ?: lines.firstOrNull()
 }
 
+/** The workspace's number when it has just the one, so there is nothing to choose. */
+internal fun onlyLine(numbers: List<PhoneNumberSummary>): PhoneNumberSummary? = availableLines(numbers).singleOrNull()
+
 /** "Main office, (415) 556-0100", or only the number until somebody names it. */
 internal fun phoneLineName(line: PhoneNumberSummary): String {
     val number = formatPhone(line.number_e164)
@@ -47,6 +51,8 @@ internal fun PhoneLineMenu(
     SelectField(options = options, selected = selected?.id, onSelect = onSelect, label = t("shell.phoneLine"))
 }
 
+private enum class ConversationsPart { Inbox, Calls, Scheduled }
+
 @Composable
 internal fun ConversationsHeader(
     numbers: List<PhoneNumberSummary>,
@@ -54,15 +60,37 @@ internal fun ConversationsHeader(
     onSelectLine: (String?) -> Unit,
     tab: ShellTab,
     onSelectTab: (ShellTab) -> Unit,
+    /** The texts waiting to send open over the inbox, so this is a third part and not a third tab. */
+    scheduledOpen: Boolean,
+    onOpenScheduled: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
-        PhoneLineMenu(numbers, selected, onSelect = onSelectLine)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (onlyLine(numbers) == null) PhoneLineMenu(numbers, selected, onSelect = onSelectLine)
         SegmentedControl(
-            segments = listOf(Segment(ShellTab.Inbox, t("shell.navInbox")), Segment(ShellTab.Calls, t("shell.navCalls"))),
-            selected = tab,
-            onSelect = onSelectTab,
+            segments = listOf(
+                Segment(ConversationsPart.Inbox, t("shell.navInbox")),
+                Segment(ConversationsPart.Calls, t("shell.navCalls")),
+                Segment(ConversationsPart.Scheduled, t("inbox.scheduledTitle")),
+            ),
+            selected = when {
+                scheduledOpen -> ConversationsPart.Scheduled
+                tab == ShellTab.Calls -> ConversationsPart.Calls
+                else -> ConversationsPart.Inbox
+            },
+            onSelect = {
+                when (it) {
+                    ConversationsPart.Inbox -> onSelectTab(ShellTab.Inbox)
+                    ConversationsPart.Calls -> onSelectTab(ShellTab.Calls)
+                    ConversationsPart.Scheduled -> onOpenScheduled()
+                }
+            },
             size = SegmentedSize.Sm,
             fill = true,
+            byLabel = true,
+            labelLines = 2,
         )
     }
 }

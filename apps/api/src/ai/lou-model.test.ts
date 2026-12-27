@@ -1,0 +1,444 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { workersAiTokenPrice } from "../billing/workers-ai-prices";
+import type { Env } from "../env";
+import { getEnv } from "../env";
+import { rigEnv } from "../test/rig-env";
+import type { LouModel, LouRequest } from "./lou-model";
+import {
+  askLou,
+  askLouModel,
+  chooseLouModels,
+  LOU_CLOUDFLARE_GEMMA,
+  LOU_DEFAULT_MODELS,
+  LOU_TELNYX_GLM,
+  LOU_TYPICAL_USAGE,
+  louCostCents,
+  louModelAllowed,
+  LouModelError,
+  readLouTurn,
+} from "./lou-model";
+
+const AI_KEY = "KEY_shown_once_sample_for_lou";
+const TEXT_KEY = "KEY_shown_once_sample_for_texts";
+
+const REQUEST: LouRequest = {
+  messages: [
+    { role: "system", content: "You are Lou." },
+    { role: "user", content: "Who is free on Friday?" },
+  ],
+  tools: [
+    {
+      name: "search",
+      description: "Find tasks, customers and conversations.",
+      parameters: { type: "object", properties: { words: { type: "string" } } },
+    },
+  ],
+  maxTokens: 400,
+  timeoutMs: 5000,
+};
+
+function envWith(parts: Partial<Record<"TELNYX_AI_API_KEY" | "TELNYX_API_KEY", string>> & { AI?: unknown }) {
+  return parts as unknown as Env;
+}
+
+function chatAnswer(message: Record<string, unknown>, usage: Record<string, unknown> = {}) {
+  return { id: "chatcmpl-sample", object: "chat.completion", choices: [{ index: 0, message }], usage };
+}
+
+/** What the one request to Telnyx was: where it went, its headers and its body. */
+function sentTo(fetchMock: ReturnType<typeof answering>) {
+  const [url, init] = fetchMock.mock.calls[0] ?? [];
+  const body = typeof init?.body === "string" ? init.body : "";
+  return {
+    url: url instanceof URL ? url.href : "",
+    headers: new Headers(init?.headers),
+    body: JSON.parse(body) as Record<string, unknown>,
+  };
+}
+
+function answering(body: unknown, status = 200) {
+  const fetchMock = vi.fn<typeof fetch>(async () =>
+    Response.json(body, { status }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe("the two rules", () => {
+  it("lets in what Lou runs on", () => {
+    expect(louModelAllowed(LOU_TELNYX_GLM)).toBe(true);
+    expect(louModelAllowed(LOU_CLOUDFLARE_GEMMA)).toBe(true);
+    expect(LOU_DEFAULT_MODELS.first.provider).toBe("telnyx");
+    expect(LOU_DEFAULT_MODELS.second?.provider).toBe("cloudflare");
+  });
+
+  it("refuses a model anywhere but Telnyx and Cloudflare, however cheap", () => {
+    const elsewhere = { ...LOU_TELNYX_GLM, provider: "somebody-else" } as unknown as LouModel;
+    expect(louModelAllowed(elsewhere)).toBe(false);
+  });
+
+  it("refuses a dollar or more for a million tokens, read or written", () => {
+    expect(louModelAllowed({ ...LOU_TELNYX_GLM, inCents: 100 })).toBe(false);
+    expect(louModelAllowed({ ...LOU_TELNYX_GLM, outCents: 100 })).toBe(false);
+    expect(louModelAllowed({ ...LOU_TELNYX_GLM, inCents: 99.9, outCents: 99.9 })).toBe(true);
+    expect(louModelAllowed({ ...LOU_TELNYX_GLM, outCents: 250 })).toBe(false);
+  });
+
+  it("refuses a price that is not a price", () => {
+    expect(louModelAllowed({ ...LOU_TELNYX_GLM, inCents: Number.NaN })).toBe(false);
+    expect(louModelAllowed({ ...LOU_TELNYX_GLM, outCents: -1 })).toBe(false);
+    expect(louModelAllowed({ ...LOU_TELNYX_GLM, id: "" })).toBe(false);
+  });
+
+  it("will not ask a model outside the rules even when told to", async () => {
+    const fetchMock = answering(chatAnswer({ content: "Hello." }));
+    const dear = { ...LOU_TELNYX_GLM, outCents: 1500 };
+    await expect(
+      askLouModel(envWith({ TELNYX_AI_API_KEY: AI_KEY }), dear, REQUEST),
+    ).rejects.toMatchObject({ reason: "not_configured" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("what a turn costs", () => {
+  it("charges what was read, what came from the cache and what was written", () => {
+    // 1,000,000 read at 13.5, 1,000,000 from the cache at 2.7, 1,000,000 written at 45.
+    expect(
+      louCostCents(LOU_TELNYX_GLM, { in: 1_000_000, cachedIn: 1_000_000, out: 1_000_000 }),
+    ).toBeCloseTo(61.2, 6);
+  });
+
+  it("charges the cache in full where the provider has none", () => {
+    expect(louCostCents(LOU_CLOUDFLARE_GEMMA, { in: 0, cachedIn: 1_000_000, out: 0 })).toBe(10);
+  });
+
+  it("keeps an ordinary request far under a cent on either model", () => {
+    expect(louCostCents(LOU_TELNYX_GLM, LOU_TYPICAL_USAGE)).toBeLessThan(0.1);
+    expect(louCostCents(LOU_CLOUDFLARE_GEMMA, LOU_TYPICAL_USAGE)).toBeLessThan(0.15);
+  });
+});
+
+describe("the prices are the published ones", () => {
+  it("prices Gemma for Lou as the helpers that already run on it", () => {
+    const published = workersAiTokenPrice(LOU_CLOUDFLARE_GEMMA.id);
+    expect({
+      in: LOU_CLOUDFLARE_GEMMA.inCents / 100,
+      out: LOU_CLOUDFLARE_GEMMA.outCents / 100,
+    }).toEqual({ in: published?.usdPerMillionInput, out: published?.usdPerMillionOutput });
+  });
+
+  it("has the Telnyx price in the pricing audit as it is in the code", () => {
+    const audit = readFileSync(
+      join(import.meta.dirname, "..", "..", "..", "..", "docs", "PRICING-AUDIT.md"),
+      "utf8",
+    );
+    const { id, inCents, cachedInCents, outCents } = LOU_TELNYX_GLM;
+    const dollars = (cents: number | null) => `$${Number(((cents ?? 0) / 100).toFixed(4))}/M`;
+    expect(audit).toContain(
+      `| \`${id}\` at Telnyx | Lou as an agent, first choice | ` +
+        `${dollars(inCents)} read, ${dollars(cachedInCents)} read from cache, ${dollars(outCents)} written |`,
+    );
+  });
+});
+
+describe("choosing", () => {
+  const cheapElsewhere = { ...LOU_TELNYX_GLM, provider: "somebody-else" } as unknown as LouModel;
+  const telnyxGemma: LouModel = {
+    provider: "telnyx",
+    id: "google/gemma-4-26B-A4B-it",
+    inCents: 20,
+    cachedInCents: null,
+    outCents: 60,
+  };
+
+  it("puts the cheapest that passed first and the other provider's cheapest second", () => {
+    expect(
+      chooseLouModels([
+        { model: telnyxGemma, passed: true },
+        { model: LOU_CLOUDFLARE_GEMMA, passed: true },
+        { model: LOU_TELNYX_GLM, passed: true },
+      ]),
+    ).toEqual({ first: LOU_TELNYX_GLM, second: LOU_CLOUDFLARE_GEMMA });
+  });
+
+  it("never picks one that failed the test set or breaks a rule", () => {
+    expect(
+      chooseLouModels([
+        { model: LOU_TELNYX_GLM, passed: false },
+        { model: cheapElsewhere, passed: true },
+        { model: { ...LOU_CLOUDFLARE_GEMMA, id: "@cf/sample/dear", outCents: 300 }, passed: true },
+        { model: LOU_CLOUDFLARE_GEMMA, passed: true },
+      ]),
+    ).toEqual({ first: LOU_CLOUDFLARE_GEMMA, second: null });
+  });
+
+  it("takes a second at the same provider when the other has nothing", () => {
+    expect(
+      chooseLouModels([
+        { model: telnyxGemma, passed: true },
+        { model: LOU_TELNYX_GLM, passed: true },
+      ]),
+    ).toEqual({ first: LOU_TELNYX_GLM, second: telnyxGemma });
+  });
+
+  it("chooses nothing when nothing passed", () => {
+    expect(chooseLouModels([{ model: LOU_TELNYX_GLM, passed: false }])).toBeNull();
+    expect(chooseLouModels([])).toBeNull();
+  });
+});
+
+describe("reading an answer", () => {
+  it("reads words, tool calls and tokens from the chat format", () => {
+    const turn = readLouTurn(
+      LOU_TELNYX_GLM,
+      chatAnswer(
+        {
+          role: "assistant",
+          content: "",
+          tool_calls: [
+            {
+              id: "call_a1",
+              type: "function",
+              function: { name: "search", arguments: '{"words":"Friday"}' },
+            },
+          ],
+        },
+        { prompt_tokens: 1200, completion_tokens: 40, prompt_tokens_details: { cached_tokens: 900 } },
+      ),
+    );
+    expect(turn.text).toBeNull();
+    expect(turn.toolCalls).toEqual([{ id: "call_a1", name: "search", input: { words: "Friday" } }]);
+    expect(turn.usage).toEqual({ in: 300, cachedIn: 900, out: 40 });
+    expect(turn.costCents).toBeCloseTo((300 * 13.5 + 900 * 2.7 + 40 * 45) / 1_000_000, 9);
+  });
+
+  it("reads the older Cloudflare answer, wrapped or not", () => {
+    const older = { response: "Sam is free.", tool_calls: [{ name: "search", arguments: { words: "Sam" } }] };
+    for (const raw of [older, { result: older }]) {
+      const turn = readLouTurn(LOU_CLOUDFLARE_GEMMA, raw);
+      expect(turn.text).toBe("Sam is free.");
+      expect(turn.toolCalls).toEqual([{ id: "call_0", name: "search", input: { words: "Sam" } }]);
+      expect(turn.usage).toEqual({ in: 0, cachedIn: 0, out: 0 });
+    }
+  });
+
+  it("charges in full what the provider did not count as cached", () => {
+    const turn = readLouTurn(
+      LOU_TELNYX_GLM,
+      chatAnswer({ content: "Done." }, { prompt_tokens: 500, completion_tokens: 5 }),
+    );
+    expect(turn.usage).toEqual({ in: 500, cachedIn: 0, out: 5 });
+  });
+
+  it("never counts more from the cache than was read", () => {
+    const turn = readLouTurn(
+      LOU_TELNYX_GLM,
+      chatAnswer(
+        { content: "Done." },
+        { prompt_tokens: 100, completion_tokens: 5, prompt_tokens_details: { cached_tokens: 5000 } },
+      ),
+    );
+    expect(turn.usage).toEqual({ in: 0, cachedIn: 100, out: 5 });
+  });
+
+  it("keeps a tool call whose input is not JSON, with no input, for the loop to refuse", () => {
+    const turn = readLouTurn(
+      LOU_TELNYX_GLM,
+      chatAnswer({
+        content: null,
+        tool_calls: [{ id: "call_b2", type: "function", function: { name: "search", arguments: "{words:" } }],
+      }),
+    );
+    expect(turn.toolCalls).toEqual([{ id: "call_b2", name: "search", input: null }]);
+  });
+
+  it("calls an answer with no words and no tool call unreadable", () => {
+    for (const raw of [null, "text", {}, chatAnswer({ content: "   " }), { choices: [] }]) {
+      expect(() => readLouTurn(LOU_TELNYX_GLM, raw)).toThrow(LouModelError);
+    }
+  });
+});
+
+describe("asking Telnyx", () => {
+  it("sends the chat request with Lou's own key and never the key that sends texts", async () => {
+    const fetchMock = answering(chatAnswer({ content: "Sam is free." }, { prompt_tokens: 10, completion_tokens: 4 }));
+    const turn = await askLouModel(
+      envWith({ TELNYX_AI_API_KEY: AI_KEY, TELNYX_API_KEY: TEXT_KEY }),
+      LOU_TELNYX_GLM,
+      {
+        ...REQUEST,
+        messages: [
+          ...REQUEST.messages,
+          { role: "assistant", content: null, toolCalls: [{ id: "call_a1", name: "search", input: { words: "Friday" } }] },
+          { role: "tool", toolCallId: "call_a1", name: "search", content: '{"free":["Sam"]}' },
+        ],
+      },
+    );
+    expect(turn.text).toBe("Sam is free.");
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const { url, headers, body: sent } = sentTo(fetchMock);
+    expect(url).toBe("https://api.telnyx.com/v2/ai/openai/chat/completions");
+    expect(headers.get("authorization")).toBe(`Bearer ${AI_KEY}`);
+    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain(TEXT_KEY);
+
+    expect(sent).toMatchObject({
+      model: "zai-org/GLM-5.3-Flash",
+      max_tokens: 400,
+      service_tier: "default",
+      enable_thinking: false,
+      tool_choice: "auto",
+      tools: [{ type: "function", function: { name: "search" } }],
+    });
+    expect(sent.messages).toEqual([
+      { role: "system", content: "You are Lou." },
+      { role: "user", content: "Who is free on Friday?" },
+      {
+        role: "assistant",
+        content: "",
+        tool_calls: [
+          { id: "call_a1", type: "function", function: { name: "search", arguments: '{"words":"Friday"}' } },
+        ],
+      },
+      { role: "tool", tool_call_id: "call_a1", name: "search", content: '{"free":["Sam"]}' },
+    ]);
+  });
+
+  it("offers no tools when there are none", async () => {
+    const fetchMock = answering(chatAnswer({ content: "Four." }));
+    await askLouModel(envWith({ TELNYX_AI_API_KEY: AI_KEY }), LOU_TELNYX_GLM, { ...REQUEST, tools: [] });
+    const { body: sent } = sentTo(fetchMock);
+    expect(sent).not.toHaveProperty("tools");
+    expect(sent).not.toHaveProperty("tool_choice");
+  });
+
+  it("does not ask without Lou's own key, even with the key that sends texts", async () => {
+    const fetchMock = answering(chatAnswer({ content: "Hello." }));
+    await expect(
+      askLouModel(envWith({ TELNYX_API_KEY: TEXT_KEY }), LOU_TELNYX_GLM, REQUEST),
+    ).rejects.toMatchObject({ reason: "not_configured" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("reports a refusal by its status and repeats nothing the provider said", async () => {
+    answering({ errors: [{ detail: "You are Lou. Who is free on Friday?" }] }, 429);
+    const failure = await askLouModel(envWith({ TELNYX_AI_API_KEY: AI_KEY }), LOU_TELNYX_GLM, REQUEST).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(LouModelError);
+    expect(failure).toMatchObject({ reason: "failed" });
+    expect((failure as Error).message).toBe("telnyx zai-org/GLM-5.3-Flash: HTTP 429");
+  });
+
+  it("reports a request that never arrived as failed, without the cause's words", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => {
+      throw new TypeError(`connect failed for ${AI_KEY}`);
+    }));
+    const failure = await askLouModel(envWith({ TELNYX_AI_API_KEY: AI_KEY }), LOU_TELNYX_GLM, REQUEST).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toMatchObject({ reason: "failed" });
+    expect((failure as Error).message).not.toContain(AI_KEY);
+  });
+});
+
+describe("on the rig", () => {
+  it("sends no prompt to Telnyx, even with a key, and the model at Cloudflare answers", async () => {
+    const fetchMock = answering(chatAnswer({ content: "From Telnyx." }));
+    const run = vi.fn(async () => chatAnswer({ content: "From Cloudflare." }));
+    const rig = getEnv(rigEnv({ TELNYX_AI_API_KEY: AI_KEY, AI: { run } }));
+
+    await expect(askLouModel(rig, LOU_TELNYX_GLM, REQUEST)).rejects.toMatchObject({
+      reason: "failed",
+    });
+    const turn = await askLou(rig, LOU_DEFAULT_MODELS, REQUEST);
+    expect(turn.model).toBe(LOU_CLOUDFLARE_GEMMA);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("asking Cloudflare", () => {
+  it("runs the model through the binding with the same messages and tools", async () => {
+    const run = vi.fn(async () => chatAnswer({ content: "Sam is free." }, { prompt_tokens: 10, completion_tokens: 4 }));
+    const turn = await askLouModel(envWith({ AI: { run } }), LOU_CLOUDFLARE_GEMMA, REQUEST);
+    expect(turn.text).toBe("Sam is free.");
+    expect(turn.costCents).toBeCloseTo((10 * 10 + 4 * 30) / 1_000_000, 9);
+    expect(run).toHaveBeenCalledWith("@cf/google/gemma-4-26b-a4b-it", {
+      messages: [
+        { role: "system", content: "You are Lou." },
+        { role: "user", content: "Who is free on Friday?" },
+      ],
+      tools: [
+        {
+          type: "function",
+          function: {
+            name: "search",
+            description: "Find tasks, customers and conversations.",
+            parameters: { type: "object", properties: { words: { type: "string" } } },
+          },
+        },
+      ],
+      tool_choice: "auto",
+      max_tokens: 400,
+      chat_template_kwargs: { enable_thinking: false },
+    });
+  });
+
+  it("stops waiting at the limit", async () => {
+    vi.useFakeTimers();
+    const run = vi.fn(() => new Promise(() => {}));
+    const asked = askLouModel(envWith({ AI: { run } }), LOU_CLOUDFLARE_GEMMA, REQUEST).catch(
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(5000);
+    await expect(asked).resolves.toMatchObject({ reason: "timed_out" });
+  });
+
+  it("is not set up where there is no binding", async () => {
+    await expect(askLouModel(envWith({}), LOU_CLOUDFLARE_GEMMA, REQUEST)).rejects.toMatchObject({
+      reason: "not_configured",
+    });
+  });
+});
+
+describe("the second model", () => {
+  it("is not asked while the first answers", async () => {
+    answering(chatAnswer({ content: "From Telnyx." }));
+    const run = vi.fn(async () => chatAnswer({ content: "From Cloudflare." }));
+    const turn = await askLou(envWith({ TELNYX_AI_API_KEY: AI_KEY, AI: { run } }), LOU_DEFAULT_MODELS, REQUEST);
+    expect(turn.text).toBe("From Telnyx.");
+    expect(turn.model).toBe(LOU_TELNYX_GLM);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("answers when the first fails, and the turn says which one answered", async () => {
+    answering({}, 503);
+    const run = vi.fn(async () => chatAnswer({ content: "From Cloudflare." }));
+    const turn = await askLou(envWith({ TELNYX_AI_API_KEY: AI_KEY, AI: { run } }), LOU_DEFAULT_MODELS, REQUEST);
+    expect(turn.text).toBe("From Cloudflare.");
+    expect(turn.model).toBe(LOU_CLOUDFLARE_GEMMA);
+  });
+
+  it("answers when the first is not set up here", async () => {
+    const run = vi.fn(async () => chatAnswer({ content: "From Cloudflare." }));
+    const turn = await askLou(envWith({ AI: { run } }), LOU_DEFAULT_MODELS, REQUEST);
+    expect(turn.model).toBe(LOU_CLOUDFLARE_GEMMA);
+  });
+
+  it("gives the first one's reason when neither answers", async () => {
+    answering({}, 503);
+    const run = vi.fn(async () => ({}));
+    await expect(
+      askLou(envWith({ TELNYX_AI_API_KEY: AI_KEY, AI: { run } }), LOU_DEFAULT_MODELS, REQUEST),
+    ).rejects.toMatchObject({ reason: "failed", model: LOU_TELNYX_GLM });
+  });
+});

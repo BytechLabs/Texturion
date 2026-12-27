@@ -916,16 +916,6 @@ export {
   tagNameDistance,
 } from "./tag-similarity";
 export type { TagLike, TagSuggestion } from "./tag-similarity";
-export {
-  CONTACT_RELATIONSHIP_CASES,
-  CONTACT_REPEAT_BADGE_CASES,
-  REPEAT_CUSTOMER_MINIMUM,
-  contactRelationshipLine,
-  contactRepeatBadge,
-  monthYear,
-  type ContactRelationshipKey,
-  type SayRelationship,
-} from "./contact-relationship";
 export { conversationLead, LINES_IN_SIGHT, linesOf, QUIET_LEADS, WORK_UNDER_WAY_MINUTES } from "./conversation-lead";
 export type { Lead, LeadFacts, LeadKind } from "./conversation-lead";
 export { resentTexts, type SentText } from "./resent-texts";

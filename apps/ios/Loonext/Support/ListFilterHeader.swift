@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// #711: what every filterable list shares: the Filter button, as a button that opens a
-/// sheet or as a menu, the Views menu, and the applied filters as removable chips.
+/// sheet or as a menu, the picker of what is shown, and the applied filters as removable chips.
 
-/// One saved view in the Views menu.
+/// One saved view in the picker.
 struct ViewsMenuEntry: Identifiable, Equatable {
     let id: String
     let name: String
@@ -13,12 +13,12 @@ struct ViewsMenuEntry: Identifiable, Equatable {
     let isDefault: Bool
 }
 
-/// What the Views menu needs from a list. A list with no saved views passes nil.
+/// What the picker needs to know of a list's saved views.
 struct ListViewsModel {
     let entries: [ViewsMenuEntry]
     /// The saved view the filters on screen equal, if any.
     let activeId: String?
-    /// True only when something is filtered and no saved view matches it.
+    /// True only when a filter is on and no saved view matches it.
     let canSaveCurrent: Bool
     /// Sharing a view is workspace configuration, so it rides the capability the server
     /// gates it on.
@@ -89,81 +89,92 @@ private struct ListFilterIcon: View {
     }
 }
 
-/// The Views menu: the saved views, "Save these filters as a view…" only when the filters
-/// on screen match no saved view, and "Manage views".
+/// What a list shows, in the weight of a title: its queues, then the saved views under a
+/// line, then saving the filters that are on and managing the views, each only when it
+/// applies.
 @MainActor
-struct ListViewsMenu: View {
-    let model: ListViewsModel
-    var labelled = false
+struct ListShownPicker<Queue: Hashable>: View {
+    /// Spoken before the choice, as the screen's heading.
+    let title: String
+    let queues: [SelectOption<Queue>]
+    let queue: Queue
+    let views: ListViewsModel
+    let onQueue: @MainActor (Queue) -> Void
 
     @Environment(\.appLocale) private var appLocale
     @State private var managing = false
 
-    private var activeName: String {
-        model.entries.first { $0.id == model.activeId }?.name
-            ?? AppStrings.translate(appLocale, "inbox.viewsMenu")
-    }
-
-    private func entryTitle(_ entry: ViewsMenuEntry) -> String {
-        guard let count = entry.count, count > 0 else { return entry.name }
-        return "\(entry.name)  \(formatViewCount(count))"
+    private var shownName: String {
+        views.entries.first { $0.id == views.activeId }?.name
+            ?? queues.first { $0.value == queue }?.title
+            ?? ""
     }
 
     var body: some View {
         Menu {
-            if model.entries.isEmpty && !model.canSaveCurrent {
-                Text(AppStrings.translate(appLocale, "inbox.viewsNone"))
-            }
-            ForEach(model.entries) { entry in
-                Button {
-                    model.onApply(entry.id)
-                } label: {
-                    if entry.id == model.activeId {
-                        Label(entryTitle(entry), systemImage: "checkmark")
-                    } else if entry.isDefault {
-                        Label(entryTitle(entry), systemImage: "star")
-                    } else {
-                        Text(entryTitle(entry))
+            Section {
+                ForEach(queues.indices, id: \.self) { index in
+                    let option = queues[index]
+                    choice(option.title, isOn: views.activeId == nil && option.value == queue) {
+                        onQueue(option.value)
                     }
                 }
             }
-            if model.canSaveCurrent {
-                Button(AppStrings.translate(appLocale, "inbox.viewsSaveCurrent")) {
-                    model.onSaveCurrent()
+            if !views.entries.isEmpty {
+                Section {
+                    ForEach(views.entries) { entry in
+                        choice(viewTitle(entry), isOn: entry.id == views.activeId) {
+                            views.onApply(entry.id)
+                        }
+                    }
                 }
             }
-            if !model.entries.isEmpty {
-                Button(AppStrings.translate(appLocale, "inbox.viewsManage")) {
-                    managing = true
+            if views.canSaveCurrent || !views.entries.isEmpty {
+                Section {
+                    if views.canSaveCurrent {
+                        Button(AppStrings.translate(appLocale, "inbox.viewsSaveCurrent")) {
+                            views.onSaveCurrent()
+                        }
+                    }
+                    if !views.entries.isEmpty {
+                        Button(AppStrings.translate(appLocale, "inbox.viewsManage")) {
+                            managing = true
+                        }
+                    }
                 }
             }
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "bookmark")
-                    .font(.scaled(IconSize.standard, weight: .semibold))
-                if labelled {
-                    Text(activeName)
-                        .font(.golos(12, weight: .semibold))
-                        .lineLimit(1)
-                }
+                Text(shownName)
+                    .font(.display(22))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Image(systemName: "chevron.down")
+                    .font(.scaled(IconSize.small, weight: .semibold))
+                    .accessibilityHidden(true)
             }
-                .foregroundStyle(model.activeId != nil ? BrandColor.paper : BrandColor.muted700)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 44)
-                .background(
-                    model.activeId != nil ? BrandColor.ink : BrandColor.paper,
-                    in: Capsule()
-                )
-                .contentShape(Capsule())
+            .foregroundStyle(BrandColor.ink)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .accessibilityLabel(
-            model.activeId == nil
-                ? activeName
-                : AppStrings.translate(appLocale, "inbox.viewsMenuAria", ["current": activeName])
-        )
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(shownName)
+        .accessibilityAddTraits(.isHeader)
         .sheet(isPresented: $managing) {
-            ManageViewsSheet(model: model)
+            ManageViewsSheet(model: views)
         }
+    }
+
+    private func choice(
+        _ title: String, isOn: Bool, choose: @escaping @MainActor () -> Void
+    ) -> some View {
+        Toggle(title, isOn: Binding(get: { isOn }, set: { _ in if !isOn { choose() } }))
+    }
+
+    private func viewTitle(_ entry: ViewsMenuEntry) -> String {
+        guard let count = entry.count, count > 0 else { return entry.name }
+        return "\(entry.name)  \(formatViewCount(count))"
     }
 }
 

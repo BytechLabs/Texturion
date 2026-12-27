@@ -61,8 +61,9 @@ function seatStub(
   plan: string | null,
   activeMembers: number,
   pendingInvites: number,
+  status = "active",
 ): void {
-  sb.on("GET", "/rest/v1/companies", () => [{ plan }]);
+  sb.on("GET", "/rest/v1/companies", () => [{ plan, subscription_status: status }]);
   sb.on("HEAD", "/rest/v1/company_members", () => countResponse(activeMembers));
   sb.on("HEAD", "/rest/v1/invites", () => countResponse(pendingInvites));
 }
@@ -202,6 +203,23 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     expect(sb.find("POST", "/auth/v1/admin/generate_link")).toEqual([]);
   });
 
+  it("doesn't email anybody for a workspace without an active plan", async () => {
+    const sb = stubWithRole("owner");
+    seatStub(sb, null, 1, 0, "incomplete");
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/invites", {
+      method: "POST",
+      companyId: COMPANY_ID,
+      body: { email: "new@crew.example", role: "member" },
+    });
+
+    await expect(res.json()).resolves.toMatchObject({
+      error: { code: "subscription_inactive", message_key: "apiRefusals.teamInviteNeedsPlan" },
+    });
+    expect(sb.find("POST", CREATE_INVITE_RPC)).toEqual([]);
+  });
+
   it("409s when active members + pending invites would exceed plan seats", async () => {
     // Starter = 3 seats; 2 active + 1 pending = full (a 4th would exceed).
     const sb = stubWithRole("owner");
@@ -255,7 +273,7 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
   it("sends one branded invite with the Supabase token hash and workspace language", async () => {
     const sb = stubWithRole("admin");
     sb.on("GET", "/rest/v1/companies", () => [
-      { plan: "starter", name: "Pine Plumbing", locale: "fr-CA" },
+      { plan: "starter", subscription_status: "active", name: "Pine Plumbing", locale: "fr-CA" },
     ]);
     sb.on("GET", "/rest/v1/profiles", () => [{ display_name: "Ana" }]);
     seatStub(sb, "starter", 2, 0);
@@ -467,7 +485,7 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     // The companies responder carries `name` for the email copy; it also serves
     // the plan read (registered before seatStub's, so it wins).
     sb.on("GET", "/rest/v1/companies", () => [
-      { plan: "pro", name: "Acme Plumbing" },
+      { plan: "pro", subscription_status: "active", name: "Acme Plumbing" },
     ]);
     seatStub(sb, "pro", 4, 0);
     stubInviteCreation(sb);

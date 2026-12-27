@@ -7,8 +7,8 @@ const SEARCH_TERM = "water heater";
 
 export async function auditInboxNavigation(page, base) {
   await page.goto(`${base}/inbox?status=open`, { waitUntil: "networkidle" });
-  const status = page.getByRole("combobox", { name: "Conversation status" });
-  const open = status.and(page.locator('[data-value="open"]'));
+  const status = page.getByRole("button", { name: /^Conversation status:/ });
+  const open = page.getByRole("button", { name: "Conversation status: Open", exact: true });
 
   for (const { id, name } of THREADS) {
     const path = `/inbox/${id}`;
@@ -36,7 +36,7 @@ export async function auditInboxNavigation(page, base) {
     { waitUntil: "networkidle" },
   );
   await status.click();
-  await page.getByRole("option", { name: "All", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "All", exact: true }).click();
   await page.waitForURL((url) =>
     url.pathname === taskThread && !url.searchParams.has("status") && url.searchParams.get("task") === TASK_ID,
   );
