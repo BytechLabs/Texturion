@@ -90,14 +90,18 @@ const TWO_MESSAGES = [
   message({ id: "m-2", created_at: "2026-11-13T10:00:00.000Z" }),
 ];
 
-function renderList() {
-  render(
+function List() {
+  return (
     <MessageList
       conversationId="conv-1"
       contact={{ name: "Dana Rivera", phone_e164: "+12125550123" }}
       catchUp={{ offered: false, askToken: 0, newestMessageId: undefined, onDismiss: vi.fn() }}
-    />,
+    />
   );
+}
+
+function renderList() {
+  render(<List />);
   return screen.getByRole("log", { name: "Messages with Dana Rivera" });
 }
 
@@ -148,6 +152,20 @@ describe("where a thread opens", () => {
     renderList();
 
     expect(scrollTopWrites).not.toContain(SCROLL_HEIGHT);
+  });
+
+  it("is at the newest message once the old one it was opened at is left", () => {
+    mocks.anchorId.current = "m-1";
+    threadOf(TWO_MESSAGES);
+    const view = render(<List />);
+
+    mocks.anchorId.current = null;
+    mocks.useMessages.mockReturnValue({ data: undefined, isPending: true, hasNextPage: false, hasPreviousPage: false });
+    view.rerender(<List />);
+    threadOf([...TWO_MESSAGES, message({ id: "m-3", created_at: "2026-11-13T11:00:00.000Z" })]);
+    view.rerender(<List />);
+
+    expect(screen.getByRole("log").scrollTop).toBe(SCROLL_HEIGHT);
   });
 });
 

@@ -427,6 +427,10 @@ function ThreadLoaded({
   const files = useAttachmentGallery({ conversationId });
   const waiting = useScheduledMessages(conversationId).data ?? [];
   const unsent = useUnsentTexts(conversationId);
+  // In a window from the middle of the history, what was just sent isn't on screen.
+  const showWhatWasSent = () => {
+    if (windowHasNewer) jumpToLatest();
+  };
 
   const threadNotices = (
     <AlertBanner
@@ -594,6 +598,7 @@ function ThreadLoaded({
               key={`composer-${conversationId}`}
               threadActions={threadActions}
               conversationId={conversationId}
+              onSent={showWhatWasSent}
               noteOnly
             />
           </>
@@ -614,6 +619,7 @@ function ThreadLoaded({
                 />
               }
               onTyping={() => presence.onTyping()}
+              onSent={showWhatWasSent}
               moneyActions={money.actions}
               catchUp={{
                 shown: catchUp.hintShown,
