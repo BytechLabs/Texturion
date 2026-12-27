@@ -479,8 +479,8 @@ object DomainStrings : AppStrings.Section {
         "domain.scheduledHoldQuietHours" to "This text is waiting until the customer's quiet hours end.",
         "domain.scheduledHoldOptOutUnresolved" to "Review the customer's opt-out request before this text can send.",
         "domain.scheduledHoldCalendarUnverified" to
-            "Calendar sync is disconnected or has not checked in recently, so this " +
-            "reminder is waiting. It will send after sync is verified again.",
+            "Your calendar is disconnected or hasn't answered for a while, so this " +
+            "reminder is waiting. It goes out once the calendar is back.",
         "domain.scheduledHoldCustomerReplied" to
             "They wrote back first, so this text hasn't gone out.",
         "domain.scheduledHoldOptedOut" to
@@ -1078,9 +1078,8 @@ object DomainStrings : AppStrings.Section {
         "domain.scheduledHoldQuietHours" to "Ce texto attend la fin des heures de tranquillité du client.",
         "domain.scheduledHoldOptOutUnresolved" to "Examinez la demande de désabonnement du client avant l’envoi de ce texto.",
         "domain.scheduledHoldCalendarUnverified" to
-            "La synchronisation du calendrier est déconnectée ou n'a pas été " +
-            "vérifiée récemment, alors ce rappel est en attente. Il partira après " +
-            "une nouvelle vérification.",
+            "Votre calendrier est déconnecté ou ne répond plus depuis un moment, " +
+            "alors ce rappel attend. Il partira dès que le calendrier sera de retour.",
         "domain.scheduledHoldCustomerReplied" to
             "Le client a écrit entre-temps, alors ce texto n'est pas parti.",
         // STOP is the carrier's keyword and never translated: the customer types

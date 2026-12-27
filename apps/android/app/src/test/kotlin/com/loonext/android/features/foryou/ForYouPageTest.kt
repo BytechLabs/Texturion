@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,18 +30,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.dashboard.DashboardLayout
 import com.loonext.android.core.dashboard.DashboardLayouts
 import com.loonext.android.core.dashboard.LayoutEntry
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.model.ContactSummary
 import com.loonext.android.core.model.FailedText
-import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.ForYou
 import com.loonext.android.core.model.ForYouMissedCall
 import com.loonext.android.core.model.ForYouTotals
@@ -113,6 +113,7 @@ class ForYouPageTest {
         withLines: Boolean = true,
         zone: ZoneId = ZoneId.systemDefault(),
         canText: Boolean = true,
+        scheduleDecisions: (@Composable () -> Unit)? = null,
     ) {
         shown = content
         val scope = CoroutineScope(Dispatchers.Unconfined)
@@ -156,6 +157,7 @@ class ForYouPageTest {
                             actions = actions,
                             arrangement = arrangement,
                             oneLine = line != null,
+                            scheduleDecisions = scheduleDecisions,
                             header = {
                                 ForYouHeader(
                                     unread = true,
@@ -210,6 +212,24 @@ class ForYouPageTest {
         val visit = "9:00 AM ${TimestampFormat.zoneSign(nine, "en")}"
         compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription(visit, substring = true))
         compose.keepPicture("for-you-elsewhere")
+    }
+
+    @Test
+    fun `jobs changed in a calendar say so on their line, and open there`() {
+        val rows = listOf(
+            changed("1", "Furnace tune-up", "conflict"),
+            changed("2", "Fit the new pump", "event_removed"),
+            changed("3", "Paint the hallway", "refused", refusal = "all_day"),
+        )
+        open(scheduleDecisions = { ScheduleDecisionsCard(rows, onResolve = { _, _ -> }, onOpenTask = {}) })
+        scrollTo("Reminders stopped")
+        compose.keepPicture("for-you-calendar-changes")
+        press("Changed in your calendar")
+        assertGone("Reminders stopped")
+        scrollTo("Fit the new pump")
+        press("Fit the new pump")
+        scrollTo("It moved")
+        compose.keepPicture("for-you-calendar-changes-open")
     }
 
     @Test

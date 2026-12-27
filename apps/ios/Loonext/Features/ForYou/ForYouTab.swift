@@ -389,6 +389,22 @@ struct ForYouTab: View {
         }
     }
 
+    /// A cancelled job was marked done with its answer, so only the way back is here.
+    private func reopen(_ taskId: String) {
+        tick(before: state, said: nil) {
+            try await graph.outbox.setTaskDone(companyId: companyId, taskId: taskId, messageId: nil, done: false)
+        } undo: {}
+    }
+
+    private func offerUndo(_ said: String, undo: @escaping @MainActor () -> Void) {
+        AppRouter.shared.notice = Toast.undoable(
+            id: AppRouter.newNoticeId(),
+            text: AppStrings.translate(appLocale, said),
+            locale: appLocale,
+            undo: undo
+        )
+    }
+
     /// Saves a row that was ticked off, or put back. `said` is nil when putting it back.
     private func tick(
         before: LoadState<ForYou>,
@@ -400,14 +416,7 @@ struct ForYouTab: View {
         Task {
             do {
                 try await change()
-                if let said {
-                    AppRouter.shared.notice = Toast.undoable(
-                        id: AppRouter.newNoticeId(),
-                        text: AppStrings.translate(appLocale, said),
-                        locale: appLocale,
-                        undo: undo
-                    )
-                }
+                if let said { offerUndo(said, undo: undo) }
             } catch {
                 state = before
                 AppRouter.shared.say(error.userMessage)
@@ -425,7 +434,10 @@ struct ForYouTab: View {
     /// because somebody has to answer it.
     private func reloadDecisions() async {
         if decisions?.companyId != companyId {
-            decisions = ScheduleDecisions(api: graph.forYouApi, companyId: companyId) { refreshKey += 1 }
+            decisions = ScheduleDecisions(api: graph.forYouApi, companyId: companyId) { decision, action in
+                refreshKey += 1
+                if action == "cancelled" { offerUndo("calendarFeed.jobCancelled") { reopen(decision.task.id) } }
+            }
         }
         await decisions?.load()
     }

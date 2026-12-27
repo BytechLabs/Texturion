@@ -36,13 +36,6 @@ vi.mock("@/lib/api/calendar", () => ({
   useAuthorizeCalendarConnection: () => ({ isPending: false, mutate: vi.fn() }),
   useDisconnectCalendarConnection: () => ({ isPending: false, mutate: vi.fn() }),
   useFinishCalendarConnection: () => ({ isPending: false, mutate: vi.fn() }),
-  useCalendarAttention: () => ({
-    data: { attention: [] },
-    isLoading: false,
-    isError: false,
-    refetch: vi.fn(),
-  }),
-  useResolveCalendarAttention: () => ({ isPending: false, mutate: vi.fn() }),
   useCalendarFeed: vi.fn(() => ({
     data: mocks.feedFailed ? undefined : { active: mocks.feedActive, last_read_at: null },
     isLoading: false,

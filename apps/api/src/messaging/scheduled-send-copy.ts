@@ -100,9 +100,8 @@ const FR_CA: ScheduledDisclosureCopy = {
       "Ceci est toujours en file et rien n'a été perdu.",
     ...OUTBOUND_HOLD_COPY["fr-CA"],
     calendar_unverified:
-      "La synchronisation du calendrier est déconnectée ou n'a pas été " +
-      "vérifiée récemment, alors ce rappel est en attente. Il partira après " +
-      "une nouvelle vérification.",
+      "Votre calendrier est déconnecté ou ne répond plus depuis un moment, " +
+      "alors ce rappel attend. Il partira dès que le calendrier sera de retour.",
     // The French NAMES the actor where the English says "They". French has no
     // comfortable subject-less equivalent, and "Le client" is who it is — the
     // sentence is asking the crew to decide about a conversation, so being

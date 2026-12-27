@@ -12257,6 +12257,17 @@ The Planner runs from Monday to Sunday, and the month somebody picks a day in st
 - **Both phones start every month on Monday**, whatever the phone's region is. Dates are still written the phone's way. The website's date fields are the browser's own and follow the computer.
 - On Android the month is also in the app's language when that differs from the phone's.
 
+## D283 - a job changed in somebody's calendar asks one question (amends D168)
+
+When a connected calendar and Loonext disagreed, For you listed every field of both versions, what differed, when each was seen, and up to four buttons.
+
+- **Each task is a row that says what happened in one sentence, and they are answered one at a time.** Pressed, a row opens its answers. Changed in both places: the two times are the two buttons. Removed from the calendar: "It moved" or "It's cancelled". An event we can't follow says what to change in the calendar, and its row opens the task.
+- One that stands alone is already open. After an answer the next one stays shut, so a second press can't answer that too.
+- "It's cancelled" marks the task done, and says so with Undo, the way a task ticked off there does.
+- "Not sure yet" is gone: leaving it does the same, and the task stays on the list.
+- Different names or notes are mentioned only when they differ. Times read as they do on tasks.
+- It is on For you alone. Settings keeps the connection itself.
+
 ## D285 - A call's length is one figure in words
 
 A finished call read "4m 32s" beside "12m", which means twelve minutes ago.

@@ -20,6 +20,12 @@ import com.loonext.android.core.model.PipelineReport
 import com.loonext.android.core.model.PipelineReportResponse
 import com.loonext.android.core.model.ResponseTimeReport
 import com.loonext.android.core.model.SatisfactionReport
+import com.loonext.android.core.model.ScheduleDecision
+import com.loonext.android.core.model.ScheduleDecisionConnection
+import com.loonext.android.core.model.ScheduleDecisionDifferences
+import com.loonext.android.core.model.ScheduleDecisionRefusal
+import com.loonext.android.core.model.ScheduleDecisionSnapshot
+import com.loonext.android.core.model.ScheduleDecisionTask
 import com.loonext.android.features.payments.MoneyOwed
 import com.loonext.android.features.payments.MoneyTotal
 import com.loonext.android.features.payments.PaymentContact
@@ -27,6 +33,8 @@ import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuoteContact
 import com.loonext.android.features.quotes.QuoteStatus
+import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /** A full working day, the same one the website's pictures show. */
@@ -130,3 +138,35 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
         ),
     )
 }
+
+private fun version(title: String, daysAhead: Long, from: Int, to: Int): ScheduleDecisionSnapshot {
+    val zone = ZoneId.systemDefault()
+    val at = { hour: Int -> LocalDate.now(zone).plusDays(daysAhead).atTime(hour, 0).atZone(zone).toInstant().toString() }
+    return ScheduleDecisionSnapshot(start = at(from), end = at(to), time_zone = zone.id, title = title)
+}
+
+/** A task whose calendar event somebody changed. */
+internal fun changed(
+    id: String,
+    title: String,
+    state: String,
+    condition: String = state,
+    refusal: String? = null,
+    theirTitle: String = title,
+    notes: Boolean = false,
+) = ScheduleDecision(
+    id = id,
+    state = state,
+    provider_condition = condition,
+    allowed_actions = when (state) {
+        "conflict" -> listOf("resolve_conflict")
+        "event_removed" -> listOf("resolve_event_removed")
+        else -> emptyList()
+    },
+    task = ScheduleDecisionTask("task $id", title),
+    connection = ScheduleDecisionConnection(ZoneId.systemDefault().id, "google"),
+    ours = version(title, 0, 9, 11),
+    theirs = version(theirTitle, 1, 13, 15),
+    differences = ScheduleDecisionDifferences(notes),
+    refusal = refusal?.let(::ScheduleDecisionRefusal),
+)
