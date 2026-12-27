@@ -17,6 +17,7 @@ import {
 } from "./lou-answer";
 import type { LouAsker } from "./lou-answer";
 import { LOU_EMBED_DIMENSIONS, LouEmbedError } from "./lou-embed";
+import { louCheckAnswer, LouLedger } from "./lou-facts";
 import { LOU_DEFAULT_MODELS, LOU_TELNYX_GLM, louTokensIn, louWorstTurnCents } from "./lou-model";
 import type { LouRequest, LouToolCall, LouTurn } from "./lou-model";
 import { LOU_READABLE, louQueryTool } from "./lou-query";
@@ -160,7 +161,18 @@ describe("Lou's instructions", () => {
     // A draft has its own place too, and the person sees it marked as one.
     expect(prompt).toContain("goes on lines that start with the sign >");
     // Worked examples, right and wrong, since a rule alone is followed less often.
-    expect(prompt).toContain("Here are the open tasks: [[rows L1: title, due_at]] That makes [[count L1]].");
+    expect(prompt).toContain("Asked which tasks are open: Tasks: [[rows L1: title, due_at]] That makes [[count L1]].");
+    // Every example of a right answer is one the check lets through, so the prompt never teaches what is refused.
+    const ledger = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2027-03-10T15:00:00Z") });
+    ledger.record(
+      "query",
+      { table: "tasks", columns: ["title", "due_at", "description", "status", "body", "conversation_id.contact_id.name"], where: [{ column: "assigned_user_id.display_name", op: "contains", value: "Alex" }] },
+      { rows: [{ title: "Fix the tap", due_at: null, description: "Duct cleaning", status: "paid", body: "See you then.", "conversation_id.contact_id.name": "Avery Stone" }], more: false },
+    );
+    const right = prompt.slice(prompt.indexOf("- Answers written the right way:"), prompt.indexOf("- The same answers written wrongly"));
+    const examples = right.split("\n").slice(1).map((line) => line.slice(line.indexOf(": ") + 2).trim()).filter((line) => line !== "" && !line.includes("[[none"));
+    expect(examples).toHaveLength(4);
+    for (const example of examples) expect([example, louCheckAnswer(example, ledger, ["What is Alex working on?"]).ok]).toEqual([example, true]);
     expect(prompt).toContain("which would not be shown: You have two open tasks, both due soon.");
     expect(prompt).toContain("A row's name works as the value there: L2.1.id.");
     expect(prompt).toContain("A search that finds nothing has told you nothing.");
