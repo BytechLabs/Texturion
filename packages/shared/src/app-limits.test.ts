@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import rows from "../data/app-limits.json" with { type: "json" };
 import { API_KEY_CAP, API_KEY_REQUESTS_PER_MINUTE } from "./api-keys";
+import type { AppLimit } from "./app-limits";
 import {
   APP_LIMITS,
   appLimit,
@@ -130,7 +131,7 @@ describe("the number a limit has, whatever a row says", () => {
       const tried = [...hostile, top, top + 1, limit.starts_at, ...EDGE_STEPS_PER_MINUTE];
       for (const row of tried) {
         for (const company of [established, early, undefined, null, {}]) {
-          const { value } = effectiveAppLimit(limit, row, company as { inFirst14Days: boolean });
+          const { value } = effectiveAppLimit(limit.id, row, company as { inFirst14Days: boolean });
           expect(Number.isSafeInteger(value), `${limit.id} with ${String(row)}`).toBe(true);
           expect(Object.is(value, -0), `${limit.id} with ${String(row)}`).toBe(false);
           expect(value, `${limit.id} with ${String(row)}`).toBeGreaterThanOrEqual(0);
@@ -142,21 +143,21 @@ describe("the number a limit has, whatever a row says", () => {
 
   it("is the starting value with no row, and with a row that cannot be read", () => {
     const limit = appLimit("app_texts");
-    expect(effectiveAppLimit(limit, undefined, established)).toEqual({ value: 200, row: "none" });
-    expect(effectiveAppLimit(limit, null, established)).toEqual({ value: 200, row: "none" });
+    expect(effectiveAppLimit(limit.id, undefined, established)).toEqual({ value: 200, row: "none" });
+    expect(effectiveAppLimit(limit.id, null, established)).toEqual({ value: 200, row: "none" });
     for (const row of ["1000", Number.NaN, -5, 2.5, {}, true]) {
-      expect(effectiveAppLimit(limit, row, established)).toEqual({ value: 200, row: "ignored" });
+      expect(effectiveAppLimit(limit.id, row, established)).toEqual({ value: 200, row: "ignored" });
     }
   });
 
   it("is cut back to the highest value and says so", () => {
-    expect(effectiveAppLimit(appLimit("app_texts"), 5000, established)).toEqual({ value: 1000, row: "cut_back" });
+    expect(effectiveAppLimit("app_texts", 5000, established)).toEqual({ value: 1000, row: "cut_back" });
   });
 
   it("can be lowered, as far as nothing", () => {
-    expect(effectiveAppLimit(appLimit("app_texts"), 40, established)).toEqual({ value: 40, row: "used" });
-    expect(effectiveAppLimit(appLimit("app_texts"), 0, established)).toEqual({ value: 0, row: "used" });
-    expect(Object.is(effectiveAppLimit(appLimit("app_texts"), -0, established).value, 0)).toBe(true);
+    expect(effectiveAppLimit("app_texts", 40, established)).toEqual({ value: 40, row: "used" });
+    expect(effectiveAppLimit("app_texts", 0, established)).toEqual({ value: 0, row: "used" });
+    expect(Object.is(effectiveAppLimit("app_texts", -0, established).value, 0)).toBe(true);
   });
 
   it("does not move when it is fixed", () => {
@@ -164,27 +165,27 @@ describe("the number a limit has, whatever a row says", () => {
     expect(fixed.length).toBeGreaterThan(0);
     for (const limit of fixed) {
       for (const row of [0, 1, limit.starts_at, limit.starts_at + 1, 1e6]) {
-        expect(effectiveAppLimit(limit, row, established)).toEqual({ value: limit.starts_at, row: "ignored" });
+        expect(effectiveAppLimit(limit.id, row, established)).toEqual({ value: limit.starts_at, row: "ignored" });
       }
     }
   });
 
   it("takes only a step where it is counted at the edge", () => {
     const limit = appLimit("connection_requests");
-    expect(effectiveAppLimit(limit, 300, established)).toEqual({ value: 300, row: "used" });
-    expect(effectiveAppLimit(limit, 10, established)).toEqual({ value: 10, row: "used" });
-    expect(effectiveAppLimit(limit, 600, established)).toEqual({ value: 300, row: "cut_back" });
-    expect(effectiveAppLimit(limit, 120, established)).toEqual({ value: 60, row: "ignored" });
-    expect(effectiveAppLimit(limit, 0, established)).toEqual({ value: 60, row: "ignored" });
+    expect(effectiveAppLimit(limit.id, 300, established)).toEqual({ value: 300, row: "used" });
+    expect(effectiveAppLimit(limit.id, 10, established)).toEqual({ value: 10, row: "used" });
+    expect(effectiveAppLimit(limit.id, 600, established)).toEqual({ value: 300, row: "cut_back" });
+    expect(effectiveAppLimit(limit.id, 120, established)).toEqual({ value: 60, row: "ignored" });
+    expect(effectiveAppLimit(limit.id, 0, established)).toEqual({ value: 60, row: "ignored" });
   });
 
   it("gives a company in its first 14 days the lower number, and never more than a row allows", () => {
     const limit = appLimit("app_texts");
-    expect(effectiveAppLimit(limit, undefined, early).value).toBe(50);
-    expect(effectiveAppLimit(limit, 1000, early).value).toBe(50);
-    expect(effectiveAppLimit(limit, 20, early).value).toBe(20);
+    expect(effectiveAppLimit(limit.id, undefined, early).value).toBe(50);
+    expect(effectiveAppLimit(limit.id, 1000, early).value).toBe(50);
+    expect(effectiveAppLimit(limit.id, 20, early).value).toBe(20);
     const without = APP_LIMITS.find((entry) => entry.first_14_days === undefined)!;
-    expect(effectiveAppLimit(without, undefined, early).value).toBe(without.starts_at);
+    expect(effectiveAppLimit(without.id, undefined, early).value).toBe(without.starts_at);
   });
 });
 
@@ -194,29 +195,38 @@ describe("what the limit function does not take on trust", () => {
     const unknown = [undefined, null, {}, { inFirst14Days: undefined }, { inFirst14Days: null }, { inFirst14Days: "false" }, { inFirst14Days: 0 }];
     for (const company of unknown) {
       expect(
-        effectiveAppLimit(limit, undefined, company as unknown as { inFirst14Days: boolean }).value,
+        effectiveAppLimit(limit.id, undefined, company as unknown as { inFirst14Days: boolean }).value,
         JSON.stringify(company),
       ).toBe(100);
     }
-    expect(effectiveAppLimit(limit, undefined, established).value).toBe(500);
+    expect(effectiveAppLimit(limit.id, undefined, established).value).toBe(500);
   });
 
-  it("throws for something that is not a limit instead of answering", () => {
-    const real = appLimit("app_texts");
-    const broken = [
-      { ...real, highest: undefined },
-      { ...real, highest: "unlimited" },
-      { ...real, highest: null },
-      { ...real, starts_at: undefined },
-      { ...real, starts_at: Number.POSITIVE_INFINITY },
-      { ...real, highest: 100 },
-      { ...real, unlimited: true },
-      {},
-      null,
-      undefined,
+  it("reads the highest value from the list, never from the caller", () => {
+    const list = APP_LIMITS as AppLimit[];
+    const index = list.findIndex((limit) => limit.id === "app_texts");
+    const real = list[index];
+    const broken: Record<string, unknown>[] = [
+      { highest: undefined },
+      { highest: "unlimited" },
+      { highest: null },
+      { starts_at: undefined },
+      { starts_at: Number.POSITIVE_INFINITY },
+      { highest: 100 },
+      { unlimited: true },
     ];
-    for (const limit of broken) {
-      expect(() => effectiveAppLimit(limit as never, 999_999, established), JSON.stringify(limit)).toThrow(/not a limit/);
+    for (const change of broken) {
+      list[index] = { ...real, ...change };
+      try {
+        expect(() => effectiveAppLimit("app_texts", 999_999, established), JSON.stringify(change)).toThrow(/not a limit/);
+      } finally {
+        list[index] = real;
+      }
     }
+    expect(effectiveAppLimit("app_texts", 999_999, established)).toEqual({ value: 1000, row: "cut_back" });
+    expect(() => effectiveAppLimit("no_such_limit", 5, established)).toThrow(/no such limit/);
+    expect(() =>
+      effectiveAppLimit({ ...real, highest: 9_000_000_000 } as never, 8_000_000_000, established),
+    ).toThrow(/no such limit/);
   });
 });

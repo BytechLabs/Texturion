@@ -10,27 +10,40 @@ import rows from "../data/app-scopes.json" with { type: "json" };
  * developers are drawn from those rows.
  *
  * What a row can never say is in this file. What a permission is, a read or a
- * send, comes from its name and never from the row. A change here is a code
+ * send, comes from a fixed list in this file and never from the row. A change here is a code
  * change with its own review.
  */
 
-/** The kinds of record a permission may name. Anything else is refused. */
-export const APP_SCOPE_RESOURCES = [
-  "conversations",
-  "messages",
-  "contacts",
-  "tasks",
-  "calls",
-  "planner",
-  "quotes",
-  "drafts",
-  "webhooks",
-] as const;
+/** read sees, write changes records, send texts a customer, draft waits for a person's press, manage subscribes webhooks. */
+export type AppScopeKind = "read" | "write" | "send" | "draft" | "manage";
+
+/**
+ * Every permission there can be, and what each one is. A row in the data file
+ * chooses among these and says who may hold one. It cannot add to them, and
+ * it cannot change what one of them is.
+ */
+export const APP_SCOPE_KINDS: Readonly<Record<string, AppScopeKind>> = Object.freeze({
+  "conversations:read": "read",
+  "messages:read": "read",
+  "contacts:read": "read",
+  "tasks:read": "read",
+  "calls:read": "read",
+  "planner:read": "read",
+  "quotes:read": "read",
+  "drafts:write": "draft",
+  "contacts:write": "write",
+  "tasks:write": "write",
+  "planner:write": "write",
+  "messages:send": "send",
+  "messages:send_new": "send",
+  "webhooks:manage": "manage",
+});
 
 /**
  * Names no permission may carry. The list above already keeps them out, so
- * this is a second line: adding one of them there fails the build too. What
- * finally keeps an app out of these parts is the check on each route.
+ * this is a second line: adding one of them there fails the build, and a
+ * permission that carries one is not a permission. What finally keeps an app
+ * out of these parts is the check on each route.
  */
 export const APP_NEVER = [
   "billing",
@@ -64,28 +77,15 @@ export const APP_NEVER = [
 /** An app for one person changes nothing except through this one permission. */
 export const PERSON_APP_DRAFT_SCOPE = "drafts:write";
 
-/** read sees, write changes records, send texts a customer, draft waits for a person's press, manage subscribes webhooks. */
-export type AppScopeKind = "read" | "write" | "send" | "draft" | "manage";
-
 /**
  * What a permission is, from its name alone. Null means it is not a
- * permission: an unknown record or verb, or a pair that does not go together.
+ * permission.
  */
 export function appScopeKind(scope: unknown): AppScopeKind | null {
-  if (typeof scope !== "string") return null;
-  const parts = scope.split(":");
-  if (parts.length !== 2) return null;
-  const [resource, verb] = parts;
-  if (!(APP_SCOPE_RESOURCES as readonly string[]).includes(resource)) return null;
-  if ((APP_NEVER as readonly string[]).includes(resource) || (APP_NEVER as readonly string[]).includes(verb)) {
-    return null;
-  }
-  if (resource === "drafts") return verb === "write" ? "draft" : null;
-  if (resource === "webhooks") return verb === "manage" ? "manage" : null;
-  if (verb === "read") return "read";
-  if (verb === "write") return resource === "messages" ? null : "write";
-  if (verb === "send" || verb === "send_new") return resource === "messages" ? "send" : null;
-  return null;
+  if (typeof scope !== "string" || !Object.hasOwn(APP_SCOPE_KINDS, scope)) return null;
+  const never: readonly string[] = APP_NEVER;
+  if (scope.split(":").some((part) => never.includes(part))) return null;
+  return APP_SCOPE_KINDS[scope];
 }
 
 const scopeSchema = z.strictObject({
@@ -106,8 +106,8 @@ function scopeRowProblems(row: AppScopeRow): string[] {
   if (row.person_app && kind !== "read" && kind !== "draft") {
     problems.push(`${row.scope} would let an app for one person change or send something`);
   }
-  if (kind === "manage" && row.person_app) {
-    problems.push(`${row.scope} is for apps that act for a company`);
+  if (kind === "draft" && row.company_app) {
+    problems.push(`${row.scope} is confirmed by the person whose app it is, and a bot has no such person`);
   }
   if (!row.person_app && !row.company_app) {
     problems.push(`${row.scope} can be held by nobody`);
@@ -174,7 +174,7 @@ export function appMayHold(holder: AppHolder, scope: string): boolean {
     return row.person_app && (kind === "read" || kind === "draft");
   }
   if (who !== "company") return false;
-  if (!row.company_app) return false;
+  if (!row.company_app || kind === "draft") return false;
   if (kind === "manage") {
     return (holder as { subscribesWebhooks?: unknown }).subscribesWebhooks === true;
   }

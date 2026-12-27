@@ -539,7 +539,7 @@ export {
 export type { AppLimit, AppLimitId, EffectiveAppLimit } from "./app-limits";
 export {
   APP_NEVER,
-  APP_SCOPE_RESOURCES,
+  APP_SCOPE_KINDS,
   APP_SCOPES,
   appMayHold,
   appScopeKind,

@@ -163,11 +163,12 @@ export interface EffectiveAppLimit {
  * returns no limit.
  */
 export function effectiveAppLimit(
-  unchecked: AppLimit,
+  id: AppLimitId,
   row: unknown,
   company: { inFirst14Days: boolean },
 ): EffectiveAppLimit {
-  const limit = checked(unchecked);
+  // By id, so the highest value is always the list's and never the caller's.
+  const limit = appLimit(id);
   let value = limit.starts_at;
   let outcome: EffectiveAppLimit["row"] = "none";
 
