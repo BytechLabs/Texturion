@@ -252,6 +252,11 @@ const CAN = list(
    peux pouvez pourriez pourrais devriez devez ne n`,
 );
 const STOPPED = /[.!]["”»)\s]*$/u;
+/** Before what I or you can do: "Sorry, I can't.", "If you like, I can draft one.", "Or I can list them." */
+const LEADS_IN = list(
+  `sorry if you like want prefer wish need or and but so then also otherwise alternatively instead no not
+   désolé désolée si vous voulez souhaitez préférez ou et mais sinon alors aussi non`,
+);
 
 /**
  * After a lookup, a sentence of Lou's own that shows no finding speaks to the person: it asks,
@@ -272,13 +277,15 @@ export function louSpeaksToPerson(sentence: string): boolean {
   const rest = (sentence.normalize("NFC").match(TOKEN) ?? []).slice(1);
   if (COURTESY.has(first) && rest.every((word) => word.toLowerCase() === "you" || /^\p{Lu}/u.test(word))) return true;
   // An opening word holds nothing of what follows: "Sure thing." and "Just as you say." answer. So somewhere it says what I or you can do.
-  return said.some((word, at) => {
+  const offers = said.findIndex((word, at) => {
     const [who = "", short] = word.split("'");
     if (!I_OR_YOU.has(who)) return false;
     if (short !== undefined) return short === "d";
     const [next = "", after = ""] = [said[at + 1], said[at + 2]];
     return CAN.has(next) || ((next === "do" || next === "did") && after === "not");
   });
+  // What stands before it only leads in: "Sorry, just their voicemail, I can look." says what was found on the way.
+  return offers !== -1 && said.slice(0, offers).every((word) => LEADS_IN.has(word));
 }
 
 /**
@@ -1359,8 +1366,25 @@ export function louDraftClaims(draft: string): string[] {
   return [...new Set(tokens(draft).filter((token) => DRAFT_CLAIMS.has(token)))];
 }
 
+/** A question opens with one of these when it has no question mark: "has Avery paid, draft a text". */
+const ASKS = list(
+  `has have had did does do is are was were will would can could should when what which who whose why how
+   est a ont avait quand quel quelle quels quelles qui pourquoi comment combien`,
+);
+
+/** What the person said as so: their sentences that are no question. A question says nothing of how a record stands. */
+export function louStated(messages: readonly string[]): string[] {
+  return messages
+    .flatMap((message) => message.match(/[^.!?\n]+[.!?]*/g) ?? [])
+    .filter((sentence) => !sentence.trim().endsWith("?") && !ASKS.has(tokens(sentence)[0] ?? ""));
+}
+
+export function louDraftFillProblem(reference: string): string {
+  return `[[${reference}]] cannot go into a draft: a customer reads it, and the value may be words the crew wrote for itself. A draft fills in a customer's or a crew member's name, a time, an address, an amount, the status or the description of a payment request or a quote, and a customer's own text. Write the draft without it.`;
+}
+
 export function louDraftClaimProblem(word: string): string {
-  return `Your draft tells the customer how something stands ("${word}"), and neither the person nor a value you filled into the draft says so. A customer would take it as the crew's word. Leave it out, or fill in the record's own value, as in [[L1.1.status]].`;
+  return `Your draft tells the customer how something stands ("${word}"), and neither the person, in a sentence that is no question, nor a status you filled into the draft says so. A customer would take it as the crew's word. Leave it out, or fill in the record's own status, as in [[L1.1.status]].`;
 }
 
 export function louConvertNotTypedProblem(asked: string): string {

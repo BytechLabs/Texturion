@@ -59,6 +59,7 @@ import {
   louDayWord,
   louDraftClaimProblem,
   louDraftClaims,
+  louDraftFillProblem,
   louEverydayWord,
   louHasSign,
   louIsSum,
@@ -70,6 +71,7 @@ import {
   louSpeaksToPerson,
   louStandingProblem,
   louStandingWords,
+  louStated,
   louSumOfTyped,
   louSumProblem,
   louSums,
@@ -259,7 +261,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     found: "I could not word this in a way I can stand behind, so here is exactly what I found.",
     failed: "One lookup did not work, so something may be missing here.",
     own: "(my own working, not read from your records)",
-    draft: "Draft, written by Lou:",
+    draft: "Draft, written by Lou. Check it before you send it:",
     unlooked: "(I did not look at your records for this.)",
     draftFrom: "Filled in from",
     by: { crew: "the crew's own words", customer: "the customer's own words" },
@@ -320,7 +322,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     found: "Je n'ai pas pu formuler cela de façon sûre, alors voici exactement ce que j'ai trouvé.",
     failed: "Une recherche n'a pas fonctionné : il peut manquer quelque chose ici.",
     own: "(mon propre raisonnement, pas lu dans vos données)",
-    draft: "Brouillon, rédigé par Lou :",
+    draft: "Brouillon, rédigé par Lou. Vérifiez-le avant de l'envoyer :",
     unlooked: "(Je n'ai pas consulté vos données pour cela.)",
     draftFrom: "Rempli à partir de",
     by: { crew: "les mots de l'équipe", customer: "les mots du client" },
@@ -780,6 +782,36 @@ function valuePart(lookup: LouLookup, row: Row, column: string, showing: LouShow
 
 const server = (text: string): LouPart => ({ kind: "server", text });
 
+/**
+ * The words a draft may fill in, by the table they are read from. A customer reads a draft, so
+ * this is a written list: a name, an address, how a request or a quote stands, and what it says
+ * it is for, which the customer was sent already. Every other column of words may hold what the
+ * crew wrote for itself: a note on a customer, a comment, what a task is called or says.
+ */
+const DRAFT_WORDS_OF: Readonly<Record<string, readonly string[]>> = {
+  contacts: ["name", "business_name", "address"],
+  contact_addresses: ["address"],
+  profiles: ["display_name"],
+  tasks: ["addr_street", "addr_unit", "addr_city", "addr_state", "addr_postal_code", "addr_country"],
+  payment_requests: ["description", "status"],
+  quotes: ["description", "status"],
+};
+
+/** A time holds no words of anybody's, and neither does an amount of money. */
+const DRAFT_KINDS = new Set(["time", "date", "clock"]);
+
+function draftMayFill(lookup: LouLookup, row: Row, column: string): boolean {
+  // A search hands back words of every kind of record under one name. Only a customer's own text is theirs to read again.
+  if (lookup.tool === "search") return column === "at" || column === "customer" || (column === "words" && row.kind === "message" && row.written_by === "customer");
+  const shown = columnShown(lookup, column);
+  const { tables, kind } = columnOf(tableOf(lookup), shown);
+  const table = tables.at(-1) ?? "";
+  const name = ownName(shown);
+  if (DRAFT_KINDS.has(kind) || name.endsWith("_cents")) return true;
+  if (table === "messages" && name === "body") return writtenBy(lookup, row, column) === "customer";
+  return Object.hasOwn(DRAFT_WORDS_OF, table) && (DRAFT_WORDS_OF[table] ?? []).includes(name);
+}
+
 /** A value as an answer shows it. One that is empty, or a no, says of which column: Lou's words do not get to. */
 function shownPart(lookup: LouLookup, row: Row, column: string, showing: LouShowing): LouPart {
   const part = valuePart(lookup, row, column, showing);
@@ -804,12 +836,19 @@ function pieces(template: string): Piece[] {
   const out: Piece[] = [];
   const lines = template.split("\n");
   let at = 0;
+  // An empty line between two lines of a draft is the draft's: a customer reads both halves as one text, so they are checked as one.
+  const within = (line: number): boolean => {
+    let next = line;
+    while (next < lines.length && (lines[next] ?? "").trim() === "") next += 1;
+    return next > line && next < lines.length && DRAFT_LINE.test(lines[next] ?? "");
+  };
   while (at < lines.length) {
     const draft = DRAFT_LINE.test(lines[at] ?? "");
     const block: string[] = [];
-    while (at < lines.length && DRAFT_LINE.test(lines[at] ?? "") === draft) {
-      block.push(draft ? (lines[at] ?? "").replace(DRAFT_LINE, "") : (lines[at] ?? ""));
-      at += 1;
+    for (; at < lines.length; at += 1) {
+      const line = lines[at] ?? "";
+      if (DRAFT_LINE.test(line) !== draft && !(draft && within(at))) break;
+      block.push(draft ? line.replace(DRAFT_LINE, "") : line);
     }
     const text = block.join("\n") + (at < lines.length ? "\n" : "");
     if (draft) {
@@ -1318,9 +1357,10 @@ export function louPartsText(parts: readonly LouPart[], showing: LouShowing): st
   let draft = false;
   let last: LouPart | undefined;
   for (const part of parts) {
-    const drafting = part.kind === "draft";
+    // A draft is marked as one whatever it opens with: a customer's text filled in first is still what Lou put there.
+    const drafting = part.kind === "draft" || (part.kind === "record" && part.draft === true);
     if (drafting && !draft) text += `${text === "" || text.endsWith("\n") ? "" : "\n"}${words.draft}\n> `;
-    if (part.kind !== "record" || part.draft !== true) draft = drafting;
+    draft = drafting;
     // In a draft a name stands as the customer will read it, with no quotation marks.
     if (part.kind === "record") text += part.shape === "words" && part.draft !== true ? quoted(part.text, showing) : part.text;
     else if (part.kind === "own") text += `${part.text} ${words.own}`;
@@ -1654,6 +1694,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       valued.add(ref);
       backs(lookup, [column], [row]);
       if (drafting) {
+        if (!draftMayFill(lookup, row, column)) return problem(louDraftFillProblem(reference));
         // The value alone: a record's name and its customer beside it would be sent to the customer with the rest.
         if (!says(row[column])) return problem(`[[${reference}]] is empty, and a draft cannot say so to a customer. Leave it out of the draft.`);
         parts.push({ ...valuePart(lookup, row, column, showing), draft: true });
@@ -1816,6 +1857,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     inDraft = piece.voice !== "lou";
     drafting = piece.voice === "draft";
     drafted = [];
+    const opens = parts.length;
     // A heading that a draft follows stood over no finding: it is a sentence of Lou's own, read before the draft's own references could take it for theirs.
     if (piece.voice === "draft" && ledger.lookups.length > 0) {
       closed();
@@ -1859,6 +1901,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     }
     wording(piece.text.slice(from), from);
     if (piece.voice !== "lou") closed();
+    // Whoever shows the parts reads where a draft begins from a part of the draft's own, also when a value comes first.
+    if (piece.voice === "draft" && parts.length > opens && parts[opens]?.kind !== "draft") parts.splice(opens, 0, { kind: "draft", text: "" });
     // A draft goes to one customer, so what it fills in is one record's, and a name typed in it is that record's.
     // Nothing in the draft says whose a value is, so the server says it under the draft, where the person reads it and the customer never does.
     const [filled] = drafted;
@@ -1875,7 +1919,9 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         const money = drafted.map((one) => one.column).filter((column) => column.endsWith("_cents"));
         const labels = labelsOf(row, money, lookup.tool === "search");
         const beside = labelParts(lookup, row, labels, showing);
-        parts.push(server(`\n${WORDS[showing.locale].draftFrom}`), ...(beside.length > 0 ? beside : [server(` (${ledger.words(lookup)})`)]), server("\n"));
+        // On the line under the draft, whether the draft ended its own line or the answer ended with it.
+        const broke = parts.at(-1)?.text.endsWith("\n") === true;
+        parts.push(server(`${broke ? "" : "\n"}${WORDS[showing.locale].draftFrom}`), ...(beside.length > 0 ? beside : [server(` (${ledger.words(lookup)})`)]), server("\n"));
       }
     }
   }
@@ -1894,9 +1940,10 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
  */
 function draftClaims(template: string, parts: readonly LouPart[], heard: LouHeard): string[] {
   const backed = new Set<string>();
-  wordsIn(heard.person.slice(-3), backed);
+  // "Has Avery paid?" asks, and says nothing of how it stands. Neither does a description that reads "Not yet paid".
+  wordsIn(louStated(heard.person.slice(-3)), backed);
   wordsIn(
-    parts.filter((part) => part.kind === "record" && part.draft === true).map((part) => part.text),
+    parts.filter((part) => part.kind === "record" && part.draft === true && ownName(part.column) === "status").map((part) => part.text),
     backed,
   );
   return voiced(template, "draft").flatMap((draft) => louDraftClaims(draft).filter((word) => !backed.has(word)));

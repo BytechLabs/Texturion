@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { louIsSum, louOwnWordsOutside, louSpeaksToPerson, louSums, louWordProblems } from "./lou-words";
+import { louIsSum, louOwnWordsOutside, louSpeaksToPerson, louStated, louSums, louWordProblems } from "./lou-words";
 import type { LouVoice } from "./lou-words";
 
 /** What was read: two customers, a text and a task. */
@@ -346,9 +346,18 @@ describe("the language of Lou's own words", () => {
     for (const one of ["Want me to list them?", "I can list them.", "Sorry, I can't.", "If you like, I can draft one.", "I'd be glad to draft one.", "Tell me which one.", "Let me know which one.", "Thanks, Sam!", "Thank you!", "Hello Sam Reed."]) {
       expect(louSpeaksToPerson(one), one).toBe(true);
     }
+    // Before what I or you can do stands only a word that leads in.
+    for (const one of ["Or I can list them.", "Sorry, but I can't.", "If you prefer, I can list them.", "Désolé, je ne peux pas."]) expect(louSpeaksToPerson(one), one).toBe(true);
+    for (const one of ["Sorry, just their voicemail, I can look.", "She paid, so you can close it.", "All settled, I can draft a note."]) expect(louSpeaksToPerson(one), one).toBe(false);
     for (const one of ["Sure thing.", "Just as you say.", "Let me draft it.", "Thanks, it went through.", "Hello, done and dusted.", "You'll see.", "I've got it.", "You're all set.", "To be clear, it went through."]) {
       expect(louSpeaksToPerson(one), one).toBe(false);
     }
+  });
+
+  it("takes as said what the person stated, and not what they asked", () => {
+    expect(louStated(["Has Avery paid? Draft a text.", "Avery has paid. Can you thank her?"])).toEqual([" Draft a text.", "Avery has paid.", " Can you thank her?"].filter((one) => !one.includes("?")));
+    expect(louStated(["has Avery paid, draft a text", "is it confirmed\nDraft a text", "Quand a-t-elle payé"])).toEqual(["Draft a text"]);
+    expect(louStated([])).toEqual([]);
   });
 
   it("lets a light word after I take a draft, a list or a summary, and nothing Lou could be promising", () => {
