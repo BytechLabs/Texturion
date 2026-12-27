@@ -75,8 +75,8 @@ jobs:
   # Migrations, then the API Worker, then web. In that order deliberately: the
   # schema a new Worker expects has to be there before the Worker is.
   # ---------------------------------------------------------------------------
-  # The database at Amazon that is taking over (#1501). A job of its own that installs
-  # nothing, because whoever holds its role owns the database.
+  # A job of its own that installs nothing, because whoever holds its role owns the
+  # database.
   amazon:
     name: Migrate the database at Amazon
     runs-on: ubuntu-latest
@@ -159,12 +159,6 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # One version for the gate and the deploy, from its release file, so nothing
-      # asks GitHub's API what "latest" is (a rate limit there took a deploy down
-      # on 2026-07-24).
-      - name: Install the Supabase CLI
-        run: bash .github/scripts/install-tool.sh supabase
-
       - name: Check Stripe portal configuration IDs
         shell: bash
         run: |
@@ -174,14 +168,6 @@ jobs:
             echo "::error title=Stripe portal configuration::Set distinct STRIPE_OWNER_PORTAL_CONFIG_ID and STRIPE_PAYMENT_INVOICES_PORTAL_CONFIG_ID variables in the GitHub production environment."
             exit 1
           fi
-
-      - name: Push database migrations
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: |
-          supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
-          supabase db push
 
       - name: Verify the database is asked without a cache
         env:
@@ -292,13 +278,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm --filter @loonext/web exec opennextjs-cloudflare deploy
-
-      # After the website: the emails' links open pages of the release above.
-      - name: Publish the sign-in emails
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-        run: node scripts/ops/push-auth-emails.mjs --apply
 
       # The marketing HTML is edge-cached (Cloudflare Cache Rule on
       # http.host eq "loonext.com" + Cache-Control s-maxage=3600 from

@@ -116,7 +116,7 @@ describe("the two-factor row", () => {
   });
 });
 
-/** D301: a passkey isn't offered, and one that is on is still named and can be turned off. */
+/** D306: a passkey isn't offered, and one that is on is still named and can be turned off. */
 describe("passkeys (#473)", () => {
   it("offers only the authenticator app, also in a browser that knows passkeys", () => {
     vi.stubGlobal("PublicKeyCredential", vi.fn());

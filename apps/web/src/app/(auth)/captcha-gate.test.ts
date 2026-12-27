@@ -11,6 +11,9 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+// It asks the server through TanStack Query, whose client this render doesn't have.
+vi.mock("@/lib/auth/use-link-invite", () => ({ useLinkInvite: () => ({ data: undefined }) }));
+
 vi.mock("next/link", async () => {
   const { createElement: h } = await import("react");
   return {

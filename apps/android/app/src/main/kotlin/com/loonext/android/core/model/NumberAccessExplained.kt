@@ -25,6 +25,8 @@ data class NumberAccessExplanation(
     val decided_by: String,
     /** The role a 'role' rule named. Null for every other kind. */
     val principal: String? = null,
+    /** What the business calls it. Only for whoever manages the numbers. */
+    val label: String? = null,
 )
 
 /** GET /v1/numbers/access/explain/{userId} — owner/admin only. */
@@ -34,6 +36,10 @@ data class MemberNumberAccess(
     val numbers: List<NumberAccessExplanation> = emptyList(),
 )
 
+/** GET /v1/numbers/access/newcomer. */
+@Serializable
+data class NewcomerNumbers(val numbers: List<NumberAccessExplanation> = emptyList())
+
 /**
  * What they can do, in the crew's words rather than the schema's.
  *
@@ -41,11 +47,22 @@ data class MemberNumberAccess(
  * English are untouched while the screen that knows the reader's language can
  * pass it.
  */
-fun numberAccessLevelLabel(level: String, locale: String? = null): String = when (level) {
-    "text" -> AppStrings.translate(locale, "domain.numberAccessCanText")
+fun numberAccessLevelLabel(level: String, locale: String? = null, role: String = MemberRole.MEMBER): String = when (level) {
+    "text" -> AppStrings.translate(
+        locale,
+        if (MemberRole.has(role, Capability.CONVERSATIONS_SEND)) "domain.numberAccessCanText" else "domain.numberAccessCanRead",
+    )
     "note" -> AppStrings.translate(locale, "domain.numberAccessNoteOnly")
     else -> AppStrings.translate(locale, "domain.numberAccessHidden")
 }
+
+/** D237: what one person's level can be. Somebody who can only look has nothing between seeing and not. */
+fun numberAccessChoices(role: String): List<String> =
+    if (MemberRole.has(role, Capability.CONVERSATIONS_NOTE)) listOf("text", "note", "none") else listOf("text", "none")
+
+/** D237: whether the numbers somebody uses are a choice in that role at all. */
+fun numberAccessIsChosen(role: String): Boolean =
+    role != MemberRole.OWNER && role != MemberRole.ADMIN && MemberRole.has(role, Capability.CONVERSATIONS_READ)
 
 /**
  * Why, in one short clause naming the rule an owner would go and edit.

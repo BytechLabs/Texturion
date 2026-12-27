@@ -9,6 +9,7 @@ import { LocaleProvider } from "./provider";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/env", () => ({ publicEnv: { NEXT_PUBLIC_API_URL: "https://api.example.test" } }));
+vi.mock("@/lib/auth/use-link-invite", () => ({ useLinkInvite: () => ({ data: undefined }) }));
 vi.mock("@/lib/api/onboarding", () => ({ useSaveOnboardingRegistration: () => ({ isPending: false }) }));
 vi.mock("@/app/onboarding/use-onboarding-state", () => ({
   useWizardStepGuard: () => ({
