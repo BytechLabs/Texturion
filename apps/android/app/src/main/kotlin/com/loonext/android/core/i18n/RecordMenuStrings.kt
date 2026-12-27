@@ -44,7 +44,7 @@ object RecordMenuStrings : AppStrings.Section {
         "recordMenu.deleteMessage" to "Delete message",
         "recordMenu.deleteNote" to "Delete note",
         "recordMenu.callBack" to "Call back",
-        "recordMenu.text" to "Message",
+        "recordMenu.text" to "Text",
         "recordMenu.call" to "Call",
         "recordMenu.copyNumber" to "Copy number",
         "recordMenu.deleteVoicemail" to "Delete voicemail",

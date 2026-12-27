@@ -9,7 +9,7 @@ import type { ContactDetail } from "@/lib/api/types";
 import ContactDetailPage from "./page";
 
 /**
- * #73: the contact detail screen gains a "Message" action so a user can start
+ * #73: the contact detail screen gains a "Text" action so a user can start
  * texting a known contact without retyping their number — it routes to the
  * compose flow with the recipient prefilled (/inbox/new?contact=<id>).
  */
@@ -311,10 +311,10 @@ describe("/contacts/[id] tags and unmerge (#695)", () => {
   });
 });
 
-describe("/contacts/[id] Message action (#73)", () => {
-  it("offers a Message action that prefills compose with this contact", () => {
+describe("/contacts/[id] Text action (#73)", () => {
+  it("offers a Text action that prefills compose with this contact", () => {
     const html = render("c-1");
-    expect(html).toContain("Message");
+    expect(html).toContain(">Text<");
     expect(html).toContain('href="/inbox/new?contact=c-1"');
   });
 
@@ -424,7 +424,7 @@ describe("/contacts/[id] details", () => {
       fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
       return items;
     };
-    expect(menu("(212) 555-0177")).toEqual(["Message", "Call", "Copy number"]);
+    expect(menu("(212) 555-0177")).toEqual(["Text", "Call", "Copy number"]);
     expect(menu("(212) 555-0178")).toEqual(["Copy number"]);
     expect(screen.getByText("Opted out of texts")).toBeInstanceOf(Element);
   });
