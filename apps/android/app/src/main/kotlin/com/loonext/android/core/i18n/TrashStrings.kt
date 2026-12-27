@@ -159,7 +159,7 @@ object TrashStrings : AppStrings.Section {
         "trash.kindContact" to "Contact",
         "trash.kindFile" to "Fichier",
         "trash.kindPhoto" to "Photo",
-        "trash.contactDeleted" to "Contact déplacé dans la corbeille",
+        "trash.contactDeleted" to "Client déplacé dans la corbeille",
         "trash.kindVoicemail" to
             "Message vocal",
         "trash.unknownContact" to
@@ -212,7 +212,7 @@ object TrashStrings : AppStrings.Section {
         "trash.purgeNote" to "Cette note sur {who} ne pourra pas être récupérée.",
         "trash.purgeCall" to "Cet appel avec {who} ne pourra pas être récupéré.",
         "trash.purgeVoicemail" to "Ce message vocal de {who} ne pourra pas être récupéré.",
-        "trash.purgeContact" to "Le contact {who} ne pourra pas être récupéré.",
+        "trash.purgeContact" to "Le client {who} ne pourra pas être récupéré.",
         "trash.purgePhoto" to "Cette photo ne pourra pas être récupérée.",
         "trash.purgeFile" to "Le fichier « {name} » ne pourra pas être récupéré.",
         "trash.purgeUnnamed" to "Cet élément ne pourra pas être récupéré.",

@@ -72,7 +72,7 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
     ["Langue des textos automatiques", "langue", "français", "anglais", "traduire", "english"]),
   entry("workspace", "contact-fields",
     ["Contact fields", "custom fields", "extra fields", "customer fields", "properties"],
-    ["Champs de contact", "champs personnalisés", "champs", "propriétés"]),
+    ["Champs des clients", "champs personnalisés", "champs", "propriétés"]),
   entry("workspace", "export-data",
     ["Export your data", "download data", "backup", "csv", "export"],
     ["Exporter vos données", "télécharger", "sauvegarde", "csv", "exportation"]),
