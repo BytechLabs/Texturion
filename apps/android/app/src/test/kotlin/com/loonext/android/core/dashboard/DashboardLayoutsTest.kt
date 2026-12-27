@@ -2,6 +2,7 @@ package com.loonext.android.core.dashboard
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -19,7 +20,7 @@ class DashboardLayoutsTest {
 
     private val base = layout(
         "unassigned" to "two_thirds",
-        "waiting" to "third",
+        "tasks" to "line",
         "recent_calls" to "third",
     )
 
@@ -32,6 +33,8 @@ class DashboardLayoutsTest {
                 "recent_calls" to "full",
                 "recent_calls" to "third",
                 "a_panel_from_the_future" to "third",
+                // In the list of needs now, and still in some saved pages.
+                "waiting" to "two_thirds",
                 "pipeline" to "enormous",
             ),
         )
@@ -40,83 +43,46 @@ class DashboardLayoutsTest {
     }
 
     @Test
-    fun `starts with every panel on the page, the most urgent queue wide`() {
-        val l = DashboardLayouts.default(
-            listOf(QueueOrder.Queue.WAITING, QueueOrder.Queue.UNASSIGNED, QueueOrder.Queue.TASKS),
-        )
-        assertEquals(emptyList<String>(), DashboardLayouts.notInLayout(l))
-        assertEquals(DashboardLayouts.PANEL_IDS.sorted(), ids(l).sorted())
-        assertEquals("two_thirds", l.panels.first { it.id == "waiting" }.size)
-        assertEquals("third", l.panels.first { it.id == "unassigned" }.size)
-        // Chase first, then queues, then quotes and calls, then the measures.
-        assertEquals(
-            listOf(
-                "follow_ups", "waiting", "unassigned", "tasks", "outstanding_quotes",
-                "recent_calls", "response_time", "pipeline", "satisfaction", "lead_sources",
-            ),
-            ids(l),
-        )
+    fun `starts with a line for every panel`() {
+        assertEquals(DashboardLayouts.PANEL_IDS, ids(DashboardLayouts.DEFAULT))
+        assertTrue(DashboardLayouts.DEFAULT.panels.all { it.size == DashboardLayouts.LINE })
     }
 
     @Test
-    fun `moves a panel through the order and stops at the ends`() {
+    fun `puts a panel where another stands`() {
         assertEquals(
-            listOf("unassigned", "recent_calls", "waiting"),
-            ids(DashboardLayouts.move(base, "recent_calls", -1)),
+            listOf("unassigned", "recent_calls", "tasks"),
+            ids(DashboardLayouts.moveTo(base, "recent_calls", "tasks")),
         )
-        assertSame(base, DashboardLayouts.move(base, "unassigned", -1))
         assertEquals(
-            listOf("waiting", "recent_calls", "unassigned"),
-            ids(DashboardLayouts.move(base, "unassigned", 9)),
+            listOf("tasks", "recent_calls", "unassigned"),
+            ids(DashboardLayouts.moveTo(base, "unassigned", "recent_calls")),
         )
-        assertSame(base, DashboardLayouts.move(base, "pipeline", 1))
+        assertSame(base, DashboardLayouts.moveTo(base, "pipeline", "tasks"))
+        assertSame(base, DashboardLayouts.moveTo(base, "tasks", "tasks"))
     }
 
     @Test
-    fun `drops a panel where the target stood`() {
-        assertEquals(
-            listOf("recent_calls", "unassigned", "waiting"),
-            ids(DashboardLayouts.moveTo(base, "recent_calls", "unassigned")),
-        )
-    }
-
-    @Test
-    fun `cycles width, removes, and adds at the end without doubling`() {
-        assertEquals("two_thirds", DashboardLayouts.nextSize("third"))
-        assertEquals("third", DashboardLayouts.nextSize("full"))
-        assertEquals(
-            LayoutEntry("waiting", "full"),
-            DashboardLayouts.resize(base, "waiting", "full").panels[1],
-        )
-        val without = DashboardLayouts.remove(base, "waiting")
+    fun `shows a panel where it stands, and one that wasn't there at the end`() {
+        assertEquals(LayoutEntry("tasks", "full"), DashboardLayouts.show(base, "tasks", "full").panels[1])
+        val without = DashboardLayouts.remove(base, "tasks")
         assertEquals(listOf("unassigned", "recent_calls"), ids(without))
-        assertEquals(
-            listOf("unassigned", "recent_calls", "waiting"),
-            ids(DashboardLayouts.add(without, "waiting")),
-        )
-        assertEquals(LayoutEntry("waiting", "third"), DashboardLayouts.add(without, "waiting").panels.last())
-        assertSame(base, DashboardLayouts.add(base, "waiting"))
+        assertEquals(LayoutEntry("tasks", DashboardLayouts.LINE), DashboardLayouts.show(without, "tasks", DashboardLayouts.LINE).panels.last())
     }
 
     @Test
-    fun `a hideable panel in the hidden set is hidden, a queue never is`() {
+    fun `a hideable panel in the hidden set is hidden, tasks never are`() {
         assertTrue(DashboardLayouts.isHidden(listOf("pipeline"), "pipeline"))
-        assertTrue(!DashboardLayouts.isHidden(listOf("waiting"), "waiting"))
-        for (queue in DashboardLayouts.QUEUE_IDS) {
-            assertTrue(!DashboardLayouts.isHideable(queue))
-        }
+        assertFalse(DashboardLayouts.isHidden(listOf("tasks", "unassigned"), "tasks"))
+        assertFalse(DashboardLayouts.isHideable("unassigned"))
     }
 
     @Test
-    fun `every panel has a name and a note in both languages`() {
+    fun `every panel has a name in both languages`() {
         for (id in DashboardLayouts.PANEL_IDS) {
             for (locale in listOf(null, "fr")) {
                 assertTrue(DashboardLayouts.label(id, locale).length > 2)
-                assertTrue(DashboardLayouts.note(id, locale).endsWith("."))
             }
-        }
-        for (size in DashboardLayouts.SIZES) {
-            assertTrue(DashboardLayouts.sizeLabel(size).length > 2)
         }
     }
 
@@ -150,11 +116,6 @@ class DashboardLayoutsTest {
     @Test
     fun `the sizes match the shared module, in order`() {
         assertEquals(sharedList("PANEL_SIZES"), DashboardLayouts.SIZES)
-    }
-
-    @Test
-    fun `the queue panels match the shared module`() {
-        assertEquals(sharedList("QUEUE_PANEL_IDS"), DashboardLayouts.QUEUE_IDS)
     }
 
     @Test

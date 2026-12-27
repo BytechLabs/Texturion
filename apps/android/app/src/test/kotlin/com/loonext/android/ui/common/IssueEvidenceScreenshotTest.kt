@@ -393,6 +393,7 @@ class IssueEvidenceScreenshotTest {
                         onOpenCalls = {}, onOpenUnanswered = {}, inboxDestination = null, onInboxDestinationConsumed = {},
                         onViewedConversationChanged = {}, selectedLine = numbers.first(),
                         onSelectConversationsTab = { tab = it },
+                        onSwitchWorkspace = {}, tasksFor = null, onOpenTasks = {}, onTasksShown = {},
                     )
                     MainActionButton(
                         Icons.Outlined.Edit, "New text", onClick = {},

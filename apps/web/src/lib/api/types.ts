@@ -2191,7 +2191,7 @@ export interface Call {
    *  an un-answered call, or a blank profile). */
   answered_by_name: string | null;
   started_at: string;
-  /** D258: somebody has talked to them since this missed call or voicemail. */
+  /** D262: somebody has talked to them since this missed call or voicemail. */
   returned?: boolean;
   /**
    * #170/#208 CALLS-V3 §3/§8.4: the DO-mirrored live phase. NULLABLE by
@@ -2854,6 +2854,8 @@ export interface ForYou {
   triage: ForYouTriage | null;
   /** #306. Absent from an older Worker; see {@link ForYouTotals}. */
   totals?: ForYouTotals;
+  /** Somebody else could take a customer nobody has yet. Absent from an older Worker. */
+  has_teammates?: boolean;
 }
 
 /** One derived notification (api_notifications RPC row). */
