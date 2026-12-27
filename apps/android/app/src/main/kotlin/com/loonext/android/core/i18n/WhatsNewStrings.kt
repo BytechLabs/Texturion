@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.chaseFromForYouTitle" to "Chase a quote from For you",
+        "whatsNew.chaseFromForYouBody" to "Press a quote with no answer to note that they said yes, or to send it again when it never arrived. A payment request that didn’t get through can be sent again there too.",
         "whatsNew.bookFromTheTaskTitle" to "Book a visit without leaving the task",
         "whatsNew.bookFromTheTaskBody" to "A task now shows every visit still ahead. Press one to change the time or who goes, or press “Book a time” for the first one. A visit comes off in the same place, and Undo puts it back.",
         "whatsNew.crewsShareARowTitle" to "A crew is one row in the Planner",
@@ -27,11 +29,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.taskChecklistsBody" to "List what there is to do, and the crew ticks it off on site. A repeating task starts with a fresh list every time. With no signal, your ticks, notes and photos are kept and saved later.",
         "whatsNew.anyTextLaterTitle" to "Write any text now, send it in the morning",
         "whatsNew.anyTextLaterBody" to "Send later now works for the first text to a new customer, and for photos and files. The text waits in the conversation, where you can change it, send it now or stop it.",
-        "whatsNew.quoteFromTheirPageTitle" to "Read a customer’s page at a glance",
-        "whatsNew.quoteFromTheirPageBody" to "What you know is on top with one Edit button, then their tasks, photos, calls and history. Press New to send a quote, even if you never texted them. Paid in cash or by cheque? Mark it as paid.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.chaseFromForYouTitle" to "Relancez un devis depuis Pour vous",
+        "whatsNew.chaseFromForYouBody" to "Touchez un devis sans réponse pour noter un oui, ou pour le renvoyer s’il n’est jamais arrivé. Une demande de paiement qui n’est pas passée se renvoie au même endroit.",
         "whatsNew.bookFromTheTaskTitle" to "Planifiez une visite sans quitter la tâche",
         "whatsNew.bookFromTheTaskBody" to "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va, ou « Planifier une visite » pour la première. Une visite se retire au même endroit, et « Annuler » la remet.",
         "whatsNew.crewsShareARowTitle" to "Une équipe tient sur une ligne dans le Planificateur",
@@ -56,7 +58,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.taskChecklistsBody" to "Notez ce qu’il y a à faire, et l’équipe le coche sur place. Une tâche répétitive repart chaque fois avec une liste neuve. Sans réseau, vos coches, notes et photos sont enregistrées plus tard.",
         "whatsNew.anyTextLaterTitle" to "Écrivez maintenant, envoyez demain matin",
         "whatsNew.anyTextLaterBody" to "L’envoi plus tard fonctionne aussi pour le premier texto à un nouveau client, et pour les photos et fichiers. Le texto attend dans la conversation : modifiez-le, envoyez-le ou arrêtez-le.",
-        "whatsNew.quoteFromTheirPageTitle" to "La fiche d’un client, d’un coup d’œil",
-        "whatsNew.quoteFromTheirPageBody" to "Ce que vous savez est en haut, puis ses tâches, photos, appels et activités. Appuyez sur Nouveau pour un devis, même sans lui avoir jamais écrit. Payé comptant ou par chèque? Marquez-le comme payé.",
     )
 }

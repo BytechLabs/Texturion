@@ -47,6 +47,7 @@ import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.payments.MoneyOwed
 import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.QuoteChaser
 import com.loonext.android.features.tasks.ASSIGNEE_ME
 import com.loonext.android.features.tasks.ASSIGNEE_NONE
 import com.loonext.android.ui.common.AttentionDot
@@ -67,8 +68,6 @@ internal data class ForYouContent(
     val spamReview: List<SpamReviewItem> = emptyList(),
     val moneyOwed: MoneyOwed? = null,
     val quotes: List<Quote> = emptyList(),
-    /** The quote whose reminder is on its way out. */
-    val remindingQuote: String? = null,
     val recentCalls: List<Call> = emptyList(),
     val responseTime: ResponseTimeReport? = null,
     val satisfaction: SatisfactionReport? = null,
@@ -91,10 +90,10 @@ internal class ForYouActions(
     val openLeadSources: () -> Unit,
     val completeTask: (ForYouTask) -> Unit,
     val finishReminder: (ForYouFollowUp) -> Unit,
-    val remindAboutQuote: (Quote) -> Unit,
     val answerSpamReview: (conversationId: String, notSpam: Boolean) -> Unit,
     val pickReportDays: (Int) -> Unit,
     val payments: PaymentChanger?,
+    val quotes: QuoteChaser?,
 )
 
 /** One of the company's numbers, or every one of them for null. */
@@ -292,9 +291,7 @@ private fun panel(
 
         "outstanding_quotes" -> {
             if (content.quotes.isEmpty()) return null
-            return {
-                OutstandingQuotesPanel(content.quotes, content.remindingQuote, actions.remindAboutQuote, actions.openConversation)
-            }
+            return { OutstandingQuotesPanel(content.quotes, actions.quotes, actions.openConversation) }
         }
 
         "recent_calls" -> {

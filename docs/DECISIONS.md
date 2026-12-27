@@ -11834,7 +11834,7 @@ For you had nine headings, each with its own count and its own list, and a sente
 - **The number beside For you is the length of that list**, and in the apps the tab has a mark while there is something in it. Tasks with no day, or for later, no longer count.
 - **Showing one phone number and arranging the page are behind one button.** A page showing one number says so, with a cross to show them all.
 - **Arranging stays** (#736), as one list of every part of the page: drag one to its place, or press its handle to move it up or down, and choose whether it is a line, stays open or is hidden. A computer can also keep one open and wide, under the list of needs. One kept open stands where it was put. Nobody has to arrange anything, and the list of needs can't be taken off or moved. "Waiting on you" and "Chase these" are no longer panels. A saved page that names them still opens, and phones that aren't updated yet keep theirs.
-- **Nothing is on the page twice.** A task for today isn't in "My other tasks", a missed call somebody still has to answer isn't in "Recent calls", and "Quotes won" names only customers somebody marked as quoted by hand, since a quote sent from here is in "Quotes with no answer". How many have no answer is said there and nowhere else. A call to a customer that nobody picked up has its own sign and says "Called, no answer", and a voicemail has one too.
+- **Nothing is on the page twice.** A task for today isn't in "My other tasks", a missed call somebody still has to answer isn't in "Recent calls", and "Quotes won" names only customers somebody marked as quoted by hand, since a quote sent from here is in "Quotes to follow up". How many have no answer is said there and nowhere else. A call to a customer that nobody picked up has its own sign and says "Called, no answer", and a voicemail has one too.
 - **One sign means one thing, here and in a conversation.** A bell is a reminder of your own. A reminder sent to a customer has the sign of a sent text.
 - A line with nothing behind it isn't there. With nothing at all, the page says so once.
 - The rules for what is in the list and in what order are in `packages/shared/src/needs-you.ts`, with one set of examples all three apps run.
@@ -11902,6 +11902,12 @@ A task's page said "Book a time" and "Booked Wed 1 PM", and both left for the Pl
 - **The visit being changed is the one that was pressed**, even when somebody moves it while the form is open. A visit is never booked a second time because the page behind learned of another time.
 - Somebody who can only read sees the same line, and it can't be pressed.
 - The Planner is for the whole week, and is opened from the task list.
+
+## D291 - a quote or a payment is chased from For you (amends D259, D262, D270)
+
+- **A row offers what its line in the conversation does next.** A quote or a payment request that never arrived says "Not delivered" and has "Send again" in its menu, where only the conversation had it. It isn't offered when sending again can't help, such as to a landline.
+- **"They said yes" is on every quote with no answer**, because somebody going down that list with the phone in hand hears the answer there. It asks nothing first, and Undo takes it back, as in the conversation.
+- "They said no" stays in the conversation. It asks for a reason.
 
 ## D266 - email moves from Resend to Amazon
 

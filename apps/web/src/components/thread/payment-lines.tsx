@@ -87,7 +87,7 @@ export function usePaymentLines(
   const canAct = roleHasCapability(role, "conversations.send");
   const requests = usePaymentRequests(conversationId);
   const actions = usePaymentActions();
-  const retry = useRetryMessage(conversationId);
+  const retry = useRetryMessage();
   const now = useNow();
 
   return (requests.data?.payment_requests ?? []).filter((row) => isWorthShowing(row)).map((row): MoneyLine => {
@@ -96,7 +96,7 @@ export function usePaymentLines(
     const failed = row.failed_text;
     const ways = owed ? paidWays(t, (way) => actions.markPaid(row, way)) : [];
     const again: LineAction[] = failed?.send_again && canAct
-      ? [{ id: "again", label: t("thread.sendAgain"), onSelect: () => retry.mutate(failed.message_id) }]
+      ? [{ id: "again", label: t("thread.sendAgain"), onSelect: () => retry.mutate({ conversationId, messageId: failed.message_id }) }]
       : [];
     // Paid anyway, while the text that asked for it goes out again.
     const more: LineAction[] = again.length > 0 ? ways : [];

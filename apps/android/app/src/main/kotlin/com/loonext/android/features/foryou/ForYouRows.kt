@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -243,6 +244,7 @@ internal fun MenuRow(
                 // Which row the menu is for: it covers the one next to it.
                 .background(if (open) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                 .clickable(enabled = !busy, role = Role.Button) { if (actions.isEmpty()) onOpen() else open = true }
+                .alpha(if (busy) 0.55f else 1f)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

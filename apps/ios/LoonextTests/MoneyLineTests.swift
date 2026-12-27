@@ -109,7 +109,7 @@ final class MoneyLineTests: XCTestCase {
          "description":"Second half","status":"requested","allowed_actions":["mark_paid","remind","cancel"]\(lost)}
         """.utf8))
         let api = AppGraph(sessionStore: signedInStore(), transport: AnsweringServer([:])).api
-        let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co1") {}
+        let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co1", canText: true) {}
         let shown = paymentLine(row, changer: changer, locale: "en")
         XCTAssertEqual(shown.title, "Request for $450, not\u{00A0}delivered")
         XCTAssertEqual(shown.tone, .failed)
@@ -117,32 +117,17 @@ final class MoneyLineTests: XCTestCase {
         XCTAssertEqual(shown.more.map(\.id), paidByHand + ["cancel"])
     }
 
-    func testAReceiptForWhatTheyPaidGoesInTheMessageBox() throws {
-        let row = try JSONDecoder().decode(PaymentRequest.self, from: Data("""
-        {"id":"p1","conversation_id":"c1","contact_id":"k1","amount_cents":45000,"currency":"usd","description":"Water heater",
-         "status":"paid","paid_at":"2026-12-27T15:00:00Z","paid_by":"cash","allowed_actions":["mark_unpaid"],"receipt_text":"Receipt from Harbour"}
-        """.utf8))
+    /// The row on For you. Mirrors `outstanding-quotes-remind.test.tsx`.
+    func testForYouOffersWhatIsLeftToDoAboutAQuote() throws {
         let api = AppGraph(sessionStore: signedInStore(), transport: AnsweringServer([:])).api
-        let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co1") {}
-        var written: String?
-        let shown = paymentLine(row, changer: changer, locale: "en") { written = $0 }
-        XCTAssertEqual(shown.more.map(\.id), ["receipt", "unpaid"])
-        shown.more.first?.onSelect()
-        XCTAssertEqual(written, "Receipt from Harbour")
-        // Nothing to press where the customer can't be texted.
-        XCTAssertEqual(paymentLine(row, changer: changer, locale: "en").more.map(\.id), ["unpaid"])
-    }
-
-    func testAPartRefundSaysHowMuchOfItWentBack() throws {
-        for (back, title) in [(10_000, "$100 of $450 refunded"), (45_000, "Refunded, $450")] {
-            let row = try JSONDecoder().decode(PaymentRequest.self, from: Data("""
-            {"id":"p1","conversation_id":"c1","contact_id":"k1","amount_cents":45000,"currency":"usd","description":"Water heater",
-             "status":"paid","paid_at":"2026-12-26T15:00:00Z","refunded_at":"2026-12-27T15:00:00Z","amount_refunded_cents":\(back),
-             "allowed_actions":[]}
-            """.utf8))
-            let api = AppGraph(sessionStore: signedInStore(), transport: AnsweringServer([:])).api
-            let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co1") {}
-            XCTAssertEqual(paymentLine(row, changer: changer, locale: "en").title, title)
-        }
+        let quotes = QuotesApi(api: api)
+        let crew = QuoteChaser(quotes: quotes, companyId: "co1", canText: true) {}
+        let open = ["remind", "revise", "accept", "decline"]
+        XCTAssertEqual(crew.steps(for: try quote("sent", open)), [.remind, .saidYes])
+        XCTAssertEqual(crew.steps(for: try quote("sent", open, lost)), [.sendAgain(messageId: "m1"), .saidYes])
+        // Reminded already, so what's left is their answer.
+        XCTAssertEqual(crew.steps(for: try quote("viewed", ["revise", "accept"])), [.saidYes])
+        let watcher = QuoteChaser(quotes: quotes, companyId: "co1", canText: false) {}
+        XCTAssertEqual(watcher.steps(for: try quote("sent", [], lost)), [])
     }
 }

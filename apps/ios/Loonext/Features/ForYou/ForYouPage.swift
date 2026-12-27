@@ -6,8 +6,6 @@ struct ForYouContent {
     var spamReview: [SpamReviewItem] = []
     var moneyOwed: MoneyOwed?
     var quotes: [Quote] = []
-    /// The quote whose reminder is on its way out.
-    var remindingQuote: String?
     var recentCalls: [Call] = []
     var responseTime: ResponseTimeReport?
     var satisfaction: SatisfactionReport?
@@ -30,10 +28,10 @@ struct ForYouActions {
     let openLeadSources: @MainActor () -> Void
     let completeTask: @MainActor (ForYouTask) -> Void
     let finishReminder: @MainActor (ForYouFollowUp) -> Void
-    let remindAboutQuote: @MainActor (Quote) -> Void
     let answerSpamReview: @MainActor (_ conversationId: String, _ notSpam: Bool) -> Void
     let pickReportDays: @MainActor (Int) -> Void
     let payments: PaymentChanger?
+    let quotes: QuoteChaser?
 }
 
 /// One of the company's numbers, or every one of them for nil.
@@ -300,8 +298,7 @@ struct ForYouPage<Banner: View, Referral: View>: View {
         if id == "outstanding_quotes" {
             OutstandingQuotesPanel(
                 quotes: content.quotes,
-                reminding: content.remindingQuote,
-                onRemind: actions.remindAboutQuote,
+                chaser: actions.quotes,
                 onOpenConversation: actions.openConversation
             )
         } else if let owed = content.moneyOwed {

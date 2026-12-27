@@ -84,9 +84,9 @@ internal fun paymentLine(
     var main: NextStep? = null
     if (changer != null) {
         val ways = if (owed) paidWays { changer.markPaid(row, it) } else emptyList()
-        val again = failed?.takeIf { it.send_again }
+        val sendsAgain = changer.canSendAgain(row)
         // Paid anyway, while the text that asked for it goes out again.
-        if (again != null) more += ways
+        if (sendsAgain) more += ways
         if (row.can("remind") && failed == null) more += LineAction(t("quotes.remind")) { changer.remind(row) }
         val receipt = row.receipt_text
         if (receipt != null && onWrite != null) more += LineAction(t("payments.textReceipt")) { onWrite(receipt) }
@@ -97,7 +97,7 @@ internal fun paymentLine(
         val busy = changer.busyId == row.id
         val sendAgain = t("thread.sendAgain")
         main = when {
-            again != null -> NextStep(sendAgain, listOf(LineAction(sendAgain) { changer.sendAgain(row, again.message_id) }), busy)
+            sendsAgain -> NextStep(sendAgain, listOf(LineAction(sendAgain) { changer.sendAgain(row) }), busy)
             owed -> NextStep(t("payments.markPaid"), ways, busy)
             else -> null
         }
