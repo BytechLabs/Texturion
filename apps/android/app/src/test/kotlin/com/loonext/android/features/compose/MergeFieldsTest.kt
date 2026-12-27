@@ -97,6 +97,22 @@ class MergeFieldsTest {
     }
 
     @Test
+    fun `tidies a line that a missing token opened`() {
+        listOf(
+            "{first_name}, we're on our way." to "We're on our way.",
+            "{first_name} - your job is done" to "Your job is done",
+            "{business_name}: élagage demain" to "Élagage demain",
+            "{first_name}! {business_name}, see you soon" to "See you soon",
+            "Hi,\n{first_name}, thanks" to "Hi,\nThanks",
+            "{first_name}: https://example.com/a" to "https://example.com/a",
+            "{job_time}, 18 Rosewood Ave" to "18 Rosewood Ave",
+            "Thanks {first_name}. see you" to "Thanks. see you",
+        ).forEach { (text, expected) ->
+            assertEquals(expected, MergeFields.applyMergeFields(text))
+        }
+    }
+
+    @Test
     fun `drops unknown tokens without rendering the literal braces`() {
         assertEquals(
             "Hi Dana, your is ready",
