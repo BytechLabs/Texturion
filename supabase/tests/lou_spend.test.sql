@@ -25,7 +25,9 @@ insert into public.companies
 values ('21000000-0000-4000-8000-0000000000a1', 'Sample Plumbing',
         '21000000-0000-4000-8000-000000000001', 'US', '212', now(), 'active', 'pro'),
        ('21000000-0000-4000-8000-0000000000b1', 'Sample Roofing',
-        '21000000-0000-4000-8000-000000000001', 'US', '213', now(), 'active', 'pro');
+        '21000000-0000-4000-8000-000000000001', 'US', '213', now(), 'active', 'pro'),
+       ('21000000-0000-4000-8000-0000000000c1', 'Sample Painting',
+        '21000000-0000-4000-8000-000000000001', 'US', '214', now(), 'active', 'pro');
 
 -- LP-1
 do $$
@@ -42,7 +44,7 @@ begin
     end if;
     foreach f in array array[
       'public.api_lou_spend_take(uuid, numeric, numeric, numeric)',
-      'public.api_lou_spend_settle(uuid, numeric)'
+      'public.api_lou_spend_settle(uuid, numeric, date)'
     ] loop
       if has_function_privilege(r, f, 'EXECUTE') then
         raise exception 'LP-1: % can run %', r, f;
@@ -50,7 +52,7 @@ begin
     end loop;
   end loop;
   if has_function_privilege('service_role', 'public.api_lou_spend_take(uuid, numeric, numeric, numeric)', 'EXECUTE') is distinct from true
-     or has_function_privilege('service_role', 'public.api_lou_spend_settle(uuid, numeric)', 'EXECUTE') is distinct from true then
+     or has_function_privilege('service_role', 'public.api_lou_spend_settle(uuid, numeric, date)', 'EXECUTE') is distinct from true then
     raise exception 'LP-1: the server cannot run the purse';
   end if;
   if (select relrowsecurity from pg_class where oid = 'lou_private.spend'::regclass) is distinct from true then
@@ -166,7 +168,7 @@ begin
   foreach v_before in array array['NaN', 'Infinity', '-Infinity', null]::numeric[] loop
     v_raised := false;
     begin
-      perform public.api_lou_spend_settle('21000000-0000-4000-8000-0000000000a1', v_before);
+      perform public.api_lou_spend_settle('21000000-0000-4000-8000-0000000000a1', v_before, (now() at time zone 'utc')::date);
     exception when others then
       v_raised := true;
     end;
@@ -183,7 +185,7 @@ declare
 begin
   delete from lou_private.spend where company_id = '21000000-0000-4000-8000-0000000000a1';
   select * into t from public.api_lou_spend_take('21000000-0000-4000-8000-0000000000a1', 3, 10, 100);
-  perform public.api_lou_spend_settle('21000000-0000-4000-8000-0000000000a1', -2.75);
+  perform public.api_lou_spend_settle('21000000-0000-4000-8000-0000000000a1', -2.75, (now() at time zone 'utc')::date);
   if (select cents from lou_private.spend where company_id = '21000000-0000-4000-8000-0000000000a1') is distinct from 0.25::numeric then
     raise exception 'LP-6: what was not used was not put back';
   end if;
@@ -191,7 +193,7 @@ begin
     raise exception 'LP-6: settling counted as a request';
   end if;
   -- More than was taken comes back as nothing owed, never as credit.
-  perform public.api_lou_spend_settle('21000000-0000-4000-8000-0000000000a1', -50);
+  perform public.api_lou_spend_settle('21000000-0000-4000-8000-0000000000a1', -50, (now() at time zone 'utc')::date);
   if (select cents from lou_private.spend where company_id = '21000000-0000-4000-8000-0000000000a1') is distinct from 0::numeric then
     raise exception 'LP-6: today went under zero';
   end if;
@@ -201,14 +203,62 @@ begin
     raise exception 'LP-6: putting back too much bought room past the ceiling';
   end if;
   -- A request that cost more than was taken for it is counted in full.
-  perform public.api_lou_spend_settle('21000000-0000-4000-8000-0000000000a1', 0.5);
+  perform public.api_lou_spend_settle('21000000-0000-4000-8000-0000000000a1', 0.5, (now() at time zone 'utc')::date);
   if (select cents from lou_private.spend where company_id = '21000000-0000-4000-8000-0000000000a1') is distinct from 10.5::numeric then
     raise exception 'LP-6: a request that cost more was not counted in full';
   end if;
   -- Settling on a day with no count yet starts it at zero or above.
-  perform public.api_lou_spend_settle('21000000-0000-4000-8000-0000000000b1', -1);
+  perform public.api_lou_spend_settle('21000000-0000-4000-8000-0000000000b1', -1, (now() at time zone 'utc')::date);
   if (select cents from lou_private.spend where company_id = '21000000-0000-4000-8000-0000000000b1') is distinct from 0::numeric then
     raise exception 'LP-6: a day began under zero';
+  end if;
+end $$;
+
+-- LP-8 (before LP-7, which needs the counts as LP-6 left them)
+do $$
+declare
+  t record;
+  v_today date := (now() at time zone 'utc')::date;
+  v_day date;
+  v_raised boolean;
+begin
+  -- Taken yesterday, a moment before midnight, and settled today.
+  insert into lou_private.spend (company_id, day, cents, requests)
+  values ('21000000-0000-4000-8000-0000000000c1', v_today - 1, 3, 1);
+  perform public.api_lou_spend_settle('21000000-0000-4000-8000-0000000000c1', -2.5, v_today - 1);
+  if (select cents from lou_private.spend
+       where company_id = '21000000-0000-4000-8000-0000000000c1' and day = v_today - 1) is distinct from 0.5::numeric then
+    raise exception 'LP-8: what was not used did not go back on the day it was taken';
+  end if;
+  if exists (select 1 from lou_private.spend
+              where company_id = '21000000-0000-4000-8000-0000000000c1' and day = v_today) then
+    raise exception 'LP-8: settling yesterday''s request touched today';
+  end if;
+
+  -- The day a request is taken on is the day it is told.
+  select * into t from public.api_lou_spend_take('21000000-0000-4000-8000-0000000000c1', 3, 10, 100);
+  if t.allowed is distinct from true or t.taken_on is distinct from v_today then
+    raise exception 'LP-8: taking did not say today: %', t;
+  end if;
+  select * into t from public.api_lou_spend_take('21000000-0000-4000-8000-0000000000c1', 30, 10, 100);
+  if t.allowed is distinct from false or t.taken_on is distinct from v_today then
+    raise exception 'LP-8: a refusal did not say today: %', t;
+  end if;
+
+  -- No other day is believed: not tomorrow, not last week, not none.
+  foreach v_day in array array[v_today + 1, v_today - 2, v_today - 40, null]::date[] loop
+    v_raised := false;
+    begin
+      perform public.api_lou_spend_settle('21000000-0000-4000-8000-0000000000c1', -1, v_day);
+    exception when others then
+      v_raised := true;
+    end;
+    if v_raised is distinct from true then
+      raise exception 'LP-8: settling on % was not refused', v_day;
+    end if;
+  end loop;
+  if (select count(*) from lou_private.spend where company_id = '21000000-0000-4000-8000-0000000000c1') is distinct from 2::bigint then
+    raise exception 'LP-8: a refused day left a count behind';
   end if;
 end $$;
 

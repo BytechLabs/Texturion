@@ -25,7 +25,7 @@ function purse(answer: { data: unknown; error: unknown } | Error) {
 }
 
 const took = (allowed: unknown, day: unknown = 3, month: unknown = 3) => ({
-  data: [{ allowed, day_cents: day, month_cents: month }],
+  data: [{ allowed, day_cents: day, month_cents: month, taken_on: "2026-12-27" }],
   error: null,
 });
 
@@ -55,7 +55,7 @@ describe("the ceilings", () => {
 describe("taking for a request", () => {
   it("asks the purse with the plan's ceilings and takes what it was told to", async () => {
     const { db, calls } = purse(took(true));
-    await expect(louTake(db, COMPANY, "starter")).resolves.toEqual({ allowed: true, takenCents: LOU_REQUEST_CENTS });
+    await expect(louTake(db, COMPANY, "starter")).resolves.toEqual({ allowed: true, takenCents: LOU_REQUEST_CENTS, day: "2026-12-27" });
     expect(calls).toEqual([
       {
         name: "api_lou_spend_take",
@@ -73,9 +73,17 @@ describe("taking for a request", () => {
   });
 
   it("reads a purse that answers with one row and not a list", async () => {
-    const { db } = purse({ data: { allowed: true, day_cents: 3, month_cents: 3 }, error: null });
-    await expect(louTake(db, COMPANY, "pro")).resolves.toMatchObject({ allowed: true });
+    const { db } = purse({ data: { allowed: true, day_cents: 3, month_cents: 3, taken_on: "2026-12-27" }, error: null });
+    await expect(louTake(db, COMPANY, "pro")).resolves.toMatchObject({ allowed: true, day: "2026-12-27" });
   });
+
+  it.each([undefined, null, "", "yesterday", "2026-12-27T00:00:00Z", 20_261_227])(
+    "does not go ahead when the purse took it and gave %s for the day",
+    async (day) => {
+      const { db } = purse({ data: [{ allowed: true, day_cents: 3, month_cents: 3, taken_on: day }], error: null });
+      await expect(louTake(db, COMPANY, "pro")).resolves.toEqual({ allowed: false, why: "unknown" });
+    },
+  );
 
   it("says the day is used up when the month still has room", async () => {
     const { db } = purse(took(false, 74, 120));
@@ -116,34 +124,42 @@ describe("taking for a request", () => {
 });
 
 describe("settling after a request", () => {
+  const TAKEN = { takenCents: 3, day: "2026-12-27" };
+
   it("puts back what was not spent", async () => {
     const { db, calls } = purse({ data: null, error: null });
-    await expect(louSettle(db, COMPANY, 3, 0.25)).resolves.toBe(true);
-    expect(calls).toEqual([{ name: "api_lou_spend_settle", args: { p_company_id: COMPANY, p_cents: -2.75 } }]);
+    await expect(louSettle(db, COMPANY, TAKEN, 0.25)).resolves.toBe(true);
+    expect(calls).toEqual([{ name: "api_lou_spend_settle", args: { p_company_id: COMPANY, p_cents: -2.75, p_day: "2026-12-27" } }]);
   });
 
   it("counts what a request cost beyond what was taken", async () => {
     const { db, calls } = purse({ data: null, error: null });
-    await louSettle(db, COMPANY, 3, 3.5);
-    expect(calls[0]?.args).toEqual({ p_company_id: COMPANY, p_cents: 0.5 });
+    await louSettle(db, COMPANY, TAKEN, 3.5);
+    expect(calls[0]?.args).toEqual({ p_company_id: COMPANY, p_cents: 0.5, p_day: "2026-12-27" });
+  });
+
+  it("settles on the day the request was taken, whatever today is", async () => {
+    const { db, calls } = purse({ data: null, error: null });
+    await louSettle(db, COMPANY, { takenCents: 3, day: "2026-11-30" }, 1);
+    expect(calls[0]?.args).toMatchObject({ p_day: "2026-11-30" });
   });
 
   it("asks nothing when the request cost exactly what was taken", async () => {
     const { db, calls } = purse({ data: null, error: null });
-    await expect(louSettle(db, COMPANY, 3, 3)).resolves.toBe(true);
+    await expect(louSettle(db, COMPANY, TAKEN, 3)).resolves.toBe(true);
     expect(calls).toHaveLength(0);
   });
 
   it.each([Number.NaN, -1, Number.POSITIVE_INFINITY])("puts nothing back when what was spent is %s", async (spent) => {
     const { db, calls } = purse({ data: null, error: null });
-    await expect(louSettle(db, COMPANY, 3, spent)).resolves.toBe(true);
+    await expect(louSettle(db, COMPANY, TAKEN, spent)).resolves.toBe(true);
     expect(calls).toHaveLength(0);
   });
 
   it("says so when the purse could not be told, and does not throw", async () => {
     const failed = purse({ data: null, error: { message: "busy" } });
-    await expect(louSettle(failed.db, COMPANY, 3, 1)).resolves.toBe(false);
+    await expect(louSettle(failed.db, COMPANY, TAKEN, 1)).resolves.toBe(false);
     const thrown = purse(new Error("no connection"));
-    await expect(louSettle(thrown.db, COMPANY, 3, 1)).resolves.toBe(false);
+    await expect(louSettle(thrown.db, COMPANY, TAKEN, 1)).resolves.toBe(false);
   });
 });

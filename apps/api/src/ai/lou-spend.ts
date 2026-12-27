@@ -30,9 +30,12 @@ export const LOU_CEILINGS: Readonly<Record<PlanId, LouCeiling>> = {
 };
 
 export type LouTaken =
-  | { readonly allowed: true; readonly takenCents: number }
+  /** `day`: the day in UTC it was counted on, as the database said it. The same day is settled. */
+  | { readonly allowed: true; readonly takenCents: number; readonly day: string }
   /** `day` or `month`: which ceiling is reached. `unknown`: the purse could not be asked. */
   | { readonly allowed: false; readonly why: "day" | "month" | "unknown" };
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 function amount(value: unknown): number | null {
   const number = typeof value === "string" ? Number(value) : value;
@@ -56,10 +59,14 @@ export async function louTake(db: Db, companyId: string, plan: PlanId, cents: nu
   }
   if (answer.error) return { allowed: false, why: "unknown" };
   const row = (Array.isArray(answer.data) ? answer.data[0] : answer.data) as
-    | { allowed?: unknown; day_cents?: unknown; month_cents?: unknown }
+    | { allowed?: unknown; day_cents?: unknown; month_cents?: unknown; taken_on?: unknown }
     | null
     | undefined;
-  if (row?.allowed === true) return { allowed: true, takenCents: cents };
+  if (row?.allowed === true) {
+    // Taken, but with no day to settle it on: all of it stays counted, and nothing is asked of the model.
+    if (typeof row.taken_on !== "string" || !DAY.test(row.taken_on)) return { allowed: false, why: "unknown" };
+    return { allowed: true, takenCents: cents, day: row.taken_on };
+  }
   if (row?.allowed !== false) return { allowed: false, why: "unknown" };
   const month = amount(row.month_cents);
   // The month is named when it is the one in the way, since it lasts longer.
@@ -68,15 +75,21 @@ export async function louTake(db: Db, companyId: string, plan: PlanId, cents: nu
 
 /**
  * After the request: put back what was taken and not spent, or count what it cost
- * beyond that. Returns false when the purse could not be told, in which case the
- * whole of what was taken stays counted, which is the safe way to be wrong.
+ * beyond that, on the day it was taken. Returns false when the purse could not be
+ * told, in which case the whole of what was taken stays counted, which is the safe
+ * way to be wrong.
  */
-export async function louSettle(db: Db, companyId: string, takenCents: number, spentCents: number): Promise<boolean> {
-  const spent = Number.isFinite(spentCents) && spentCents >= 0 ? spentCents : takenCents;
-  const change = spent - takenCents;
+export async function louSettle(
+  db: Db,
+  companyId: string,
+  taken: { readonly takenCents: number; readonly day: string },
+  spentCents: number,
+): Promise<boolean> {
+  const spent = Number.isFinite(spentCents) && spentCents >= 0 ? spentCents : taken.takenCents;
+  const change = spent - taken.takenCents;
   if (change === 0) return true;
   try {
-    const answer = await db.rpc("api_lou_spend_settle", { p_company_id: companyId, p_cents: change });
+    const answer = await db.rpc("api_lou_spend_settle", { p_company_id: companyId, p_cents: change, p_day: taken.day });
     return !answer.error;
   } catch {
     return false;

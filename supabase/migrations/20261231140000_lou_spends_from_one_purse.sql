@@ -23,10 +23,11 @@ alter table lou_private.spend enable row level security;
 revoke all on table lou_private.spend from public;
 
 -- Take `p_cents` for one request, if the day and the month both have room.
--- Returns whether it was taken and what the day and the month stand at.
+-- Returns whether it was taken, what the day and the month stand at, and the
+-- day it was counted on, which is the day to settle it on.
 create function public.api_lou_spend_take(
   p_company_id uuid, p_cents numeric, p_day_limit numeric, p_month_limit numeric
-) returns table (allowed boolean, day_cents numeric, month_cents numeric)
+) returns table (allowed boolean, day_cents numeric, month_cents numeric, taken_on date)
 language plpgsql
 security definer
 set search_path = ''
@@ -55,7 +56,7 @@ begin
     and v_today + p_cents <= p_day_limit
     and v_month + p_cents <= p_month_limit, false);
   if not v_fits then
-    return query select false, v_today, v_month;
+    return query select false, v_today, v_month, v_day;
     return;
   end if;
 
@@ -63,13 +64,17 @@ begin
   values (p_company_id, v_day, p_cents, 1)
   on conflict (company_id, day)
     do update set cents = s.cents + excluded.cents, requests = s.requests + 1;
-  return query select true, v_today + p_cents, v_month + p_cents;
+  return query select true, v_today + p_cents, v_month + p_cents, v_day;
 end;
 $$;
 
 -- After a request: `p_cents` is what it cost less what was taken for it, so it
--- is nearly always below zero. Today's count never goes under zero.
-create function public.api_lou_spend_settle(p_company_id uuid, p_cents numeric) returns void
+-- is nearly always below zero. It goes on the day the request was taken on,
+-- so a request that runs over midnight does not give the new day, or the new
+-- month, room that the old one paid for. A request lasts under a minute, so
+-- that day is today or yesterday and nothing else is believed. A day's count
+-- never goes under zero.
+create function public.api_lou_spend_settle(p_company_id uuid, p_cents numeric, p_day date) returns void
 language plpgsql
 security definer
 set search_path = ''
@@ -80,9 +85,12 @@ begin
   if p_company_id is null or coalesce(p_cents > -1000000 and p_cents < 1000000, false) is not true then
     raise exception 'api_lou_spend_settle: not an amount';
   end if;
+  if coalesce(p_day = v_day or p_day = v_day - 1, false) is not true then
+    raise exception 'api_lou_spend_settle: not a day a request can still be running from';
+  end if;
   perform pg_advisory_xact_lock(hashtextextended('lou_spend:' || p_company_id::text, 0));
   insert into lou_private.spend as s (company_id, day, cents, requests)
-  values (p_company_id, v_day, greatest(p_cents, 0), 0)
+  values (p_company_id, p_day, greatest(p_cents, 0), 0)
   on conflict (company_id, day)
     do update set cents = greatest(s.cents + p_cents, 0);
 end;
@@ -95,7 +103,7 @@ declare
 begin
   foreach f in array array[
     'public.api_lou_spend_take(uuid, numeric, numeric, numeric)',
-    'public.api_lou_spend_settle(uuid, numeric)'
+    'public.api_lou_spend_settle(uuid, numeric, date)'
   ] loop
     execute format('revoke all on function %s from public', f);
     foreach r in array array['anon', 'authenticated', 'lou_reader'] loop

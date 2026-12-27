@@ -96,8 +96,7 @@ export function louSearchSql(numbers: readonly number[], kinds: readonly LouSear
            coalesce(t.contact_id, v.contact_id) as contact_id,
            n.task_id as task_id,
            t.number as task_number,
-           m.direction as direction,
-           (t.message_id is not null or t.source_call_id is not null) as from_outside
+           m.direction as direction
       from hits h
       left join messages m on h.kind = 'message' and m.id = h.source_id
       left join tasks t on h.kind = 'task' and t.id = h.source_id
@@ -128,15 +127,15 @@ export type LouWrittenBy = "customer" | "crew" | "unknown";
  * is told.
  *
  * "crew" is said only where nobody else can have typed the words: a text the
- * crew sent, a crew note, a comment on a task, and a task nobody made from a
- * text or a call. A task made from a text can have that text as its title, and
- * a customer's name can be what a visitor typed on the website, so those are
+ * crew sent, a crew note and a comment on a task. A task is never said to be
+ * the crew's: one made from a text can have that text as its title, and one
+ * that repeats carries the same title on with nothing to say where it came
+ * from. A customer's name can be what a visitor typed on the website. Those are
  * "unknown". A wrong "crew" would be worse than none.
  */
-export function louWrittenBy(kind: unknown, direction: unknown, fromOutside: unknown = null): LouWrittenBy {
+export function louWrittenBy(kind: unknown, direction: unknown): LouWrittenBy {
   if (kind === "call") return "customer";
   if (kind === "task_comment") return "crew";
-  if (kind === "task") return fromOutside === false ? "crew" : "unknown";
   if (kind !== "message") return "unknown";
   if (direction === "inbound") return "customer";
   return direction === "outbound" || direction === "note" ? "crew" : "unknown";
@@ -148,7 +147,7 @@ function found(row: Record<string, unknown>): Record<string, unknown> | null {
   const out: Record<string, unknown> = {
     kind: row.kind,
     id: row.id,
-    written_by: louWrittenBy(row.kind, row.direction, row.from_outside),
+    written_by: louWrittenBy(row.kind, row.direction),
   };
   if (row.kind === "message" && row.direction === "note") out.note = true;
   for (const field of FIELDS) {

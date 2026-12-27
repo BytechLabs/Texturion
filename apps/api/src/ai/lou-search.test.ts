@@ -157,7 +157,6 @@ describe("the search tool", () => {
       task_id: null,
       task_number: 14,
       direction: null,
-      from_outside: false,
     },
   ];
 
@@ -182,7 +181,7 @@ describe("the search tool", () => {
         {
           kind: "task",
           id: "20000000-0000-4000-8000-000000000002",
-          written_by: "crew",
+          written_by: "unknown",
           at: AT,
           words: "Fix the tap",
           task_number: 14,
@@ -199,14 +198,13 @@ describe("the search tool", () => {
     expect(louWrittenBy("message", "note")).toBe("crew");
     expect(louWrittenBy("call", null)).toBe("customer");
     expect(louWrittenBy("task_comment", null)).toBe("crew");
-    // A task is the crew's only when it is known not to come from a text or a call.
-    expect(louWrittenBy("task", null, false)).toBe("crew");
-    expect(louWrittenBy("task", null, true)).toBe("unknown");
-    expect(louWrittenBy("task", null, null)).toBe("unknown");
+    // A task is never said to be the crew's: its title can be a customer's text, carried on by a repeat.
     expect(louWrittenBy("task", null)).toBe("unknown");
-    expect(louWrittenBy("task", null, "false")).toBe("unknown");
+    expect(louWrittenBy("task", "outbound")).toBe("unknown");
+    expect(louWrittenBy("task", "note")).toBe("unknown");
     // A customer's name can be what a visitor typed.
-    expect(louWrittenBy("contact", null, false)).toBe("unknown");
+    expect(louWrittenBy("contact", null)).toBe("unknown");
+    expect(louWrittenBy("contact", "note")).toBe("unknown");
     // Anything it cannot tell is not the crew's.
     expect(louWrittenBy("message", null)).toBe("unknown");
     expect(louWrittenBy("message", "sideways")).toBe("unknown");
@@ -220,8 +218,8 @@ describe("the search tool", () => {
       { kind: "message", id: "20000000-0000-4000-8000-000000000004", at: AT, words: said, direction: "inbound" },
       { kind: "message", id: "20000000-0000-4000-8000-000000000005", at: AT, words: "Gate code is on the fridge", direction: "note" },
       { kind: "call", id: "20000000-0000-4000-8000-000000000006", at: AT, words: "Call me back", direction: null },
-      { kind: "task", id: "20000000-0000-4000-8000-000000000007", at: AT, words: said, direction: null, from_outside: true },
-      { kind: "contact", id: "20000000-0000-4000-8000-000000000008", at: AT, words: said, direction: null, from_outside: false },
+      { kind: "task", id: "20000000-0000-4000-8000-000000000007", at: AT, words: said, direction: null },
+      { kind: "contact", id: "20000000-0000-4000-8000-000000000008", at: AT, words: said, direction: null },
     ]);
     const result = (await louSearchTool.run({ about: "free visits" }, { reader, embed })) as {
       found: { written_by: string; note?: boolean }[];
@@ -233,7 +231,7 @@ describe("the search tool", () => {
       ["unknown", false],
       ["unknown", false],
     ]);
-    expect(JSON.stringify(result)).not.toContain("from_outside");
+    expect(JSON.stringify(result)).not.toContain("direction");
   });
 
   it("embeds the question that was checked, not the one that was sent", async () => {
