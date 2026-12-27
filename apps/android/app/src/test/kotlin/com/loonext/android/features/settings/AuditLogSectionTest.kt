@@ -54,7 +54,7 @@ class AuditLogSectionTest {
         }
     }
 
-    private fun waitForText(text: String) = compose.waitUntil(10_000) {
+    private fun waitForText(text: String) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }

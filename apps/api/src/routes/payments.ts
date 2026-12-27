@@ -354,7 +354,7 @@ paymentAccountRoutes.get(
   },
 );
 
-const createSchema = z.object({
+export const createSchema = z.object({
   /**
    * Cents, integer, and named so. A `amount` in dollars as a float is how a
    * payment feature ships a rounding bug that only appears on some amounts.

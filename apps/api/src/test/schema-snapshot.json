@@ -1,6 +1,7 @@
 {
   "generated": "by scripts/api-schema-snapshot.mjs from the local database built from supabase/migrations; do not edit, run --write (#750)",
   "tables": {
+    "alert_email_days": {"kind":"table","columns":["day","emails"],"computed":[]},
     "alert_escalations": {"kind":"table","columns":["acknowledged_at","acknowledged_by","call_session_id","company_id","conversation_id","created_at","escalate_at","escalated_at","id","kind","on_call_user_id","rearm_count"],"computed":[]},
     "api_keys": {"kind":"table","columns":["company_id","created_at","created_by","expires_at","id","last_used_at","name","revoked_at","revoked_by","scopes","token_hash","token_prefix"],"computed":[]},
     "app_release_policy": {"kind":"table","columns":["message","minimum_version","platform","recommended_version","update_url","updated_at","updated_by"],"computed":[]},
@@ -47,6 +48,7 @@
     "egress_events": {"kind":"table","columns":["bucket","bytes","company_id","created_at","id","object_key"],"computed":[]},
     "email_events": {"kind":"table","columns":["bounce_type","created_at","email","event","id","occurred_at","resend_email_id","subject"],"computed":[]},
     "email_ledger": {"kind":"table","columns":["company_id","email_key","sent_at"],"computed":[]},
+    "email_sends": {"kind":"table","columns":["created_at","key","message_id"],"computed":[]},
     "email_suppressions": {"kind":"table","columns":["cleared_at","cleared_by_user_id","email","first_seen_at","last_event_at","reason"],"computed":[]},
     "feature_flag_overrides": {"kind":"table","columns":["company_id","created_at","created_by","enabled","key","note"],"computed":[]},
     "feature_flags": {"kind":"table","columns":["enabled","internal_only","key","note","rollout_percent","updated_at","updated_by"],"computed":[]},
@@ -495,6 +497,7 @@
     "api_claim_due_calendar_pulls": [[{"name":"p_worker_id","hasDefault":false},{"name":"p_limit","hasDefault":true},{"name":"p_lease_seconds","hasDefault":true}]],
     "api_claim_due_notifications": [[{"name":"p_now","hasDefault":true},{"name":"p_limit","hasDefault":true}]],
     "api_claim_due_scheduled_messages": [[{"name":"p_now","hasDefault":false},{"name":"p_limit","hasDefault":false},{"name":"p_lease_seconds","hasDefault":true}]],
+    "api_claim_email_send": [[{"name":"p_key","hasDefault":false}]],
     "api_claim_inbound_line": [[{"name":"p_company_id","hasDefault":false},{"name":"p_phone_number_id","hasDefault":false},{"name":"p_call_session_id","hasDefault":false},{"name":"p_caller_e164","hasDefault":false},{"name":"p_window_start","hasDefault":false}]],
     "api_claim_job_rating": [[{"name":"p_company_id","hasDefault":false},{"name":"p_task_id","hasDefault":false},{"name":"p_conversation_id","hasDefault":false},{"name":"p_contact_id","hasDefault":false},{"name":"p_rated_user_id","hasDefault":false}]],
     "api_claim_lead_chases": [[{"name":"p_conversation_ids","hasDefault":false},{"name":"p_from_level","hasDefault":false}]],
@@ -528,6 +531,7 @@
     "api_contact_number_owners": [[{"name":"p_company_id","hasDefault":false},{"name":"p_numbers","hasDefault":false}]],
     "api_contact_timeline": [[{"name":"p_company_id","hasDefault":false},{"name":"p_contact_id","hasDefault":false},{"name":"p_limit","hasDefault":true},{"name":"p_before_ts","hasDefault":true},{"name":"p_before_id","hasDefault":true},{"name":"p_hidden_number_ids","hasDefault":true}]],
     "api_conversation_files": [[{"name":"p_company_id","hasDefault":false},{"name":"p_conversation_id","hasDefault":false},{"name":"p_limit","hasDefault":false},{"name":"p_before_ts","hasDefault":true},{"name":"p_before_id","hasDefault":true}]],
+    "api_count_alert_emails": [[{"name":"p_count","hasDefault":false}]],
     "api_create_calendar_oauth_state": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":false},{"name":"p_provider","hasDefault":false},{"name":"p_state_hash","hasDefault":false},{"name":"p_verifier_ciphertext","hasDefault":false},{"name":"p_verifier_iv","hasDefault":false},{"name":"p_verifier_key_version","hasDefault":false},{"name":"p_redirect_uri","hasDefault":false},{"name":"p_return_to","hasDefault":false},{"name":"p_expires_at","hasDefault":false}]],
     "api_create_company": [[{"name":"p_owner_user_id","hasDefault":false},{"name":"p_name","hasDefault":false},{"name":"p_country","hasDefault":false},{"name":"p_requested_area_code","hasDefault":false},{"name":"p_us_texting_enabled","hasDefault":false},{"name":"p_timezone","hasDefault":true}]],
     "api_create_invite": [[{"name":"p_company_id","hasDefault":false},{"name":"p_invited_by","hasDefault":false},{"name":"p_email","hasDefault":false},{"name":"p_role","hasDefault":false},{"name":"p_note","hasDefault":false},{"name":"p_plan","hasDefault":false},{"name":"p_seats","hasDefault":false},{"name":"p_resend_invite_id","hasDefault":true},{"name":"p_token_hash","hasDefault":true},{"name":"p_name","hasDefault":true}]],
@@ -561,6 +565,7 @@
     "api_find_thread_messages": [[{"name":"p_company","hasDefault":false},{"name":"p_thread","hasDefault":false},{"name":"p_query","hasDefault":false}]],
     "api_finish_calendar_visit_sync": [[{"name":"p_connection_id","hasDefault":false},{"name":"p_worker_id","hasDefault":false},{"name":"p_generation","hasDefault":false},{"name":"p_more","hasDefault":false},{"name":"p_retry_seconds","hasDefault":true},{"name":"p_error_code","hasDefault":true}]],
     "api_finish_customer_erasure": [[{"name":"p_company","hasDefault":false},{"name":"p_contact","hasDefault":false}]],
+    "api_finish_email_send": [[{"name":"p_key","hasDefault":false},{"name":"p_message_id","hasDefault":false}]],
     "api_fire_scheduled_message": [[{"name":"p_id","hasDefault":false},{"name":"p_segments_estimate","hasDefault":false},{"name":"p_claimed_at","hasDefault":true}]],
     "api_for_you": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":false},{"name":"p_now","hasDefault":false},{"name":"p_limit","hasDefault":true},{"name":"p_hidden_number_ids","hasDefault":true}]],
     "api_for_you_by_line": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":false},{"name":"p_now","hasDefault":false},{"name":"p_limit","hasDefault":false},{"name":"p_hidden_number_ids","hasDefault":false},{"name":"p_phone_number_id","hasDefault":false}]],
@@ -1029,6 +1034,7 @@
     "workspace_state": [[{"name":"p_paused_at","hasDefault":false},{"name":"p_deleted_at","hasDefault":false},{"name":"p_purged_at","hasDefault":false}]]
   },
   "uniqueKeys": {
+    "alert_email_days": [["day"]],
     "alert_escalations": [["id"]],
     "api_keys": [["id"],["token_hash"]],
     "app_release_policy": [["platform"]],
@@ -1075,6 +1081,7 @@
     "egress_events": [["id"]],
     "email_events": [["id"]],
     "email_ledger": [["company_id","email_key"]],
+    "email_sends": [["key"]],
     "email_suppressions": [["email"]],
     "feature_flag_overrides": [["company_id","key"]],
     "feature_flags": [["key"]],

@@ -186,6 +186,7 @@ import {
   pollRegistrations,
   retryCampaignAssignments,
 } from "./telnyx/registration";
+import { amazonEmailWebhookRoute } from "./webhooks/amazon-email";
 import { resendWebhookRoute } from "./webhooks/resend";
 import { stripeWebhookRoute } from "./webhooks/stripe";
 import { telnyxWebhookRoute } from "./webhooks/telnyx";
@@ -477,6 +478,7 @@ app.route("/webhooks/telnyx", telnyxWebhookRoute);
 app.route("/webhooks/stripe", stripeWebhookRoute);
 // #386: delivery outcomes for the eighteen places this product sends email.
 app.route("/webhooks/resend", resendWebhookRoute);
+app.route("/webhooks/amazon-email", amazonEmailWebhookRoute);
 
 /**
  * PUBLIC POST /contact (marketing contact form): unversioned and outside the

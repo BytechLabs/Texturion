@@ -288,7 +288,7 @@ describe("#238 WCAG 2.2 criteria beyond the named three", () => {
     // Signed-in: Settings → Help. Marketing: the footer's contact link, on every
     // page because the footer is in the shared shell.
     expect(code("components/settings/settings-nav.tsx")).toContain('slug: "help"');
-    expect(code("components/marketing/footer.tsx")).toContain(
+    expect(code("components/marketing/page-links.ts")).toContain(
       "href: LIVE_ROUTES.contact",
     );
   });

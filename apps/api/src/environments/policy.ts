@@ -135,6 +135,10 @@ export function deployPostureRefusals(env: Env): string[] {
     ) {
       refusals.push("RESEND_API_BASE must point at the guard, not at Resend");
     }
+    // Amazon has no guard in front of it, so the rig can't send through it.
+    if (env.SES_ACCESS_KEY_ID !== undefined) {
+      refusals.push("SES_ACCESS_KEY_ID is set, and the rig's email goes through the guard");
+    }
     for (const name of ["FCM_API_BASE", "FCM_OAUTH_TOKEN_URL"] as const) {
       const value = env[name];
       if (value === undefined || hostIsOrUnder(value, "googleapis.com")) {
@@ -288,6 +292,10 @@ export function telnyxRequestRefusal(env: Env, request: { path: string }): strin
   if (deployEnv(env) !== "rig") return null;
   if (/^\/v2\/messages\/[^/?]+(?:\?|$)/.test(request.path)) {
     return "rig mode refuses a Telnyx message receipt lookup";
+  }
+  // Lou's model is paid for by the token and the guard has no policy for it.
+  if (/^\/v2\/ai(?:\/|$)/.test(request.path)) {
+    return "rig mode refuses a Telnyx model request";
   }
   return ACCOUNT_WIDE_TELNYX_PATH.test(request.path)
     ? "rig mode refuses a Telnyx endpoint that acts on the whole account"

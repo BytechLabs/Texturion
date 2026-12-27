@@ -23,6 +23,7 @@ import { useActiveMembers } from "@/lib/api/team";
 import type { Contact, Message, TaskPriority } from "@/lib/api/types";
 import { useCompanyId } from "@/lib/company/provider";
 import { formatPhone } from "@/lib/format/phone";
+import { cn } from "@/lib/utils";
 
 import { findConversation } from "./find-conversation";
 import { ADDRESS_SOURCES, readAddress } from "./task-address";
@@ -62,25 +63,24 @@ export function openNewTask(context: NewTaskContext = {}) {
 export function NewTaskButton({
   context,
   variant = "outline",
-  size = "sm",
-  className,
+  isPlusOnPhone = false,
 }: {
   context?: NewTaskContext;
-  variant?: "outline" | "default" | "ghost";
-  size?: "sm" | "default";
-  className?: string;
+  variant?: "outline" | "default";
+  /** A page header has no room for the words on a phone. They are still spoken. */
+  isPlusOnPhone?: boolean;
 }) {
   const t = useT();
   return (
     <Button
       type="button"
       variant={variant}
-      size={size}
-      className={className}
+      size="sm"
+      className={cn(isPlusOnPhone && "max-md:size-8 max-md:p-0")}
       onClick={() => openNewTask(context)}
     >
       <Plus strokeWidth={1.75} aria-hidden />
-      {t("tasks.newTask")}
+      <span className={cn(isPlusOnPhone && "max-md:sr-only")}>{t("tasks.newTask")}</span>
     </Button>
   );
 }

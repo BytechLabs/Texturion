@@ -20,6 +20,7 @@
   "dependencies": {
     "@loonext/shared": "workspace:*",
     "@supabase/supabase-js": "2.120.1",
+    "aws4fetch": "1.0.20",
     "bcryptjs": "3.0.3",
     "fflate": "^0.8.4",
     "hono": "^5.0.5",

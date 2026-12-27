@@ -253,6 +253,8 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.personLeft" to "This person is no longer on the team.",
         "apiRefusals.teamAdminInviteNeedsEmail" to
             "An admin can only be invited by email.",
+        "apiRefusals.teamInviteNeedsPlan" to
+            "Invites by email need an active plan. You can share a link instead.",
         "apiRefusals.teamInvitePlanChanged" to
             "Your plan changed. Try the invite again.",
         "apiRefusals.teamInviteScheduledSeatLimit" to
@@ -683,6 +685,8 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.personLeft" to "Cette personne ne fait plus partie de l’équipe.",
         "apiRefusals.teamAdminInviteNeedsEmail" to
             "Un administrateur ne peut être invité que par courriel.",
+        "apiRefusals.teamInviteNeedsPlan" to
+            "Les invitations par courriel exigent un forfait actif. Vous pouvez plutôt partager un lien.",
         "apiRefusals.teamInvitePlanChanged" to
             "Votre forfait a changé. Réessayez d’envoyer l’invitation.",
         "apiRefusals.teamInviteScheduledSeatLimit" to

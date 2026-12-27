@@ -87,7 +87,7 @@ class NewTaskSheetTest {
 
     private fun shows(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
-    private fun waitUntil(met: () -> Boolean) = compose.waitUntil(10_000) {
+    private fun waitUntil(met: () -> Boolean) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         met()
     }

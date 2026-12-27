@@ -1,28 +1,12 @@
 /**
- * SavedRepliesPicker (trades crew), v4 "FIRST RESPONSE" Law 2: the trade
- * page's saved-replies pack, staged in the product's template picker.
- *
- * The app's real <TemplatePicker> (components/thread/template-picker.tsx) is
- * a controlled popover fed by the templates API, so it cannot render on a
- * static marketing route; this is a server-only depiction of that exact
- * surface, mid-task: "/" typed in an empty composer, the picker open above
- * it, the first template highlighted with the app's petrol-tint selection
- * fill. Structure and tokens follow the real picker's Command list (search
- * field, "Saved replies" group heading, name + body rows) and the real
- * composer card (components/thread/composer.tsx).
- *
- * It sits INSIDE a marketing <PanelFrame> whose `.app-scope` resolves every
- * app token here to the product's real values. Marketing cobalt never
- * appears in this file.
- *
- * Unlike the real picker's one-line truncated previews, the row bodies here
- * wrap in full: on a trade page the pack itself is the content ("Steal
- * these"), so the six texts must be readable, not elided.
- *
- * Pure depiction: no tab stops, no buttons.
+ * A trade's saved replies in the app's own picker, open above the message box.
+ * The real one needs the workspace's templates, so this draws it, with app
+ * colours only. The words wrap in full, because they are what the page is
+ * showing. Nothing in it can be pressed.
  */
 
 import type { MarketingLocale } from "@/i18n/marketing/footer";
+import { keepMarks } from "@/i18n/marketing/public-page";
 import { tradesCopy } from "@/i18n/marketing/trades";
 import { CornerDownLeft, Search } from "lucide-react";
 
@@ -65,7 +49,7 @@ export function SavedRepliesPicker({
             {copy.pickerHeading}
           </p>
           <ul className="flex flex-col gap-0.5">
-            {replies.map((reply, i) => (
+            {keepMarks(replies).map((reply, i) => (
               <li
                 key={reply.name}
                 className={cn(
