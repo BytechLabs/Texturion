@@ -135,6 +135,7 @@ internal fun ContactDetailScreen(
     modifier: Modifier = Modifier,
     /** Null hides their tasks. */
     onOpenTask: ((taskId: String) -> Unit)? = null,
+    onOpenCall: ((sessionId: String) -> Unit)? = null,
     callerIdName: String = "",
     /** #695: Unmerge is gated like merge (settings.manage); the line is for everyone. */
     canUnmerge: Boolean = false,
@@ -332,6 +333,7 @@ internal fun ContactDetailScreen(
                     onComposeNew = onComposeNew,
                     onComposeNumber = onComposeNumber,
                     onOpenTask = onOpenTask,
+                    onOpenCall = onOpenCall,
                     onOpenFiles = { galleryOpen = true },
                 )
             }
@@ -387,6 +389,7 @@ private fun ContactDetailBody(
     onComposeNew: ((String) -> Unit)?,
     onComposeNumber: ((String, String) -> Unit)?,
     onOpenTask: ((String) -> Unit)?,
+    onOpenCall: ((String) -> Unit)?,
     onOpenFiles: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -738,7 +741,7 @@ private fun ContactDetailBody(
         if (gallery is LoadState.Failed || !gallery.valueOrNull()?.items.isNullOrEmpty()) {
             MoreRow(t("thread.photosAndFiles"), style = MaterialTheme.typography.titleSmall, side = CONTACT_SIDE, onOpen = onOpenFiles)
         }
-        ContactCallsFold(graph, mutations, companyId, contact.id, onOpenConversation)
+        ContactCallsFold(graph, mutations, companyId, contact.id, blocked = blockedSender != null, onOpenCall)
         if (onOpenConversation != null) ContactConversationsFold(conversations, onOpenConversation)
         ContactHistoryFold(graph, companyId, contact.id, memberNames(members)::get, onOpenConversation, onOpenTask)
 

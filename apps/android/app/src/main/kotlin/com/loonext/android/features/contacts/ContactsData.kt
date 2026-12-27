@@ -267,14 +267,6 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
         companyId = companyId,
     )
 
-    /**
-     * Mint a fresh signed voicemail playback URL — on demand, per view, NEVER
-     * cached (SPEC: signed attachment URLs are always fetched on view). Same
-     * data path as the call log's player (features/calls/CallsData.kt).
-     */
-    suspend fun voicemail(companyId: String, sessionId: String): ContactVoicemailPlayback =
-        api.get("/v1/calls/${pathSegment(sessionId)}/voicemail", companyId = companyId)
-
     /** Raw UTF-8-BOM CSV of what the search and the tag leave on the list (≤50k rows). */
     suspend fun exportCsv(companyId: String, q: String? = null, tagId: String? = null): String =
         export(companyId, mapOf("q" to q, "tag_id" to tagId))
@@ -443,26 +435,6 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
         api.delete("/v1/contacts/${pathSegment(contactId)}/tags/${pathSegment(tagId)}", companyId = companyId)
     }
 }
-
-/**
- * GET /v1/calls/:sessionId/voicemail — a short-lived (1h) signed URL. Local
- * mirror of features/calls/CallsData.kt VoicemailPlayback so the parallel-
- * owned calls feature stays untouched (#205); a later consolidation pass may
- * merge them.
- */
-@Serializable
-data class ContactVoicemailPlayback(
-    val url: String,
-    val seconds: Int = 0,
-    /**
-     * The words, written down. Carried on the playback response as well as the
-     * call row, because the server transcribes a recording that has no
-     * transcript yet on this very request: recordings from before
-     * transcription existed, and any whose transcription failed at the time,
-     * get their words on first play.
-     */
-    val transcript: String? = null,
-)
 
 object ConsentSource {
     const val INBOUND_SMS = "inbound_sms"

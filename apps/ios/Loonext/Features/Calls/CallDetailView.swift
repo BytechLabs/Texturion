@@ -162,6 +162,7 @@ struct CallDetailView: View {
                     .phoneNumberCopyOnHold(isUnnamed(call) ? call.caller_e164 : nil)
             }
             if isBlocked(call) { BlockedBadge() }
+            if call.opted_out == true { OptedOutBadge() }
         }
     }
 

@@ -8,9 +8,12 @@ import com.loonext.android.core.model.CallOutcome
 import com.loonext.android.core.model.allows
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.PhoneNumberSummary
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.telephony.AudioRoute
 import com.loonext.android.telephony.CallPhase
 import com.loonext.android.ui.common.formatPhone
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -133,9 +136,13 @@ fun callEndReason(reason: String?, locale: String? = null): String? {
     return AppStrings.translate(locale, key)
 }
 
-/** Where the call went beats how it ended: "After hours" over "The caller hung up". */
+/**
+ * Where the call went beats how it ended: "After hours" over "The caller hung up". A voicemail
+ * already says that nobody answered.
+ */
 fun callWhyLine(call: Call, locale: String? = null): String? =
-    callRoutingReason(call.routing, locale) ?: callEndReason(call.ended_reason, locale)
+    callRoutingReason(call.routing, locale)
+        ?: callEndReason(call.ended_reason, locale).takeUnless { call.outcome == CallOutcome.VOICEMAIL }
 
 /**
  * The row's plain-language outcome line (web parity). Outbound speaks from
@@ -145,10 +152,15 @@ fun callWhyLine(call: Call, locale: String? = null): String? =
  * mis-attribute every member's call to whoever is looking. The bare
  * "You called"/"Answered" is the fallback for legacy rows with no actor.
  * A null outcome is a session still in flight. [withReason] is false for a
- * blocked caller, where why nobody answered is no news.
+ * blocked caller, where why nobody answered is no news. [times] is how many calls
+ * nobody picked up the line stands for; why each ended is on its own page.
  */
-fun callOutcomeLabel(call: Call, locale: String? = null, withReason: Boolean = true): String {
+fun callOutcomeLabel(call: Call, locale: String? = null, withReason: Boolean = true, times: Int = 1): String {
     val outbound = call.direction == "outbound"
+    if (times > 1) {
+        val key = if (outbound) "shell.outcomeNoAnswerTimes" else "shell.outcomeMissedTimes"
+        return AppStrings.translate(locale, key, mapOf("count" to times.toString()))
+    }
     val duration = if (call.forward_seconds > 0) {
         ", ${formatCallDuration(call.forward_seconds, locale)}"
     } else {
@@ -259,10 +271,10 @@ private fun isSpamWithoutWords(call: Call): Boolean =
     call.outcome == CallOutcome.MISSED && call.contact_name.isNullOrBlank() &&
         callLooksSpam(call.screening_result, call.caller_name)
 
-/** D262: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing. */
+/** D262: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing. Not somebody we may not contact. */
 fun isActionableMiss(call: Call): Boolean =
     call.outcome == CallOutcome.MISSED && call.direction != "outbound" && !call.returned &&
-        !isSpamWithoutWords(call)
+        !call.opted_out && !isSpamWithoutWords(call)
 
 /**
  * The calls in a list, newest first, that somebody still has to return: one for each caller, their
@@ -276,6 +288,43 @@ fun callsToReturn(calls: List<Call>): Set<String> {
         val caller = call.contact_id ?: call.caller_e164
         waits && (caller == null || callers.add(caller))
     }.mapTo(mutableSetOf()) { it.id }
+}
+
+/** A message nobody on the crew has heard, from somebody nobody has talked to since. */
+fun isNewVoicemail(call: Call): Boolean =
+    call.outcome == CallOutcome.VOICEMAIL && call.direction != "outbound" &&
+        !call.voicemail_heard && !call.returned
+
+/** One row of a list of calls: the newest of them, and how many it stands for. */
+data class FoldedCall(val call: Call, val times: Int = 1)
+
+/** The reader's own day a call was on. */
+internal fun callDay(call: Call): LocalDate? =
+    parseServerTime(call.started_at)?.atZone(ZoneId.systemDefault())?.toLocalDate()
+
+private fun foldsInto(call: Call, above: Call): Boolean {
+    val caller = call.contact_id ?: call.caller_e164
+    val day = callDay(call)
+    return caller != null && caller == (above.contact_id ?: above.caller_e164) &&
+        call.outcome == CallOutcome.MISSED && above.outcome == CallOutcome.MISSED &&
+        call.direction == above.direction &&
+        day != null && day == callDay(above)
+}
+
+/**
+ * Somebody who rings three times in a row is one row. Only calls nobody picked up fold, and only
+ * within a day, since those hold nothing but their time. A talk and a voicemail keep a row each.
+ * Mirrors the web's foldCalls.
+ */
+fun foldCalls(calls: List<Call>): List<FoldedCall> = buildList {
+    for (call in calls) {
+        val above = lastOrNull()
+        if (above != null && foldsInto(call, above.call)) {
+            this[lastIndex] = above.copy(times = above.times + 1)
+        } else {
+            add(FoldedCall(call))
+        }
+    }
 }
 
 private const val SPAM_LIKELY = "spam_likely"
@@ -543,6 +592,7 @@ internal fun withoutVoicemail(call: Call): Call = call.copy(
     voicemail_seconds = null,
     voicemail_transcript = null,
     voicemail_intake = null,
+    voicemail_heard = true,
 )
 
 internal fun withoutVoicemail(calls: List<Call>, callId: String): List<Call> =

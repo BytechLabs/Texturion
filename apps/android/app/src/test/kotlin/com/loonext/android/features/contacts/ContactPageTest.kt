@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -89,6 +90,7 @@ class ContactPageTest {
                             onComposeNew = {},
                             onComposeNumber = { id, number -> texted = id to number },
                             onOpenTask = { opened = it },
+                            onOpenCall = { opened = it },
                         )
                     }
                 }
@@ -200,6 +202,31 @@ class ContactPageTest {
         assertEquals("geo:0,0?q=14%20Alder%20St", startedLink())
         compose.onNodeWithText("dana@example.com").performClick()
         assertEquals("mailto:dana@example.com", startedLink().replace("%40", "@"))
+    }
+
+    @Test
+    fun `their calls fold like the calls list, and open the call's page`() {
+        fun call(id: String, hour: Int, outcome: String, more: String = "") =
+            """{"id":"$id","call_session_id":"$id","direction":"inbound","contact_id":"k1","outcome":"$outcome","started_at":"2026-06-02T$hour:00:00Z"$more}"""
+        server.answer(
+            "GET /v1/calls",
+            page(
+                call("s4", 17, "voicemail", ""","voicemail_seconds":18,"voicemail_transcript":"The side gate is open.","voicemail_heard":false"""),
+                call("s3", 16, "voicemail", ""","voicemail_seconds":9,"voicemail_transcript":"Please call me back.","voicemail_heard":true"""),
+                call("s2", 15, "missed"),
+                call("s1", 15, "missed"),
+            ),
+        )
+        show()
+        waitFor("Calls")
+        compose.onNodeWithText("Calls").performScrollTo().performClick()
+        waitFor("Missed 2 times")
+        compose.onAllNodesWithText("New voicemail").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("Play voicemail").assertCountEquals(1)
+        compose.onNodeWithText("Please call me back.").performScrollTo().performClick()
+        assertEquals("s3", opened)
+        compose.onNodeWithText("The side gate is open.").performScrollTo().performClick()
+        assertEquals("s4", opened)
     }
 
     @Test

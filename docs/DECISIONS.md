@@ -12030,3 +12030,12 @@ The website's settings offered a passkey as the second step, and the sign-in pag
 - **A file isn't deleted before its copy is checked**, and before Cloudflare has refused to delete that copy. If either fails, the file stays and is tried again.
 - **Erasing for good ends there too**: after 90 days, like the backups. The legal pages say so.
 - **Data exports get no copy.** They are copies themselves.
+
+## D279 - Calls says what is new, and one caller is one row (amends D174, D264)
+
+- **Somebody who rings three times in a row is one row**, "Missed 3 times", in Calls and on their own page. The same goes for calling them without an answer. Only calls nobody picked up fold, and only within a day, because they hold nothing but their time. A talk and a voicemail keep a row each.
+- **A voicemail nobody has heard is marked like an unread text**: the bold name with a dot by the time, and "New voicemail". It plays in the row, with what they want under it.
+- **The first person to play it, or to open the call with its words on the screen, makes it heard for the whole crew.** It is the business's voicemail, and two people calling the same customer back is what the mark prevents. Talking to them settles it too.
+- **A heard voicemail is a plain row** with its first words. It plays on the call's page.
+- The server notes it when the recording or the page is fetched, so no app can forget to. Voicemails from before this count as heard.
+- **Somebody who opted out says so in Calls too, and has no Call back.** The server refuses that call, so the button could only fail.

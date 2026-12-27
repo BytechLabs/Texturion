@@ -35,7 +35,7 @@ import { useT } from '@/i18n/provider';
 import type { MessageKey } from '@/i18n/provider';
 import { useCalls, useRingMe } from '@/lib/api/calls';
 import type { CallOutcomeFilter } from '@/lib/api/calls';
-import { callEndReason, callRoutingReason, callsToReturn } from "@/lib/format/call";
+import { callEndReason, callRoutingReason, callsToReturn, foldCalls } from "@/lib/format/call";
 import { useSoftphone } from "@/lib/softphone/provider";
 import { replaceSearch, updateSearch } from "@/lib/url/search-state";
 import { cn } from "@/lib/utils";
@@ -190,8 +190,8 @@ export function CallsView() {
           calls.isPlaceholderData && "opacity-60",
         )}
       >
-        {rows.map((call) => (
-          <CallRow key={call.id} call={call} waits={toReturn.has(call.id)} />
+        {foldCalls(rows).map(({ call, times }) => (
+          <CallRow key={call.id} call={call} waits={toReturn.has(call.id)} times={times} />
         ))}
       </div>
     );
