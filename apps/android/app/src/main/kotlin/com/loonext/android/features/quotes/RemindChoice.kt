@@ -10,7 +10,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.CheckRow
 import kotlinx.coroutines.CancellationException
 
-/** Whether a quote reminds the customer by itself while they haven't answered (D274). */
+/** Whether a quote reminds the customer by itself while they haven't answered (D290). */
 @Composable
 internal fun RemindChoice(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean) {
     CheckRow(

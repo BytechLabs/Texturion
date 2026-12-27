@@ -372,7 +372,7 @@ describe("D223 POST /quotes/:id/remind", () => {
   });
 });
 
-describe("D274 a quote that reminds by itself", () => {
+describe("D290 a quote that reminds by itself", () => {
   const DAY = 86_400_000;
   /** Just after ten in the morning at the customer's, in San Francisco. */
   const NOW = new Date("2026-06-10T17:05:00.000Z");

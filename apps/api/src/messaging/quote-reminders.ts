@@ -25,7 +25,7 @@ interface DueQuote extends QuoteToText {
   next_reminder_at: string;
 }
 
-/** Text the customers whose quotes remind them by themselves (D274). */
+/** Text the customers whose quotes remind them by themselves (D290). */
 export async function runQuoteReminderJob(
   env: Env,
   now: Date = new Date(),
