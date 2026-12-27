@@ -282,6 +282,64 @@ final class CallsLogicTests: XCTestCase {
         XCTAssertFalse(isNewVoicemail(call(outcome: "voicemail")))
     }
 
+    private func company(_ extra: [String: Any] = [:]) throws -> CompanyView {
+        let plain: [String: Any] = [
+            "id": "co-1", "name": "Brightside Plumbing", "country": "CA", "us_texting_enabled": false,
+            "requested_area_code": "416", "timezone": "America/Toronto", "subscription_status": "active",
+            "business_hours": [String: Any](),
+            "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
+        ]
+        let data = try JSONSerialization.data(withJSONObject: plain.merging(extra) { _, new in new })
+        return try JSONDecoder().decode(CompanyView.self, from: data)
+    }
+
+    /// The cases of the web's `text-back-offer.test.tsx`.
+    func testTextingBackIsOfferedToSomebodyWhoCanTurnItOnAndMissedACall() throws {
+        let missed = [call(outcome: CallOutcome.missed, contactName: "Owen Price")]
+        XCTAssertTrue(offersTextBack(try company(), role: MemberRole.owner, calls: missed))
+        XCTAssertTrue(offersTextBack(try company(), role: MemberRole.admin, calls: missed))
+        XCTAssertFalse(offersTextBack(try company(), role: MemberRole.member, calls: missed))
+        XCTAssertFalse(offersTextBack(try company(), role: nil, calls: missed))
+    }
+
+    func testTextingBackIsNotOfferedWhenNobodyWasMissed() throws {
+        let others = [
+            [],
+            [call(outcome: CallOutcome.answered)],
+            [call(outcome: CallOutcome.missed, direction: "outbound")],
+            [call(outcome: CallOutcome.missed, callerName: "SPAM LIKELY")],
+        ]
+        for calls in others {
+            XCTAssertFalse(offersTextBack(try company(), role: MemberRole.owner, calls: calls))
+        }
+    }
+
+    func testTextingBackIsNotOfferedOnceUsedOrWhereNoTextCanGoOut() throws {
+        func offers(_ extra: [String: Any]) throws -> Bool {
+            offersTextBack(
+                try company(extra), role: MemberRole.owner, calls: [call(outcome: CallOutcome.missed)]
+            )
+        }
+        XCTAssertFalse(try offers(["mctb_enabled": true]))
+        XCTAssertFalse(try offers(["mctb_message": "Hi"]), "it was used and turned off")
+        XCTAssertFalse(try offers(["country": "US"]), "US texting isn't approved yet")
+        XCTAssertTrue(try offers(["country": "US", "registration": ["campaign": campaign("approved")]]))
+        XCTAssertFalse(try offers(["country": "US", "registration": ["campaign": campaign("pending")]]))
+        XCTAssertFalse(try offers(["numbers": [number("hosted")]]), "a landline rings elsewhere")
+        XCTAssertTrue(try offers(["numbers": [number("hosted"), number("loonext")]]))
+    }
+
+    private func campaign(_ status: String) -> [String: Any] {
+        ["kind": "campaign", "status": status, "sole_proprietor": false, "submission_count": 1]
+    }
+
+    private func number(_ source: String) -> [String: Any] {
+        [
+            "id": "n-\(source)", "status": NumberStatus.active, "country": "CA",
+            "number_e164": "+14165550134", "created_at": "2026-01-01T00:00:00Z", "source": source,
+        ]
+    }
+
     func testAVoicemailsWordsAreShownOnlyWhenThereAreSome() {
         var voicemail = call(outcome: "voicemail")
         XCTAssertNil(voicemailWords(voicemail))

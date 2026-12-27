@@ -271,6 +271,21 @@ func isNewVoicemail(_ call: Call) -> Bool {
         && call.voicemail_heard == false && call.returned != true
 }
 
+/// Whether texting missed callers back is worth offering: somebody rang and nobody answered, the
+/// setting is off, this person can turn it on, and the text could go out. A message somebody wrote
+/// means the setting was used and turned off, so it isn't offered again. Mirrors the web's
+/// offersTextBack.
+func offersTextBack(_ company: CompanyView, role: String?, calls: [Call]) -> Bool {
+    !company.mctb_enabled
+        && company.mctb_message == nil
+        && MemberRole.has(role, Capability.settingsManage)
+        && (company.country == "CA" || usSendApproved(company))
+        && !onlyHostedNumbers(company)
+        && calls.contains {
+            $0.direction != "outbound" && $0.outcome == CallOutcome.missed && !isSpamWithoutWords($0)
+        }
+}
+
 /// What a voicemail says, or nil when there are no words to show.
 func voicemailWords(_ call: Call) -> String? {
     guard call.outcome == CallOutcome.voicemail, let words = call.voicemail_transcript, !words.isBlank
