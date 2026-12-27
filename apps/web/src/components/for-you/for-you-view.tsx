@@ -35,6 +35,7 @@ import { WhileYouWait } from "@/components/for-you/while-you-wait";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { usePhoneLine } from "@/components/shell/phone-line";
 import { useTaskClock } from "@/components/tasks/task-clock";
+import type { TaskClock } from "@/components/tasks/task-clock";
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { LoadError } from "@/components/ui/load-error";
 import { PageFrame } from "@/components/ui/page-frame";
@@ -152,20 +153,19 @@ function LoadingList() {
 }
 
 /** Visits whose event a calendar changed, for somebody to decide on. Open when the notification brought them here. */
-function CalendarDecisions() {
+function CalendarDecisions({ clock }: { clock: TaskClock }) {
   const t = useT();
-  const attention = useCalendarAttention();
-  const waiting = attention.data?.attention.length ?? 0;
-  if (waiting === 0) return null;
+  const items = useCalendarAttention().data?.attention ?? [];
+  if (items.length === 0) return null;
   return (
     <Section
       id={DECISIONS_ID}
       label={t("calendarFeed.attentionTitle")}
-      figure={waiting}
+      figure={items.length}
+      alert={t("calendarFeed.remindersStopped")}
       startsOpen={window.location.hash === `#${DECISIONS_ID}`}
-      padded
     >
-      <CalendarAttentionPanel heading={false} />
+      <CalendarAttentionPanel items={items} clock={clock} />
     </Section>
   );
 }
@@ -220,7 +220,7 @@ function ForYouPage({ data, entries, oneLine }: { data: ForYou; entries: readonl
             size: "line",
             node: (
               <PanelLines>
-                {index === 0 && <CalendarDecisions />}
+                {index === 0 && <CalendarDecisions clock={clock} />}
                 {index === 0 && <SpamReviewSection />}
                 {group.map((id) => <Fragment key={id}>{panels[id]}</Fragment>)}
               </PanelLines>

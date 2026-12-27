@@ -88,7 +88,7 @@ export const SCHEDULED_HOLD_REASONS = {
    */
   ...OUTBOUND_HOLD_COPY.en,
   calendar_unverified:
-    "Calendar sync is disconnected or has not checked in recently, so this reminder is waiting. It will send after sync is verified again.",
+    "Your calendar is disconnected or hasn't answered for a while, so this reminder is waiting. It goes out once the calendar is back.",
 
   /**
    * The customer answered after this was scheduled.
