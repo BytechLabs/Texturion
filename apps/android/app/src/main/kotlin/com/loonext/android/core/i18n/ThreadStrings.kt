@@ -64,7 +64,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.replaces" to "Sending this withdraws the quote they have now.",
         "quotes.bookWork" to "Book the work",
         "quotes.lineFor" to "Quote for {amount}",
-        "quotes.booked" to "Said yes and booked",
+        "quotes.booked" to "Booked",
         "quotes.sendQuote" to "Send quote",
         "quotes.askForPayment" to "Ask for payment",
         "quotes.newQuote" to
@@ -898,7 +898,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.replaces" to "L'envoi de ce devis retire celui que le client a déjà.",
         "quotes.bookWork" to "Planifier le travail",
         "quotes.lineFor" to "Devis de {amount}",
-        "quotes.booked" to "A dit oui, planifié",
+        "quotes.booked" to "Planifié",
         "quotes.sendQuote" to "Envoyer le devis",
         "quotes.askForPayment" to "Demander le paiement",
         "quotes.newQuote" to

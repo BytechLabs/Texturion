@@ -81,7 +81,7 @@ enum ThreadStrings {
             "quotes.replaces": "Sending this withdraws the quote they have now.",
             "quotes.bookWork": "Book the work",
             "quotes.lineFor": "Quote for {amount}",
-            "quotes.booked": "Said yes and booked",
+            "quotes.booked": "Booked",
             "quotes.sendQuote": "Send quote",
             "quotes.askForPayment": "Ask for payment",
             "quotes.newQuote":
@@ -911,7 +911,7 @@ enum ThreadStrings {
             "quotes.replaces": "L'envoi de ce devis retire celui que le client a déjà.",
             "quotes.bookWork": "Planifier le travail",
             "quotes.lineFor": "Devis de {amount}",
-            "quotes.booked": "A dit oui, planifié",
+            "quotes.booked": "Planifié",
             "quotes.sendQuote": "Envoyer le devis",
             "quotes.askForPayment": "Demander le paiement",
             "quotes.newQuote":
