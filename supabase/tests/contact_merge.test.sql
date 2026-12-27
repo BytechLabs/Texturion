@@ -783,4 +783,46 @@ begin
   end if;
 end $$;
 
+-- Quotes, money and tags go along, and undoing takes the added tag off again.
+do $$
+declare
+  company constant uuid := '55000000-0000-4000-8000-0000000000c1';
+  actor constant uuid := '55000000-0000-4000-8000-00000000000a';
+  into_id constant uuid := '55000000-0000-4000-8000-0000000000a1';
+  from_id constant uuid := '55000000-0000-4000-8000-0000000000a2';
+  thread constant uuid := '55000000-0000-4000-8000-0000000000a3';
+  both_tag uuid;
+  one_tag uuid;
+begin
+  insert into public.contacts (id, company_id, phone_e164, name) values
+    (into_id, company, '+14155550701', 'Rosa'), (from_id, company, '+14155550702', null);
+  insert into public.conversations (id, company_id, contact_id, phone_number_id)
+  values (thread, company, from_id, '55000000-0000-4000-8000-0000000000f1');
+  insert into public.quotes (company_id, conversation_id, contact_id, amount_cents, currency, description, created_by, expires_at)
+  values (company, thread, from_id, 45000, 'usd', 'Tank', actor, now() + interval '30 days');
+  insert into public.payment_requests (company_id, conversation_id, contact_id, amount_cents, currency, description, created_by, expires_at)
+  values (company, thread, from_id, 45000, 'usd', 'Tank', actor, now() + interval '30 days');
+  insert into public.tags (company_id, name, color) values (company, 'Merge both', '#000000') returning id into both_tag;
+  insert into public.tags (company_id, name, color) values (company, 'Merge one', '#000000') returning id into one_tag;
+  insert into public.contact_tags (company_id, contact_id, tag_id) values
+    (company, into_id, both_tag), (company, from_id, both_tag), (company, from_id, one_tag);
+
+  perform public.api_merge_contacts(company, from_id, into_id, actor);
+  if exists (select 1 from public.quotes where contact_id = from_id)
+     or exists (select 1 from public.payment_requests where contact_id = from_id) then
+    raise exception 'A quote or a payment stayed with the record that went away';
+  end if;
+  if (select count(*) from public.contact_tags where contact_id = into_id) <> 2 then
+    raise exception 'The merge lost a tag';
+  end if;
+
+  perform public.api_unmerge_contact(company, from_id);
+  if (select array_agg(tag_id) from public.contact_tags where contact_id = into_id) is distinct from array[both_tag] then
+    raise exception 'Undoing the merge kept a tag, or took one that was there before';
+  end if;
+  if (select count(*) from public.contact_tags where contact_id = from_id) <> 2 then
+    raise exception 'The record that came back lost its tags';
+  end if;
+end $$;
+
 rollback;
