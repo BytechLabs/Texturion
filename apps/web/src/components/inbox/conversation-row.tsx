@@ -32,7 +32,7 @@ import { formatAbsoluteDateTime, formatTimestamp } from "@/lib/format/time";
 import { previewFromSnippet, previewLine } from "@/lib/inbox/message-preview";
 import type { MessagePreview } from "@/lib/inbox/message-preview";
 import { inboxHref } from "@/lib/inbox/thread-href";
-import { unsentWords, watchUnsentTexts } from "@/lib/messaging/composer-drafts";
+import { lastUnsent, watchUnsentTexts } from "@/lib/messaging/composer-drafts";
 import { trackThreadLinkFocus, useInboxFocus } from "@/lib/inbox/navigation-focus";
 import { BlockedBadge } from "@/components/blocked/blocked-badge";
 import { useBlockedNumber } from "@/components/blocked/block-number";
@@ -176,7 +176,8 @@ function ConversationRowView({
 
   // What this person sent from here and the server never got.
   const sendingKeys = useSendingKeys(conversation.id);
-  const unsent = useSyncExternalStore(watchUnsentTexts, () => unsentWords(conversation.id, sendingKeys), () => null);
+  const unsent = useSyncExternalStore(watchUnsentTexts, () => lastUnsent(conversation.id, sendingKeys)?.body ?? null, () => null);
+  const unsentIsNote = useSyncExternalStore(watchUnsentTexts, () => Boolean(lastUnsent(conversation.id, sendingKeys)?.note), () => false);
   const previewText = unsent ?? (snippet
     ? previewLine(snippet, t)
     : firstTextLabel(conversation, t) ?? (conversation.contact.name
@@ -199,9 +200,11 @@ function ConversationRowView({
   const tagNames = conversation.tags.map((tag) => tag.name).join(", ");
   const notDelivered = conversation.last_outbound_failed_at ? t("inbox.rowNotDelivered") : null;
   const isSending = sendingKeys.length > 0;
-  const unsentState = isSending ? t("thread.deliverySending") : t("thread.outboxNotSent");
+  const unsentState = unsentIsNote
+    ? t(isSending ? "common.saving" : "thread.noteNotSaved")
+    : t(isSending ? "thread.deliverySending" : "thread.outboxNotSent");
   const deliveryFailure = unsent === null ? notDelivered : unsentState;
-  const isNote = unsent === null && snippet?.direction === "note";
+  const isNote = unsent === null ? snippet?.direction === "note" : unsentIsNote;
   const hasFiles = unsent === null && snippet?.hasAttachments;
   const rowLabel = `${t("inbox.rowAriaConversationWith", { name })}${
     emergency ? t("inbox.rowAriaUrgent") : ""

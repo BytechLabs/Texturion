@@ -22,7 +22,7 @@ import { toast } from "sonner";
 import { isNetworkError } from "@/lib/observability/errors";
 import { apiFetch } from "./client";
 import { ApiError } from "./error";
-import { patchConversationLists, writtenIn } from "./conversations";
+import { patchConversationLists, writtenIn, writtenKey } from "./conversations";
 import { keys } from "./keys";
 import { flattenPages, nextCursorParam } from "./pagination";
 import { refreshAfterRecordChange } from "./trash";
@@ -237,12 +237,10 @@ export function sentConversationPatch(
   };
 }
 
-const sendTextKey = (conversationId: string) => ["send-text", conversationId];
-
-/** The Idempotency-Keys of this conversation's texts that are on their way. */
+/** The Idempotency-Keys of this conversation's texts and notes that are on their way. */
 export function useSendingKeys(conversationId: string): (string | undefined)[] {
   return useMutationState({
-    filters: { mutationKey: sendTextKey(conversationId), status: "pending" },
+    filters: { mutationKey: writtenKey(conversationId), status: "pending" },
     select: ({ state }) => (state.variables as { idempotencyKey?: string } | undefined)?.idempotencyKey,
   });
 }
@@ -259,7 +257,7 @@ export function useSendMessage(conversationId: string) {
   const router = useRouter();
   const t = useT();
   return useMutation({
-    mutationKey: sendTextKey(conversationId),
+    mutationKey: writtenKey(conversationId),
     scope: writtenIn(conversationId),
     mutationFn: (input: {
       body: string;

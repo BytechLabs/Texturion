@@ -23,7 +23,7 @@ vi.stubGlobal("fetch", async () => respond());
 const { apiFetch } = await import("./client");
 const { createAttachmentUrlBatcher } = await import("./attachment-url-batcher");
 const { ApiError } = await import("./error");
-const { mentionAwareMessage } = await import("@/components/thread/composer");
+const { mentionAwareMessage } = await import("@/lib/messaging/mention-message");
 
 const refuse = (error: object) =>
   respond.mockReturnValueOnce(Response.json({ error }, { status: 422 }));

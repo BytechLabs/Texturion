@@ -1,6 +1,8 @@
 import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InfiniteData, QueryClient, QueryKey, UseMutationOptions } from '@tanstack/react-query';
+import { useRouter } from "next/navigation";
 import { useCallback, useMemo } from "react";
+import { toast } from "sonner";
 
 import type { DeferralKind, WorkPhase } from "@loonext/shared";
 
@@ -8,8 +10,12 @@ import { useActiveCompany, useCompanyId } from "@/lib/company/provider";
 
 import { changesSomething, findListRow, listApplyConversation, listPatchConversation, listSetUnread, pinMutationPatch, snippetFromMessage, threadMergePage, threadUpsertMessages } from './cache';
 import type { ConversationListData, ThreadData } from './cache';
+import { useT } from "@/i18n/provider";
+import { markTextFailed, removeUnansweredText } from "@/lib/messaging/composer-drafts";
+import { mentionAwareMessage } from "@/lib/messaging/mention-message";
 import { isNetworkError } from "@/lib/observability/errors";
 import { apiFetch } from "./client";
+import { ApiError } from "./error";
 import { conversationMatchesFilters, normalizeFilters } from './filters';
 import type { ConversationFilters } from './filters';
 import type {
@@ -969,13 +975,19 @@ export function useMentionableMembers(conversationId: string, enabled: boolean) 
   });
 }
 
+/** Every text and note written in one conversation, while it is on its way. */
+export const writtenKey = (conversationId: string) => ["written", conversationId];
+
 /** What is written in one conversation goes one after the other, in the order it was sent. */
 export const writtenIn = (conversationId: string) => ({ id: `written-in:${conversationId}` });
 
 export function useCreateNote(conversationId: string) {
-  const companyId = useCompanyId();
+  const { companyId, userId } = useActiveCompany();
   const queryClient = useQueryClient();
+  const router = useRouter();
+  const t = useT();
   return useMutation({
+    mutationKey: writtenKey(conversationId),
     scope: writtenIn(conversationId),
     mutationFn: (draft: {
       body: string;
@@ -1002,7 +1014,15 @@ export function useCreateNote(conversationId: string) {
       }),
     // As a text does: a dropped connection often loses only the answer.
     retry: (failures, error) => failures === 0 && isNetworkError(error),
-    onSuccess: (note) => {
+    onError: (error, { idempotencyKey }) => {
+      const reason = error instanceof ApiError ? mentionAwareMessage(error, t) : undefined;
+      if (markTextFailed(userId, conversationId, idempotencyKey, reason)) return;
+      toast.error(reason ?? t("thread.noteSaveFailed"), {
+        action: { label: t("misc.realtimeView"), onClick: () => router.push(`/inbox/${conversationId}`) },
+      });
+    },
+    onSuccess: (note, { idempotencyKey }) => {
+      removeUnansweredText(userId, conversationId, idempotencyKey);
       queryClient.setQueryData<ThreadData>(
         keys.thread(companyId, conversationId),
         (thread) => threadUpsertMessages(thread, [{ ...note, attachments: note.attachments ?? [] }]),
