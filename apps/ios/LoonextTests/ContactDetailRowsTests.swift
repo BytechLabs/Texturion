@@ -64,7 +64,7 @@ final class ContactDetailRowsTests: XCTestCase {
             return theirClock(somebody, locale: locale, now: now, timeZone: toronto)
         }
         XCTAssertEqual(try clock("America/Los_Angeles"), "9:00 AM there")
-        XCTAssertEqual(try clock("America/Halifax", MessageLocale.frCA), "13 h 00 là-bas")
+        XCTAssertEqual(try clock("America/Halifax", MessageLocale.frCA), "13\u{A0}h\u{A0}00 là-bas")
         XCTAssertNil(try clock("America/Toronto"))
         XCTAssertNil(try clock("America/New_York"))
         XCTAssertNil(try clock("Nowhere/AtAll"))
