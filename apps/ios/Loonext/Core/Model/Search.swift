@@ -12,6 +12,7 @@ struct SearchContactHit: Codable, Sendable {
     let phone_e164: String
     let conversation: SearchContactConversation?
     let matched_line: String?
+    var opted_out: Bool?
 }
 
 struct SearchConversationHit: Codable, Sendable {

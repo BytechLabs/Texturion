@@ -839,6 +839,8 @@ export interface ConversationListItem
   last_message: ConversationSnippet | null;
   /** When the first text goes, on a conversation that has none yet. */
   first_text_at?: string | null;
+  /** Absent from an older API. */
+  opted_out?: boolean;
 }
 
 export interface AttachmentSummary {
@@ -2239,6 +2241,7 @@ export interface CallDetail extends Call {
 }
 
 export interface SearchContactHit extends ContactSummary {
+  opted_out?: boolean;
   matched_line?: string | null;
   conversation?: {
     id: string;

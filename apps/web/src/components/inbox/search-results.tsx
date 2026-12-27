@@ -239,7 +239,7 @@ export function SearchResults({
             const compose = inboxHref({ conversationId: "new", listQuery, contactId: contact.id });
             const thread = contact.conversation?.id;
             return (
-              <div key={contact.id} className="flex items-center border-b border-border-subtle">
+              <div key={contact.id} className="group/phone flex items-center border-b border-border-subtle">
                 <Link
                   href={thread ? inboxHref({ conversationId: thread, listQuery }) : compose}
                   data-thread-id={thread}
@@ -255,7 +255,7 @@ export function SearchResults({
                   </span>
                 </Link>
                 {(!contact.name || !contact.matched_line) && (
-                  <CopyablePhoneNumber number={contact.phone_e164} iconOnly className="p-2" />
+                  <CopyablePhoneNumber number={contact.phone_e164} iconOnly inRow className="p-2" />
                 )}
                 {thread && (
                   <Link
@@ -307,7 +307,7 @@ function SearchLinkGroup({
     <section aria-label={heading}>
       <h3 className="px-4 pb-1 pt-3 text-xs font-medium text-muted-foreground">{heading}</h3>
       {hits.map((hit) => (
-        <div key={hit.id} className="flex items-center border-b border-border-subtle">
+        <div key={hit.id} className="group/phone flex items-center border-b border-border-subtle">
           <Link
             href={hit.href}
             data-thread-id={hit.conversationId}
@@ -320,7 +320,7 @@ function SearchLinkGroup({
               <span className="block truncate text-sm text-muted-foreground">{renderSnippet(hit.snippet)}</span>
             )}
           </Link>
-          {hit.phone && <CopyablePhoneNumber number={hit.phone} iconOnly className="mx-2 p-2" />}
+          {hit.phone && <CopyablePhoneNumber number={hit.phone} iconOnly inRow className="mx-2 p-2" />}
         </div>
       ))}
     </section>

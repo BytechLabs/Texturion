@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import com.loonext.android.features.compose.NewConversationScreen
 import com.loonext.android.features.thread.EditNoteSheet
 import com.loonext.android.features.thread.MessageActionsSheet
 import com.loonext.android.features.thread.PendingBubble
@@ -418,7 +419,7 @@ class IssueEvidenceScreenshotTest {
             row("3", "Priya Raman", "Sounds good, see you then.", 3, by = "usr_2"),
             row("4", null, "Do you do gutters?", 5, unread = true),
             row("5", "Birch Lane Property Group", "The quote looks fine. When could you start on the third floor?", 26, by = "usr_1"),
-            row("6", "Marcus Bell", "Thanks, the tap works now.", 50),
+            row("6", "Marcus Bell", "Please stop texting me.", 50).copy(opted_out = true),
             row("7", "Lena Fischer", "Photo", 74),
             row("8", "Tom Alvarado", "Is Friday still on?", 98, by = "usr_3"),
         )
@@ -1773,6 +1774,20 @@ class IssueEvidenceScreenshotTest {
             ContactsTab(graph = graph, companyId = "co_1", me = previewMe())
         }
     }
+    @Test
+    fun `new-text matches`() {
+        extraJson["/v1/contacts"] = page(contactRows().filter { it.id in listOf("p5", "p6", "p10") })
+        extraJson["/v1/blocked-senders"] = """{"data":[{"id":"b1","phone_e164":"+14155550170"}],"next_cursor":null}"""
+        extraJson["/v1/me"] = Json.encodeToString(previewMe().copy(company = previewCompany()))
+        shoot("new-text-matches", dark = false, settle = true, afterShow = {
+            compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodes(hasSetTextAction())[0].performTextInput("in")
+            waitForText("Marcus Bell")
+        }) {
+            NewConversationScreen(graph, "co_1", previewMe(), prefillContactId = null, onCreated = {}, onBack = {})
+        }
+    }
+
     @Test fun `contacts consent`() = shoot("contacts-consent", dark = false, afterShow = {
         compose.onNodeWithContentDescription("More").performClick()
         press("Import contacts", "Everyone in this file agreed to be texted by this business.")
@@ -1866,7 +1881,7 @@ class IssueEvidenceScreenshotTest {
             person("p3", "Aaron Whitfield", "0118", 26, "Property manager", "Net 30", "Gate code"),
             person("p4", "Sam Okafor", "0188", 30, optedOut = true),
             person("p5", null, "0199", 51),
-            person("p6", "Marcus Bell", "0142", 75),
+            person("p6", "Marcus Bell", "0142", 75, optedOut = true),
             person("p7", "Dana Reyes", "0105", 120),
             person("p8", "Lena Fischer", "0121", 160, "Commercial"),
             person("p9", "Tom Alvarado", "0163", 220),
@@ -1882,6 +1897,7 @@ class IssueEvidenceScreenshotTest {
 
     @Composable
     private fun contacts() {
+        extraJson["/v1/blocked-senders"] = """{"data":[{"id":"b1","phone_e164":"+14155550170"}],"next_cursor":null}"""
         extraJson["/v1/contacts/duplicates"] = """{"data":[{"contact_a":"p1","name_a":"Dana Reyes",
             "phone_a":"+14155550104","contact_b":"p7","name_b":"Dana Reyes","phone_b":"+14155550105","reason":"same_name"}]}"""
         graph.storeCache.flowOf<ContactsSnapshot>(CacheKeys.contacts("co_1")).value =

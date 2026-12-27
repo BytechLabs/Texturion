@@ -61,7 +61,10 @@ describe("GET /v1/search", () => {
           contact: { id: "dddddddd-1111-4222-8333-444444444444", name: "Jo" },
         },
       ],
-      contacts: [{ id: "dddddddd-1111-4222-8333-444444444444", name: "Jo" }],
+      contacts: [
+        { id: "dddddddd-1111-4222-8333-444444444444", name: "Jo", phone_e164: "+14155550122" },
+        { id: "dddddddd-1111-4222-8333-555555555555", name: "Joan", phone_e164: "+14155550123" },
+      ],
       tasks: [
         {
           id: TASK_ID,
@@ -85,6 +88,7 @@ describe("GET /v1/search", () => {
         { id: TEMPLATE_ID, name: "Quote follow-up", snippet: "Hi there…" },
       ],
     }));
+    sb.on("GET", "/rest/v1/opt_outs", () => [{ phone_e164: "+14155550122" }]);
     stubFetch(jwksRoute(auth), sb.route);
 
     const res = await apiRequest(
@@ -97,7 +101,7 @@ describe("GET /v1/search", () => {
     expect(res.status).toBe(200);
     const body = await res.json<{
       conversations: { snippet: string; direction: string }[];
-      contacts: unknown[];
+      contacts: { opted_out: boolean }[];
       tasks: { id: string; done: boolean }[];
       attachments: { id: string; owner_type: string }[];
       templates: { id: string; snippet: string }[];
@@ -106,7 +110,8 @@ describe("GET /v1/search", () => {
     expect(body.conversations[0].snippet).toContain("<b>quote</b>");
     // Note hits are labelable: the matched message's direction passes through.
     expect(body.conversations[0].direction).toBe("note");
-    expect(body.contacts).toHaveLength(1);
+    // Who asked for no more texts is said before somebody writes one.
+    expect(body.contacts.map((contact) => contact.opted_out)).toEqual([true, false]);
     expect(body.tasks).toEqual([
       {
         id: TASK_ID,

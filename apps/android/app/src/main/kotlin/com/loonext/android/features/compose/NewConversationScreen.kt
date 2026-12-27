@@ -1,6 +1,8 @@
 package com.loonext.android.features.compose
 
 import com.loonext.android.features.contacts.Nanp as ContactNanp
+import com.loonext.android.ui.common.BlockedBadge
+import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.SecondaryButton
@@ -219,6 +221,11 @@ private fun NewConversationLoaded(
         mutableStateOf(formatPhone(prefillRecipient))
     }
     var contactMatches by remember { mutableStateOf<List<Contact>>(emptyList()) }
+    var blockedPhones by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(companyId) {
+        runCatching { repo.blockedSenders(companyId) }
+            .onSuccess { rows -> blockedPhones = rows.mapTo(mutableSetOf()) { it.phone_e164 } }
+    }
     var fromNumberId by remember(numbers) {
         mutableStateOf(numbers.firstOrNull()?.id)
     }
@@ -504,6 +511,7 @@ private fun NewConversationLoaded(
                                     if (index > 0) RowDivider()
                                     ContactMatchRow(
                                         contact = contact,
+                                        blocked = contact.phone_e164 in blockedPhones,
                                         onClick = {
                                             onContactChange(contact)
                                             recipientInput = ""
@@ -843,8 +851,7 @@ private fun RecipientChip(
             Spacer(Modifier.width(10.dp))
             CopyablePhoneNumber(
                 contact.phone_e164.takeIf { contact.name == null },
-                label = (contact.name ?: formatPhone(contact.phone_e164)) +
-                    if (contact.opted_out) ", " + t("thread.optedOut") else "",
+                label = contact.name ?: formatPhone(contact.phone_e164),
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -853,6 +860,7 @@ private fun RecipientChip(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (contact.opted_out) OptedOutBadge(Modifier.padding(horizontal = 8.dp))
             Icon(
                 Icons.Outlined.Close,
                 contentDescription = t("thread.clearRecipient"),
@@ -868,6 +876,7 @@ private fun RecipientChip(
 @Composable
 private fun ContactMatchRow(
     contact: Contact,
+    blocked: Boolean,
     onClick: () -> Unit,
 ) {
     Row(
@@ -880,20 +889,28 @@ private fun ContactMatchRow(
         InitialsAvatar(contact.name ?: formatPhone(contact.phone_e164), size = 32.dp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(
-                contact.name ?: formatPhone(contact.phone_e164),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-            )
-            CopyablePhoneNumber(
-                contact.phone_e164,
-                label = formatPhone(contact.phone_e164) +
-                    if (contact.opted_out) ", " + t("thread.optedOut") else "",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    contact.name ?: formatPhone(contact.phone_e164),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (blocked) BlockedBadge()
+                if (contact.opted_out) OptedOutBadge()
+            }
+            // Without a name, the number is the title already.
+            if (contact.name != null) {
+                CopyablePhoneNumber(
+                    contact.phone_e164,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

@@ -6,6 +6,7 @@ import com.loonext.android.features.tasks.BulkLabelSheet
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.BlockedBadge
+import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.SecondaryButton
@@ -2440,7 +2441,7 @@ private fun ConversationRow(
                         ?.let { "$back, $it" } ?: back
                 }
             if ((!compact && (row.tags.isNotEmpty() || assigneeName != null)) || row.is_spam ||
-                snoozeLabel != null || row.muted || blocked
+                snoozeLabel != null || row.muted || blocked || row.opted_out
             ) {
                 FlowRow(
                     Modifier.padding(top = 6.dp),
@@ -2449,6 +2450,7 @@ private fun ConversationRow(
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (blocked) BlockedBadge()
+                    if (row.opted_out) OptedOutBadge()
                     // #694: muted by me. It still counts as unread; it only
                     // stops making noise.
                     if (row.muted) {
@@ -3092,6 +3094,7 @@ private fun SearchResultsPane(
                         val threadId = contact.conversation?.id
                         SearchContactRow(
                             contact,
+                            blocked = contact.phone_e164 in controller.blockedPhones,
                             onClick = {
                                 if (threadId == null) onTextContact(contact.id) else onOpen(threadId)
                             },
@@ -3254,8 +3257,9 @@ private fun TaskRing(done: Boolean) {
 }
 
 @Composable
-private fun SearchContactRow(
+internal fun SearchContactRow(
     contact: SearchContactHit,
+    blocked: Boolean,
     onClick: () -> Unit,
     onText: (() -> Unit)?,
 ) {
@@ -3271,12 +3275,17 @@ private fun SearchContactRow(
             SearchAvatar(name, size = 38.dp)
             Spacer(Modifier.width(11.dp))
             Column {
-                Text(
-                    name,
-                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (blocked) BlockedBadge()
+                    if (contact.opted_out) OptedOutBadge()
+                }
                 Text(
                     contact.matched_line ?: formatPhone(contact.phone_e164),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),

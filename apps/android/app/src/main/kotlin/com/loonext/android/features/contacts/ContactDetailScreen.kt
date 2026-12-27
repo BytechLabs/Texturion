@@ -2,6 +2,7 @@ package com.loonext.android.features.contacts
 
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.BlockedBadge
+import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.SecondaryButton
@@ -91,7 +92,6 @@ import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.telephony.SoftphoneManager
 import com.loonext.android.ui.common.LoadError
-import com.loonext.android.ui.common.DsChip
 import com.loonext.android.ui.common.LoadState
 import androidx.compose.ui.text.input.KeyboardType
 import com.loonext.android.ui.common.SkeletonBlock
@@ -572,13 +572,7 @@ private fun ContactDetailBody(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (blockedSender != null) BlockedBadge()
-                        if (contact.opted_out) {
-                            DsChip(
-                                t("contactsTasks.optedOut"),
-                                container = MaterialTheme.colorScheme.errorContainer,
-                                content = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                        }
+                        if (contact.opted_out) OptedOutBadge()
                     }
                 }
             },
