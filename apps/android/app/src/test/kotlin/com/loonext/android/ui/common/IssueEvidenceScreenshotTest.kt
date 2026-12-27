@@ -1875,6 +1875,7 @@ class IssueEvidenceScreenshotTest {
 
     @Composable
     private fun contacts() {
+        extraJson["/v1/blocked-senders"] = """{"data":[{"id":"b1","phone_e164":"+14155550170"}],"next_cursor":null}"""
         extraJson["/v1/contacts/duplicates"] = """{"data":[{"contact_a":"p1","name_a":"Dana Reyes",
             "phone_a":"+14155550104","contact_b":"p7","name_b":"Dana Reyes","phone_b":"+14155550105","reason":"same_name"}]}"""
         graph.storeCache.flowOf<ContactsSnapshot>(CacheKeys.contacts("co_1")).value =

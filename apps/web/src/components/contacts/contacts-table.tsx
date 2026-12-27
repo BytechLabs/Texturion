@@ -11,7 +11,8 @@ import { roleHasCapability } from "@loonext/shared";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
-import { OptedOutBadge } from "@/components/blocked/blocked-badge";
+import { BlockedBadge, OptedOutBadge } from "@/components/blocked/blocked-badge";
+import { useBlockedNumber } from "@/components/blocked/block-number";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
@@ -146,6 +147,7 @@ function ContactRowView({
   const href = `/contacts/${contact.id}`;
   const name = contactDisplayName(contact, t);
   const tags = contact.tags ?? [];
+  const { blocked } = useBlockedNumber(contact.phone_e164);
   // A contact with no name goes by its number, which is then on the row already.
   const number = contact.name?.trim() ? (
     <CopyablePhoneNumber number={contact.phone_e164} inRow />
@@ -237,9 +239,8 @@ function ContactRowView({
             >
               {name}
             </Link>
-            {contact.opted_out && (
-              <OptedOutBadge />
-            )}
+            {blocked && <BlockedBadge />}
+            {contact.opted_out && <OptedOutBadge />}
             {tags.slice(0, TAGS_ON_ROW).map((tag) => (
               <span
                 key={tag.id}
