@@ -1809,8 +1809,8 @@ private val WRAP_UP_TOUCH_TARGET = 48.dp
 
 /**
  * Removable staged-media previews above the pill (#189): images keep their
- * thumbnail; any other deliverable file renders as a chip with its kind icon,
- * name, and size.
+ * thumbnail; any other deliverable file renders as a chip with its kind icon
+ * and name.
  */
 @Composable
 fun PhotoChipsRow(

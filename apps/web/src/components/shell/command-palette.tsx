@@ -45,6 +45,7 @@ import { useMembers } from "@/lib/api/team";
 import type { ConversationStatus } from "@/lib/api/types";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
+import { ContactSigns } from "@/components/blocked/contact-signs";
 import { threadHref } from "@/lib/inbox/thread-href";
 
 /** ts_headline snippets carry <b> markers; the palette renders plain text. */
@@ -459,20 +460,22 @@ export function CommandPalette() {
               <CommandItem
                 key={contact.id}
                 value={`contact-${contact.id}`}
+                className="group/phone"
                 onSelect={() => go(`/contacts/${contact.id}`)}
               >
                 <Users className="size-4" strokeWidth={1.75} />
-                <span className="min-w-0 flex-1 truncate">
-                  <span className="font-medium">
-                    {contactDisplayName(contact)}
+                <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-medium">{contactDisplayName(contact)}</span>
+                    <ContactSigns contact={contact} />
                   </span>
                   {contact.name && (
-                    <span className="ml-2 text-muted-foreground tabular-nums">
+                    <span className="block shrink-0 text-muted-foreground tabular-nums">
                       {formatPhone(contact.phone_e164)}
                     </span>
                   )}
                 </span>
-                <CopyablePhoneNumber number={contact.phone_e164} iconOnly className="p-1.5" />
+                <CopyablePhoneNumber number={contact.phone_e164} iconOnly inRow className="p-1.5" />
               </CommandItem>
             ))}
           </CommandGroup>
@@ -539,6 +542,7 @@ export function CommandPalette() {
               <CommandItem
                 key={hit.id}
                 value={`voicemail-${hit.id}`}
+                className="group/phone"
                 onSelect={() => go(`/calls/${hit.call_session_id}`)}
               >
                 <Voicemail className="size-4" strokeWidth={1.75} />
@@ -550,7 +554,7 @@ export function CommandPalette() {
                   </span>
                   <span className="ml-2 text-muted-foreground">{plainSnippet(hit.snippet)}</span>
                 </span>
-                {hit.caller_e164 && <CopyablePhoneNumber number={hit.caller_e164} iconOnly className="p-1.5" />}
+                {hit.caller_e164 && <CopyablePhoneNumber number={hit.caller_e164} iconOnly inRow className="p-1.5" />}
               </CommandItem>
             ))}
           </CommandGroup>

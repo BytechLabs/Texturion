@@ -264,7 +264,7 @@ export function Dialer(props: DialerProps) {
               {ranked.map((match) => {
                 const chosen = picked?.number === match.number;
                 return (
-                  <li key={`${match.number}-${match.contactId ?? ""}`} className="flex items-center">
+                  <li key={`${match.number}-${match.contactId ?? ""}`} className="group/phone flex items-center">
                     <button
                       type="button"
                       onClick={() => pickMatch(match)}
@@ -280,7 +280,7 @@ export function Dialer(props: DialerProps) {
                         {formatPhone(match.number)}
                       </span>
                     </button>
-                    <CopyablePhoneNumber number={match.number} iconOnly className="p-2" />
+                    <CopyablePhoneNumber number={match.number} iconOnly inRow className="p-2" />
                   </li>
                 );
               })}

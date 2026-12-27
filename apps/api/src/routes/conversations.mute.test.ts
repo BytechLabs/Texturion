@@ -209,9 +209,10 @@ describe("#694 list flags", () => {
       ],
     });
     sb.on("POST", "/rest/v1/rpc/api_list_conversations", () => [
-      { id: CONV_ID, last_message_at: "2026-07-01T10:00:00+00:00" },
-      { id: other, last_message_at: "2026-07-01T09:00:00+00:00" },
+      { id: CONV_ID, last_message_at: "2026-07-01T10:00:00+00:00", contact: { phone_e164: "+14155550111" } },
+      { id: other, last_message_at: "2026-07-01T09:00:00+00:00", contact: { phone_e164: "+14155550122" } },
     ]);
+    sb.on("GET", "/rest/v1/opt_outs", () => []);
     stubFetch(jwksRoute(auth), sb.route);
     const res = await apiRequest(app, env, await auth.token(), "/v1/conversations", {
       companyId: COMPANY_ID,
