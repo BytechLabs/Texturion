@@ -93,6 +93,8 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
     let due: String?
     let done: Bool
     var booked: Bool
+    /// Whose it is and where, as far as is known.
+    var place: [String]? = nil
     let minutes: Int?
     let assignee_ids: [String]
     /// Nil when there is no customer to text.
@@ -101,6 +103,11 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
     var repeats: Bool? = nil
     /// How it repeats.
     var `repeat`: TaskRepeatRule? = nil
+
+    var placeLine: String? {
+        guard let place, !place.isEmpty else { return nil }
+        return place.joined(separator: ", ")
+    }
 
     func isOverdue(on today: String) -> Bool { due.map { $0 < today } ?? false }
 
@@ -119,6 +126,8 @@ struct PlannerWeek: Decodable, Sendable {
     var tasks: [PlannerTask]
     var bookings: [PlannerBooking]
     let more_tasks: Bool
+    /// Today, or the next day with work in it once today has none left.
+    var opens_on: String?
 }
 
 struct SavedBooking: Codable, Equatable, Sendable {
@@ -463,6 +472,9 @@ extension PlannerWeek {
                 && $0.date == booking.date && $0.start == booking.start && $0.end == booking.end)
         }
     }
+
+    /// The day to show first. One that was already picked by hand stays.
+    func openingDay(from date: String) -> String { date == today ? opens_on ?? today : date }
 
     /// This week with the days of `more` added, so a booking can be made in any of them.
     func withDays(of more: [PlannerWeek]) -> PlannerWeek {

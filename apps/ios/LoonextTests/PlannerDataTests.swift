@@ -50,6 +50,26 @@ final class PlannerDataTests: XCTestCase {
 
     // MARK: Days and times
 
+    func testItOpensOnTheNextDayWithWorkInItUnlessADayWasPicked() throws {
+        func week(_ opensOn: String) throws -> PlannerWeek {
+            try JSONDecoder().decode(PlannerWeek.self, from: Data("""
+            {"today":"2026-12-27"\(opensOn),"days":[],"people":[],"tasks":[],"bookings":[],"more_tasks":false}
+            """.utf8))
+        }
+        let sunday = try week(#","opens_on":"2026-12-28""#)
+        XCTAssertEqual(sunday.openingDay(from: "2026-12-27"), "2026-12-28")
+        XCTAssertEqual(sunday.openingDay(from: "2026-12-23"), "2026-12-23")
+        XCTAssertEqual(try week("").openingDay(from: "2026-12-27"), "2026-12-27", "an older server doesn't say")
+    }
+
+    func testATaskSaysWhoseItIsAndWhere() throws {
+        let known = #"{"id":"a","title":"Fix the sink","place":["Maria Alvarez","1214 Cypress Ave"],"done":false,"booked":true,"assignee_ids":[]}"#
+        let task = try JSONDecoder().decode(PlannerTask.self, from: Data(known.utf8))
+        XCTAssertEqual(task.placeLine, "Maria Alvarez, 1214 Cypress Ave")
+        let older = try JSONDecoder().decode(PlannerTask.self, from: Data(#"{"id":"a","title":"Fix the sink","done":false,"booked":true,"assignee_ids":[]}"#.utf8))
+        XCTAssertNil(older.placeLine)
+    }
+
     func testAWeekStartsOnMonday() {
         XCTAssertEqual(PlannerClock.monday(of: "2026-12-24"), "2026-12-21")
         XCTAssertEqual(PlannerClock.monday(of: "2026-12-21"), "2026-12-21")

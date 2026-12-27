@@ -3,6 +3,10 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.visitSaysWhereTitle" to "Every visit says where to go",
+        "whatsNew.visitSaysWhereBody" to "The Planner shows whose visit it is and the street, so nobody has to open the task to find out. Press the task’s name to see the rest.",
+        "whatsNew.plannerOpensAheadTitle" to "The Planner opens where the work is",
+        "whatsNew.plannerOpensAheadBody" to "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Book all keeps weekends free until you say you work them.",
         "whatsNew.yesOnThePhoneTitle" to "A yes on the phone counts too",
         "whatsNew.yesOnThePhoneBody" to "When a customer says yes to a quote in a call, press the quote and choose “They said yes”. The work is ready to book, and Undo takes back a slip.",
         "whatsNew.forYouInOneListTitle" to "For you is one short list",
@@ -28,6 +32,10 @@ object WhatsNewStrings : AppStrings.Section {
     )
 
     override val frCA = mapOf(
+        "whatsNew.visitSaysWhereTitle" to "Chaque visite dit où aller",
+        "whatsNew.visitSaysWhereBody" to "Le Planificateur montre pour qui est la visite et la rue, sans avoir à ouvrir la tâche. Appuyez sur le nom de la tâche pour voir le reste.",
+        "whatsNew.plannerOpensAheadTitle" to "Le Planificateur s’ouvre là où il y a du travail",
+        "whatsNew.plannerOpensAheadBody" to "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi, pas une semaine finie. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
         "whatsNew.yesOnThePhoneTitle" to "Un oui au téléphone compte aussi",
         "whatsNew.yesOnThePhoneBody" to "Quand un client dit oui à un devis au téléphone, touchez le devis et choisissez « Le client a dit oui ». Le travail est prêt à planifier, et Annuler corrige une erreur.",
         "whatsNew.forYouInOneListTitle" to "Pour vous tient en une courte liste",

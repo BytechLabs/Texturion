@@ -91,6 +91,12 @@ describe("a day on a phone", () => {
     expect(screen.getByText("Ali").closest("button")).toBeNull();
   });
 
+  it("says whose a visit is and where", () => {
+    const place = ["Maria Alvarez", "1214 Cypress Ave"];
+    render(<DayList week={{ ...week, tasks: [{ ...week.tasks[0], place }] }} date={TUE} {...actions()} onDate={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /Paint the hall/ }).textContent).toContain("Maria Alvarez, 1214 Cypress Ave");
+  });
+
   it("says a visit on a day off needs a look, without saying the day off twice", () => {
     const booked = { ...week, bookings: [visit("b3", "mia", WED, { warning: { reason: "off" } })] };
     render(<DayList week={booked} date={WED} {...actions()} onDate={vi.fn()} />);

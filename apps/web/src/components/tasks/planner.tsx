@@ -48,11 +48,15 @@ export function Planner() {
   const canSetHours = roleHasCapability(role, "settings.manage");
   const today = dayKey(todayInZone(new Date(), company.data?.timezone ?? browserTimezone() ?? "UTC"));
   const asked = search.get("day");
-  const date = asked && DATE.test(asked) ? asked : today;
-  const monday = mondayOf(date);
+  const askedDay = asked && DATE.test(asked) ? asked : null;
   const askedTask = search.get("book") ?? undefined;
+  /** The day it opened on, which stays while it is open. Null until the first answer says. */
+  const [start, setStart] = useState<string | null>(() => (askedTask ? today : null));
+  const date = askedDay ?? start ?? today;
+  const monday = mondayOf(date);
 
   const query = usePlannerWeek(monday, askedTask);
+  if (start === null && query.data) setStart(askedDay ? today : query.data.opens_on ?? today);
   const { save, saving } = useSaveBookings(monday, askedTask);
   const timeOff = useTimeOff(monday, askedTask);
   const saveHours = useSaveHours(monday, askedTask);
@@ -64,7 +68,7 @@ export function Planner() {
   const [hoursFor, setHoursFor] = useState<PlannerPerson | null>(null);
   const week = query.data;
 
-  const goTo = (day: string) => replaceSearch(day === today ? "" : `?day=${day}`);
+  const goTo = (day: string) => replaceSearch(day === (start ?? today) ? "" : `?day=${day}`);
 
   async function book(choice: BookingChoice, days: PlannerWeek) {
     let { taskId } = choice;

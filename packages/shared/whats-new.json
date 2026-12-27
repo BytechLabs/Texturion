@@ -10,6 +10,32 @@
   ],
   "entries": [
     {
+      "id": "visitSaysWhere",
+      "date": "2026-12-27",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "Every visit says where to go",
+        "body": "The Planner shows whose visit it is and the street, so nobody has to open the task to find out. Press the task’s name to see the rest."
+      },
+      "fr": {
+        "title": "Chaque visite dit où aller",
+        "body": "Le Planificateur montre pour qui est la visite et la rue, sans avoir à ouvrir la tâche. Appuyez sur le nom de la tâche pour voir le reste."
+      }
+    },
+    {
+      "id": "plannerOpensAhead",
+      "date": "2026-12-27",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "The Planner opens where the work is",
+        "body": "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Book all keeps weekends free until you say you work them."
+      },
+      "fr": {
+        "title": "Le Planificateur s’ouvre là où il y a du travail",
+        "body": "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi, pas une semaine finie. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures."
+      }
+    },
+    {
       "id": "yesOnThePhone",
       "date": "2026-12-27",
       "href": "/inbox",

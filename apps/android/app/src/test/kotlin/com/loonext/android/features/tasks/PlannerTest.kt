@@ -674,6 +674,20 @@ class PlannerTest {
     }
 
     @Test
+    fun `it opens on the next day with work in it, and Today goes back`() {
+        val next = LocalDate.parse(today).plusDays(1)
+        week = week.copy(opens_on = next.toString())
+        // On a Sunday that is in the week after.
+        val monday = next.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        laterWeek = week.copy(days = (0L until 14).map { monday.plusDays(it).toString() }).takeIf { monday.toString() != days.first() }
+        show()
+        compose.onNodeWithContentDescription(TimestampFormat.fullDay(next, "en")).assertIsSelected()
+        compose.onNodeWithText("Today").performClick()
+        waitFor("Inspect sink leak")
+        compose.onNodeWithContentDescription(TimestampFormat.fullDay(LocalDate.parse(today), "en"), substring = true).assertIsSelected()
+    }
+
+    @Test
     fun `the day pressed is the one shown`() {
         show()
         val other = days.first { it != today }
@@ -704,6 +718,33 @@ class PlannerTest {
         compose.onNodeWithContentDescription("Needs a look", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("1 task to book").performClick()
         compose.onNodeWithText("Overdue since ${TimestampFormat.weekdayDate(due, false, "en")}").assertExists()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `a visit says whose it is and where, and its name opens the task`() {
+        val place = listOf("Maria Alvarez", "1214 Cypress Ave")
+        week = week.copy(tasks = week.tasks.map { if (it.id == "sink") it.copy(place = place) else it })
+        show()
+        compose.onNodeWithText("Maria Alvarez, 1214 Cypress Ave", substring = true).assertExists()
+        shootAll("planner-place")
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        waitFor("Save")
+        shootAll("planner-visit")
+        inSheet("Inspect sink leak").performClick()
+        assertEquals(listOf("sink"), opened)
+    }
+
+    @Test
+    fun `with something to save, the name leads nowhere`() {
+        show()
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        waitFor("Save")
+        inSheet("Nobody yet").performClick()
+        inSheet("Inspect sink leak").assertDoesNotExist()
+        inSheet("Sam").performClick()
+        inSheet("Inspect sink leak").assertExists()
     }
 
     @Test
