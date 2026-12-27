@@ -213,8 +213,15 @@ const paymentsEn = {
   settledCancelledTitle: "This request was cancelled",
   settledExpiredTitle: "This request has expired",
   settledPaidDetail:
-    "{business} has received {amount}. Your receipt was emailed to you by " +
-    "Stripe. Nothing else is needed.",
+    "{business} has received {amount}. Nothing else is needed.",
+  settledRefundedTitle: "This was refunded",
+  settledPartRefundedTitle: "Part of this was refunded",
+  settledRefundedDetail:
+    "{business} sent {refunded} back to your card. It can take a few days to " +
+    "appear.",
+  settledPartRefundedDetail:
+    "{business} sent {refunded} of your {amount} back to your card. It can take " +
+    "a few days to appear.",
   settledCancelledDetail:
     "{business} called this request off. If you were expecting to pay, message " +
     "them and they can send a new one.",
@@ -345,8 +352,15 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   settledCancelledTitle: "Cette demande a été annulée",
   settledExpiredTitle: "Cette demande a expiré",
   settledPaidDetail:
-    "{business} a reçu {amount}. Stripe vous a envoyé votre reçu par courriel. " +
-    "Rien d'autre n'est requis.",
+    "{business} a reçu {amount}. Rien d'autre n'est requis.",
+  settledRefundedTitle: "Ce paiement a été remboursé",
+  settledPartRefundedTitle: "Ce paiement a été remboursé en partie",
+  settledRefundedDetail:
+    "{business} a remis {refunded} sur votre carte. Le montant peut prendre " +
+    "quelques jours à paraître.",
+  settledPartRefundedDetail:
+    "{business} a remis {refunded} de vos {amount} sur votre carte. Le montant " +
+    "peut prendre quelques jours à paraître.",
   settledCancelledDetail:
     "{business} a annulé cette demande. Si vous vous attendiez à payer, " +
     "écrivez-leur et ils pourront vous en envoyer une nouvelle.",
