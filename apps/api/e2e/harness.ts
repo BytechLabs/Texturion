@@ -190,6 +190,55 @@ async function signTelnyx(
   return { signature: Buffer.from(sig).toString("base64"), timestamp };
 }
 
+/** Where Node's fetch looks for the client that makes its requests. */
+const NODE_HTTP_CLIENT = Symbol.for("undici.globalDispatcher.1");
+
+const API_ORIGIN = "https://api.loonext.com";
+
+/**
+ * With LOONEXT_E2E_DATABASE_URL and LOONEXT_E2E_SIGN_IN_DATABASE_URL set, the server
+ * signs in to Postgres itself, keeps files in R2 (a local one) and signs people in.
+ */
+async function startDirect(): Promise<{
+  bindings: Record<string, unknown>;
+  close: () => Promise<void>;
+}> {
+  const connectionString = process.env.LOONEXT_E2E_DATABASE_URL;
+  const signInDatabase = process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL;
+  if (!connectionString || !signInDatabase) return { bindings: {}, close: async () => {} };
+  // Loading Miniflare puts its own HTTP client behind every fetch in this
+  // process, and that one refuses Stripe's requests. Put Node's back.
+  await fetch("data:,");
+  const fetchedBy = Reflect.get(globalThis, NODE_HTTP_CLIENT) as unknown;
+  const { Miniflare } = await import("miniflare");
+  Reflect.set(globalThis, NODE_HTTP_CLIENT, fetchedBy);
+  const local = new Miniflare({
+    workers: [
+      {
+        config: {
+          name: "files",
+          compatibilityDate: "2026-06-01",
+          manifest: {
+            mainModule: "index.mjs",
+            modulesRoot: "/",
+            modules: { "index.mjs": { type: "esm", contents: "export default {}" } },
+          },
+          env: { FILES: { type: "r2", name: "files" } },
+        },
+      },
+    ],
+  });
+  return {
+    bindings: {
+      SUPABASE_URL: API_ORIGIN,
+      DB: { connectionString },
+      FILES: await local.getR2Bucket("FILES"),
+      AUTH_DB: { connectionString: signInDatabase },
+    },
+    close: () => local.dispose(),
+  };
+}
+
 export async function startHarness(): Promise<Harness> {
   const { apiUrl, secretKey, dbContainer } = resolveSupabase();
   const [telnyx, stripe, resend, jwks] = await Promise.all([
@@ -207,10 +256,14 @@ export async function startHarness(): Promise<Harness> {
   // are the completeEnv()-style literals; vendor bases point at the fakes.
   // The VAPID pair is generated per run (vapid-keys.ts), not a committed literal.
   const vapid = generateVapidPair();
+  const direct = await startDirect();
   const env: Record<string, unknown> = {
     SUPABASE_URL: apiUrl,
+    ...direct.bindings,
     SUPABASE_SECRET_KEY: secretKey,
     SUPABASE_JWKS_URL: jwks.jwksUrl,
+    SIGN_IN_KEYS: jwks.signInKeys,
+    SIGN_IN_SECRET: `${crypto.randomUUID()} signs nobody in anywhere else`,
     TELNYX_API_KEY: "KEY_E2E_TELNYX",
     TELNYX_PUBLIC_KEY: telnyx.publicKeyB64,
     TELNYX_VOICE_CONNECTION_ID: "2000000000000000001",
@@ -219,7 +272,7 @@ export async function startHarness(): Promise<Harness> {
     STRIPE_WEBHOOK_SECRET,
     RESEND_API_KEY: "re_e2e",
     APP_ORIGIN: "https://app.loonext.com",
-    API_ORIGIN: "https://api.loonext.com",
+    API_ORIGIN,
     RESEND_FROM: "Loonext <notifications@loonext.com>",
     VAPID_PUBLIC_KEY: vapid.publicKey,
     VAPID_PRIVATE_KEY: vapid.privateKey,
@@ -244,7 +297,7 @@ export async function startHarness(): Promise<Harness> {
     },
   });
 
-  const issuer = expectedIssuer(apiUrl);
+  const issuer = expectedIssuer(env.SUPABASE_URL as string);
   const stripeSigner = new Stripe("sk_test_e2e_signer");
 
   async function call(
@@ -369,7 +422,7 @@ export async function startHarness(): Promise<Harness> {
 
   return {
     env,
-    supabaseUrl: apiUrl,
+    supabaseUrl: env.SUPABASE_URL as string,
     db,
     telnyx,
     stripe,
@@ -411,6 +464,7 @@ export async function startHarness(): Promise<Harness> {
         stripe.close(),
         resend.close(),
         jwks.close(),
+        direct.close(),
       ]);
     },
   };

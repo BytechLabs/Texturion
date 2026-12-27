@@ -1,0 +1,324 @@
+-- Our own sign-in (20261231233000): what auth_server may do, and what the sign_in
+-- functions refuse when they are asked wrongly. What they do when asked rightly is
+-- tested through the server (apps/api/e2e/sign-in.e2e.ts).
+-- psql-runnable: every test is a DO block that RAISEs EXCEPTION on failure.
+
+\set ON_ERROR_STOP on
+
+begin;
+
+-- SI-1. The role has no rights of its own, can become nobody else, and nobody can
+--       become it.
+do $$
+declare
+  r pg_roles;
+begin
+  select * into strict r from pg_roles where rolname = 'auth_server';
+  if r.rolsuper or r.rolbypassrls or r.rolcreaterole or r.rolcreatedb or r.rolreplication or r.rolinherit then
+    raise exception 'SI-1 FAILED: auth_server has rights of its own';
+  end if;
+  -- With tables of its own it could stand in for a type name the functions use.
+  if has_database_privilege('auth_server', current_database(), 'temp, create') then
+    raise exception 'SI-1 FAILED: auth_server can make things of its own';
+  end if;
+  if exists (select 1 from pg_auth_members where member = 'auth_server'::regrole) then
+    raise exception 'SI-1 FAILED: auth_server can become somebody else';
+  end if;
+  raise notice 'SI-1 PASSED: auth_server is nobody but itself';
+end $$;
+
+-- SI-2. It can read and write no table, view or sequence of ours, anywhere.
+do $$
+declare
+  v_found text;
+begin
+  select string_agg(c.oid::regclass::text, ', ') into v_found
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg_toast%'
+    and c.relkind in ('r', 'p', 'v', 'm', 'f')
+    and has_schema_privilege('auth_server', n.oid, 'usage')
+    and has_table_privilege('auth_server', c.oid, 'select, insert, update, delete, truncate')
+    and c.relname not in ('pg_stat_statements', 'pg_stat_statements_info');
+  if v_found is not null then
+    raise exception 'SI-2 FAILED: auth_server reaches %', v_found;
+  end if;
+  raise notice 'SI-2 PASSED: auth_server reaches no table';
+end $$;
+
+-- SI-3. In sign_in it runs what the server asks for and none of the helpers. Nobody
+--       else runs any of it, and every function is pinned to an empty search path.
+do $$
+declare
+  v_helpers text;
+  v_others text;
+  v_open text;
+begin
+  select string_agg(proname, ', ' order by proname) into v_helpers
+  from pg_proc where pronamespace = 'sign_in'::regnamespace
+    and not has_function_privilege('auth_server', oid, 'execute');
+  if v_helpers is distinct from 'add_identity, add_person, confirm, drop_factor, has_second_factor, is_banned, keep_code, keep_used_link, one_at_a_time, open_session, person, remember_place, signed_in' then
+    raise exception 'SI-3 FAILED: auth_server is kept from %', v_helpers;
+  end if;
+  select string_agg(p.proname || ' by ' || r.rolname, ', ') into v_others
+  from pg_proc p cross join (select unnest(array['anon', 'authenticated', 'service_role']) as rolname) r
+  where p.pronamespace = 'sign_in'::regnamespace and has_function_privilege(r.rolname, p.oid, 'execute');
+  if v_others is not null then
+    raise exception 'SI-3 FAILED: somebody else can run %', v_others;
+  end if;
+  select string_agg(proname, ', ') into v_open
+  from pg_proc where pronamespace = 'sign_in'::regnamespace
+    and proconfig is distinct from array['search_path=""'];
+  if v_open is not null then
+    raise exception 'SI-3 FAILED: no fixed search path on %', v_open;
+  end if;
+  raise notice 'SI-3 PASSED: only auth_server runs sign_in, and only what the server asks for';
+end $$;
+
+-- SI-4. Its tables are closed to the roles behind the API as well.
+do $$
+declare
+  v_found text;
+begin
+  select string_agg(c.relname || ' by ' || r.rolname, ', ') into v_found
+  from pg_class c cross join (select unnest(array['anon', 'authenticated', 'service_role', 'api_server']) as rolname) r
+  where c.relnamespace = 'sign_in'::regnamespace and c.relkind = 'r'
+    and has_table_privilege(r.rolname, c.oid, 'select, insert, update, delete');
+  if v_found is not null then
+    raise exception 'SI-4 FAILED: % is open', v_found;
+  end if;
+  raise notice 'SI-4 PASSED: the sign_in tables are closed';
+end $$;
+
+create temp table people (name text primary key, id uuid not null) on commit drop;
+
+-- Two people with a session each. Ann's is two days old.
+do $$
+declare
+  v_ann uuid := sign_in.add_person('ann@sign-in.test', '{}', true, false);
+  v_bo  uuid := sign_in.add_person('bo@sign-in.test', '{}', true, false);
+begin
+  insert into people values
+    ('ann', v_ann), ('bo', v_bo),
+    ('ann session', (sign_in.open_session(v_ann, 'password', '', '') ->> 'session_id')::uuid),
+    ('bo session', (sign_in.open_session(v_bo, 'password', '', '') ->> 'session_id')::uuid);
+  update auth.sessions set created_at = created_at - interval '2 days' where user_id = v_ann;
+end $$;
+
+-- SI-5. A session only ever speaks for its own person.
+do $$
+declare
+  ann uuid := (select id from people where name = 'ann');
+  bos uuid := (select id from people where name = 'bo session');
+  v_answers text[];
+begin
+  v_answers := array[
+    sign_in.session(ann, bos) ->> 'outcome',
+    sign_in.own_password(ann, bos),
+    sign_in.change_details(ann, bos, '{"x": 1}') ->> 'outcome',
+    sign_in.change_password(ann, bos, 'x', null, 86400, 5, 'here') ->> 'outcome',
+    sign_in.change_email(ann, bos, 'new@sign-in.test', 'a', 'b', 600, 60) ->> 'outcome',
+    sign_in.code_for_password(ann, bos, 'a', 'b', 600, 60) ->> 'outcome',
+    sign_in.add_factor(ann, bos, gen_random_uuid(), 'x', 'x', 4) ->> 'outcome'
+  ];
+  if v_answers is distinct from array['gone', null, 'gone', 'gone', 'gone', 'gone', 'gone'] then
+    raise exception 'SI-5 FAILED: %', v_answers;
+  end if;
+  raise notice 'SI-5 PASSED: a session speaks for nobody else';
+end $$;
+
+-- SI-6. An older session changes its password only with the code, and five wrong
+--       codes are the end of it.
+do $$
+declare
+  ann uuid := (select id from people where name = 'ann');
+  s uuid := (select id from people where name = 'ann session');
+  v_outcome text;
+begin
+  perform sign_in.code_for_password(ann, s, 'right', 'token', 600, 60);
+  for n in 1..5 loop
+    v_outcome := sign_in.change_password(ann, s, 'hash', 'wrong', 86400, 5, 'here') ->> 'outcome';
+    if v_outcome is distinct from 'wrong_code' then
+      raise exception 'SI-6 FAILED: a wrong code said %', v_outcome;
+    end if;
+  end loop;
+  v_outcome := sign_in.change_password(ann, s, 'hash', 'right', 86400, 5, 'here') ->> 'outcome';
+  if v_outcome is distinct from 'wrong_code' or (select encrypted_password from auth.users where id = ann) is distinct from '' then
+    raise exception 'SI-6 FAILED: the code still worked after five wrong ones';
+  end if;
+  raise notice 'SI-6 PASSED: five wrong codes and it is over';
+end $$;
+
+-- SI-7. A reset code sent to an address the person has since left changes nothing.
+do $$
+declare
+  bo uuid := (select id from people where name = 'bo');
+  s uuid := (select id from people where name = 'bo session');
+  v_outcome text;
+begin
+  perform sign_in.new_code('bo@sign-in.test', 'recovery', 'code', 'recovery token', 600, 60);
+  perform sign_in.change_email(bo, s, 'bo.new@sign-in.test', 'old', 'new', 600, 60);
+  if sign_in.use_code('email_change', null, null, 'old', 5, null, '', '') ->> 'outcome' is distinct from 'half'
+     or sign_in.use_code('email_change', null, null, 'new', 5, null, '', '') ->> 'outcome' is distinct from 'changed' then
+    raise exception 'SI-7 FAILED: the address did not change';
+  end if;
+  v_outcome := sign_in.use_code('recovery', null, null, 'recovery token', 5, null, '', '') ->> 'outcome';
+  if v_outcome is distinct from 'expired' then
+    raise exception 'SI-7 FAILED: the old address could still reset the password: %', v_outcome;
+  end if;
+  raise notice 'SI-7 PASSED: the old address has no say any more';
+end $$;
+
+-- SI-8. A link for one thing is no use for another.
+do $$
+declare
+  v_outcome text;
+begin
+  perform sign_in.invite('cy@sign-in.test', '{}', 'invitation', 600);
+  foreach v_outcome in array array['signup', 'recovery', 'email_change', 'reauthentication'] loop
+    if sign_in.use_code(v_outcome, null, null, 'invitation', 5, null, '', '') ->> 'outcome' is distinct from 'expired' then
+      raise exception 'SI-8 FAILED: an invitation worked as %', v_outcome;
+    end if;
+  end loop;
+  if sign_in.use_code('invite', null, null, 'invitation', 5, null, '', '') ->> 'outcome' is distinct from 'ok' then
+    raise exception 'SI-8 FAILED: the invitation stopped working';
+  end if;
+  raise notice 'SI-8 PASSED: a link does what it was sent for';
+end $$;
+
+-- SI-9. A factor that was never finished doesn't stand in for the one that was, and a
+--       refresh token from before the proof is over at once.
+do $$
+declare
+  bo uuid := (select id from people where name = 'bo');
+  s uuid := (select id from people where name = 'bo session');
+  v_real uuid := gen_random_uuid();
+  v_half uuid := gen_random_uuid();
+  v_challenge uuid;
+  v_outcome text;
+begin
+  insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at, secret) values
+    (v_real, bo, 'totp', 'verified', now(), now(), 'x'), (v_half, bo, 'totp', 'unverified', now(), now(), 'x');
+  v_challenge := (sign_in.challenge(bo, s, v_half) ->> 'id')::uuid;
+  v_outcome := sign_in.prove_factor(bo, s, v_half, v_challenge, 1, 'here') ->> 'outcome';
+  if v_outcome is distinct from 'none' then
+    raise exception 'SI-9 FAILED: an unfinished factor said %', v_outcome;
+  end if;
+  v_challenge := (sign_in.challenge(bo, s, v_real) ->> 'id')::uuid;
+  v_outcome := sign_in.prove_factor(bo, s, v_real, v_challenge, 1, 'here') ->> 'outcome';
+  if v_outcome is distinct from 'ok' then
+    raise exception 'SI-9 FAILED: the real factor said %', v_outcome;
+  end if;
+  v_outcome := sign_in.refresh(s, 0, 2592000, 10, '', '') ->> 'outcome';
+  if v_outcome is distinct from 'gone' then
+    raise exception 'SI-9 FAILED: a token from before the proof said %', v_outcome;
+  end if;
+  if sign_in.refresh(s, 1, 2592000, 10, '', '') ->> 'aal' is distinct from 'aal2' then
+    raise exception 'SI-9 FAILED: the token from after it did not work';
+  end if;
+  raise notice 'SI-9 PASSED: only the real factor counts, and only from then on';
+end $$;
+
+-- SI-10. Somebody whose account is closed or banned is out everywhere.
+do $$
+declare
+  ann uuid := (select id from people where name = 'ann');
+  s uuid := (select id from people where name = 'ann session');
+  v_answers text[];
+begin
+  update auth.users set banned_until = now() + interval '1 day' where id = ann;
+  v_answers := array[
+    sign_in.refresh(s, 0, 2592000, 10, '', '') ->> 'outcome',
+    sign_in.session(ann, s) ->> 'outcome',
+    sign_in.new_code('ann@sign-in.test', 'recovery', 'c', 't', 600, 60) ->> 'outcome',
+    sign_in.with_password(ann, '', 'here', '', '') ->> 'outcome',
+    sign_in.from_provider('google', 'ann at google', 'ann@sign-in.test', '{}') ->> 'outcome'
+  ];
+  if v_answers is distinct from array['banned', 'gone', 'none', 'refused', 'banned'] then
+    raise exception 'SI-10 FAILED: %', v_answers;
+  end if;
+  raise notice 'SI-10 PASSED: a ban is a ban everywhere';
+end $$;
+
+-- SI-11. An address two people sign up with has no password, however far apart they are,
+--        and asking for the code again doesn't bring one back.
+do $$
+declare
+  v_answer jsonb;
+begin
+  perform sign_in.sign_up('di@sign-in.test', 'hers', null, '{}', 'c1', 't1', 600, 60);
+  update sign_in.codes set created_at = now() - interval '1 hour', expires_at = now() - interval '50 minutes'
+  where email = 'di@sign-in.test';
+  perform sign_in.sign_up('di@sign-in.test', 'a stranger''s', null, '{}', 'c2', 't2', 600, 60);
+  update sign_in.codes set created_at = now() - interval '2 minutes' where email = 'di@sign-in.test';
+  perform sign_in.new_code('di@sign-in.test', 'signup', 'c3', 't3', 600, 60);
+  v_answer := sign_in.use_code('signup', 'di@sign-in.test', 'c3', null, 5, 'here', '', '');
+  if v_answer ->> 'outcome' is distinct from 'ok' or v_answer #>> '{person,has_password}' is distinct from 'false' then
+    raise exception 'SI-11 FAILED: %', v_answer;
+  end if;
+  raise notice 'SI-11 PASSED: a password nobody can place counts for nobody';
+end $$;
+
+-- SI-12. A new password keeps the place it was chosen in, forgets the others, and calls
+--        off a change of address.
+do $$
+declare
+  v_user uuid := sign_in.add_person('ed@sign-in.test', '{}', true, false);
+  s uuid;
+  v_places text;
+begin
+  update auth.users set encrypted_password = 'old' where id = v_user;
+  perform sign_in.with_password(v_user, 'old', 'there', '', '');
+  s := (sign_in.with_password(v_user, 'old', 'here', '', '') ->> 'session_id')::uuid;
+  perform sign_in.remember_place(v_user, 'here', true);
+  perform sign_in.change_email(v_user, s, 'ed.new@sign-in.test', 'ed old', 'ed new', 600, 60);
+  if sign_in.change_password(v_user, s, 'new', null, 86400, 5, 'here') ->> 'outcome' is distinct from 'ok' then
+    raise exception 'SI-12 FAILED: the password did not change';
+  end if;
+  select string_agg(place || ' ' || proved, ', ') into v_places from sign_in.places where user_id = v_user;
+  if v_places is distinct from 'here true' or sign_in.email_asked_for('ed new') is not null
+     or sign_in.became_of_link('ed new') is not null
+     or exists (select 1 from sign_in.codes where user_id = v_user) then
+    raise exception 'SI-12 FAILED: places %, or a code is left', v_places;
+  end if;
+  raise notice 'SI-12 PASSED: only the place it was chosen in is still known';
+end $$;
+
+-- SI-13. A refresh token from long ago ends the session, however soon it comes.
+do $$
+declare
+  v_user uuid := sign_in.add_person('flo@sign-in.test', '{}', true, false);
+  s uuid := (sign_in.open_session(v_user, 'password', '', '') ->> 'session_id')::uuid;
+begin
+  for n in 0..4 loop
+    perform sign_in.refresh(s, n, 2592000, 10, '', '');
+  end loop;
+  if sign_in.refresh(s, 2, 2592000, 10, '', '') ->> 'outcome' is distinct from 'ok'
+     or sign_in.refresh(s, 1, 2592000, 10, '', '') ->> 'outcome' is distinct from 'copied' then
+    raise exception 'SI-13 FAILED: an old token opened the session';
+  end if;
+  raise notice 'SI-13 PASSED: an old token ends the session';
+end $$;
+
+-- SI-14. A used link is forgotten with the account and when its time is over.
+do $$
+declare
+  v_user uuid := sign_in.add_person('gus@sign-in.test', '{}', true, false);
+  s uuid := (sign_in.open_session(v_user, 'password', '', '') ->> 'session_id')::uuid;
+begin
+  perform sign_in.change_email(v_user, s, 'gus.new@sign-in.test', 'gus old', 'gus new', 600, 60);
+  perform sign_in.use_code('email_change', null, null, 'gus new', 5, null, '', '');
+  if sign_in.became_of_link('gus new') is distinct from 'half' then
+    raise exception 'SI-14 FAILED: a used link says %', sign_in.became_of_link('gus new');
+  end if;
+  update sign_in.used_links set expires_at = now() - interval '1 second' where user_id = v_user;
+  if sign_in.became_of_link('gus new') is not null then
+    raise exception 'SI-14 FAILED: an old link still says something';
+  end if;
+  delete from auth.users where id = v_user;
+  if exists (select 1 from sign_in.used_links where user_id = v_user) then
+    raise exception 'SI-14 FAILED: a link outlived its account';
+  end if;
+  raise notice 'SI-14 PASSED: a used link is forgotten in time';
+end $$;
+
+rollback;

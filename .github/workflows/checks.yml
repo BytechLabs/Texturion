@@ -395,6 +395,31 @@ jobs:
         if: always()
         run: supabase stop --no-backup
 
+  plain-postgres:
+    name: SQL tests (plain Postgres)
+    # The database is moving to a Postgres that Supabase doesn't set up (#1501),
+    # so a migration has to run on one, and behave the same there.
+    # The condition is the schema job's, for the same reason.
+    if: >-
+      !(github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Apply migrations from zero
+        run: node scripts/plain-postgres.mjs
+
+      - name: The server's copy of the keys and functions is up to date
+        run: node scripts/generate-db-shape.mjs --check
+
+      - name: Run SQL assertion suites
+        run: node scripts/db-test-all.mjs --container loonext_plain_pg
+
   e2e:
     name: Launch-pass E2E (hermetic golden paths)
     # #493: skip the WORK for a release-please pull request.
@@ -464,6 +489,16 @@ jobs:
 
       - name: Run launch-pass E2E (smoke, golden paths, call journeys)
         run: pnpm --filter @loonext/api test:e2e
+
+      # The same journeys with the server signed in to Postgres itself (the DB
+      # binding) instead of asking over HTTP, and signing people in by itself.
+      - name: Run it again, straight to Postgres
+        env:
+          LOONEXT_E2E_DATABASE_URL: postgres://api_server:local@127.0.0.1:54322/postgres?options=-c%20storage.allow_delete_query%3Dtrue
+          LOONEXT_E2E_SIGN_IN_DATABASE_URL: postgres://auth_server:local@127.0.0.1:54322/postgres
+        run: |
+          docker exec supabase_db_Loonext psql -U postgres -c "alter role api_server login password 'local'; alter role auth_server login password 'local'"
+          pnpm --filter @loonext/api test:e2e
 
       - name: Stop Supabase
         if: always()

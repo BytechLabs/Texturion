@@ -187,5 +187,10 @@ jobs:
     concurrency:
       group: ship-production
       cancel-in-progress: false
+    # ship.yml signs in to AWS with a token GitHub makes for the job.
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
     uses: ./.github/workflows/ship.yml
     secrets: inherit
