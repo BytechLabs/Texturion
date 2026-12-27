@@ -442,7 +442,7 @@ export async function claimMessageRetry(
       });
     }
     if (result.error === "front_desk") {
-      throw new ApiError("conflict", "The front desk asked this at another time. Write to them yourself.", {
+      throw new ApiError("conflict", "This question isn't sent again. Write to them yourself.", {
         key: "apiRefusals.frontDeskOld",
       });
     }

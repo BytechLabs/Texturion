@@ -302,16 +302,16 @@ async function end(db: SupabaseClient, run: Run, because: string): Promise<false
 
 const FULL_COPY: Record<Locale, { subject: string; text: (limit: number) => string }> = {
   en: {
-    subject: "Your front desk stopped asking new customers for now",
+    subject: "New customers aren't being asked questions for now",
     text: (limit) =>
-      `It asks up to ${limit} new customers in 24 hours, and it stops earlier when it would use up the texts your team needs. ` +
+      `We ask up to ${limit} new customers in 24 hours, and stop earlier when it would use up the texts your team needs. ` +
       "It starts again by itself. What customers wrote is in your inbox.",
   },
   "fr-CA": {
-    subject: "Votre accueil ne pose plus de questions pour l’instant",
+    subject: "Les nouveaux clients ne reçoivent plus de questions pour l’instant",
     text: (limit) =>
-      `Il interroge jusqu’à ${limit} nouveaux clients en 24 heures, et s’arrête plus tôt s’il prenait les textos dont votre équipe a besoin. ` +
-      "Il reprendra de lui-même. Ce que les clients ont écrit est dans votre boîte de réception.",
+      `Nous interrogeons jusqu’à ${limit} nouveaux clients en 24 heures, et arrêtons plus tôt pour garder les textos dont votre équipe a besoin. ` +
+      "Cela reprendra tout seul. Ce que les clients ont écrit est dans votre boîte de réception.",
   },
 };
 

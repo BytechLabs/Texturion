@@ -234,6 +234,11 @@ export const apiRefusalsEn = {
   noActiveSendingNumber: "There is no active number available to send from.",
   checklistLineGone: "Somebody took that off the checklist.",
   checklistFull: "A checklist can have up to 50 items.",
+  questionEmpty: "Write what to ask.",
+  questionLink: "A question can't have a link in it.",
+  questionField: "Take out the curly brackets. A question goes out exactly as you type it.",
+  questionLong: "That question is too long for one text message.",
+  frontDeskOld: "This question isn't sent again. Write to them yourself.",
 } as const;
 
 export const apiRefusalsFr: Translated<typeof apiRefusalsEn> = {
@@ -470,4 +475,9 @@ export const apiRefusalsFr: Translated<typeof apiRefusalsEn> = {
   noActiveSendingNumber: "Il n’y a aucun numéro actif pour envoyer ce texto.",
   checklistLineGone: "Quelqu’un a retiré cet élément de la liste.",
   checklistFull: "Une liste peut avoir jusqu’à 50 éléments.",
+  questionEmpty: "Écrivez ce qu’il faut demander.",
+  questionLink: "Une question ne peut pas contenir de lien.",
+  questionField: "Retirez les accolades. Une question part exactement comme vous l’écrivez.",
+  questionLong: "Cette question est trop longue pour un seul texto.",
+  frontDeskOld: "Cette question n’est pas renvoyée. Écrivez-leur vous-même.",
 };

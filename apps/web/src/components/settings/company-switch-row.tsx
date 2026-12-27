@@ -18,6 +18,7 @@ type SwitchKey =
   | "emergency_keyword_enabled"
   | "emergency_reply_enabled"
   | "first_message_identification"
+  | "front_desk_enabled"
   | "mctb_enabled"
   | "quiet_hours_confirm_enabled";
 

@@ -468,7 +468,7 @@ export const patchSchema = z
 const QUESTION_REFUSALS: Record<FrontDeskProblem, [message: string, key: string]> = {
   empty: ["Write what to ask.", "apiRefusals.questionEmpty"],
   link: ["A question can't have a link in it.", "apiRefusals.questionLink"],
-  field: ["A question can't have a field such as {first_name} in it.", "apiRefusals.questionField"],
+  field: ["Take out the curly brackets. A question goes out exactly as you type it.", "apiRefusals.questionField"],
   long: ["That question is too long for one text message.", "apiRefusals.questionLong"],
 };
 

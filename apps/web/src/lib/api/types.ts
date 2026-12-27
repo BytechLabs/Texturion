@@ -13,6 +13,7 @@ import type {
   CallEndReason,
   CallRouting,
   DeferralKind,
+  FrontDeskKind,
   HoursException,
   Locale,
   MemberRole,
@@ -415,6 +416,12 @@ export interface MoneyBack {
   asked_at: string | null;
 }
 
+/** One question the front desk asks, in the words that go out. */
+export interface AskedQuestion {
+  kind: FrontDeskKind;
+  text: string;
+}
+
 export interface CompanyView {
   id: string;
   name: string;
@@ -569,6 +576,13 @@ export interface CompanyView {
   mctb_effective_message: string;
   /** #192: true when the owner's own text is in effect. */
   mctb_message_is_custom: boolean;
+  /** D295: somebody new is asked these when nobody answers. */
+  front_desk_enabled: boolean;
+  front_desk_effective_questions: AskedQuestion[];
+  /** What a question of each kind starts as. Empty for one only the owner can write. */
+  front_desk_default_texts: Record<FrontDeskKind, string>;
+  /** What they get after their last answer. */
+  front_desk_thanks: string;
   /** #393: whether a first outbound message to a contact is signed with the
    *  business name. Default false — D4's 2026-07 reversal stands. */
   first_message_identification: boolean;

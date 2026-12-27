@@ -10,6 +10,7 @@ import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { AutosaveStatus } from "@/components/settings/autosave-status";
 import { useT } from "@/i18n/provider";
 import { useAiSettings, useUpdateAiSettings } from "@/lib/api/ai-settings";
 import { ApiError } from "@/lib/api/error";
@@ -154,16 +155,7 @@ function BusinessDescription({ saved }: { saved: string }) {
         <Label htmlFor="ai-description" className="text-sm font-medium">
           {t("shell.louBusinessLabel")}
         </Label>
-        <p
-          aria-live="polite"
-          className={cn(
-            "text-xs text-muted-foreground transition-opacity duration-150",
-            state === "saving" || state === "saved" ? "opacity-100" : "opacity-0",
-          )}
-        >
-          {state === "saving" && t("common.saving")}
-          {state === "saved" && t("common.saved")}
-        </p>
+        <AutosaveStatus state={state} />
       </div>
       <Textarea
         id="ai-description"

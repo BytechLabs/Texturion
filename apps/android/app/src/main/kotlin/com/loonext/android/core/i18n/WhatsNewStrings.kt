@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.newCustomerQuestionsTitle" to "New customers tell you what you need to know",
+        "whatsNew.newCustomerQuestionsBody" to "Somebody new texts and nobody can answer? They can be asked for the address, a photo and their name, one text at a time. Turn it on under Settings, Automatic texts. You choose the questions.",
         "whatsNew.customerPicksTitle" to "Let your customer pick the time",
         "whatsNew.customerPicksBody" to "Press “Let them pick” where you book a visit. Your customer gets one text with two or three free times and answers with a number. The visit is booked and they get a text that says so.",
         "whatsNew.weekCarriesOnTitle" to "Next week from last week",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.plannerOpensAheadBody" to "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Book all keeps weekends free until you say you work them.",
         "whatsNew.quotesFollowUpTitle" to "Quotes follow up for you",
         "whatsNew.quotesFollowUpBody" to "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
-        "whatsNew.forYouInOneListTitle" to "For you is one short list",
-        "whatsNew.forYouInOneListBody" to "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.newCustomerQuestionsTitle" to "Vos nouveaux clients vous disent l’essentiel",
+        "whatsNew.newCustomerQuestionsBody" to "Un nouveau client texte et personne ne peut répondre? On peut lui demander l’adresse, une photo et son nom, un texto à la fois. Activez-le dans Réglages, Textos automatiques. Vous choisissez les questions.",
         "whatsNew.customerPicksTitle" to "Laissez votre client choisir l’heure",
         "whatsNew.customerPicksBody" to "Touchez « Laisser choisir » en planifiant une visite. Votre client reçoit deux ou trois heures libres et répond par un numéro. La visite est planifiée et un texto le lui confirme.",
         "whatsNew.weekCarriesOnTitle" to "La semaine prochaine, comme celle d’avant",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.plannerOpensAheadBody" to "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi, pas une semaine finie. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
         "whatsNew.quotesFollowUpTitle" to "Les devis font leur propre suivi",
         "whatsNew.quotesFollowUpBody" to "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
-        "whatsNew.forYouInOneListTitle" to "Pour vous tient en une courte liste",
-        "whatsNew.forYouInOneListBody" to "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
     )
 }

@@ -20,6 +20,7 @@ import { writeCompanyCookie } from "@/lib/company/cookie";
 import { keys } from "./keys";
 import { meCompanyQueryOptions } from "./me";
 import type {
+  AskedQuestion,
   BusinessHours,
   CompanyView,
   Country,
@@ -164,6 +165,9 @@ export interface CompanyPatch extends Partial<AutomaticTextSettings> {
   /** FEATURE-GAPS voice wave — missed-call text-back (O/A). */
   mctb_enabled?: boolean;
   mctb_message?: string | null;
+  /** D295 (O/A): ask somebody new the owner's questions. Null asks the product's own. */
+  front_desk_enabled?: boolean;
+  front_desk_questions?: AskedQuestion[] | null;
   /** #393 (O/A): sign the first outbound message to a contact with the business
    *  name. The suffix itself is server-derived and read-only. */
   first_message_identification?: boolean;

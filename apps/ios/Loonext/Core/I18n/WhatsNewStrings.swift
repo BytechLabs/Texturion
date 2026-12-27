@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.newCustomerQuestionsTitle": "New customers tell you what you need to know",
+            "whatsNew.newCustomerQuestionsBody": "Somebody new texts and nobody can answer? They can be asked for the address, a photo and their name, one text at a time. Turn it on under Settings, Automatic texts. You choose the questions.",
             "whatsNew.customerPicksTitle": "Let your customer pick the time",
             "whatsNew.customerPicksBody": "Press “Let them pick” where you book a visit. Your customer gets one text with two or three free times and answers with a number. The visit is booked and they get a text that says so.",
             "whatsNew.weekCarriesOnTitle": "Next week from last week",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.plannerOpensAheadBody": "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Book all keeps weekends free until you say you work them.",
             "whatsNew.quotesFollowUpTitle": "Quotes follow up for you",
             "whatsNew.quotesFollowUpBody": "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
-            "whatsNew.forYouInOneListTitle": "For you is one short list",
-            "whatsNew.forYouInOneListBody": "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
         ],
         frCA: [
+            "whatsNew.newCustomerQuestionsTitle": "Vos nouveaux clients vous disent l’essentiel",
+            "whatsNew.newCustomerQuestionsBody": "Un nouveau client texte et personne ne peut répondre? On peut lui demander l’adresse, une photo et son nom, un texto à la fois. Activez-le dans Réglages, Textos automatiques. Vous choisissez les questions.",
             "whatsNew.customerPicksTitle": "Laissez votre client choisir l’heure",
             "whatsNew.customerPicksBody": "Touchez « Laisser choisir » en planifiant une visite. Votre client reçoit deux ou trois heures libres et répond par un numéro. La visite est planifiée et un texto le lui confirme.",
             "whatsNew.weekCarriesOnTitle": "La semaine prochaine, comme celle d’avant",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.plannerOpensAheadBody": "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi, pas une semaine finie. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
             "whatsNew.quotesFollowUpTitle": "Les devis font leur propre suivi",
             "whatsNew.quotesFollowUpBody": "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
-            "whatsNew.forYouInOneListTitle": "Pour vous tient en une courte liste",
-            "whatsNew.forYouInOneListBody": "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
         ]
     )
 }
