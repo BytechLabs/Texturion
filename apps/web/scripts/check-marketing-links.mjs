@@ -16,7 +16,7 @@ const sharedLabels = new Set([
   "Nguyen family", "Priya R", "Rivera, D.", "The Hendersons", "Theo B",
   "Firebase Cloud Messaging", "STOP", "us-east-1", "{first_name}",
   "Province", "Alberta", "Saskatchewan", "Manitoba", "Ontario", "PRDKMO",
-  "Telnyx", "Stripe", "Supabase", "Resend", "GoogleFirebase Cloud Messaging", "PostHog",
+  "Telnyx", "Stripe", "Supabase", "Amazon Web Services", "Resend", "GoogleFirebase Cloud Messaging", "PostHog",
   "Authorization: Bearer lnx_…", "Loonext-Signature: t=…,v1=…", "Loonext-Api-Version",
 ]);
 const visibleLabels = "h1,h2,h3,h4,h5,p,li,a,button,label,summary,span,dt,dd,th,td,figcaption,blockquote";

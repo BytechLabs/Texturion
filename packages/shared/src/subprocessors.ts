@@ -27,7 +27,6 @@ export const SUBPROCESSORS = [
   },
   {
     name: "Amazon Web Services",
-    note: "amazonNote",
     purpose: "amazonPurpose",
     data: "amazonData",
     region: "amazonRegion",

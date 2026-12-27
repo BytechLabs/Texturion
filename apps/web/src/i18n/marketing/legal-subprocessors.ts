@@ -37,7 +37,6 @@ export const legalSubprocessorsEn = {
     "Request metadata (IP, headers); message content and voicemail audio sent to Workers AI for the features listed below",
   cloudflareRegion:
     "Global edge network. AI inference is not confined to any one country (see below)",
-  amazonNote: "Amazon SES",
   amazonPurpose: "Transactional email (notifications, billing, invites)",
   amazonData: "Recipient email address and email content",
   amazonRegion: "United States",
@@ -123,7 +122,6 @@ export const legalSubprocessorsFr: Translated<typeof legalSubprocessorsEn> = {
     "Métadonnées des requêtes (adresse IP et en-têtes); contenu des messages et audio de messagerie vocale envoyés à Workers AI pour les fonctions ci-dessous",
   cloudflareRegion:
     "Réseau périphérique mondial. L'inférence de l'IA n'est confinée à aucun pays (voir ci-dessous)",
-  amazonNote: "Amazon SES",
   amazonPurpose: "Courriels transactionnels (avis, facturation et invitations)",
   amazonData: "Adresse du destinataire et contenu du courriel",
   amazonRegion: "États-Unis",
