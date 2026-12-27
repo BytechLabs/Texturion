@@ -24,12 +24,12 @@
  *   node scripts/db-test-all.mjs
  *   node scripts/db-test-all.mjs --from bulk_conversations   # skip ahead
  *   node scripts/db-test-all.mjs --only ai_outcomes,marketing_contacts
+ *   node scripts/db-test-all.mjs --container loonext_plain_pg   # plain Postgres
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const CONTAINER = "supabase_db_Loonext";
 const DIR = "supabase/tests";
 
 /**
@@ -305,6 +305,7 @@ function assertNoneMissed() {
 
 assertNoneMissed();
 
+const CONTAINER = flag("container") ?? "supabase_db_Loonext";
 const only = flag("only")?.split(",").map((s) => s.trim());
 const from = flag("from");
 let selected = only ?? SUITES;

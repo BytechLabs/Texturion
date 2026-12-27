@@ -360,6 +360,28 @@ jobs:
         if: always()
         run: supabase stop --no-backup
 
+  plain-postgres:
+    name: SQL tests (plain Postgres)
+    # The database is moving to a Postgres that Supabase doesn't set up (#1501),
+    # so a migration has to run on one, and behave the same there.
+    # The condition is the schema job's, for the same reason.
+    if: >-
+      !(github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Apply migrations from zero
+        run: node scripts/plain-postgres.mjs
+
+      - name: Run SQL assertion suites
+        run: node scripts/db-test-all.mjs --container loonext_plain_pg
+
   e2e:
     name: Launch-pass E2E (hermetic golden paths)
     # #493: skip the WORK for a release-please pull request.
