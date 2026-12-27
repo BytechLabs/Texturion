@@ -176,13 +176,19 @@ describe("the search tool", () => {
     const whose: LouRow[] = [
       { ...rows[0], customer: "Avery Stone", task: null },
       { kind: "task_comment", id: "20000000-0000-4000-8000-000000000003", at: AT, words: "Bring the long ladder", direction: null, customer: "Riley Marsh", task: "Clean the gutters" },
-      { ...rows[1], customer: null, task: null },
+      { ...rows[1], customer: null, task: null, customer_id: "20000000-0000-4000-8000-00000000000c", customer_phone: "+14165550142" },
     ];
     const result = (await louSearchTool.run({ about: "a leak" }, { reader: answering(whose).reader, embed })) as { found: Record<string, unknown>[] };
     expect(result.found.map((row) => [row.customer, row.task])).toEqual([
       ["Avery Stone", undefined],
       ["Riley Marsh", "Clean the gutters"],
       [undefined, undefined],
+    ]);
+    // A customer saved with no name still has a link and a number: an empty name alone is not "no customer".
+    expect(result.found.map((row) => [row.customer_id, row.customer_phone])).toEqual([
+      [undefined, undefined],
+      [undefined, undefined],
+      ["20000000-0000-4000-8000-00000000000c", "+14165550142"],
     ]);
   });
 
@@ -192,6 +198,8 @@ describe("the search tool", () => {
     expect(text).toContain("left join tasks p on p.id = n.task_id");
     expect(text).toContain("left join contacts k on k.id = coalesce(t.contact_id, v.contact_id, o.contact_id, p.contact_id)");
     expect(text).toContain("k.name as customer");
+    expect(text).toContain("coalesce(t.contact_id, v.contact_id, o.contact_id, p.contact_id) as customer_id");
+    expect(text).toContain("k.phone_e164 as customer_phone");
     expect(text).toContain("p.title as task");
   });
 

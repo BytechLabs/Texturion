@@ -902,6 +902,7 @@ describe("Lou's words beside a finding", () => {
       "Which one should I change?",
       "Let me send it for you.",
       // Only what Lou can do follows "I": it reads, counts and writes words, and nothing else.
+      "I can't call them, but I will text them.",
       "I will add a note to the task.",
       "I'll start the task.",
       "I can save it for you.",
@@ -928,6 +929,8 @@ describe("Lou's words beside a finding", () => {
       "Want me to show the draft reply?",
       "Vous pouvez l'envoyer.",
       "Je ne peux pas l'envoyer.",
+      "I can't text or call them.",
+      "Want me to draft a thank-you text to the customer?",
     ];
     for (const one of theirs) expect(shown(`[[L1.1.description]]: [[L1.1.status]].\n${one}${one.endsWith(":") ? "\n> Hi, a reminder about your request." : ""}`, ledger), one).toContain(one);
     const offers = [
@@ -1540,6 +1543,31 @@ describe("what the model knows or works out itself", () => {
     for (const note of ["((2 hours at 85 is 170 dollars.))", "((There are 5 of them.))", "((It is 0.))", "((170))", "((So 2 × 85 = 170 for them.))"]) {
       expect(refused(`Your task is [[L1.1.title]]. ${note}`, ledger).join(" "), note).toMatch(sumOnly);
     }
+  });
+
+  it("has every sum worked out again by the server, and a wrong one refused", () => {
+    const none = new LouLedger(TORONTO);
+    const asked = ["What is 95 plus 420? And 13% tax on 200? And a third of 100? And 85 for 3.5 hours?"];
+    const wrong = /A sum in your note is not right/;
+    // Reviewer's cases, with nothing looked up and after a lookup alike.
+    for (const note of ["((95 + 420 = 525))", "((2 + 2 = 5))", "((15% of 240 = 38))", "((85 × 3.5 = 300))", "((95 plus 420 is 525))", "(((95 + 420) / 2 = 250))"]) {
+      expect(refused(note, none, asked).join(" "), note).toMatch(wrong);
+      expect(refused(`Your task is [[L1.1.title]]. ${note}`, withTasks(), asked).join(" "), note).toMatch(wrong);
+    }
+    // The refusal says what the left side comes to, so the next try can be right.
+    expect(refused("((95 + 420 = 525))", none, asked).join(" ")).toContain("95 + 420 = 525. Worked out here, its left side comes to 515.");
+    // A right one is shown: signs or their words, brackets, a share of the figure before it, and a result rounded as it was written.
+    for (const note of ["((95 + 420 = 515))", "((15% of 240 is 36.))", "((85 × 3.5 = 297.50))", "((200 + 13% = 226))", "((200 × 1.13 = 226))", "((100 / 3 = 33.33))", "(((95 + 420) / 2 = 257.5))", "((1,200 + 300 = 1,500))"]) {
+      expect(shown(note, none, asked), note).toContain("my own working");
+    }
+    // In French a comma is the decimal sign and a space parts the thousands.
+    const french = new LouLedger(MONTREAL);
+    const demande = ["Combien font 85 fois 3,5 ? Et 1 200 plus 300 ?"];
+    expect(shown("((85 × 3,5 = 297,50))", french, demande)).toContain("297,50");
+    expect(shown("((1 200 + 300 = 1 500))", french, demande)).toContain("1 500");
+    expect(refused("((85 × 3,5 = 300))", french, demande).join(" ")).toMatch(wrong);
+    // A sum in a draft goes to a customer, so it is worked out again too.
+    expect(refused("Here is a draft:\n> Hi, 2 hours at 85: 2 × 85 = 180 dollars.", none, ["Draft a text: 2 hours at 85, so 180 dollars."]).join(" ")).toMatch(wrong);
   });
 
   it("does not excuse what stands outside the brackets", () => {
