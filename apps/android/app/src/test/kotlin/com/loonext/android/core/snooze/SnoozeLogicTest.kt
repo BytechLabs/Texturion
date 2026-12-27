@@ -208,9 +208,9 @@ class SnoozeLogicTest {
 
     @Test
     fun `a French reader gets every part of the label in French`() {
-        assertEquals("Rappel à 15 h 00", label(15, 5, SnoozeLead.BACK, MessageLocale.FR_CA))
-        assertEquals("Rappel demain, 08 h 00", label(8, 6, SnoozeLead.BACK, MessageLocale.FR_CA))
-        assertEquals("Rappel samedi, 08 h 00", label(8, 8, SnoozeLead.BACK, MessageLocale.FR_CA))
+        assertEquals("Rappel à 15\u00A0h\u00A000", label(15, 5, SnoozeLead.BACK, MessageLocale.FR_CA))
+        assertEquals("Rappel demain, 8\u00A0h\u00A000", label(8, 6, SnoozeLead.BACK, MessageLocale.FR_CA))
+        assertEquals("Rappel samedi, 8\u00A0h\u00A000", label(8, 8, SnoozeLead.BACK, MessageLocale.FR_CA))
         assertEquals(
             "Je vous le rappellerai le 12 août",
             label(8, 12, SnoozeLead.TOAST, MessageLocale.FR_CA),

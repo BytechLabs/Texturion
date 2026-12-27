@@ -216,9 +216,9 @@ final class SnoozeLogicTests: XCTestCase {
 
     func testAFrenchReaderGetsEveryPartOfTheLabelInFrench() {
         let fr = MessageLocale.frCA
-        XCTAssertEqual(label(15, day: 5, .back, fr), "Rappel à 15 h 00")
-        XCTAssertEqual(label(8, day: 6, .back, fr), "Rappel demain, 8 h 00")
-        XCTAssertEqual(label(8, day: 8, .back, fr), "Rappel samedi, 8 h 00")
+        XCTAssertEqual(label(15, day: 5, .back, fr), "Rappel à 15\u{A0}h\u{A0}00")
+        XCTAssertEqual(label(8, day: 6, .back, fr), "Rappel demain, 8\u{A0}h\u{A0}00")
+        XCTAssertEqual(label(8, day: 8, .back, fr), "Rappel samedi, 8\u{A0}h\u{A0}00")
         XCTAssertEqual(label(8, day: 12, .toast, fr), "Je vous le rappellerai le 12 août")
     }
 

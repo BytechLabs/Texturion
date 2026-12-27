@@ -51,7 +51,7 @@ class TimestampFormatTest {
         assertEquals("8 AM – 5 PM", range("08:00", "17:00"))
         assertEquals("9:30 – 11:00 AM", range("09:30", "11:00"))
         assertEquals("11 PM – 1 AM", range("23:00", "01:00"))
-        assertEquals("13 h – 15 h", range("13:00", "15:00", "fr-CA"))
+        assertEquals("13\u00A0h – 15\u00A0h", range("13:00", "15:00", "fr-CA"))
     }
 
     @Test
@@ -106,7 +106,7 @@ class TimestampFormatTest {
         assertEquals("Wed 8 AM", planned("2026-11-11T13:00:00Z"))
         assertEquals("Nov 20, 8 AM", planned("2026-11-20T13:00:00Z"))
         assertEquals("Jan 4, 8 AM", planned("2027-01-04T13:00:00Z"))
-        assertEquals("mer. 8 h", planned("2026-11-11T13:00:00Z", "fr-CA"))
+        assertEquals("mer. 8\u00A0h", planned("2026-11-11T13:00:00Z", "fr-CA"))
     }
 
     @Test

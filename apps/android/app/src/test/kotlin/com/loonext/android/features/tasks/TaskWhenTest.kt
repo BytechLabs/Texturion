@@ -109,14 +109,14 @@ class TaskWhenTest {
         val visit = taskWhen(task("a", scheduledAt = at(24, 9)), now)!!
         val vancouver = ZoneId.of("America/Vancouver")
         assertEquals("tomorrow 9 AM EST", formatWhen(visit, now, MessageLocale.EN, phone = vancouver))
-        assertEquals("demain 9 h HNE", formatWhen(visit, now, MessageLocale.FR_CA, phone = vancouver))
+        assertEquals("demain 9\u00A0h HNE", formatWhen(visit, now, MessageLocale.FR_CA, phone = vancouver))
         assertEquals("tomorrow 9 AM", formatWhen(visit, now, MessageLocale.EN, phone = ZoneId.of("America/New_York")))
     }
 
     @Test
     fun `the words read as French`() {
-        assertEquals("demain 9 h", said(task("a", scheduledAt = at(24, 9)), locale = MessageLocale.FR_CA))
-        assertEquals("aujourd'hui 17 h 30", said(task("a", dueAt = at(23, 17, 30)), locale = MessageLocale.FR_CA))
+        assertEquals("demain 9\u00A0h", said(task("a", scheduledAt = at(24, 9)), locale = MessageLocale.FR_CA))
+        assertEquals("aujourd'hui 17\u00A0h\u00A030", said(task("a", dueAt = at(23, 17, 30)), locale = MessageLocale.FR_CA))
         assertEquals("20 janv.", said(task("a", dueOn = "2027-01-20"), locale = MessageLocale.FR_CA))
         assertEquals("1 sept. 2027", said(task("a", dueOn = "2027-09-01"), locale = MessageLocale.FR_CA))
     }

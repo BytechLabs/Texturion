@@ -136,7 +136,6 @@ import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.loonext.android.ui.common.asToggleButton
@@ -1372,8 +1371,7 @@ private fun dayLabel(iso: String, today: LocalDate, locale: String? = null): Str
         date == today -> AppStrings.translate(locale, "contactsTasks.today")
         date == today.minusDays(1) ->
             AppStrings.translate(locale, "contactsTasks.yesterday")
-        date.year == today.year -> date.format(DateTimeFormatter.ofPattern("MMM d"))
-        else -> date.format(DateTimeFormatter.ofPattern("MMM d yyyy"))
+        else -> TimestampFormat.shortDate(date, locale, includeYear = date.year != today.year)
     }
 }
 
