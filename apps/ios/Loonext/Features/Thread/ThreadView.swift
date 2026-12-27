@@ -555,7 +555,7 @@ private struct ThreadBody: View {
                             QuoteFormView(
                                 model: quotes,
                                 form: moneyState.form,
-                                currency: BillingCurrency(rawValue: controller.company?.billing_currency ?? "") ?? .usd,
+                                currency: moneyCurrency(account: moneyState.payments?.account, country: controller.company?.country),
                                 onSent: { controller.refreshAfterReconnect() }
                             )
                         }

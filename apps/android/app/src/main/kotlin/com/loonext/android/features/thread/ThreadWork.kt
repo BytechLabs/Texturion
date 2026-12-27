@@ -21,9 +21,10 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.PaymentState
+import com.loonext.android.features.payments.PayoutAccount
+import com.loonext.android.features.payments.moneyCurrency
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.settings.BillingCurrency
-import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.features.tasks.TaskGroup
 import com.loonext.android.features.tasks.TaskWhen
@@ -121,7 +122,7 @@ internal fun rememberThreadMoney(
     var asking by remember(conversationId) { mutableStateOf(false) }
     var prefill by remember(conversationId) { mutableStateOf<PaymentPrefill?>(null) }
     // Null until the workspace's own answer is in, and the ways to ask wait for it.
-    var canCharge by remember(conversationId) { mutableStateOf<Boolean?>(null) }
+    var account by remember(conversationId) { mutableStateOf<PayoutAccount?>(null) }
     val payments = threadPayments(
         graph = graph,
         companyId = controller.companyId,
@@ -141,7 +142,7 @@ internal fun rememberThreadMoney(
         onFormOpen = { asking = it },
         prefill = prefill,
         onPrefillUsed = { prefill = null },
-        onCanCharge = { canCharge = it },
+        onAccount = { account = it },
     )
     val quotes = threadQuotes(
         graph = graph,
@@ -152,10 +153,10 @@ internal fun rememberThreadMoney(
         canAct = canAct,
         draftOpen = quoting,
         onCloseDraft = { quoting = false },
-        currency = billingCurrencyOrNull(controller.company?.billing_currency) ?: BillingCurrency.USD,
+        currency = moneyCurrency(account, controller.company?.country),
         onBook = onBook,
-        onAskForPayment = if (canCharge != null) ({ prefill = PaymentPrefill(it.amount_cents, it.description) }) else null,
-        canCharge = canCharge == true,
+        onAskForPayment = if (account != null) ({ prefill = PaymentPrefill(it.amount_cents, it.description) }) else null,
+        canCharge = canAct && account?.canCharge == true,
         onNotice = onNotice,
         onSent = controller::refreshAfterReconnect,
         onSendAgain = controller::sendAgain,
@@ -171,7 +172,7 @@ internal fun rememberThreadMoney(
             asking = false
             quoting = true
         }) else null,
-        askForPayment = if (canAct && canCharge != null) ({
+        askForPayment = if (canAct && account != null) ({
             quoting = false
             asking = true
         }) else null,

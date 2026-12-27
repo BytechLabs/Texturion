@@ -210,7 +210,10 @@ struct ContactDetailView: View {
         if let page = await tags { workspaceTags = page.data }
         if let workspace = await me?.company {
             companyLocale = workspace.locale
-            currency = BillingCurrency(rawValue: workspace.billing_currency ?? "") ?? .usd
+            currency = moneyCurrency(account: nil, country: workspace.country)
+            guard canReadPayoutAccount(role: role) else { return }
+            let account = try? await PayoutAccountCache.shared.account(companyId: company, using: PaymentsApi(api: graph.api))
+            currency = moneyCurrency(account: account, country: workspace.country)
         }
     }
 

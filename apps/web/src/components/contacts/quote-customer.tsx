@@ -4,7 +4,7 @@ import { FileText, ListChecks, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { billingCurrencyOf, formatMoney, parseMoneyInputToCents, QUOTE_EXPIRY_DAYS, roleHasCapability } from "@loonext/shared";
+import { formatMoney, parseMoneyInputToCents, QUOTE_EXPIRY_DAYS, roleHasCapability } from "@loonext/shared";
 
 import { NewTaskButton, openNewTask } from "@/components/tasks/new-task";
 import type { NewTaskContext } from "@/components/tasks/new-task";
@@ -27,9 +27,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/i18n/provider";
-import { useCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 import { useQuoteCustomer } from "@/lib/api/quotes";
+import { useMoneyCurrency } from "@/lib/api/payments";
 import { useActiveCompany } from "@/lib/company/provider";
 import { useNavigate } from "@/lib/use-navigate";
 
@@ -90,14 +90,13 @@ function QuoteCustomerDialog({
   const t = useT();
   const { locale } = useLocale();
   const navigate = useNavigate();
-  const company = useCompany();
   const quote = useQuoteCustomer(contactId);
   const [amount, setAmount] = useState("");
   const [work, setWork] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const cents = parseMoneyInputToCents(amount, locale);
-  const currency = billingCurrencyOf(company.data?.billing_currency);
+  const currency = useMoneyCurrency(open);
   const words = (cause: unknown) => (cause instanceof ApiError ? cause.message : t("quotes.createFailed"));
 
   function submit(sendNow: boolean) {

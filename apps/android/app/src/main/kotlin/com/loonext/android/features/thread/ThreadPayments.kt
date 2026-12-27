@@ -15,6 +15,7 @@ import com.loonext.android.core.net.ApiDecodeException
 import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.PaymentsRepository
+import com.loonext.android.features.payments.PayoutAccount
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.ResyncOnResume
@@ -86,8 +87,8 @@ fun threadPayments(
     /** An accepted quote being asked for. See [AskForPayment]. */
     prefill: PaymentPrefill? = null,
     onPrefillUsed: () -> Unit = {},
-    /** Whether the workspace can take cards, or null before that is known. */
-    onCanCharge: (Boolean?) -> Unit = {},
+    /** The workspace's Stripe account, or null before that is known. */
+    onAccount: (PayoutAccount?) -> Unit = {},
 ): MoneyPart<PaymentRequest> {
     val repo = remember(graph) { PaymentsRepository(graph.api) }
     val coroutines = rememberCoroutineScope()
@@ -140,7 +141,7 @@ fun threadPayments(
     ) { repo.account(companyId) }
     val account = (accountState as? LoadState.Ready)?.value
     val canCharge = canAct && account?.canCharge == true
-    LaunchedEffect(canCharge, account == null) { onCanCharge(if (account == null) null else canCharge) }
+    LaunchedEffect(account) { onAccount(account) }
 
     LaunchedEffect(prefill) { if (prefill != null) onFormOpen(true) }
 

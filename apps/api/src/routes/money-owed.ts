@@ -7,7 +7,7 @@
  *   POST /v1/payment-requests/:id/unpaid      take that back
  *   POST /v1/payment-requests/:id/remind      text the customer again
  */
-import { canRemindAboutPayment, currencyForCountry, estimateSegments, isMoneyOwed, PAID_BY_HAND, PAYMENT_DESCRIPTION_MAX, paymentAmountProblem, paymentAmountProblemCopy, paymentReminderSms, resolveLocale } from '@loonext/shared';
+import { canRemindAboutPayment, estimateSegments, isMoneyOwed, PAID_BY_HAND, PAYMENT_DESCRIPTION_MAX, paymentAmountProblem, paymentAmountProblemCopy, paymentReminderSms, resolveLocale } from '@loonext/shared';
 import type { BillingCurrency } from '@loonext/shared';
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -17,7 +17,6 @@ import { recordAuditFromRequest } from "../audit/log";
 import { requireCapability } from "../auth/company";
 import { requireConversationAccess, resolveNumberAccess } from "../auth/number-access";
 import { loadConnectAccount, readinessOf } from "../billing/connect";
-import type { ConnectAccountRow } from "../billing/connect";
 import { englishAmountProblem } from "../billing/payment-amount-copy";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
@@ -28,7 +27,7 @@ import { dispatchOutbound, gateOutboundSend, runPreSendGates } from "../messagin
 import { mintPublicLink } from "../public-links/tokens";
 import { insertConversationEvents } from "./core/events";
 import { parseJsonBody, pathUuid, unwrap } from "./core/http";
-import { accountCurrency, createStripePaymentLink, DAY_MS, loadPaymentView, loadRequest, PAYMENT_RECEIPT_DAYS, PAYMENT_REQUEST_DAYS, REQUEST_COLUMNS, requestJson, setStripeLinkActive } from "./payments";
+import { accountCurrency, createStripePaymentLink, DAY_MS, loadPaymentView, loadRequest, PAYMENT_RECEIPT_DAYS, PAYMENT_REQUEST_DAYS, REQUEST_COLUMNS, requestJson, setStripeLinkActive, workspaceCurrency } from "./payments";
 import type { PaymentRequestRow, PaymentSendView } from "./payments";
 
 type Db = ReturnType<typeof getDb>;
@@ -384,16 +383,6 @@ async function current(c: Context<AppEnv>, db: Db, id: string) {
   const row = await loadRequest(db, c.get("companyId"), id);
   if (!row) throw new ApiError("not_found", "No such payment request.", { key: "apiRefusals.paymentNotFound" });
   return requestJson(row, c.get("role"));
-}
-
-/** Their Stripe account's currency, or their country's when they have none. */
-async function workspaceCurrency(db: Db, companyId: string, account: ConnectAccountRow | null): Promise<BillingCurrency> {
-  if (account) return accountCurrency(account);
-  const [company] = unwrap<{ country: string }[]>(
-    await db.from("companies").select("country").eq("id", companyId).limit(1),
-    "company country",
-  );
-  return currencyForCountry(company?.country);
 }
 
 async function tellThread(
