@@ -1238,8 +1238,8 @@ export const threadFr: Translated<typeof threadEn> = {
   quietHoursNoHour:
     "Cette heure tombe dans les heures de silence de ce client.",
   quietHoursAround: "Il sera environ {hour} chez ce client.",
-  theirTimeSet: "Il est environ {time} chez lui.",
-  theirTimeAreaCode: "Il est environ {time} chez lui, d'après son indicatif régional.",
+  theirTimeSet: "Il est environ {time} là-bas.",
+  theirTimeAreaCode: "Il est environ {time} là-bas, d'après son indicatif régional.",
   theirTimeUnknown: "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
   setTheirTimezone: "Régler son fuseau horaire",
   quietHoursTail:

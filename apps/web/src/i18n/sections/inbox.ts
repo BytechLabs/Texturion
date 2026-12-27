@@ -31,7 +31,6 @@ export const inboxEn = {
   displayListOnly: "List only",
   selectConversations: "Select conversations",
   searchShortPlaceholder: "Search conversations",
-  newConversationAria: "New conversation",
   newAction: "New",
   /** #732: the inbox's main action, named like New task and New contact. */
   newTextAction: "New text",
@@ -225,7 +224,6 @@ export const inboxEn = {
 
   // --- Compose (new-conversation.tsx) ---------------------------------------
   composeBackAria: "Back to inbox",
-  composeTitle: "New conversation",
   composeToLabel: "To",
   composeChangeRecipientAria: "Change recipient",
   composeToPlaceholder: "Search contacts or type a number",
@@ -244,7 +242,7 @@ export const inboxEn = {
   composeAttachAria: "Attach files",
   composeAttach: "Attach",
   composeSavedReply: "Saved reply",
-  composeBodyPlaceholder: "Write your text…  (/ for a saved reply)",
+  composeBodyPlaceholder: "Write your text",
   composeNeedsWords:
     "Add a short message. The first text in a new conversation can't be just " +
     "an attachment.",
@@ -511,7 +509,6 @@ export const inboxFr: Translated<typeof inboxEn> = {
   displayListOnly: "Liste seule",
   selectConversations: "Sélectionner des conversations",
   searchShortPlaceholder: "Rechercher",
-  newConversationAria: "Nouvelle conversation",
   newAction: "Nouveau",
   newTextAction: "Nouveau texto",
 
@@ -687,7 +684,6 @@ export const inboxFr: Translated<typeof inboxEn> = {
 
   // --- Compose ---------------------------------------------------------------
   composeBackAria: "Retour à la boîte de réception",
-  composeTitle: "Nouvelle conversation",
   composeToLabel: "À",
   composeChangeRecipientAria: "Changer de destinataire",
   composeToPlaceholder: "Cherchez un contact ou tapez un numéro",
@@ -707,14 +703,13 @@ export const inboxFr: Translated<typeof inboxEn> = {
   composeAttachAria: "Joindre des fichiers",
   composeAttach: "Joindre",
   composeSavedReply: "Réponse enregistrée",
-  composeBodyPlaceholder:
-    "Écrivez votre texto…  (/ pour une réponse enregistrée)",
+  composeBodyPlaceholder: "Écrivez votre texto",
   composeNeedsWords:
     "Ajoutez un court message. Le premier texto d'une nouvelle conversation " +
     "ne peut pas être seulement une pièce jointe.",
   composeLocalTimeQuiet:
     "Il est {time} chez ce client. Nous demanderons avant d'envoyer.",
-  composeLocalTime: "Il est {time} chez lui.",
+  composeLocalTime: "Il est {time} là-bas.",
   composeQuietTitle: "Il est {time} chez ce client.",
   composeQuietTitleUnknown: "Il est tard là où se trouve ce client.",
   composeQuietBody: "Envoyer quand même ?",

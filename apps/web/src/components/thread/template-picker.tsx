@@ -144,6 +144,8 @@ export function TemplatePicker({
 
   if (coarse) {
     return (
+      <>
+      {children}
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="bottom"
@@ -164,6 +166,7 @@ export function TemplatePicker({
           {list(false)}
         </SheetContent>
       </Sheet>
+      </>
     );
   }
 

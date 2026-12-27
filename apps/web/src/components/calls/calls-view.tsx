@@ -247,10 +247,11 @@ export function CallsView() {
         {/* #210: who is holding the line, pinned above the log. */}
         <OngoingCalls calls={ongoing} />
 
-        <section>
-          <h2 className={cn(SECTION_LABEL_CLASS, "flex items-baseline gap-2 px-1 pb-2")}>
-            {t("shell.recentCalls")}
-          </h2>
+        <section aria-label={t("shell.recentCalls")}>
+          {/* Alone, the list is what the page is called already. */}
+          {ongoing.length > 0 && (
+            <h2 className={cn(SECTION_LABEL_CLASS, "px-1 pb-2")}>{t("shell.recentCalls")}</h2>
+          )}
           <div className="overflow-hidden rounded-app-card border border-app-line bg-app-paper">
             {callRows}
           </div>

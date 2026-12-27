@@ -367,7 +367,7 @@ private struct NewConversationLoaded: View {
                             in: RoundedRectangle(cornerRadius: 14, style: .continuous)
                         )
                         .padding(.top, 13)
-                    } else {
+                    } else if !TwoClocks.sameClock(localClock.label, TimestampFormat.clock(Date(), timeZone: .current)) {
                         // An ordinary hour is a FACT, not a warning: quiet text,
                         // no box, and no promise about the send — the server's
                         // per-state rule can still ask (Texas, Sunday).

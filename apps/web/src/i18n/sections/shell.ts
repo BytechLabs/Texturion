@@ -39,7 +39,7 @@ export const shellEn = {
     "catch up on its own once you’re back.",
   sessionExpired: "Your session has expired. Sign in again to continue.",
   goToSignIn: "Go to sign in",
-  newConversation: "New conversation",
+  newConversation: "New text",
 
   // ── The account, the workspace ───────────────────────────────────────────
   you: "You",
@@ -455,7 +455,7 @@ export const shellFr: Translated<typeof shellEn> = {
     "se remettra à jour tout seul dès votre retour.",
   sessionExpired: "Votre session a expiré. Reconnectez-vous pour continuer.",
   goToSignIn: "Aller à la connexion",
-  newConversation: "Nouvelle conversation",
+  newConversation: "Nouveau texto",
 
   you: "Vous",
   signOut: "Se déconnecter",
