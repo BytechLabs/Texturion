@@ -88,6 +88,8 @@ import com.loonext.android.features.settings.UsageSection
 import com.loonext.android.features.settings.TeamSection
 import com.loonext.android.features.settings.TeamNotificationsCard
 import com.loonext.android.features.settings.TemplatesSection
+import com.loonext.android.features.settings.openCard
+import com.loonext.android.features.settings.shutCard
 import com.loonext.android.features.settings.WHATS_NEW_ENTRIES
 import com.loonext.android.features.settings.WhatsNewSection
 import com.loonext.android.features.settings.WorkspaceSection
@@ -1402,6 +1404,11 @@ class IssueEvidenceScreenshotTest {
         }
         extraJson["/v1/voicemail-greetings"] = """{"data":$rows}"""
         shoot(name, dark, heightDp = 1600, settle = true, afterShow = {
+            compose.waitUntil(timeoutMillis = 10_000) {
+                compose.waitForIdle()
+                compose.onAllNodes(shutCard).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.openCard()
             val button = hasText("Record another") and hasClickAction()
             compose.waitUntil(timeoutMillis = 10_000) {
                 compose.waitForIdle()
