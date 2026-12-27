@@ -60,13 +60,6 @@ interface CompanyClock {
   on_call_escalate_after_minutes: number;
 }
 
-/** The hours a call to this line met: its own where it has them, or the business's. */
-interface LineClock {
-  timezone: string | null;
-  business_hours: BusinessHours | null;
-  business_hours_exceptions: HoursException[] | null;
-}
-
 /** Whether an alert to this one person would reach them at all. A failed read says no. */
 async function canBeAlerted(
   db: SupabaseClient,
@@ -85,7 +78,7 @@ async function canBeAlerted(
     ]);
     const error = setting.error ?? browsers.error ?? phones.error;
     if (error) throw new Error(error.message);
-    return (setting.data as { push_enabled: boolean | null }[] | null)?.[0]?.push_enabled !== false
+    return setting.data?.[0]?.push_enabled !== false
       && (browsers.data ?? []).length + (phones.data ?? []).length > 0
       && !isMuted(thread.get(userId), Date.now());
   } catch (error) {
@@ -150,7 +143,7 @@ export async function routeAfterHoursAlert(
     return { ...whole, reason: "lookup_failed" };
   }
   const company = (companyRead.data as unknown as CompanyClock[] | null)?.[0];
-  const line = (lineRead.data as unknown as LineClock[] | null)?.[0];
+  const line = lineRead.data?.[0];
   // The same hours the phones rang by.
   const timezone = line?.timezone?.trim() ? line.timezone : company?.timezone;
   const businessHours = line?.business_hours ?? company?.business_hours;
