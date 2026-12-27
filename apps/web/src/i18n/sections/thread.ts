@@ -291,6 +291,7 @@ export const threadEn = {
   wrapUpSendFailed:
     "Couldn't send that recording. Check your connection, or type the note.",
   noteSaveFailed: "That note didn't save. Try again.",
+  noteNotSaved: "That note didn't save.",
   noteFilesAllFailed:
     "Your note was saved, but its files didn't upload. Add them again from " +
     "the note's menu.",
@@ -1092,6 +1093,7 @@ export const threadFr: Translated<typeof threadEn> = {
     "Impossible d'envoyer cet enregistrement. Vérifiez votre connexion, ou " +
     "tapez la note.",
   noteSaveFailed: "Cette note n'a pas été enregistrée. Réessayez.",
+  noteNotSaved: "Cette note n'a pas été enregistrée.",
   noteFilesAllFailed:
     "Votre note est enregistrée, mais ses fichiers n'ont pas été " +
     "téléversés. Ajoutez-les de nouveau depuis le menu de la note.",
