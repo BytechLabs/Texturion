@@ -305,6 +305,7 @@ paymentAccountRoutes.post(
         throw new ApiError(
           "service_unavailable",
           "Getting paid by card isn't open yet. We're finishing our setup with Stripe and have been told. Try again later.",
+          { key: "apiRefusals.paymentByCardNotOpen" },
         );
       }
 

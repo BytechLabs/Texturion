@@ -204,7 +204,7 @@ function buildHarness(options: {
   app.route("/v1", moneyOwedRoutes);
   app.route("/", publicPaymentRoutes);
   app.onError((error, c) => {
-    if (error instanceof ApiError) return errorResponse(c, error.code, error.message);
+    if (error instanceof ApiError) return errorResponse(c, error.code, error.message, error.reference);
     return c.json({ error: { code: "internal_error", message: String(error) } }, 500);
   });
 
@@ -275,9 +275,10 @@ describe("#224 the account", () => {
     });
     const response = await harness.request("/v1/payments/account/onboarding", { method: "POST" });
     expect(response.status).toBe(503);
-    const body = await response.json<{ error: { code: string; message: string } }>();
+    const body = await response.json<{ error: { code: string; message: string; message_key?: string } }>();
     expect(body.error.code).toBe("service_unavailable");
     expect(body.error.message).toMatch(/isn't open yet/);
+    expect(body.error.message_key).toBe("apiRefusals.paymentByCardNotOpen");
   });
 
   it("still reports any other Stripe refusal as an error", async () => {
