@@ -98,10 +98,7 @@ function Offer({ company }: { company: CompanyView }) {
         onConfirm={turnOn}
         tone="default"
       >
-        <MessagePreview
-          label={t("shell.textBackOfferWords")}
-          text={messageInBox(company.mctb_effective_message, words)}
-        />
+        <MessagePreview text={messageInBox(company.mctb_effective_message, words)} />
       </ConfirmDialog>
     </div>
   );

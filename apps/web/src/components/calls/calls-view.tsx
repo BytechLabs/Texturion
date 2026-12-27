@@ -229,7 +229,7 @@ export function CallsView() {
               else params.set("outcome", next);
             })}
           />
-          <TextBackOffer calls={rows} />
+          {!reason && <TextBackOffer calls={allCalls.data?.pages.flatMap((page) => page.data) ?? []} />}
         </div>
         {reason && (
           <div className="flex items-center gap-1.5 pb-2">

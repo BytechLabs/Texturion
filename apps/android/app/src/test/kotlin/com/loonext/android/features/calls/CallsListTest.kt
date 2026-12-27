@@ -177,14 +177,14 @@ class CallsListTest {
         show(me = canTextBack)
         assertFalse(showsTheHint())
         compose.onNodeWithText(OFFER).assertTouchHeightIsEqualTo(48.dp).performClick()
-        compose.onNodeWithText("When nobody answers, we text the caller so they can reply.").assertExists()
+        compose.onNodeWithText("When nobody answers, the caller gets this text.").assertExists()
         compose.onNodeWithText("This is Northside Plumbing.", substring = true).assertExists()
         assertEquals(emptyList<String>(), companyChanges())
 
         server.refusal = MockResponse(code = 500, body = "{}")
         compose.onNodeWithText("Turn on").performClick()
         compose.waitUntil(30_000) { shown("Turn on") && companyChanges().size == 1 }
-        compose.onNodeWithText("What they get").assertExists()
+        compose.onNodeWithText("When nobody answers, the caller gets this text.").assertExists()
         picture("text-back-failed")
 
         server.refusal = null
@@ -194,7 +194,7 @@ class CallsListTest {
         compose.waitUntil(30_000) { shown("Missed calls get a text now") }
         assertEquals(List(2) { """PATCH /v1/company {"mctb_enabled":true}""" }, companyChanges())
         picture("text-back-on")
-        compose.onNodeWithText("What they get").assertDoesNotExist()
+        compose.onNodeWithText("When nobody answers, the caller gets this text.").assertDoesNotExist()
         compose.onNodeWithText(OFFER).assertDoesNotExist()
         assertTrue(showsTheHint())
         // The answer leaves the numbers out, and Settings reads the same copy.

@@ -61,6 +61,8 @@ struct CallsView: View {
     /// holding each line. Both are derived reads — the log below stays the
     /// single source of the call history.
     @State private var ongoing: [Call] = []
+    /// The newest calls whatever the filter, so the offer to text back stays put when it changes.
+    @State private var newestCalls: [Call] = []
     @State private var members: [Member] = []
     /// The dialer and its "Add contact" create sheet share ONE presentation
     /// (#186 item 5): the dialer swaps to `.addContact` IN PLACE, so the two
@@ -113,7 +115,7 @@ struct CallsView: View {
         .onChange(of: phoneLineId) { _, _ in
             paginationTask?.cancel()
             nextCursor = nil
-            ongoing = []
+            keepLog([])
             state = .loading
         }
         .onReceive(AppRouter.shared.$callsReason) { requested in
@@ -506,10 +508,10 @@ struct CallsView: View {
 
     /// The workspace to offer texting missed callers back to, or nil. Not beside the reason chip:
     /// that is a visit to look at a few calls.
-    private func textBackCompany(_ calls: [Call]) -> CompanyView? {
+    private var textBackCompany: CompanyView? {
         let role = me.memberships.first { $0.company_id == companyId }?.role
         guard let company = me.company, !isTextBackOn, reason == nil,
-              offersTextBack(company, role: role, calls: calls)
+              offersTextBack(company, role: role, calls: newestCalls)
         else { return nil }
         return company
     }
@@ -531,7 +533,7 @@ struct CallsView: View {
         } else {
             ScrollView {
                 VStack(spacing: 14) {
-                    if let company = textBackCompany(calls) {
+                    if let company = textBackCompany {
                         TextBackOffer(companyId: companyId) { activeSheet = .textBack(company) }
                     }
                     PaperCard {
@@ -590,7 +592,7 @@ struct CallsView: View {
            ), !Task.isCancelled {
             nextCursor = cached.next_cursor
             state = .ready(cached.data)
-            if fullLog { ongoing = ongoingCalls(cached.data) }
+            if fullLog { keepLog(cached.data) }
         }
         guard !Task.isCancelled else { return }
         do {
@@ -605,7 +607,7 @@ struct CallsView: View {
             state = .ready(page.data)
             // On the default pill the page just fetched IS the ongoing source,
             // so the pinned card costs no second request.
-            if fullLog { ongoing = ongoingCalls(page.data) }
+            if fullLog { keepLog(page.data) }
         } catch is CancellationError {
             return
         } catch {
@@ -613,7 +615,7 @@ struct CallsView: View {
                 // Keep the stale list on a quiet refetch failure.
             } else {
                 nextCursor = nil
-                ongoing = []
+                keepLog([])
                 state = .failed(error.userMessage)
             }
         }
@@ -624,8 +626,14 @@ struct CallsView: View {
         if !fullLog,
            let page = try? await service.calls(companyId: companyId, phoneLineId: phoneLineId),
            !Task.isCancelled {
-            ongoing = ongoingCalls(page.data)
+            keepLog(page.data)
         }
+    }
+
+    /// What the whole log says beside the list: who is on a call, and whether anybody was missed.
+    private func keepLog(_ calls: [Call]) {
+        ongoing = ongoingCalls(calls)
+        newestCalls = calls
     }
 
     private func loadMore() {

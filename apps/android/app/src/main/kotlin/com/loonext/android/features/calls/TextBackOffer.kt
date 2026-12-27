@@ -135,7 +135,7 @@ internal fun TextBackOffer(
             error = error,
             extraContent = {
                 PreviewBubble(
-                    label = t("shell.textBackOfferWords"),
+                    label = null,
                     text = MergeFields.messageInBox(message, rememberMessageWords(MISSED_CALL_TOKENS, company.name)),
                     // A dialog already has the bubble's usual colour.
                     color = MaterialTheme.colorScheme.surface,

@@ -95,10 +95,7 @@ struct TextBackSheet: View {
             onConfirm: { Task { await turnOn() } },
             onDismiss: onDismiss
         ) {
-            PreviewBubble(
-                label: AppStrings.translate(appLocale, "shell.textBackOfferWords"),
-                text: words
-            )
+            PreviewBubble(text: words)
         }
     }
 
