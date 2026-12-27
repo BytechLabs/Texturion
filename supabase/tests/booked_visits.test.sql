@@ -96,7 +96,29 @@ begin
   if pg_temp.news(task) is not null then raise exception 'A customer who was told nothing was sent news'; end if;
   if (select confirmed_at from public.tasks where id = task) is not null
   then raise exception 'A confirmation followed the visit to another time'; end if;
+
+  -- Put straight back it is the visit that was confirmed, also after one more move.
+  perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, monday + interval '3 hours'));
   perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, monday));
+  if (select t.confirmed_by from public.tasks t where t.id = task and t.confirmed_at is not null) is distinct from 'crew'
+  then raise exception 'Undo of a moved visit lost its confirmation'; end if;
+
+  -- Later on, or once a text went out, the customer has to be asked again.
+  perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, monday + interval '2 hours'));
+  update public.tasks t set moved_confirmation = jsonb_set(t.moved_confirmation, '{moved_at}', to_jsonb(now() - interval '11 minutes'))
+   where t.id = task;
+  perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, monday));
+  if (select confirmed_at from public.tasks where id = task) is not null
+  then raise exception 'An old confirmation came back with the visit'; end if;
+  perform public.api_set_task_confirmation(company, task, owner_id, true);
+  perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, monday + interval '2 hours'));
+  update public.tasks t set moved_confirmation = jsonb_set(t.moved_confirmation, '{moved_at}', to_jsonb(now() - interval '1 minute'))
+   where t.id = task;
+  perform pg_temp.told(task);
+  perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, monday));
+  if (select confirmed_at from public.tasks where id = task) is not null
+  then raise exception 'A confirmation came back after the customer was texted'; end if;
+  delete from public.scheduled_messages where task_id = task;
 
   -- A reminder is planned from the visit, and the task says so.
   outcome := public.api_sync_task_reminders(company, task, owner_id, jsonb_build_array(jsonb_build_object(
