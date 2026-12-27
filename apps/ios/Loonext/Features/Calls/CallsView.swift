@@ -1154,7 +1154,7 @@ private struct CallRowSummary: View {
                             .layoutPriority(1)
                         }
                         // #566: THE one element allowed to yield. This renders
-                        // "Answered by <display_name> · 4m 32s" and display_name
+                        // "Answered by <display_name> · 4 min" and display_name
                         // is capped at 80 characters (routes/me.ts), so it reaches
                         // ~100. With no lineLimit it wrapped to two or three lines,
                         // grew the row, and floated the avatar and timestamp to the

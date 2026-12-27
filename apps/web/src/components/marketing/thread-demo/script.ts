@@ -96,7 +96,7 @@ export interface CallBeat extends BaseBeat {
   /** Inbound = the customer called us; outbound = the crew called them. */
   direction: "inbound" | "outbound";
   outcome: "answered" | "missed" | "voicemail";
-  /** Talk time, rendered as the app's "· 4m 12s" tail. Answered calls only. */
+  /** Talk time, rendered as the app's "· 4 min" tail. Answered calls only. */
   seconds?: number;
   /**
    * D43: the caller left a message. The line carries its length and the
