@@ -174,8 +174,8 @@ class QuoteCustomerTest {
     fun `a price that can't be texted still opens where it waits`() {
         show(dark = true, locale = "fr-CA")
         compose.onNodeWithText("Créer").performClick()
-        compose.onNodeWithText("Faire un devis").performClick()
-        waitFor("Devis pour Dana Whitfield")
+        compose.onNodeWithText("Faire une soumission").performClick()
+        waitFor("Soumission pour Dana Whitfield")
         server.answers["POST /v1/quotes/q1/send"] =
             MockResponse(code = 409, body = """{"error":{"code":"conflict","message":"no"}}""")
         price()
@@ -189,8 +189,8 @@ class QuoteCustomerTest {
     fun `three prices in large French still scroll to the last button`() {
         show(locale = "fr-CA")
         compose.onNodeWithText("Créer").performClick()
-        compose.onNodeWithText("Faire un devis").performClick()
-        waitFor("Devis pour Dana Whitfield")
+        compose.onNodeWithText("Faire une soumission").performClick()
+        waitFor("Soumission pour Dana Whitfield")
         price()
         repeat(2) { compose.onNodeWithText("Ajouter un autre prix").performScrollTo().performClick() }
         compose.keepPicture("quote-customer-sheet-three-prices-fr")

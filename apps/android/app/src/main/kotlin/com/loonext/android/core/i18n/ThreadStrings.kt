@@ -16,7 +16,7 @@ package com.loonext.android.core.i18n
  *
  * The shared vocabulary, so the phone and the laptop agree word for word:
  * texto · conversation · client · équipe · espace de travail · numéro · tâche ·
- * rappel · devis · acompte · forfait · facturation · paramètres ·
+ * rappel · soumission · acompte · forfait · facturation · paramètres ·
  * boîte de réception.
  */
 object ThreadStrings : AppStrings.Section {
@@ -865,32 +865,32 @@ object ThreadStrings : AppStrings.Section {
         // #287 — the quote strip. Lifted verbatim from web's catalogue so
         // the clients say one thing; pinned by QuoteCopyParityTest.
         "quotes.statusDraft" to
-            "Pas envoyé",
+            "Pas envoyée",
         "quotes.statusSent" to
-            "Pas encore ouvert",
+            "Pas encore ouverte",
         "quotes.statusViewed" to
-            "Ouvert, sans réponse",
+            "Ouverte, sans réponse",
         "quotes.statusAccepted" to
             "A dit oui",
         "quotes.statusDeclined" to
             "A dit non",
-        "quotes.statusWithdrawn" to "Retiré",
+        "quotes.statusWithdrawn" to "Retirée",
         "quotes.withdraw" to "Retirer",
-        "quotes.withdrawTitle" to "Retirer ce devis ?",
+        "quotes.withdrawTitle" to "Retirer cette soumission ?",
         "quotes.withdrawDetail" to "Le client ne pourra plus l’accepter.",
         "quotes.undoAcceptance" to "Annuler son oui",
-        "quotes.undoAcceptanceDetail" to "Le devis redevient comme avant.",
+        "quotes.undoAcceptanceDetail" to "La soumission redevient comme avant.",
         "quotes.markAccepted" to "Le client a dit oui",
         "quotes.nameSaidYes" to "{name} a dit oui",
         "quotes.markDeclined" to "Le client a dit non",
         "quotes.declineReason" to "Raison du non",
-        "quotes.declineCrewDetail" to "Le client ne pourra plus accepter ce devis.",
-        "quotes.deleteDraft" to "Supprimer le devis",
-        "quotes.deleteDraftDetail" to "Le devis non envoyé sera retiré de la conversation.",
+        "quotes.declineCrewDetail" to "Le client ne pourra plus accepter cette soumission.",
+        "quotes.deleteDraft" to "Supprimer la soumission",
+        "quotes.deleteDraftDetail" to "La soumission non envoyée sera retirée de la conversation.",
         "quotes.statusExpired" to
-            "Expiré",
+            "Expirée",
         "quotes.outstandingTitle" to
-            "Devis à relancer",
+            "Soumissions à relancer",
         "quotes.showAll" to "Tout afficher ({count})",
         "quotes.remind" to "Envoyer un rappel",
         "quotes.reminded" to "Rappel envoyé",
@@ -899,18 +899,18 @@ object ThreadStrings : AppStrings.Section {
         "quotes.reminderOn" to "rappel {day}",
         "quotes.stopReminders" to "Arrêter les rappels",
         "quotes.remindersStopped" to "Rappels arrêtés",
-        "quotes.opened" to "Ouvert",
+        "quotes.opened" to "Ouverte",
         "quotes.change" to "Modifier",
-        "quotes.quoteAgain" to "Refaire le devis",
-        "quotes.replaces" to "L'envoi de ce devis retire celui que le client a déjà.",
+        "quotes.quoteAgain" to "Refaire la soumission",
+        "quotes.replaces" to "L'envoi de cette soumission retire celle que le client a déjà.",
         "quotes.bookWork" to "Planifier le travail",
-        "quotes.lineFor" to "Devis de {amount}",
+        "quotes.lineFor" to "Soumission de {amount}",
         "quotes.booked" to "Planifié",
-        "quotes.sendQuote" to "Envoyer le devis",
+        "quotes.sendQuote" to "Envoyer la soumission",
         "quotes.askForPayment" to "Demander le paiement",
         "quotes.newQuote" to
-            "Faire un devis",
-        "quotes.quoteFor" to "Devis pour {name}",
+            "Faire une soumission",
+        "quotes.quoteFor" to "Soumission pour {name}",
         "quotes.sendFor" to
             "Envoyer pour {amount}",
         "quotes.sending" to
@@ -1128,7 +1128,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.automationMissedCallText" to "Texto d’appel manqué",
         "thread.automationJobRating" to "Demande d’évaluation",
         "thread.automationReminder" to "Rappel de tâche",
-        "thread.automationQuoteReminder" to "Rappel de devis",
+        "thread.automationQuoteReminder" to "Rappel de soumission",
         "thread.openTask" to "Ouvrir la tâche",
         "thread.markDone" to "Marquer comme fait",
         "thread.markNotDone" to "Marquer comme non fait",
@@ -1230,13 +1230,13 @@ object ThreadStrings : AppStrings.Section {
         "thread.leadDisputed" to "{amount} contestés",
         "thread.leadSaidYes" to "A dit oui à {amount}",
         "thread.leadSaidNo" to "A dit non à {amount}",
-        "thread.leadWithdrawn" to "Devis de {amount}, retiré",
-        "thread.leadExpired" to "Devis de {amount}, expiré",
-        "thread.leadNotSent" to "Devis de {amount}, pas\u00A0envoyé",
-        "thread.leadQuoteFailed" to "Devis de {amount}, non\u00A0livré",
+        "thread.leadWithdrawn" to "Soumission de {amount}, retirée",
+        "thread.leadExpired" to "Soumission de {amount}, expirée",
+        "thread.leadNotSent" to "Soumission de {amount}, pas\u00A0envoyée",
+        "thread.leadQuoteFailed" to "Soumission de {amount}, non\u00A0livrée",
         "thread.leadRequestFailed" to "Demande de {amount}, non\u00A0livrée",
-        "thread.leadNoAnswer" to "Devis de {amount}, sans réponse",
-        "thread.leadQuoteReminderFailed" to "Devis de {amount}, rappel non\u00A0livré",
+        "thread.leadNoAnswer" to "Soumission de {amount}, sans réponse",
+        "thread.leadQuoteReminderFailed" to "Soumission de {amount}, rappel non\u00A0livré",
         "thread.leadOwedReminderFailed" to "{amount} à payer, rappel non\u00A0livré",
         "thread.leadOwedDay" to "{amount} dus depuis 1 jour",
         "thread.leadOwedDays" to "{amount} dus depuis {days} jours",
@@ -1251,7 +1251,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.workNotes" to "Notes",
         "thread.showDone" to "Afficher les terminées ({count})",
         "thread.hideDone" to "Masquer les terminées",
-        "thread.addMoneyAria" to "Envoyer un devis ou demander un paiement",
+        "thread.addMoneyAria" to "Envoyer une soumission ou demander un paiement",
         "thread.whatHappened" to "Ce qui s'est passé",
         "thread.nothingHappened" to "Rien pour l'instant.",
         "thread.customerDetails" to "Détails du client",
@@ -1676,13 +1676,13 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysPaymentDisputed" to "Sa banque a repris {amount}",
         "thread.sysPaymentDisputedGeneric" to "Sa banque a repris ce paiement",
         "thread.sysPaymentWithDescription" to "{line}, {description}",
-        "thread.sysQuoteSent" to "{by} a envoyé un devis",
-        "thread.sysQuoteAccepted" to "Le client a dit oui au devis",
-        "thread.sysQuoteDeclined" to "Le client a dit non au devis",
+        "thread.sysQuoteSent" to "{by} a envoyé une soumission",
+        "thread.sysQuoteAccepted" to "Le client a dit oui à la soumission",
+        "thread.sysQuoteDeclined" to "Le client a dit non à la soumission",
         "thread.sysQuoteAcceptedBy" to "{by} a noté que le client a dit oui",
         "thread.sysQuoteDeclinedBy" to "{by} a noté que le client a dit non",
-        "thread.sysQuoteWithdrawn" to "{by} a retiré le devis",
-        "thread.sysQuoteReopened" to "{by} a rouvert le devis",
+        "thread.sysQuoteWithdrawn" to "{by} a retiré la soumission",
+        "thread.sysQuoteReopened" to "{by} a rouvert la soumission",
         "thread.sysQuoteDetail" to "{line} : {amount}, {description}",
 
         // #317 — copied from web's `sysMedia*`, character for character. The

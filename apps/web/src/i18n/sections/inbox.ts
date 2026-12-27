@@ -830,10 +830,10 @@ export const inboxFr: Translated<typeof inboxEn> = {
   leadSourcesCover: "Dites où chaque numéro est annoncé",
 
   // --- The quote pipeline ----------------------------------------------------
-  pipelineTitle: "Devis acceptés",
+  pipelineTitle: "Soumissions acceptées",
   pipelineWindow: "30 derniers jours",
   pipelineWonOf: "{won} sur {quoted} en 30 jours",
-  pipelineWinRate: "Vous gagnez {rate} % des devis qui obtiennent une réponse.",
+  pipelineWinRate: "Vous gagnez {rate} % des soumissions qui obtiennent une réponse.",
   pipelineBefore: "C'était {rate} % les 30 jours d'avant.",
   pipelineChase: "En attente de suivi",
   pipelineOpenConversation: "Ouvrir la conversation",

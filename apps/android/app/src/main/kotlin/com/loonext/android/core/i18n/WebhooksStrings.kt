@@ -253,7 +253,7 @@ object WebhooksStrings : AppStrings.Section {
         "webhooks.event.callDeleted" to "Un appel ou un message vocal est supprimé",
         "webhooks.event.paymentPaid" to "Un paiement est reçu",
         "webhooks.event.paymentRefunded" to "Un paiement est remboursé",
-        "webhooks.event.quoteAccepted" to "Un devis est accepté",
+        "webhooks.event.quoteAccepted" to "Une soumission est acceptée",
 
         "webhooks.urlError.notAUrl" to "Ça ne ressemble pas à une adresse web.",
         "webhooks.urlError.notHttps" to

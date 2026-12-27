@@ -217,7 +217,7 @@ describe("#228 the quote text speaks the customer's language", () => {
 
   it("writes the sentence in French for a French customer", () => {
     const text = quoteSms({ ...args, locale: "fr-CA" });
-    expect(text).toContain("Consultez le devis");
+    expect(text).toContain("Consultez la soumission");
     expect(text).not.toContain("See the quote");
   });
 
@@ -248,7 +248,7 @@ describe("D282 a text with several prices", () => {
     const several = { businessName: "Apex", amountCents: 45_000, currency: "cad", description: "Water heater", url: "https://x.test/q/1", prices: 3, locale } as const;
     expect(quoteSms(several).replaceAll(/[\u00A0\u202F]/gu, " ")).toBe(text);
     expect(quoteReminderSms(several)).toContain("3");
-    expect(quoteSms({ ...several, prices: 1 })).toContain(locale === "en" ? "See the quote" : "Consultez le devis");
+    expect(quoteSms({ ...several, prices: 1 })).toContain(locale === "en" ? "See the quote" : "Consultez la soumission");
   });
 });
 

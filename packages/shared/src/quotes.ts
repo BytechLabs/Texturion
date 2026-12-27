@@ -293,7 +293,7 @@ const QUOTE_SMS: Record<Locale, (business: string, amount: string, description: 
     `See the quote and accept it here:\n${url}`,
   "fr-CA": (business, amount, description, url) =>
     `${business} : ${amount} pour ${description}.\n` +
-    `Consultez le devis et acceptez-le ici :\n${url}`,
+    `Consultez la soumission et acceptez-la ici :\n${url}`,
 };
 
 const QUOTE_REMINDER_SMS: typeof QUOTE_SMS = {
@@ -301,8 +301,8 @@ const QUOTE_REMINDER_SMS: typeof QUOTE_SMS = {
     `${business}: your quote of ${amount} for ${description} is still open.\n` +
     `See it and answer here:\n${url}`,
   "fr-CA": (business, amount, description, url) =>
-    `${business} : votre devis de ${amount} pour ${description} est toujours valide.\n` +
-    `Consultez-le et répondez ici :\n${url}`,
+    `${business} : votre soumission de ${amount} pour ${description} est toujours valide.\n` +
+    `Consultez-la et répondez ici :\n${url}`,
 };
 
 /** With several prices the text says how many, and the lowest. */

@@ -106,7 +106,7 @@ const OPENERS = list(
    cependant pourtant quand où quel quelle quels quelles qui que quoi pourquoi comment si comme car parce depuis pour par
    avec sans dans sur sous vers chez avant après pendant selon entre voulez pouvez pourriez devez faut est sont était
    étaient sera a ont avait eu y c ça cela ceci en au aux dès tâche tâches client clients cliente appel appels messagerie
-   texto textos message messages note notes conversation conversations paiement paiements demande demandes devis équipe
+   texto textos message messages note notes conversation conversations paiement paiements demande demandes devis soumission soumissions équipe
    membre membres total montant statut raison réponse question résumé liste résultat résultats détail détails brouillon nom
    noms numéro numéros adresse téléphone heure date jour semaine mois priorité titre description commentaire commentaires
    élément éléments personne personnes quelque quelqu chose malheureusement apparemment actuellement maintenant déjà encore
@@ -327,7 +327,7 @@ const OWN_THINGS = list(
    thing things anything something either schedule planner times transcripts due payment payments loonext instructions
    different shorter longer short long quick full whole less further wider broader elsewhere
    brouillon brouillons rappel rappels réponse réponses résumé résumés détail détails application appli tâche tâches client clients cliente texto textos
-   message messages appel appels demande demandes devis équipe membre membres commentaire commentaires version
+   message messages appel appels demande demandes devis soumission soumissions équipe membre membres commentaire commentaires version
    question option options heure jour semaine adresse téléphone numéro nom titre montant statut priorité reste suite
    recherche tard autrement différent différente court courte long longue complet complète fois`,
 );
@@ -841,7 +841,7 @@ const HOLDS = /\b(?:you have(?! to\b)|you['’]ve got|there is|there are|there['
 const RECORDS = list(
   `task tasks customer customers client clients voicemail voicemails conversation conversations payment payments invoice
    invoices quote quotes appointment appointments crew
-   tâche tâches cliente clientes messagerie paiement paiements facture factures devis équipe rendez-vous`,
+   tâche tâches cliente clientes messagerie paiement paiements facture factures devis soumission soumissions équipe rendez-vous`,
 );
 /** The workspace and its people: not for Lou's own knowledge. */
 const ABOUT_US = new Set([...RECORDS, ...list("you your yours we our ours team vous votre vos nous notre nos tu ton ta tes")]);

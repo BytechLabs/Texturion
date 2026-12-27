@@ -13,7 +13,7 @@ describe(QuotePage, () => {
   it("shows the French withdrawal and removes the option to accept", () => {
     render(<QuotePage quote={{ locale: "fr-CA", withdrawn: true, status: "withdrawn" }} />);
 
-    expect(screen.getByRole("heading", { name: "L’entreprise a retiré ce devis" }).tagName).toBe("H1");
+    expect(screen.getByRole("heading", { name: "L’entreprise a retiré cette soumission" }).tagName).toBe("H1");
     expect(screen.getByRole("main").lang).toBe("fr-CA");
     expect(screen.queryByRole("button")).toBeNull();
   });
@@ -34,7 +34,7 @@ describe(QuotePage, () => {
       accept_token: "test-accept-credential",
     }} />);
 
-    const submit = screen.getByRole("button", { name: "Accepter ce devis" });
+    const submit = screen.getByRole("button", { name: "Accepter cette soumission" });
     expect(submit).toHaveProperty("disabled", true);
     fireEvent.change(screen.getByRole("textbox", { name: "Votre nom" }), {
       target: { value: "  Camille Martin  " },

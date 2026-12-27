@@ -109,8 +109,8 @@
         "body": "Press a quote with no answer to note that they said yes. A quote, a reminder or a payment request that never reached your customer says so now, and “Send again” tries once more."
       },
       "fr": {
-        "title": "Relancez un devis depuis Pour vous",
-        "body": "Touchez un devis sans réponse pour noter un oui. Un devis, un rappel ou une demande de paiement qui n’a jamais atteint votre client le dit maintenant, et « Renvoyer » réessaie."
+        "title": "Relancez une soumission depuis Pour vous",
+        "body": "Touchez une soumission sans réponse pour noter un oui. Une soumission, un rappel ou une demande de paiement qui n’a jamais atteint votre client le dit maintenant, et « Renvoyer » réessaie."
       }
     },
     {
@@ -161,8 +161,8 @@
         "body": "Offer up to three prices, and the customer picks one. Tick “Remind them after 3 and 7 days”: the reminders stop when they answer. If they say yes in a call, press the quote and choose “They said yes”."
       },
       "fr": {
-        "title": "Les devis font leur propre suivi",
-        "body": "Proposez jusqu’à trois prix : le client en choisit un. Les rappels après 3 et 7 jours s’arrêtent quand il répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui »."
+        "title": "Les soumissions font leur propre suivi",
+        "body": "Proposez jusqu’à trois prix : le client en choisit un. Les rappels après 3 et 7 jours s’arrêtent quand il répond. S’il dit oui au téléphone, touchez la soumission et choisissez « Le client a dit oui »."
       }
     },
     {
@@ -253,7 +253,7 @@
       },
       "fr": {
         "title": "Voyez d’abord ce qu’il faut au client",
-        "body": "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit."
+        "body": "Une ligne sous son nom le dit : soumission sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit."
       }
     },
     {
@@ -292,7 +292,7 @@
       },
       "fr": {
         "title": "La fiche d’un client, d’un coup d’œil",
-        "body": "Ce que vous savez est en haut, puis ses tâches, photos, appels et activités. Appuyez sur Nouveau pour un devis, même sans lui avoir jamais écrit. Payé comptant ou par chèque? Marquez-le comme payé."
+        "body": "Ce que vous savez est en haut, puis ses tâches, photos, appels et activités. Appuyez sur Nouveau pour une soumission, même sans lui avoir jamais écrit. Payé comptant ou par chèque? Marquez-le comme payé."
       }
     },
     {

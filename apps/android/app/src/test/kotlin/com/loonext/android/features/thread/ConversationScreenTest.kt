@@ -418,10 +418,10 @@ class ConversationScreenTest {
         val given = full()
         show(Given(given.texts, given.events, given.payments, listOf(severalPrices("draft")), given.tasks), locale = "fr-CA", fontScale = 1.6f)
         press("depuis")
-        press("Devis de")
+        press("Soumission de")
         waitFor("Tankless heater")
         shoot("thread-several-prices-menu-fr")
-        compose.onNodeWithText("Supprimer le devis").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Supprimer la soumission").performScrollTo().assertIsDisplayed()
         press("Modifier")
         waitFor("Envoyer pour")
         shoot("thread-three-prices-fr")
@@ -429,7 +429,7 @@ class ConversationScreenTest {
         compose.onNodeWithText("Enregistrer le brouillon").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Annuler").performScrollTo().performClick()
         waitUntil { !shows("Envoyer pour") }
-        waitFor("Devis de")
+        waitFor("Soumission de")
     }
 
     @Test @Config(qualifiers = "w320dp-h700dp-xhdpi")
