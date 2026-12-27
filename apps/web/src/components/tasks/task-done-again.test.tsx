@@ -57,13 +57,13 @@ describe("a finished task", () => {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
     fireEvent.keyDown(again, { key: "Enter" });
-    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["In 3 months", "In 6 months", "In a year"]);
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Every 3 months", "Every 6 months", "Every year"]);
   });
 
   it("makes the next one without booking it, and Undo takes it back", async () => {
     open(finished);
     fireEvent.keyDown(await screen.findByRole("button", { name: "Do this again" }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("menuitem", { name: "In a year" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Every year" }));
     await waitFor(() => expect(saved()).toEqual([
       { repeat: { kind: "after_done", unit: "month", every: 12, ends: { kind: "never" }, books_itself: false } },
     ]));

@@ -12027,7 +12027,7 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 
 A furnace is serviced once a year and gutters are cleaned twice, and for a small business that is the easiest work there is to sell. It has to happen at the moment the work is finished, since nobody goes back to a finished task to fill in "Repeat". That form had 21 choices, and a finished task offered it beside "Add due date" and "Assign someone".
 
-- **A finished task offers one thing: "Do this again"**, in 3 months, 6 months or a year. It takes the place of the due date, the people and the repeat, which say nothing about work that is over.
+- **A finished task offers one thing: "Do this again"**, every 3 months, every 6 months or every year. It takes the place of the due date, the people and the repeat, which say nothing about work that is over.
 - **The next one is a task of its own**, with the same customer, address, details and people, due on that day. It comes back each time after it is done, until somebody stops it.
 - **It has a day and no visit.** Nobody can promise nine o'clock a year ahead, so it is agreed with the customer first. A repeat with visits (D242) still books itself.
 - **Both ends show the other.** The finished one says "Next one Dec 27, 2027" and the one that came back says "Last done Dec 27, 2026". Pressing it opens the other task, with its notes and photos. That line takes the place of the rule on a finished task.

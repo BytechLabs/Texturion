@@ -501,7 +501,7 @@ struct TaskFields: View {
             ForEach(taskAgainAfter, id: \.self) { months in
                 Button(
                     months == 12
-                        ? text("contactsTasks.againYear")
+                        ? text("contactsTasks.everyYear")
                         : text("contactsTasks.againMonths", ["count": String(months)])
                 ) { again(months) }
             }

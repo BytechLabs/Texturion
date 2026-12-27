@@ -391,7 +391,7 @@ private fun AgainMenu(onAgain: (months: Int) -> Unit) {
             onDismiss = { open = false },
             actions = AGAIN_AFTER.map { months ->
                 if (months == 12) {
-                    RecordAction("$months", "contactsTasks.againYear", ActionGroup.STATE)
+                    RecordAction("$months", "contactsTasks.everyYear", ActionGroup.STATE)
                 } else {
                     RecordAction("$months", "contactsTasks.againMonths", ActionGroup.STATE, count = months)
                 }

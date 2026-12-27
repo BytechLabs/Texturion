@@ -326,7 +326,7 @@ function AgainMenu({ onAgain }: { onAgain: (months: number) => void }) {
       <DropdownMenuContent align="start">
         {AGAIN_AFTER.map((months) => (
           <DropdownMenuItem key={months} onSelect={() => onAgain(months)}>
-            {months === 12 ? t("tasks.againYear") : t("tasks.againMonths", { count: months })}
+            {months === 12 ? t("tasks.everyYear") : t("tasks.againMonths", { count: months })}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

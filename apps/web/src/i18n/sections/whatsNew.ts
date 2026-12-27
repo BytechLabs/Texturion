@@ -2,8 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
-  doThisAgainTitle: "Do this again next year",
-  doThisAgainBody: "Finished a yearly service? Open the task, press Do this again and pick 3 months, 6 months or a year. It comes back by itself, with the customer, the address and your details, and it opens the last one with its photos.",
+  doThisAgainTitle: "Yearly work comes back by itself",
+  doThisAgainBody: "Finished a yearly service? Open the task, press Do this again and pick every 3 months, every 6 months or every year. It comes back by itself with the customer and the address, and opens the last one with its photos.",
   weekCarriesOnTitle: "Next week from last week",
   weekCarriesOnBody: "Work that ran for several days goes on. Open next week in the Planner and press Book all: those tasks come first, with the same days, hours and people. Untick what is finished, and book the rest in one press.",
   clocksThatStoppedTitle: "The right hour in Western Canada",
@@ -29,8 +29,8 @@ export const whatsNewEn = {
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
-  doThisAgainTitle: "À refaire l’an prochain",
-  doThisAgainBody: "Un entretien annuel est terminé? Ouvrez la tâche, touchez Refaire cette tâche et choisissez 3 mois, 6 mois ou un an. Elle reviendra d’elle-même avec le client et l’adresse, et ouvrira la dernière avec ses photos.",
+  doThisAgainTitle: "L’entretien annuel revient tout seul",
+  doThisAgainBody: "Un entretien annuel est terminé? Ouvrez la tâche, touchez Refaire cette tâche, puis tous les 3 mois, tous les 6 mois ou chaque année. Elle revient avec le client et l’adresse, et ouvre la dernière avec ses photos.",
   weekCarriesOnTitle: "La semaine prochaine, comme celle d’avant",
   weekCarriesOnBody: "Un travail de plusieurs jours continue. Ouvrez la semaine prochaine dans le Planificateur et touchez Tout planifier : mêmes jours, mêmes heures, mêmes personnes. Décochez ce qui est terminé et planifiez le reste.",
   clocksThatStoppedTitle: "La bonne heure dans l’Ouest canadien",

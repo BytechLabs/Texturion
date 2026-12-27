@@ -547,39 +547,40 @@ class TaskDetailTest {
         compose.onNodeWithText("Due today").assertExists()
     }
 
+    private val furnace = """"assignee_ids":["usr_2"],"contact":{"id":"p1","name":"Maria Alvarez"},"contact_id":"p1","addr_street":"14 Birch Lane","description":"Filter is 16 x 25. The key is with the neighbour.""""
+    private val done = """"done":true,"status":"done""""
+    private val yearly = """"repeat":{"id":"s1","kind":"after_done","unit":"month","every":12,"ends":{"kind":"never"}}"""
+    private val nextYear = LocalDate.now().plusYears(1)
+    private val nextOne = """"next_task":{"id":"t9","due_on":"$nextYear"}"""
+
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `finished work offers to do it again, in place of what plans open work`() {
-        show(
-            """"done":true,"status":"done","assignee_ids":["usr_2"],"description":"Filter is 16 x 25. The key is with the neighbour."""",
-            """"contact":{"id":"p1","name":"Maria Alvarez"},"contact_id":"p1","addr_street":"14 Birch Lane"""",
-        )
+        show(furnace, done)
         listOf("Repeat", "Add due date", "Book a time").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         press("Do this again")
-        waitForText("In a year")
+        waitForText("Every year")
         compose.keepPicture("do-again")
-        press("In a year")
+        server.task = TaskTestServer.task("Fix the sink", furnace, done, yearly, nextOne)
+        press("Every year")
         waitForText("It comes back by itself.")
         assertEquals(
             """PATCH /v1/tasks/t1 {"repeat":{"kind":"after_done","unit":"month","every":12,"ends":{"kind":"never"},"books_itself":false}}""",
             server.sent.single(),
         )
+        waitForText("Next one")
+        compose.keepPicture("next-one")
         press("Undo")
         waitForSent(2)
         assertEquals("""PATCH /v1/tasks/t1 {"repeat":null}""", server.sent.last())
     }
 
-    private val yearly = """"repeat":{"id":"s1","kind":"after_done","unit":"month","every":12,"ends":{"kind":"never"}}"""
-
     @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `once it is done it says when the next one is, and opens it`() {
-        val nextYear = LocalDate.now().year + 1
-        show(""""done":true,"status":"done","assignee_ids":["usr_2"],"next_task":{"id":"t9","due_on":"$nextYear-12-31"}""", yearly)
+        show(furnace, done, yearly, nextOne)
         compose.onNodeWithText("after it's done", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Do this again").assertDoesNotExist()
-        compose.keepPicture("next-one")
-        compose.onNode(hasText("Next one Dec 31, $nextYear") and hasClickAction()).performClick()
+        compose.onNode(hasText("Next one", substring = true) and hasClickAction()).assertTextContains("${nextYear.year}", substring = true).performClick()
         assertEquals(listOf("task t9"), opened)
     }
 
@@ -587,11 +588,7 @@ class TaskDetailTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `the one that came back says when it was done last, and opens that`() {
         val lastYear = LocalDate.now().year - 1
-        show(
-            """"due_on":"${LocalDate.now()}","assignee_ids":["usr_2"],"last_task":{"id":"t0","done_at":"$lastYear-01-15T18:00:00Z"}""",
-            """"contact":{"id":"p1","name":"Maria Alvarez"},"contact_id":"p1","addr_street":"14 Birch Lane"""",
-            yearly,
-        )
+        show(furnace, yearly, """"due_on":"${LocalDate.now()}","last_task":{"id":"t0","done_at":"$lastYear-01-15T18:00:00Z"}""")
         waitForText("Repeats 1 year after it's done")
         compose.keepPicture("last-one")
         compose.onNode(hasText("Last done Jan 15, $lastYear") and hasClickAction()).performClick()

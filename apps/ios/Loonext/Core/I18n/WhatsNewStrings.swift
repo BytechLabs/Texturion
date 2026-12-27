@@ -3,8 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
-            "whatsNew.doThisAgainTitle": "Do this again next year",
-            "whatsNew.doThisAgainBody": "Finished a yearly service? Open the task, press Do this again and pick 3 months, 6 months or a year. It comes back by itself, with the customer, the address and your details, and it opens the last one with its photos.",
+            "whatsNew.doThisAgainTitle": "Yearly work comes back by itself",
+            "whatsNew.doThisAgainBody": "Finished a yearly service? Open the task, press Do this again and pick every 3 months, every 6 months or every year. It comes back by itself with the customer and the address, and opens the last one with its photos.",
             "whatsNew.weekCarriesOnTitle": "Next week from last week",
             "whatsNew.weekCarriesOnBody": "Work that ran for several days goes on. Open next week in the Planner and press Book all: those tasks come first, with the same days, hours and people. Untick what is finished, and book the rest in one press.",
             "whatsNew.clocksThatStoppedTitle": "The right hour in Western Canada",
@@ -29,8 +29,8 @@ enum WhatsNewStrings {
             "whatsNew.forYouInOneListBody": "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
         ],
         frCA: [
-            "whatsNew.doThisAgainTitle": "À refaire l’an prochain",
-            "whatsNew.doThisAgainBody": "Un entretien annuel est terminé? Ouvrez la tâche, touchez Refaire cette tâche et choisissez 3 mois, 6 mois ou un an. Elle reviendra d’elle-même avec le client et l’adresse, et ouvrira la dernière avec ses photos.",
+            "whatsNew.doThisAgainTitle": "L’entretien annuel revient tout seul",
+            "whatsNew.doThisAgainBody": "Un entretien annuel est terminé? Ouvrez la tâche, touchez Refaire cette tâche, puis tous les 3 mois, tous les 6 mois ou chaque année. Elle revient avec le client et l’adresse, et ouvre la dernière avec ses photos.",
             "whatsNew.weekCarriesOnTitle": "La semaine prochaine, comme celle d’avant",
             "whatsNew.weekCarriesOnBody": "Un travail de plusieurs jours continue. Ouvrez la semaine prochaine dans le Planificateur et touchez Tout planifier : mêmes jours, mêmes heures, mêmes personnes. Décochez ce qui est terminé et planifiez le reste.",
             "whatsNew.clocksThatStoppedTitle": "La bonne heure dans l’Ouest canadien",

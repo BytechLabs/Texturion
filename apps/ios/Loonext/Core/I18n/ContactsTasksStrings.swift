@@ -784,8 +784,7 @@ enum ContactsTasksStrings {
             // Repeat (#693)
             "contactsTasks.repeat": "Repeat",
             "contactsTasks.doAgain": "Do this again",
-            "contactsTasks.againMonths": "In {count} months",
-            "contactsTasks.againYear": "In a year",
+            "contactsTasks.againMonths": "Every {count} months",
             "contactsTasks.againSet": "It comes back by itself.",
             "contactsTasks.nextOne": "Next one {when}",
             "contactsTasks.lastDone": "Last done {when}",
@@ -1602,8 +1601,7 @@ enum ContactsTasksStrings {
             // Repeat (#693)
             "contactsTasks.repeat": "Répéter",
             "contactsTasks.doAgain": "Refaire cette tâche",
-            "contactsTasks.againMonths": "Dans {count} mois",
-            "contactsTasks.againYear": "Dans un an",
+            "contactsTasks.againMonths": "Tous les {count} mois",
             "contactsTasks.againSet": "Elle reviendra d'elle-même.",
             "contactsTasks.nextOne": "La prochaine : {when}",
             "contactsTasks.lastDone": "Dernière fois : {when}",
