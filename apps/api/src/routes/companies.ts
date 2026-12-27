@@ -23,6 +23,11 @@ import {
   AUTOMATIC_TEXT_KEYS,
   companySettingDefault,
   CREW_SIZE_BUCKETS,
+  FRONT_DESK_DEFAULT_QUESTIONS,
+  FRONT_DESK_KINDS,
+  FRONT_DESK_MAX_QUESTIONS,
+  frontDeskDefaultText,
+  frontDeskProblem,
   isValidBusinessHours,
   isValidHoursExceptions,
   LOCALES,
@@ -34,6 +39,7 @@ import {
   screenBusinessName,
   SIGNUP_SOURCES,
 } from "@loonext/shared";
+import type { FrontDeskKind, FrontDeskProblem, FrontDeskQuestion } from "@loonext/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 
@@ -64,6 +70,7 @@ import {
   withBillingRedacted,
   withCallerIdDerived,
   withEmergencyDerived,
+  withFrontDeskDerived,
   withIdentificationDerived,
   withLifecycleActions,
   withMctbDerived,
@@ -308,6 +315,10 @@ export const patchSchema = z
     // calls ring the browser, never a cell.
     mctb_enabled: z.boolean().optional(),
     mctb_message: z.string().trim().max(1000).nullable().optional(),
+    // D295: the front desk. A question that can't be one plain text is refused.
+    front_desk_enabled: z.boolean().optional(),
+    front_desk_questions: z.array(z.object({ kind: z.enum(FRONT_DESK_KINDS), text: z.string().trim().max(1000) }))
+      .min(1).max(FRONT_DESK_MAX_QUESTIONS).nullable().optional(),
     // D43 Calls v2 (O/A): the voicemail greeting is owner-authored TTS text
     // (null clears back to the honest default); call screening is the carrier
     // verdict routing choice; CNAM is the caller-ID pair — the ≤15-char
@@ -435,6 +446,8 @@ export const patchSchema = z
       body.push_include_content !== undefined ||
       body.mctb_enabled !== undefined ||
       "mctb_message" in body ||
+      body.front_desk_enabled !== undefined ||
+      "front_desk_questions" in body ||
       "voicemail_greeting" in body ||
       "voicemail_greeting_id" in body ||
       body.after_hours_calls !== undefined ||
@@ -451,6 +464,27 @@ export const patchSchema = z
       body.tags_locked !== undefined,
     { error: "Provide at least one field to update." },
   );
+
+const QUESTION_REFUSALS: Record<FrontDeskProblem, [message: string, key: string]> = {
+  empty: ["Write what to ask.", "apiRefusals.questionEmpty"],
+  link: ["A question can't have a link in it.", "apiRefusals.questionLink"],
+  field: ["A question can't have a field such as {first_name} in it.", "apiRefusals.questionField"],
+  long: ["That question is too long for one text message.", "apiRefusals.questionLong"],
+};
+
+/** The owner's questions as they are kept. One in the product's words is kept as its kind, so each customer reads their own language. */
+function storedQuestions(questions: { kind: FrontDeskKind; text: string }[] | null): FrontDeskQuestion[] | null {
+  if (!questions) return null;
+  const stored = questions.map(({ kind, text }) => {
+    const problem = frontDeskProblem(text);
+    if (problem) {
+      const [message, key] = QUESTION_REFUSALS[problem];
+      throw new ApiError("validation_failed", message, { key });
+    }
+    return { kind, text: LOCALES.some((locale) => frontDeskDefaultText(kind, locale) === text) ? null : text };
+  });
+  return JSON.stringify(stored) === JSON.stringify(FRONT_DESK_DEFAULT_QUESTIONS) ? null : stored;
+}
 
 /**
  * #309/#278 — a greeting id must belong to the workspace selecting it.
@@ -842,6 +876,8 @@ export const AUDITED_COMPANY_SETTINGS = [
   "widget_number_id",
   "mctb_enabled",
   "mctb_message",
+  "front_desk_enabled",
+  "front_desk_questions",
   "emergency_keyword_enabled",
   "emergency_reply_enabled",
   "emergency_keywords",
@@ -1132,6 +1168,8 @@ companiesRoutes.patch("/company", requireCapability("settings.manage"), async (c
         ? body.mctb_message
         : null;
   }
+  if (body.front_desk_enabled !== undefined) patch.front_desk_enabled = body.front_desk_enabled;
+  if ("front_desk_questions" in body) patch.front_desk_questions = storedQuestions(body.front_desk_questions ?? null);
   // D43 Calls v2 settings. Empty greeting clears to null (the voicemail then
   // speaks the honest default built from the company name).
   if ("voicemail_greeting" in body) {
@@ -1441,7 +1479,9 @@ companiesRoutes.patch("/company", requireCapability("settings.manage"), async (c
           withEmergencyDerived(
             withMctbDerived(
               withAwayDerived(
-                withIdentificationDerived(withLifecycleActions(withMoneyBack(company, c.get("role")), c.get("role"))),
+                withFrontDeskDerived(
+                  withIdentificationDerived(withLifecycleActions(withMoneyBack(company, c.get("role")), c.get("role"))),
+                ),
               ),
             ),
           ),

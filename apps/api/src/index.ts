@@ -35,6 +35,7 @@ import { servesRigRoutes } from "./environments/policy";
 import { callerNetwork } from "./public-links/guard";
 import { geocodeContactsJob, geocodeTasksJob } from "./geocode/jobs";
 import { runLeadChaseJob } from "./notifications/lead-chase";
+import { runFrontDeskJob } from "./messaging/front-desk";
 import { runQuoteReminderJob } from "./messaging/quote-reminders";
 import { runScheduledSendJob } from "./messaging/scheduled-send";
 import { runPendingInboundNotifications } from "./notifications/pending-inbound";
@@ -705,6 +706,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     // a Telnyx stall in the carrier-bound job below must not delay it.
     job("job:batch-flush", runBatchFlush),
     job("job:pending-inbound-notifications", runPendingInboundNotifications),
+    job("job:front-desk", runFrontDeskJob),
     job("job:scheduled-send", runScheduledSendJob),
   ],
   // Webhook sweeper: replay unprocessed webhook_events (both providers).

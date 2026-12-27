@@ -61,6 +61,12 @@
   },
   {
     "table": "companies",
+    "key": "front_desk_enabled",
+    "value": false,
+    "revenue": false
+  },
+  {
+    "table": "companies",
     "key": "caller_id_lookup",
     "value": true,
     "revenue": false
@@ -206,6 +212,12 @@
   {
     "table": "companies",
     "key": "mctb_message",
+    "value": null,
+    "revenue": false
+  },
+  {
+    "table": "companies",
+    "key": "front_desk_questions",
     "value": null,
     "revenue": false
   },

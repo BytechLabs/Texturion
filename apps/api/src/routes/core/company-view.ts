@@ -10,12 +10,16 @@ import {
   effectiveEmergencyMessage,
   effectiveMctbMessage,
   emergencyReplyBody,
+  FRONT_DESK_KINDS,
+  frontDeskDefaultText,
+  frontDeskQuestions,
   identificationSuffix,
   resolveLocale,
   roleHasCapability,
   seatLimit,
   stateMachines,
 } from "@loonext/shared";
+import type { FrontDeskKind } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { moneyBackOf } from "../../billing/money-back";
@@ -23,6 +27,7 @@ import type { MoneyBack } from "../../billing/money-back";
 import { owesUsRegistration, registrationRowSubmittable } from "../../billing/registration-draft";
 import type { RegistrationRow as RegistrationDraftRow } from "../../billing/registration-draft";
 import type { Env } from "../../env";
+import { applySendMergeFields } from "../../messaging/merge";
 import { needsYou } from "../../telnyx/needs-you";
 import type { EnablementState, NeedsYou, NumberState, TransferState } from "../../telnyx/needs-you";
 import { effectiveCnamDisplayName } from "../../telnyx/voice";
@@ -101,6 +106,8 @@ export const COMPANY_COLUMNS =
   // FEATURE-GAPS voice wave: missed-call text-back settings. (D43 deleted
   // forward_to_cell — the browser is the phone; the column is dropped.)
   "mctb_enabled,mctb_message," +
+  // D295: the front desk's switch and the owner's own questions.
+  "front_desk_enabled,front_desk_questions," +
   // #393: whether a first outbound message carries sender identification.
   // Default false — D4's 2026-07 reversal stands until an owner opts in.
   "first_message_identification," +
@@ -283,6 +290,22 @@ export function withAwayDerived<T extends Record<string, unknown>>(
     ...company,
     away_effective_message: effective.message,
     away_message_is_custom: effective.custom,
+  };
+}
+
+/** D295: what the front desk will ask, word for word, what each kind starts as, and its thank you. */
+export function withFrontDeskDerived<T extends Record<string, unknown>>(company: T) {
+  const locale = resolveLocale(null, company.locale as string | null | undefined);
+  const defaults = Object.fromEntries(FRONT_DESK_KINDS.map((kind) => [kind, frontDeskDefaultText(kind, locale) ?? ""])) as
+    Record<FrontDeskKind, string>;
+  return {
+    ...company,
+    front_desk_effective_questions: frontDeskQuestions(company.front_desk_questions)
+      .map(({ kind, text }) => ({ kind, text: text ?? defaults[kind] })),
+    front_desk_default_texts: defaults,
+    front_desk_thanks: applySendMergeFields(copyFor(locale).frontDeskThanks, {
+      businessName: typeof company.name === "string" ? company.name : null,
+    }),
   };
 }
 
@@ -547,7 +570,9 @@ export async function loadCompanyView(
           withEmergencyDerived(
             withMctbDerived(
               withAwayDerived(
-                withIdentificationDerived(withLifecycleActions(withMoneyBack(company, caller.role), caller.role)),
+                withFrontDeskDerived(
+                  withIdentificationDerived(withLifecycleActions(withMoneyBack(company, caller.role), caller.role)),
+                ),
               ),
             ),
           ),

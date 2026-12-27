@@ -441,6 +441,11 @@ export async function claimMessageRetry(
         key: "apiRefusals.offerOld",
       });
     }
+    if (result.error === "front_desk") {
+      throw new ApiError("conflict", "The front desk asked this at another time. Write to them yourself.", {
+        key: "apiRefusals.frontDeskOld",
+      });
+    }
     if (result.error === "opt_out_unresolved") {
       throw new ApiError(
         "conflict",
