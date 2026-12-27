@@ -113,6 +113,8 @@ import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.CallOutcome
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.ContactSummary
+import com.loonext.android.core.model.SearchContactHit
+import com.loonext.android.core.model.SearchConversationHit
 import com.loonext.android.core.model.ConversationListItem
 import com.loonext.android.core.model.ConversationSnippet
 import com.loonext.android.core.model.Page
@@ -137,6 +139,8 @@ import com.loonext.android.features.contacts.ContactsSnapshot
 import com.loonext.android.features.contacts.ContactsTab
 import com.loonext.android.features.inbox.GettingStartedCard
 import com.loonext.android.features.inbox.InboxAuditBody
+import com.loonext.android.features.inbox.SearchContactRow
+import com.loonext.android.features.inbox.SearchConversationRow
 import com.loonext.android.features.inbox.StartedAudience
 import com.loonext.android.features.inbox.ownerSteps
 import com.loonext.android.features.settings.SettingsIndex
@@ -168,6 +172,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okio.Buffer
+import org.junit.Assert.assertEquals
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -718,6 +723,28 @@ class IssueEvidenceScreenshotTest {
         unsentCount = { 0 },
         onOpen = {},
     )
+
+    // --- 4b. search-signs: who doesn't want texts is said on a found text too ---------------
+
+    @Test fun `search says who is blocked or opted out`() = shoot("search-signs", dark = false, heightDp = 420, afterShow = {
+        assertEquals(2, compose.onAllNodes(hasText("Opted out")).fetchSemanticsNodes().size)
+        assertEquals(1, compose.onAllNodes(hasText("Blocked")).fetchSemanticsNodes().size)
+    }) {
+        fun text(name: String, phone: String, words: String, optedOut: Boolean = false) = SearchConversationHit(
+            id = name, status = "open", opted_out = optedOut, last_message_at = "2026-07-15T18:00:00Z",
+            contact = ContactSummary(id = name, name = name, phone_e164 = phone), matched_message_id = name,
+            matched_at = "2026-07-15T18:00:00Z", direction = "inbound", snippet = words,
+        )
+        Column(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
+            SearchConversationRow(text("Dana Whitcomb", "+14155550134", "Can you quote the <b>fence</b> too?"), blocked = false)
+            SearchConversationRow(text("Hugo Marchand", "+14155550109", "The <b>fence</b> is done, thanks", optedOut = true), blocked = false)
+            SearchConversationRow(text("Bartholomew Featherstonehaugh", "+14155550102", "Cheap <b>fence</b> paint, call now"), blocked = true)
+            SearchContactRow(
+                SearchContactHit(id = "p", name = "Hugo Marchand", phone_e164 = "+14155550109", matched_line = "9 Fence Road", opted_out = true),
+                blocked = false, onClick = {},
+            )
+        }
+    }
 
     // --- 5. settings-search -----------------------------------------------------------
 

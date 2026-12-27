@@ -433,11 +433,12 @@ export function CommandPalette() {
                 }
               >
                 <Inbox className="size-4" strokeWidth={1.75} />
-                <span className="min-w-0 flex-1 truncate">
-                  <span className="font-medium">
+                <span className="flex min-w-0 flex-1 items-center gap-2">
+                  <span className="max-w-[60%] shrink-0 truncate font-medium">
                     {contactDisplayName(hit.contact)}
                   </span>
-                  <span className="ml-2 text-muted-foreground">
+                  <ContactSigns contact={{ ...hit.contact, opted_out: hit.opted_out }} />
+                  <span className="truncate text-muted-foreground">
                     {plainSnippet(hit.snippet)}
                   </span>
                 </span>
