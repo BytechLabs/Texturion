@@ -3,7 +3,7 @@ import XCTest
 
 @testable import Loonext
 
-/// Pictures of the inbox, Tasks and Calls under the header each really has: in English on an
+/// Pictures of the inbox, Tasks, Calls and Settings under the header each really has: in English on an
 /// ordinary phone, and in French on the narrowest one.
 @MainActor
 final class MainScreenPicturesTests: XCTestCase {
@@ -99,6 +99,16 @@ final class MainScreenPicturesTests: XCTestCase {
                 "calls\(phone.name)", width: phone.width, height: 800, locale: phone.locale
             ) { _ in
                 callLogFixture()
+            }
+        }
+    }
+
+    func testTheSettings() async throws {
+        for phone in phones {
+            try await keepPictures(
+                "settings\(phone.name)", width: phone.width, height: 1500, locale: phone.locale
+            ) { _ in
+                settingsIndexFixture()
             }
         }
     }

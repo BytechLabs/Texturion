@@ -42,6 +42,16 @@ final class SettingsGroupsTests: XCTestCase {
         }
     }
 
+    func testEveryTitleAndHeadingHasItsOwnFrench() {
+        // These are the same words in French.
+        let same = ["settingsMore.sectionAi", "settingsMore.sectionNotifications", "settingsMore.groupMessages"]
+        for key in ["shell.settings"] + SettingsSection.allCases.map(\.titleKey) + SettingsGroup.allCases.map(\.titleKey) {
+            let french = AppStrings.frCA[key]
+            XCTAssertNotNil(french, key)
+            XCTAssertEqual(french == AppStrings.en[key], same.contains(key), key)
+        }
+    }
+
     func testAnOwnerSeesEverySectionOnceInGroupOrder() {
         let grouped = groupSettingsSections(visible("owner"))
         XCTAssertEqual(grouped.map { $0.group }, SettingsGroup.allCases)
