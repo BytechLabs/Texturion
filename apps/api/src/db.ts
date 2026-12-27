@@ -8,8 +8,10 @@ import {
   markDatabaseReachable,
   markDatabaseUnreachable,
 } from "./db-pressure";
+import { runner } from "./db/connections";
+import { answerFromDatabase, isRestRequest } from "./db/rest";
 import type { Env } from "./env";
-import { fetchWithDeadline } from "./http/deadline";
+import { deadline, fetchWithDeadline } from "./http/deadline";
 
 /**
  * One client per isolate: `getEnv` memoizes the validated Env per bindings
@@ -72,6 +74,25 @@ function isDeadline(error: unknown): boolean {
 }
 
 /**
+ * One request, answered by Postgres itself when the Worker has a way there
+ * (the `DB` binding), and over HTTP when it hasn't. Sign-in and files always go
+ * over HTTP.
+ */
+async function ask(env: Env, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  if (env.DB === undefined || input instanceof Request) {
+    return fetchWithDeadline(input, init, DB_TIMEOUT_MS);
+  }
+  const url = new URL(input);
+  if (!isRestRequest(url)) return fetchWithDeadline(input, init, DB_TIMEOUT_MS);
+  const limit = deadline(DB_TIMEOUT_MS, init?.signal);
+  try {
+    return await answerFromDatabase(url, init ?? {}, runner(env.DB.connectionString, limit.signal));
+  } finally {
+    limit.clear();
+  }
+}
+
+/**
  * Supabase client for the Worker (SPEC §3, §10): talks to Supabase over HTTP
  * (PostgREST) with the `sb_secret_` key — zero Postgres connections consumed.
  * No session persistence or token refresh (there is no user session on the
@@ -123,7 +144,7 @@ export function getDb(env: Env, observeResponse?: (response: Response) => void):
         if (databaseOverloaded()) throw new DatabaseOverloadedError();
         let response: Response;
         try {
-          response = await fetchWithDeadline(input, init, DB_TIMEOUT_MS);
+          response = await ask(env, input, init);
         } catch (error) {
           if (isDeadline(error) && markDatabaseOverloaded()) {
             throw new DatabaseOverloadedError({ cause: error });

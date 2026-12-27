@@ -46,6 +46,16 @@ export interface WorkersAi {
   ): Promise<unknown>;
 }
 
+/** A Hyperdrive binding: a pooled way to one Postgres sign-in. */
+export interface HyperdriveBinding {
+  connectionString: string;
+}
+
+const hyperdriveSchema = z.custom<HyperdriveBinding>(
+  (value) =>
+    typeof (value as HyperdriveBinding | null | undefined)?.connectionString === "string",
+);
+
 const workersAiSchema = z.custom<WorkersAi>(
   (value) => typeof (value as WorkersAi | null | undefined)?.run === "function",
 );
@@ -69,6 +79,12 @@ const envSchema = z.object({
   SUPABASE_URL: z.url(),
   SUPABASE_SECRET_KEY: z.string().min(1),
   SUPABASE_JWKS_URL: z.url(),
+  /**
+   * The server's own way into Postgres, as `api_server`, with query caching OFF:
+   * a screen has to show what was saved a moment ago. Unset, database calls go
+   * over HTTP to SUPABASE_URL instead (db.ts).
+   */
+  DB: hyperdriveSchema.optional(),
   TELNYX_API_KEY: z.string().min(1),
   TELNYX_PUBLIC_KEY: z.string().min(1),
   /**

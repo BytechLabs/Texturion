@@ -14,27 +14,15 @@
  * migration.
  */
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const ROOT = join(import.meta.dirname, "..");
-const MIGRATIONS = join(ROOT, "supabase", "migrations");
+import { migrations, reasonOf } from "./plain-postgres/migrations.mjs";
+
 const CONTAINER = "loonext_plain_pg";
 const ADMIN = "administrator";
 const IMAGE = "postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57";
-
-/** One released migration sends HTTP through pg_net. A later one removes it, and so does this. */
-const USES_PG_NET = "20261111420000_every_state_transition_is_recorded.sql";
-const REMOVES_PG_NET = "20261120123000_state_transitions_wait_in_an_outbox.sql";
-const PG_NET_EXTENSION = /^create extension if not exists pg_net with schema extensions;$/m;
-const PG_NET_STAND_IN = `
-create schema net;
-create function net.http_post(url text, body jsonb default null, params jsonb default null,
-  headers jsonb default null, timeout_milliseconds int default 1000)
-returns bigint language sql as 'select 1::bigint';
-create schema vault;
-create table vault.decrypted_secrets (name text, decrypted_secret text);`;
 
 const docker = (args, input) =>
   execFileSync("docker", args, { input, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], maxBuffer: 1 << 26 });
@@ -59,16 +47,6 @@ async function waitUntilReady() {
   throw new Error("Postgres did not start within a minute");
 }
 
-function migrationText(file) {
-  const text = readFileSync(join(MIGRATIONS, file), "utf8");
-  if (file !== USES_PG_NET) return text;
-  if (!PG_NET_EXTENSION.test(text)) throw new Error(`${file} no longer creates pg_net the way this script expects`);
-  return text.replace(PG_NET_EXTENSION, () => PG_NET_STAND_IN);
-}
-
-/** An index built concurrently can't run inside a transaction. Everything else does, whole or not at all. */
-const needsNoTransaction = (text) => /^[^-\n]*\bindex concurrently\b/im.test(text);
-
 try {
   docker(["rm", "-f", CONTAINER]);
 } catch {
@@ -85,16 +63,13 @@ sql(ADMIN, "create role postgres login createrole bypassrls;");
 sql(ADMIN, readFileSync(join(import.meta.dirname, "plain-postgres", "platform.sql"), "utf8"), "-1");
 sql(ADMIN, "create extension pgtap with schema extensions;");
 
-const files = readdirSync(MIGRATIONS).filter((file) => file.endsWith(".sql")).toSorted();
-for (const file of files) {
-  const text = migrationText(file);
+const all = migrations();
+for (const { file, text, inOnePiece } of all) {
   try {
-    sql("postgres", text, ...(needsNoTransaction(text) ? [] : ["-1"]));
-    if (file === REMOVES_PG_NET) sql("postgres", "drop schema net cascade; drop schema vault cascade;");
+    sql("postgres", text, ...(inOnePiece ? ["-1"] : []));
   } catch (error) {
-    const reason = String(error.stderr ?? error).split("\n").filter((line) => /ERROR|DETAIL|HINT|CONTEXT/.test(line));
-    console.error(`\n${file} does not run on plain Postgres:\n${reason.join("\n")}`);
+    console.error(`\n${file} does not run on plain Postgres:\n${reasonOf(error)}`);
     process.exit(1);
   }
 }
-console.log(`${files.length} migrations applied on plain Postgres, in the container ${CONTAINER}`);
+console.log(`${all.length} migrations applied on plain Postgres, in the container ${CONTAINER}`);

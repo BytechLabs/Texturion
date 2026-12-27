@@ -1,0 +1,148 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Loonext's database (issue 1501). Postgres 17 that only Cloudflare can reach,
+  and a build project that applies the migrations. Nobody holds a password for
+  the owner: every sign-in as the owner is a token that lasts fifteen minutes.
+
+Parameters:
+  Vpc:
+    Type: AWS::EC2::VPC::Id
+    Description: The network the account came with.
+  Repository:
+    Type: String
+    Default: BytechLabs/Texturion
+  FirstPassword:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: >
+      Amazon won't make a database without one. It stops working in the first
+      build, which moves the owner to tokens, so nobody needs to keep it.
+
+Resources:
+  # Hyperdrive connects from Cloudflare's published addresses:
+  # https://www.cloudflare.com/ips-v4
+  Door:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Postgres from Cloudflare only
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 173.245.48.0/20 }
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 103.21.244.0/22 }
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 103.22.200.0/22 }
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 103.31.4.0/22 }
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 141.101.64.0/18 }
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 108.162.192.0/18 }
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 190.93.240.0/20 }
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 188.114.96.0/20 }
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 197.234.240.0/22 }
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 198.41.128.0/17 }
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 162.158.0.0/15 }
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 104.16.0.0/13 }
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 104.24.0.0/14 }
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 172.64.0.0/13 }
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 131.0.72.0/22 }
+
+  Settings:
+    Type: AWS::RDS::DBParameterGroup
+    Properties:
+      Description: Loonext on Postgres 17
+      Family: postgres17
+      Parameters:
+        rds.force_ssl: "1"
+        password_encryption: scram-sha-256
+        idle_in_transaction_session_timeout: "60000"
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: loonext
+      DBName: postgres
+      Engine: postgres
+      EngineVersion: "17.12"
+      AutoMinorVersionUpgrade: true
+      DBInstanceClass: db.t4g.micro
+      StorageType: gp3
+      AllocatedStorage: "20"
+      MaxAllocatedStorage: 40
+      StorageEncrypted: true
+      MasterUsername: postgres
+      MasterUserPassword: !Ref FirstPassword
+      EnableIAMDatabaseAuthentication: true
+      PubliclyAccessible: true
+      VPCSecurityGroups: [!Ref Door]
+      DBParameterGroupName: !Ref Settings
+      # Any minute of the last 14 days can be restored.
+      BackupRetentionPeriod: 14
+      PreferredBackupWindow: 08:00-08:30
+      PreferredMaintenanceWindow: sun:09:00-sun:09:30
+      CopyTagsToSnapshot: true
+      DeletionProtection: true
+
+  MigrateRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: codebuild.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: migrate
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub "${MigrateLogs.Arn}:*"
+              # The build opens the door for its own address and shuts it again.
+              - Effect: Allow
+                Action: [ec2:AuthorizeSecurityGroupIngress, ec2:RevokeSecurityGroupIngress]
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/${Door}"
+              - Effect: Allow
+                Action: rds-db:connect
+                Resource: !Sub "arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${Database.DbiResourceId}/postgres"
+              - Effect: Allow
+                Action: ssm:GetParameters
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/loonext/*"
+
+  MigrateLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /loonext/migrate
+      RetentionInDays: 30
+
+  Migrate:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: loonext-migrate
+      Description: Applies the migrations of one commit to the database
+      ServiceRole: !GetAtt MigrateRole.Arn
+      Artifacts: { Type: NO_ARTIFACTS }
+      Source:
+        Type: GITHUB
+        Location: !Sub "https://github.com/${Repository}.git"
+        BuildSpec: scripts/amazon/migrate.buildspec.yml
+        GitCloneDepth: 1
+        ReportBuildStatus: false
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_SMALL
+        Image: aws/codebuild/amazonlinux-x86_64-standard:5.0
+        EnvironmentVariables:
+          - { Name: DOOR, Value: !Ref Door }
+          - { Name: PGHOST, Value: !GetAtt Database.Endpoint.Address }
+      LogsConfig:
+        CloudWatchLogs: { Status: ENABLED, GroupName: !Ref MigrateLogs }
+      ConcurrentBuildLimit: 1
+      TimeoutInMinutes: 60
+
+Outputs:
+  Host:
+    Value: !GetAtt Database.Endpoint.Address
+  Door:
+    Value: !Ref Door

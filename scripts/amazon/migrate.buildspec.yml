@@ -1,0 +1,11 @@
+# What docs/deploy/amazon-database.yaml's build project runs: open the door for
+# this machine, sign in as the owner with a token, migrate, shut the door.
+version: 0.2
+phases:
+  install:
+    commands:
+      - dnf install -y -q postgresql17
+      - curl -fsS -o /tmp/rds.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+  build:
+    commands:
+      - bash scripts/amazon/with-database.sh node scripts/amazon/migrate.mjs
