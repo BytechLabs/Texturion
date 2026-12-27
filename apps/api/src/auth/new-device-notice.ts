@@ -13,7 +13,7 @@
  * would be surveillance rather than security.
  *
  * Best-effort throughout, and deliberately so — it rides `waitUntil`, so a
- * Resend outage, a suppressed address or a slow lookup can never turn the
+ * email outage, a suppressed address or a slow lookup can never turn the
  * first request from a new phone into a failed one.
  */
 import { isLocale, resolveLocale } from "@loonext/shared";
@@ -23,10 +23,10 @@ import type { Context } from "hono";
 
 import type { AppEnv } from "../context";
 import { renderEmailHtml } from "../email/html";
-import { RigResendBudgetError, sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 import { afterResponse } from "../http/after-response";
-import { captureEvent, reportHandledFailure, SYSTEM_DISTINCT_ID } from "../observability/capture";
+import { reportHandledFailure } from "../observability/capture";
 import { requestClient, requestGeo } from "./request-origin";
 import type { ClientKind } from "./request-origin";
 
@@ -80,14 +80,8 @@ export function announceNewDevice(
 ): void {
   const client = requestClient(c);
   const geo = requestGeo(c);
-  const work = deliver(env, db, userId, sessionId, client, geo).catch((error: unknown) => {
-    if (error instanceof RigResendBudgetError) {
-      return captureEvent(env, "rig_resend_budget_refused", SYSTEM_DISTINCT_ID, {
-        operation: "new-device-notice",
-      });
-    }
-    return reportHandledFailure(env, "new-device-notice", error);
-  });
+  const work = deliver(env, db, userId, sessionId, client, geo).catch((error: unknown) =>
+    reportHandledFailure(env, "new-device-notice", error));
   afterResponse(c, work);
 }
 

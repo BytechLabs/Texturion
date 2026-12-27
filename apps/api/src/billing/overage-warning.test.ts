@@ -10,6 +10,7 @@ import { runOverageWarningJob } from "./overage-warning";
 import { eventsCaptured, resetCaptures } from "../test/capture-mock";
 import { countResponse, endpoint, makeHarness } from '../test/billing-support';
 import type { Harness, StubEndpoint } from '../test/billing-support';
+import { AMAZON_EMAIL, emailIn } from "../test/email-support";
 import { completeEnv, stubFetch } from "../test/support";
 
 vi.mock(import("../observability/capture"), async () =>
@@ -92,7 +93,7 @@ function endpoints(state: State): StubEndpoint[] {
       email: "owner@example.com",
     })),
     endpoint("POST", /\/rest\/v1\/email_ledger/, (call) => [call.json()]),
-    endpoint("POST", /api\.resend\.com\/emails/, () => ({ id: "email_1" })),
+    endpoint("POST", AMAZON_EMAIL, () => ({ MessageId: "email_1" })),
   ];
 }
 
@@ -105,9 +106,7 @@ function run(state: State): { harness: Harness; done: Promise<void> } {
 function sentEmails(
   harness: Harness,
 ): { subject: string; to: string[]; text: string }[] {
-  return harness
-    .callsTo("POST", /api\.resend\.com/)
-    .map((call) => call.json() as { subject: string; to: string[]; text: string });
+  return harness.callsTo("POST", AMAZON_EMAIL).map((call) => emailIn(call.json()));
 }
 
 beforeEach(() => {

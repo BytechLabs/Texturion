@@ -144,9 +144,9 @@ re-checkable by anyone, because it needs no access to the zone.
 
 | Record | Host | Status |
 |---|---|---|
-| SPF (sending) | `send.loonext.com` | ✅ `v=spf1 include:amazonses.com ~all` — Resend sends through SES, and this subdomain is the envelope sender, so SPF is checked here rather than at the root |
-| SPF (root) | `loonext.com` | ✅ `v=spf1 include:_spf.mx.cloudflare.net ~all` — Cloudflare Email Routing, for inbound. Not a Resend path and correctly does not list SES |
-| DKIM | `resend._domainkey.loonext.com` | ✅ present, 1024-bit RSA. Aligns on `loonext.com`, which is what `RESEND_FROM` (`noreply@loonext.com`) sends as |
+| SPF (sending) | `bounce.loonext.com` | ✅ `v=spf1 include:amazonses.com ~all` — this subdomain is the envelope sender, so SPF is checked here rather than at the root |
+| SPF (root) | `loonext.com` | ✅ `v=spf1 include:_spf.mx.cloudflare.net ~all` — Cloudflare Email Routing, for inbound. Correctly does not list SES |
+| DKIM | three CNAME records under `_domainkey.loonext.com` | ✅ in the Outputs of the stack `loonext-email`. They align on `loonext.com`, which is what `EMAIL_FROM` (`noreply@loonext.com`) sends as |
 | DMARC | `_dmarc.loonext.com` | ✅ `v=DMARC1; p=quarantine; rua=mailto:dmarc@loonext.com; fo=1` |
 | CAA | `loonext.com` | ✅ Google Trust Services, Let's Encrypt, SSL.com and Sectigo, plus the ones Cloudflare adds |
 
@@ -168,10 +168,10 @@ nslookup -type=TXT _dmarc.loonext.com 8.8.8.8
 
 **Nothing re-checks this for you any more.** The daily DNS check that used to
 mail about a missing record was homemade monitoring and went with D146; the
-domain's authentication status is now only in Resend's dashboard (Domains), and
+domain's authentication status is now only in Amazon, under **SES → Identities**, and
 the bounce and complaint rates are PostHog's "Limits and rates" alert. A dated
 line in this document is only true on the day it was written: DNS is edited by
-hand, at a registrar, by one person, so look at Resend's domain page after any
+hand, at a registrar, by one person, so look there after any
 DNS change.
 
 It never alerts on its own failure: a resolver that times out or answers badly
@@ -182,20 +182,20 @@ the first is how a mailbox stops being read.
 
 ### A founder action: a critical sending subdomain
 
-Separate from DMARC, and also DNS. `RESEND_FROM_CRITICAL` is wired through the
+Separate from DMARC, and also DNS. `EMAIL_FROM_CRITICAL` is wired through the
 send path and already classified against the messages that need it — the
 cancellation notice and the day-1/15/27 number-release ladder. It is unset, so
-today everything sends from `RESEND_FROM` and nothing has changed.
+today everything sends from `EMAIL_FROM` and nothing has changed.
 
 Setting it needs a SECOND authenticated subdomain (its own SPF and DKIM in
-Resend), because sending reputation is judged per DOMAIN. That is the whole
+Amazon, and its address in the policy of the sending key), because sending reputation is judged per DOMAIN. That is the whole
 point: routine notification volume — "a customer texted you", firing all day —
 is the stream whose bounces and complaints accumulate, and it must not be able
 to take down the message that tells somebody their business number is about to
 be released.
 
 ```
-RESEND_FROM_CRITICAL = "Loonext <billing@send2.loonext.com>"
+EMAIL_FROM_CRITICAL = "Loonext <billing@send2.loonext.com>"
 ```
 
 ## 5. Rotating a leaked key
@@ -212,7 +212,6 @@ the Worker to pick up a new secret; re-hit `/health` after.
 | `TELNYX_PUBLIC_KEY` | Only if Telnyx rotates the signing key | `wrangler secret put TELNYX_PUBLIC_KEY` |
 | `TELNYX_VOICE_CONNECTION_ID` | n/a — an application **id**, not a credential; nothing to leak. Changes only if you recreate the Call-Control app ([04](./04-telnyx.md) §1) | `wrangler secret put TELNYX_VOICE_CONNECTION_ID` (only after recreating the app) |
 | `POSTHOG_API_KEY` | PostHog → Project Settings → roll the project API key | `wrangler secret put POSTHOG_API_KEY` |
-| `RESEND_API_KEY` | Resend → API Keys → new key, revoke old | `wrangler secret put RESEND_API_KEY` |
 | `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY` | AWS, project loonext.email → IAM → Users → `loonext-email-sender` → create a new access key, then deactivate and delete the old one | `wrangler secret put` both |
 | `SES_EVENTS_KEY` | `openssl rand -hex 32` | `wrangler secret put SES_EVENTS_KEY`, then update the stack `loonext-email` with the same value under `EventsKey` |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare → API Tokens | Update the GitHub Actions secret |
@@ -269,7 +268,7 @@ affected leg (e.g. a Stripe test event after rotating the webhook secret).
    [05](./05-workers-deploy.md) §3) or use Cloudflare's version rollback. Migrations are **forward-only** — never `db push` a
    destructive change without a reviewed migration.
 7. **Escalation** — PostHog Error tracking issue → identify the failing call
-   (Supabase / Stripe / Telnyx / Resend), check that vendor's status page, and
+   (Supabase / Stripe / Telnyx / Amazon), check that vendor's status page, and
    confirm the relevant secret.
 
 ---

@@ -540,7 +540,7 @@
       "id": "S34",
       "name": "Emails",
       "lane": "account",
-      "far_end": "Robot mailbox (Resend, Email Routing, edge); Mailpit",
+      "far_end": "Robot mailbox (Amazon, Email Routing, edge); Mailpit",
       "runs_on": "rig",
       "runs": [
         {}

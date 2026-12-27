@@ -109,8 +109,8 @@ port = 54324
 # Uncomment to expose additional ports for testing user applications that send emails.
 # smtp_port = 54325
 # pop3_port = 54326
-# Local parity with the production sender identity (Resend custom SMTP on the
-# hosted project uses the same From name, docs/deploy/02-supabase.md §7).
+# Local parity with the production sender identity (the server uses the same From name,
+# docs/deploy/12-amazon-email.md).
 admin_email = "notifications@loonext.com"
 sender_name = "Loonext"
 

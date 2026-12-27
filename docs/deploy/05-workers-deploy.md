@@ -21,7 +21,7 @@ You should already have (from [02](./02-supabase.md)–[04](./04-telnyx.md)):
   exists in §4), restricted `STRIPE_SECRET_KEY`.
 - `TELNYX_API_KEY`, `TELNYX_PUBLIC_KEY`, `TELNYX_VOICE_CONNECTION_ID` (the
   Call-Control application id from [04](./04-telnyx.md) §1).
-- Resend key + verified `RESEND_FROM`; the PostHog project key.
+- The four Amazon email secrets ([12](./12-amazon-email.md)); the PostHog project key.
 - The two chosen origins: `APP_ORIGIN=https://app.loonext.com`,
   `API_ORIGIN=https://api.loonext.com` (PLACEHOLDERS).
 - Optionally a PostHog project API key (`POSTHOG_API_KEY`) — analytics are a
@@ -87,8 +87,10 @@ pnpm exec wrangler secret put TELNYX_PUBLIC_KEY
 pnpm exec wrangler secret put TELNYX_VOICE_CONNECTION_ID
 pnpm exec wrangler secret put STRIPE_SECRET_KEY
 pnpm exec wrangler secret put STRIPE_WEBHOOK_SECRET
-pnpm exec wrangler secret put RESEND_API_KEY
-pnpm exec wrangler secret put RESEND_FROM
+pnpm exec wrangler secret put SES_REGION
+pnpm exec wrangler secret put SES_ACCESS_KEY_ID
+pnpm exec wrangler secret put SES_SECRET_ACCESS_KEY
+pnpm exec wrangler secret put SES_EVENTS_KEY
 pnpm exec wrangler secret put POSTHOG_API_KEY
 pnpm exec wrangler secret put APP_ORIGIN
 pnpm exec wrangler secret put API_ORIGIN

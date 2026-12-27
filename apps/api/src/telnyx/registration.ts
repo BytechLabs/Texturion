@@ -19,7 +19,7 @@ import type { LocalSubscriptionStatus } from "../billing/plans";
 import { billingRecipients } from "../billing/recipients";
 import { owesUsRegistration } from "../billing/registration-draft";
 import { getDb } from "../db";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { captureException, opsNotice } from "../observability/capture";
 import { pushNumberNotice } from "../notifications/number-notice";
 import { pushRegistrationApproved } from "../notifications/registration-approved";
@@ -458,7 +458,7 @@ async function sendOperationalEmail(
     if (to.length > 0) await sendEmail(env, { to, ...copy });
   } catch (error) {
     // Emails are best-effort side effects of an already-applied transition;
-    // a Resend outage must not wedge the state machine.
+    // an email outage must not wedge the state machine.
     void captureException(env, error, { source: "api" });
   }
 }
@@ -1847,7 +1847,7 @@ export async function pollRegistrations(env: Env): Promise<PollSummary> {
 }
 
 /**
- * §11 hourly sole-prop OTP nudge: exactly one Resend nudge per brand
+ * §11 hourly sole-prop OTP nudge: exactly one email nudge per brand
  * submission, +12h after submission while the brand is still unverified
  * (`otp_nudged_at` is the idempotency stamp; submitBrand clears it on every
  * (re)submission so each 24-hour OTP window gets its own nudge).

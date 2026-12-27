@@ -87,7 +87,7 @@ names it.
 | File | What | Bundle, or where it comes from |
 |---|---|---|
 | `edge-origin` | `https://loonext-rig-edge.<acct>.workers.dev` | written once at setup, before rigd can reach the edge |
-| `guard-token-rig-api` | The `rig-api` caller token (Telnyx, Resend, FCM and AI through the guard) | `GUARD_TOKEN_RIG_API` |
+| `guard-token-rig-api` | The `rig-api` caller token (Telnyx, email, FCM and AI through the guard) | `GUARD_TOKEN_RIG_API` |
 | `stripe-secret-key` | The existing account's test-mode key (FA5 substitution); anything not `sk_test_` or `rk_test_` is refused before Stripe is contacted | `STRIPE_SECRET_KEY` (FA5) |
 | `posthog-api-key` | The production PostHog project's public key: the local API's exceptions (environment `rig`) and rigd's scenario and infrastructure events (environment `synthetic`) are sent with it | `POSTHOG_API_KEY` |
 | `posthog-personal-api-key` | A personal key that can run queries, for reading the local API's exceptions back (R00, `apiEvents`) | `POSTHOG_PERSONAL_API_KEY` |
@@ -96,7 +96,6 @@ names it.
 | `pixel-pin` | The lock PIN every AVD carries; `pixel` names the device-lane emulator `rig-pixel` | written once at setup |
 | `robot-mailbox` | The robot mailbox's address, for S34 | written once at setup |
 | `telnyx-public-key` | The account's webhook signing key, which the API checks relayed events with | `TELNYX_PUBLIC_KEY` |
-| `resend-from` | The From header for API mail, on a domain the Resend team has verified | `RESEND_FROM` |
 | `android-nonprod-google-services.json` | The nonprod app's Firebase config; also the project id the dummy service account names | `ANDROID_NONPROD_GOOGLE_SERVICES_JSON` (FA6) |
 | `firebase-project-id` | Optional: overrides the project id read from the file above | |
 | `stripe-catalog.json` | `{"STRIPE_STARTER_PRICE_ID": ...}` | made by deploy: when an id the template needs is missing, it runs `apps/api/scripts/stripe-setup.ts` (idempotent) against the account's test mode |

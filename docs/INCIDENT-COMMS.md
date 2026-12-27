@@ -161,7 +161,7 @@ So KV buys the whole acceptance criterion for zero new vendors, zero
 subscriptions, and zero recurring cost, on infrastructure already in the critical
 path.
 
-**Subscribe-by-email: none (D147).** The list, its double opt-in, the Resend
+**Subscribe-by-email: none (D147).** The list, its double opt-in, the email
 mailer and its fan-out were ours (D105) and are removed: an incident email
 system of our own is the homemade monitoring D147 rules out, and no vendor we
 already use offers subscribe-by-email. Direct email to affected owners (§2) is

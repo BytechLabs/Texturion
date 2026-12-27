@@ -5,7 +5,9 @@
   // Docker to run it.
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "types": ["@cloudflare/workers-types", "node"]
+    "types": ["@cloudflare/workers-types", "node"],
+    // fake-amazon.ts is also run by Node as it is, which needs the extension.
+    "allowImportingTsExtensions": true
   },
   "include": ["./*.ts"]
 }

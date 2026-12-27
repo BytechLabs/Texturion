@@ -465,11 +465,14 @@
   // Only non-secret plain-text configuration belongs in "vars". Every credential
   // this Worker needs (SPEC §10) is a Worker encrypted secret — `wrangler secret put`
   // in production, `.dev.vars` locally. See .dev.vars.example for the full list,
-  // including the billing bindings (API_ORIGIN, RESEND_FROM, the
+  // including the billing bindings (API_ORIGIN, the
   // STRIPE_*_PRICE_ID set printed by `pnpm stripe:setup`, and
   // STRIPE_SMS_METER_EVENT_NAME) and the §8 Web Push VAPID pair
   // (VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY) — kept as secrets alongside the
   // rest so the whole binding set has one injection path from GitHub Actions
   // (SPEC §10).
-  "vars": {}
+  "vars": {
+    // Amazon's key may send from this address and no other (D266).
+    "EMAIL_FROM": "Loonext <noreply@loonext.com>"
+  }
 }

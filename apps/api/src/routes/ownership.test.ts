@@ -16,7 +16,7 @@ import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { TestAuth } from '../test/support';
 import { ownershipRoutes } from "./ownership";
-import { resendAnswer, sentTogether } from "../test/resend-support";
+import { addSent, EMAIL_URL, sentEmail } from "../test/email-support";
 
 const env = completeEnv();
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
@@ -105,14 +105,13 @@ function stub(options: StubOptions = {}): SupabaseStub {
   return sb;
 }
 
-/** Every Resend send this test made. */
+/** Every email this test made. */
 function mailStub(): { sent: { to: string[]; subject: string }[]; route: ReturnType<typeof vi.fn> } {
-  const sent: { to: string[]; subject: string }[] = [];
+  const sent: { to: string[]; subject: string; text: string }[] = [];
   const route = vi.fn(async (url: URL, request: Request) => {
-    if (!url.href.startsWith("https://api.resend.com/emails")) return undefined;
-    const body = await request.json<(typeof sent)[number] | typeof sent>();
-    sent.push(sentTogether(body));
-    return Response.json(resendAnswer(body));
+    if (url.href !== EMAIL_URL) return undefined;
+    addSent(sent, await sentEmail(request));
+    return Response.json({ MessageId: "email_1" });
   });
   return { sent, route: route as never };
 }

@@ -29,8 +29,8 @@ import { matchEndpoint } from "./telnyx/registry";
 import { handleTelnyx } from "./telnyx/route";
 import { aiNeuronsToday, handleAi } from "./vendors/ai";
 import { handleDiag } from "./vendors/diag";
+import { handleEmail } from "./vendors/email";
 import { handleFcm, handleFcmToken, handleWebPush } from "./vendors/fcm";
-import { handleResend } from "./vendors/resend";
 
 /**
  * The guard (docs/RIG.md). One instance, in one Durable Object,
@@ -105,9 +105,9 @@ export class Guard {
       case GUARD_ROUTES.admin: {
         return handleAdmin(ctx, request, rest);
       }
-      case GUARD_ROUTES.resend: {
+      case GUARD_ROUTES.email: {
         await refuseIfKnownUnsafe(ctx);
-        return handleResend(ctx, request, rest);
+        return handleEmail(ctx, request, rest);
       }
       case GUARD_ROUTES.fcm: {
         await refuseIfKnownUnsafe(ctx);
@@ -310,7 +310,7 @@ export class Guard {
       mail: await mailSummary(ctx),
       ai_neurons_today: await aiNeuronsToday(ctx),
       vendors: {
-        resend: Boolean(ctx.config.resendKey),
+        email: Boolean(ctx.config.sesKey),
         fcm: Boolean(ctx.config.fcmServiceAccount),
         ai: Boolean(ctx.ai),
         posthog_production: Boolean(ctx.config.posthogProjectKey),

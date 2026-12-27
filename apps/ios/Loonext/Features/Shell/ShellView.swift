@@ -70,6 +70,7 @@ enum ShellRoute: Hashable {
 /// notifications screen maintains, never a parallel count that a mark-read in
 /// the feed can't reach.
 struct ShellCounts: Equatable, Sendable {
+    /// How long the list at the top of For you is.
     var forYou = 0
     var unreadConversations = 0
     var openTasks = 0
@@ -633,11 +634,9 @@ struct ShellView: View {
                 graph: graph,
                 companyId: companyId,
                 me: hydratedMe,
-                // #556: the same instance the account sheet reads, so the
-                // bell's dot and the sheet's count can never disagree.
                 readState: notifReadState,
                 onOpenNotifications: { activeSheet = .notifications },
-                onOpenCalls: { AppRouter.shared.openCalls = true }
+                onSwitchWorkspace: { root.switchWorkspace($0) }
             )
             .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
             .toolbar(.hidden, for: .tabBar)
@@ -1150,7 +1149,7 @@ struct ShellView: View {
         // resurrect a just-cleared dot (#201).
         if let badges { notifReadState.offerServerCount(badges.count) }
         counts.apply(
-            forYou: forYou.map { $0.waiting_on_you.count + $0.my_tasks.count },
+            forYou: forYou.map { $0.needsYou(now: Date()).count },
             unread: badges?.unread_conversations,
             openTasks: openTasks
         )
@@ -1172,30 +1171,19 @@ func phoneLineName(_ line: PhoneNumberSummary) -> String {
 struct PhoneLineMenu: View {
     let lines: [PhoneNumberSummary]
     let selected: PhoneNumberSummary?
-    var allowAll = false
-    var labelKey = "shell.phoneLine"
-    var allowCopy = true
-    var allNumbersKey = "shell.allPhoneLines"
     let onSelect: @MainActor (String?) -> Void
 
     @Environment(\.appLocale) private var appLocale
 
     private var options: [SelectOption<String?>] {
-        var choices: [SelectOption<String?>] = []
-        if allowAll {
-            choices.append(SelectOption(nil, title: AppStrings.translate(appLocale, allNumbersKey)))
-        }
-        for line in lines {
-            choices.append(SelectOption(line.id, title: phoneLineName(line), copyValue: allowCopy ? line.number_e164 : nil))
-        }
-        return choices
+        lines.map { SelectOption($0.id, title: phoneLineName($0), copyValue: $0.number_e164) }
     }
 
     var body: some View {
         if !lines.isEmpty {
             SelectField(
                 options: options, selected: selected?.id,
-                label: AppStrings.translate(appLocale, labelKey), onSelect: onSelect
+                label: AppStrings.translate(appLocale, "shell.phoneLine"), onSelect: onSelect
             )
         }
     }

@@ -18,6 +18,7 @@ import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { TestAuth } from '../test/support';
 import { apiKeysRoutes } from "./api-keys";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 const env = completeEnv();
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
@@ -160,9 +161,9 @@ describe("POST /v1/api-keys", () => {
     }));
     const sent: { to: string[]; subject: string; text: string }[] = [];
     stubFetch(jwksRoute(auth), sb.route, async (url, request) => {
-      if (url.href !== "https://api.resend.com/emails") return undefined;
-      sent.push(await request.json<{ to: string[]; subject: string; text: string }>());
-      return Response.json({ id: "email_1" });
+      if (url.href !== EMAIL_URL) return undefined;
+      sent.push(await sentEmail(request));
+      return Response.json({ MessageId: "email_1" });
     });
 
     const res = await apiRequest(app, env, await token(), "/v1/api-keys", {

@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { supabaseStub } from "../test/routes-harness";
 import { completeEnv, stubFetch } from "../test/support";
-import { resendRoute } from '../telnyx/test-support';
+import { emailRoute } from '../telnyx/test-support';
 import type { SentEmailCapture } from '../telnyx/test-support';
 import {
   MEANINGFUL_CHANGE_RATIO,
@@ -18,6 +18,7 @@ import {
   recapText,
   runResponseTimeRecapJob,
 } from "./monthly-recap";
+import { EMAIL_URL } from "../test/email-support";
 
 const base = {
   companyName: "Bright Spark Electrical",
@@ -160,11 +161,11 @@ describe(runResponseTimeRecapJob, () => {
     const emails: SentEmailCapture[] = [];
     let failNextSend = failFirstSend;
     stubFetch(async (url, request) => {
-      if (failNextSend && url.href === "https://api.resend.com/emails") {
+      if (failNextSend && url.href === EMAIL_URL) {
         failNextSend = false;
-        return Response.json({ message: "Provider unavailable" }, { status: 503 });
+        return Response.json({ message: "Provider unavailable" }, { status: 400 });
       }
-      const mail = await resendRoute(emails)(url, request);
+      const mail = await emailRoute(emails)(url, request);
       return mail ?? sb.route(url, request);
     });
     return { emails, sb };

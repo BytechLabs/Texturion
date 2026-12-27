@@ -429,11 +429,11 @@ export interface AppApi {
   checkoutEvent(args: { ownerEmail: string }): Promise<CheckoutEvent | null>;
   /** Unreleased fixture rows anywhere, and rows on a sign-up's workspace that are not fixtures. */
   signUpNumberLeak(): Promise<SignUpNumberLeak>;
-  /** Suppresses the app's mail to a sign-up's address until deleteSignUp, so the run spends no Resend send. */
+  /** Suppresses the app's mail to a sign-up's address until deleteSignUp, so the run sends no email. */
   muteSignUpMail(args: { email: string }): Promise<void>;
   /** Invites an address to the member's workspace; the answer is the invite row itself. The undo is `app.revoke-invite`. */
   invite(args: { member: string; email: string }): Promise<ApiAnswer<{ id?: string; email_sent?: boolean }>>;
-  /** A confirmed local-auth account at S34's sub-address of the robot mailbox, which makes the app mail an invite to it over Resend. Answers the HTTP status. The undo is `app.delete-mail-account`. */
+  /** A confirmed local-auth account at S34's sub-address of the robot mailbox, which makes the app mail an invite to it through Amazon. Answers the HTTP status. The undo is `app.delete-mail-account`. */
   createMailAccount(args: { email: string }): Promise<number>;
   deleteMailAccount(args: { email: string }): Promise<void>;
 

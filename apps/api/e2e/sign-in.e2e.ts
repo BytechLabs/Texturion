@@ -206,10 +206,10 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
     it("can ask for another code right away when the email didn't leave", async () => {
       const address = newAddress();
       const env = getEnv(h.env);
-      const { RESEND_API_BASE: works } = env;
-      env.RESEND_API_BASE = "http://127.0.0.1:9";
+      const { SES_API_BASE: works } = env;
+      env.SES_API_BASE = "http://127.0.0.1:9";
       const failed = await post("/signup", { email: address, password: PASSWORD });
-      env.RESEND_API_BASE = works;
+      env.SES_API_BASE = works;
       expect(failed.status).toBe(503);
       await newPerson(address);
     });
