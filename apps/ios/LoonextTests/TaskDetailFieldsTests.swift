@@ -42,6 +42,48 @@ final class TaskDetailFieldsTests: XCTestCase {
         XCTAssertEqual(both.due, TaskDue(day: "2026-12-30"))
     }
 
+    func testAnOpenTasksVisitIsOverOnceItsDayHasPassed() throws {
+        let yesterday = "\"scheduled_at\":\"\(encodeDueAt(at(22, 9)))\""
+        XCTAssertTrue(rows(try task(yesterday)).isVisitOver)
+        XCTAssertFalse(rows(try task(yesterday, done: true)).isVisitOver)
+        XCTAssertFalse(rows(try task("\"scheduled_at\":\"\(encodeDueAt(at(23, 8)))\"")).isVisitOver)
+        XCTAssertFalse(rows(try task()).isVisitOver)
+    }
+
+    /// Three visits, on 24, 26 and 28 December.
+    private func visits(_ crews: [[String]]) -> String {
+        let all = zip([24, 26, 28], crews).map { day, crew in
+            #"{"id":"b\#(day)","starts_at":"\#(encodeDueAt(at(day, 9)))","assignee_ids":\#(crew)}"#
+        }
+        return #""scheduled_at":"\#(encodeDueAt(at(24, 9)))","assignee_ids":["u1","u2"],"visits":[\#(all.joined(separator: ","))]"#
+    }
+
+    func testEveryVisitStillAheadHasALineOfItsOwn() throws {
+        let json = visits([["u1", "u2"], ["u2", "u1"], ["u1", "u2"]])
+        let shown = rows(try task(json))
+        XCTAssertEqual(shown.visits.map(\.id), ["b24", "b26", "b28"])
+        XCTAssertEqual(shown.visits.map(\.when.day), ["2026-12-24", "2026-12-26", "2026-12-28"])
+        XCTAssertFalse(shown.visits.crewsDiffer(from: shown.people))
+        XCTAssertEqual(rows(try task(json, done: true)).visits, [])
+        XCTAssertEqual(rows(try task("\"scheduled_at\":\"\(encodeDueAt(at(24, 9)))\"")).visits.map(\.id), [nil])
+    }
+
+    func testVisitsSayWhoGoesWhenItIsNotEverybodyEveryTime() throws {
+        let shown = rows(try task(visits([["u1", "u2"], ["u2"], []])))
+        XCTAssertTrue(shown.visits.crewsDiffer(from: shown.people))
+        XCTAssertTrue(shown.visits.nameEverybody(of: shown.people))
+        let words = shown.visits.map { $0.crewText(meUserId: "u1", locale: MessageLocale.en) }
+        XCTAssertEqual(words, [listed(["you", "Ben"], locale: MessageLocale.en), "Ben", "nobody yet"])
+        XCTAssertFalse(Array(shown.visits.dropFirst(2)).nameEverybody(of: shown.people))
+    }
+
+    /// Its visit is on a number they can't see, so there is nothing to press.
+    func testAHiddenTaskKeepsItsVisitToItself() throws {
+        let hidden = rows(try task("\"viewer_level\":\"none\",\"scheduled_at\":\"\(encodeDueAt(at(22, 9)))\""))
+        XCTAssertNil(hidden.booked)
+        XCTAssertFalse(hidden.isVisitOver)
+    }
+
     func testOnlyAnOpenTaskIsLate() throws {
         XCTAssertTrue(rows(try task("\"due_on\":\"2026-12-22\"")).isOverdue)
         XCTAssertFalse(rows(try task("\"due_on\":\"2026-12-23\"")).isOverdue)

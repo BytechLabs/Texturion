@@ -7,7 +7,7 @@ import type { Lead } from "@loonext/shared";
 import { assigneeNames, isAssignedTo, taskAssigneeIds } from "@/components/tasks/task-assignees";
 import { useTaskClock } from "@/components/tasks/task-clock";
 import type { TaskClock } from "@/components/tasks/task-clock";
-import { formatTaskClock, formatWhen, groupTasks, taskGroup, taskWhen } from "@/components/tasks/task-when";
+import { formatTaskClock, formatWhen, groupTasks, taskGroup, taskWhen, upperFirst } from "@/components/tasks/task-when";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import type { LeadTone } from "@/components/thread/lead-tone";
 import { useOnMyWay } from "@/components/thread/on-my-way";

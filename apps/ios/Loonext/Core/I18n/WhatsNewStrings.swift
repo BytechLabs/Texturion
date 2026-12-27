@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.bookFromTheTaskTitle": "Book a visit without leaving the task",
+            "whatsNew.bookFromTheTaskBody": "A task now shows every visit still ahead. Press one to change the time or who goes, or press “Book a time” for the first one. A visit comes off in the same place, and Undo puts it back.",
             "whatsNew.crewsShareARowTitle": "A crew is one row in the Planner",
             "whatsNew.crewsShareARowBody": "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together.",
             "whatsNew.visitSaysWhereTitle": "Every visit says where to go",
@@ -27,10 +29,10 @@ enum WhatsNewStrings {
             "whatsNew.anyTextLaterBody": "Send later now works for the first text to a new customer, and for photos and files. The text waits in the conversation, where you can change it, send it now or stop it.",
             "whatsNew.quoteFromTheirPageTitle": "Read a customer’s page at a glance",
             "whatsNew.quoteFromTheirPageBody": "What you know is on top with one Edit button, then their tasks, photos, calls and history. Press New to send a quote, even if you never texted them. Paid in cash or by cheque? Mark it as paid.",
-            "whatsNew.planTheWeekTitle": "Plan the whole week from your phone",
-            "whatsNew.planTheWeekBody": "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free.",
         ],
         frCA: [
+            "whatsNew.bookFromTheTaskTitle": "Planifiez une visite sans quitter la tâche",
+            "whatsNew.bookFromTheTaskBody": "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va, ou « Planifier une visite » pour la première. Une visite se retire au même endroit, et « Annuler » la remet.",
             "whatsNew.crewsShareARowTitle": "Une équipe tient sur une ligne dans le Planificateur",
             "whatsNew.crewsShareARowBody": "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
             "whatsNew.visitSaysWhereTitle": "Chaque visite dit où aller",
@@ -55,8 +57,6 @@ enum WhatsNewStrings {
             "whatsNew.anyTextLaterBody": "L’envoi plus tard fonctionne aussi pour le premier texto à un nouveau client, et pour les photos et fichiers. Le texto attend dans la conversation : modifiez-le, envoyez-le ou arrêtez-le.",
             "whatsNew.quoteFromTheirPageTitle": "La fiche d’un client, d’un coup d’œil",
             "whatsNew.quoteFromTheirPageBody": "Ce que vous savez est en haut, puis ses tâches, photos, appels et activités. Appuyez sur Nouveau pour un devis, même sans lui avoir jamais écrit. Payé comptant ou par chèque? Marquez-le comme payé.",
-            "whatsNew.planTheWeekTitle": "Planifiez toute la semaine sur votre téléphone",
-            "whatsNew.planTheWeekBody": "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre.",
         ]
     )
 }
