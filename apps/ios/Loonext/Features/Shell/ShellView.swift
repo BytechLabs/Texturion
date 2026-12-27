@@ -490,6 +490,11 @@ struct ShellView: View {
             NotificationPrimerSheet(ask: notificationAsk) { primerDismissed = true }
         }
         .task(id: companyId) { await notificationAsk.refresh() }
+        .environment(\.workspaceZone, workspaceZone)
+    }
+
+    private var workspaceZone: TimeZone {
+        workspaceCalendar(timeZoneId: hydratedMe.company?.timezone).timeZone
     }
 
     /// #286: finished, or skipped — the same call either way, because a skip
@@ -1149,7 +1154,7 @@ struct ShellView: View {
         // resurrect a just-cleared dot (#201).
         if let badges { notifReadState.offerServerCount(badges.count) }
         counts.apply(
-            forYou: forYou.map { $0.needsYou(now: Date()).count },
+            forYou: forYou.map { $0.needsYou(TaskClock(in: workspaceZone)).count },
             unread: badges?.unread_conversations,
             openTasks: openTasks
         )

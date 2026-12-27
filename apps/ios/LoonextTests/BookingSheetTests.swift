@@ -110,6 +110,28 @@ final class BookingSheetTests: XCTestCase {
         }
     }
 
+    func testTimesPickedOnAPhoneElsewhereNameTheirZone() async throws {
+        // Hours from any clock a test phone is set to.
+        let zone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let days = (0 ..< 14).map { PlannerClock.shift("2026-12-21", by: $0) }
+        let week = PlannerWeek(today: "2026-12-24", days: days, people: [], tasks: [], bookings: [], more_tasks: false)
+        try await keepPictures("book a visit elsewhere", height: 844) { _ in
+            BookingSheet(
+                week: week,
+                start: BookingStart(date: "2026-12-29"),
+                loadWeek: { _ in week },
+                onBook: { _, _ in nil },
+                onRemove: { _, _ in },
+                onOpenTask: { _ in }
+            )
+            .environment(\.workspaceZone, zone)
+        }
+        let clock = TaskClock(in: zone)
+        try await keepPictures("a due time elsewhere", height: 844) { _ in
+            TaskDueSheet(initial: TaskDue(at: clock.now, clock: clock), clock: clock, onSave: { _ in })
+        }
+    }
+
     func testADayOffLooksLikeOneBesideAFreeDay() async throws {
         let date = "2026-12-29"
         let open = PlannerDay(off: false, start: "08:00", end: "17:00", free: "08:00")

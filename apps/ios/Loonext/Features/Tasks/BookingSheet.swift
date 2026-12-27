@@ -32,6 +32,7 @@ struct BookingSheet: View {
     @State private var failure: String?
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
     @Environment(\.dismiss) private var dismiss
 
     init(
@@ -361,6 +362,7 @@ struct BookingSheet: View {
                     typedTimes = BookingTimes(start: times.start, end: next)
                 }
             }
+            ZoneLine(zone: workspaceZone)
             if let clash = clash?.text(locale: appLocale) {
                 PlannerWarningRow(text: clash)
                     .foregroundStyle(BrandColor.ink)

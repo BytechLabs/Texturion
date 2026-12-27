@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { browserTimezone } from "@/lib/format/time";
 
 import { Planner } from "./planner";
 
@@ -38,13 +39,13 @@ const daysFrom = (monday: string) => Array.from({ length: 14 }, (_, index) =>
   new Date(Date.parse(monday) + index * 86_400_000).toISOString().slice(0, 10));
 
 /** Sunday, with nobody at work until Monday. */
-function show(search = "", opensOn = "2026-12-28") {
+function show(search = "", opensOn = "2026-12-28", timezone = "UTC") {
   address.search = search;
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-27T18:00:00Z") });
   apiFetch.mockImplementation((path: string, options: { searchParams?: { day?: string } } = {}) => Promise.resolve(
     path === "/v1/planner"
       ? { today: "2026-12-27", opens_on: opensOn, days: daysFrom(options.searchParams?.day ?? ""), people: [], tasks: [], bookings: [], more_tasks: false }
-      : { timezone: "UTC" },
+      : { timezone },
   ));
   render(<QueryClientProvider client={new QueryClient()}><TooltipProvider><Planner /></TooltipProvider></QueryClientProvider>);
 }
@@ -75,6 +76,15 @@ describe(Planner, () => {
   it("opens on today while today has work left", async () => {
     show("", "2026-12-27");
     await expect(dayShown()).resolves.toBe("Sun 27");
+  });
+
+  it("says whose times these are, only where the reader's clock says something else", async () => {
+    show("", "2026-12-28", "Asia/Tokyo");
+    await expect(screen.findByText("Japan Standard Time")).resolves.toBeInstanceOf(Element);
+    cleanup();
+    show("", "2026-12-28", browserTimezone() ?? "UTC");
+    await dayShown();
+    expect(screen.queryByText(/ Time$/)).toBeNull();
   });
 
   it("keeps the day that was asked for", async () => {

@@ -17,7 +17,7 @@ import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.doneToggleAllowed
-import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.PaymentState
@@ -30,6 +30,7 @@ import com.loonext.android.features.tasks.TaskWhen
 import com.loonext.android.features.tasks.assigneeIdList
 import com.loonext.android.features.tasks.formatWhen
 import com.loonext.android.features.tasks.groupTasks
+import com.loonext.android.features.tasks.taskClock
 import com.loonext.android.features.tasks.taskWhen
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.LoadState
@@ -202,11 +203,12 @@ internal fun rememberThreadWork(
 ): ThreadWork {
     val locale = LocalAppLocale.current
     // It changes by itself: a visit gets under way while the screen is open.
-    var now by remember { mutableStateOf(ZonedDateTime.now()) }
-    LaunchedEffect(Unit) {
+    val zone = LocalWorkspaceZone.current
+    var now by remember(zone) { mutableStateOf(ZonedDateTime.now(zone)) }
+    LaunchedEffect(zone) {
         while (true) {
             delay(CLOCK_TICK_MS)
-            now = ZonedDateTime.now()
+            now = ZonedDateTime.now(zone)
         }
     }
     var seenNote by remember(controller) { mutableStateOf<String?>(null) }
@@ -255,7 +257,7 @@ internal fun rememberThreadWork(
         tasks = open,
         now = now,
         coming = coming?.takeIf { it.driving }?.let {
-            val time = "time" to TimestampFormat.shortClock(it.thereAt.atZone(now.zone), locale).replace(' ', '\u00A0')
+            val time = "time" to taskClock(it.thereAt.atZone(now.zone), locale).replace(' ', '\u00A0')
             if (it.by == meUserId) t("thread.leadYouOnTheWay", time) else t("thread.leadOnTheWay", "name" to (names[it.by] ?: teammate), time)
         },
         left = coming != null,

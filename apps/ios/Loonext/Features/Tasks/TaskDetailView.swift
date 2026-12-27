@@ -26,6 +26,7 @@ struct TaskDetailView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
 
     init(
         graph: AppGraph,
@@ -235,10 +236,12 @@ struct TaskDetailView: View {
 
     // MARK: - Fields
 
+    private var clock: TaskClock { TaskClock(in: workspaceZone) }
+
     private func fields(_ task: TaskDetail) -> some View {
         TaskFields(
             values: TaskFieldValues(
-                task, now: Date(), locale: appLocale, nameOf: { model.name(of: $0) }
+                task, clock: clock, locale: appLocale, nameOf: { model.name(of: $0) }
             ),
             actions: fieldActions(task),
             choices: TaskFieldChoices(
@@ -261,7 +264,7 @@ struct TaskDetailView: View {
             setAddress: { model.setAddress($0) },
             setNotes: { model.setNotes($0) },
             setPriority: { model.setPriority($0) },
-            setRepeat: { model.setRepeat($0, firstDue: $1) },
+            setRepeat: { model.setRepeat($0, firstDue: $1, clock: clock) },
             addTag: { model.addTag(id: $0.id, name: nil) },
             createTag: { model.addTag(id: nil, name: $0) },
             removeTag: { model.removeTag($0) }
@@ -273,13 +276,10 @@ struct TaskDetailView: View {
         guard !task.isHidden else { return actions }
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 
-        let booking = task.booking
+        let booking = task.booking(clock)
         if booking != nil || !task.done {
-            // Planner's days are the workspace's, which can differ from this phone's.
-            let workspace = workspaceCalendar(timeZoneId: me.company?.timezone, base: Calendar(identifier: .gregorian))
-            let day = booking?.at.map { taskDateKey($0, calendar: workspace) }
-            actions.openPlanner = { planner = PlannerOpening(day: day) }
-            if let booking, !task.done, booking.day < taskDateKey(Date()) {
+            actions.openPlanner = { planner = PlannerOpening(day: booking?.day) }
+            if let booking, !task.done, booking.day < clock.today {
                 actions.bookAgain = { planner = PlannerOpening(day: nil) }
             }
         }
@@ -392,7 +392,7 @@ struct TaskDetailView: View {
 
     private func actions(_ task: TaskDetail) -> [RecordAction] {
         let role = me.memberships.first { $0.company_id == companyId }?.role
-        let canConfirm = task.confirmed_at != nil || (!task.done && (task.due != nil || task.booking != nil))
+        let canConfirm = task.confirmed_at != nil || (!task.done && (task.due(clock) != nil || task.booking(clock) != nil))
         return taskActions(
             TaskActionsInput(
                 done: task.done,

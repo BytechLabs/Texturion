@@ -71,6 +71,7 @@ import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.net.ApiDecodeException
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.workspaceZone
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.AppSnackbarHost
@@ -118,7 +119,8 @@ internal fun Planner(
     val planner = remember(companyId, bookTask) { PlannerApi(graph.api, companyId, bookTask) }
     val canBook = MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
     val canSetHours = MemberRole.has(role, Capability.SETTINGS_MANAGE)
-    val today = LocalDate.now(workspaceZone(timezone))
+    val zone = workspaceZone(timezone)
+    val today = LocalDate.now(zone)
     /** Null until the first answer says which day to open on. */
     var picked by remember(companyId) { mutableStateOf(startDay ?: today.takeIf { bookTask != null }) }
     val date = picked ?: today
@@ -336,7 +338,10 @@ internal fun Planner(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         PaperIconButton(Icons.AutoMirrored.Outlined.ArrowBack, t("common.back"), onClick = onClose)
-                        ScreenTitle(t("contactsTasks.planner"))
+                        Column {
+                            ScreenTitle(t("contactsTasks.planner"))
+                            ZoneLine(zone = zone)
+                        }
                     }
                     if (week != null) {
                         ToBookLine(

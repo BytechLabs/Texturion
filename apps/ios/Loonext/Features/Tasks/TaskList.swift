@@ -21,7 +21,7 @@ struct TaskListContext {
 /// One heading and its tasks. The first twenty show until someone asks for the rest.
 struct TaskGroupSection: View {
     let group: GroupedTasks
-    let now: Date
+    let clock: TaskClock
     /// Directions only make sense for one person's day.
     let isOnePerson: Bool
     let showsAll: Bool
@@ -38,7 +38,7 @@ struct TaskGroupSection: View {
             if isOnePerson, group.group.namesDay { directions }
         }
         ForEach(shown) { row in
-            TaskListRow(row: row, now: now, underHeading: group.group.namesDay || group.group == .overdue, context: context)
+            TaskListRow(row: row, clock: clock, underHeading: group.group.namesDay || group.group == .overdue, context: context)
         }
         if shown.count < group.rows.count {
             TaskListButton(title: text("contactsTasks.showCount", ["count": String(group.rows.count - shown.count)])) {
@@ -70,7 +70,7 @@ struct DoneTasksSection: View {
     let done: Page<TaskItem>?
     let failure: String?
     let loadingMore: Bool
-    let now: Date
+    let clock: TaskClock
     let context: TaskListContext
     let onRetry: @MainActor () -> Void
     let onLoadMore: @MainActor () -> Void
@@ -88,7 +88,7 @@ struct DoneTasksSection: View {
                     .padding(.vertical, 8)
             }
             ForEach(done.data, id: \.id) { task in
-                TaskListRow(row: DatedTask(task, now: now), now: now, underHeading: false, context: context)
+                TaskListRow(row: DatedTask(task, clock: clock), clock: clock, underHeading: false, context: context)
             }
             if done.next_cursor != nil {
                 TaskListButton(title: text(loadingMore ? "contactsTasks.loading" : "contactsTasks.loadMore")) {
@@ -144,7 +144,7 @@ struct TaskListButton: View {
 
 private struct TaskListRow: View {
     let row: DatedTask
-    let now: Date
+    let clock: TaskClock
     let underHeading: Bool
     let context: TaskListContext
 
@@ -258,7 +258,7 @@ private struct TaskListRow: View {
         .contentShape(Rectangle())
     }
 
-    private var when: String? { row.whenWords(now: now, underHeading: underHeading, locale: appLocale) }
+    private var when: String? { row.whenWords(clock: clock, underHeading: underHeading, locale: appLocale) }
 
     /// "Maria Alvarez, 14 Birch Lane"
     private var place: String {

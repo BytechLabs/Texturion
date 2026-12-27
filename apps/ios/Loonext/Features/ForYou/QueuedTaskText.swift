@@ -9,7 +9,7 @@ struct QueuedTaskTiming: Equatable {
 
 /// "Booked today 9 AM", "Sam is booked Fri 9 AM" or "Due tomorrow". Nil when nothing is
 /// planned. The web twin is `taskTiming` in `task-rows.tsx`.
-func queuedTaskTiming(_ task: some QueuedTask, now: Date, locale: String?) -> QueuedTaskTiming? {
+func queuedTaskTiming(_ task: some QueuedTask, clock: TaskClock, locale: String?) -> QueuedTaskTiming? {
     func say(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(locale, key, vars)
     }
@@ -17,8 +17,8 @@ func queuedTaskTiming(_ task: some QueuedTask, now: Date, locale: String?) -> Qu
     func timed(
         _ when: TaskWhen, late: Bool = false, booked: Bool = false, sentence: (String) -> String
     ) -> QueuedTaskTiming {
-        let drawn = formatWhen(when, now: now, underHeading: false, locale: locale)
-        let spoken = when.at.map { TimestampFormat.exact(encodeDueAt($0), locale: locale) } ?? drawn
+        let drawn = formatWhen(when, clock: clock, underHeading: false, locale: locale)
+        let spoken = when.at.map { TimestampFormat.exact(encodeDueAt($0), locale: locale, timeZone: clock.timeZone) } ?? drawn
         return QueuedTaskTiming(
             text: TimedText(visible: sentence(drawn), spoken: sentence(spoken)), late: late, booked: booked
         )
@@ -28,12 +28,12 @@ func queuedTaskTiming(_ task: some QueuedTask, now: Date, locale: String?) -> Qu
         let hold = say("contactsTasks.calendarHold")
         return QueuedTaskTiming(text: TimedText(visible: hold, spoken: hold), late: true)
     }
-    if let teammate = task.teammate_visit, let visit = visitWhen(teammate.starts_at) {
+    if let teammate = task.teammate_visit, let visit = visitWhen(teammate.starts_at, clock: clock) {
         let name = teammate.name ?? say("inbox.teammateFallback")
         return timed(visit, booked: true) { say("inbox.forYouTeammateVisit", ["name": name, "when": $0]) }
     }
     guard let when = taskWhen(
-        scheduledAt: task.scheduled_at, dueOn: task.due_on, dueAt: task.due_at, now: now
+        scheduledAt: task.scheduled_at, dueOn: task.due_on, dueAt: task.due_at, clock: clock
     ) else { return nil }
     if when.booked {
         return timed(when, booked: true) { say("contactsTasks.bookedWhen", ["when": $0]) }
