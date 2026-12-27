@@ -51,7 +51,7 @@ export function frontDeskQuestions(stored: unknown): readonly FrontDeskQuestion[
   return own.length > 0 ? own : FRONT_DESK_DEFAULT_QUESTIONS;
 }
 
-const LINK = /(?:https?:|www\.)|[\p{L}\p{N}-]+\.(?:[a-z]{2,})(?:[/?#]|\b)/iu;
+const LINK = /https?:|www\.|[\p{L}\p{N}-]\.[a-z]{2,}(?:[/?#]|\b)/iu;
 
 export type FrontDeskProblem = "empty" | "link" | "field" | "long";
 
