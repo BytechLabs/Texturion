@@ -55,7 +55,7 @@ export function SelectionBar({
   count,
   onLeave,
   main,
-  actions = [],
+  actions,
   pending = false,
   className,
 }: {
@@ -64,7 +64,7 @@ export function SelectionBar({
   onLeave: () => void;
   main?: SelectionMainAction;
   /** The rest, behind the ⋯ button. */
-  actions?: readonly RecordAction[];
+  actions: readonly RecordAction[];
   pending?: boolean;
   className?: string;
 }) {
