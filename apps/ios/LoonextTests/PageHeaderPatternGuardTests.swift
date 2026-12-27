@@ -39,7 +39,7 @@ final class PageHeaderPatternGuardTests: XCTestCase {
     private static let tabs = [
         "Features/Calls/CallsView.swift",
         "Features/Contacts/ContactsTab.swift",
-        "Features/ForYou/ForYouTab.swift",
+        "Features/ForYou/ForYouPage.swift",
         "Features/Tasks/TasksTab.swift",
     ]
 

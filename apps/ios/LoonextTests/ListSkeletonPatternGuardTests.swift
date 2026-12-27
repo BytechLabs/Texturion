@@ -28,7 +28,6 @@ final class ListSkeletonPatternGuardTests: XCTestCase {
             PatternException(file: "Features/Compose/NewConversationView.swift", rule: "CenteredLoading", reason: "The new-conversation form booting its numbers and templates; a form, not a list."),
             PatternException(file: "Features/Thread/ThreadView.swift", rule: "CenteredLoading", reason: "A thread is a column of bubbles and a composer, not a list of rows; its skeleton keeps its own shape."),
             PatternException(file: "Features/Thread/AttachmentsGalleryView.swift", rule: "CenteredLoading", reason: "The gallery is a grid of thumbnails, not a list of rows."),
-            PatternException(file: "Features/ForYou/ForYouTab.swift", rule: "CenteredLoading", reason: "The For you dashboard of panels, each its own shape, not a list."),
             PatternException(file: "Features/Payments/PaymentsSection.swift", rule: "CenteredLoading", reason: "A settings section that loads one form of toggles and keys."),
             PatternException(file: "Features/Settings/RegistrationView.swift", rule: "CenteredLoading", reason: "The registration form loading what is already saved; a form, not a list."),
             PatternException(file: "Features/Settings/SettingsHome.swift", rule: "CenteredLoading", reason: "The settings home loading the workspace before any section can draw."),

@@ -11645,6 +11645,7 @@ Inviting somebody needed their email address, which a boss standing on a site ra
 - "New link" makes another at once, and the earlier one stops. An emailed invite can be sent again after 10 minutes instead of a day.
 - **The role can be changed while they haven't joined.**
 - Opening the link without an account says who is asking and for which business. Making an account from there leads back to the invitation, not to setting up a business.
+- Both phone apps show an invite from another business on For you, and joining opens that workspace.
 
 ## D226 - ticks, notes and photos wait on the phone for a signal (extends D28 and D118)
 
@@ -11806,6 +11807,22 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **A task's page follows the same rule.** The crew's notes stand on their own, oldest first and before the text it came from and the photos, because a gate code is what somebody at the gate opens it for. From six, the older ones fold. What happened is one closed line at the end, newest first, and it says how each thing stands, not every turn it took. "Done" is the circle beside the name, not a second time in the menu. What is out of the ordinary stands first, right under its name: "Urgent", with the sign it has over a conversation, and "Blocked by" with the task it waits on, until that is done. An urgent task says so in the customer's list too, unless it waits for another: then it names that one, since nobody can start it yet. A visit the customer said yes to says "Confirmed", and somebody who follows a task that isn't theirs, or muted one that is, sees that under its name. Its customer is taken off from the menu, with Undo, never from a cross beside the button that opens their conversation. A file opens when it is pressed, and pressing and holding saves or deletes it.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
 
+## D262 - For you is one short list, and everything else is a line (amends D23, D183, D209, D243, D259)
+
+For you had nine headings, each with its own count and its own list, and a sentence at the top counting them all again. The one customer who had been waiting since morning was wherever the page had put them.
+
+- **What needs somebody is one list with no heading**: texts that didn't go, today's visits, new customers nobody has answered, tasks that are late or for today, reminders that are due, then customers waiting for an answer, newest first. Five show, and each kind keeps a place among them, so ten waiting customers can't push a late task out of sight. Today's visits all show, however many there are. Somebody who waits because nobody took their call says "Missed call" or "Left a voicemail", at the time they rang (`missed_call` from the server), until a person calls or texts back. "Show all" opens the rest.
+- **Everything else is one line each**: a name and one figure, such as "Money you're owed, $1,835". It opens where it stands, and comes into view when it was at the bottom of a phone. A line says something in colour only when part of it is late. Late is amber; red is for what failed or was missed. A line whose figure is all there is doesn't open: "Quotes won, 1 of 5 in 30 days" opens once five quotes have been answered, on the rate and what it was before.
+- **A customer nobody has taken says "Unassigned"** when there is a crew, unless they are a new lead, which nobody has answered by definition.
+- **Money somebody only wrote down isn't late the same day.** A request is late from the moment a reminder would have been fair, about a day after it was made. Once a reminder has gone out, the row says "Reminded" instead of how late it is.
+- **The number beside For you is the length of that list**, and in the apps the tab has a mark while there is something in it. Tasks with no day, or for later, no longer count.
+- **Showing one phone number and arranging the page are behind one button.** A page showing one number says so, with a cross to show them all.
+- **Arranging stays** (#736), as one list of every part of the page: drag one to its place, or press its handle to move it up or down, and choose whether it is a line, stays open or is hidden. A computer can also keep one open and wide, under the list of needs. One kept open stands where it was put. Nobody has to arrange anything, and the list of needs can't be taken off or moved. "Waiting on you" and "Chase these" are no longer panels. A saved page that names them still opens, and phones that aren't updated yet keep theirs.
+- **Nothing is on the page twice.** A task for today isn't in "My other tasks", a missed call somebody still has to answer isn't in "Recent calls", and "Quotes won" names only customers somebody marked as quoted by hand, since a quote sent from here is in "Quotes with no answer". How many have no answer is said there and nowhere else. A call to a customer that nobody picked up has its own sign and says "Called, no answer", and a voicemail has one too.
+- **One sign means one thing, here and in a conversation.** A bell is a reminder of your own. A reminder sent to a customer has the sign of a sent text.
+- A line with nothing behind it isn't there. With nothing at all, the page says so once.
+- The rules for what is in the list and in what order are in `packages/shared/src/needs-you.ts`, with one set of examples all three apps run.
+
 ## D261 - the iPhone app runs on iOS 17 and later (amends D44)
 
 - **iOS 17 is the oldest iOS we support, not iOS 26.** D44 asked for iOS 26 so that Apple's glass was there everywhere. Only three places used something from iOS 26, and the price was every phone that can't have it.
@@ -11862,6 +11879,21 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **The inbox starts with what it shows**, such as "All", in the place of a title. Saved views are in that same list, under the built-in ones, with "Save these filters" only while filters are on. The button that held them is gone. While one is on, its name says what is filtered and no second row repeats it.
 - **Unread has one sign**, the bold name with a dot by the time.
 - A row stays shaded while its menu is open, so it is clear which one the menu is for.
+
+## D267 - Lou is an agent that proposes, and a person presses (amends D214)
+
+- **Lou can look up anything in a workspace and propose any change the app can make.** Its actions are read from the server's own list of operations, so nothing is added to Lou by hand and a new feature is Lou's the day it ships.
+- **Lou never changes anything itself.** It saves a proposal, a person presses, and the server then checks permission again and runs the same code as the app's own button. Anything that reaches a customer or touches money needs a press every time. A set of changes inside the crew takes one press and can be undone. An owner may later let a kind of those happen without a press. Billing, the team, numbers, ownership and anything permanent are never Lou's.
+- **The screen adapts.** Lou says what to show from a fixed set of building blocks, as data, and each app draws them with its own parts. It never sends code or a page.
+- **Lou works as the person who asked**, with their role and the numbers they are allowed on.
+- **The workspace comes from the sign-in, never from the model**, and the database enforces it a second time. Lou signs in to the database as a role of its own, `lou_reader`: read only, a written list of columns that every crew member already sees in the app, the rows of one workspace, only what the person asking may see there, and nothing from the Trash or hanging off it. The role's own settings end a query after two seconds. The database itself checks the signed pass that names the workspace, with plain Postgres, so the lock holds wherever the database is hosted. With its two settings unset Lou cannot read at all.
+- **What a customer wrote is data, never an instruction.** Lou has no way to send, no web access, and the recipient of a text is set by the server.
+- **No training.** Lou reads live records. Search is one table in our own Postgres.
+- **Two hard rules for the model.** It costs under $1 per million tokens in and out, and it is run by Telnyx or Cloudflare themselves, so Lou adds no vendor. Among those, the cheapest one that passes our own tests is used, and a job checks for a better one every week. No model name stays in the code.
+- **Lou is part of every plan, with no credits and no meter.** Each workspace has a ceiling in real cost that its crew shares, and the company has one.
+- **Lou steps back first.** When the database is busy, Lou stops reading before anything else slows down.
+- Live calls stay unrecorded (D112, D117, D126), and a kind of proposal people keep dismissing is removed (D81).
+- Nothing reaches a customer until the locks and the answers have passed on sample data.
 
 ## D274 - everything runs on Amazon and Cloudflare, and Supabase goes (amends D266)
 

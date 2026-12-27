@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "forYouInOneList",
+      "date": "2026-12-27",
+      "href": "/for-you",
+      "en": {
+        "title": "For you is one short list",
+        "body": "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it."
+      },
+      "fr": {
+        "title": "Pour vous tient en une courte liste",
+        "body": "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir."
+      }
+    },
+    {
       "id": "inviteWithALink",
       "date": "2026-12-27",
       "href": "/settings/team",

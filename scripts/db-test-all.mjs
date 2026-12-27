@@ -271,6 +271,7 @@ const SUITES = [
   "repeating_visits",
   "task_checklist",
   "persons_numbers",
+  "lou_reader",
   "email_sends",
   "alert_email_days",
   // D275: what another app may do in a workspace.

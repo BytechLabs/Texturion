@@ -57,21 +57,6 @@ export const DASHBOARD_PANEL_LABELS: Record<DashboardPanelId, string> = {
   recent_calls: "domain.panelRecentCalls",
 };
 
-/**
- * One line saying what a panel is for, shown under its name.
- *
- * Somebody deciding whether to keep a panel is deciding about the QUESTION it
- * answers, and four headings on their own do not distinguish "Quotes" from
- * "Response time" for anybody who has not already read both cards.
- */
-export const DASHBOARD_PANEL_NOTES: Record<DashboardPanelId, string> = {
-  response_time: "domain.panelResponseTimeNote",
-  pipeline: "domain.panelPipelineNote",
-  satisfaction: "domain.panelSatisfactionNote",
-  lead_sources: "domain.panelLeadSourcesNote",
-  recent_calls: "domain.panelRecentCallsNote",
-};
-
 /** Nothing hidden. A new member gets the whole screen and takes things off it. */
 export const DASHBOARD_PANELS_DEFAULT: readonly DashboardPanelId[] = [];
 
