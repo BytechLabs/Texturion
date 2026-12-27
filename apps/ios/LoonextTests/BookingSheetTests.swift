@@ -305,13 +305,25 @@ final class BookingSheetTests: XCTestCase {
     private static let filledWeek = FilledWeek(
         people: ["Sam"],
         visits: [
-            MovedVisit(
+            FilledVisit(
+                task_id: "garage", title: "Frame the garage", date: "2026-12-28", start: "08:00", end: "16:00",
+                assignee_ids: ["Dana", "Sam"], carried: true
+            ),
+            FilledVisit(
+                task_id: "garage", title: "Frame the garage", date: "2026-12-29", start: "08:00", end: "16:00",
+                assignee_ids: ["Dana", "Sam"], carried: true
+            ),
+            FilledVisit(
+                task_id: "garage", title: "Frame the garage", date: "2026-12-31", start: "08:00", end: "16:00",
+                assignee_ids: ["Dana", "Sam"], carried: true
+            ),
+            FilledVisit(
                 task_id: "t1", title: "Swap the water heater", date: "2026-12-29", start: "09:00", end: "12:00",
                 assignee_ids: ["Sam"]
             ),
-            MovedVisit(
+            FilledVisit(
                 task_id: "t2", title: "Mend the fence", date: "2026-12-30", start: "08:00", end: "10:00",
-                assignee_ids: ["Dana"]
+                assignee_ids: ["Sam"]
             ),
         ],
         save: [],

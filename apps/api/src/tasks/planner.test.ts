@@ -68,6 +68,17 @@ describe("the Planner week", () => {
     expect(booked(null)).toBe(false);
   });
 
+  it("says which jobs ran for days and have nothing booked since", () => {
+    // Asked on Monday about the days from Monday on. The workspace's day starts at 08:00 UTC.
+    const saturday = { last_visit_ends: "2026-12-20T01:00:00Z", days_before: 2 };
+    const { tasks } = plannerWeek(plan([
+      task("goes", saturday), task("once", { ...saturday, days_before: 1 }), task("again", { ...saturday, repeats: true }),
+      task("today", { ...saturday, last_visit_ends: "2026-12-21T20:00:00Z" }), task("over", { ...saturday, done: true }),
+    ]), MORNING);
+    expect(tasks.filter(({ goes_on }) => goes_on).map(({ id }) => id)).toEqual(["goes"]);
+    expect(tasks.map(({ last_day }) => last_day)).toEqual(["2026-12-19", "2026-12-19", "2026-12-19", null, "2026-12-19"]);
+  });
+
   it("says when a visit has to start for its customer to get a text first", () => {
     const customer_text = { customer: "Ana", on: true };
     const { tasks } = plannerWeek(plan([

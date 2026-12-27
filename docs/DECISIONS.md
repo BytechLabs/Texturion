@@ -12011,6 +12011,19 @@ Since D259 a quote or a payment request whose text never arrived says "not deliv
 - iPhones and browsers get new rules by themselves, and the server runs on Cloudflare, which has them. Quiet hours are decided there.
 - Times from before March 2026 can read an hour late on such a phone. Nobody plans by those.
 
+## D294 - "Book all" carries on last week's work (amends D246, D265)
+
+A crew that spent the week on one job is mostly on it next week too. Planning the next week meant typing that job in again, day by day and person by person. There was no way to copy a week, and a "Copy last week" button was turned down: it would copy the finished jobs too, and it is one more thing on a page that already has "Book all".
+
+- **A job that ran on two days or more in the week before goes on.** "Book all" offers it on the same weekdays, at the same hours, with the same people, under "Jan 4 – 8, same as the week before". One job is one row to tick, however many days it takes.
+- **Everything else is booked around it**, as before, since these are the hours a crew already keeps. The question who shares the tasks nobody is on stands right above those, because it changes nothing for the jobs that go on.
+- **What only fits past the week on screen says so.** It has a heading of its own, "Jan 11, the week after", and the notice says "11 visits booked, 1 of them the week after." A crew that is busy all week pushes other work back, and a late task must not slip out of sight.
+- **It waits before it is over.** On a Friday next week's page lists the job among the tasks to book, although today's visit is still ahead. Until now it was missing there until its last visit had passed.
+- **The list says "Booked until Fri, Jan 1"**, or "Last visit Fri, Jan 1" once that is over, instead of when it is due, unless it is late. That is how somebody sees that a job was finished and only needs its tick.
+- **Whoever is off or busy that day is left out**, and a day with nobody left isn't offered. Nothing is ever booked twice for one person.
+- A job that was there for one day is a visit, not a job that goes on, so it gets one visit as before. A task that repeats books itself and is left out.
+- An app from before this doesn't ask for it, and books as it did.
+
 ## D274 - everything runs on Amazon and Cloudflare, and Supabase goes (amends D266)
 
 One vendor held the database, sign-in, files and live updates, with one ceiling of 500 live connections for all businesses together. They now go to four places we choose one by one.

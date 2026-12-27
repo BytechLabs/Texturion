@@ -441,7 +441,7 @@ struct ToBookLine: View {
 
     private func bookButton(_ waiting: [PlannerTask], _ onBookAll: @escaping @MainActor () -> Void) -> some View {
         Button(text(waiting.count == 1 ? "contactsTasks.planBook" : "contactsTasks.planBookAll")) {
-            if waiting.count == 1 { onPick(waiting[0]) } else { onBookAll() }
+            if waiting.count == 1, !waiting[0].goesOn { onPick(waiting[0]) } else { onBookAll() }
         }
         .buttonStyle(.secondary)
         .controlSize(.small)
@@ -482,27 +482,31 @@ struct TaskDueLine: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        if let due = task.due {
-            let isLate = task.isOverdue(on: today)
+        let isLate = task.isOverdue(on: today)
+        if let date = isLate ? task.due : task.last_day ?? task.due {
             HStack(spacing: 5) {
                 if isLate {
                     Image(systemName: "exclamationmark.triangle")
                         .font(.scaled(IconSize.small))
                         .accessibilityHidden(true)
                 }
-                Text(words(due, isLate: isLate))
+                Text(words(date, isLate: isLate))
                     .font(.golos(13))
             }
             .foregroundStyle(isLate ? BrandColor.overdueAmber : BrandColor.muted600)
         }
     }
 
-    private func words(_ due: String, isLate: Bool) -> String {
+    private func words(_ date: String, isLate: Bool) -> String {
         let day = TimestampFormat.weekdayDate(
-            PlannerClock.day(due), includeYear: false, locale: appLocale, timeZone: .gmt
+            PlannerClock.day(date), includeYear: false, locale: appLocale, timeZone: .gmt
         )
-        return isLate
-            ? AppStrings.translate(appLocale, "inbox.forYouWhyOverdueSince", ["when": day])
-            : AppStrings.translate(appLocale, "contactsTasks.planDue", ["day": day])
+        if isLate { return AppStrings.translate(appLocale, "inbox.forYouWhyOverdueSince", ["when": day]) }
+        guard let visited = task.last_day else {
+            return AppStrings.translate(appLocale, "contactsTasks.planDue", ["day": day])
+        }
+        return visited < today
+            ? AppStrings.translate(appLocale, "contactsTasks.planLastVisit", ["day": day])
+            : AppStrings.translate(appLocale, "contactsTasks.planBookedUntil", ["day": day])
     }
 }

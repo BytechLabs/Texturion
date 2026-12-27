@@ -356,7 +356,7 @@ struct Planner: View {
     private func loadFilledWeek(_ from: String, _ people: [String]?) async throws -> FilledWeek {
         try await graph.api.get(
             "/v1/planner/fill",
-            query: ["from": from, "people": people?.joined(separator: ",")],
+            query: ["from": from, "people": people?.joined(separator: ","), "carry": "true"],
             companyId: companyId,
             useOfflineFallback: false
         )
