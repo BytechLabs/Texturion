@@ -6,7 +6,7 @@ import type { QuoteStatus } from "@loonext/shared";
 import { useCompanyId } from "@/lib/company/provider";
 
 import { apiFetch } from "./client";
-import { keys } from "./keys";
+import { keys, taskMetadataInvalidationKeys } from "./keys";
 
 /**
  * #287 — quotes, from the crew's side.
@@ -194,7 +194,7 @@ export function useChangeQuoteDraft(conversationId: string) {
   });
 }
 
-export type QuoteDecisionAction = "withdraw" | "decline" | "undo-acceptance";
+export type QuoteDecisionAction = "accept" | "withdraw" | "decline" | "undo-acceptance";
 
 export function useQuoteDecision(conversationId: string) {
   const companyId = useCompanyId();
@@ -206,11 +206,16 @@ export function useQuoteDecision(conversationId: string) {
         companyId,
         body: reason === undefined ? undefined : { reason },
       }),
-    onSuccess: async () => {
+    onSuccess: async (_, { action }) => {
+      // A yes makes a task, and taking it back removes it.
+      const changed = action === "accept" || action === "undo-acceptance"
+        ? [...taskMetadataInvalidationKeys(companyId), ["source-tasks", companyId, conversationId]]
+        : [];
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: keys.quotes.forConversation(companyId, conversationId) }),
-        queryClient.invalidateQueries({ queryKey: keys.quotes.outstanding(companyId) }),
-      ]);
+        keys.quotes.forConversation(companyId, conversationId),
+        keys.quotes.outstanding(companyId),
+        ...changed,
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
   });
 }

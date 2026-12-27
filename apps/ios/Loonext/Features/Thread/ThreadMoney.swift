@@ -116,10 +116,22 @@ private extension ThreadMoneyState {
             isAsking = true
         case .revise: form.revise(quote)
         case .edit: form.edit(quote)
+        case .saidYes: Task { await recordYes(quote, locale: locale) }
         case .withdraw: quoteToWithdraw = quote
         case .decline: quoteToDecline = quote
         case .undo: quoteToUndo = quote
         case .delete: quoteToDelete = quote
         }
+    }
+
+    /// Heard on the phone. The line then offers to book the work, so a slip is only undone.
+    func recordYes(_ quote: Quote, locale: String?) async {
+        guard await quotes?.decide(quote, action: "accept", locale: locale) == true else { return }
+        AppRouter.shared.notice = Toast.undoable(
+            id: AppRouter.newNoticeId(),
+            text: AppStrings.translate(locale, "quotes.markAccepted"),
+            locale: locale,
+            undo: { Task { await self.quotes?.decide(quote, action: "undo-acceptance", locale: locale) } }
+        )
     }
 }

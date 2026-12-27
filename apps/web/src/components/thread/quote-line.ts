@@ -20,10 +20,10 @@ function headline(type: NarratedQuoteEventType, byCrew: boolean, by: string, t: 
     case "quote_sent": {
       return t("thread.sysQuoteSent", { by });
     }
-    case "quote_accepted": {
-      return t("thread.sysQuoteAccepted");
-    }
     // The customer from their link, or somebody here who heard it on the phone.
+    case "quote_accepted": {
+      return byCrew ? t("thread.sysQuoteAcceptedBy", { by }) : t("thread.sysQuoteAccepted");
+    }
     case "quote_declined": {
       return byCrew ? t("thread.sysQuoteDeclinedBy", { by }) : t("thread.sysQuoteDeclined");
     }

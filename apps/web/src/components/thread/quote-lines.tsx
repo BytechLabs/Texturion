@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { undoableToast } from "@/components/ui/optimistic-undo";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
@@ -80,7 +81,7 @@ const TITLES = {
   expired: "thread.leadExpired",
 } as const satisfies Record<QuoteStatus, string>;
 
-const DECISION_IDS = { withdraw: "withdraw", decline: "decline", undo_acceptance: "undo-acceptance" } as const;
+const DECISION_IDS = { decline: "decline", withdraw: "withdraw", undo_acceptance: "undo-acceptance" } as const;
 
 /**
  * What this customer has been quoted (D223), as lines for the money strip, and
@@ -117,7 +118,8 @@ export function useQuoteLines({
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [quoteDecision, setQuoteDecision] = useState<{ id: string; action: QuoteDecisionAction } | null>(null);
+  /** Every answer but a yes is asked about first. */
+  const [quoteDecision, setQuoteDecision] = useState<{ id: string; action: Exclude<QuoteDecisionAction, "accept"> } | null>(null);
   const [reason, setReason] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
   /** The sent quote the form is writing another version of. */
@@ -137,7 +139,7 @@ export function useQuoteLines({
 
   const account = usePayoutAccount(canSend && rows.some((quote) => quote.effective_status === "accepted"));
   const canCharge = account.data?.charges_enabled === true;
-  const textError = send.error ?? remind.error;
+  const textError = send.error ?? remind.error ?? (quoteDecision ? null : decision.error);
   const saving = create.isPending || changeDraft.isPending || send.isPending;
   const typedCents = parseMoneyInputToCents(amount, locale);
   const formQuote = quotes.data?.data.find((quote) => quote.id === (editId ?? revising?.id));
@@ -158,6 +160,17 @@ export function useQuoteLines({
     send.reset();
     remind.reset();
     mutation.mutate(quoteId);
+  }
+
+  /** Heard on the phone. The line then offers to book the work, so a slip is only undone. */
+  function recordYes(id: string) {
+    decision.mutate({ id, action: "accept" }, {
+      onSuccess: () => undoableToast({
+        message: t("quotes.markAccepted"),
+        undoLabel: t("thread.undo"),
+        onUndo: () => decision.mutate({ id, action: "undo-acceptance" }),
+      }),
+    });
   }
 
   function closeForm() {
@@ -260,7 +273,8 @@ export function useQuoteLines({
         openForm(quote);
       });
     }
-    for (const action of ["withdraw", "decline", "undo_acceptance"] as const) {
+    if (allows("accept")) step("accept", t("quotes.markAccepted"), () => recordYes(quote.id));
+    for (const action of ["decline", "withdraw", "undo_acceptance"] as const) {
       // Taking back a yes was never tied to being able to text (D223).
       if (action === "undo_acceptance" ? quote.allowed_actions?.includes(action) : allows(action)) {
         const decide = DECISION_IDS[action];

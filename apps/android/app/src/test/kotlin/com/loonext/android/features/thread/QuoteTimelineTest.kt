@@ -33,7 +33,9 @@ class QuoteTimelineTest {
     }
 
     @Test
-    fun `tells the customer's no from one somebody here wrote down`() {
+    fun `tells the customer's answer from one somebody here wrote down`() {
+        assertEquals("They said yes to the quote: $agreed", line("quote_accepted"))
+        assertEquals("Dana noted that they said yes: $agreed", line("quote_accepted", "u1"))
         assertEquals("They said no to the quote: $agreed", line("quote_declined"))
         assertEquals("Dana noted that they said no: $agreed", line("quote_declined", "u1"))
     }
