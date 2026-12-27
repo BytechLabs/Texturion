@@ -21,10 +21,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.NotificationAdd
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -49,6 +51,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
@@ -482,6 +485,7 @@ private fun TaskDetailContent(
                     onBook = if (canWrite) ({ visit, after -> booking = OpenBooking(visit, after) }) else null,
                     onOpenContact = onOpenContact,
                     onOpenConversation = onOpenConversation,
+                    onOpenTask = onOpenTask,
                     onAddChecklist = { startsChecklist = true }.takeUnless { noAccess || hasChecklist },
                 )
             }
@@ -751,6 +755,7 @@ private fun TaskDetailFields(
     onBook: ((visit: VisitAhead?, after: VisitAhead?) -> Unit)?,
     onOpenContact: ((contactId: String) -> Unit)?,
     onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
+    onOpenTask: ((taskId: String) -> Unit)?,
     onAddChecklist: (() -> Unit)?,
 ) {
     val locale = LocalAppLocale.current
@@ -779,6 +784,13 @@ private fun TaskDetailFields(
         }
     } else {
         null
+    }
+    @Composable
+    fun otherOne(id: String, day: TaskWhen, icon: ImageVector, words: String) =
+        OtherTaskRow(icon, t(words, "when" to formatWhen(day, now, locale)), onOpenTask?.let { open -> { open(id) } })
+    val next = task.next_task?.takeIf { task.done }?.let { it.id to taskWhen(it.scheduled_at, it.due_on, it.due_at, now) }
+    val last = task.last_task?.takeUnless { task.done }?.let { one ->
+        parseInstant(one.done_at)?.let { one.id to TaskWhen(it.atZone(now.zone).toLocalDate(), at = null, booked = false) }
     }
     TaskFields(
         values = TaskFieldValues(
@@ -822,6 +834,9 @@ private fun TaskDetailFields(
         reminder = { CustomerReminder(task, due, now, onChange = editor::setReminders) },
         references = references.takeUnless { noAccess },
         textingCustomer = task.contact?.name.orEmpty().takeIf { task.conversation_id != null },
+        onAgain = editor::doAgain.takeIf { onBook != null && !noAccess },
+        nextOne = next?.second?.let { day -> { otherOne(next.first, day, Icons.Outlined.Repeat, "contactsTasks.nextOne") } },
+        lastOne = last?.let { (id, day) -> { otherOne(id, day, Icons.Outlined.History, "contactsTasks.lastDone") } },
         saveFailures = editor.saveFailures,
     )
 }

@@ -230,6 +230,16 @@ export interface RepeatRequest {
   ends: { kind: RepeatEndKind; on?: string; after?: number };
   paused?: boolean;
   remind_customer?: boolean;
+  /** False when each one is agreed on before it is booked. */
+  books_itself?: boolean;
+}
+
+/** How long until finished work is done again, in months. */
+export const AGAIN_AFTER = [3, 6, 12] as const;
+
+/** The same work, that many months from today, and from each time it is done after that. */
+export function againRequest(months: number): RepeatRequest {
+  return { kind: "after_done", unit: "month", every: months, ends: { kind: "never" }, books_itself: false };
 }
 
 /**
@@ -335,8 +345,9 @@ export function repeatSummary(
   >,
   t: Translate,
 ): string {
-  const n = Math.max(1, repeat.every);
-  const {unit} = repeat;
+  const isYearly = repeat.kind === "after_done" && repeat.unit === "month" && repeat.every % 12 === 0 && repeat.every > 0;
+  const n = isYearly ? repeat.every / 12 : Math.max(1, repeat.every);
+  const unit = isYearly ? "year" : repeat.unit;
   let base: string;
   if (repeat.kind === "after_done") {
     base = t("tasks.repeatAfterDone", {

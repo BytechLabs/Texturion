@@ -97,6 +97,30 @@ final class TaskDetailFieldsTests: XCTestCase {
         XCTAssertTrue(nobody.visits.crewsDiffer(from: nobody.people))
     }
 
+    func testAFinishedTaskSaysWhenTheNextOneIs() throws {
+        let next = #""next_task":{"id":"t2","due_on":"2027-12-23","due_at":null,"scheduled_at":null}"#
+        XCTAssertEqual(
+            rows(try task(next, done: true)).nextOne,
+            OtherTask(id: "t2", when: TaskWhen(day: "2027-12-23", at: nil, booked: false))
+        )
+        XCTAssertNil(rows(try task(next)).nextOne)
+
+        let booked = #""next_task":{"id":"t2","due_on":"2027-12-23","scheduled_at":"\#(encodeDueAt(at(28, 9)))"}"#
+        XCTAssertEqual(
+            rows(try task(booked, done: true)).nextOne?.when, TaskWhen(day: "2026-12-28", at: at(28, 9), booked: true)
+        )
+    }
+
+    func testOneThatCameBackSaysWhenItWasDoneLast() throws {
+        let last = #""last_task":{"id":"t0","done_at":"\#(encodeDueAt(at(2, 15)))"}"#
+        XCTAssertEqual(
+            rows(try task(last)).lastOne,
+            OtherTask(id: "t0", when: TaskWhen(day: "2026-12-02", at: nil, booked: false))
+        )
+        XCTAssertNil(rows(try task(last, done: true)).lastOne)
+        XCTAssertNil(rows(try task()).lastOne)
+    }
+
     /// Its visit is on a number they can't see, so there is nothing to press.
     func testAHiddenTaskKeepsItsVisitToItself() throws {
         let hidden = rows(try task("\"viewer_level\":\"none\",\"scheduled_at\":\"\(encodeDueAt(at(22, 9)))\""))
