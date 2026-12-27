@@ -33,14 +33,10 @@ test("point-in-time recovery counts its own latest backup", () => {
   assert.match(newestBackupProblem(at(40), NOW), /40h old/);
 });
 
-test("ops.yml masks the project's address before any other step, and checks backups on a schedule", () => {
+test("ops.yml checks the backups on a schedule, and holds no key of a database", () => {
   const ops = readFileSync(new URL("../../../.github/workflows/ops.yml", import.meta.url), "utf8");
-  const jobs = ops.split(/\n {4}steps:\n/).slice(1);
-  assert.equal(jobs.length, 2);
-  for (const steps of jobs) {
-    const [firstStep] = steps.split(/^ {6}- /m).slice(1);
-    assert.match(firstStep, /::add-mask::\$host/);
-  }
   assert.match(ops, /schedule:[\s\S]*?- cron:/);
-  assert.match(ops, /verify-backup-posture\.mjs --newest/);
+  assert.match(ops, /run: bash scripts\/amazon\/check-backups\.sh/);
+  assert.match(ops, /build\.sh "\$GITHUB_SHA" set-flag/);
+  assert.doesNotMatch(ops, /secrets\./);
 });

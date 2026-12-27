@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 import type { Context, MiddlewareHandler } from "hono";
 
+import { shareConnections } from "./db/connections";
 import { overloadedResponse } from "./http/errors";
 import { loggedPath } from "./observability/scrub";
 
@@ -93,7 +94,7 @@ export function databasePressure(
 ): MiddlewareHandler {
   return (c, next) =>
     scope.run({ overloaded: false, unreachable: false }, async () => {
-      await next();
+      await shareConnections(next);
       if (databaseTrouble() && c.res.status >= 500 && c.res.status !== 503) {
         console.warn(
           `[503] database trouble: ${c.req.method} ${loggedPath(c.req.url)} was ${c.res.status}`,

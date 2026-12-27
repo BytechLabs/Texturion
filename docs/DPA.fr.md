@@ -106,7 +106,11 @@ divulguer dans le cadre du présent contrat.
 
 ## 6. Sous-traitants ultérieurs
 
-Liste actuelle, tenue publique et à jour : **Telnyx, Stripe, Supabase, Cloudflare, Amazon Web Services, Resend, Google, PostHog**
+Liste actuelle, tenue publique et à jour : **Telnyx, Stripe, Amazon Web Services, Cloudflare, Resend, Google, PostHog**
+
+Supabase était utilisée auparavant. Elle garde, aux États-Unis, une copie
+complète des données d’avant notre déménagement, jusqu’à ce que nous la
+supprimions.
 
 Sur le Web et Android, les cartes chargent des tuiles de l’OpenStreetMap
 Foundation. La recherche automatique d’adresses postales enregistrées est suspendue.
@@ -183,7 +187,7 @@ serait le genre de promesse que tout ce document est écrit pour éviter.
 
 ## 11. Transferts internationaux
 
-Notre base de données et notre stockage de fichiers se trouvent aux **États-Unis**.
+Notre base de données se trouve aux **États-Unis**, et les fichiers stockés dans l'est de l'Amérique du Nord.
 C'est une indication de leur emplacement, **et non une garantie de résidence**.
 L’inférence de l’IA ne peut pas être confinée à un pays. Les tuiles cartographiques
 de l’OpenStreetMap Foundation utilisent un réseau de diffusion mondial. La page
