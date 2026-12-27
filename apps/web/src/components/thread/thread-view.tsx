@@ -31,6 +31,7 @@ import { useAttachmentGallery } from "@/lib/api/gallery";
 import { flattenPages } from "@/lib/api/pagination";
 import { useMessages } from "@/lib/api/messages";
 import { useScheduledMessages } from "@/lib/api/scheduled-messages";
+import type { ScheduledMessage } from "@/lib/api/scheduled-messages";
 import type {
   ConversationDetail,
   ConversationListItem,
@@ -424,6 +425,7 @@ function ThreadLoaded({
   const work = useWork({ conversation, money, contactLocale, canText, wide, onShowNote: jumpTo });
   const files = useAttachmentGallery({ conversationId });
   const waiting = useScheduledMessages(conversationId).data ?? [];
+  const [justScheduled, setJustScheduled] = useState<ScheduledMessage | null>(null);
 
   const threadNotices = (
     <AlertBanner
@@ -543,6 +545,7 @@ function ThreadLoaded({
           callSessionId={callSessionId}
           findHit={findHit}
           waiting={waiting.length > 0 && <ScheduledStrip rows={waiting} clock={conversation.destination_clock} />}
+          justScheduled={justScheduled}
           onJumpToLatest={jumpToLatest}
           onSelectPhone={canLinkPhones ? setMessagePhone : undefined}
           allowFailureActions={canText}
@@ -604,6 +607,7 @@ function ThreadLoaded({
                 contactId: role === "read_only" ? null : conversation.contact.id,
               }}
               onTyping={() => presence.onTyping()}
+              onScheduled={setJustScheduled}
               moneyActions={money.actions}
               catchUp={{
                 shown: catchUp.hintShown,

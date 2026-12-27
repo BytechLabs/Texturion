@@ -581,7 +581,6 @@ enum ThreadStrings {
             "thread.mmsSegments": "MMS, sent in {count} parts",
             "thread.sentInOnePart": "Sent in 1 part",
             "thread.sentInParts": "Sent in {count} parts",
-            "thread.scheduledConfirm": "Sending {when}.",
             "thread.scheduledEditText": "Edit text",
             "thread.scheduledChangeTime": "Change time",
             "thread.scheduledUpdateFailed": "That scheduled text could not be updated. Try again.",
@@ -600,8 +599,6 @@ enum ThreadStrings {
             "thread.clockHoursAhead": "{count} hours ahead of you",
             "thread.clockHoursBehind": "{count} hours behind you",
             "thread.theirTimeSet": "It's about {time} where they are.",
-            "thread.theirTimeAreaCode":
-                "It's about {time} where they are, going by their area code.",
             "thread.theirTimeUnknown":
                 "It's about {time} at your business. We don't know their time zone.",
             "thread.setTheirTimezone": "Set their time zone",
@@ -1417,7 +1414,6 @@ enum ThreadStrings {
             "thread.mmsSegments": "MMS, envoyé en {count} parties",
             "thread.sentInOnePart": "Envoyé en 1 partie",
             "thread.sentInParts": "Envoyé en {count} parties",
-            "thread.scheduledConfirm": "Envoi {when}.",
             "thread.scheduledEditText": "Modifier le texte",
             "thread.scheduledChangeTime": "Changer l’heure",
             "thread.scheduledUpdateFailed": "Impossible de modifier ce texto programmé. Réessayez.",
@@ -1437,8 +1433,6 @@ enum ThreadStrings {
             "thread.clockHoursAhead": "{count} heures en avance sur vous",
             "thread.clockHoursBehind": "{count} heures en retard sur vous",
             "thread.theirTimeSet": "Il est environ {time} là-bas.",
-            "thread.theirTimeAreaCode":
-                "Il est environ {time} là-bas, d'après son indicatif régional.",
             "thread.theirTimeUnknown":
                 "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
             "thread.setTheirTimezone": "Régler son fuseau horaire",

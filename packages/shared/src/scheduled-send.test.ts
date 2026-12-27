@@ -76,6 +76,16 @@ describe("#233 presets land on the destination's wall clock", () => {
     expect(nextMorning(new Date(now), "America/Toronto").toISOString()).toBe(morning);
   });
 
+  it.each([
+    ["America/Anchorage", "2026-06-16T16:00:00.000Z"],
+    ["Pacific/Honolulu", "2026-06-16T18:00:00.000Z"],
+    ["America/St_Johns", "2026-06-16T10:30:00.000Z"],
+  ])("is tomorrow in %s, not the day before", (timeZone, at) => {
+    const now = new Date("2026-06-15T21:00:00Z");
+    expect(schedulePresets(now, timeZone, sayEn)[0].at?.toISOString()).toBe(at);
+    expect(nextMorning(now, timeZone).toISOString()).toBe(at);
+  });
+
   it("is still 8am across the spring-forward boundary", () => {
     // 2026-03-08 is when US clocks jump 2am -> 3am. A fixed-offset
     // implementation returns 9am here and nobody notices until a customer does.

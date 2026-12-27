@@ -113,24 +113,19 @@ private struct ScheduledText: View {
         VStack(alignment: .trailing, spacing: 4) {
             if actions.isEmpty {
                 bubble
+                line(opens: false)
             } else {
                 Menu {
                     LineActionButtons(actions: actions)
                 } label: {
-                    bubble
+                    VStack(alignment: .trailing, spacing: 4) {
+                        bubble
+                        line(opens: true)
+                    }
+                    .contentShape(Rectangle())
                 }
                 .disabled(saving)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: row.isHeld ? "exclamationmark.triangle" : "clock")
-                    .font(.scaled(IconSize.small))
-                    .accessibilityHidden(true)
-                Text(scheduledWords(row, locale: appLocale))
-                    .font(.golos(13))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(ink)
-            .padding(.horizontal, 4)
             if row.isHeld, canEdit {
                 Button(t("thread.sendNow")) { sendNow() }
                     .buttonStyle(.secondary)
@@ -155,6 +150,26 @@ private struct ScheduledText: View {
             change.quietHoursConfirmed = true
             save(change)
         }
+    }
+
+    /// When it goes, or why it hasn't, with the arrow of something that opens.
+    private func line(opens: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: row.isHeld ? "exclamationmark.triangle" : "clock")
+                .font(.scaled(IconSize.small))
+                .accessibilityHidden(true)
+            Text(scheduledWords(row, locale: appLocale))
+                .font(.golos(13))
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            if opens {
+                Image(systemName: "chevron.down")
+                    .font(.scaled(IconSize.small))
+                    .accessibilityHidden(true)
+            }
+        }
+        .foregroundStyle(ink)
+        .padding(.horizontal, 4)
     }
 
     private var bubble: some View {
@@ -232,7 +247,9 @@ func scheduledWords(_ row: ScheduledMessage, locale: String, now: Date = Date())
         return AppStrings.translate(locale, "thread.scheduledWaiting")
     }
     if at <= now { return AppStrings.translate(locale, "thread.scheduledGoingOut") }
+    // "8 AM" stays on one line.
     return AppStrings.translate(locale, "thread.scheduledGoesOut", ["when": sendAtOf(row, locale: locale, inSentence: true)])
+        .replacingOccurrences(of: #"(\d) (AM|PM|h)\b"#, with: "$1\u{00A0}$2", options: .regularExpression)
 }
 
 /// "2 photos", or nil when the text is only words.

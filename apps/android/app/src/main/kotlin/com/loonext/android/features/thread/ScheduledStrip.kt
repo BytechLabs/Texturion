@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
@@ -31,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.DestinationClock
@@ -167,50 +170,74 @@ private fun ScheduledText(
         }
     }
 
-    val opens = Modifier.clickable(enabled = !saving, onClickLabel = t("thread.more"), role = Role.Button) { menu = true }
+    // The line under the text opens the menu too, and carries the arrow that says so.
+    val opens = Modifier
+        .clip(RoundedCornerShape(8.dp))
+        .clickable(enabled = !saving, onClickLabel = t("thread.more"), role = Role.Button) { menu = true }
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Box {
             Column(
-                Modifier
-                    .clip(OUTBOUND_SHAPE)
-                    .background(scheme.surface)
-                    .border(1.dp, if (held) warningInk() else scheme.onSurfaceVariant, OUTBOUND_SHAPE)
-                    .then(if (actions.isEmpty()) Modifier else opens)
-                    .heightIn(min = 48.dp)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.Center,
+                if (actions.isEmpty()) Modifier else opens,
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (row.body.isNotBlank()) {
-                    Text(
-                        row.body,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = scheme.onSurface,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                Column(
+                    Modifier
+                        .clip(OUTBOUND_SHAPE)
+                        .background(scheme.surface)
+                        .border(1.dp, if (held) warningInk() else scheme.onSurfaceVariant, OUTBOUND_SHAPE)
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    if (row.body.isNotBlank()) {
+                        Text(
+                            row.body,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = scheme.onSurface,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    mediaLabel?.let {
+                        Text(
+                            it,
+                            style = if (row.body.isBlank()) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall,
+                            color = if (row.body.isBlank()) scheme.onSurface else scheme.onSurfaceVariant,
+                        )
+                    }
                 }
-                mediaLabel?.let {
-                    Text(
-                        it,
-                        style = if (row.body.isBlank()) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall,
-                        color = if (row.body.isBlank()) scheme.onSurface else scheme.onSurfaceVariant,
+                Row(
+                    Modifier.padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    val ink = if (held) warningInk() else scheme.onSurfaceVariant
+                    Icon(
+                        if (held) Icons.Outlined.WarningAmber else Icons.Outlined.Schedule,
+                        contentDescription = null,
+                        tint = ink,
+                        modifier = Modifier.padding(top = 1.dp).size(IconSize.Small),
                     )
+                    Text(
+                        scheduledWords(row, locale),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (actions.isNotEmpty()) {
+                        Icon(
+                            Icons.Outlined.ExpandMore,
+                            contentDescription = null,
+                            tint = ink,
+                            modifier = Modifier.padding(top = 1.dp).size(IconSize.Small),
+                        )
+                    }
                 }
             }
-            ActionMenu(expanded = menu, onDismiss = { menu = false }, actions = actions)
-        }
-        Row(
-            Modifier.padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            val ink = if (held) warningInk() else scheme.onSurfaceVariant
-            Icon(
-                if (held) Icons.Outlined.WarningAmber else Icons.Outlined.Schedule,
-                contentDescription = null,
-                tint = ink,
-                modifier = Modifier.padding(top = 1.dp).size(IconSize.Small),
-            )
-            Text(scheduledWords(row, locale), style = MaterialTheme.typography.bodySmall, color = ink)
+            // Opens at the arrow's side.
+            Box(Modifier.align(Alignment.TopEnd)) {
+                ActionMenu(expanded = menu, onDismiss = { menu = false }, actions = actions)
+            }
         }
         if (held && canEdit) {
             SecondaryButton(
@@ -262,17 +289,23 @@ private fun ScheduledText(
 }
 
 /** When it goes out, or why it hasn't. */
-@Composable
-private fun scheduledWords(row: ScheduledMessage, locale: String): String {
+internal fun scheduledWords(row: ScheduledMessage, locale: String): String {
     if (row.status == "held") {
         // #228: the key where this build has words for it, the stored English otherwise.
         return ScheduledSend.holdText(row.held_reason_key, row.held_reason, locale)?.takeIf { it.isNotBlank() }
-            ?: t("thread.scheduledWaiting")
+            ?: AppStrings.translate(locale, "thread.scheduledWaiting")
     }
-    val at = parseServerTime(row.send_at) ?: return t("thread.scheduledWaiting")
-    if (!at.isAfter(Instant.now())) return t("thread.scheduledGoingOut")
-    return t("thread.scheduledGoesOut", "when" to sendAtOf(row, locale, inSentence = true))
+    val at = parseServerTime(row.send_at) ?: return AppStrings.translate(locale, "thread.scheduledWaiting")
+    if (!at.isAfter(Instant.now())) return AppStrings.translate(locale, "thread.scheduledGoingOut")
+    return AppStrings.translate(
+        locale,
+        "thread.scheduledGoesOut",
+        mapOf("when" to sendAtOf(row, locale, inSentence = true)),
+    ).replace(CLOCK_SPACE, "$1\u00A0$2")
 }
+
+/** "8 AM" stays on one line. */
+private val CLOCK_SPACE = Regex("""(\d) (AM|PM|h)\b""")
 
 /** "2 photos", or null when the text is only words. */
 internal fun scheduledMediaLabel(row: ScheduledMessage): String? =

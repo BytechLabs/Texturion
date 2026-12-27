@@ -12,7 +12,7 @@ import { formatCompactWallHour } from "@/lib/format/time";
 
 const LINES = {
   contact: "thread.theirTimeSet",
-  area_code: "thread.theirTimeAreaCode",
+  area_code: "thread.theirTimeSet",
   company: "thread.theirTimeUnknown",
 } as const satisfies Record<DestinationClock["source"], MessageKey>;
 
@@ -31,9 +31,9 @@ const LINES = {
  * not read. This appears when the answer would change what somebody does, and
  * is absent the rest of the time.
  *
- * #539: an area code is a guess that can be wrong, because a mobile keeps its
- * code when its owner moves. So the line says when it is guessing and links to
- * the contact, where the guess is corrected.
+ * #539: an area code is a guess, which "about" says. A wrong one is corrected on
+ * their page. Only when there is no guess, and the hour is our own, does the line
+ * say so and link there.
  *
  * Beside it, one press sends the text in their morning instead.
  */
@@ -61,7 +61,7 @@ export function TheirTime({
         />
         <span>
           {t(LINES[clock.source], { time: formatCompactWallHour(clock.local_hour, t.locale) })}
-          {clock.source !== "contact" && contactId !== null && (
+          {clock.source === "company" && contactId !== null && (
             <>
               {" "}
               <Link href={`/contacts/${contactId}?edit=timezone`} className="tap-target underline underline-offset-2">

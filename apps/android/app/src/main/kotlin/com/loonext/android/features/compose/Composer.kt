@@ -109,7 +109,6 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.time.TwoClocks
 import com.loonext.android.features.thread.MentionLogic
 import com.loonext.android.features.tasks.ReferencePickerPanel
 import com.loonext.android.features.tasks.ReferenceSource
@@ -766,23 +765,6 @@ fun ThreadComposer(
                     quietConfirmFor = null
                     state.clearForSend()
                     templateUse = null
-                    // #539: the confirmation names the clock too. It used to
-                    // render the customer's time unlabelled, so the one sentence
-                    // telling somebody what they had just scheduled was the same
-                    // trap as the queued row it was confirming.
-                    onNotice(
-                        AppStrings.translate(
-                            locale,
-                            "thread.scheduledConfirm",
-                            mapOf(
-                                "when" to TwoClocks.bothClocks(
-                                    sendAtLabel(at, destinationZone(destinationClock)),
-                                    sendAtLabel(at, ZoneId.systemDefault()),
-                                    locale,
-                                ),
-                            ),
-                        ) + " " + ScheduledSend.copy("picker_reassurance", locale),
-                    )
                 }
 
                 is ScheduleOutcome.NeedsQuietHoursConfirm -> {
@@ -969,7 +951,7 @@ fun ThreadComposer(
                 theirTimeLine(destinationClock, locale)?.let { line ->
                     TheirNight(
                         line,
-                        onSetTheirTimezone.takeIf { destinationClock?.source != "contact" },
+                        onSetTheirTimezone.takeIf { destinationClock?.source == "company" },
                         onSendInTheMorning = if (canScheduleLater) {
                             {
                                 scheduleFor(
@@ -2388,7 +2370,7 @@ suspend fun stageMmsMedia(
     }
 
 /**
- * How late it is where the customer is, the way to correct it when it is a guess, and one press
+ * How late it is where the customer is, the way to say so when we can't tell, and one press
  * that sends the text in their morning instead.
  */
 @Composable

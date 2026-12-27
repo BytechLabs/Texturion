@@ -426,13 +426,14 @@ export function nextMorning(now: Date, timeZone: string): Date {
 function localParts(
   instant: Date,
   timeZone: string,
-): { year: number; month: number; day: number; hour: number; weekday: number } {
+): { year: number; month: number; day: number; hour: number; minute: number; weekday: number } {
   const fmt = new Intl.DateTimeFormat("en-US", {
     timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
+    minute: "2-digit",
     hour12: false,
     weekday: "short",
   });
@@ -446,6 +447,7 @@ function localParts(
     day: Number(parts.day),
     // Intl renders midnight as "24" in some locales' hour12:false output.
     hour: Number(parts.hour) % 24,
+    minute: Number(parts.minute),
     weekday: Math.max(0, weekdays.indexOf(parts.weekday)),
   };
 }
@@ -459,13 +461,13 @@ function localParts(
  */
 function nextLocalHour(now: Date, timeZone: string, addDays: number): Date {
   const here = localParts(now, timeZone);
-  // Midnight UTC on the target local date, as a starting point.
-  const guess = new Date(
-    Date.UTC(here.year, here.month - 1, here.day + addDays, SCHEDULED_PRESET_HOUR),
-  );
-  const landed = localParts(guess, timeZone);
-  const hourError = landed.hour - SCHEDULED_PRESET_HOUR;
-  return new Date(guess.getTime() - hourError * 3_600_000);
+  // That wall clock read as UTC, as a starting point.
+  const wanted = Date.UTC(here.year, here.month - 1, here.day + addDays, SCHEDULED_PRESET_HOUR);
+  // The day and the minutes count too: 8:00 UTC is still the evening before in Alaska, and half
+  // past in Newfoundland.
+  const landed = localParts(new Date(wanted), timeZone);
+  const error = Date.UTC(landed.year, landed.month - 1, landed.day, landed.hour, landed.minute) - wanted;
+  return new Date(wanted - error);
 }
 
 /** Days from today to the next Monday. Today, if today IS Monday, means next. */

@@ -31,7 +31,7 @@ import {
   SendLaterMenuItems,
 } from "@/components/thread/send-later-menu";
 import { scheduledQuietHour, useScheduleMessage } from "@/lib/api/scheduled-messages";
-import type { QuietHoursConfirmation } from "@/lib/api/scheduled-messages";
+import type { QuietHoursConfirmation, ScheduledMessage } from "@/lib/api/scheduled-messages";
 import type { DestinationClock } from "@/lib/api/types";
 import { StagedFileChips } from "@/components/attachments/staged-file-chips";
 import { DropOverlay, useFileDrop } from "@/components/attachments/use-file-drop";
@@ -127,7 +127,6 @@ import { useWrapUpRecorder } from "./use-wrap-up-recorder";
 import { WrapUpButton, WrapUpStrip } from "./wrap-up-dictation";
 import { WorkPhasePicker } from "@/components/thread/work-phase-picker";
 import { PhotoMarkupDialog } from "@/components/attachments/photo-markup-dialog";
-import { formatTimestamp } from "@/lib/format/time";
 
 export interface DraftAttachment {
   id: string;
@@ -571,6 +570,7 @@ export function Composer({
   threadActions,
   theirTime,
   onTyping,
+  onScheduled,
   catchUp,
 }: {
   conversationId: string;
@@ -586,6 +586,8 @@ export function Composer({
    * the broadcast rate. Optional so every other mount site is unchanged.
    */
   onTyping?: () => void;
+  /** A text was put off until later: the conversation shows it and says when it goes. */
+  onScheduled?: (row: ScheduledMessage) => void;
   /** #716: Lou's catch-up offer, shown beside the orb (`useCatchUp`). */
   catchUp?: { shown: boolean; onRecap: () => void; onNotNow: () => void };
 }) {
@@ -1390,7 +1392,7 @@ export function Composer({
         return;
       }
       try {
-        await schedule.mutateAsync({
+        const { scheduled_message } = await schedule.mutateAsync({
           conversationId,
           body,
           sendAt: sendAtIso,
@@ -1410,11 +1412,8 @@ export function Composer({
           }
         }
         setQuietConfirmFor(null);
-        toast.success(
-          t("thread.scheduledFor", {
-            when: formatTimestamp(sendAtIso, { style: "long", t }),
-          }),
-        );
+        // The waiting text says when it goes, so nothing says it over the message box too.
+        onScheduled?.(scheduled_message);
       } catch (error) {
         if (
           error instanceof ApiError &&
@@ -1430,7 +1429,7 @@ export function Composer({
         );
       }
     },
-    [attachments, conversationId, schedule, text, t],
+    [attachments, conversationId, onScheduled, schedule, text, t],
   );
 
   // #716: one Lou offer at a time, and only beside the orb, so not on a note

@@ -645,7 +645,7 @@ struct ThreadComposerView: View {
 
     @ViewBuilder
     private func theirTime(_ line: String) -> some View {
-        if let onSetTheirTimezone, destinationClock?.rung != "contact" {
+        if let onSetTheirTimezone, destinationClock?.rung == "company" {
             Button(action: onSetTheirTimezone) {
                 Text("\(line) \(Text(t("thread.setTheirTimezone")).underline())")
                     .multilineTextAlignment(.leading)
@@ -1234,22 +1234,6 @@ struct ThreadComposerView: View {
                 quietConfirmFor = nil
                 state.clearForSend()
                 templateUse = nil
-                // #539: the confirmation names the clock too. It used to render
-                // the customer's time unlabelled, so the one sentence telling
-                // somebody what they had just scheduled was the same trap as the
-                // queued row it was confirming.
-                let when = TwoClocks.bothClocks(
-                    sendAtLabel(at, in: destinationZone(destinationClock)),
-                    sendAtLabel(at, in: .current),
-                    locale: appLocale
-                )
-                onNotice(
-                    t("thread.scheduledConfirm", ["when": when])
-                        + " "
-                        + ScheduledSend.copyLine(
-                            "picker_reassurance", locale: appLocale
-                        )
-                )
             case .needsQuietHoursConfirm(let localHour):
                 quietConfirmFor = ScheduleQuietHoursConfirmation(sendAt: at, localHour: localHour)
             // The caller has already said what went wrong, in the API's own
