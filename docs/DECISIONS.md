@@ -11906,6 +11906,7 @@ A task's page said "Book a time" and "Booked Wed 1 PM", and both left for the Pl
 - **The task stays behind it.** Saving or removing a visit comes back to the task, with Undo. The form has no link to the task there, since it is right behind.
 - **Every visit still ahead has its own line on the task's page, and opens its own form.** A job of three days used to say only when it starts. With more than four, the first three show and the rest are behind "Show 3 more". The server sends them as `visits`.
 - **A visit says who goes only when it isn't everybody on the task every time**: "Tue 9 AM, Dana and Sam", "Thu 9 AM, Dana". When those lines name everybody, the row with the people goes away, since each visit's form changes them.
+- **"Remove all 3 visits" counts visits, and leaves what is over.** It used to count each person, and took the days already worked off too.
 - **A visit whose day has passed is history.** It isn't pressed. "Book again" makes the next one, and the old one stays where it was.
 - **A new visit isn't put on a weekend by itself.** The form starts on the next day somebody works, by the rule of D265. A Saturday that is in view in the Planner, or pressed, is still taken as asked for. The server says which days those are, in `rest`.
 - **The visit being changed is the one that was pressed**, even when somebody moves it while the form is open. A visit is never booked a second time because the page behind learned of another time.

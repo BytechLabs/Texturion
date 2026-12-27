@@ -278,6 +278,9 @@ class TaskDetailTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `visits say who goes when it isn't everybody every time`() {
+        fun booking(id: String, who: String?, after: Long) =
+            PlannerBooking(id, "t1", who, tomorrow.plusDays(after).toString(), "09:00", "11:00")
+        plan(booking("b0", "usr_1", 0), booking("b9", "usr_2", 0), booking("b1", "usr_2", 1), booking("b2", null, 2))
         show(""""assignee_ids":["usr_1","usr_2"]""", visits(listOf("usr_1", "usr_2"), listOf("usr_2"), emptyList()))
         compose.keepPicture("visits-of-two-people")
         compose.onNodeWithText("Booked tomorrow 9 AM, you and Sam Okafor").assertExists()
@@ -285,6 +288,16 @@ class TaskDetailTest {
         compose.onNodeWithText("9 AM, nobody yet", substring = true).assertExists()
         // The visits name everybody already.
         compose.onNodeWithContentDescription("Assignee", substring = true).assertDoesNotExist()
+        // The crew's visit opens and comes off as one.
+        press("Booked tomorrow 9 AM, you and Sam Okafor")
+        waitForText("Who")
+        compose.keepPicture("visit-of-two-people")
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Remove all 3 visits").assertExists()
+        compose.keepPicture("visit-of-two-people-menu")
+        press("Remove this visit")
+        waitForText("Undo")
+        assertEquals(listOf("b0", "b9"), lastChange().remove)
     }
 
     @Test

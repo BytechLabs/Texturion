@@ -523,6 +523,10 @@ internal fun PlannerWeek.visitOf(booking: PlannerBooking): List<PlannerBooking> 
     }
 }
 
+/** All that can be taken off with a visit: it, and every one of the task's from today on. */
+internal fun PlannerWeek.visitsLeft(visit: List<PlannerBooking>): List<List<PlannerBooking>> =
+    bookings.filter { it in visit || it.task_id == visit.firstOrNull()?.task_id && it.date >= today }.map(::visitOf).distinct()
+
 /** This week with the days of [more] added, so a booking can be made in any of them. */
 internal fun PlannerWeek.withDaysOf(more: Collection<PlannerWeek>): PlannerWeek = more.fold(this) { all, next ->
     val known = all.bookings.map { it.id }.toSet()

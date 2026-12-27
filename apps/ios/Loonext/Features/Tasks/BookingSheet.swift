@@ -199,15 +199,15 @@ struct BookingSheet: View {
     }
 
     private func visitMenu(_ booking: PlannerBooking, _ task: PlannerTask) -> some View {
-        let all = week.bookings.filter { $0.task_id == booking.task_id }
+        let left = week.visitsLeft(with: visit)
         let addKey = week.people.count > 1 ? "contactsTasks.planAddDayOrPerson" : "contactsTasks.planAddDay"
         return Menu {
             if !adding { Button(text(addKey)) { adding = true } }
             Button(text("contactsTasks.planRemove")) { remove(visit) }
             if alreadyRepeats {
                 Button(text("contactsTasks.planRemoveLater")) { remove(visit, later: true) }
-            } else if all.count > visit.count {
-                Button(text("contactsTasks.planRemoveAll", ["count": String(all.count)])) { remove(all) }
+            } else if left.count > 1 {
+                Button(text("contactsTasks.planRemoveAll", ["count": String(left.count)])) { remove(left.flatMap { $0 }) }
             }
         } label: {
             Image(systemName: "ellipsis")

@@ -504,6 +504,17 @@ extension PlannerWeek {
         }
     }
 
+    /// All that can be taken off with a visit: it, and every one of the task's from today on.
+    func visitsLeft(with visit: [PlannerBooking]) -> [[PlannerBooking]] {
+        guard let taskId = visit.first?.task_id else { return [] }
+        let taken = Set(visit.map(\.id))
+        return bookings
+            .filter { taken.contains($0.id) || ($0.task_id == taskId && $0.date >= today) }
+            .map { (first: $0.id, visit: self.visit(of: $0)) }
+            .filter { $0.first == $0.visit.first?.id }
+            .map(\.visit)
+    }
+
     /// The day to show first. One that was already picked by hand stays.
     func openingDay(from date: String) -> String { date == today ? opens_on ?? today : date }
 

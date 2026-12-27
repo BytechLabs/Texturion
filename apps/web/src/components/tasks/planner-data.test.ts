@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeTranslate } from "@/i18n/translate";
 
 import cases from "../../../../../packages/shared/vectors/planner-rows.json";
-import { addMinutes, changeFor, clashOf, customerToText, hasWork, minutesBetween, nextWorkingDay, rowsOf, textNews, usualTimes, visitOf, withDaysOf } from "./planner-data";
+import { addMinutes, changeFor, clashOf, customerToText, hasWork, minutesBetween, nextWorkingDay, rowsOf, textNews, usualTimes, visitOf, visitsLeft, withDaysOf } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
 
 const DAYS = ["2026-12-21", "2026-12-22", "2026-12-23"];
@@ -185,6 +185,17 @@ describe("what a save sends", () => {
       save: [{ id: "b2", assignee_id: "mia" }, { id: "b1", assignee_id: "sam" }], remove: [],
     });
     expect(changeFor(week(crew), { ...choice, assigneeIds: ["mia"] }, visit)).toMatchObject({ save: [{ id: "b2" }], remove: ["b1"] });
+  });
+
+  it("takes off a crew's visit as one, and leaves what is over", () => {
+    const all = week([
+      booking("over", { date: "2026-12-20" }), booking("b1"), booking("b2", { assignee_id: "mia" }), booking("b3", { date: "2026-12-23" }),
+      booking("open", { assignee_id: null }), booking("other", { task_id: "quote" }),
+    ]);
+    const left = visitsLeft(all, visitOf(all, all.bookings[1]));
+    expect(left.count).toBe(3);
+    expect(left.bookings.map(({ id }) => id)).toEqual(["b1", "b2", "b3", "open"]);
+    expect(visitsLeft(all, [all.bookings[0]]).count).toBe(4);
   });
 
   it("books days that were loaded later like any other", () => {

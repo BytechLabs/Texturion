@@ -208,6 +208,12 @@ export function visitOf(week: PlannerWeek, booking: PlannerBooking): PlannerBook
     other.task_id === booking.task_id && other.date === booking.date && other.start === booking.start && other.end === booking.end));
 }
 
+/** All that can be taken off with a visit: it, and every one of the task's from today on. */
+export function visitsLeft(week: PlannerWeek, visit: readonly PlannerBooking[]): { bookings: PlannerBooking[]; count: number } {
+  const bookings = week.bookings.filter((booking) => visit.includes(booking) || (booking.task_id === visit[0]?.task_id && booking.date >= week.today));
+  return { bookings, count: bookings.filter((booking) => visitOf(week, booking)[0].id === booking.id).length };
+}
+
 /** From midnight, and past it when the end is the next morning. */
 function spanOf({ start, end }: { start: string; end: string }): { from: number; until: number } {
   const from = minutesOf(start);

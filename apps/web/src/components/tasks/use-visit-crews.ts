@@ -1,4 +1,5 @@
 import { useT } from "@/i18n/provider";
+import { useMe } from "@/lib/api/me";
 import { useHasTeammates } from "@/lib/api/team";
 import type { TaskVisit } from "@/lib/api/types";
 
@@ -14,11 +15,14 @@ export function useVisitCrews(task: BookedTask, visits: readonly TaskVisit[]): {
   coverAll: boolean;
 } {
   const t = useT();
+  const me = useMe().data?.user_id;
   const names = useCrewNames();
   const hasTeammates = useHasTeammates();
   if (!hasTeammates || !crewsDiffer(task, visits)) return { coverAll: false };
   return {
-    text: (ids) => (ids.length > 0 ? new Intl.ListFormat(t.locale).format(names(ids)) : lowerFirst(t("tasks.planNobody"))),
+    text: (ids) => (ids.length > 0
+      ? new Intl.ListFormat(t.locale).format(names(ids).map((name, at) => (ids[at] === me ? t("thread.you") : name)))
+      : lowerFirst(t("tasks.planNobody"))),
     coverAll: crewsNameEverybody(task, visits),
   };
 }

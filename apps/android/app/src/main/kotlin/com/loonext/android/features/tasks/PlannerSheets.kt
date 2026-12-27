@@ -131,9 +131,9 @@ internal fun BookingSheet(
     val named = task.takeIf { start.taskId != null }
     val (begins, ends) = typedTimes
         ?: week.usualTimes(task, people.firstOrNull(), dates)
-    val everyBooking = week.bookings.filter { it.task_id == taskId }
     val customer = task?.customerToText(dates, begins, editing)
     val visit = editing?.let(week::visitOf).orEmpty()
+    val left = week.visitsLeft(visit)
     val clash = week.clashOf(BookingChoice(taskId, people, dates, begins, ends), visit)
     val ready = taskId.isNotEmpty() && dates.isNotEmpty() && dates.all { it in week.days } && begins != ends
 
@@ -179,8 +179,8 @@ internal fun BookingSheet(
                             .takeIf { !adding },
                         LineAction(t("contactsTasks.planRemove")) { onRemove(visit, false) },
                         LineAction(t("contactsTasks.planRemoveLater")) { onRemove(visit, true) }.takeIf { task.repeats },
-                        LineAction(t("contactsTasks.planRemoveAll", "count" to everyBooking.size.toString())) { onRemove(everyBooking, false) }
-                            .takeIf { !task.repeats && everyBooking.size > visit.size },
+                        LineAction(t("contactsTasks.planRemoveAll", "count" to left.size.toString())) { onRemove(left.flatten(), false) }
+                            .takeIf { !task.repeats && left.size > 1 },
                     ),
                     enabled = !busy,
                 )

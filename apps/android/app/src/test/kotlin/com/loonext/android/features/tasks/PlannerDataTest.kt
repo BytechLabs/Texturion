@@ -90,6 +90,16 @@ class PlannerDataTest {
     }
 
     @Test
+    fun `a crew's visit is taken off as one, and what is over stays`() {
+        val over = booked.copy(id = "b0", date = "2026-01-05")
+        val both = booked.copy(id = "b2", assignee_id = "dana")
+        val open = booked.copy(id = "b3", assignee_id = null)
+        val all = week.copy(bookings = listOf(over, booked, both, open))
+        val left = all.visitsLeft(all.visitOf(booked)).map { visit -> visit.map { it.id } }
+        assertEquals(listOf(listOf("b1", "b2"), listOf("b3")), left)
+    }
+
+    @Test
     fun `the day offered is the first one with time left`() {
         assertEquals(THU, week.nextWorkingDay("sam", WED))
         assertEquals(WED, week.nextWorkingDay("dana", WED))

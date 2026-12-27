@@ -290,6 +290,10 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(visit.map(\.id), ["b1", "b2"])
         XCTAssertEqual(week.likelyPeople(BookingStart(booking: week.bookings[1])), ["ana", "ben"])
 
+        // The crew's visit is one of two still to take off. What is over stays.
+        week.bookings.insert(booking("b0", "roof", "ana", "2026-12-23"), at: 0)
+        XCTAssertEqual(week.visitsLeft(with: visit).map { $0.map(\.id) }, [["b1", "b2"], ["b3"]])
+
         let moved = week.change(for: choice("roof", ["ben", "ana"], ["2026-12-28"]), editing: visit)
         XCTAssertEqual(moved.save.map(\.id), ["b2", "b1"])
         XCTAssertEqual(moved.save.map(\.assignee_id), ["ben", "ana"])
