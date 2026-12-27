@@ -11950,6 +11950,14 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **The test system sends no email.** Its guard checks each one and answers for Amazon. A second key of the live sender there could have used up the limit that sign-in codes need.
 - Resend keeps the last emails it sent until its account is closed. Until then the vendor list says so.
 
+## D306 - a passkey is offered once sign-in can ask for it (amends D125)
+
+The website's settings offered a passkey as the second step, and the sign-in page only ever asks for a code from an authenticator app. Somebody with a passkey alone would have been left with their recovery codes.
+
+- **No app offers one until the sign-in page, the confirmation before a risky action and our own sign-in all accept it**, on the website and both phones, in one release.
+- The phones already hide it, because the website doesn't name the apps yet. The website now does the same.
+- D125 stands: when passkeys come, they are a second step and never the password.
+
 ## D311 - the iPhone's own calling system owns every call
 
 - **The system rings, takes the answer and shows the call that is going on**, on the lock screen, in the banner, in the Dynamic Island and in the status bar. Our app has no ringing screen and no second "Incoming call" banner. Two places to answer one call were two places to get it wrong.
