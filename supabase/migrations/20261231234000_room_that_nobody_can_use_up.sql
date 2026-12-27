@@ -6,7 +6,8 @@ update public.stored_files_total set most_bytes = default;
 -- Without its one row, every upload would be refused.
 revoke insert, delete on public.stored_files_total from service_role;
 
--- The smallest database takes about ninety connections. This leaves some for a
+-- The smallest database takes 79 connections. What asks for them (docs/deploy/
+-- amazon-database.yaml) stays under these, which leaves some for a
 -- migration, and for looking into trouble.
 alter role api_server connection limit 50;
 alter role auth_server connection limit 15;
