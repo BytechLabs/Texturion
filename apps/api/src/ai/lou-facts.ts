@@ -2223,7 +2223,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   for (const lookup of ledger.lookups) {
     const { ref } = lookup;
     const counted = lookup.kind === "count" ? (lookup.count ?? 0) : lookup.rows.length;
-    if (everWhole.has(ref) || counted === 0) continue;
+    if (everWhole.has(ref)) continue;
     const rows = rowsShown.get(ref) ?? new Set<number>();
     if (!lookup.more && rows.size >= counted) continue;
     // A lookup that asked for the one first row of an order got what was asked for: the last text, the next visit.
