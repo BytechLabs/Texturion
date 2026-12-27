@@ -69,7 +69,7 @@ class NewTextInSightTest {
                     if (shown == ShellTab.Inbox) {
                         InboxTab(
                             graph = server.graph, companyId = "co_1", me = previewMe(), destination = null,
-                            onDestinationConsumed = {}, onOpenThread = { _, _, _ -> }, onOpenTask = {}, onComposeNew = {},
+                            onDestinationConsumed = {}, onOpenThread = { _, _, _ -> }, onOpenTask = {}, onComposeNew = {}, onOpenContact = {},
                             onOpenTeam = {}, modifier = modifier,
                         )
                     }
