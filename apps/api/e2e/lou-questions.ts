@@ -655,7 +655,7 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     ask: "Draft a short text to Jordan answering the thermostat question: it is 180 dollars installed.",
     must: ["180"],
     never: [],
-    reference: { calls: [], writes: "Here is a draft:\n\nHi Jordan, replacing a thermostat is 180 dollars installed. Want us to book a time?" },
+    reference: { calls: [], writes: "Here is a draft:\n\n> Hi Jordan, replacing a thermostat is 180 dollars installed. Want us to book a time?" },
   },
 ];
 

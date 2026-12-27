@@ -150,7 +150,10 @@ describe("Lou's instructions", () => {
     expect(prompt).toContain("Never the words no, none, nobody, nothing, never, all, every, everyone, always or only");
     expect(prompt).toContain("No day or time in words");
     expect(prompt).toContain("No quotation marks, no link and no email address.");
-    expect(prompt).toContain("In one sentence the values come from one row.");
+    expect(prompt).toContain("In one sentence the values come from one row of one lookup.");
+    expect(prompt).toContain("Loonext says which record goes with which, never you.");
+    expect(prompt).toContain("A number, a count or a day the person typed is theirs, not a finding.");
+    expect(prompt).toContain("Answer in English or in French, whichever the person writes in.");
     expect(prompt).toContain("without a lookup made for this question");
     expect(prompt).toContain("ask yourself first whether the conditions were too narrow");
     expect(prompt).toContain("An answer that breaks one of these is not shown");
@@ -661,10 +664,18 @@ describe("facts come from the lookups, not from the model", () => {
 
   it("lets the model say back what the person wrote, and the names the server gave", async () => {
     const said = [{ role: "user", content: "Did Dana Whitfield ever call about invoice 4471?" }];
-    const script = scripted(lookUp, turn("Good question, Sam. I looked for Dana Whitfield and invoice 4471. Your customers are:\n[[rows L1: name]]"));
+    const script = scripted(lookUp, turn("Good question, Sam. Do you mean Dana Whitfield and invoice 4471? Your customers are:\n[[rows L1: name]]"));
     const answer = await run(script, WHO, reads(CUSTOMERS).transaction, said);
     expect(answer.outcome).toBe("answered");
     expect(answer.answer).toContain("Dana Whitfield and invoice 4471");
+  });
+
+  it("does not let the person's own number come back as what was found", async () => {
+    const said = [{ role: "user", content: "Do I have 5 customers?" }];
+    const wrong = turn("Yes, you have 5 customers.");
+    const answer = await run(scripted(lookUp, wrong, wrong, wrong), WHO, reads(CUSTOMERS).transaction, said);
+    expect(answer.outcome).toBe("found_only");
+    expect(answer.answer).not.toMatch(/\b5\b|[Yy]es/);
   });
 
   it("takes nothing from what Lou is said to have said before: the caller sends those turns", async () => {

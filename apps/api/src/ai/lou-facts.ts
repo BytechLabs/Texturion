@@ -39,7 +39,7 @@
  */
 import { LouToolRefusalError } from "./lou-loop";
 import type { LouTool } from "./lou-loop";
-import { louSpeaksOfRecords, louWordProblems } from "./lou-words";
+import { louEverydayWord, louSpeaksOfRecords, louWordProblems } from "./lou-words";
 import type { LouHeard, LouVoice } from "./lou-words";
 
 /** The most lookups one request keeps. The loop allows fewer calls than this. */
@@ -132,6 +132,8 @@ interface Words {
   readonly moreUnread: string;
   readonly moreThan: (count: number) => string;
   readonly nothing: string;
+  /** For a value of another record, reached through a link: none is linked, or the linked one is not there to read, such as one in the Trash. */
+  readonly nothingThere: string;
   readonly yes: string;
   readonly no: string;
   readonly records: string;
@@ -193,6 +195,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     moreUnread: "and more that were not read",
     moreThan: (count) => `more than ${count}`,
     nothing: "nothing saved",
+    nothingThere: "nothing to show",
     yes: "yes",
     no: "no",
     records: "records",
@@ -248,6 +251,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     moreUnread: "et d'autres qui n'ont pas été lus",
     moreThan: (count) => `plus de ${count}`,
     nothing: "rien d'enregistré",
+    nothingThere: "rien à afficher",
     yes: "oui",
     no: "non",
     records: "éléments",
@@ -326,7 +330,8 @@ function isWords(value: unknown): value is string {
 export function louShown(value: unknown, showing: LouShowing, column = "", row: Row = {}): string {
   const words = WORDS[showing.locale];
   const locale = LOCALES[showing.locale];
-  if (value === null || value === undefined || value === "") return words.nothing;
+  // Through a link, "nothing saved" would say more than is known: the record it leads to may be in the Trash.
+  if (value === null || value === undefined || value === "") return column.includes(".") ? words.nothingThere : words.nothing;
   if (value instanceof Date || (typeof value === "string" && TIME.test(value))) {
     const at = value instanceof Date ? value : new Date(value);
     if (Number.isNaN(at.getTime())) return words.nothing;
@@ -727,6 +732,50 @@ function closesItself(part: LouPart | undefined): boolean {
 }
 
 /** The answer's plain text: a record's words in quotation marks, and each other voice marked as what it is. */
+/** A sentence that opens with one of these speaks of what the sentence before it named. */
+const SPEAKS_OF_THE_LAST = new Set(
+  "it its it's it’s they they're they’re their them he he's he’s she she's she’s his her him il elle ils elles son sa ses leur leurs".split(" "),
+);
+const WORD = /[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*/gu;
+/** A name or a title is short. The words of a long text are everyday ones, which say nothing of whose it is. */
+const NAMING_CHARS = 80;
+
+/**
+ * The words that tell a row from the others: those of its short text values, apart from
+ * everyday ones. A value that is one word, such as a priority of "urgent", is the row's own
+ * however everyday the word is.
+ */
+function namingWords(row: Row, into: Set<string>): void {
+  for (const value of Object.values(row)) {
+    if (!isWords(value) || value.length > NAMING_CHARS) continue;
+    const words = value.toLowerCase().normalize("NFC").match(WORD) ?? [];
+    for (const word of words) {
+      for (const piece of word.split(/['’]/)) if (piece.length >= 3 && (words.length === 1 || !louEverydayWord(piece))) into.add(piece);
+    }
+  }
+}
+
+/**
+ * A lookup of which one sentence shows a row's value beside a word of Lou's own that names
+ * another of its rows and not the one shown: a name typed from the first row beside the
+ * second row's time. The database pairs records. Typed, a name pairs with whatever stands next.
+ */
+function misnamed(wrote: string, sentence: readonly Pointed[], ledger: LouLedger): string | null {
+  const typed = new Set<string>();
+  for (const word of wrote.toLowerCase().normalize("NFC").match(WORD) ?? []) for (const piece of word.split(/['’]/)) typed.add(piece);
+  if (typed.size === 0) return null;
+  for (const ref of new Set(sentence.map((one) => one.ref))) {
+    const lookup = ledger.get(ref);
+    if (lookup === undefined) continue;
+    const rows = new Set(sentence.filter((one) => one.ref === ref).map((one) => Number(one.row) - 1));
+    const shown = new Set<string>();
+    const others = new Set<string>();
+    for (const [index, row] of lookup.rows.entries()) namingWords(row, rows.has(index) ? shown : others);
+    for (const word of typed) if (others.has(word) && !shown.has(word)) return ref;
+  }
+  return null;
+}
+
 export function louPartsText(parts: readonly LouPart[], showing: LouShowing): string {
   const words = WORDS[showing.locale];
   let text = "";
@@ -761,6 +810,12 @@ export function louRender(template: string, ledger: LouLedger): LouRendered {
   const used = new Set<string>();
   const parts: LouPart[] = [];
   let sentence: Pointed[] = [];
+  /** Lou's own words in the sentence being read. */
+  const wrote = { text: "" };
+  /** The lookups a value was taken from in this sentence: a row's value, a list, a count or a sum. */
+  let valued = new Set<string>();
+  /** The row the last sentence that showed one was about. When it showed several rows of a lookup, the row is "*": none of them alone. */
+  let last: { ref: string; row: string; columns: Set<string> } | null = null;
   const problem = (told: string): void => {
     if (problems.length < 6 && !problems.includes(told)) problems.push(told);
   };
@@ -771,7 +826,41 @@ export function louRender(template: string, ledger: LouLedger): LouRendered {
         `One sentence took values from different rows of ${ref}. The values in a sentence come from one row. For several rows use [[rows ${ref}: ...]], which keeps each row's values together.`,
       );
     }
+    // Which record goes with which is the database's to say. Two lookups in one sentence are paired by the model.
+    if (valued.size > 1) {
+      const [first, second] = [...valued].toSorted();
+      problem(
+        `One sentence took values from ${first} and ${second}. Which record goes with which is the database's to say, not yours: follow a link with a dot in one lookup, as in contact_id.name, or give each lookup a sentence of its own. [[count L1]] and [[sum L1: column]] both work on one lookup of rows.`,
+      );
+    }
+    const other = misnamed(wrote.text, sentence, ledger);
+    if (other !== null) {
+      problem(
+        `One sentence shows a value of one row of ${other} beside a name or a word of yours that belongs to another of its rows. Name a record only by its own values, by reference, as in [[${other}.2.title]].`,
+      );
+    }
+    const rows = new Set(sentence.map((one) => `${one.ref}.${one.row}`));
+    const [one] = sentence;
+    if (rows.size === 1 && one !== undefined) {
+      const columns = new Set(sentence.map((shown) => shown.column));
+      const moved = last !== null && (last.ref !== one.ref || last.row !== one.row);
+      const [opener = ""] = wrote.text.toLowerCase().match(WORD) ?? [];
+      if (moved && SPEAKS_OF_THE_LAST.has(opener)) {
+        problem(
+          'A sentence that opens with "it", "they" or the like shows a value of another record than the sentence before it was about. Show that record\'s own name or title in the sentence.',
+        );
+      } else if (moved && last?.ref === one.ref && sentence.length === 1 && !last.columns.has(one.column)) {
+        problem(
+          `A sentence shows one value of another row of ${one.ref} than the sentence before it, with nothing that says which record it is. Show that row's name or title with it, or use [[rows ${one.ref}: ...]].`,
+        );
+      }
+      last = { ref: one.ref, row: one.row, columns };
+    } else if (one !== undefined) {
+      last = { ref: one.ref, row: "*", columns: new Set(sentence.map((shown) => shown.column)) };
+    }
     sentence = [];
+    wrote.text = "";
+    valued = new Set();
   };
 
   const fill = (reference: string): void => {
@@ -784,6 +873,7 @@ export function louRender(template: string, ledger: LouLedger): LouRendered {
       if (hidden(lookup, column)) return problem(`[[${reference}]] is an id, which means nothing to a person. Show a name, a title or a time.`);
       if (!Object.hasOwn(row, column)) return problem(`[[${reference}]] names a column that ${ref} did not return.${columnsOf(lookup)}`);
       used.add(ref);
+      valued.add(ref);
       sentence.push({ ref, row: index, column });
       parts.push(valuePart(lookup, row, column, showing));
       return;
@@ -804,6 +894,7 @@ export function louRender(template: string, ledger: LouLedger): LouRendered {
       }
       if (columns.some((column) => hidden(lookup, column))) return problem(`[[rows ${ref}: ...]] lists an id, which means nothing to a person.`);
       used.add(ref);
+      valued.add(ref);
       const shown = lookup.rows.slice(0, LOU_FACTS_ROWS_SHOWN);
       for (const row of shown) {
         parts.push(server("\n- "));
@@ -838,6 +929,7 @@ export function louRender(template: string, ledger: LouLedger): LouRendered {
         return problem(`${ref} holds amounts in more than one currency, which do not add up. Look each currency up by itself.`);
       }
       used.add(ref);
+      valued.add(ref);
       parts.push(server(louShown(total, showing, column, first)));
       return;
     }
@@ -856,6 +948,7 @@ export function louRender(template: string, ledger: LouLedger): LouRendered {
         );
       }
       used.add(lookup.ref);
+      valued.add(lookup.ref);
       if (lookup.kind === "count") parts.push(server(String(lookup.count ?? 0)));
       // Rows that were read can be counted only when all of them were read.
       else parts.push(server(lookup.more ? WORDS[showing.locale].moreThan(lookup.rows.length) : String(lookup.rows.length)));
@@ -890,8 +983,14 @@ export function louRender(template: string, ledger: LouLedger): LouRendered {
       if (/\[\[|\]\]/.test(text) || (piece.voice === "lou" && /\(\(|\)\)/.test(text))) {
         problem("Double brackets were left open or written in a way that cannot be read. Write each reference as [[L1.1.title]] and each note of your own as ((...)).");
       }
-      // The end of a sentence ends what its references may be compared with.
-      if (/[.!?;\n]/.test(text)) closed();
+      // The end of a sentence ends what its references may be compared with. What follows the last end opens the next one.
+      const ends = Math.max(text.lastIndexOf("."), text.lastIndexOf("!"), text.lastIndexOf("?"), text.lastIndexOf(";"), text.lastIndexOf("\n"));
+      const mine = piece.voice === "lou";
+      if (ends >= 0) {
+        if (mine) wrote.text += text.slice(0, ends + 1);
+        closed();
+        if (mine) wrote.text = text.slice(ends + 1);
+      } else if (mine) wrote.text += text;
       parts.push({ kind: piece.voice, text });
     };
     for (const match of piece.text.matchAll(REFERENCE)) {
@@ -929,13 +1028,22 @@ const TYPED_QUOTE = /\[\[[^\]\n]{1,200}\]\]|\(\([\s\S]{1,600}?\)\)|["“«]\s?([
  */
 function cited(template: string, ledger: LouLedger): string {
   const held = new Map<string, string>();
+  const writers = new Map<string, LouWrittenBy>();
   for (const lookup of ledger.lookups) {
     if (lookup.kind !== "rows") continue;
     for (const [index, row] of lookup.rows.entries()) {
       for (const [column, value] of Object.entries(row)) {
         if (!isWords(value) || hidden(lookup, column) || !/^[a-z][a-z0-9_.]*$/.test(column)) continue;
         const words = folded(value);
-        if (words.length >= 3 && !held.has(words)) held.set(words, `[[${lookup.ref}.${index + 1}.${column}]]`);
+        if (words.length < 3) continue;
+        const writer = writtenBy(lookup, row, column);
+        if (!writers.has(words)) {
+          held.set(words, `[[${lookup.ref}.${index + 1}.${column}]]`);
+          writers.set(words, writer);
+        } else if (writers.get(words) !== writer) {
+          // The same words from a customer and from the crew: which of the two was meant is not Lou's to pick.
+          held.delete(words);
+        }
       }
     }
   }

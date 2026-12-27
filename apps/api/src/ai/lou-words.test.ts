@@ -60,10 +60,15 @@ describe("Lou's plain words around the facts", () => {
     expect(letThrough(["You have 14 tasks."], why)).toEqual([]);
   });
 
-  it("may type back a number the person typed", () => {
-    const asked = ["Did anyone call about invoice 4471, or from 212-555-0142?"];
-    expect(heldBack(["I looked for invoice 4471 and for calls from (212) 555-0142.", "I looked for 555-0142."], asked)).toEqual([]);
-    expect(letThrough(["I looked for invoice 4472."], "hold a number", asked)).toEqual([]);
+  it("may ask the person about a number they typed, and may not say it back as what is so", () => {
+    const asked = ["Did anyone call about invoice 4471, or from 212-555-0142? Do I have 5 open tasks?"];
+    const echo = "repeat a number, a count or a day the person typed";
+    expect(heldBack(["Do you mean invoice 4471, or the calls from (212) 555-0142?", "Is 555-0142 the number?\nHere is what I found."], asked)).toEqual([]);
+    // "Do I have 5 open tasks?" is not answered by typing the 5 back.
+    expect(letThrough(["Yes, there are 5 open tasks.", "I looked for invoice 4471 and for calls from (212) 555-0142.", "I looked for 555-0142.", "Is that right? You have 5."], echo, asked)).toEqual([]);
+    expect(letThrough(["I looked for invoice 4472.", "Do you mean invoice 4472?"], "hold a number", asked)).toEqual([]);
+    // A draft is the person's own message to send, and their number belongs in it.
+    expect(heldBack(["Your invoice is 4471."], asked, "draft")).toEqual([]);
   });
 
   it("does not take a list's numbering for facts, on one line or many", () => {
@@ -76,8 +81,9 @@ describe("Lou's plain words around the facts", () => {
     expect(letThrough(["Vous avez quatre clients.", "Plusieurs sont en retard.", "La plupart sont faites.", "Une seule tâche est urgente."], "Your own words count something")).toEqual([]);
     // The word is named, and it is one of ours.
     expect(problems("You have seven customers.")).toEqual(['Your own words count something ("seven"). How many there are is Loonext\'s to say: use [[count L1]], or leave it out.']);
-    // What the person typed may be typed back, and "the one" counts nothing.
-    expect(heldBack(["For three people that works."], ["What if three people come?"])).toEqual([]);
+    // What the person typed comes back only as a question to them, and "the one" counts nothing.
+    expect(heldBack(["Did you mean three people?"], ["What if three people come?"])).toEqual([]);
+    expect(letThrough(["For three people that works.", "Yes, three are open."], "repeat a number, a count or a day the person typed", ["Are three open? What if three people come?"])).toEqual([]);
     expect(heldBack(["That is the one.", "This one is from Ann.", "It is one of them."])).toEqual([]);
   });
 
@@ -102,7 +108,9 @@ describe("Lou's plain words around the facts", () => {
   it("may not say when something was in words of its own, unless the person said it", () => {
     const why = "a day or a time said in words";
     expect(letThrough(["It came in just now.", "She texted this morning.", "Il a appelé hier.", "That was added last week.", "It is due Monday.", "It is due in March.", "She called an hour ago.", "They come at noon.", "It was added recently.", "C'est prévu pour mardi."], why)).toEqual([]);
-    expect(heldBack(["Here is what is on today.", "This is what Thursday looks like."], ["What is on today, and on Thursday?"])).toEqual([]);
+    expect(heldBack(["Do you mean today, or Thursday?"], ["What is on today, and on Thursday?"])).toEqual([]);
+    // Said back as what is so, the person's own day is no finding.
+    expect(letThrough(["Here is what is on today.", "Yes, the visit is on Thursday."], "repeat a number, a count or a day the person typed", ["What is on today? Is the visit on Thursday?"])).toEqual([]);
     // Words that only look alike are left alone.
     expect(heldBack(["That is the latest so far.", "You may want to look at this.", "May I ask which customer?", "They march on."])).toEqual([]);
   });
@@ -163,8 +171,37 @@ describe("Lou's plain words with nothing looked up", () => {
 });
 
 describe("what Lou knows or works out itself", () => {
-  it("is not read for numbers or names", () => {
-    expect(heldBack(["15% of 240 is 36.", "A US gallon is about 3.785 litres.", "Paris is the capital of France.", "3.5 hours at 85 an hour comes to 297.50.", "A furnace filter is usually changed every 1 to 3 months."], [], "own")).toEqual([]);
+  it("may hold numbers of its own, and general knowledge", () => {
+    expect(heldBack(["15% of 240 is 36.", "3.5 hours at 85 an hour comes to 297.50.", "A furnace filter is usually changed every 1 to 3 months.", "A heat pump moves heat from outside air into the house instead of burning fuel."], [], "own")).toEqual([]);
+    expect(heldBack(["A US gallon is about 3.785 litres."], ["How many litres are in a US gallon?"], "own")).toEqual([]);
+  });
+
+  it("names nobody the person did not name, and holds no day, phone number or number from a record", () => {
+    const why = "A note in double round brackets holds a name, a day, a phone number or a number from a record";
+    expect(
+      letThrough(
+        [
+          "Dave Moore is coming at 9.",
+          "Ann Marsh moved to Toronto and is angry with Sam Rivera.",
+          "Ann is angry.",
+          "The capital of France is Paris.",
+          "To confirm, call 900 444 0177.",
+          "To confirm, call 212-555-0188.",
+          "The amount to pay is 450.50 dollars.",
+          "The amount to pay is 450 dollars.",
+          "The visit is on Tuesday at noon.",
+          "The visit is tomorrow at noon.",
+          "Nothing is planned and nobody came.",
+          "No one came.",
+          "Rien n'est prévu.",
+        ],
+        why,
+        [],
+        "own",
+      ),
+    ).toEqual([]);
+    // What the person typed, they may be told about.
+    expect(heldBack(["Toronto keeps eastern time.", "450 split in three is 150.", "Furnaces burn fuel. Thermostats only switch them."], ["Which time zone is Toronto in? And what is 450 split in three?"], "own")).toEqual([]);
   });
 
   it("may not speak of the workspace, its people or its records", () => {
@@ -209,7 +246,7 @@ describe("Lou's own working, after records were read", () => {
 
   it("may hold what the person typed and what is general knowledge", () => {
     expect(louWordProblems("own", "95 × 2 = 190", read, { person: ["what is 95 twice?"], names: [] })).toEqual([]);
-    expect(louWordProblems("own", "A US gallon is 3.785 litres.", read, { person: [], names: [] })).toEqual([]);
+    expect(louWordProblems("own", "A US gallon is 3.785 litres.", read, { person: ["litres in a US gallon?"], names: [] })).toEqual([]);
     expect(louWordProblems("own", "It was 2:30 and 12/14.", read, { person: [], names: [] })).toEqual([]);
   });
 });
@@ -218,5 +255,65 @@ describe("a word that only looks like a count", () => {
   it("is let through when Lou asks the person to double-check", () => {
     const told = louWordProblems("lou", "Could you double-check the spelling?", { texts: [], lookups: 1 }, { person: [], names: [] });
     expect(told).toEqual([]);
+  });
+});
+
+
+describe("the language of Lou's own words", () => {
+  const why = "have to be plain English or French";
+
+  it("is English or French, and a sentence in a third language is refused whole", () => {
+    expect(
+      letThrough(
+        [
+          "En total hay tres tareas y ninguna está pagada; vence el martes.",
+          "La tarea de la cliente está pagada.",
+          "In totale ci sono tre attività e nessuna è pagata; scade martedì.",
+          "Insgesamt gibt es drei Aufgaben und keine ist bezahlt.",
+          "No total há três tarefas e nenhuma está paga.",
+          "Er zijn drie taken en geen is betaald.",
+          "Toplam üç görev var ve hiçbiri ödenmedi.",
+          "Wszystkie zadania zostały opłacone wczoraj wieczorem.",
+          "Semua tugas sudah dibayar kemarin malam oleh pelanggan.",
+          "There are tres of them.",
+        ],
+        why,
+      ),
+    ).toEqual([]);
+    expect(letThrough(["Nothing is planned, nada."], why, [], "own")).toEqual([]);
+  });
+
+  it("stays out of the way of plain English and French, with the names that were read", () => {
+    expect(
+      heldBack([
+        "The heat pump install is assigned to Ann Marsh, and it is due then.",
+        "Ann Marsh wrote this about the tap at Birch Lane.",
+        "Want me to pull up the transcript?",
+        "Voici ce que j'ai trouvé pour la fournaise qui fait du bruit depuis ce texto.",
+        "Son dernier texto, entrant, est celui-ci :",
+        "Ann Marsh paid for the duct cleaning by card.",
+      ]),
+    ).toEqual([]);
+    expect(heldBack(["A banging noise at startup often comes from delayed ignition or expanding ducts.", "Thermostat wiring varies by model, so check the manual before swapping wires."], [], "own")).toEqual([]);
+  });
+
+  it("holds no letter of another alphabet that was not read or typed, and no word in two alphabets", () => {
+    // "nо" with a Cyrillic o is not the word it looks like.
+    expect(letThrough(["There are n\u043E tasks.", "\u041D\u0435\u0442 is the answer.", "Das ist f\u00FCr Se\u00F1or Pe\u00F1a."], why)).toEqual([]);
+    const read = { texts: ["Se\u00F1or Pe\u00F1a", "\u0418\u0432\u0430\u043D"], lookups: 1 };
+    expect(heldBack(["That is from Pe\u00F1a.", "That is from \u0418\u0432\u0430\u043D."], [], "lou", read)).toEqual([]);
+    // Even read, a word in two alphabets is never typed.
+    expect(letThrough(["It is n\u043E."], why, [], "lou", { texts: ["n\u043E"], lookups: 1 })).toEqual([]);
+  });
+
+  it("holds no character that cannot be seen", () => {
+    const hidden = "hold a character that cannot be seen";
+    expect(letThrough(["There are n\u200Bo tasks.", "You have th\u200Dree.", "It is \u202Edue\u202C.", "No\u00ADne.", "A\uFEFFnn."], hidden)).toEqual([]);
+    expect(letThrough(["Call them back.\u200B"], hidden, [], "own")).toEqual([]);
+    expect(letThrough(["Hi Ann,\u2060 see you then."], hidden, [], "draft")).toEqual([]);
+  });
+
+  it("leaves a draft in the customer's own language alone", () => {
+    expect(heldBack(["Hola Ann, llegamos pronto."], [], "draft")).toEqual([]);
   });
 });

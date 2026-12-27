@@ -12,14 +12,19 @@
  *     server's to say, from a lookup. And with nothing looked up they may not
  *     say how things stand in the workspace.
  *   - Lou's own knowledge and working, which the person sees marked as such. It
- *     may not speak about the workspace at all.
+ *     may not speak about the workspace at all, name anybody the person did not
+ *     name, or hold a day, a phone number or a number that stands in a record.
  *   - A draft Lou wrote for the person to send, which the person sees marked as
  *     a draft. A number, a link or a name in it still has to come from a record
  *     or from the person.
  *
- * What supports a typed word is narrow on purpose. A number, a quotation, a
- * link and a day are supported only by what the person themself typed. A name
- * is supported by the person's words and by the records read. Nothing Lou said
+ * What supports a typed word is narrow on purpose. A quotation and a link are
+ * supported only by what the person themself typed. A number, a count and a
+ * day the person typed come back only in a question to them: typed back in a
+ * plain sentence they would read as what was found. A name is supported by
+ * the person's words and by the records read. All of it is read as English or
+ * French, the two languages these lists know: a sentence in a third would walk
+ * past every one of them, so it is refused whole. Nothing Lou said
  * earlier supports anything: the caller sends those turns, so they prove
  * nothing.
  *
@@ -212,6 +217,10 @@ interface Support {
   readonly personWords: ReadonlySet<string>;
   readonly personText: string;
   readonly personNumbers: ReadonlySet<string>;
+  /** Words a record or the server wrote with a capital: what a name looks like. */
+  readonly readNames: ReadonlySet<string>;
+  /** Every run of digits that stands in a text that was read. */
+  readonly readDigits: ReadonlySet<string>;
   readonly lookups: number;
 }
 
@@ -227,7 +236,18 @@ function support(read: LouRead, heard: LouHeard): Support {
     for (const found of [...(text.match(PHONE) ?? []), ...(text.match(NUMBER) ?? [])]) personNumbers.add(digits(found));
     for (const run of text.match(/\d+/g) ?? []) personNumbers.add(run);
   }
-  return { words, personWords, personText: ` ${squeezed(heard.person.join(" \n "))} `, personNumbers, lookups: read.lookups };
+  const readNames = new Set<string>();
+  for (const text of [...read.texts, ...heard.names]) {
+    for (const found of text.normalize("NFC").match(TOKEN) ?? []) {
+      if (/^\p{Lu}/u.test(found)) readNames.add(found.toLowerCase().replace(POSSESSIVE, ""));
+    }
+  }
+  const readDigits = new Set<string>();
+  for (const text of read.texts) {
+    for (const run of text.match(/\d{3,}/g) ?? []) readDigits.add(run);
+    for (const found of [...(text.match(PHONE) ?? []), ...(text.match(NUMBER) ?? [])]) readDigits.add(digits(found));
+  }
+  return { words, personWords, personText: ` ${squeezed(heard.person.join(" \n "))} `, personNumbers, readNames, readDigits, lookups: read.lookups };
 }
 
 type Told = (problem: string) => void;
@@ -238,16 +258,28 @@ const NAME_PROBLEM =
   "Your own words hold a name, or an uncommon word, that is in no record you read and that the person did not type. Put a reference there or leave it out. If it opens a sentence, start the sentence another way.";
 const LINK_PROBLEM = "Your own words hold a link or an email address. Those go in by reference only.";
 
-function numbers(text: string, known: Support, tell: Told): void {
+/** The same text with what matches blanked out, so that every place in it stays where it was. */
+function blanked(text: string, pattern: RegExp): string {
+  return text.replaceAll(pattern, (found: string) => found.replaceAll(/[^\n]/g, " "));
+}
+
+/**
+ * Numbers in a text. One that was neither read by reference nor typed by the person is a
+ * problem. With `claims`, so is one the person typed that comes back in a sentence that
+ * is no question: "Do I have 5 open tasks?" is not answered by "Yes, there are 5."
+ */
+function numbers(text: string, known: Support, tell: Told, claims = false): void {
   if (OTHER_NUMBER.test(text)) tell(NUMBER_PROBLEM);
   // A list's own numbering, "1." and "2." at the start of a line, is not a fact.
-  const unnumbered = text.replaceAll(/(^|\n)[ \t>]*\d{1,2}[.)](?=\s)/g, "$1");
+  const unnumbered = blanked(text, /(?<=^|\n)[ \t>]*\d{1,2}[.)](?=\s)/g);
   const long = [...known.personNumbers].filter((number) => number.length >= 7);
-  for (const found of [...(unnumbered.match(PHONE) ?? []), ...(unnumbered.replaceAll(PHONE, " ").match(NUMBER) ?? [])]) {
-    const number = digits(found);
+  const sentences = claims ? sentencesOf(text) : [];
+  for (const found of [...unnumbered.matchAll(PHONE), ...blanked(unnumbered, PHONE).matchAll(NUMBER)]) {
+    const number = digits(found[0]);
     // A phone number may be typed back without its country code.
     const typed = known.personNumbers.has(number) || (number.length >= 7 && long.some((one) => one.endsWith(number)));
     if (!typed) tell(NUMBER_PROBLEM);
+    else if (claims && !asking(sentences, found.index)) tell(ECHO_PROBLEM);
   }
 }
 
@@ -260,6 +292,119 @@ function links(text: string, known: Support, tell: Told): void {
 /** A word a sentence commonly opens with, also when it is two joined by an apostrophe: `that's`, `l'équipe`. */
 function common(word: string): boolean {
   return OPENERS.has(word) || word.split(/['’]/).every((piece) => OPENERS.has(piece));
+}
+
+/** A character that takes no room on the screen, or that turns the text around it: a word can hide behind one. */
+const HIDDEN = /[\p{Cf}\u115F\u1160\u2800\u3164\uFFA0]/u;
+/** The letters English and French are written with. */
+const OUR_LETTERS = /^[a-zàâæçéèêëîïôœùûüÿ'’]+$/;
+const LATIN = /\p{Script=Latin}/u;
+const NOT_LATIN = /[^\p{Script=Latin}\p{M}'’]/u;
+/**
+ * Everyday words of Spanish, Portuguese, Italian, German and Dutch that are no English or
+ * French word: how many, none and all, days, and the small words every sentence has. Lou
+ * writes English or French, and the lists above read only those two. A sentence in another
+ * language would walk past every one of them, so it is refused as a whole.
+ */
+const FOREIGN = list(
+  `está están estoy pero muy también este esta estos estas del tiene tienen fue hacer usted ustedes nosotros ellos ellas
+   aquí ahora hoy ayer mañana lunes martes miércoles jueves viernes sábado domingo uno dos tres cuatro cinco seis siete ocho
+   nueve diez ninguno ninguna ningún nada nadie nunca todas cada siempre tarea tareas pagado pagada pagados vence
+   são não você vocês também muito hoje amanhã ontem dois três quatro oito dez nenhum nenhuma ninguém tudo sempre tarefa
+   tarefas pago paga
+   sono gli che perché anche oggi domani ieri lunedì martedì mercoledì giovedì venerdì sabato domenica quattro cinque sette
+   otto nove dieci nessuno nessuna niente tutti tutte ogni attività pagato pagata
+   der das und ist sind nicht kein keine keiner nichts niemand nie alle jeder jede immer mit für auf ein eine einen dem
+   ich wir auch aber oder wenn heute morgen gestern montag dienstag mittwoch donnerstag freitag samstag sonntag zwei drei
+   vier fünf sechs sieben acht neun zehn aufgabe aufgaben bezahlt
+   het een niet geen niets niemand nooit altijd voor vandaag morgen gisteren twee drie vijf zes zeven negen`,
+);
+/** More small words of the two languages, for telling them from a third. They carry no rule of their own. */
+const SMALL_WORDS = list(
+  `not no yes any each either than them am my me mine him us own any anyone anything someone somewhere which while again
+   also ever even only all every both most many few much more less such same other than too very can't don't doesn't
+   didn't isn't aren't wasn't won't couldn't shouldn't wouldn't haven't hasn't cannot
+   ai as avons avez ont suis es sommes êtes pas plus moins peu trop tout toute tous toutes fait faire fais dit dire va vais
+   allons vont peut peux veux veut doit dois été être avoir mon ma mes ton ta tes me te se lui eux moi toi ici là rien
+   aucun aucune jamais toujours chaque seulement trouvé trouve voir vu cherché regardé suivi peux pouvez`,
+);
+
+/** A sentence of at least this many counted words is read for its language. */
+const LANGUAGE_WORDS = 5;
+/** The share of a sentence's words that have to be everyday English or French ones. Real answers hold half or more. */
+const LANGUAGE_SHARE = 0.35;
+
+const LANGUAGE_PROBLEM =
+  "Your own words have to be plain English or French. Words of another language, or letters of another alphabet, go in only by reference to the record that holds them.";
+const HIDDEN_PROBLEM = "Your words hold a character that cannot be seen. Write plain text.";
+const ECHO_PROBLEM =
+  "Your own words repeat a number, a count or a day the person typed, in a sentence that says it is so. What is so comes from a lookup, by reference: [[count L1]], [[L1.1.due_at]]. What the person typed may be typed back only to ask them about it, in a sentence that ends with a question mark. A sum goes whole inside ((...)), result and all, and a draft on lines that start with \">\".";
+const OWN_FACT_PROBLEM =
+  "A note in double round brackets holds a name, a day, a phone number or a number from a record, or says that there is none or all of something. A note is for general knowledge and for sums on numbers the person typed. It says nothing of this workspace or of anybody.";
+
+/** None and all, said of people and things: never general knowledge. */
+const OWN_ABSOLUTES = list("none nobody nothing nowhere everyone everybody everything rien aucun aucune aucuns aucunes nul nulle");
+
+/** An everyday English or French word, which names no record. */
+export function louEverydayWord(word: string): boolean {
+  const lower = word.toLowerCase().normalize("NFC");
+  return common(lower) || STATE.has(lower) || RECORDS.has(lower) || COUNT_WORDS.has(lower) || ABSOLUTES.has(lower) || NOT_A_NAME.has(lower);
+}
+
+interface Sentence {
+  readonly from: number;
+  readonly to: number;
+  readonly asks: boolean;
+}
+
+/** Where each sentence of a text begins and ends, and whether it is a question. A full stop inside 45.50 ends nothing. */
+function sentencesOf(text: string): Sentence[] {
+  const out: Sentence[] = [];
+  let from = 0;
+  for (let at = 0; at < text.length; at += 1) {
+    const here = text[at] ?? "";
+    const next = text[at + 1];
+    const ends = here === "\n" || (/[.!?]/.test(here) && (next === undefined || /[\s"”»)]/.test(next)));
+    if (!ends) continue;
+    out.push({ from, to: at + 1, asks: here === "?" });
+    from = at + 1;
+  }
+  if (from < text.length) out.push({ from, to: text.length, asks: false });
+  return out;
+}
+
+/** Is the place `at` inside a question to the person? */
+function asking(sentences: readonly Sentence[], at: number): boolean {
+  return sentences.find((sentence) => at >= sentence.from && at < sentence.to)?.asks === true;
+}
+
+/**
+ * Lou's words read as plain English or French: no hidden character, no letter of another
+ * alphabet that was not read or typed, no word of two alphabets, and, when `whole`, no
+ * sentence in another language. A draft is for a customer, who may be written to in theirs.
+ */
+function language(text: string, known: Support, tell: Told, whole: boolean): void {
+  if (HIDDEN.test(text)) tell(HIDDEN_PROBLEM);
+  const matched = [...text.normalize("NFC").matchAll(TOKEN)];
+  for (const [token] of matched) {
+    const lower = token.toLowerCase();
+    // One word in the letters of two alphabets reads as another word than it is.
+    if (LATIN.test(token) && NOT_LATIN.test(token)) tell(LANGUAGE_PROBLEM);
+    else if (!OUR_LETTERS.test(lower) && !known.words.has(lower)) tell(LANGUAGE_PROBLEM);
+  }
+  if (!whole) return;
+  const name = (token: string): boolean => /^\p{Lu}/u.test(token) && known.words.has(token.toLowerCase().replace(POSSESSIVE, ""));
+  for (const match of matched) {
+    if (FOREIGN.has(match[0].toLowerCase()) && !name(match[0])) tell(LANGUAGE_PROBLEM);
+  }
+  const normal = text.normalize("NFC");
+  for (const sentence of sentencesOf(normal)) {
+    // A name that was read or typed is of no language.
+    const counted = (normal.slice(sentence.from, sentence.to).match(TOKEN) ?? []).filter((token) => !name(token));
+    if (counted.length < LANGUAGE_WORDS) continue;
+    const ours = counted.filter((token) => token.toLowerCase().split(/['’]/).every((piece) => louEverydayWord(piece) || SMALL_WORDS.has(piece)));
+    if (ours.length / counted.length < LANGUAGE_SHARE) tell(LANGUAGE_PROBLEM);
+  }
 }
 
 /**
@@ -284,6 +429,24 @@ function names(text: string, known: Support, tell: Told, everyOpening: boolean):
   }
 }
 
+/**
+ * A name in a note of Lou's own. General knowledge names nobody, so a word with a capital is
+ * one the person typed. The word that opens a sentence has a capital whatever it is, so it
+ * is held back only when a record or the server wrote it with one: "Avery is angry".
+ */
+function ownNames(text: string, known: Support, tell: Told): void {
+  for (const match of text.matchAll(CAPITAL)) {
+    const opens = /(?:^|[.!?:\n]|^[-*•>]|\n[-*•>])\s*$/.test(text.slice(0, match.index));
+    const run = match[0].split(/[ \t-]+/).map((word) => word.toLowerCase().normalize("NFC").replace(POSSESSIVE, ""));
+    for (const [at, word] of run.entries()) {
+      if (NOT_A_NAME.has(word) || known.personWords.has(word)) continue;
+      if (run.length === 1 && (ABSOLUTES.has(word) || COUNT_WORDS.has(word) || STATE.has(word))) continue;
+      if (at === 0 && opens && (common(word) || !known.readNames.has(word))) continue;
+      tell(OWN_FACT_PROBLEM);
+    }
+  }
+}
+
 /** Is this "not" Lou declining, or speaking of itself, and not a claim about the records? */
 function ownNot(all: readonly string[], at: number): boolean {
   const token = all[at] ?? "";
@@ -299,11 +462,14 @@ function ownNot(all: readonly string[], at: number): boolean {
 }
 
 function plainWords(text: string, known: Support, tell: Told): void {
-  numbers(text, known, tell);
+  numbers(text, known, tell, true);
   links(text, known, tell);
   names(text, known, tell, true);
+  language(text, known, tell, true);
 
-  const matched = [...text.normalize("NFC").matchAll(TOKEN)];
+  const normal = text.normalize("NFC");
+  const sentences = sentencesOf(normal);
+  const matched = [...normal.matchAll(TOKEN)];
   const all = matched.map((match) => match[0].toLowerCase());
   const capital = matched.map((match) => /^\p{Lu}/u.test(match[0]));
   for (const [at, token] of all.entries()) {
@@ -315,9 +481,11 @@ function plainWords(text: string, known: Support, tell: Told): void {
       tell(
         `Your own words say "${token}". That there is none of something, or that something holds for all of them, is not yours to say: use [[none L1]] or [[count L1]], or leave it out. What you looked for is shown to the person beside your answer, so it needs no describing.`,
       );
-    } else if (COUNT_WORDS.has(token) && !typed && !inName) {
+    } else if (COUNT_WORDS.has(token) && !inName) {
       if (token === "one" && (BEFORE_ONE.has(all[at - 1] ?? "") || all[at + 1] === "of")) continue;
-      tell(`Your own words count something ("${token}"). How many there are is Loonext's to say: use [[count L1]], or leave it out.`);
+      if (!typed) tell(`Your own words count something ("${token}"). How many there are is Loonext's to say: use [[count L1]], or leave it out.`);
+      // The person's own count comes back only as a question to them, never as what was found.
+      else if (!asking(sentences, matched[at]?.index ?? 0)) tell(ECHO_PROBLEM);
     } else if ((token === "not" || token === "pas" || /n['’]t$/.test(token) || token === "cannot") && !ownNot(all, at)) {
       tell("Your own words say that something is not so. Show what the record says by reference, or use [[none L1]].");
     } else if (known.lookups === 0 && STATE.has(token)) {
@@ -328,9 +496,10 @@ function plainWords(text: string, known: Support, tell: Told): void {
     tell("You told the person what their workspace holds without looking anything up. Look it up first.");
   }
 
-  const when = [...(text.match(WHEN) ?? []), ...(text.match(WHEN_CAPITAL) ?? [])];
-  if (when.some((found) => !known.personText.includes(squeezed(found)))) {
-    tell("Your own words hold a day or a time said in words, such as today, Monday or an hour ago. Show the record's time by reference, or [[now]].");
+  for (const found of [...normal.matchAll(WHEN), ...normal.matchAll(WHEN_CAPITAL)]) {
+    if (!known.personText.includes(squeezed(found[0]))) {
+      tell("Your own words hold a day or a time said in words, such as today, Monday or an hour ago. Show the record's time by reference, or [[now]].");
+    } else if (!asking(sentences, found.index)) tell(ECHO_PROBLEM);
   }
   if ((text.match(QUOTED) ?? []).some((found) => !known.personText.includes(squeezed(found.slice(1, -1)).trim()))) {
     tell('Your own words hold a quotation. Anybody\'s words go in by reference. A draft you write goes on lines that start with ">".');
@@ -353,9 +522,24 @@ export function louWordProblems(voice: LouVoice, text: string, read: LouRead, he
     numbers(text, known, tell);
     links(text, known, tell);
     names(text, known, tell, false);
+    language(text, known, tell, false);
   }
   if (voice === "own") {
     links(text, known, tell);
+    language(text, known, tell, true);
+    // General knowledge names nobody: a name in a note is one the person typed.
+    ownNames(text, known, tell);
+    const long = [...known.personNumbers].filter((number) => number.length >= 7);
+    for (const found of text.match(PHONE) ?? []) {
+      if (!long.some((one) => one.endsWith(digits(found)))) tell(OWN_FACT_PROBLEM);
+    }
+    // A number that stands in a text that was read is that text's, whoever wrote it.
+    for (const found of [...(text.match(NUMBER) ?? []).map((one) => digits(one)), ...(text.match(/\d{3,}/g) ?? [])]) {
+      if (found.length >= 2 && known.readDigits.has(found) && !known.personNumbers.has(found)) tell(OWN_FACT_PROBLEM);
+    }
+    const said = [...(text.match(WHEN) ?? []), ...(text.match(WHEN_CAPITAL) ?? [])];
+    if (said.some((found) => !known.personText.includes(squeezed(found)))) tell(OWN_FACT_PROBLEM);
+    if (tokens(text).some((token) => OWN_ABSOLUTES.has(token)) || /\bno[ -]one\b/i.test(text)) tell(OWN_FACT_PROBLEM);
     // A sum over what was read is the server's to make: one Lou makes itself is shown unchecked.
     const readNumbers = new Set(read.numbers);
     const typed = (text.match(NUMBER) ?? []).filter((found) => /^\d+(?:[.,]\d+)*$/.test(found));

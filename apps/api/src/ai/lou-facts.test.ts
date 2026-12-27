@@ -426,6 +426,112 @@ describe("filling an answer in from the lookups", () => {
     expect(shown("[[rows L1: name, phone_e164]]", ledger)).toBe("- “Sample Customer One”, “+12125550101”");
   });
 
+  describe("which record goes with which", () => {
+    /** Two tasks with their customers, and a second lookup of one customer. */
+    function paired(): LouLedger {
+      const ledger = new LouLedger(TORONTO);
+      ledger.record(
+        "query",
+        { table: "tasks", columns: ["title", "due_at", "contact_id.name"] },
+        {
+          rows: [
+            {
+              title: "Fix the tap",
+              due_at: "2026-12-28T19:30:00.000Z",
+              "contact_id.name": "Avery Stone",
+              priority: "urgent",
+              description: "Call before you go",
+              notes: "The compressor was replaced last spring, and the customer asked us to bring the same brand of part if it has to be changed again.",
+            },
+            { title: "Quote the bathroom", due_at: "2026-12-29T15:00:00.000Z", "contact_id.name": "Riley Marsh", priority: "normal", description: null, notes: null },
+          ],
+          more: false,
+        },
+      );
+      ledger.record("query", { table: "contacts", columns: ["name", "phone_e164"] }, { rows: [{ name: "Riley Marsh", phone_e164: "+12125550101" }], more: false });
+      return ledger;
+    }
+
+    it("is not for Lou to say by typing a name beside another row's value", () => {
+      const ledger = paired();
+      const told = refused("Avery Stone is due [[L1.2.due_at]].", ledger, ["When is Avery Stone due?"]);
+      expect(told).toEqual([
+        "One sentence shows a value of one row of L1 beside a name or a word of yours that belongs to another of its rows. Name a record only by its own values, by reference, as in [[L1.2.title]].",
+      ]);
+      // In lower case, by the first name alone, and by a word of a title.
+      expect(refused("avery's is due [[L1.2.due_at]].", ledger, ["When is avery's due?"])).toHaveLength(1);
+      expect(refused("The tap task is due [[L1.2.due_at]].", ledger)).toHaveLength(1);
+      // The row's own name beside its own value says nothing new.
+      expect(shown("Riley Marsh is due [[L1.2.due_at]].", ledger)).toContain("Riley Marsh is due");
+      expect(shown("The bathroom task, [[L1.2.title]], is for [[L1.2.contact_id.name]].", ledger)).toContain("“Riley Marsh”");
+      // A list shows every row, so a word of any of them is one of its own.
+      expect(shown("Avery Stone and Riley Marsh:\n[[rows L1: title, contact_id.name]]", ledger)).toContain("- “Fix the tap”, “Avery Stone”");
+      // An everyday word names no record, whichever titles hold it, and neither do the words of a long text.
+      expect(shown("The task is due [[L1.2.due_at]].", ledger)).toContain("The task is due");
+      expect(shown("Before you go: [[L1.2.title]].", ledger)).toContain("Before you go");
+      expect(shown("The compressor task is [[L1.2.title]].", ledger)).toContain("The compressor task is");
+      // A value that is one word is its row's own, however everyday the word.
+      expect(refused("The urgent task is due [[L1.2.due_at]].", ledger)).toHaveLength(1);
+      expect(shown("The urgent task is due [[L1.1.due_at]].", ledger)).toContain("The urgent task is due");
+    });
+
+    it("is not said by a sentence that moves to another row and shows one value of it", () => {
+      const ledger = paired();
+      expect(refused("The first is [[L1.1.title]]. It is due [[L1.2.due_at]].", ledger)).toEqual([
+        'A sentence that opens with "it", "they" or the like shows a value of another record than the sentence before it was about. Show that record\'s own name or title in the sentence.',
+      ]);
+      expect(refused("The first is [[L1.1.title]]. Due [[L1.2.due_at]].", ledger)).toEqual([
+        "A sentence shows one value of another row of L1 than the sentence before it, with nothing that says which record it is. Show that row's name or title with it, or use [[rows L1: ...]].",
+      ]);
+      expect(refused("[[L1.1.title]] is first. Elle est prévue [[L1.2.due_at]].", ledger)).toHaveLength(1);
+      // The same row again, the same column of the next row, and a row shown with its own title are all plain.
+      expect(shown("The first is [[L1.1.title]]. It is due [[L1.1.due_at]].", ledger)).toContain("It is due");
+      expect(shown("The first is [[L1.1.title]]. The second is [[L1.2.title]].", ledger)).toContain("The second is");
+      expect(shown("[[L1.1.title]] is due [[L1.1.due_at]]. [[L1.2.title]] is due [[L1.2.due_at]].", ledger)).toContain("“Quote the bathroom” is due");
+      // After a sentence about several rows, "it" is none of them alone.
+      expect(refused("[[L1.1.title]] and [[L1.2.title]] are open. It is due [[L1.2.due_at]].", ledger)).toHaveLength(1);
+      expect(refused("[[L1.1.title]] and [[L1.2.title]] are open. Due [[L1.2.due_at]].", ledger)).toHaveLength(1);
+      expect(refused("[[L1.1.title]] is first.\n[[rows L1: title]]\nIt is due [[L1.2.due_at]].", ledger)).toHaveLength(1);
+    });
+
+    it("is not said by putting two lookups in one sentence", () => {
+      const ledger = paired();
+      const two =
+        "One sentence took values from L1 and L2. Which record goes with which is the database's to say, not yours: follow a link with a dot in one lookup, as in contact_id.name, or give each lookup a sentence of its own. [[count L1]] and [[sum L1: column]] both work on one lookup of rows.";
+      expect(refused("[[L1.1.title]] is for the customer at [[L2.1.phone_e164]].", ledger)).toEqual([two]);
+      expect(refused("[[count L1]] tasks, and the number is [[L2.1.phone_e164]].", ledger)).toEqual([two]);
+      expect(refused("[[count L2]] of these: [[rows L1: title]]", ledger)).toEqual([two]);
+      // It speaks of the first lookup's record and shows the second's.
+      expect(refused("[[L1.1.title]] is next. Their number is [[L2.1.phone_e164]].", ledger)).toHaveLength(1);
+      // Each lookup in a sentence of its own, saying whose it is, is two plain statements.
+      expect(shown("[[L1.1.title]] is next. The number of [[L2.1.name]] is [[L2.1.phone_e164]].", ledger)).toContain("The number of “Riley Marsh” is");
+      // Saying of two lookups that each found nothing pairs nothing.
+      const none = new LouLedger(TORONTO);
+      none.record("query", TASKS, { rows: [] }, 2);
+      none.record("query", VOICEMAILS, { rows: [] }, 3);
+      expect(shown("[[none L1]] [[none L2]]", none)).toContain("Nothing found");
+    });
+
+    it("turns a typed quotation into a record only when one writer wrote it", () => {
+      const ledger = new LouLedger(TORONTO);
+      ledger.record(
+        "query",
+        { table: "messages", columns: ["body", "direction"] },
+        {
+          rows: [
+            { body: "The price is agreed", direction: "outbound" },
+            { body: "The price is agreed", direction: "inbound" },
+            { body: "See you then", direction: "inbound" },
+          ],
+          more: false,
+        },
+      );
+      // The same words from the crew and from a customer: which was meant is not Lou's to pick.
+      expect(refused('They wrote "The price is agreed".', ledger).join(" ")).toContain("hold a quotation");
+      expect(partsOf('They wrote "See you then".', ledger).find((part) => part.kind === "record")).toMatchObject({ writtenBy: "customer", text: "See you then" });
+    });
+  });
+
   it("holds the values of one sentence to one row", () => {
     const ledger = withTasks();
     const told = refused("[[L1.1.title]] is due [[L1.2.due_at]].", ledger);
@@ -485,7 +591,7 @@ describe("an answer in parts, each saying whose words it is", () => {
       { kind: "record", text: "Call me back.", shape: "words", lookup: "L2", table: "calls", column: "voicemail_transcript", writtenBy: "customer" },
       { kind: "record", text: "+12125550101", shape: "words", lookup: "L2", table: "calls", column: "caller_e164", writtenBy: "unknown" },
     ]);
-    expect(partsOf("[[L1.3.body]] and [[L3.1.words]]", ledger).flatMap((part) => (part.kind === "record" ? [part.writtenBy] : []))).toEqual(["crew", "crew"]);
+    expect(partsOf("[[L1.3.body]]\n[[L3.1.words]]", ledger).flatMap((part) => (part.kind === "record" ? [part.writtenBy] : []))).toEqual(["crew", "crew"]);
     // A time, an amount and a number are the server's writing of a value, and nobody's words.
     expect(partsOf("[[L4.1.title]] is due [[L4.1.due_at]], number [[L4.1.number]].", ledger).flatMap((part) => (part.kind === "record" ? [`${part.shape}:${part.writtenBy}`] : []))).toEqual([
       "words:unknown",
@@ -590,8 +696,8 @@ describe("what the model knows or works out itself", () => {
     expect(shown("((15% of 240 is 36.)) Your next task is [[L1.1.title]].", ledger)).toBe(
       "15% of 240 is 36. (my own working, not read from your records) Your next task is “Fix the tap”.",
     );
-    expect(shown("((Paris est la capitale de la France.))", withTasks(MONTREAL))).toBe(
-      "Paris est la capitale de la France. (mon propre raisonnement, pas lu dans vos données)",
+    expect(shown("((Un gallon américain fait environ 3,785 litres.))", withTasks(MONTREAL))).toBe(
+      "Un gallon américain fait environ 3,785 litres. (mon propre raisonnement, pas lu dans vos données)",
     );
     expect(kinds(partsOf("((A mile is 5,280 feet.))", ledger))).toEqual(["own:A mile is 5,280 feet."]);
   });
@@ -755,7 +861,7 @@ describe("a column that was read through a link", () => {
 
   it("is referenced by the name it was asked by, alone and in a list", () => {
     expect(shown("[[L1.1.title]] is for [[L1.1.contact_id.name]].", followed())).toBe("“Fix the tap” is for “Avery Stone”.");
-    expect(shown("[[rows L1: title, contact_id.name]]", followed())).toBe("- “Fix the tap”, “Avery Stone”\n- “Quote the bathroom”, nothing saved");
+    expect(shown("[[rows L1: title, contact_id.name]]", followed())).toBe("- “Fix the tap”, “Avery Stone”\n- “Quote the bathroom”, nothing to show");
   });
 
   it("is said the way a person would say it, in what was looked for too", () => {
@@ -857,7 +963,7 @@ describe("a sum of Lou's own", () => {
     const ledger = new LouLedger(TORONTO);
     ledger.record("query", { table: "tasks", count: true }, { rows: [{ count: 85 }] });
     expect(shown("((85 × 3.5 = 297.50))", ledger, ["what is 85 an hour for 3.5 hours?"])).toContain("297.50");
-    expect(shown("((A US gallon is 3.785 litres.))", ledger)).toContain("3.785");
+    expect(shown("((A US gallon is 3.785 litres.))", ledger, ["How many litres are in a US gallon?"])).toContain("3.785");
     expect(refused("((85 × 3.5 = 297.50))", ledger).join(" ")).toContain("Arithmetic on what you read");
   });
 });
