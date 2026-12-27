@@ -2,7 +2,7 @@ import { compare, hash } from "bcryptjs";
 
 import { fetchWithDeadline } from "../http/deadline";
 import { RefusalError } from "./refusals";
-import { keyedHash, toBase64Url } from "./secrets";
+import { decrypt, encrypt, keyedHash, toBase64Url } from "./secrets";
 import type { SignIn } from "./secrets";
 
 const ROUNDS = 10;
@@ -10,8 +10,10 @@ const SHORTEST = 8;
 /** Any longer is not a password, and hashing it is work for nothing. */
 const LONGEST = 256;
 
-/** Marks a hash of the password together with SIGN_IN_SECRET. The ones without are older. */
+/** Marks a hash of the password together with SIGN_IN_SECRET. */
 const KEYED = "keyed1:";
+/** Marks a plain bcrypt hash that came along from Supabase, sealed with SIGN_IN_SECRET. */
+const MOVED = "moved1:";
 
 /**
  * Hashed with a secret the database doesn't have, so a copy of the database is not
@@ -23,12 +25,18 @@ export async function hashPassword(signIn: SignIn, password: string): Promise<st
 
 export async function isPassword(signIn: SignIn, password: string, stored: string): Promise<boolean> {
   if (password.length > LONGEST) return false;
-  if (!stored.startsWith(KEYED)) return compare(password, stored);
+  if (stored.startsWith(MOVED)) {
+    return compare(password, await decrypt(signIn, "moved-password", stored.slice(MOVED.length)));
+  }
+  // Anything else was not written by us.
+  if (!stored.startsWith(KEYED)) return false;
   return compare(await keyed(signIn, password), stored.slice(KEYED.length));
 }
 
-/** Whether it was hashed before SIGN_IN_SECRET had a part in it. */
-export const isOldHash = (stored: string) => !stored.startsWith(KEYED);
+/** Seals a bcrypt hash made elsewhere (scripts/seal-sign-ins.ts). */
+export async function movedPassword(signIn: SignIn, bcryptHash: string): Promise<string> {
+  return MOVED + (await encrypt(signIn, "moved-password", bcryptHash));
+}
 
 /** Of nothing anybody can type. Checked when there is no account, to take the same time. */
 export const NO_ACCOUNT = "keyed1:$2b$10$2ihINamkWKUd1jATIMy7reBU/RcWctY0lzltl0D2CGumJW2jpgnS.";

@@ -143,6 +143,19 @@ describe("local's start-up refusals: a rig configuration without its flag", () =
   });
 });
 
+describe("production's own sign-in", () => {
+  it("does not start without its check for robots", () => {
+    const production = {
+      ...completeEnv(),
+      DEPLOY_ENV: "production",
+      POSTHOG_API_KEY: "phc_production_test_key",
+      AUTH_DB: { connectionString: "postgres://auth_server@127.0.0.1/postgres" },
+    };
+    expect(() => getEnv({ ...production, TURNSTILE_SECRET_KEY: undefined })).toThrow(/TURNSTILE_SECRET_KEY/);
+    expect(() => getEnv({ ...production, TURNSTILE_SECRET_KEY: "test-key" })).not.toThrow();
+  });
+});
+
 describe("rig mode's start-up refusals", () => {
   it("boots with a rig configuration", () => {
     expect(deployPostureRefusals(getEnv(rigEnv()))).toEqual([]);

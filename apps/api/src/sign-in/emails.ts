@@ -105,6 +105,47 @@ export function emailChangeEmail(locale: Locale, from: string, to: string, link:
   });
 }
 
+/** After the fact, so the owner hears of it if somebody else did it. */
+export function passwordChangedEmail(locale: Locale, email: string, origin: string): SignInEmail {
+  const copy: Copy = locale === "fr-CA"
+    ? {
+        subject: "Votre mot de passe Loonext a été changé",
+        title: "Votre mot de passe a été changé",
+        body: "Vos autres appareils ont été déconnectés. Si c’était vous, vous n’avez rien à faire. Sinon, choisissez un nouveau mot de passe maintenant.",
+        note: `Ce courriel a été envoyé à ${email}.`,
+      }
+    : {
+        subject: "Your Loonext password was changed",
+        title: "Your password was changed",
+        body: "Your other devices were signed out. If this was you, there is nothing to do. If it was not, choose a new password now.",
+        note: `This email was sent to ${email}.`,
+      };
+  return build(locale, copy, resetButton(locale, origin));
+}
+
+/** Somebody knows the password, and is stopped by the authenticator. */
+export function codesTriedEmail(locale: Locale, email: string, origin: string): SignInEmail {
+  const copy: Copy = locale === "fr-CA"
+    ? {
+        subject: "Quelqu’un essaie d’accéder à votre compte Loonext",
+        title: "Quelqu’un connaît peut-être votre mot de passe",
+        body: "Quelqu’un a entré votre mot de passe, puis dix codes d’authentification depuis un nouvel endroit. Si c’était vous, vous n’avez rien à faire. Sinon, choisissez un nouveau mot de passe maintenant.",
+        note: `Ce courriel a été envoyé à ${email}.`,
+      }
+    : {
+        subject: "Somebody is trying to get into your Loonext account",
+        title: "Somebody may know your password",
+        body: "Somebody entered your password and then ten codes for your authenticator app, from a new place. If this was you, there is nothing to do. If it was not, choose a new password now.",
+        note: `This email was sent to ${email}.`,
+      };
+  return build(locale, copy, resetButton(locale, origin));
+}
+
+const resetButton = (locale: Locale, origin: string): Parts => ({
+  link: `${origin}/reset-password`,
+  button: locale === "fr-CA" ? "Choisir un nouveau mot de passe" : "Choose a new password",
+});
+
 const FONT = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const LINK_STYLE = "color:#66801F;";
 

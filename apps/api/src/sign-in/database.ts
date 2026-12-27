@@ -12,6 +12,7 @@ export interface Person {
   app_metadata: Record<string, unknown>;
   user_metadata: Record<string, unknown>;
   identities: { provider: string }[];
+  has_password: boolean;
   factors?: { id: string; status: string }[];
   [more: string]: unknown;
 }
@@ -36,17 +37,20 @@ type WithPerson = Outcome<"ok", { person: Person }>;
  * auth_server can run (supabase/migrations/20261231233000), and it can do nothing else.
  */
 interface Questions {
-  count_try: boolean;
+  count_try: number;
   forget_tries: unknown;
   sign_up: WithPerson | Outcome<"exists" | "wait">;
   password_of: {
     user_id: string;
     confirmed: boolean;
     banned: boolean;
+    known_place: boolean;
     password: string | null;
   } | null;
   with_password: Signed | Outcome<"refused">;
   new_code: WithPerson | Outcome<"none" | "wait">;
+  not_sent: unknown;
+  email_asked_for: string | null;
   code_for_password: WithPerson | Outcome<"gone" | "wait">;
   invite: WithPerson | Outcome<"exists">;
   use_code:
@@ -58,11 +62,11 @@ interface Questions {
   sign_out: unknown;
   own_password: string | null;
   change_password: WithPerson | Outcome<"gone" | "needs_second_factor" | "needs_code" | "wrong_code">;
-  change_details: WithPerson | Outcome<"gone">;
+  change_details: WithPerson | Outcome<"gone" | "too_large">;
   change_email: WithPerson | Outcome<"gone" | "needs_second_factor" | "exists" | "wait">;
   add_factor: Outcome<"ok" | "gone" | "needs_second_factor" | "same_name" | "too_many">;
   factor:
-    | Outcome<"ok", { type: string; verified: boolean; secret: string | null; challenged: boolean }>
+    | Outcome<"ok", { type: string; secret: string | null; challenged: boolean; known_place: boolean }>
     | Outcome<"none">;
   challenge: Outcome<"ok", { id: string }> | Outcome<"none">;
   prove_factor: Outcome<"ok", Session & { first_time: boolean }> | Outcome<"none" | "expired" | "used">;

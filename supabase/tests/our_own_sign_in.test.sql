@@ -181,7 +181,40 @@ begin
   raise notice 'SI-8 PASSED: a link does what it was sent for';
 end $$;
 
--- SI-9. Somebody whose account is closed or banned is out everywhere.
+-- SI-9. A factor that was never finished doesn't stand in for the one that was, and a
+--       refresh token from before the proof is over at once.
+do $$
+declare
+  bo uuid := (select id from people where name = 'bo');
+  s uuid := (select id from people where name = 'bo session');
+  v_real uuid := gen_random_uuid();
+  v_half uuid := gen_random_uuid();
+  v_challenge uuid;
+  v_outcome text;
+begin
+  insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at, secret) values
+    (v_real, bo, 'totp', 'verified', now(), now(), 'x'), (v_half, bo, 'totp', 'unverified', now(), now(), 'x');
+  v_challenge := (sign_in.challenge(bo, s, v_half) ->> 'id')::uuid;
+  v_outcome := sign_in.prove_factor(bo, s, v_half, v_challenge, 1, 'here') ->> 'outcome';
+  if v_outcome is distinct from 'none' then
+    raise exception 'SI-9 FAILED: an unfinished factor said %', v_outcome;
+  end if;
+  v_challenge := (sign_in.challenge(bo, s, v_real) ->> 'id')::uuid;
+  v_outcome := sign_in.prove_factor(bo, s, v_real, v_challenge, 1, 'here') ->> 'outcome';
+  if v_outcome is distinct from 'ok' then
+    raise exception 'SI-9 FAILED: the real factor said %', v_outcome;
+  end if;
+  v_outcome := sign_in.refresh(s, 0, 2592000, 10, '', '') ->> 'outcome';
+  if v_outcome is distinct from 'gone' then
+    raise exception 'SI-9 FAILED: a token from before the proof said %', v_outcome;
+  end if;
+  if sign_in.refresh(s, 1, 2592000, 10, '', '') ->> 'aal' is distinct from 'aal2' then
+    raise exception 'SI-9 FAILED: the token from after it did not work';
+  end if;
+  raise notice 'SI-9 PASSED: only the real factor counts, and only from then on';
+end $$;
+
+-- SI-10. Somebody whose account is closed or banned is out everywhere.
 do $$
 declare
   ann uuid := (select id from people where name = 'ann');
@@ -193,13 +226,13 @@ begin
     sign_in.refresh(s, 0, 2592000, 10, '', '') ->> 'outcome',
     sign_in.session(ann, s) ->> 'outcome',
     sign_in.new_code('ann@sign-in.test', 'recovery', 'c', 't', 600, 60) ->> 'outcome',
-    sign_in.with_password(ann, '', null, '', '') ->> 'outcome',
+    sign_in.with_password(ann, '', 'here', '', '') ->> 'outcome',
     sign_in.from_provider('google', 'ann at google', 'ann@sign-in.test', '{}') ->> 'outcome'
   ];
   if v_answers is distinct from array['banned', 'gone', 'none', 'refused', 'banned'] then
-    raise exception 'SI-9 FAILED: %', v_answers;
+    raise exception 'SI-10 FAILED: %', v_answers;
   end if;
-  raise notice 'SI-9 PASSED: a ban is a ban everywhere';
+  raise notice 'SI-10 PASSED: a ban is a ban everywhere';
 end $$;
 
 rollback;

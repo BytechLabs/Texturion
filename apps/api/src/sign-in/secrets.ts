@@ -25,7 +25,8 @@ export function signInOf(env: Env): SignIn | null {
 }
 
 /** What a derived key is for. One never stands in for another. */
-type Purpose = "refresh-token" | "code" | "password" | "trip" | "factor" | "limit";
+type Purpose =
+  | "refresh-token" | "code" | "token" | "password" | "moved-password" | "recovery-code" | "trip" | "factor" | "limit";
 
 async function derive(secret: string, purpose: Purpose): Promise<ArrayBuffer> {
   const root = await crypto.subtle.importKey("raw", encoder.encode(secret), HMAC, false, ["sign"]);
@@ -39,45 +40,62 @@ export async function keyedHash(signIn: SignIn, purpose: Purpose, text: string):
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(text)));
 }
 
-export async function encrypt(signIn: SignIn, text: string): Promise<string> {
+/** Seals a text for one purpose, so that only SIGN_IN_SECRET opens it. */
+export async function encrypt(signIn: SignIn, purpose: Purpose, text: string): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const sealed = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
-    await sealingKey(signIn),
+    await sealingKey(signIn, purpose),
     encoder.encode(text),
   );
   return `${SEALED}${toBase64Url(iv)}.${toBase64Url(new Uint8Array(sealed))}`;
 }
 
-/** Opens what `encrypt` made. Anything else was stored before this and is returned as it is. */
-export async function decrypt(signIn: SignIn, text: string): Promise<{ text: string; sealed: boolean }> {
-  if (!text.startsWith(SEALED)) return { text, sealed: false };
+/** Opens what `encrypt` made for the same purpose. Throws on anything else. */
+export async function decrypt(signIn: SignIn, purpose: Purpose, text: string): Promise<string> {
+  if (!text.startsWith(SEALED)) throw new Error("not sealed by us");
   const [iv, sealed] = text.slice(SEALED.length).split(".");
   const opened = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: fromBase64Url(iv) },
-    await sealingKey(signIn),
+    await sealingKey(signIn, purpose),
     fromBase64Url(sealed),
   );
-  return { text: new TextDecoder().decode(opened), sealed: true };
+  return new TextDecoder().decode(opened);
 }
 
 const SEALED = "sealed1:";
 
-async function sealingKey(signIn: SignIn): Promise<CryptoKey> {
-  return crypto.subtle.importKey("raw", await derive(signIn.secret, "factor"), "AES-GCM", false, [
+async function sealingKey(signIn: SignIn, purpose: Purpose): Promise<CryptoKey> {
+  return crypto.subtle.importKey("raw", await derive(signIn.secret, purpose), "AES-GCM", false, [
     "encrypt",
     "decrypt",
   ]);
 }
 
-/** A token nobody can guess, for a link or a trip. */
-export function randomToken(): string {
-  return toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+/** Half of a token is random and the other half shows that we made it. */
+const HALF = 16;
+
+/** A token nobody can guess or make, for a link or a trip. */
+export async function newToken(signIn: SignIn): Promise<string> {
+  const random = crypto.getRandomValues(new Uint8Array(HALF));
+  const mark = await keyedHash(signIn, "token", `mark|${toHex(random)}`);
+  return toBase64Url(new Uint8Array([...random, ...mark.subarray(0, HALF)]));
 }
 
-/** A token this long needs no key: only its hash is kept. */
-export async function hashOf(token: string): Promise<string> {
-  return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(token))));
+/** What a token is stored as, or null when we never made it, which needs no database. */
+export async function hashOf(signIn: SignIn, token: string): Promise<string | null> {
+  if (!/^[\w-]{43}$/.test(token)) return null;
+  const bytes = fromBase64Url(token);
+  const mark = await keyedHash(signIn, "token", `mark|${toHex(bytes.subarray(0, HALF))}`);
+  if (!sameBytes(bytes.subarray(HALF), mark.subarray(0, HALF))) return null;
+  return toHex(await keyedHash(signIn, "token", `stored|${toHex(bytes)}`));
+}
+
+/** The same for a token we have just made. */
+export async function tokenHash(signIn: SignIn, token: string): Promise<string> {
+  const stored = await hashOf(signIn, token);
+  if (stored === null) throw new Error("a token we just made is not ours");
+  return stored;
 }
 
 export function toHex(bytes: Uint8Array): string {

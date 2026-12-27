@@ -10,8 +10,9 @@ import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hash } from "bcryptjs";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { sealPassword } from "../../../scripts/amazon/seal-sign-ins.mjs";
 import { getDb } from "../src/db";
 import { getEnv } from "../src/env";
 import { startHarness } from "./harness";
@@ -39,12 +40,16 @@ function device(): SupabaseClient {
 const api = async (path: string, init?: RequestInit) =>
   h.fetch(new Request(`${h.supabaseUrl}/auth/v1${path}`, init));
 
-const post = async (path: string, body: unknown, token?: string) =>
+const send = async (method: string, path: string, body: unknown, token?: string, from = "203.0.113.1") =>
   api(path, {
-    method: "POST",
-    headers: token === undefined ? {} : { Authorization: `Bearer ${token}` },
+    method,
+    headers: { "CF-Connecting-IP": from, ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }) },
     body: JSON.stringify(body),
   });
+
+const post = async (path: string, body: unknown, token?: string, from?: string) => send("POST", path, body, token, from);
+
+const codeOf = async (answer: Response) => (await answer.json<{ error_code?: string }>()).error_code;
 
 function emailsTo(address: string): SentEmail[] {
   return h.emails.filter(({ to }) => to.includes(address));
@@ -100,6 +105,9 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
     h = await startHarness();
     h.env.GOOGLE_SIGN_IN_CLIENT_ID = "our-client";
     h.env.GOOGLE_SIGN_IN_CLIENT_SECRET = "our-secret";
+  });
+
+  beforeEach(() => {
     forgetTries();
   });
 
@@ -151,7 +159,7 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       expect(opened.data.session).not.toBeNull();
     });
 
-    it("gives up on a code after five wrong ones", async () => {
+    it("gives up on a code after five wrong ones, but not on the link beside it", async () => {
       const address = newAddress();
       const app = device();
       await app.auth.signUp({ email: address, password: PASSWORD });
@@ -160,21 +168,49 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       }
       const right = await app.auth.verifyOtp({ email: address, token: codeSentTo(address), type: "signup" });
       expect(right.error).toMatchObject({ code: "otp_expired" });
-
-      waitForNextEmail();
-      expect((await app.auth.resend({ email: address, type: "signup" })).error).toBeNull();
-      const next = await app.auth.verifyOtp({ email: address, token: codeSentTo(address), type: "signup" });
-      expect(next.error).toBeNull();
+      const token = linkSentTo(address).searchParams.get("token_hash") ?? "";
+      expect((await app.auth.verifyOtp({ token_hash: token, type: "signup" })).error).toBeNull();
       await expect(signIn(address)).resolves.toMatchObject({ error: null });
     });
 
-    it("keeps the password of whoever confirmed, not of whoever signed up first", async () => {
+    it.each(["within the minute", "a while later"])(
+      "counts neither password when two people sign up with one address, %s",
+      async (when) => {
+        const address = newAddress();
+        await device().auth.signUp({ email: address, password: OTHER_PASSWORD });
+        if (when === "a while later") waitForNextEmail();
+        const owner = device();
+        await owner.auth.signUp({ email: address, password: PASSWORD });
+        const opened = await owner.auth.verifyOtp({ email: address, token: codeSentTo(address), type: "signup" });
+        // This is how the apps know to set the password that was typed there.
+        expect(opened.data.user).toMatchObject({ email: address, has_password: false });
+        for (const password of [OTHER_PASSWORD, PASSWORD]) {
+          expect((await signIn(address, password)).error).toMatchObject({ code: "invalid_credentials" });
+        }
+        expect((await owner.auth.updateUser({ password: PASSWORD })).error).toBeNull();
+        await expect(signIn(address)).resolves.toMatchObject({ error: null });
+      },
+    );
+
+    it("keeps the password when the same person signs up twice", async () => {
       const address = newAddress();
-      await device().auth.signUp({ email: address, password: OTHER_PASSWORD });
+      await device().auth.signUp({ email: address, password: PASSWORD });
+      await device().auth.signUp({ email: address, password: PASSWORD });
       waitForNextEmail();
-      await newPerson(address);
-      await expect(signIn(address, OTHER_PASSWORD)).resolves.toMatchObject({ error: { code: "invalid_credentials" } });
+      const { user } = await newPerson(address);
+      expect(user).toMatchObject({ has_password: true });
       await expect(signIn(address)).resolves.toMatchObject({ error: null });
+    });
+
+    it("can ask for another code right away when the email didn't leave", async () => {
+      const address = newAddress();
+      const env = getEnv(h.env);
+      const { RESEND_API_BASE: works } = env;
+      env.RESEND_API_BASE = "http://127.0.0.1:9";
+      const failed = await post("/signup", { email: address, password: PASSWORD });
+      env.RESEND_API_BASE = works;
+      expect(failed.status).toBe(503);
+      await newPerson(address);
     });
 
     it("says an address has an account in the way the apps know, and writes to nobody", async () => {
@@ -214,15 +250,28 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       }
       expect(new Set(answers.slice(0, 10))).toEqual(new Set(["invalid_credentials"]));
       expect(answers[10]).toBe("over_request_rate_limit");
-      forgetTries();
     });
 
-    it("still works from before the move, and is kept the new way from then on", async () => {
+    it("can't be used up by strangers where its owner signed in before", async () => {
+      const { address } = await newPerson();
+      const from = async (place: string, password = PASSWORD) =>
+        post("/token?grant_type=password", { email: address, password }, undefined, place);
+      expect((await from("198.51.100.7")).status).toBe(200);
+      for (let network = 0; network < 11; network += 1) {
+        await Promise.all(Array.from({ length: 9 }, async (_, guess) => from(`192.0.${network}.1`, `guess ${guess}`)));
+      }
+      await from("192.0.99.1", "one more");
+      expect((await from("192.0.100.1")).status).toBe(429);
+      expect((await from("198.51.100.7")).status).toBe(200);
+    });
+
+    it("still works from before the move, once it is sealed", async () => {
       const { address, user } = await newPerson();
-      const stored = () => h.sql(`select encrypted_password from auth.users where id = '${user.id}'`).trim();
-      h.sql(`update auth.users set encrypted_password = '${await hash(OTHER_PASSWORD, 4)}' where id = '${user.id}'`);
-      await expect(signIn(address, OTHER_PASSWORD)).resolves.toMatchObject({ error: null });
-      expect(stored()).toMatch(/^keyed1:/);
+      const keep = (stored: string) => h.sql(`update auth.users set encrypted_password = '${stored}' where id = '${user.id}'`);
+      const old = await hash(OTHER_PASSWORD, 4);
+      keep(old);
+      expect((await signIn(address, OTHER_PASSWORD)).error).toMatchObject({ code: "invalid_credentials" });
+      keep(sealPassword(String(h.env.SIGN_IN_SECRET), old));
       await expect(signIn(address, OTHER_PASSWORD)).resolves.toMatchObject({ error: null });
       expect((await signIn(address)).error).toMatchObject({ code: "invalid_credentials" });
     });
@@ -239,6 +288,7 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       const same = await phone.auth.updateUser({ password: PASSWORD });
       expect(same.error).toMatchObject({ code: "same_password", status: 422 });
       expect((await phone.auth.updateUser({ password: OTHER_PASSWORD })).error).toBeNull();
+      expect(emailsTo(address).at(-1)?.subject).toBe("Your Loonext password was changed");
       expect((await phone.auth.getUser()).error).toBeNull();
       expect((await laptop.auth.getUser()).error).toMatchObject({ name: "AuthSessionMissingError" });
       expect((await signIn(address)).error).toMatchObject({ code: "invalid_credentials" });
@@ -251,6 +301,18 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       expect(answer.status).toBe(200);
       await expect(answer.json()).resolves.toEqual({});
       expect(emailsTo(address)).toEqual([]);
+    });
+
+    it("can still be reset after a stranger typed wrong codes and named the address everywhere", async () => {
+      const { address } = await newPerson();
+      const { session } = await newPerson();
+      for (let ask = 0; ask < 12; ask += 1) await send("PUT", "/user", { email: address }, session.access_token);
+      expect((await device().auth.resetPasswordForEmail(address)).error).toBeNull();
+      for (let guess = 0; guess < 6; guess += 1) {
+        await post("/verify", { type: "recovery", email: address, token: "00000000" });
+      }
+      const token = linkSentTo(address).searchParams.get("token_hash") ?? "";
+      expect((await device().auth.verifyOtp({ token_hash: token, type: "recovery" })).error).toBeNull();
     });
 
     it("needs a code by email in a session older than a day", async () => {
@@ -361,13 +423,52 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       expect((await thief.auth.mfa.challengeAndVerify({ factorId, code })).error).toMatchObject({ code: "mfa_verification_failed" });
     });
 
-    it("leaves no use for the refresh token from before it", async () => {
+    it("leaves no use for the tokens from before it", async () => {
       const { address, factorId, secret } = await withAuthenticator();
       const { app: phone, data } = await signIn(address);
       await phone.auth.mfa.challengeAndVerify({ factorId, code: codeFrom(secret) });
-      h.sql(`update auth.sessions set refreshed_at = refreshed_at - interval '1 minute' where user_id = '${data.user?.id}'`);
-      const old = await post("/token?grant_type=refresh_token", { refresh_token: data.session?.refresh_token });
-      await expect(old.json()).resolves.toMatchObject({ error_code: "refresh_token_already_used" });
+      const old = data.session?.access_token;
+      const refreshed = await post("/token?grant_type=refresh_token", { refresh_token: data.session?.refresh_token });
+      await expect(codeOf(refreshed)).resolves.toBe("refresh_token_not_found");
+      for (const change of [{ password: OTHER_PASSWORD }, { email: newAddress() }]) {
+        await expect(codeOf(await send("PUT", "/user", change, old))).resolves.toBe("insufficient_aal");
+      }
+      await expect(codeOf(await post("/factors", { factor_type: "totp" }, old))).resolves.toBe("insufficient_aal");
+      const removed = await api(`/factors/${factorId}`, { method: "DELETE", headers: { Authorization: `Bearer ${old}` } });
+      await expect(codeOf(removed)).resolves.toBe("insufficient_aal");
+      expect((await phone.auth.getUser()).error).toBeNull();
+    });
+
+    it("sends nobody else away without it", async () => {
+      const { app: owner, address } = await withAuthenticator();
+      const { app: thief, data } = await signIn(address);
+      await expect(codeOf(await post("/logout?scope=others", {}, data.session?.access_token))).resolves.toBe("insufficient_aal");
+      await thief.auth.signOut();
+      expect((await thief.auth.getUser()).error).not.toBeNull();
+      expect((await owner.auth.getUser()).error).toBeNull();
+    });
+
+    it("can't be used up by somebody who knows the password, and its owner hears of it", async () => {
+      const { session, address, factorId, secret } = await withAuthenticator();
+      const prove = async (token: string, from: string, code: string) => {
+        const { id } = await (await post(`/factors/${factorId}/challenge`, {}, token, from)).json<{ id: string }>();
+        return post(`/factors/${factorId}/verify`, { challenge_id: id, code }, token, from);
+      };
+      // Where the owner proved it before.
+      expect((await prove(session.access_token, "198.51.100.7", codeFrom(secret))).status).toBe(200);
+      const { data } = await signIn(address);
+      const stolen = data.session?.access_token ?? "";
+      let refused = 0;
+      for (let network = 0; network < 6; network += 1) {
+        for (let guess = 0; guess < 9; guess += 1) {
+          if ((await prove(stolen, `192.0.${network}.1`, "000000")).status === 429) refused += 1;
+        }
+      }
+      // Fifty a day from places nobody proved it at. The owner's first two were such places.
+      expect(refused).toBe(6);
+      expect(emailsTo(address).map(({ subject }) => subject))
+        .toContain("Somebody is trying to get into your Loonext account");
+      expect((await prove(session.access_token, "198.51.100.7", codeFrom(secret, 1))).status).toBe(200);
     });
 
     it("can't be proved for somebody else", async () => {
@@ -411,18 +512,29 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
 
       const [old, fresh] = [linkSentTo(address), linkSentTo(next)];
       // Opening a link, which mail programs do too, changes nothing.
-      expect((await open(old)).status).toBe(200);
+      await expect((await open(old)).text()).resolves.toContain(next);
       expect((await open(fresh)).status).toBe(200);
       expect((await app.auth.getUser()).data.user?.email).toBe(address);
 
-      await expect((await press(fresh)).text()).resolves.toContain("One more to go");
+      await expect((await press(fresh)).text()).resolves.toContain("Not changed yet");
       expect((await app.auth.getUser()).data.user?.email).toBe(address);
       await expect((await press(old)).text()).resolves.toContain("Your email is changed");
+      expect((await open(old)).status).toBe(410);
       expect((await app.auth.getUser()).data.user?.email).toBe(next);
       expect((await press(old)).status).toBe(410);
 
       expect((await signIn(address)).error).toMatchObject({ code: "invalid_credentials" });
       await expect(signIn(next)).resolves.toMatchObject({ error: null });
+    });
+
+    it("says so in French, and shows a strange address as text", async () => {
+      const { app, address } = await newPerson();
+      await app.auth.updateUser({ email: `o'neil.${newAddress()}` });
+      const page = await h.fetch(new Request(linkSentTo(address), { headers: { "Accept-Language": "fr-CA,fr;q=0.9" } }));
+      expect(page.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
+      const text = await page.text();
+      expect(text).toContain("Changer votre adresse courriel?");
+      expect(text).toContain("o&#39;neil.");
     });
 
     it("can't be somebody else's", async () => {
@@ -555,6 +667,15 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       }
     });
 
+    it("doesn't open an account that was closed on the way", async () => {
+      const { address, user } = await newPerson();
+      const back = await trip({ sub: `g-${address}`, email: address });
+      await getDb(getEnv(h.env)).auth.admin.updateUserById(user.id, {
+        email: `gone.${h.runId}@loonext.test`, ban_duration: "876000h", user_metadata: {},
+      });
+      expect((await collect(back.searchParams.get("code"))).status).toBe(404);
+    });
+
     it("says so when somebody changes their mind", async () => {
       const state = (await leave()).searchParams.get("state");
       const back = await comeBack(state, "error=access_denied");
@@ -594,6 +715,17 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       expect((await app.auth.getUser()).error).toMatchObject({ name: "AuthSessionMissingError" });
       expect((await signIn(address)).error).toMatchObject({ code: "invalid_credentials" });
     });
+  });
+
+  it("keeps what somebody says about themselves small, and whole", async () => {
+    const { session } = await newPerson();
+    const answers: number[] = [];
+    for (const name of ["a", "b", "c"]) {
+      answers.push((await send("PUT", "/user", { data: { [name]: "x".repeat(4000) } }, session.access_token)).status);
+    }
+    expect(answers).toEqual([200, 200, 400]);
+    const nul = await send("PUT", "/user", { data: { name: "\u0000" } }, session.access_token);
+    expect(nul.status).toBe(400);
   });
 
   it("lets a website other than ours do nothing", async () => {

@@ -3,7 +3,8 @@
 -- The people, their devices and their second factors stay in the auth tables. The
 -- part of the server that signs people in has a database sign-in of its own,
 -- auth_server, which can read no table at all. It can run these functions and
--- nothing else, so a mistake in one of its queries has nowhere to go.
+-- nothing else. The codes, links and passwords it hands over are made with a secret
+-- the database never sees.
 --
 -- Nothing uses this until the server has a way in as auth_server.
 
@@ -29,6 +30,8 @@ alter role auth_server connection limit 20;
 create table sign_in.sessions (
   session_id uuid primary key references auth.sessions (id) on delete cascade,
   counter    bigint not null default 0,
+  -- Refresh tokens from before this one are over, however recent.
+  oldest     bigint not null default 0,
   -- How, and when in seconds: {"password": 1767225600, "totp": 1767225630}.
   proofs     jsonb  not null default '{}'
 );
@@ -77,6 +80,18 @@ create table sign_in.used_steps (
   step      bigint not null
 );
 
+-- Where somebody signed in before, hashed. Strangers who use up the tries for an
+-- account from elsewhere don't keep its owner out here.
+create table sign_in.places (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  place   text not null,
+  -- Whether they proved a second factor there as well.
+  proved  boolean not null default false,
+  seen_at timestamptz not null default now(),
+  primary key (user_id, place)
+);
+create index places_seen_at_idx on sign_in.places (seen_at);
+
 create table sign_in.tries (
   key        text primary key,
   count      int not null,
@@ -89,6 +104,7 @@ alter table sign_in.codes      enable row level security;
 alter table sign_in.trips      enable row level security;
 alter table sign_in.challenges enable row level security;
 alter table sign_in.used_steps enable row level security;
+alter table sign_in.places     enable row level security;
 alter table sign_in.tries      enable row level security;
 
 -- ---------------------------------------------------------------------------
@@ -127,6 +143,7 @@ language sql stable security definer set search_path = '' as $$
     || jsonb_build_object(
       'app_metadata', coalesce(u.raw_app_meta_data, '{}'),
       'user_metadata', coalesce(u.raw_user_meta_data, '{}'),
+      'has_password', coalesce(u.encrypted_password, '') <> '',
       'identities', coalesce((
         select jsonb_agg(jsonb_build_object(
           'identity_id', i.id, 'id', i.provider_id, 'user_id', i.user_id,
@@ -253,8 +270,8 @@ end $$;
 -- What auth_server may run. Every answer has an outcome, and "ok" is the good one.
 -- ---------------------------------------------------------------------------
 
--- How many times something was tried. False once it is too many.
-create function sign_in.count_try(p_key text, p_most int, p_seconds int) returns boolean
+-- Counts one more try at something, and answers how many that makes.
+create function sign_in.count_try(p_key text, p_seconds int) returns int
 language plpgsql security definer set search_path = '' as $$
 declare
   v_count int;
@@ -270,8 +287,9 @@ begin
     delete from sign_in.trips where created_at < now() - interval '1 hour';
     delete from sign_in.challenges where created_at < now() - interval '1 hour';
     delete from sign_in.codes where expires_at < now() - interval '30 days';
+    delete from sign_in.places where seen_at < now() - interval '90 days';
   end if;
-  return v_count <= p_most;
+  return v_count;
 end $$;
 
 create function sign_in.forget_tries(p_key text) returns void
@@ -279,8 +297,11 @@ language sql security definer set search_path = '' as $$
   delete from sign_in.tries where key = p_key
 $$;
 
+-- p_same is the waiting sign-up's password when this is the same one again. When two
+-- different ones wait for one code, nobody can tell whose it is, so neither counts
+-- and whoever has the code chooses one then.
 create function sign_in.sign_up(
-  p_email text, p_password text, p_data jsonb, p_code text, p_token text, p_lasts int, p_wait int
+  p_email text, p_password text, p_same text, p_data jsonb, p_code text, p_token text, p_lasts int, p_wait int
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   u auth.users;
@@ -292,7 +313,11 @@ begin
     return jsonb_build_object('outcome', 'exists');
   end if;
   v_user := coalesce(u.id, sign_in.add_person(p_email, p_data, false, false));
-  if not sign_in.keep_code(v_user, 'signup', p_email, p_code, p_token, p_password, p_lasts, p_wait) then
+  update sign_in.codes set password_hash = null
+  where user_id = v_user and kind = 'signup' and expires_at > now()
+    and (password_hash is null or password_hash is distinct from p_same);
+  if not sign_in.keep_code(v_user, 'signup', p_email, p_code, p_token,
+       case when found then null else p_password end, p_lasts, p_wait) then
     return jsonb_build_object('outcome', 'wait');
   end if;
   if not exists (select 1 from auth.identities where user_id = v_user and provider = 'email') then
@@ -307,12 +332,13 @@ end $$;
 
 -- What a typed password is checked against. An unconfirmed sign-up has its password
 -- with its code, and may only hear that the address still has to be confirmed.
-create function sign_in.password_of(p_email text) returns jsonb
+create function sign_in.password_of(p_email text, p_place text) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'user_id', u.id,
     'confirmed', u.email_confirmed_at is not null,
     'banned', sign_in.is_banned(u),
+    'known_place', exists (select 1 from sign_in.places where user_id = u.id and place = p_place),
     'password', case when u.email_confirmed_at is not null then nullif(u.encrypted_password, '')
       else (select c.password_hash from sign_in.codes c where c.user_id = u.id and c.kind = 'signup') end
   )
@@ -321,7 +347,7 @@ $$;
 
 -- After the password was right. p_password is the one it was checked against.
 create function sign_in.with_password(
-  p_user uuid, p_password text, p_better text, p_agent text, p_ip text
+  p_user uuid, p_password text, p_place text, p_agent text, p_ip text
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   u auth.users;
@@ -331,9 +357,8 @@ begin
      or u.encrypted_password is distinct from p_password then
     return jsonb_build_object('outcome', 'refused');
   end if;
-  if p_better is not null then
-    update auth.users set encrypted_password = p_better where id = p_user;
-  end if;
+  insert into sign_in.places (user_id, place) values (p_user, p_place)
+  on conflict (user_id, place) do update set seen_at = now();
   return sign_in.open_session(p_user, 'password', p_agent, p_ip);
 end $$;
 
@@ -365,6 +390,12 @@ begin
   where id = u.id;
   return jsonb_build_object('outcome', 'ok', 'person', sign_in.person(u.id));
 end $$;
+
+-- The email didn't leave, so another can be asked for right away.
+create function sign_in.not_sent(p_token text) returns void
+language sql security definer set search_path = '' as $$
+  update sign_in.codes set created_at = created_at - interval '1 hour' where token_hash = p_token
+$$;
 
 -- A code for somebody already signed in, before they change their password.
 create function sign_in.code_for_password(
@@ -435,11 +466,10 @@ begin
     return jsonb_build_object('outcome', 'expired');
   end if;
   if p_token is null and (c.code_hash is null or c.code_hash is distinct from p_code) then
-    -- A few wrong ones and it is over. What it was for can be asked again. The row
-    -- stays, since a sign-up's password waits in it.
+    -- A few wrong ones and the code is over. The link in the same email still works:
+    -- anybody can type wrong codes, and nobody can guess a link.
     update sign_in.codes set
-      tries = tries + 1,
-      expires_at = case when tries + 1 >= p_most_tries then now() - interval '1 second' else expires_at end
+      tries = tries + 1, code_hash = case when tries + 1 < p_most_tries then code_hash end
     where user_id = c.user_id and kind = c.kind;
     return jsonb_build_object('outcome', 'expired');
   end if;
@@ -487,10 +517,11 @@ declare
   s auth.sessions;
   u auth.users;
   v_counter bigint;
+  v_oldest bigint;
 begin
   select * into s from auth.sessions where id = p_session for update;
-  select counter into v_counter from sign_in.sessions where session_id = p_session;
-  if v_counter is null or p_counter > v_counter then
+  select counter, oldest into v_counter, v_oldest from sign_in.sessions where session_id = p_session;
+  if v_counter is null or p_counter not between v_oldest and v_counter then
     return jsonb_build_object('outcome', 'gone');
   end if;
   select * into u from auth.users where id = s.user_id;
@@ -566,8 +597,7 @@ begin
     select * into c from sign_in.codes where user_id = p_user and kind = 'reauthentication';
     if c.user_id is null or c.expires_at < now() or c.code_hash is distinct from p_code then
       update sign_in.codes set
-        tries = tries + 1,
-        expires_at = case when tries + 1 >= p_most_tries then now() - interval '1 second' else expires_at end
+        tries = tries + 1, code_hash = case when tries + 1 < p_most_tries then code_hash end
       where user_id = p_user and kind = 'reauthentication';
       return jsonb_build_object('outcome', 'wrong_code');
     end if;
@@ -575,6 +605,7 @@ begin
   update auth.users set encrypted_password = p_password, updated_at = now() where id = p_user;
   delete from sign_in.codes where user_id = p_user and kind in ('reauthentication', 'recovery');
   delete from auth.sessions where user_id = p_user and id <> p_session;
+  delete from sign_in.places where user_id = p_user;
   return jsonb_build_object('outcome', 'ok', 'person', sign_in.person(p_user));
 end $$;
 
@@ -584,10 +615,14 @@ begin
   if not exists (select 1 from auth.sessions where id = p_session and user_id = p_user) then
     return jsonb_build_object('outcome', 'gone');
   end if;
-  -- A null takes a detail away.
+  -- A null takes a detail away. All of it travels in every token, so it stays small.
   update auth.users set
     raw_user_meta_data = jsonb_strip_nulls(coalesce(raw_user_meta_data, '{}') || p_data), updated_at = now()
-  where id = p_user;
+  where id = p_user
+    and length(jsonb_strip_nulls(coalesce(raw_user_meta_data, '{}') || p_data)::text) <= 8192;
+  if not found then
+    return jsonb_build_object('outcome', 'too_large');
+  end if;
   return jsonb_build_object('outcome', 'ok', 'person', sign_in.person(p_user));
 end $$;
 
@@ -618,6 +653,14 @@ begin
   where id = p_user;
   return jsonb_build_object('outcome', 'ok', 'person', sign_in.person(p_user));
 end $$;
+
+-- The new address a link would confirm, to show before anybody says yes.
+create function sign_in.email_asked_for(p_token text) returns text
+language sql stable security definer set search_path = '' as $$
+  select nullif(u.email_change, '')
+  from sign_in.codes c join auth.users u on u.id = c.user_id
+  where c.token_hash = p_token and c.kind in ('email_change_old', 'email_change_new') and c.expires_at > now()
+$$;
 
 -- ---------------------------------------------------------------------------
 -- Second factors
@@ -652,14 +695,17 @@ begin
 end $$;
 
 -- One factor with what checking it needs.
-create function sign_in.factor(p_user uuid, p_session uuid, p_factor uuid, p_challenge uuid)
+create function sign_in.factor(
+  p_user uuid, p_session uuid, p_factor uuid, p_challenge uuid, p_place text
+)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select coalesce((
     select jsonb_build_object(
       'outcome', 'ok',
       'type', f.factor_type,
-      'verified', f.status = 'verified',
       'secret', f.secret,
+      'known_place', exists (
+        select 1 from sign_in.places where user_id = p_user and place = p_place and proved),
       'challenged', c.id is not null
     )
     from auth.mfa_factors f
@@ -683,10 +729,9 @@ begin
     else jsonb_build_object('outcome', 'ok', 'id', v_id) end;
 end $$;
 
--- After an authenticator's code was right. p_step stops it from working twice, and
--- p_secret is the secret as it should be kept from now on.
+-- After an authenticator's code was right. p_step stops it from working twice.
 create function sign_in.prove_factor(
-  p_user uuid, p_session uuid, p_factor uuid, p_challenge uuid, p_step bigint, p_secret text
+  p_user uuid, p_session uuid, p_factor uuid, p_challenge uuid, p_step bigint, p_place text
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   f auth.mfa_factors;
@@ -695,6 +740,11 @@ begin
   perform 1 from auth.users where id = p_user for update;
   select * into f from auth.mfa_factors where id = p_factor and user_id = p_user for update;
   if f.id is null or not exists (select 1 from auth.sessions where id = p_session and user_id = p_user) then
+    return jsonb_build_object('outcome', 'none');
+  end if;
+  -- A factor that was never finished can't stand in for one that was.
+  if f.status <> 'verified' and sign_in.has_second_factor(p_user)
+     and (select aal is distinct from 'aal2' from auth.sessions where id = p_session) then
     return jsonb_build_object('outcome', 'none');
   end if;
   delete from sign_in.challenges
@@ -711,15 +761,16 @@ begin
     return jsonb_build_object('outcome', 'used');
   end if;
   update auth.mfa_factors set
-    status = 'verified', updated_at = now(), last_challenged_at = clock_timestamp(),
-    secret = coalesce(p_secret, secret)
+    status = 'verified', updated_at = now(), last_challenged_at = clock_timestamp()
   where id = p_factor;
   update auth.sessions set aal = 'aal2', factor_id = p_factor, updated_at = now(),
     refreshed_at = now() at time zone 'UTC'
   where id = p_session;
-  -- Two on: the refresh token from before the second factor is no use any more.
+  insert into sign_in.places (user_id, place, proved) values (p_user, p_place, true)
+  on conflict (user_id, place) do update set proved = true, seen_at = now();
+  -- A refresh token from before the second factor must not open what comes after it.
   update sign_in.sessions set
-    counter = counter + 2,
+    counter = counter + 1, oldest = counter + 1,
     proofs = proofs || jsonb_build_object('totp', extract(epoch from now())::bigint)
   where session_id = p_session;
   -- Whoever got in with one factor alone is out, and half-made factors are gone.
@@ -828,6 +879,7 @@ create function sign_in.collect(p_code text, p_challenge text, p_agent text, p_i
 language plpgsql security definer set search_path = '' as $$
 declare
   t sign_in.trips;
+  u auth.users;
 begin
   delete from sign_in.trips where code_hash = p_code returning * into t;
   if t.user_id is null or t.created_at < now() - interval '5 minutes' then
@@ -835,6 +887,10 @@ begin
   end if;
   if t.challenge is distinct from p_challenge then
     return jsonb_build_object('outcome', 'not_theirs');
+  end if;
+  select * into u from auth.users where id = t.user_id for update;
+  if sign_in.is_banned(u) then
+    return jsonb_build_object('outcome', 'none');
   end if;
   return sign_in.open_session(t.user_id, 'oauth', p_agent, p_ip);
 end $$;
@@ -864,6 +920,8 @@ begin
   delete from auth.mfa_factors where user_id = p_user;
   delete from auth.sessions where user_id = p_user;
   delete from sign_in.codes where user_id = p_user;
+  delete from sign_in.trips where user_id = p_user;
+  delete from sign_in.places where user_id = p_user;
   return jsonb_build_object('outcome', 'ok', 'person', sign_in.person(p_user));
 end $$;
 
@@ -887,7 +945,7 @@ revoke all on all functions in schema sign_in from public, anon, authenticated, 
 grant usage on schema sign_in to auth_server;
 grant execute on function
   sign_in.count_try, sign_in.forget_tries, sign_in.sign_up, sign_in.password_of, sign_in.with_password,
-  sign_in.new_code, sign_in.code_for_password, sign_in.invite, sign_in.use_code, sign_in.refresh,
+  sign_in.new_code, sign_in.not_sent, sign_in.email_asked_for, sign_in.code_for_password, sign_in.invite, sign_in.use_code, sign_in.refresh,
   sign_in.session, sign_in.sign_out, sign_in.own_password, sign_in.change_password, sign_in.change_details,
   sign_in.change_email, sign_in.add_factor, sign_in.factor, sign_in.challenge, sign_in.prove_factor,
   sign_in.remove_factor, sign_in.leave_for, sign_in.came_back, sign_in.from_provider, sign_in.finish_trip,

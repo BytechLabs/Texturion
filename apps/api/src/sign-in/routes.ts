@@ -16,19 +16,23 @@ import { emailChangePage } from "./change-page";
 import { askSignIn } from "./database";
 import type { Session } from "./database";
 import {
-  confirmationEmail, emailChangeEmail, localeOf, passwordCodeEmail, recoveryEmail,
+  codesTriedEmail, confirmationEmail, emailChangeEmail, localeOf, passwordChangedEmail, passwordCodeEmail,
+  recoveryEmail,
 } from "./emails";
 import { challengeOf, googleOf, leaveForGoogle, whoGoogleSentBack } from "./google";
-import { hashPassword, isOldHash, isPassword, NO_ACCOUNT, requireStrong } from "./passwords";
+import { hashPassword, isPassword, NO_ACCOUNT, requireStrong } from "./passwords";
 import {
-  banned, codeRefused, invalid, needsSecondFactor, RefusalError, sessionEnded, tooManyEmails,
+  banned, codeRefused, invalid, needsSecondFactor, RefusalError, sessionEnded, tooManyEmails, tooManyTries,
 } from "./refusals";
 import {
-  captcha, countPlace, countTry, details, deviceOf, forgetTries, placeOf, readBody, readEmail, requireCaptcha,
+  captcha, countPlace, countTry, details, deviceOf, forgetTries, isTooFast, placeKey, placeOf, readBody, readEmail,
+  requireCaptcha,
 } from "./request";
-import { decrypt, encrypt, hashOf, keyedHash, randomToken, signInOf, toBase64Url } from "./secrets";
+import { decrypt, encrypt, hashOf, keyedHash, newToken, signInOf, toBase64Url, tokenHash } from "./secrets";
 import type { SignIn } from "./secrets";
-import { CODE_LASTS, CODE_WAIT, countEmail, freshCode, hashCode, send } from "./send";
+import {
+  CODE_LASTS, CODE_WAIT, countEmail, countOwnEmail, freshCode, hashCode, send, sendFresh,
+} from "./send";
 import type { Fresh } from "./send";
 import { publicKeys, readRefreshToken, sessionAnswer } from "./tokens";
 
@@ -49,6 +53,8 @@ const OVERLAP = 10;
 /** An older session needs a code by email before its password changes. */
 const FRESH = 24 * 3600;
 const MOST_FACTORS = 4;
+/** This many codes from an authenticator within a day, from places its owner never used. */
+const TRIES_WORTH_A_WORD = 10;
 
 signInRoutes.use("*", cors({
   origin: (origin, c) => (origin === getEnv(c.env).APP_ORIGIN ? origin : null),
@@ -67,8 +73,11 @@ signInRoutes.onError((error, c) => {
   void reportHandledFailure(getEnv(c.env), "sign-in", error);
   // An app that hears 503 keeps its session and asks again. Any other failure of ours
   // would have it sign the person out.
-  return new RefusalError(503, "unexpected_failure", "Sign-in is busy right now. Try again in a moment.").toResponse();
+  return busy().toResponse();
 });
+
+const busy = () =>
+  new RefusalError(503, "unexpected_failure", "Sign-in is busy right now. Try again in a moment.");
 
 /** What nearly every route starts from. */
 function from(c: Context<AppEnv>) {
@@ -98,9 +107,14 @@ async function whoAsks(c: Context<AppEnv>) {
   });
   if (verified.sessionId === null) throw sessionEnded();
   const user = verified.userId;
+  if (await isTooFast(c, `person|${user}`)) throw tooManyTries();
   const session = await askSignIn(signIn, "session", { user, session: verified.sessionId });
   if (session.outcome !== "ok") throw sessionEnded();
-  return { env, signIn, user, session, ids: { user, session: verified.sessionId } };
+  return {
+    env, signIn, user, session, ids: { user, session: verified.sessionId },
+    /** They have a second factor, and this token is from before it was proved. */
+    isHalfIn: session.has_second_factor && (session.aal !== "aal2" || verified.aal !== "aal2"),
+  };
 }
 
 /** The sessions this ended still have alerts, a phone line and a live connection to lose. */
@@ -137,9 +151,13 @@ signInRoutes.post("/signup", async (c) => {
   await countEmail(c, signIn, email);
   await requireStrong(body.password);
   const fresh = await freshCode(signIn, "signup", email);
+  const waiting = await askSignIn(signIn, "password_of", { email, place: "" });
+  const isSame = waiting?.confirmed === false && waiting.password !== null &&
+    (await isPassword(signIn, body.password, waiting.password));
   const answer = await askSignIn(signIn, "sign_up", {
     email,
     password: await hashPassword(signIn, body.password),
+    same: isSame ? waiting.password : null,
     data: JSON.stringify(body.data ?? {}),
     code: fresh.codeHash,
     token: fresh.tokenHash,
@@ -167,12 +185,12 @@ async function sendConfirmation(
   fresh: Fresh,
   person: Session["person"],
 ): Promise<void> {
-  const { env } = from(c);
+  const { env, signIn } = from(c);
   const link = new URL("/auth/confirm", env.APP_ORIGIN);
   link.searchParams.set("token_hash", fresh.token);
   link.searchParams.set("type", "signup");
   link.searchParams.set("next", allowedRedirect(c));
-  await send(c, email, confirmationEmail(localeOf(person), email, fresh.code, link.href));
+  await sendFresh(c, signIn, email, confirmationEmail(localeOf(person), email, fresh.code, link.href), fresh);
 }
 
 /** Where a link may lead: the website, or back into one of our own apps. */
@@ -226,7 +244,7 @@ signInRoutes.post("/recover", async (c) => {
     if (answer.outcome !== "ok") return;
     const link = new URL("/update-password", env.APP_ORIGIN);
     link.searchParams.set("token_hash", fresh.token);
-    await send(c, email, recoveryEmail(localeOf(answer.person), email, fresh.code, link.href));
+    await sendFresh(c, signIn, email, recoveryEmail(localeOf(answer.person), email, fresh.code, link.href), fresh);
   })().catch((error: unknown) => reportHandledFailure(env, "sign-in-recovery-email", error)));
   return c.json({});
 });
@@ -239,8 +257,8 @@ signInRoutes.post("/verify", async (c) => {
     token: z.string().max(20).optional(),
     token_hash: z.string().max(200).optional(),
   });
-  // A link's token can't be guessed, and the website spends those from one address for
-  // everybody. A code has eight digits.
+  // A link's token can't be guessed or made up, and the website spends those from one
+  // address for everybody. A code has eight digits.
   if (!body.token_hash) await countPlace(c, signIn, "code-place");
   const spent = await spendCode(c, signIn, body);
   switch (spent.outcome) {
@@ -270,9 +288,9 @@ async function spendCode(
   const { type: kind } = given;
   const how = { most_tries: MOST_CODE_TRIES, ...deviceOf(c) };
   if (given.token_hash) {
-    return askSignIn(signIn, "use_code", {
-      kind, email: null, code: null, token: await hashOf(given.token_hash), ...how,
-    });
+    const token = await hashOf(signIn, given.token_hash);
+    if (token === null) return { outcome: "expired" as const };
+    return askSignIn(signIn, "use_code", { kind, email: null, code: null, token, ...how });
   }
   if (!given.token || !given.email) throw invalid("Verify requires either a token or a token hash");
   const email = readEmail(given.email);
@@ -284,10 +302,13 @@ async function spendCode(
  * Where an address change is confirmed. Opening the page changes nothing, because mail
  * programs open links by themselves. Only its button does.
  */
-signInRoutes.get("/verify", (c) => {
+signInRoutes.get("/verify", async (c) => {
+  if (c.req.query("type") !== "email_change") return c.notFound();
+  const { signIn } = from(c);
   const token = c.req.query("token_hash") ?? "";
-  if (c.req.query("type") !== "email_change" || !/^[\w-]{43}$/.test(token)) return c.notFound();
-  return emailChangePage(c, { step: "ask", token });
+  const stored = await hashOf(signIn, token);
+  const email = stored === null ? null : await askSignIn(signIn, "email_asked_for", { token: stored });
+  return emailChangePage(c, email === null ? { step: "expired" } : { step: "ask", token, email });
 });
 
 signInRoutes.post("/verify/email-change", async (c) => {
@@ -335,9 +356,9 @@ async function withPassword(c: Context<AppEnv>): Promise<Response> {
   const here = `${email}|${placeOf(c)}`;
   await countPlace(c, signIn, "password-place");
   await countTry(signIn, "password-here", here);
-  await countTry(signIn, "password-account", email);
-
-  const account = await askSignIn(signIn, "password_of", { email });
+  const place = await placeKey(c, signIn, email);
+  const account = await askSignIn(signIn, "password_of", { email, place });
+  if (account?.known_place !== true) await countTry(signIn, "password-account", email);
   const stored = account?.password ?? null;
   // The same work with no account as with one, so the time taken says nothing.
   const isRight = await isPassword(signIn, body.password, stored ?? NO_ACCOUNT);
@@ -349,7 +370,7 @@ async function withPassword(c: Context<AppEnv>): Promise<Response> {
   const session = await askSignIn(signIn, "with_password", {
     user: account.user_id,
     password: stored,
-    better: isOldHash(stored) ? await hashPassword(signIn, body.password) : null,
+    place,
     ...deviceOf(c),
   });
   if (session.outcome !== "ok") throw wrongPassword();
@@ -362,6 +383,8 @@ async function refresh(c: Context<AppEnv>): Promise<Response> {
   const { refresh_token: token } = await readBody(c, { refresh_token: z.string() });
   const read = await readRefreshToken(signIn, token);
   if (read === null) throw noSuchToken();
+  // An app that hears 429 here would sign the person out.
+  if (await isTooFast(c, `refresh|${read.sessionId}`)) throw busy();
   const session = await askSignIn(signIn, "refresh", {
     session: read.sessionId, counter: read.counter, idle: IDLE, overlap: OVERLAP, ...deviceOf(c),
   });
@@ -389,10 +412,12 @@ const noSuchToken = () =>
   new RefusalError(400, "refresh_token_not_found", "Invalid Refresh Token: Refresh Token Not Found");
 
 signInRoutes.post("/logout", async (c) => {
-  const { signIn, ids } = await whoAsks(c);
+  const { signIn, ids, isHalfIn } = await whoAsks(c);
   const scope = c.req.query("scope") ?? "global";
   if (!["global", "local", "others"].includes(scope)) throw invalid(`Unsupported logout scope: ${scope.slice(0, 20)}`);
-  await askSignIn(signIn, "sign_out", { ...ids, scope });
+  // Half signed in, somebody may leave but not send anybody else away.
+  if (isHalfIn && scope === "others") throw needsSecondFactor();
+  await askSignIn(signIn, "sign_out", { ...ids, scope: isHalfIn ? "local" : scope });
   closeWhatEnded(c);
   return c.body(null, 204);
 });
@@ -423,9 +448,9 @@ signInRoutes.get("/authorize", async (c) => {
     throw invalid("PKCE flow requires code_challenge_method to be s256 and a code_challenge");
   }
   await countPlace(c, signIn, "trip");
-  const state = randomToken();
+  const state = await newToken(signIn);
   await askSignIn(signIn, "leave_for", {
-    provider: "google", state: await hashOf(state), challenge, redirect: allowedRedirect(c),
+    provider: "google", state: await tokenHash(signIn, state), challenge, redirect: allowedRedirect(c),
   });
   return c.redirect(await leaveForGoogle(google, {
     state, ...(await secretsOf(signIn, state)), redirect: callbackAddress(issuer),
@@ -435,8 +460,9 @@ signInRoutes.get("/authorize", async (c) => {
 signInRoutes.get("/callback", async (c) => {
   const { env, signIn, issuer } = from(c);
   const state = c.req.query("state") ?? "";
-  const trip = await askSignIn(signIn, "came_back", { state: await hashOf(state) });
-  if (trip.outcome !== "ok") {
+  const known = await hashOf(signIn, state);
+  const trip = known === null ? null : await askSignIn(signIn, "came_back", { state: known });
+  if (trip?.outcome !== "ok") {
     return c.redirect(withQuery(`${env.APP_ORIGIN}/login`, { error: "oauth" }));
   }
   try {
@@ -451,9 +477,9 @@ signInRoutes.get("/callback", async (c) => {
       provider: "google", subject: person.subject, email: person.email, data: JSON.stringify(person.data),
     });
     if (account.outcome !== "ok") throw banned();
-    const token = randomToken();
+    const token = await newToken(signIn);
     await askSignIn(signIn, "finish_trip", {
-      trip: trip.trip, user: account.user_id, code: await hashOf(token),
+      trip: trip.trip, user: account.user_id, code: await tokenHash(signIn, token),
     });
     return c.redirect(withQuery(trip.redirect_to, { code: token }));
   } catch (error) {
@@ -477,8 +503,10 @@ function withQuery(address: string, more: Record<string, string>): string {
 async function collect(c: Context<AppEnv>): Promise<Response> {
   const { signIn } = from(c);
   const body = await readBody(c, { auth_code: z.string().max(200), code_verifier: z.string().min(43).max(128) });
+  const code = await hashOf(signIn, body.auth_code);
+  if (code === null) throw noSuchTrip();
   const session = await askSignIn(signIn, "collect", {
-    code: await hashOf(body.auth_code), challenge: await challengeOf(body.code_verifier), ...deviceOf(c),
+    code, challenge: await challengeOf(body.code_verifier), ...deviceOf(c),
   });
   switch (session.outcome) {
     case "ok": {
@@ -488,10 +516,13 @@ async function collect(c: Context<AppEnv>): Promise<Response> {
       throw new RefusalError(400, "bad_code_verifier", "code challenge does not match previously saved code verifier");
     }
     default: {
-      throw new RefusalError(404, "flow_state_not_found", "invalid flow state, no valid flow state found");
+      throw noSuchTrip();
     }
   }
 }
+
+const noSuchTrip = () =>
+  new RefusalError(404, "flow_state_not_found", "invalid flow state, no valid flow state found");
 
 // ---------------------------------------------------------------------------
 // The person's own account
@@ -502,19 +533,19 @@ signInRoutes.get("/user", async (c) => c.json((await whoAsks(c)).session.person)
 signInRoutes.on(["GET", "POST"], "/reauthenticate", async (c) => {
   const { signIn, session, ids } = await whoAsks(c);
   const { email } = session.person;
-  await countEmail(c, signIn, email);
+  await countOwnEmail(signIn, ids.user);
   const fresh = await freshCode(signIn, "reauthentication", email);
   const { outcome } = await askSignIn(signIn, "code_for_password", {
     ...ids, code: fresh.codeHash, token: fresh.tokenHash, lasts: CODE_LASTS, wait: CODE_WAIT,
   });
   if (outcome === "wait") throw tooManyEmails();
   if (outcome === "gone") throw sessionEnded();
-  await send(c, email, passwordCodeEmail(localeOf(session.person), email, fresh.code));
+  await sendFresh(c, signIn, email, passwordCodeEmail(localeOf(session.person), email, fresh.code), fresh);
   return c.json({});
 });
 
 signInRoutes.put("/user", async (c) => {
-  const { signIn, session, ids } = await whoAsks(c);
+  const { env, signIn, session, ids, isHalfIn } = await whoAsks(c);
   const body = await readBody(c, {
     email: z.string().optional(),
     password: z.string().optional(),
@@ -525,6 +556,7 @@ signInRoutes.put("/user", async (c) => {
   if (body.password) person = await changePassword(c, body.password, body.nonce);
   if (body.data) {
     const changed = await askSignIn(signIn, "change_details", { ...ids, data: JSON.stringify(body.data) });
+    if (changed.outcome === "too_large") throw invalid("User metadata is too large");
     if (changed.outcome !== "ok") throw sessionEnded();
     ({ person } = changed);
   }
@@ -533,8 +565,8 @@ signInRoutes.put("/user", async (c) => {
   return c.json(person);
 
   async function changePassword(at: Context<AppEnv>, password: string, nonce?: string) {
-    if (session.has_second_factor && session.aal !== "aal2") throw needsSecondFactor();
-    await countTry(signIn, "password-account", person.email);
+    if (isHalfIn) throw needsSecondFactor();
+    await countTry(signIn, "password-here", `own|${ids.user}`);
     const current = await askSignIn(signIn, "own_password", ids);
     if (current !== null && (await isPassword(signIn, password, current))) {
       throw new RefusalError(422, "same_password", "New password should be different from the old password.");
@@ -550,6 +582,11 @@ signInRoutes.put("/user", async (c) => {
     switch (answer.outcome) {
       case "ok": {
         closeWhatEnded(at);
+        if (current !== null) {
+          const { email: to } = person;
+          afterResponse(at, send(at, to, passwordChangedEmail(localeOf(person), to, env.APP_ORIGIN))
+            .catch((error: unknown) => reportHandledFailure(env, "sign-in-password-notice", error)));
+        }
         return answer.person;
       }
       case "needs_code": {
@@ -568,7 +605,8 @@ signInRoutes.put("/user", async (c) => {
   }
 
   async function changeEmail(at: Context<AppEnv>, now: Session["person"], to: string) {
-    await countEmail(at, signIn, to);
+    if (isHalfIn) throw needsSecondFactor();
+    await countOwnEmail(signIn, ids.user);
     const old = await freshCode(signIn, "email_change", now.email);
     const next = await freshCode(signIn, "email_change", to);
     const answer = await askSignIn(signIn, "change_email", {
@@ -579,8 +617,8 @@ signInRoutes.put("/user", async (c) => {
         const locale = localeOf(answer.person);
         const { issuer } = from(at);
         const link = (token: string) => withQuery(`${issuer}/verify`, { type: "email_change", token_hash: token });
-        await send(at, now.email, emailChangeEmail(locale, now.email, to, link(old.token)));
-        await send(at, to, emailChangeEmail(locale, now.email, to, link(next.token)));
+        await sendFresh(at, signIn, to, emailChangeEmail(locale, now.email, to, link(next.token)), next);
+        await sendFresh(at, signIn, now.email, emailChangeEmail(locale, now.email, to, link(old.token)), next);
         return answer.person;
       }
       case "exists": {
@@ -613,7 +651,7 @@ function factorId(c: Context<AppEnv>): string {
 }
 
 signInRoutes.post("/factors", async (c) => {
-  const { env, signIn, session, ids } = await whoAsks(c);
+  const { env, signIn, session, ids, isHalfIn } = await whoAsks(c);
   const body = await readBody(c, {
     factor_type: z.string().max(20),
     friendly_name: z.string().max(100).default(""),
@@ -623,17 +661,19 @@ signInRoutes.post("/factors", async (c) => {
     throw new RefusalError(422, "mfa_webauthn_enroll_not_enabled", "MFA enroll is disabled for WebAuthn");
   }
   if (body.factor_type !== "totp") throw invalid("factor_type needs to be totp");
+  const needsProof = () => new RefusalError(403, "insufficient_aal", "AAL2 required to enroll a new factor");
+  if (isHalfIn) throw needsProof();
   const secret = newSecret();
   const id = crypto.randomUUID();
   const { outcome } = await askSignIn(signIn, "add_factor", {
-    ...ids, factor: id, name: body.friendly_name, secret: await encrypt(signIn, secret), most: MOST_FACTORS,
+    ...ids, factor: id, name: body.friendly_name, secret: await encrypt(signIn, "factor", secret), most: MOST_FACTORS,
   });
   switch (outcome) {
     case "ok": {
       break;
     }
     case "needs_second_factor": {
-      throw new RefusalError(403, "insufficient_aal", "AAL2 required to enroll a new factor");
+      throw needsProof();
     }
     case "same_name": {
       throw new RefusalError(422, "mfa_factor_name_conflict", "A factor with the friendly name for this user already exists");
@@ -661,27 +701,34 @@ signInRoutes.post("/factors/:id/challenge", async (c) => {
 });
 
 signInRoutes.post("/factors/:id/verify", async (c) => {
-  const { signIn, user, ids } = await whoAsks(c);
+  const { env, signIn, user, session: mine, ids } = await whoAsks(c);
   const factor = factorId(c);
   const body = await readBody(c, { challenge_id: z.uuid(), code: z.string().max(20) });
   const expired = () =>
     new RefusalError(422, "mfa_challenge_expired", "MFA challenge has expired, verify against another challenge or create a new challenge.");
   const wrong = () => new RefusalError(422, "mfa_verification_failed", "Invalid TOTP code entered");
 
-  await countTry(signIn, "factor", user);
-  const kept = await askSignIn(signIn, "factor", { ...ids, factor, challenge: body.challenge_id });
+  const { email } = mine.person;
+  const here = `${user}|${placeOf(c)}`;
+  const place = await placeKey(c, signIn, email);
+  await countTry(signIn, "factor-here", here);
+  const kept = await askSignIn(signIn, "factor", { ...ids, factor, challenge: body.challenge_id, place });
   if (kept.outcome !== "ok" || kept.type !== "totp" || kept.secret === null) throw noSuchFactor();
   if (!kept.challenged) throw expired();
-  const secret = await decrypt(signIn, kept.secret);
-  const step = await stepOf(body.code.trim(), secret.text);
+  // Whoever is here knows the password. From a new place their codes run out for a day,
+  // and the owner hears of it.
+  if (!kept.known_place && (await countTry(signIn, "factor-account", user)) === TRIES_WORTH_A_WORD) {
+    afterResponse(c, send(c, email, codesTriedEmail(localeOf(mine.person), email, env.APP_ORIGIN))
+      .catch((error: unknown) => reportHandledFailure(env, "sign-in-codes-notice", error)));
+  }
+  const step = await stepOf(body.code.trim(), await decrypt(signIn, "factor", kept.secret));
   if (step === null) throw wrong();
   const session = await askSignIn(signIn, "prove_factor", {
-    ...ids, factor, challenge: body.challenge_id, step,
-    secret: secret.sealed ? null : await encrypt(signIn, secret.text),
+    ...ids, factor, challenge: body.challenge_id, step, place,
   });
   switch (session.outcome) {
     case "ok": {
-      await forgetTries(signIn, "factor", user);
+      await forgetTries(signIn, "factor-here", here);
       closeWhatEnded(c);
       return signedIn(c, session);
     }
@@ -698,9 +745,12 @@ signInRoutes.post("/factors/:id/verify", async (c) => {
 });
 
 signInRoutes.delete("/factors/:id", async (c) => {
-  const { signIn, ids } = await whoAsks(c);
+  const { signIn, session, ids, isHalfIn } = await whoAsks(c);
   const factor = factorId(c);
-  const { outcome } = await askSignIn(signIn, "remove_factor", { ...ids, factor });
+  const isVerified = session.person.factors?.some(({ id, status }) => id === factor && status === "verified");
+  const { outcome } = isHalfIn && isVerified === true
+    ? { outcome: "needs_second_factor" as const }
+    : await askSignIn(signIn, "remove_factor", { ...ids, factor });
   if (outcome === "needs_second_factor") {
     throw new RefusalError(422, "insufficient_aal", "AAL2 required to unenroll verified factor");
   }

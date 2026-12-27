@@ -2,7 +2,7 @@ import { askSignIn } from "./database";
 import type { Person } from "./database";
 import { readEmail } from "./request";
 import { RefusalError } from "./refusals";
-import { hashOf, randomToken } from "./secrets";
+import { newToken, tokenHash } from "./secrets";
 import type { SignIn } from "./secrets";
 
 /**
@@ -78,11 +78,11 @@ async function invite(signIn: SignIn, body: Record<string, unknown>): Promise<un
   if (body.type !== "invite" || typeof body.email !== "string") {
     throw new Error("sign-in only makes links for invitations");
   }
-  const token = randomToken();
+  const token = await newToken(signIn);
   const answered = await askSignIn(signIn, "invite", {
     email: readEmail(body.email),
     data: JSON.stringify(body.data ?? {}),
-    token: await hashOf(token),
+    token: await tokenHash(signIn, token),
     lasts: INVITE_LASTS,
   });
   if (answered.outcome !== "ok") {

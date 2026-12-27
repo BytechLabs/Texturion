@@ -25,6 +25,8 @@ export async function readBody<Shape extends z.ZodRawShape>(
   } catch {
     throw new RefusalError(400, "bad_json", "Could not parse request body as JSON");
   }
+  // Postgres keeps no such character.
+  if (JSON.stringify(raw).includes(String.raw`\u0000`)) throw invalid("Request body has a NUL character in it");
   const read = z.object(shape).safeParse(raw);
   if (!read.success) {
     const [issue] = read.error.issues;
@@ -84,34 +86,46 @@ export const deviceOf = (c: Context<AppEnv>) => ({
  * hundred guesses at once are a hundred guesses.
  */
 const LIMITS = {
-  /** Passwords for one account from one place, and from everywhere together. */
+  /**
+   * Passwords for one account from one place, and from everywhere together. The second
+   * doesn't count where its owner signed in before, or strangers could keep them out.
+   */
   "password-here": [10, 900],
   "password-account": [100, 3600],
   "password-place": [100, 900],
   /** Codes typed from one place. A code has a limit of its own as well. */
   "code-place": [30, 300],
-  /** Codes from an authenticator for one person. */
-  factor: [10, 900],
+  /** Codes from an authenticator, in the same way. */
+  "factor-here": [10, 900],
+  "factor-account": [50, 86_400],
   /** Emails asked for from one place, to one address, and by everybody together. */
   "email-place": [30, 300],
   "email-address": [10, 3600],
   "email-everybody": [2000, 3600],
+  "email-own": [10, 3600],
   trip: [60, 300],
 } as const;
 
-export async function countTry(signIn: SignIn, limit: keyof typeof LIMITS, who: string): Promise<void> {
+/** Counts one more, refuses it when it is too many, and answers how many there are. */
+export async function countTry(signIn: SignIn, limit: keyof typeof LIMITS, who: string): Promise<number> {
   const [most, seconds] = LIMITS[limit];
-  const key = await limitKey(signIn, limit, who);
-  if (!(await askSignIn(signIn, "count_try", { key, most, seconds }))) throw tooManyTries();
+  const count = await askSignIn(signIn, "count_try", { key: await limitKey(signIn, limit, who), seconds });
+  if (count > most) throw tooManyTries();
+  return count;
 }
 
 type PlaceLimit = Extract<keyof typeof LIMITS, `${string}-place`> | "trip";
 
 /** The same for one place, after the limiter in front of the database. */
 export async function countPlace(c: Context<AppEnv>, signIn: SignIn, limit: PlaceLimit): Promise<void> {
-  const permit = await getEnv(c.env).SIGN_IN_RATE_LIMITER?.limit({ key: placeOf(c) });
-  if (permit?.success === false) throw tooManyTries();
+  if (await isTooFast(c, `${limit}|${placeOf(c)}`)) throw tooManyTries();
   await countTry(signIn, limit, placeOf(c));
+}
+
+/** More than once a second for a minute. This asks no database. */
+export async function isTooFast(c: Context<AppEnv>, key: string): Promise<boolean> {
+  const permit = await getEnv(c.env).SIGN_IN_RATE_LIMITER?.limit({ key });
+  return permit?.success === false;
 }
 
 export async function forgetTries(signIn: SignIn, limit: keyof typeof LIMITS, who: string): Promise<void> {
@@ -121,6 +135,11 @@ export async function forgetTries(signIn: SignIn, limit: keyof typeof LIMITS, wh
 /** Hashed, so the table of tries names nobody. */
 async function limitKey(signIn: SignIn, limit: string, who: string): Promise<string> {
   return `${limit}:${toHex(await keyedHash(signIn, "limit", who))}`;
+}
+
+/** A place an account is used from, as it is remembered for that account. */
+export async function placeKey(c: Context<AppEnv>, signIn: SignIn, email: string): Promise<string> {
+  return toHex(await keyedHash(signIn, "limit", `known|${email}|${placeOf(c)}`));
 }
 
 export const placeOf = (c: Context<AppEnv>): string => callerNetwork(c);

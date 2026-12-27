@@ -101,6 +101,9 @@ export function deployPostureRefusals(env: Env): string[] {
     if (env.POSTHOG_API_KEY === undefined) {
       refusals.push("POSTHOG_API_KEY is unset, so production would report nothing");
     }
+    if (env.AUTH_DB !== undefined && env.TURNSTILE_SECRET_KEY === undefined) {
+      refusals.push("TURNSTILE_SECRET_KEY is unset, so anything could sign in or sign up by itself");
+    }
   }
 
   if (mode === "rig") {

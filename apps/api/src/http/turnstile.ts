@@ -1,5 +1,6 @@
 /** The captcha check, shared by every public form that verifies its own token. */
 import type { Env } from "../env";
+import { fetchWithDeadline } from "./deadline";
 
 const TURNSTILE_VERIFY_URL =
   "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -40,7 +41,7 @@ export function widgetCaptchaKeys(env: Env): { siteKey: string; secret: string }
 export async function verifyTurnstile(check: TurnstileCheck): Promise<boolean> {
   const { secret, token, ip, action, origins } = check;
   try {
-    const response = await fetch(TURNSTILE_VERIFY_URL, {
+    const response = await fetchWithDeadline(TURNSTILE_VERIFY_URL, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -48,7 +49,7 @@ export async function verifyTurnstile(check: TurnstileCheck): Promise<boolean> {
         response: token,
         ...(ip === "unknown" ? {} : { remoteip: ip }),
       }),
-    });
+    }, 5000);
     if (!response.ok) return false;
     const answer = await response.json<{ success?: unknown; action?: unknown; hostname?: unknown }>();
     if (answer.success !== true) return false;
