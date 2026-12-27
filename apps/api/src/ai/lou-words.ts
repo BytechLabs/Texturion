@@ -361,6 +361,35 @@ const LOUS_CAN = list(
    vérifie compter compte aider aide résumer résume trier trie comparer compare essayer essaie reformuler reformule
    préparer prépare afficher affiche consulter faire fasse`,
 );
+/**
+ * Light words say nothing of what is done until their object is read: "I'll make a list" and
+ * "I'll make the call" open alike. After I, each of them takes a draft, a list or a summary,
+ * and nothing else Lou could be promising.
+ */
+const LOUS_MAKES = list("make get include faire fasse");
+const MADE = list("draft drafts list lists summary summaries version versions brouillon brouillons liste listes résumé résumés");
+/** And a word for changing words takes words: "I'll adjust the draft", never "I'll adjust the schedule". */
+const LOUS_WRITES = list(
+  `write rewrite reword shorten lengthen translate adjust polish expand trim tighten prepare
+   écrire écrive réécrire raccourcir raccourcisse reformuler reformule préparer prépare`,
+);
+const WRITTEN = list(
+  `draft drafts reply replies text texts message messages note notes summary summaries list lists wording version versions
+   answer answers response line lines words sentence sentences email emails
+   brouillon brouillons réponse réponses texto textos résumé résumés liste listes formulation phrase phrases courriel`,
+);
+/** Words among the things that name no record and nothing done: "a shorter version", "another way". */
+const NO_OBJECT = list(
+  `different shorter longer short long quick full whole less further wider broader elsewhere way step option options thing
+   things anything something either word words wording version detail details question
+   reste suite tard autrement différent différente court courte longue complet complète fois détail détails option options`,
+);
+const OF = list("of de des du d");
+/** Where what a doing word is done to ends: at the next one who does something, or the next joining word. */
+const OBJECT_ENDS = list("and or but so then if because et ou mais puis si car");
+/** "You will get the payment." foretells. "You can get the list." offers. */
+const WILL = list("will won't shall vais va allez allons");
+const WILL_SHORT = list("you'll we'll");
 const OWN_I = list("i i'll i'd me je j moi");
 const OWN_YOU = list("you you'll you'd we we'll we'd vous nous");
 const OWN_NOT = list("can't cannot won't don't couldn't wouldn't shouldn't not ne n pas");
@@ -439,8 +468,27 @@ export function louOwnWordsOutside(sentence: string, given: ReadonlySet<string> 
       const asked = !thing && (prev === START || DOING_AFTER.has(prev) || OWN_DOES.has(prev) || ((OWN_I.has(prev) || OWN_YOU.has(prev)) && ASKS_BEFORE.has(earlier)));
       // A doing word after a thing says what the thing did: "the customer set another day".
       if (!asked && !thing) out.add(word);
+      // What the person or the crew will do or get is not Lou's to foretell: "You will get the payment."
+      else if (asked && (WILL_SHORT.has(prev) || (WILL.has(prev) && OWN_YOU.has(earlier)))) out.add(word);
       // And Lou offers only what Lou can do.
       else if ((asked || NOT_LOUS_ALWAYS.has(word)) && lous && !cannot && !LOUS_CAN.has(word)) out.add(word);
+      else if (asked && lous && !cannot && (LOUS_MAKES.has(word) || LOUS_WRITES.has(word))) {
+        // What it is done to: the things named up to the next one who does something.
+        const object: string[] = [];
+        let of = false;
+        // "L'appel" is "appel".
+        for (const next of said.slice(at + 1).map((one) => one.split("'").at(-1) ?? one)) {
+          if (OBJECT_ENDS.has(next) || OWN_I.has(next) || OWN_YOU.has(next)) break;
+          if (OF.has(next)) of = object.length > 0;
+          else if ((OWN_THINGS.has(next) && !NO_OBJECT.has(next)) || OWN_DOES.has(next) || NOT_LOUS.has(next)) {
+            // "A list of their tasks": the one thing after "of" says what the list is of.
+            if (!of) object.push(next);
+            of = false;
+          }
+        }
+        const [first] = object;
+        if (LOUS_MAKES.has(word) ? object.some((one) => !MADE.has(one)) : first !== undefined && !WRITTEN.has(first)) out.add(word);
+      }
     }
     if (elided) {
       if (!plain(word) && OWN_ONLY_AFTER[word] === undefined) out.add(whole);
@@ -491,12 +539,14 @@ const SUM_SIGNS: readonly (readonly [RegExp, string])[] = [
   [/÷/gu, " / "],
   [/[−–]/gu, " - "],
   [/≈/gu, " = "],
+  // "3 1/2" is three and a half.
+  [/(?<![\d.,/])(\d+) (\d{1,2})\/(\d{1,2})(?![\d.,/])/gu, "($1 + $2/$3)"],
   // "1 200" is one figure.
   [/(?<=\d) (?=\d{3}(?!\d))/gu, ""],
 ];
-const SUM_NUMBER = String.raw`\d[\d.,\u00A0\u202F]*%?`;
-const SUM_SIDE = String.raw`\(*\s*-?\s*${SUM_NUMBER}\s*\)*`;
-const SUM = new RegExp(String.raw`(${SUM_SIDE}(?:\s*[-+*/]\s*${SUM_SIDE})+)\s*=\s*(-?\s*${SUM_NUMBER})`, "gu");
+// A full stop or a comma is part of a figure only with a digit after it: "80, -5" is two figures.
+const SUM_NUMBER = String.raw`\d+(?:[.,\u00A0\u202F]\d+)*%?`;
+const SUM_PART = new RegExp(String.raw`(${SUM_NUMBER})|([-+*/()=])|\s+|[^]`, "gu");
 
 /** A figure as a number: "1,200.50" in English, "1 200,50" in French. A trailing % is a hundredth. */
 function figure(text: string, french: boolean): number {
@@ -550,11 +600,80 @@ function worked(sum: string, french: boolean): number {
 
 /** A note with its signs and words for signs written one way, and the words for what is counted left out. */
 function asSums(note: string): string {
-  let text = note.toLowerCase().normalize("NFC").replaceAll(/[$€£]/gu, "");
+  // A run of spaces is one space before anything else is read, so no pattern below walks it twice.
+  let text = note.toLowerCase().normalize("NFC").replaceAll(/\s{2,}/gu, " ").replaceAll(/[$€£]/gu, "");
   for (const [from, to] of SUM_SAID) text = text.replaceAll(from, to);
   text = text.replaceAll(/\p{L}[\p{L}\p{M}'’]*/gu, (word) => (word !== "x" && SUM_WORDS.has(word) ? " " : word)).replaceAll(/ {2,}/gu, " ");
   for (const [from, to] of SUM_SIGNS) text = text.replaceAll(from, to);
   return text;
+}
+
+/** Where a sum stands in a text read by `asSums`: its left side and the result written after "=". */
+interface SumFound {
+  readonly start: number;
+  readonly end: number;
+  readonly left: string;
+  readonly result: string;
+}
+
+/**
+ * The sums in a text, found in one walk over its figures and signs, so a long row of figures
+ * costs no more than its length. A sum is two figures or more with a sign between each two,
+ * "=", and a figure. A result opens the next sum, so "85 * 3 = 255 + 45 = 300" is two.
+ */
+function sumsIn(text: string): SumFound[] {
+  const out: SumFound[] = [];
+  const parts = [...text.matchAll(SUM_PART)].filter((part) => part[1] !== undefined || part[2] !== undefined || part[0].trim() !== "");
+  let from = -1;
+  let figures = 0;
+  let last = "";
+  const opens = (at: number): void => {
+    from = at;
+    figures = 0;
+  };
+  for (let at = 0; at < parts.length; at += 1) {
+    const part = parts[at];
+    const [, number, sign] = part ?? [];
+    const sided = last === "figure" || last === ")";
+    if (part === undefined || (number === undefined && sign === undefined)) from = -1;
+    else if (number !== undefined) {
+      if (from === -1 || sided) opens(at);
+      figures += 1;
+    } else if (sign === "(") {
+      if (from === -1 || sided) opens(at);
+    } else if (sign === "=") {
+      const minus = parts[at + 1]?.[2] === "-" ? 1 : 0;
+      const result = parts[at + 1 + minus];
+      // "(3 + 4 = 7)" is a sum in brackets: a bracket opened before it and never closed is not part of it.
+      let unclosed = 0;
+      for (const before of from === -1 ? [] : parts.slice(from, at)) {
+        if (before[2] === "(") unclosed += 1;
+        else if (before[2] === ")") unclosed -= 1;
+      }
+      while (unclosed > 0 && parts[from]?.[2] === "(") {
+        from += 1;
+        unclosed -= 1;
+      }
+      const opened = parts[from];
+      if (opened !== undefined && sided && figures > 1 && result?.[1] !== undefined) {
+        out.push({
+          start: opened.index,
+          end: result.index + result[0].length,
+          left: text.slice(opened.index, part.index),
+          result: `${minus === 1 ? "-" : ""}${result[1]}`,
+        });
+        at += 1 + minus;
+        opens(at - minus);
+        figures = 1;
+        last = "figure";
+        continue;
+      }
+      from = -1;
+    } else if (from === -1 && sign === "-") opens(at);
+    else if (from !== -1 && sign !== ")" && sign !== "-" && !sided) from = -1;
+    last = from === -1 ? "" : (number === undefined ? (sign ?? "") : "figure");
+  }
+  return out;
 }
 
 /**
@@ -563,8 +682,9 @@ function asSums(note: string): string {
  */
 export function louSums(note: string, locale: "en" | "fr" = "en"): LouSum[] {
   const out: LouSum[] = [];
-  for (const match of asSums(note).matchAll(SUM)) {
-    const [wrote = "", left = "", result = ""] = match;
+  const text = asSums(note);
+  for (const { start, end, left, result } of sumsIn(text)) {
+    const wrote = text.slice(start, end);
     const written = result.replace(/[.,\s\u00A0\u202F]+$/u, "");
     const decimals = (new RegExp(locale === "fr" ? String.raw`,(\d+)%?$` : String.raw`\.(\d+)%?$`).exec(written)?.[1] ?? "").length;
     const comes = worked(left, locale === "fr");
@@ -578,7 +698,14 @@ export function louSums(note: string, locale: "en" | "fr" = "en"): LouSum[] {
 /** Whether a note of Lou's own is sums it worked out and nothing else: no word and no figure stands outside them. */
 export function louIsSum(note: string): boolean {
   const text = asSums(note);
-  return [...text.matchAll(SUM)].length > 0 && !/[\p{L}\d]/u.test(text.replaceAll(SUM, " "));
+  const sums = sumsIn(text);
+  let rest = "";
+  let at = 0;
+  for (const { start, end } of sums) {
+    rest += `${text.slice(at, Math.max(at, start))} `;
+    at = Math.max(at, end);
+  }
+  return sums.length > 0 && !/[\p{L}\d]/u.test(rest + text.slice(at));
 }
 
 export function louSumProblem(sum: LouSum): string {
@@ -1125,7 +1252,20 @@ export function louTellsNow(sentence: string): boolean {
 /** A sentence of Lou's own that asks or offers, in the plain words for what can be done next. It states nothing. */
 export function louOffers(sentence: string, given: ReadonlySet<string> = new Set()): boolean {
   if (OWN_WHOLE.has(tokens(sentence).join(" ").replaceAll("’", "'"))) return true;
-  return louSpeaksToPerson(sentence) && louOwnWordsOutside(sentence, given).length === 0;
+  return louSpeaksToPerson(sentence) && !louBare(sentence) && louOwnWordsOutside(sentence, given).length === 0;
+}
+
+/**
+ * A sentence of small words alone that asks nothing: "Sure.", "Not yet.", "I can." After "Has
+ * Avery settled the bill?" each of them is an answer, made of the question's words and none of
+ * its own. An offer names what can be done.
+ */
+export function louBare(sentence: string): boolean {
+  const said = tokens(sentence).map((token) => token.replaceAll("’", "'"));
+  if (said.length === 0 || /\?["”»)\s]*$/u.test(sentence) || OWN_WHOLE.has(said.join(" "))) return false;
+  // "Sorry, I can't do that." says what Lou cannot do, which is true of every answer.
+  if (said.some((word, at) => (word === "i" && CANNOT.has(said[at + 1] ?? "")) || (word === "je" && said[at + 1] === "ne"))) return false;
+  return said.every((word) => OWN_SMALL.has(word) || HOLLOW.has(word) || CAN.has(word));
 }
 
 /** What a workspace keeps, by the words people call it. Wider than the tables' own words: a bill, a visit. */
@@ -1134,7 +1274,8 @@ const KEPT = new Set([
   ...list(
     `bill bills visit visits job jobs text texts message messages call calls note notes reminder reminders request requests
      booking bookings estimate estimates order orders balance account schedule calendar inbox member members comment comments
-     reply replies
+     reply replies amount amounts total totals payment payments deposit deposits revenue income sales earnings profit
+     montant montants paiement paiements dépôt dépôts revenu revenus ventes
      visite visites travail travaux texto textos appel appels rappel rappels demande demandes réservation réservations
      soumission soumissions commande commandes solde compte horaire calendrier membre membres commentaire commentaires
      réponse réponses client clients`,
@@ -1169,7 +1310,7 @@ export function louOfTheirs(text: string, people: ReadonlySet<string>, asking = 
   const said = tokens(text).flatMap((token) => token.replaceAll("’", "'").replace(/'s$/, "").split("'"));
   const when = asking && WHEN.test(text);
   for (const [at, word] of said.entries()) {
-    if (people.has(word)) out.add(word);
+    if (people.has(word) || people.has(louFolded(word))) out.add(word);
     else if (SOMEBODY.has(word)) out.add(word);
     else if (KEPT.has(word)) {
       const before = said.slice(Math.max(0, at - 3), at);
@@ -1179,6 +1320,119 @@ export function louOfTheirs(text: string, people: ReadonlySet<string>, asking = 
     }
   }
   return [...out].slice(0, 4);
+}
+
+const CANNOT = list("can't cannot couldn't won't");
+
+/** A word with its accents left off, as people type a name: "andré" and "andre" are one name. */
+export function louFolded(word: string): string {
+  return word.toLowerCase().normalize("NFD").replaceAll(/\p{M}+/gu, "").normalize("NFC");
+}
+
+/**
+ * How a question opens that asks what is so anywhere: what a thing is, how it works, how it is
+ * done, a conversion, a translation. A closed list, turned this way round on purpose: no list of
+ * what a question about the records looks like could be finished ("How much did we make?", "Am
+ * I free at noon?"), so what Lou knows is shown only when it was asked for in so many words.
+ */
+const ASKS_KNOWLEDGE: readonly RegExp[] = [
+  /^(?:what(?:'s| is| are| does| causes| makes)|which (?:is|are)|how (?:do|does|to|can|should|would|often|long|far|hot|cold|big|deep|thick)|why (?:is|are|does|do|would|did)|is it (?:normal|safe|ok|okay|bad|worth|true|common)|convert|translate|define|explain|spell)(?![\p{L}'])/u,
+  /^how many \p{L}+ (?:are |is )?(?:there )?(?:in|per|to|make) (?:a|an|one|\d)/u,
+  /^(?:qu'est-ce qu|c'est quoi|que (?:signifie|veut dire)|à quoi sert|comment|pourquoi|est-ce (?:normal|sûr|grave)|convertis|convertir|traduis|traduire|définis|explique|expliquer|quelle est la différence)(?![\p{L}])/u,
+  /^combien (?:de |d')\p{L}+ (?:y a-t-il )?(?:dans|par|font) (?:un|une|\d)/u,
+];
+/** What a question may open with before it asks. */
+const BEFORE_ASKING =
+  /^(?:(?:hey|hi|hello|ok|okay|so|and|also|please|lou|thanks|thank you|quick question|one more(?: question| thing)?|bonjour|salut|et|aussi|alors|dis|merci|svp)[\s,:;!.–-]+)*/u;
+/** The person's own, wherever it stands in a question. */
+const OURS = list("we we're we've we'll we'd us our ours ourselves my mine me myself i'm i've i'll i'd nous notre nos mon ma mes moi j");
+/** "How do I bleed a radiator?" asks how it is done, by anybody: after these, I is anybody. */
+const ANYBODY_AFTER = list("do can should would could must puis dois peux");
+/** A time on the clock: "at 3 pm", "à 14 h 30". */
+const CLOCK = /\b\d{1,2}(?::\d{2})?\s?(?:am|pm|a\.m\.|p\.m\.|o'clock|h(?:\s?\d{2})?)(?![\p{L}\d])/iu;
+/** Words with a capital that name nobody: a language, a unit, a country, and Lou. */
+const KNOWN_CAPITALS = list(
+  `lou loonext celsius fahrenheit kelvin english french spanish german italian portuguese chinese mandarin cantonese punjabi
+   hindi arabic tagalog ukrainian polish canada canadian american british quebec québec ontario français anglais espagnol`,
+);
+/** Words that point at what was said before: with one of them, a question is read together with the ones before it. */
+const POINTS = list(
+  `the this that these those it its it's they them their theirs he she his her him there then same so too also else again more
+   another other one ones le la les ce cet cette ces il elle ils elles lui leur leurs y aussi encore même autre`,
+);
+
+/** What in a question is the person's own: theirs by {@link louOfTheirs}, a we or a my, a day or a time, a name with a capital. */
+function ownIn(question: string, people: ReadonlySet<string>): string[] {
+  const out = new Set(louOfTheirs(question, people, true));
+  for (const sentence of louSentences(question)) {
+    const found = [...sentence.normalize("NFC").matchAll(TOKEN)].map(([token]) => token.replaceAll("’", "'"));
+    for (const [at, token] of found.entries()) {
+      const [word = "", short] = token.toLowerCase().split("'");
+      const before = (found[at - 1] ?? "").toLowerCase();
+      // "US" in capitals is the country.
+      if (token !== "US" && (OURS.has(token.toLowerCase()) || OURS.has(word))) out.add(token.toLowerCase());
+      else if ((word === "i" || word === "je") && short === undefined && !ANYBODY_AFTER.has(before)) out.add(word);
+      // A name with a capital, away from the start: "Dana" may be somebody this person cannot read, or nobody at all.
+      else if (at > 0 && /^\p{Lu}\p{Ll}/u.test(token) && !KNOWN_CAPITALS.has(word) && !ASKS_BEFORE.has(word)) out.add(token);
+    }
+  }
+  for (const day of [...(question.match(WHEN) ?? []), ...(question.match(WHEN_CAPITAL) ?? []), ...(CLOCK.exec(question) ?? [])]) out.add(day.toLowerCase());
+  return [...out];
+}
+
+/** What the person asked for, read off their last questions. */
+export interface LouAsked {
+  /** Their last question asks what is so anywhere, in so many words. */
+  readonly knowledge: boolean;
+  /** What in it is their own. When it points back ("the", "it", "that"), also what was in the two before it. */
+  readonly theirs: readonly string[];
+}
+
+/**
+ * Whether the person asked for what Lou knows, and nothing of their own with it. Read off their
+ * last three questions: "Are you sure?" after "Has Avery settled the bill?" is still about the bill.
+ */
+export function louAsked(questions: readonly string[], people: ReadonlySet<string>): LouAsked {
+  const [last = "", ...earlier] = questions.slice(-3).toReversed();
+  const theirs = new Set(ownIn(last, people));
+  if (tokens(last).some((word) => POINTS.has(word.replaceAll("’", "'")))) {
+    for (const question of earlier) for (const word of ownIn(question, people)) theirs.add(word);
+  }
+  const opens = (sentence: string): boolean => {
+    const said = sentence.toLowerCase().normalize("NFC").replaceAll("’", "'").replace(BEFORE_ASKING, "");
+    return ASKS_KNOWLEDGE.some((asks) => asks.test(said));
+  };
+  return { knowledge: louSentences(last).some((sentence) => opens(sentence)), theirs: [...theirs].slice(0, 4) };
+}
+
+/** Figures people say in words. Half is a half and a division by two. */
+const FIGURE_WORDS = new Map<string, readonly number[]>([
+  ...["one two three four five six seven eight nine ten eleven twelve", "un deux trois quatre cinq six sept huit neuf dix onze douze"].flatMap((row) =>
+    row.split(" ").map((word, at): [string, readonly number[]] => [word, [at + 1]]),
+  ),
+  ...Object.entries({ une: [1], half: [0.5, 2], halves: [0.5, 2], demi: [0.5, 2], demie: [0.5, 2], moitié: [0.5, 2], quarter: [0.25, 4], quart: [0.25, 4] }),
+  ...Object.entries({ third: [3], tiers: [3], double: [2], twice: [2], dozen: [12], douzaine: [12], hundred: [100], cent: [100], thousand: [1000], mille: [1000] }),
+]);
+
+/**
+ * Whether every figure a note's sums start from is one the person gave, in digits or in a plain
+ * word. A sum of figures Lou supplied itself is a claim about them: "15% of 4,000" answers "what
+ * is 15 percent of our revenue?" with a revenue nobody read.
+ */
+export function louSumOfTyped(note: string, typed: readonly string[], locale: "en" | "fr" = "en"): boolean {
+  const french = locale === "fr";
+  // A hundred is how a percentage is worked out.
+  const given = new Set<number>([100]);
+  for (const text of typed) {
+    const said = asSums(text);
+    for (const [found] of said.matchAll(new RegExp(SUM_NUMBER, "gu"))) for (const value of [figure(found, french), figure(found.replace(/%$/, ""), french)]) given.add(value);
+    for (const word of tokens(text)) for (const value of FIGURE_WORDS.get(word) ?? []) given.add(value);
+  }
+  // "Three and a half" is 3.5.
+  const whole = [...given].filter((value) => Number.isInteger(value));
+  if (given.has(0.5)) for (const value of whole) given.add(value + 0.5);
+  const has = (value: number): boolean => [...given].some((one) => Math.abs(one - value) < 1e-9);
+  return sumsIn(asSums(note)).every(({ left }) => (left.match(new RegExp(SUM_NUMBER, "gu")) ?? []).every((found) => has(figure(found, french)) || has(figure(found.replace(/%$/, ""), french))));
 }
 
 /** A note that only says yes, no or "it is": it borrows all it says from the question. */
@@ -1226,6 +1480,15 @@ export function louNoteOfTheirsProblem(found: readonly string[]): string {
   const said = found.length === 0 ? "" : ` (${found.map((word) => `"${word}"`).join(", ")})`;
   return `A note in double round brackets says something about this workspace, somebody in it, or what was asked${said}, with nothing looked up. A note holds what is so anywhere, in words that stand without the question: ((1 US gallon = 3.785 litres.)) Look the rest up and show it by reference.`;
 }
+
+export const LOU_NOT_ASKED_PROBLEM =
+  'The person did not ask what is so anywhere in so many words (what is, how does, why does, convert, translate), and you looked nothing up, so a note of your own knowledge is not an answer here. Look up what they ask about with query or search and show it by reference. If you cannot tell what to look up, ask them which one they mean, or offer what you can look up.';
+
+export const LOU_WRITE_A_SUM_PROBLEM =
+  "If your note is arithmetic on figures the person typed, write it as a sum with its signs and its result and nothing else, as in ((85 × 3.5 = 297.50)): a sum is worked out again and shown.";
+
+export const LOU_SUM_NOT_TYPED_PROBLEM =
+  "A sum in your note starts from a figure the person did not give you, and you looked nothing up. A figure of theirs is looked up first and shown by reference. Work only with the figures they typed, or ask them for the missing one.";
 
 export const LOU_PEOPLE_UNKNOWN_PROBLEM =
   "Loonext could not check this answer against the names in the records just now. Look up what the person asks about and show it by reference, or offer to.";

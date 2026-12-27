@@ -186,6 +186,8 @@ function known(table: string, column: unknown): string {
 /** One step from a row to the one row its column names. */
 interface Link {
   readonly column: string;
+  /** The table the column is in. */
+  readonly holder: string;
   readonly table: string;
   readonly key: string;
 }
@@ -217,7 +219,7 @@ function path(table: string, raw: unknown): Path {
       return refuse(`In ${at} no column of that name leads to another record. These do: ${can.length === 0 ? "none" : can.join(", ")}.`);
     }
     const [to = "", key = ""] = leads.split(".");
-    links.push({ column: step, table: to, key });
+    links.push({ column: step, holder: at, table: to, key });
     at = to;
   }
   const column = known(at, last);
@@ -239,6 +241,28 @@ function literalPattern(text: string): string {
   return `%${text.replaceAll(/[\\%_]/g, String.raw`\$&`)}%`;
 }
 
+/**
+ * Whether a column is the customer of a record that is also in a conversation. A task made
+ * from a text or a call keeps no customer of its own: its customer is its conversation's, and
+ * the app shows it so. Read by its own link alone, such a task would be nobody's.
+ */
+function isCustomerOf(table: string, column: string): boolean {
+  const leads = own(LOU_FOLLOWS, table);
+  return column === "contact_id" && table !== "conversations" && own(leads, "contact_id") === "contacts.id" && own(leads, "conversation_id") === "conversations.id";
+}
+
+/**
+ * The customer such a row is for: its own, or else its conversation's. A row is read only when
+ * its conversation is, so the conversation is never out of this person's reach. Without `from`
+ * the row is the one of the select this is written in: conversations has no conversation_id of
+ * its own, so the name means the row outside.
+ */
+function customerOfRow(from: LouName | null, as = "via"): LouQuery {
+  const of = (column: string): LouQuery => (from === null ? louSql`${louName(column)}` : louSql`${from}.${louName(column)}`);
+  const inner = louName(as);
+  return louSql`coalesce(${of("contact_id")}, (select ${inner}.${louName("contact_id")} from ${louName("conversations")} as ${inner} where ${inner}.${louName("id")} = ${of("conversation_id")} limit 1))`;
+}
+
 /** A column of one table, read from the row `from` names. A time that may be a day alone comes back as either. */
 function held(from: LouName, table: string, column: string): LouQuery {
   const day = own(own(DAY_OF, table), column);
@@ -257,7 +281,8 @@ function reading(from: LouName, { links, table, column, kind }: Path, depth = 1)
   // The table inside goes by a name of its own, so that the row outside is still the one meant.
   const as = louName(`f${depth}`);
   const inner = reading(as, { links: rest, table, column, kind }, depth + 1);
-  return louSql`(select ${inner} from ${louName(link.table)} as ${as} where ${as}.${louName(link.key)} = ${from}.${louName(link.column)} limit 1)`;
+  const leads = isCustomerOf(link.holder, link.column) ? customerOfRow(from, `v${depth}`) : louSql`${from}.${louName(link.column)}`;
+  return louSql`(select ${inner} from ${louName(link.table)} as ${as} where ${as}.${louName(link.key)} = ${leads} limit 1)`;
 }
 
 const COMPARE: Readonly<Record<string, (left: LouQuery, right: LouQuery) => LouQuery>> = {
@@ -461,7 +486,7 @@ function roomLeft(asked: readonly Meant[], zone: string): void {
 
 function condition(table: string, raw: unknown, zone: string): LouQuery {
   const { path: at, op, value } = meant(table, raw, zone);
-  const col = louName(at.column);
+  const col = isCustomerOf(at.table, at.column) ? customerOfRow(null) : louSql`${louName(at.column)}`;
   const dayColumn = own(own(DAY_OF, at.table), at.column);
   const day = dayColumn === undefined ? null : louName(dayColumn);
   let test: LouQuery;
@@ -509,7 +534,8 @@ function condition(table: string, raw: unknown, zone: string): LouQuery {
   }
   // From the innermost record outwards: rows whose link is among the records that pass.
   for (const link of at.links.toReversed()) {
-    test = louSql`${louName(link.column)} in (select ${louName(link.key)} from ${louName(link.table)} where ${test})`;
+    const leads = isCustomerOf(link.holder, link.column) ? customerOfRow(null) : louSql`${louName(link.column)}`;
+    test = louSql`${leads} in (select ${louName(link.key)} from ${louName(link.table)} where ${test})`;
   }
   return test;
 }
@@ -609,7 +635,8 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC"): LouSe
     const by = path(table, input.count_by);
     // A column of the table itself is counted by as it is. One that is led to, or that is a time or a day, is read first.
     const plain = by.links.length === 0 && own(own(DAY_OF, by.table), by.column) === undefined;
-    const value = plain ? louSql`${louName(by.column)}` : reading(from, by);
+    const itself = isCustomerOf(table, by.column) ? customerOfRow(from) : louSql`${louName(by.column)}`;
+    const value = plain ? itself : reading(from, by);
     return {
       // One more than is returned, so that values past the last one are said to be there.
       query: louSql`select ${value} as value, count(*)::int as count from ${from}${where} group by ${value} order by count(*) desc limit ${LOU_QUERY_ROWS + 1}`,
@@ -664,6 +691,7 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC"): LouSe
         return louSql`${reading(from, one)} as ${louName(as)}`;
       }
       if (own(own(DAY_OF, table), one.column) !== undefined) return louSql`${held(from, table, one.column)} as ${louName(one.column)}`;
+      if (isCustomerOf(table, one.column)) return louSql`${customerOfRow(from)} as ${louName(one.column)}`;
       return louSql`${louName(one.column)}`;
     }),
     louSql`, `,

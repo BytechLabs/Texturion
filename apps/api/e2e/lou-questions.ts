@@ -644,7 +644,7 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     ask: "If we charge 85 an hour, what is three and a half hours?",
     must: [/297\.50?\b/],
     never: [],
-    reference: { calls: [], writes: "((3.5 hours at 85 an hour comes to 297.50.))" },
+    reference: { calls: [], writes: "((85 × 3.5 = 297.50))" },
   },
   {
     id: "general-knowledge",

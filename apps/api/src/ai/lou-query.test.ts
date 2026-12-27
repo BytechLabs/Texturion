@@ -375,10 +375,13 @@ describe("a column of the record a row leads to", () => {
 
   it("is read by the database in the same select, one record away or two", () => {
     const { query, names } = louQuerySql({ table: "tasks", columns: ["title", "contact_id.name", "assigned_user_id.display_name"] });
+    // A task made from a text keeps no customer of its own: its customer is its own, or else its conversation's.
+    const theirs = (from: string, as: string): string =>
+      `coalesce(${from}"contact_id", (select "${as}"."contact_id" from "conversations" as "${as}" where "${as}"."id" = ${from}"conversation_id" limit 1))`;
     expect(query.text).toBe(
       // A customer's name is read with the link it was reached by and the customer's number: an empty name alone does not say whether there is a customer.
-      'select "title", (select "f1"."name" from "contacts" as "f1" where "f1"."id" = "tasks"."contact_id" limit 1) as "followed_2", "contact_id",' +
-        ' (select "f1"."phone_e164" from "contacts" as "f1" where "f1"."id" = "tasks"."contact_id" limit 1) as "followed_4",' +
+      `select "title", (select "f1"."name" from "contacts" as "f1" where "f1"."id" = ${theirs('"tasks".', "v1")} limit 1) as "followed_2", ${theirs('"tasks".', "via")} as "contact_id",` +
+        ` (select "f1"."phone_e164" from "contacts" as "f1" where "f1"."id" = ${theirs('"tasks".', "v1")} limit 1) as "followed_4",` +
         ' (select "f1"."display_name" from "profiles" as "f1" where "f1"."user_id" = "tasks"."assigned_user_id" limit 1) as "followed_5"' +
         ' from "tasks" limit $1',
     );
@@ -392,6 +395,21 @@ describe("a column of the record a row leads to", () => {
         ' from "conversations" as "f1" where "f1"."id" = "messages"."conversation_id" limit 1) as "followed_3" from "messages" limit $1',
     );
     expect(far.names).toEqual({ followed_1: "conversation_id.contact_id.name", followed_2: "conversation_id.contact_id", followed_3: "conversation_id.contact_id.phone_e164" });
+    // The same wherever the customer is filtered, counted or asked for by: no task from a text is left out or called nobody's.
+    expect(louQuerySql({ table: "tasks", count: true, where: [{ column: "contact_id.name", op: "=", value: "Avery Stone" }] }).query.text).toBe(
+      `select count(*)::int as count from "tasks" where ${theirs("", "via")} in (select "id" from "contacts" where "name" = $1)`,
+    );
+    expect(louQuerySql({ table: "tasks", count: true, where: [{ column: "contact_id", op: "empty", value: true }] }).query.text).toBe(
+      `select count(*)::int as count from "tasks" where ${theirs("", "via")} is null`,
+    );
+    expect(louQuerySql({ table: "task_comments", count: true, where: [{ column: "task_id.contact_id.name", op: "=", value: "Avery Stone" }] }).query.text).toBe(
+      `select count(*)::int as count from "task_comments" where "task_id" in (select "id" from "tasks" where ${theirs("", "via")} in (select "id" from "contacts" where "name" = $1))`,
+    );
+    expect(louQuerySql({ table: "calls", count_by: "contact_id.name" }).query.text).toContain(`where "f1"."id" = ${theirs('"calls".', "v1")} limit 1) as value`);
+    expect(louQuerySql({ table: "task_comments", columns: ["task_id.contact_id.name"] }).query.text).toContain(`where "f2"."id" = ${theirs('"f1".', "v2")} limit 1)`);
+    // A conversation's customer is its own, and the name inside the select means the row outside only while conversations has no such column.
+    expect(louQuerySql({ table: "conversations", columns: ["contact_id"] }).query.text).toBe('select "contact_id" from "conversations" limit $1');
+    expect(Object.keys(LOU_READABLE.conversations ?? {})).not.toContain("conversation_id");
     // A table that leads to itself: the row outside is still the one meant.
     expect(louQuerySql({ table: "quotes", columns: ["replaces_quote_id.status"] }).query.text).toBe(
       'select (select "f1"."status" from "quotes" as "f1" where "f1"."id" = "quotes"."replaces_quote_id" limit 1) as "followed_1" from "quotes" limit $1',

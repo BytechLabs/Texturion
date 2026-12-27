@@ -104,7 +104,7 @@ export function louSearchSql(numbers: readonly number[], kinds: readonly LouSear
            end, ${LOU_SEARCH_WORDS_CHARS}) as words,
            coalesce(m.conversation_id, t.conversation_id, v.conversation_id) as conversation_id,
            coalesce(t.contact_id, v.contact_id) as contact_id,
-           coalesce(t.contact_id, v.contact_id, o.contact_id, p.contact_id) as customer_id,
+           coalesce(t.contact_id, v.contact_id, p.contact_id, o.contact_id) as customer_id,
            k.phone_e164 as customer_phone,
            n.task_id as task_id,
            t.number as task_number,
@@ -117,9 +117,9 @@ export function louSearchSql(numbers: readonly number[], kinds: readonly LouSear
       left join contacts c on h.kind = 'contact' and c.id = h.source_id
       left join calls v on h.kind = 'call' and v.id = h.source_id
       left join task_comments n on h.kind = 'task_comment' and n.id = h.source_id
-      left join conversations o on o.id = m.conversation_id
       left join tasks p on p.id = n.task_id
-      left join contacts k on k.id = coalesce(t.contact_id, v.contact_id, o.contact_id, p.contact_id)
+      left join conversations o on o.id = coalesce(m.conversation_id, t.conversation_id, v.conversation_id, p.conversation_id)
+      left join contacts k on k.id = coalesce(t.contact_id, v.contact_id, p.contact_id, o.contact_id)
      order by h.distance`;
 }
 

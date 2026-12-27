@@ -194,11 +194,12 @@ describe("the search tool", () => {
 
   it("follows the links to a customer and a task in the same statement, so the same rules hide them", () => {
     const { text } = louSearchSql(NUMBERS, LOU_SEARCH_KINDS, 5);
-    expect(text).toContain("left join conversations o on o.id = m.conversation_id");
+    // A task or a call made in a conversation is that conversation's customer's when it holds none of its own.
+    expect(text).toContain("left join conversations o on o.id = coalesce(m.conversation_id, t.conversation_id, v.conversation_id, p.conversation_id)");
     expect(text).toContain("left join tasks p on p.id = n.task_id");
-    expect(text).toContain("left join contacts k on k.id = coalesce(t.contact_id, v.contact_id, o.contact_id, p.contact_id)");
+    expect(text).toContain("left join contacts k on k.id = coalesce(t.contact_id, v.contact_id, p.contact_id, o.contact_id)");
     expect(text).toContain("k.name as customer");
-    expect(text).toContain("coalesce(t.contact_id, v.contact_id, o.contact_id, p.contact_id) as customer_id");
+    expect(text).toContain("coalesce(t.contact_id, v.contact_id, p.contact_id, o.contact_id) as customer_id");
     expect(text).toContain("k.phone_e164 as customer_phone");
     expect(text).toContain("p.title as task");
   });

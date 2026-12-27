@@ -769,7 +769,8 @@ describe("facts come from the lookups, not from the model", () => {
     // When the names cannot be read, nothing Lou knows is shown, and a sum still is.
     const down = names([], true);
     expect((await run(scripted(knows, knows, knows), WHO, down.transaction, gallon)).outcome).toBe("not_shown");
-    expect((await run(scripted(turn("((85 × 3.5 = 297.50))")), WHO, down.transaction, gallon)).answer).toContain("297.50");
+    const hourly = [{ role: "user", content: "What is 85 an hour for 3.5 hours?" }];
+    expect((await run(scripted(turn("((85 × 3.5 = 297.50))")), WHO, down.transaction, hourly)).answer).toContain("297.50");
     // After a lookup nothing is asked: the answer is held to what was found.
     const after = names([]);
     await run(scripted(lookUp, turn("[[rows L1: name]]")), WHO, after.transaction);
@@ -800,7 +801,7 @@ describe("facts come from the lookups, not from the model", () => {
       turn("[[L1.1.title]], pour [[L1.1.due_at]]. [[none L2]]"),
     );
     const answer = await run(script, { ...WHO, locale: "fr" }, transaction, [{ role: "user", content: "Quoi de neuf ?" }]);
-    expect(answer.answer).toBe("« Réparer le robinet », pour lundi 28 décembre 2026 à 14 h 30. Rien trouvé pour : devis où status est « sent ».");
+    expect(answer.answer).toBe("« Réparer le robinet », pour lundi 28 décembre 2026 à 14 h 30 (due at). Rien trouvé pour : devis où status est « sent ».");
   });
 
   it("lets the model say back what the person wrote, and the names the server gave", async () => {

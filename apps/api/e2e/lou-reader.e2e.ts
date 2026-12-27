@@ -641,6 +641,14 @@ describe("Lou's query tool, on the real database", () => {
     await expect(named("owner", typed)).resolves.toEqual(["member", "owner", "three"]);
     // A word inside a longer one is no name.
     await expect(named("owner", "Is Own or Thre in?")).resolves.toEqual([]);
+    // A name is found with or without its accents, however it was saved: "Andre" asks of André.
+    h.sql(`insert into public.contacts (company_id, phone_e164, name) values ('${OURS}', '+12125550144', 'Andr\u00E9 C\u00F4t\u00E9'), ('${OURS}', '+12125550145', 'Ren\u0065\u0301e')`);
+    try {
+      await expect(named("owner", "Has Andre Cote paid? And Renee?")).resolves.toEqual(["andre", "cote", "renee"]);
+      await expect(named("owner", "Has Andr\u00E9 C\u00D4T\u00C9 paid?")).resolves.toEqual(["andre", "cote"]);
+    } finally {
+      h.sql(`delete from public.contacts where company_id = '${OURS}' and phone_e164 in ('+12125550144', '+12125550145')`);
+    }
   });
 
   it("tells nobody's task from one of a customer with no name, and from one whose customer is in the Trash", async () => {
@@ -651,11 +659,16 @@ describe("Lou's query tool, on the real database", () => {
       values ('${OURS}', 'Eighteen: nobody', '${OWNER_ID}', null),
              ('${OURS}', 'Eighteen: no name', '${OWNER_ID}', '${unnamed}'),
              ('${OURS}', 'Eighteen: in the Trash', '${OWNER_ID}', '${GONE_CONTACT}');
+      insert into public.tasks (company_id, title, created_by_user_id, contact_id, conversation_id)
+      values ('${OURS}', 'Eighteen: from a text', '${OWNER_ID}', null, '${OPEN_TALK}');
     `);
+    const one = h.sql(`copy (select contact_id from public.conversations where id = '${OPEN_TALK}') to stdout;`).trim();
     try {
       const input = { table: "tasks", columns: ["title", "contact_id.name"], where: [{ column: "title", op: "contains", value: "Eighteen:" }], order: [{ column: "title" }] };
       const { rows } = await ask(input);
       expect(rows).toEqual([
+        // A task made from a text keeps no customer of its own: it is its conversation's customer's, as the app shows it.
+        { title: "Eighteen: from a text", "contact_id.name": "Sample Customer One", contact_id: one, "contact_id.phone_e164": "+12125550101" },
         { title: "Eighteen: in the Trash", "contact_id.name": null, contact_id: GONE_CONTACT, "contact_id.phone_e164": null },
         { title: "Eighteen: no name", "contact_id.name": null, contact_id: unnamed, "contact_id.phone_e164": "+12125550142" },
         { title: "Eighteen: nobody", "contact_id.name": null, contact_id: null, "contact_id.phone_e164": null },
@@ -667,9 +680,24 @@ describe("Lou's query tool, on the real database", () => {
         return checked.ok ? checked.text : checked.problems.join(" ");
       };
       // Nothing is said of a customer this person cannot read: it is not known to be nobody.
-      expect(said(1)).toBe("The task: “Eighteen: in the Trash”.");
-      expect(said(2)).toBe("The task: “Eighteen: no name” (customer with no name saved: “+12125550142”).");
-      expect(said(3)).toBe("The task: “Eighteen: nobody” (no customer saved).");
+      expect(said(1)).toBe("The task: “Eighteen: from a text” (contact name: “Sample Customer One”).");
+      expect(said(2)).toBe("The task: “Eighteen: in the Trash”.");
+      expect(said(3)).toBe("The task: “Eighteen: no name” (customer with no name saved: “+12125550142”).");
+      expect(said(4)).toBe("The task: “Eighteen: nobody” (no customer saved).");
+      // Asked for by its customer, counted by them, or asked for as nobody's, it is the same task of the same customer.
+      const eighteen = { column: "title", op: "contains", value: "Eighteen:" };
+      await expect(ask({ table: "tasks", columns: ["title"], where: [eighteen, { column: "contact_id.name", op: "=", value: "Sample Customer One" }] })).resolves.toMatchObject({
+        rows: [{ title: "Eighteen: from a text" }],
+      });
+      await expect(ask({ table: "tasks", columns: ["title"], where: [eighteen, { column: "contact_id", op: "empty", value: true }] })).resolves.toMatchObject({
+        rows: [{ title: "Eighteen: nobody" }],
+      });
+      await expect(ask({ table: "tasks", count: true, where: [eighteen, { column: "contact_id", op: "=", value: one }] })).resolves.toMatchObject({ rows: [{ count: 1 }] });
+      const counted = await ask({ table: "tasks", count_by: "contact_id.name", where: [eighteen] });
+      expect(counted.rows).toContainEqual({ value: "Sample Customer One", count: 1 });
+      await expect(ask({ table: "task_comments", columns: ["body", "task_id.contact_id.name"], where: [{ column: "task_id.contact_id.name", op: "=", value: "Sample Customer Three" }] })).resolves.toMatchObject({
+        rows: [{ body: "a comment on the closed line", "task_id.contact_id.name": "Sample Customer Three" }],
+      });
     } finally {
       h.sql(`
         delete from public.tasks where company_id = '${OURS}' and title like 'Eighteen:%';
@@ -999,6 +1027,13 @@ describe("Lou's search, on the real index", () => {
     await expect(search("a note on the closed line", "owner", OURS, { limit: 1 })).resolves.toMatchObject([
       { kind: "message", words: "a note on the closed line", conversation_id: CLOSED_TALK },
     ]);
+  });
+
+  it("says of a task made in a conversation whose customer's it is, and of a comment on it", async () => {
+    const found = await search("task on the closed line comment");
+    // The task holds no customer of its own: it is its conversation's.
+    expect(found.find((hit) => hit.id === CLOSED_TASK)).toMatchObject({ kind: "task", customer: "Sample Customer Three", customer_phone: "+12125550103" });
+    expect(found.find((hit) => hit.words === "a comment on the closed line")).toMatchObject({ customer: "Sample Customer Three", task: "Task on the closed line" });
   });
 
   it("shows a member kept off a line nothing of that line", async () => {

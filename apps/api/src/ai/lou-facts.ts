@@ -43,16 +43,22 @@ import { LOU_FOLLOWS, LOU_READABLE } from "./lou-query";
 import {
   LOU_AGREE_PROBLEM,
   LOU_AGREES_SHORT,
+  LOU_NOT_ASKED_PROBLEM,
   LOU_NOTE_PROBLEM,
   LOU_OVER_DRAFT_PROBLEM,
   LOU_OWN_PROBLEM,
   LOU_PEOPLE_UNKNOWN_PROBLEM,
   LOU_SIGN_PROBLEM,
+  LOU_SUM_NOT_TYPED_PROBLEM,
   LOU_UNLOOKED_PROBLEM,
+  LOU_WRITE_A_SUM_PROBLEM,
+  louAsked,
   louAskedOfTheirsProblem,
+  louBare,
   louBesideProblems,
   louDayWord,
   louEverydayWord,
+  louFolded,
   louHasSign,
   louHollow,
   louIsSum,
@@ -66,6 +72,7 @@ import {
   louSpeaksToPerson,
   louStandingProblem,
   louStandingWords,
+  louSumOfTyped,
   louSumProblem,
   louSums,
   louTellsNow,
@@ -813,7 +820,12 @@ interface Pointed {
   readonly ref: string;
   readonly row: string;
   readonly column: string;
+  /** Where in the answer's parts the value stands, when it stands in Lou's own wording and not in a draft. */
+  readonly at?: number;
 }
+
+/** Words in a column's name that name no column: "at" stands before any time. */
+const NAMES_NO_COLUMN = new Set(["at", "on", "in", "of", "by", "id", "user"]);
 
 /** Values of different rows of one lookup, of different columns, in one sentence: a title beside another row's time. */
 function crossed(sentence: readonly Pointed[]): string | null {
@@ -1327,6 +1339,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   const used = new Set<string>();
   const parts: LouPart[] = [];
   let sentence: Pointed[] = [];
+  /** Whether what is being read is a draft or a note: its values stand as the customer will read them. */
+  let inDraft = false;
   /** Lou's own words in the sentence being read, and those of the sentences before it that showed no value: "Avery Stone:" and then a line. */
   const wrote = { text: "", before: "" };
   /** Where in `parts` each row's last value of this sentence stands. */
@@ -1417,7 +1431,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   };
   /** A sentence of Lou's own, which shows nothing: it speaks to the person, in plain words for what can be done next, and names nobody. */
   const spoken = (text: string): void => {
-    if (!louSpeaksToPerson(text)) problem(LOU_OWN_PROBLEM);
+    // "Sure." speaks to the person and is an answer all the same: an offer names what can be done.
+    if (!louSpeaksToPerson(text) || louBare(text)) problem(LOU_OWN_PROBLEM);
     // The shape holds how it opens. What follows is held to plain words for what Lou or the person can do, and names nobody.
     const outside = louOwnWordsOutside(text, own);
     if (outside.length > 0) problem(louOwnWordsProblem(outside));
@@ -1476,6 +1491,23 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       if (typed.flatMap((word) => word.split(/['’]/)).some((word) => word.length >= 2 && people.has(word) && !theirs.has(word) && !own.has(word) && !louEverydayWord(word))) {
         problem(sides.size === 1 && by !== "unknown" ? LOU_WRITER_PROBLEM[by] : LOU_WRITERS_PROBLEM);
       }
+    }
+    // A time or a number says which one it is, unless Lou's words beside it do, as in "due [[L1.1.due_at]]". A record
+    // holds several times, and the time of the last message shown bare under "waiting for a reply" would be read as the wait.
+    const typedBeside = new Set(`${heading} ${wrote.text}`.toLowerCase().normalize("NFC").match(WORD));
+    for (const shown of sentence.toReversed()) {
+      const lookup = ledger.get(shown.ref);
+      const row = lookup?.rows[Number(shown.row) - 1];
+      const { at } = shown;
+      if (lookup === undefined || row === undefined || at === undefined) continue;
+      if (lookup.kind !== "rows" || lookup.tool === "search" || !says(row[shown.column]) || shown.column.endsWith("_cents")) continue;
+      if (!["time", "date", "number"].includes(columnOf(tableOf(lookup), shown.column).kind)) continue;
+      const names = new Set<string>();
+      columnWords(shown.column, names);
+      if ([...names].some((word) => !NAMES_NO_COLUMN.has(word) && typedBeside.has(word))) continue;
+      parts.splice(at + 1, 0, server(` (${said(shown.column)})`));
+      // What is written beside a row goes after this.
+      for (const [key, index] of placed) if (index >= at) placed.set(key, index + 1);
     }
     // A value shown without its record's name gets the name from the server, so that whatever stands around it, the person sees whose it is.
     const unnamed = new Set<string>();
@@ -1585,9 +1617,9 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       if (!Object.hasOwn(row, column)) return problem(`[[${reference}]] names a column that ${ref} did not return.${columnsOf(lookup)}`);
       used.add(ref);
       valued.add(ref);
-      sentence.push({ ref, row: index, column });
       backs(lookup, [column], [row]);
       parts.push(shownPart(lookup, row, column, showing));
+      sentence.push(inDraft ? { ref, row: index, column } : { ref, row: index, column, at: parts.length - 1 });
       placed.set(`${ref}.${index}`, parts.length - 1);
       return;
     }
@@ -1619,8 +1651,13 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         parts.push(server("\n- "));
         // A row that has no such column shows nothing for it: it was not asked of that row, so nothing is said.
         const held = columns.filter((one) => Object.hasOwn(row, one));
+        // What the record is called and what somebody wrote stand as they are. Every other value says which column it is:
+        // a time shown bare under "waiting for a reply" would be read as the time it has waited since, whatever time it is.
+        const called = held.find((one) => CALLED.has(one)) ?? held.find((one) => NAMING_COLUMNS.includes(one) && !one.includes("."));
         for (const [at, column] of held.entries()) {
-          if (at > 0) parts.push(server(", "));
+          const bare = lookup.kind !== "rows" || column === called || SAID_COLUMNS.has(column) || !says(row[column]);
+          const lead = `${at > 0 ? ", " : ""}${bare ? "" : `${said(column)}: `}`;
+          if (lead !== "") parts.push(server(lead));
           parts.push(shownPart(lookup, row, column, showing));
         }
         // A line of a list is read by itself, so it says which record it is, and whose words a text is.
@@ -1720,6 +1757,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   const all = pieces(template);
   for (const [index, piece] of all.entries()) {
     let from = 0;
+    inDraft = piece.voice !== "lou";
     // A heading that a draft follows stood over no finding: it is a sentence of Lou's own, read before the draft's own references could take it for theirs.
     if (piece.voice === "draft" && ledger.lookups.length > 0) {
       closed();
@@ -1876,12 +1914,18 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
       sentence.includes(NOW_STANDS) ? !louTellsNow(sentence.replaceAll(NOW_STANDS, " ")) : !louOffers(sentence, mine);
     if (louSentences(spoken).some((sentence) => states(sentence))) told([LOU_UNLOOKED_PROBLEM]);
     // And a note holds what is so anywhere. One that answers a question about the records, names somebody in them, or only says yes, is no knowledge.
-    const knowledge = notes.filter((note) => !louIsSum(note));
-    const people = known.people === null ? null : new Set(known.people);
-    const asked = people === null ? [] : louOfTheirs(known.person.at(-1) ?? "", people, true);
-    for (const note of knowledge) {
-      if (people === null) told([LOU_PEOPLE_UNKNOWN_PROBLEM]);
-      else if (asked.length > 0) told([louAskedOfTheirsProblem(asked)]);
+    // Knowledge is shown only when it was asked for: the question says so in so many words, and nothing in it, or in what it points back to, is the person's own.
+    const people = known.people === null ? null : new Set((known.people ?? []).map((word) => louFolded(word)));
+    const asked = people === null ? null : louAsked(known.person, people);
+    const wanted = asked !== null && asked.knowledge && asked.theirs.length === 0;
+    for (const note of notes) {
+      if (louIsSum(note)) {
+        // A sum is the person's own figures worked out, unless they asked what Lou knows: a figure Lou supplies is a claim like any other.
+        if (!wanted && !louSumOfTyped(note, known.person.slice(-3), ledger.showing.locale)) told([LOU_SUM_NOT_TYPED_PROBLEM]);
+      } else if (people === null || asked === null) told([LOU_PEOPLE_UNKNOWN_PROBLEM]);
+      // "3.5 hours at 85 an hour comes to 297.50" is a sum in words, which nothing works out again: it is asked for with its signs.
+      else if (asked.theirs.length > 0) told([louAskedOfTheirsProblem(asked.theirs), ...(/\d/.test(note) ? [LOU_WRITE_A_SUM_PROBLEM] : [])]);
+      else if (!asked.knowledge) told([LOU_NOT_ASKED_PROBLEM, ...(/\d/.test(note) ? [LOU_WRITE_A_SUM_PROBLEM] : [])]);
       else if (louHollow(note) || louOfTheirs(note, people).length > 0) told([louNoteOfTheirsProblem(louOfTheirs(note, people))]);
     }
   }

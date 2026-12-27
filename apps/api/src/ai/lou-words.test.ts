@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { louHollow, louNameWords, louOfTheirs, louWordProblems } from "./lou-words";
+import { louHollow, louIsSum, louNameWords, louOfTheirs, louOwnWordsOutside, louSums, louWordProblems } from "./lou-words";
 import type { LouVoice } from "./lou-words";
 
 /** What was read: two customers, a text and a task. */
@@ -355,5 +355,80 @@ describe("the language of Lou's own words", () => {
 
   it("leaves a draft in the customer's own language alone", () => {
     expect(heldBack(["Hola Ann, llegamos pronto."], [], "draft")).toEqual([]);
+  });
+
+  it("reads a sum in one walk over its figures and signs", () => {
+    const right = (note: string): boolean[] => louSums(note).map((sum) => sum.right);
+    expect(louSums("85 x 3.5 = 297.50")).toEqual([{ wrote: "85 * 3.5 = 297.50", right: true, comes: "297.50" }]);
+    // A result opens the next sum, so a chain is checked link by link.
+    expect(right("85 x 3 = 255 + 45 = 300")).toEqual([true, true]);
+    expect(right("85 x 3 = 255 + 45 = 301")).toEqual([true, false]);
+    // Three and a half, written as people write it.
+    expect(louSums("3 1/2 x 85 = 297.50")).toEqual([{ wrote: "(3 + 1/2) * 85 = 297.50", right: true, comes: "297.50" }]);
+    expect(right("3 1/2 x 85 = 300")).toEqual([false]);
+    expect(right("(3 + 4 = 7)")).toEqual([true]);
+    expect(right("(3 + 4 = 8)")).toEqual([false]);
+    expect(right("85 + -5 = 80, -5 + 10 = 5, (85 + 5) * 2 = 180")).toEqual([true, true, true]);
+    // Two figures with no sign between them are not one side of a sum, and one figure is no sum.
+    expect(louSums("85 90 + 5 = 95").map((sum) => sum.wrote)).toEqual(["90 + 5 = 95"]);
+    expect(louIsSum("85 90 + 5 = 95")).toBe(false);
+    for (const none of ["5 = 5", "12 = 3 x 4", "85 + 85 +", "5 + * 3 = 8", "1 US gallon = 3.785 litres"]) expect(louSums(none)).toEqual([]);
+    expect(louIsSum("85 x 3 = 255 + 45 = 300")).toBe(true);
+    expect(louIsSum("2 x 3 = 6, and 4 x 5 = 20.")).toBe(false);
+  });
+
+  it("lets a light word after I take a draft, a list or a summary, and nothing Lou could be promising", () => {
+    const promises = [
+      "I'll make the call.",
+      "I'll make the payment.",
+      "I will get the message to them.",
+      "I'll include it in the schedule.",
+      "I can get them a quote.",
+      "I'll get the draft to the customer.",
+      "I can get a list of tasks to the crew.",
+      "I'll adjust the schedule.",
+      "I can write the customer.",
+      "Je peux faire l'appel.",
+      // And what the person or the crew will get or do is not Lou's to foretell.
+      "You will get the payment.",
+      "You'll get a text.",
+      "We'll call them back.",
+      "We will send it.",
+    ];
+    for (const one of promises) expect(louOwnWordsOutside(one), one).not.toEqual([]);
+    expect(louOwnWordsOutside("I'll make the call.")).toEqual(["make"]);
+    expect(louOwnWordsOutside("You will get the payment.")).toEqual(["get"]);
+    const offers = [
+      "I can make a list.",
+      "I'll make a draft.",
+      "I can make it shorter.",
+      "Would you like me to make a shorter version?",
+      "Should I get a list of their tasks?",
+      "I can get the list for you.",
+      "I can include it in the draft.",
+      "I can prepare a summary of the tasks.",
+      "I can write a reply to the customer.",
+      "I can adjust the wording.",
+      "I can translate the text.",
+      "I can make a list and check the tasks.",
+      "I can't make the call, but I can draft a text.",
+      "You can get the list from me.",
+      "I can draft a reply and you can send it.",
+      "Je peux faire une liste.",
+      "Je peux faire un résumé des tâches.",
+    ];
+    for (const one of offers) expect(louOwnWordsOutside(one), one).toEqual([]);
+  });
+
+  it("reads a long row of figures in the time its length takes", () => {
+    const row = Array.from({ length: 200 }, () => "85").join(" + ");
+    const started = performance.now();
+    expect(louSums(row)).toEqual([]);
+    expect(louIsSum(row)).toBe(false);
+    expect(louSums(`${row} = 17000`).map((sum) => sum.right)).toEqual([true]);
+    expect(louSums(`${row} = 17001`).map((sum) => sum.comes)).toEqual(["17000"]);
+    expect(louSums(`85 +${" ".repeat(20_000)}85 ${"- ".repeat(5000)}`)).toEqual([]);
+    expect(louSums(`${"(".repeat(2000)}85 + 85${" = ".repeat(2000)}${"1 2 ".repeat(2000)}`)).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(50);
   });
 });
