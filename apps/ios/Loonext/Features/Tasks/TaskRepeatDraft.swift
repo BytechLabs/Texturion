@@ -12,6 +12,17 @@ enum TaskMonthMode: String, Sendable {
     case nth
 }
 
+/// How long until finished work is done again, in months.
+let taskAgainAfter = [3, 6, 12]
+
+/// Each one is agreed on before it is booked, so the next one comes without a visit.
+func taskAgainBody(months: Int) -> JSONValue {
+    let rule = TaskRepeatDraft(kind: TaskRepeatKind.afterDone, unit: TaskRepeatUnit.month, every: months)
+    guard case .object(var fields) = rule.wireBody(due: nil) else { return .null }
+    fields["books_itself"] = .bool(false)
+    return .object(["repeat": .object(fields)])
+}
+
 /// `due` below is a day like "2026-12-24": the weekday, the day of the month and
 /// the week a repeat means are the ones the task is due on.
 struct TaskRepeatDraft: Equatable, Sendable {

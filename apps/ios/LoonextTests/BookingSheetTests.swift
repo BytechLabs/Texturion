@@ -365,21 +365,32 @@ final class BookingSheetTests: XCTestCase {
     }
 
     /// The rows of a task that both go to tomorrow, one the day after, and nobody the day after that.
-    private func visitsOfTwoPeople() -> some View {
-        let dana = AssigneeFace(id: "Dana", name: "Dana Brightside")
-        let sam = AssigneeFace(id: "Sam", name: "Sam Rivera")
-        let clock = TaskClock(in: .current)
-        let visits = [[dana, sam], [sam], []].enumerated().map { index, crew in
-            let at = Date(timeIntervalSinceNow: TimeInterval(index + 1) * 86_400)
-            return VisitAhead(id: "b\(index)", when: TaskWhen(day: clock.day(of: at), at: at, booked: true), crew: crew)
+    func testFinishedWorkCanBeDoneAgain() async throws {
+        func next(_ year: Int) -> OtherTask {
+            OtherTask(id: "t\(year)", when: TaskWhen(day: "\(year)-12-27", at: nil, booked: false))
         }
+        let sam = AssigneeFace(id: "Sam", name: "Sam Rivera")
+        let priya = TaskCustomer(contactId: "c1", name: "Priya Shah")
+        var values = TaskFieldValues(people: [sam], customer: priya, address: "14 Birch Lane", isDone: true)
+        try await keepPictures("finished work to do again", height: 420) { _ in taskPage(values) }
+        values.nextOne = next(2027)
+        try await keepPictures("finished work that comes back", height: 420) { _ in taskPage(values) }
+        values.isDone = false
+        values.nextOne = nil
+        values.lastOne = next(2025)
+        values.repeatRule = TaskRepeatRule(kind: TaskRepeatKind.afterDone, unit: TaskRepeatUnit.month, every: 12)
+        try await keepPictures("work that came back", height: 480) { _ in taskPage(values) }
+    }
+
+    private func taskPage(_ values: TaskFieldValues) -> some View {
         var actions = TaskFieldActions(
             setDue: { _ in }, setPeople: { _ in }, setAddress: { _ in }, setNotes: { _ in }, setPriority: { _ in },
             setRepeat: { _, _ in }, addTag: { _ in }, createTag: { _ in }, removeTag: { _ in }
         )
-        actions.book = { _ in }
+        if !values.isDone { actions.book = { _ in } }
+        actions.again = { _ in }
         return TaskFields(
-            values: TaskFieldValues(booked: visits[0].when, visits: visits, isConfirmed: true, people: [dana, sam]),
+            values: values,
             actions: actions,
             choices: TaskFieldChoices(
                 members: [], tags: [], meUserId: "Dana", textingCustomer: nil,
@@ -388,5 +399,16 @@ final class BookingSheetTests: XCTestCase {
         )
         .padding(18)
         .background(BrandColor.canvas)
+    }
+
+    private func visitsOfTwoPeople() -> some View {
+        let dana = AssigneeFace(id: "Dana", name: "Dana Brightside")
+        let sam = AssigneeFace(id: "Sam", name: "Sam Rivera")
+        let clock = TaskClock(in: .current)
+        let visits = [[dana, sam], [sam], []].enumerated().map { index, crew in
+            let at = Date(timeIntervalSinceNow: TimeInterval(index + 1) * 86_400)
+            return VisitAhead(id: "b\(index)", when: TaskWhen(day: clock.day(of: at), at: at, booked: true), crew: crew)
+        }
+        return taskPage(TaskFieldValues(booked: visits[0].when, visits: visits, isConfirmed: true, people: [dana, sam]))
     }
 }

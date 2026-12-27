@@ -13,6 +13,12 @@ struct TaskReminder: Equatable {
     let news: String?
 }
 
+/// The same work at another time.
+struct OtherTask: Equatable {
+    let id: String
+    let when: TaskWhen
+}
+
 /// What a task says about itself, before and after it exists.
 struct TaskFieldValues {
     var booked: TaskWhen?
@@ -37,12 +43,19 @@ struct TaskFieldValues {
     /// A saved repeat can be paused.
     var isRepeatSaved = false
     var labels: [TaskLabel] = []
+    var isDone = false
+    /// The one to do next, once this one is finished.
+    var nextOne: OtherTask?
+    /// The last time it was done, on the one that came after.
+    var lastOne: OtherTask?
 }
 
 /// What pressing each row does. A nil one leaves its row, or that part of it, out.
 struct TaskFieldActions {
     /// Changes that visit, or books another. Nil for a task that is done, and for somebody who can only read.
     var book: (@MainActor (VisitAhead?) -> Void)?
+    /// Has the finished work done again, that many months from now.
+    var again: (@MainActor (Int) -> Void)?
     let setDue: @MainActor (TaskDue?) -> Void
     let setPeople: @MainActor ([String]) -> Void
     /// Nil when the text or call a task came from decides its customer.
@@ -355,7 +368,15 @@ struct TaskFields: View {
 
     @ViewBuilder
     private var extras: some View {
-        if let rule = values.repeatRule {
+        if let last = values.lastOne {
+            OtherTaskRow(
+                task: last, icon: "clock.arrow.circlepath",
+                text: text("contactsTasks.lastDone", ["when": words(last.when)])
+            )
+        }
+        if let next = values.nextOne {
+            OtherTaskRow(task: next, icon: "repeat", text: text("contactsTasks.nextOne", ["when": words(next.when)]))
+        } else if let rule = values.repeatRule {
             repeatMenu {
                 TaskRow(icon: "repeat") { Text(taskRepeatDetailLine(rule, locale: appLocale)) }
             }
@@ -390,13 +411,17 @@ struct TaskFields: View {
                     TaskAddLabel(title: text("contactsTasks.addDueDate"), icon: "calendar")
                 }
             }
-            if hasCrew, !peopleAreOnVisits, values.people.isEmpty {
+            if hasCrew, !values.isDone, !peopleAreOnVisits, values.people.isEmpty {
                 Button { sheet = .people } label: {
                     TaskAddLabel(title: text("contactsTasks.assignSomeone"), icon: "person.2")
                 }
             }
             if values.repeatRule == nil {
-                repeatMenu { TaskAddLabel(title: text("contactsTasks.repeat"), icon: "repeat") }
+                if !values.isDone {
+                    repeatMenu { TaskAddLabel(title: text("contactsTasks.repeat"), icon: "repeat") }
+                } else if let again = actions.again {
+                    againMenu(again)
+                }
             }
             if hasMore {
                 Menu { more } label: { TaskAddLabel(title: text("contactsTasks.addMore"), icon: "plus") }
@@ -413,17 +438,17 @@ struct TaskFields: View {
     private var hasMore: Bool {
         let isComplete = !values.address.isEmpty && !values.notes.isEmpty && !values.labels.isEmpty
         let hasCustomer = values.customer != nil || actions.setCustomer == nil
-        let hasAll = isComplete && hasCustomer && values.due != nil && values.priority.isFlagged
-        return !hasAll || actions.addChecklist != nil
+        guard isComplete, hasCustomer else { return true }
+        return !values.isDone && (values.due == nil || !values.priority.isFlagged || actions.addChecklist != nil)
     }
 
     /// What few tasks need, out of the way until it's asked for.
     @ViewBuilder
     private var more: some View {
-        if let addChecklist = actions.addChecklist {
+        if !values.isDone, let addChecklist = actions.addChecklist {
             Button(text("contactsTasks.checklist"), systemImage: "checklist", action: addChecklist)
         }
-        if values.due == nil, !offersDue {
+        if values.due == nil, !offersDue, !values.isDone {
             Button(text("contactsTasks.addDueDate"), systemImage: "calendar") { sheet = .due }
         }
         if values.customer == nil, actions.setCustomer != nil {
@@ -435,7 +460,7 @@ struct TaskFields: View {
         if values.notes.isEmpty {
             Button(text("contactsTasks.addDetails"), systemImage: "text.alignleft") { typing = .notes }
         }
-        if !values.priority.isFlagged {
+        if !values.priority.isFlagged, !values.isDone {
             priorityMenu { Label(text("contactsTasks.priority"), systemImage: "flag") }
         }
         if values.labels.isEmpty {
@@ -470,6 +495,21 @@ struct TaskFields: View {
             }
         } label: {
             shown
+        }
+    }
+
+    /// Finished work that is worth doing again later: a yearly service, a check after the winter.
+    private func againMenu(_ again: @escaping @MainActor (Int) -> Void) -> some View {
+        Menu {
+            ForEach(taskAgainAfter, id: \.self) { months in
+                Button(
+                    months == 12
+                        ? text("contactsTasks.everyYear")
+                        : text("contactsTasks.againMonths", ["count": String(months)])
+                ) { again(months) }
+            }
+        } label: {
+            TaskAddLabel(title: text("contactsTasks.doAgain"), icon: "repeat")
         }
     }
 

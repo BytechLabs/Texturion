@@ -305,6 +305,7 @@ struct TaskDetailView: View {
         guard !task.isHidden else { return actions }
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 
+        if canWriteNotes { actions.again = { model.doAgain(months: $0) } }
         if !task.done, canWriteNotes {
             actions.book = { visit in
                 let last = task.visitsAhead(clock, nameOf: { _ in nil }).last
