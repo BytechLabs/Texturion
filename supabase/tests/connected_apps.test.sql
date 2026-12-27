@@ -541,7 +541,10 @@ begin
   end if;
 
   -- The workspace's audit log has each change once, written by the database:
-  -- set at 100, replaced by 50, ours at 400, and the 50 ended.
+  -- set at 100, replaced by 50, ours at 400, and the 50 ended. The line for an
+  -- ending is written when the change is whole, which here is asked for by name.
+  set constraints public.app_limit_rows_ended immediate;
+  set constraints public.app_limit_rows_ended deferred;
   select count(*) into v_audit from public.audit_log where company_id = v_c1::uuid and action = 'app_limit.changed';
   if v_audit is distinct from 4 then
     raise exception 'CA-5 FAILED: % audit entries for four changes', v_audit;
@@ -558,6 +561,82 @@ begin
                     and before ->> 'value' = '50' and after ->> 'value' is null) then
     raise exception 'CA-5 FAILED: the ended row has no entry';
   end if;
+
+  -- However an ending arrives, it leaves its line: here from inside a rule of
+  -- the server's own making on some other table.
+  -- Which row a row took the place of is the table's to say, never the caller's.
+  if (select replaces from public.app_limit_rows where id = v_second) is distinct from v_first then
+    raise exception 'CA-5 FAILED: the row that replaced another does not name it';
+  end if;
+  insert into public.app_limit_rows (limit_id, applies_to, company_id, connection_id, value, set_by_owner, set_by, replaces)
+  values ('app_record_changes', 'connection', v_c1::uuid, v_bot, 40, true, v_owner::uuid, v_second)
+  returning * into v_row;
+  if v_row.replaces is not null then
+    raise exception 'CA-5 FAILED: a row named a row it did not take the place of';
+  end if;
+  perform pg_temp.must_refuse('CA-5 a row made to name another afterwards', format(
+    $q$update public.app_limit_rows set replaces = %L where id = %L$q$, v_second, v_row.id));
+  v_first := v_row.id;
+  create temp table ca_lever (row_id uuid, who uuid);
+  create function pg_temp.ca_lever_pulls() returns trigger language plpgsql as $f$
+  begin
+    update public.app_limit_rows set ended_at = now(), ended_by = new.who where id = new.row_id;
+    return new;
+  end $f$;
+  create trigger ca_lever before insert on ca_lever for each row execute function pg_temp.ca_lever_pulls();
+  insert into ca_lever values (v_first, v_owner::uuid);
+  set constraints public.app_limit_rows_ended immediate;
+  set constraints public.app_limit_rows_ended deferred;
+  if (select count(*) from public.audit_log
+       where company_id = v_c1::uuid and action = 'app_limit.changed' and target_id = 'app_record_changes'
+         and before ->> 'value' = '40' and after ->> 'value' is null) is distinct from 1 then
+    raise exception 'CA-5 FAILED: a row ended from inside another rule left no line';
+  end if;
+
+  -- Ended by hand and set again in one change: one line, saying from what to what.
+  insert into public.app_limit_rows (limit_id, applies_to, company_id, connection_id, value, set_by_owner, set_by)
+  values ('app_spam_refusals', 'connection', v_c1::uuid, v_bot, 3, true, v_owner::uuid)
+  returning id into v_first;
+  update public.app_limit_rows set ended_at = now(), ended_by = v_owner::uuid where id = v_first;
+  insert into public.app_limit_rows (limit_id, applies_to, company_id, connection_id, value, set_by_owner, set_by)
+  values ('app_spam_refusals', 'connection', v_c1::uuid, v_bot, 2, true, v_owner::uuid);
+  set constraints public.app_limit_rows_ended immediate;
+  set constraints public.app_limit_rows_ended deferred;
+  if (select count(*) from public.audit_log
+       where company_id = v_c1::uuid and action = 'app_limit.changed' and target_id = 'app_spam_refusals') is distinct from 2
+     or (select count(*) from public.audit_log
+          where company_id = v_c1::uuid and action = 'app_limit.changed' and target_id = 'app_spam_refusals'
+            and before ->> 'value' = '3' and after ->> 'value' = '2') is distinct from 1 then
+    raise exception 'CA-5 FAILED: a row ended and set again in one change is not once in the history, from 3 to 2';
+  end if;
+  perform pg_temp.must_refuse('CA-5 a row made to name another in the update that ends it', format(
+    $q$update public.app_limit_rows set ended_at = now(), ended_by = %L, replaces = %L
+        where limit_id = 'app_spam_refusals' and ended_at is null$q$, v_owner, v_second));
+
+  -- A row takes the place of a row of its own workspace only: another
+  -- workspace's row that ended in the same change still leaves its own line.
+  reset role;
+  insert into public.app_limit_rows (limit_id, applies_to, company_id, value, reason)
+  values ('company_app_texts', 'company', 'c0aa0000-0000-4000-8000-0000000000c2', 500, 'sample')
+  returning id into v_first;
+  update public.app_limit_rows set ended_at = now() where id = v_first;
+  insert into public.app_limit_rows (limit_id, applies_to, company_id, value, reason)
+  values ('company_app_texts', 'company', v_c1::uuid, 600, 'sample')
+  returning * into v_row;
+  set constraints public.app_limit_rows_ended immediate;
+  set constraints public.app_limit_rows_ended deferred;
+  if v_row.replaces is not null
+     or (select count(*) from public.audit_log
+          where company_id = 'c0aa0000-0000-4000-8000-0000000000c2' and action = 'app_limit.changed'
+            and target_id = 'company_app_texts' and before ->> 'value' = '500' and after ->> 'value' is null) is distinct from 1
+     or (select count(*) from public.audit_log
+          where company_id = v_c1::uuid and action = 'app_limit.changed'
+            and target_id = 'company_app_texts' and before ->> 'value' is null and after ->> 'value' = '600') is distinct from 1 then
+    raise exception 'CA-5 FAILED: a row took the place of another workspace''s row, or that row''s ending left no line';
+  end if;
+  set local role service_role;
+  drop table ca_lever;
+  drop function pg_temp.ca_lever_pulls();
   raise notice 'CA-5 PASSED: a limit row stays under its highest value, ends and is never rewritten, and is in the audit log';
 end $$;
 

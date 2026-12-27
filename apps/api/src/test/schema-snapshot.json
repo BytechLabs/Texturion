@@ -7,7 +7,7 @@
     "app_allow_requests": {"kind":"table","columns":["allowed","answered_at","audience","client_id","code_challenge","code_expires_at","code_hash","code_tried_at","company_id","connection_id","created_at","expires_at","for_person","id","person_id","redirect_uri","registered_app","scopes","state"],"computed":[]},
     "app_connection_numbers": {"kind":"table","columns":["company_id","connection_id","phone_number_id"],"computed":[]},
     "app_connections": {"kind":"table","columns":["all_numbers","company_app_id","company_id","connected_at","connected_by","disconnected_at","disconnected_by","expires_at","granted_at","granted_by","id","last_used_at","paused_at","paused_by","person_id","registered_app","scopes"],"computed":[]},
-    "app_limit_rows": {"kind":"table","columns":["applies_to","company_id","connection_id","ended_at","ended_by","id","limit_id","plan","reason","set_at","set_by","set_by_owner","value"],"computed":[]},
+    "app_limit_rows": {"kind":"table","columns":["applies_to","company_id","connection_id","ended_at","ended_by","id","limit_id","plan","reason","replaces","set_at","set_by","set_by_owner","value"],"computed":[]},
     "app_release_policy": {"kind":"table","columns":["message","minimum_version","platform","recommended_version","update_url","updated_at","updated_by"],"computed":[]},
     "app_tokens": {"kind":"table","columns":["audience","company_id","connection_id","ended_at","ended_because","expires_at","hashed_with","id","issued_at","kind","shown","token_hash","used_at"],"computed":[]},
     "appointment_reminder_rules": {"kind":"table","columns":["body","company_id","created_at","created_by","enabled","id","offset_minutes","updated_at"],"computed":[]},
