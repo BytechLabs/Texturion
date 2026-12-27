@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Sent with no contact name, because most of these callers are new.
-private let missedCallTokens = ["business_name"]
+let missedCallTokens = ["business_name"]
 
 /// Whether a caller nobody answered gets a text, and what it says.
 @MainActor

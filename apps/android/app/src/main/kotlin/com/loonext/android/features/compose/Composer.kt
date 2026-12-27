@@ -100,7 +100,6 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
@@ -108,8 +107,8 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.time.TwoClocks
 import com.loonext.android.features.thread.MentionLogic
 import com.loonext.android.features.tasks.ReferencePickerPanel
 import com.loonext.android.features.tasks.ReferenceSource
@@ -766,23 +765,6 @@ fun ThreadComposer(
                     quietConfirmFor = null
                     state.clearForSend()
                     templateUse = null
-                    // #539: the confirmation names the clock too. It used to
-                    // render the customer's time unlabelled, so the one sentence
-                    // telling somebody what they had just scheduled was the same
-                    // trap as the queued row it was confirming.
-                    onNotice(
-                        AppStrings.translate(
-                            locale,
-                            "thread.scheduledConfirm",
-                            mapOf(
-                                "when" to TwoClocks.bothClocks(
-                                    sendAtLabel(at, destinationZone(destinationClock)),
-                                    sendAtLabel(at, ZoneId.systemDefault()),
-                                    locale,
-                                ),
-                            ),
-                        ) + " " + ScheduledSend.copy("picker_reassurance", locale),
-                    )
                 }
 
                 is ScheduleOutcome.NeedsQuietHoursConfirm -> {
@@ -967,7 +949,20 @@ fun ThreadComposer(
             // note: it has no recipient to wake up.
             if (!isNote && (state.text.isNotBlank() || state.photos.isNotEmpty())) {
                 theirTimeLine(destinationClock, locale)?.let { line ->
-                    TheirNight(line, onSetTheirTimezone.takeIf { destinationClock?.source != "contact" })
+                    TheirNight(
+                        line,
+                        onSetTheirTimezone.takeIf { destinationClock?.source == "company" },
+                        onSendInTheMorning = if (canScheduleLater) {
+                            {
+                                scheduleFor(
+                                    ScheduledSend.nextMorning(Instant.now(), destinationZone(destinationClock)),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        offersMorning = onScheduleSend != null,
+                    )
                 }
             }
 
@@ -1809,8 +1804,8 @@ private val WRAP_UP_TOUCH_TARGET = 48.dp
 
 /**
  * Removable staged-media previews above the pill (#189): images keep their
- * thumbnail; any other deliverable file renders as a chip with its kind icon,
- * name, and size.
+ * thumbnail; any other deliverable file renders as a chip with its kind icon
+ * and name.
  */
 @Composable
 fun PhotoChipsRow(
@@ -1862,7 +1857,7 @@ fun PhotoChipsRow(
     }
 }
 
-/** A staged non-image MMS file: kind icon + name + size + remove (#189). */
+/** A staged non-image MMS file: kind icon + name + remove (#189). */
 @Composable
 private fun StagedMediaChip(
     photo: StagedPhoto,
@@ -1889,23 +1884,13 @@ private fun StagedMediaChip(
             modifier = Modifier.size(IconSize.Small),
         )
         Spacer(Modifier.width(7.dp))
-        Column {
-            Text(
-                name,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 140.dp),
-            )
-            val size = info?.sizeBytes?.let(::stagedSizeLabel)
-            if (size != null) {
-                Text(
-                    size,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        Text(
+            name,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 140.dp),
+        )
         Spacer(Modifier.width(7.dp))
         Icon(
             Icons.Filled.Close,
@@ -1984,9 +1969,7 @@ fun FileChipsRow(
 data class TemplateUse(val templateId: String, val body: String)
 
 /**
- * Saved-replies picker (spec 09): radius-30 canvas sheet, Bricolage header,
- * paper search pill, template rows in a PaperCard with Insert pills.
- * Search over GET /v1/templates, tap anywhere on a row to insert.
+ * Saved-replies picker: press a row to put it in the message box.
  */
 @Composable
 fun TemplatePickerSheet(
@@ -2089,16 +2072,6 @@ fun TemplatePickerSheet(
                                 }
                             }
                         }
-                        Text(
-                            t("thread.templateHint"),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                .copy(alpha = 0.75f),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 14.dp),
-                        )
                     }
                 }
             }
@@ -2108,54 +2081,36 @@ fun TemplatePickerSheet(
 }
 
 
-/** One saved reply: bold title, two-line muted preview, Insert pill. */
+/** One saved reply. The row puts it in the message box. */
 @Composable
 private fun TemplateRow(
     template: Template,
     onPick: () -> Unit,
 ) {
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onPick)
             .padding(horizontal = 15.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.Top,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                template.name,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-            )
-            Text(
-                MergeFields.nameMergeFields(template.body, LocalAppLocale.current),
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-        Spacer(Modifier.width(11.dp))
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            Text(
-                t("thread.insert"),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-            )
-        }
+        Text(
+            template.name,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+        )
+        Text(
+            MergeFields.nameMergeFields(template.body, LocalAppLocale.current),
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp),
+        )
     }
 }
 
@@ -2307,19 +2262,12 @@ val MmsKind.icon: ImageVector
         MmsKind.Image, MmsKind.File -> Icons.Outlined.InsertDriveFile
     }
 
-/** Display metadata for one staged MMS item (chips show name + size). */
-data class StagedMediaInfo(val name: String?, val sizeBytes: Long?)
+/** What a staged file's chip shows. */
+data class StagedMediaInfo(val name: String?)
 
 sealed interface MmsStageResult {
     data class Ready(val media: StagedPhoto, val info: StagedMediaInfo) : MmsStageResult
     data class Rejected(val reason: String) : MmsStageResult
-}
-
-/** "312 B" / "48 KB" / "0.9 MB" for staged chips. */
-fun stagedSizeLabel(sizeBytes: Long): String = when {
-    sizeBytes < 1024 -> "$sizeBytes B"
-    sizeBytes < 1024 * 1024 -> "${(sizeBytes + 512) / 1024} KB"
-    else -> String.format(Locale.US, "%.1f MB", sizeBytes / (1024.0 * 1024.0))
 }
 
 /**
@@ -2366,7 +2314,7 @@ suspend fun stageMmsMedia(
             return@withContext when (val result = preparePhoto(context, uri, locale)) {
                 is PhotoPrepResult.Ready -> MmsStageResult.Ready(
                     result.photo,
-                    StagedMediaInfo(name, result.photo.bytes.size.toLong()),
+                    StagedMediaInfo(name),
                 )
 
                 is PhotoPrepResult.Rejected -> MmsStageResult.Rejected(result.reason)
@@ -2417,16 +2365,26 @@ suspend fun stageMmsMedia(
                 contentType = contentType,
                 bytes = bytes,
             ),
-            StagedMediaInfo(name, bytes.size.toLong()),
+            StagedMediaInfo(name),
         )
     }
 
-/** How late it is where the customer is, and the way to correct it when it is a guess. */
+/**
+ * How late it is where the customer is, the way to say so when we can't tell, and one press
+ * that sends the text in their morning instead.
+ */
 @Composable
-private fun TheirNight(line: String, onSetTheirTimezone: (() -> Unit)?) {
+private fun TheirNight(
+    line: String,
+    onSetTheirTimezone: (() -> Unit)?,
+    /** Null while what is written can't be sent. */
+    onSendInTheMorning: (() -> Unit)?,
+    offersMorning: Boolean,
+) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 10.dp),
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             Icons.Outlined.DarkMode,
@@ -2450,6 +2408,21 @@ private fun TheirNight(line: String, onSetTheirTimezone: (() -> Unit)?) {
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
         )
+        if (offersMorning) {
+            SecondaryButton(
+                onClick = { onSendInTheMorning?.invoke() },
+                enabled = onSendInTheMorning != null,
+                compact = true,
+            ) {
+                Text(
+                    t(
+                        "thread.sendAtTime",
+                        "time" to TimestampFormat.compactWallHour(ScheduledSend.PRESET_HOUR, LocalAppLocale.current),
+                    ),
+                )
+            }
+        }
     }
 }

@@ -12,7 +12,10 @@ import {
   callEndReason,
   callerName,
   callOutcomeLabel,
+  callsToReturn,
+  foldCalls,
   formatCallDuration,
+  isNewVoicemail,
   isStillMissed,
   knownCaller,
 } from "./call";
@@ -62,7 +65,7 @@ describe(callOutcomeLabel, () => {
     ).toBe("Manqué. L'appelant a raccroché");
     expect(
       callOutcomeLabel({ outcome: "voicemail", forward_seconds: 0, ended_reason: "no_answer_in_time" }, t),
-    ).toBe("Message vocal. Personne n'a répondu à temps");
+    ).toBe("Message vocal");
     expect(
       callOutcomeLabel({ outcome: "answered", forward_seconds: 66, answered_by_name: "Sam" }, t),
     ).toBe("Pris par Sam, 1 min 6 s");
@@ -186,6 +189,79 @@ describe(isStillMissed, () => {
     expect(isStillMissed({ ...missed, returned: true })).toBe(false);
     expect(isStillMissed({ ...missed, direction: "outbound" })).toBe(false);
     expect(isStillMissed({ ...missed, outcome: "answered" })).toBe(false);
+  });
+});
+
+describe(callsToReturn, () => {
+  const call = { direction: "inbound", contact_id: null, caller_e164: null };
+
+  it("skips a stranger's likely spam, unless they left a voicemail", () => {
+    const spam = { ...call, outcome: "missed", screening_result: "spam_likely" };
+    expect(isStillMissed(spam)).toBe(false);
+    expect(isStillMissed({ ...spam, contact_name: "Maria" })).toBe(true);
+    expect([...callsToReturn([{ ...spam, id: "1", outcome: "voicemail" }])]).toStrictEqual(["1"]);
+  });
+
+  it("skips somebody who opted out, since nobody may call them (D279)", () => {
+    expect(isStillMissed({ ...call, outcome: "missed", opted_out: true })).toBe(false);
+  });
+
+  it("has one for each caller, the newest", () => {
+    const calls = [
+      { ...call, id: "3", outcome: "missed", contact_id: "maria" },
+      { ...call, id: "2", outcome: "voicemail", contact_id: "maria" },
+      { ...call, id: "leo", outcome: "missed", caller_e164: "+14155550123" },
+      { ...call, id: "hidden", outcome: "missed" },
+      { ...call, id: "hidden-too", outcome: "missed" },
+      { ...call, id: "sam", outcome: "answered", contact_id: "sam" },
+      { ...call, id: "ana", outcome: "missed", contact_id: "ana", returned: true },
+    ];
+    expect([...callsToReturn(calls)]).toStrictEqual(["3", "leo", "hidden", "hidden-too"]);
+  });
+});
+
+describe(foldCalls, () => {
+  const call = (id: string, over: Record<string, unknown> = {}) => ({
+    id, outcome: "missed", direction: "inbound", contact_id: "maria", caller_e164: null,
+    started_at: "2026-08-08T18:00:00", ...over,
+  });
+  const folded = (...calls: ReturnType<typeof call>[]) => foldCalls(calls).map(({ call: { id }, times }) => [id, times]);
+
+  it("makes one row of somebody who rang three times (D279)", () => {
+    expect(folded(call("a"), call("b"), call("c"))).toEqual([["a", 3]]);
+    expect(folded(call("a", { direction: "outbound" }), call("b", { direction: "outbound" }))).toEqual([["a", 2]]);
+  });
+
+  it.each([
+    ["somebody else rang in between", { contact_id: "jake" }],
+    ["a caller with no number", { contact_id: null }],
+    ["a voicemail, which holds words", { outcome: "voicemail" }],
+    ["a talk", { outcome: "answered" }],
+    ["a call the other way", { direction: "outbound" }],
+    ["another day", { started_at: "2026-08-07T18:00:00" }],
+  ])("keeps a row for %s", (_, over) => {
+    expect(folded(call("a"), call("b", over), call("c"))).toEqual([["a", 1], ["b", 1], ["c", 1]]);
+  });
+
+  it("a voicemail says only where the call went, since nobody answered it", () => {
+    expect(callOutcomeLabel({ outcome: "voicemail", forward_seconds: 0, ended_reason: "no_answer_in_time" })).toBe("Voicemail");
+  });
+
+  it("says how many in words", () => {
+    expect(callOutcomeLabel({ outcome: "missed", forward_seconds: 0, ended_reason: "caller_hung_up" }, undefined, 3)).toBe("Missed 3 times");
+    expect(callOutcomeLabel({ outcome: "missed", direction: "outbound", forward_seconds: 0 }, undefined, 2)).toBe("Called 2 times, no answer");
+  });
+});
+
+describe(isNewVoicemail, () => {
+  const voicemail = { outcome: "voicemail", direction: "inbound", voicemail_heard: false, returned: false };
+
+  it("is one nobody has heard, from somebody nobody has got back to (D279)", () => {
+    expect(isNewVoicemail(voicemail)).toBe(true);
+    expect(isNewVoicemail({ ...voicemail, voicemail_heard: true })).toBe(false);
+    expect(isNewVoicemail({ ...voicemail, returned: true })).toBe(false);
+    expect(isNewVoicemail({ ...voicemail, voicemail_heard: undefined })).toBe(false);
+    expect(isNewVoicemail({ ...voicemail, outcome: "missed" })).toBe(false);
   });
 });
 

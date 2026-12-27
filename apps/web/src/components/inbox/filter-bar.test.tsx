@@ -127,7 +127,7 @@ describe("FilterBar (#1264 compact top section)", () => {
     expect(onChange).toHaveBeenLastCalledWith({ status: "closed", assignee: "me" });
   });
 
-  it("shows and focuses search when opened, closes on Escape, and pauses filters during active search", () => {
+  it("shows and focuses search when opened, closes on Escape, and leaves filters out during a search", () => {
     const onCloseSearch = vi.fn();
     mountBar({ status: "open" }, { searchOpen: true, searchFocusNonce: 1, onCloseSearch });
 
@@ -138,12 +138,12 @@ describe("FilterBar (#1264 compact top section)", () => {
     expect(onCloseSearch).toHaveBeenCalledOnce();
 
     cleanup();
-    mountBar({ status: "open", q: "heater" });
+    mountBar({ status: "open", unread: true, q: "heater" });
     expect(screen.getByRole("searchbox")).toHaveProperty("value", "heater");
-    expect(screen.getByRole("button", { name: "Conversation status: Open" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByRole("button", { name: "Filter" }).hasAttribute("disabled")).toBe(true);
-    expect(
-      screen.getByText("Search looks through every conversation, so these filters are paused."),
-    ).toBeInstanceOf(Element);
+    expect(screen.getByRole("heading", { name: "Search" })).toBeInstanceOf(Element);
+    expect(screen.queryByRole("button", { name: /Conversation status/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Filter" })).toBeNull();
+    expect(screen.queryByText("Unread")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear all" })).toBeNull();
   });
 });

@@ -620,22 +620,32 @@ struct ThreadComposerView: View {
     }
 
     private func theirNight(_ line: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "moon")
-                .font(.scaled(IconSize.small))
-                .accessibilityHidden(true)
-            theirTime(line)
-                .font(.golos(13))
+        HStack(spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "moon")
+                    .font(.scaled(IconSize.small))
+                    .accessibilityHidden(true)
+                theirTime(line)
+                    .font(.golos(13))
+            }
+            .foregroundStyle(BrandColor.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if onScheduleSend != nil {
+                Button(t("thread.sendAtTime", ["time": TimestampFormat.compactWallHour(ScheduledSend.presetHour, locale: appLocale)])) {
+                    if let morning = nextMorning(in: destinationZone(destinationClock)) { scheduleFor(morning) }
+                }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .disabled(!canScheduleLater)
+            }
         }
-        .foregroundStyle(BrandColor.ink)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
         .padding(.top, 10)
     }
 
     @ViewBuilder
     private func theirTime(_ line: String) -> some View {
-        if let onSetTheirTimezone, destinationClock?.rung != "contact" {
+        if let onSetTheirTimezone, destinationClock?.rung == "company" {
             Button(action: onSetTheirTimezone) {
                 Text("\(line) \(Text(t("thread.setTheirTimezone")).underline())")
                     .multilineTextAlignment(.leading)
@@ -1218,22 +1228,6 @@ struct ThreadComposerView: View {
                 quietConfirmFor = nil
                 state.clearForSend()
                 templateUse = nil
-                // #539: the confirmation names the clock too. It used to render
-                // the customer's time unlabelled, so the one sentence telling
-                // somebody what they had just scheduled was the same trap as the
-                // queued row it was confirming.
-                let when = TwoClocks.bothClocks(
-                    sendAtLabel(at, in: destinationZone(destinationClock)),
-                    sendAtLabel(at, in: .current),
-                    locale: appLocale
-                )
-                onNotice(
-                    t("thread.scheduledConfirm", ["when": when])
-                        + " "
-                        + ScheduledSend.copyLine(
-                            "picker_reassurance", locale: appLocale
-                        )
-                )
             case .needsQuietHoursConfirm(let localHour):
                 quietConfirmFor = ScheduleQuietHoursConfirmation(sendAt: at, localHour: localHour)
             // The caller has already said what went wrong, in the API's own
@@ -1484,7 +1478,7 @@ let mmsImporterContentTypes: [UTType] = {
     return types
 }()
 
-/// A staged item with no thumbnail: its kind icon, its name, and its size.
+/// A staged item with no thumbnail: its kind icon and its name.
 struct StagedMediaChip: View {
     let media: StagedPhoto
 
@@ -1498,9 +1492,6 @@ struct StagedMediaChip: View {
                 .foregroundStyle(BrandColor.muted600)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            Text(stagedSizeLabel(media.sizeBytes))
-                .font(.golos(8))
-                .foregroundStyle(BrandColor.muted300)
         }
         .padding(.horizontal, 4)
         .frame(width: 56, height: 56)
@@ -1674,24 +1665,16 @@ struct TemplatePickerSheet: View {
                                 Button {
                                     onPick(template.body, template.id)
                                 } label: {
-                                    HStack(alignment: .top, spacing: 11) {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(template.name)
-                                                .font(.golos(13.5, weight: .bold))
-                                                .foregroundStyle(BrandColor.ink)
-                                            Text(MergeFields.nameMergeFields(template.body, locale: appLocale))
-                                                .font(.golos(12))
-                                                .foregroundStyle(BrandColor.muted600)
-                                                .lineLimit(2)
-                                        }
-                                        Spacer(minLength: 11)
-                                        Text(t("thread.insert"))
-                                            .font(.golos(11, weight: .semibold))
-                                            .foregroundStyle(BrandColor.muted900)
-                                            .padding(.horizontal, 13)
-                                            .padding(.vertical, 7)
-                                            .background(Capsule().fill(BrandColor.inset))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(template.name)
+                                            .font(.golos(13.5, weight: .bold))
+                                            .foregroundStyle(BrandColor.ink)
+                                        Text(MergeFields.nameMergeFields(template.body, locale: appLocale))
+                                            .font(.golos(12))
+                                            .foregroundStyle(BrandColor.muted600)
+                                            .lineLimit(2)
                                     }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.horizontal, 15)
                                     .padding(.vertical, 13)
                                     .contentShape(Rectangle())
@@ -1705,12 +1688,6 @@ struct TemplatePickerSheet: View {
                     }
                 }
                 .scrollDismissesKeyboard(.interactively)
-                Text(t("thread.templateHint"))
-                    .font(.golos(11))
-                    .foregroundStyle(BrandColor.muted300)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.bottom, 10)
             }
         }
     }

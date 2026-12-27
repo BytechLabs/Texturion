@@ -839,6 +839,8 @@ export interface ConversationListItem
   last_message: ConversationSnippet | null;
   /** When the first text goes, on a conversation that has none yet. */
   first_text_at?: string | null;
+  /** Absent from an older API. */
+  opted_out?: boolean;
 }
 
 export interface AttachmentSummary {
@@ -2204,6 +2206,10 @@ export interface Call {
   started_at: string;
   /** D262: somebody has talked to them since this missed call or voicemail. */
   returned?: boolean;
+  /** D279: somebody on the crew has played this voicemail or read its words. */
+  voicemail_heard?: boolean;
+  /** They asked us to stop contacting them. */
+  opted_out?: boolean;
   /**
    * #170/#208 CALLS-V3 §3/§8.4: the DO-mirrored live phase. NULLABLE by
    * design — legacy rows and every outbound row are null; readers derive
@@ -2250,6 +2256,7 @@ export interface CallDetail extends Call {
 }
 
 export interface SearchContactHit extends ContactSummary {
+  opted_out?: boolean;
   matched_line?: string | null;
   conversation?: {
     id: string;
@@ -2263,6 +2270,7 @@ export interface SearchConversationHit {
   id: string;
   status: ConversationStatus;
   is_spam: boolean;
+  opted_out?: boolean;
   last_message_at: string;
   contact: ContactSummary;
   matched_message_id: string;

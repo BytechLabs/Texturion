@@ -40,6 +40,7 @@ struct CallsView: View {
     let graph: AppGraph
     let companyId: String
     let me: Me
+    var reloadMe: @MainActor () async -> Void
     var openConversation: (String) -> Void = { _ in }
     let phoneLineId: String?
 
@@ -60,6 +61,8 @@ struct CallsView: View {
     /// holding each line. Both are derived reads — the log below stays the
     /// single source of the call history.
     @State private var ongoing: [Call] = []
+    /// The newest calls whatever the filter, so the offer to text back stays put when it changes.
+    @State private var newestCalls: [Call] = []
     @State private var members: [Member] = []
     /// The dialer and its "Add contact" create sheet share ONE presentation
     /// (#186 item 5): the dialer swaps to `.addContact` IN PLACE, so the two
@@ -71,6 +74,8 @@ struct CallsView: View {
     @State private var taskRequestId: String?
     @State private var blocked: [BlockedSender] = []
     @State private var blockAsked: Call?
+    /// Texting missed callers back was just turned on here, before `me` says so.
+    @State private var isTextBackOn = false
     /// #691: the toast after a delete, carrying its Undo.
     @State private var notice: ThreadNotice?
     @State private var noticeSeq: Int64 = 0
@@ -85,12 +90,14 @@ struct CallsView: View {
         companyId: String,
         me: Me,
         phoneLineId: String? = nil,
+        reloadMe: @escaping @MainActor () async -> Void = {},
         openConversation: @escaping (String) -> Void = { _ in }
     ) {
         self.graph = graph
         self.companyId = companyId
         self.me = me
         self.phoneLineId = phoneLineId
+        self.reloadMe = reloadMe
         self.openConversation = openConversation
         self.manager = CallsManager.get(graph: graph)
         self.service = CallsService(api: graph.api)
@@ -108,7 +115,7 @@ struct CallsView: View {
         .onChange(of: phoneLineId) { _, _ in
             paginationTask?.cancel()
             nextCursor = nil
-            ongoing = []
+            keepLog([])
             state = .loading
         }
         .onReceive(AppRouter.shared.$callsReason) { requested in
@@ -197,6 +204,18 @@ struct CallsView: View {
                         deleteRecord(call, kind: .call, includeTasks: includeTasks)
                     }
                 )
+            case .textBack(let company):
+                TextBackSheet(
+                    repo: SettingsRepository(api: graph.api, sessionStore: graph.sessionStore),
+                    company: company,
+                    onTurnedOn: {
+                        activeSheet = nil
+                        isTextBackOn = true
+                        showNotice(t("shell.textBackOn"))
+                        Task { await reloadMe() }
+                    },
+                    onDismiss: { activeSheet = nil }
+                )
             }
         }
     }
@@ -213,12 +232,14 @@ struct CallsView: View {
         case dialer(initialNumber: String)
         case addContact(prefill: String)
         case trashCall(Call)
+        case textBack(CompanyView)
 
         var id: String {
             switch self {
             case .dialer(let initialNumber): "dialer:\(initialNumber)"
             case .addContact(let prefill): "add:\(prefill)"
             case .trashCall(let call): "trash:\(call.id)"
+            case .textBack: "textBack"
             }
         }
     }
@@ -485,10 +506,22 @@ struct CallsView: View {
         )
     }
 
+    /// The workspace to offer texting missed callers back to, or nil. Not beside the reason chip:
+    /// that is a visit to look at a few calls.
+    private var textBackCompany: CompanyView? {
+        let role = me.memberships.first { $0.company_id == companyId }?.role
+        guard let company = me.company, !isTextBackOn, reason == nil,
+              offersTextBack(company, role: role, calls: newestCalls)
+        else { return nil }
+        return company
+    }
+
     /// The resolved log itself, split out so the `content` switch stays one
     /// expression per case (this file has already lost the type checker once).
     @ViewBuilder
     private func callLog(_ calls: [Call]) -> some View {
+        let toReturn = callsToReturn(calls)
+        let rows = foldCalls(calls)
         if calls.isEmpty {
             if ongoing.isEmpty {
                 EmptyState(title: emptyCopy, fill: true)
@@ -500,8 +533,12 @@ struct CallsView: View {
         } else {
             ScrollView {
                 VStack(spacing: 14) {
+                    if let company = textBackCompany {
+                        TextBackOffer(companyId: companyId) { activeSheet = .textBack(company) }
+                    }
                     PaperCard {
-                        ForEach(calls, id: \.id) { call in
+                        ForEach(rows) { row in
+                            let call = row.call
                             CallRow(
                                 call: call,
                                 service: service,
@@ -510,9 +547,11 @@ struct CallsView: View {
                                 actions: recordActions(for: call),
                                 onAction: { actionId in performAction(actionId, for: call) },
                                 onOpen: rowOpenHandler(for: call),
-                                isBlocked: blocked.contains { $0.phone_e164 == call.caller_e164 }
+                                isBlocked: blocked.contains { $0.phone_e164 == call.caller_e164 },
+                                waits: toReturn.contains(call.id),
+                                times: row.times
                             )
-                            if call.id != calls.last?.id {
+                            if row.id != rows.last?.id {
                                 RowDivider().padding(.leading, 64)
                             }
                         }
@@ -553,7 +592,7 @@ struct CallsView: View {
            ), !Task.isCancelled {
             nextCursor = cached.next_cursor
             state = .ready(cached.data)
-            if fullLog { ongoing = ongoingCalls(cached.data) }
+            if fullLog { keepLog(cached.data) }
         }
         guard !Task.isCancelled else { return }
         do {
@@ -568,7 +607,7 @@ struct CallsView: View {
             state = .ready(page.data)
             // On the default pill the page just fetched IS the ongoing source,
             // so the pinned card costs no second request.
-            if fullLog { ongoing = ongoingCalls(page.data) }
+            if fullLog { keepLog(page.data) }
         } catch is CancellationError {
             return
         } catch {
@@ -576,7 +615,7 @@ struct CallsView: View {
                 // Keep the stale list on a quiet refetch failure.
             } else {
                 nextCursor = nil
-                ongoing = []
+                keepLog([])
                 state = .failed(error.userMessage)
             }
         }
@@ -587,8 +626,14 @@ struct CallsView: View {
         if !fullLog,
            let page = try? await service.calls(companyId: companyId, phoneLineId: phoneLineId),
            !Task.isCancelled {
-            ongoing = ongoingCalls(page.data)
+            keepLog(page.data)
         }
+    }
+
+    /// What the whole log says beside the list: who is on a call, and whether anybody was missed.
+    private func keepLog(_ calls: [Call]) {
+        ongoing = ongoingCalls(calls)
+        newestCalls = calls
     }
 
     private func loadMore() {
@@ -780,10 +825,7 @@ private struct OngoingCallsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(
-                label: AppStrings.translate(appLocale, "contactsTasks.ongoing"),
-                count: calls.count > 1 ? calls.count : nil
-            )
+            SectionHeader(label: AppStrings.translate(appLocale, "contactsTasks.ongoing"))
             PaperCard {
                 ForEach(calls, id: \.id) { call in
                     OngoingCallRow(
@@ -898,6 +940,13 @@ private struct CallRow: View {
     /// #734: a tap on the row opens the call's details.
     var onOpen: (@MainActor () -> Void)?
     var isBlocked = false
+    /// False when the same caller has a newer call to return, so only that one asks.
+    var waits = true
+    /// How many times in a row they rang, when the row stands for all of them.
+    var times = 1
+
+    /// Playing a voicemail makes it heard, and its player must not go while it plays.
+    @State private var wasNew = false
 
     /// #228: AFTER the required `let`s, so the memberwise init every call site
     /// above uses keeps the same argument order.
@@ -906,78 +955,19 @@ private struct CallRow: View {
 
     private var name: String { callerDisplayName(call, locale: appLocale) }
 
-    private var offersCallBack: Bool { callWantsCallBack(call) && !isBlocked }
+    private var offersCallBack: Bool { waits && callWantsCallBack(call) && !isBlocked }
 
-    private var directionIcon: String { callDirectionSymbol(call) }
+    private var isMissed: Bool { waits && isActionableMiss(call) && !isBlocked }
 
-    private var metaColor: Color {
-        isActionableMiss(call) && !isBlocked ? BrandColor.destructive : BrandColor.muted500
-    }
+    private var isNew: Bool { isNewVoicemail(call) && !isBlocked }
 
-    private var showsVoicemail: Bool {
-        call.outcome == CallOutcome.voicemail && (call.voicemail_seconds ?? 0) > 0
-    }
-
-    /// The transcript, or nil when there is nothing worth showing under the
-    /// player. A blank string is the same as none.
-    private var transcript: String? {
-        guard let text = call.voicemail_transcript, !text.isBlank else { return nil }
-        return text
-    }
-
-    /// #367: the rows worth drawing — present fields only, in the shared order.
-    /// Empty means the block is not rendered at all, rather than a titled box
-    /// with nothing in it.
-    private var intakeLines: [VoicemailIntakeLine] {
-        // `localisedLines` rather than the `lines` property beside it: a
-        // property cannot take the reader's language, and the labels on these
-        // rows ("Problem", "Address") are ours rather than the caller's words.
-        call.voicemail_intake?.localisedLines(appLocale) ?? []
+    private var showsPlayer: Bool {
+        (isNew || wasNew) && !isBlocked && (call.voicemail_seconds ?? 0) > 0
     }
 
     var body: some View {
-        let largeText = textSize.isAccessibilitySize
-        let summaryLayout = largeText
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 11))
         VStack(alignment: .leading, spacing: 0) {
-            summaryLayout {
-                CallRowSummary(
-                    call: call,
-                    name: name,
-                    directionIcon: directionIcon,
-                    metaColor: metaColor,
-                    isBlocked: isBlocked,
-                    onOpen: onOpen
-                )
-                if !largeText { Spacer(minLength: 8) }
-                HStack(spacing: 11) {
-                    Text(relativeTime(call.started_at))
-                        .exactTime(call.started_at)
-                        .font(.golos(11))
-                        .foregroundStyle(BrandColor.muted300)
-                        .monospacedDigit()
-                        .lineLimit(largeText ? nil : 1)
-                        .fixedSize(horizontal: !largeText, vertical: largeText)
-                    if offersCallBack {
-                        Button {
-                            Haptics.tap()
-                            onAction?(CallActionId.callBack)
-                        } label: {
-                            Image(systemName: "phone")
-                                .font(.scaled(IconSize.standard, weight: .medium))
-                                .foregroundStyle(BrandColor.ink)
-                                .frame(width: 48, height: 48)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(AppStrings.translate(appLocale, "shell.callActionCallBackFor", ["name": name]))
-                    }
-                }
-            }
-            .padding(.leading, 15)
-            .padding(.trailing, offersCallBack ? 4 : 15)
-            .padding(.vertical, offersCallBack ? 5 : 10)
+            summary
             if let makeTask {
                 // Hidden: it only owns the Make a task sheet the menu opens.
                 makeTask
@@ -985,43 +975,123 @@ private struct CallRow: View {
                     .opacity(0)
                     .accessibilityHidden(true)
             }
-            if showsVoicemail {
-                VoicemailPlayerRow(
-                    service: service,
-                    companyId: companyId,
-                    sessionId: call.call_session_id,
-                    seconds: call.voicemail_seconds ?? 0,
-                    transcriptShown: transcript != nil
-                )
-                .padding(.leading, 64)
-                .padding(.trailing, 15)
-                .padding(.bottom, transcript == nil && intakeLines.isEmpty ? 12 : 6)
-                // #367: the two lines that answer "do I need to call back",
-                // ABOVE the transcript they were read out of. A shortcut
-                // printed after the thing it shortens is not one.
-                if !intakeLines.isEmpty {
-                    VoicemailIntakeSummary(lines: intakeLines)
-                        .padding(.leading, 64)
-                        .padding(.trailing, 15)
-                        .padding(.bottom, transcript == nil ? 12 : 4)
-                }
-                // What it says, for the times playing it is not an option: on
-                // a roof, in a truck, next to a running compressor. The player
-                // stays above it: the recording is the record, this is the
-                // shortcut.
-                if let transcript {
-                    VoicemailTranscript(text: transcript)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.leading, 64)
-                        .padding(.trailing, 15)
-                        .padding(.bottom, 12)
-                }
+            if showsPlayer {
+                NewVoicemailWords(call: call, service: service, companyId: companyId)
+                    .padding(.leading, 64)
+                    .padding(.trailing, 15)
+                    .padding(.bottom, 12)
             }
+        }
+        .onAppear { wasNew = isNew }
+        .onChange(of: isNew) { _, new in
+            if new { wasNew = true }
         }
         // #712: long-press draws the call's one action list. The exact time is on the call's page.
         .recordContextMenu(actions) { actionId, _ in
             onAction?(actionId)
         }
+    }
+
+    private var summary: some View {
+        let largeText = textSize.isAccessibilitySize
+        let layout = largeText
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 11))
+        return layout {
+            CallRowSummary(
+                call: call,
+                name: name,
+                times: times,
+                isBlocked: isBlocked,
+                isMissed: isMissed,
+                isNew: isNew,
+                words: showsPlayer ? nil : voicemailWords(call),
+                onOpen: onOpen
+            )
+            if !largeText { Spacer(minLength: 8) }
+            HStack(spacing: 11) {
+                time
+                if offersCallBack { callBackButton }
+            }
+        }
+        .padding(.leading, 15)
+        .padding(.trailing, offersCallBack ? 4 : 15)
+        .padding(.vertical, offersCallBack ? 5 : 10)
+    }
+
+    /// The time, with the inbox's unread dot while nobody has heard the voicemail.
+    private var time: some View {
+        let largeText = textSize.isAccessibilitySize
+        return HStack(spacing: 6) {
+            if isNew { AttentionDot() }
+            Text(relativeTime(call.started_at))
+                .exactTime(call.started_at)
+                .font(.golos(11))
+                .foregroundStyle(BrandColor.muted300)
+                .monospacedDigit()
+                .lineLimit(largeText ? nil : 1)
+                .fixedSize(horizontal: !largeText, vertical: largeText)
+        }
+    }
+
+    private var callBackButton: some View {
+        Button {
+            Haptics.tap()
+            onAction?(CallActionId.callBack)
+        } label: {
+            Image(systemName: "phone")
+                .font(.scaled(IconSize.standard, weight: .medium))
+                .foregroundStyle(BrandColor.ink)
+                .frame(width: 48, height: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(AppStrings.translate(appLocale, "shell.callActionCallBackFor", ["name": name]))
+    }
+}
+
+/// D279: a voicemail nobody has heard, played where it stands, with what they want under it, or what
+/// they said when nothing was read out of it. The call's page has both.
+struct NewVoicemailWords: View {
+    let call: Call
+    let service: CallsService
+    let companyId: String
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        let intake = call.voicemail_intake?.localisedLines(appLocale) ?? []
+        let words = voicemailWords(call)
+        VStack(alignment: .leading, spacing: 6) {
+            VoicemailPlayerRow(
+                service: service,
+                companyId: companyId,
+                sessionId: call.call_session_id,
+                seconds: call.voicemail_seconds ?? 0,
+                transcriptShown: words != nil
+            )
+            if !intake.isEmpty {
+                VoicemailIntakeSummary(lines: intake)
+            } else if let words {
+                VoicemailTranscript(text: words)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// The first words of a voicemail that has no player in its row. All of them at the largest text sizes.
+struct VoicemailFirstWords: View {
+    let words: String
+
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        Text(words)
+            .font(.golos(12))
+            .foregroundStyle(BrandColor.muted600)
+            .lineLimit(textSize.isAccessibilitySize ? nil : 1)
+            .truncationMode(.tail)
     }
 }
 
@@ -1031,12 +1101,24 @@ private struct CallRowSummary: View {
     @Environment(\.appLocale) private var appLocale
     let call: Call
     let name: String
-    let directionIcon: String
-    let metaColor: Color
+    let times: Int
     let isBlocked: Bool
+    let isMissed: Bool
+    let isNew: Bool
+    let words: String?
     let onOpen: (@MainActor () -> Void)?
 
     @Environment(\.dynamicTypeSize) private var textSize
+
+    private var metaColor: Color {
+        isMissed ? BrandColor.destructive : BrandColor.muted500
+    }
+
+    private var outcome: String {
+        isNew
+            ? AppStrings.translate(appLocale, "shell.callHistoryNewVoicemail")
+            : callOutcomeLabel(call, locale: appLocale, withReason: !isBlocked, times: times)
+    }
 
     var body: some View {
         let largeText = textSize.isAccessibilitySize
@@ -1058,7 +1140,11 @@ private struct CallRowSummary: View {
                         // priority costs nothing.
                         if isBlocked {
                             BlockedBadge().layoutPriority(1)
-                        } else if let label = screeningLabel(call.screening_result, callerName: call.caller_name, locale: appLocale) {
+                        }
+                        if call.opted_out == true {
+                            OptedOutBadge().layoutPriority(1)
+                        }
+                        if !isBlocked, call.opted_out != true, let label = screeningLabel(call.screening_result, callerName: call.caller_name, locale: appLocale) {
                             DsChip(
                                 text: label,
                                 container: BrandColor.inset,
@@ -1076,20 +1162,21 @@ private struct CallRowSummary: View {
                         // the line now carries how the call ended and a cut ending
                         // ("Nobody an…") tells nobody anything. Android does the same.
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Image(systemName: directionIcon)
+                            Image(systemName: callDirectionSymbol(call))
                                 .font(.scaled(IconSize.small, weight: .medium))
                                 .foregroundStyle(metaColor)
-                            Text(callOutcomeLabel(call, locale: appLocale, withReason: !isBlocked))
+                            Text(outcome)
                                 .font(.golos(
                                     11.5,
-                                    weight: isActionableMiss(call) && !isBlocked ? .semibold : .regular
+                                    weight: isMissed || isNew ? .semibold : .regular
                                 ))
-                                .foregroundStyle(metaColor)
+                                .foregroundStyle(isNew ? BrandColor.ink : metaColor)
                                 .lineLimit(largeText ? nil : 2)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .truncationMode(.tail)
                         }
                     }
+                    if let words { VoicemailFirstWords(words: words) }
                 }
                 .padding(.vertical, 5)
         }
@@ -1144,7 +1231,6 @@ struct VoicemailPlayerRow: View {
     let seconds: Int
     /// The row already shows the words, so the player must not repeat them.
     let transcriptShown: Bool
-    let storedTranscript: String?
 
     @State private var backfilledTranscript: String?
     @State private var player: AVPlayer?
@@ -1162,15 +1248,13 @@ struct VoicemailPlayerRow: View {
         companyId: String,
         sessionId: String,
         seconds: Int,
-        transcriptShown: Bool = false,
-        storedTranscript: String? = nil
+        transcriptShown: Bool = false
     ) {
         self.service = service
         self.companyId = companyId
         self.sessionId = sessionId
         self.seconds = seconds
         self.transcriptShown = transcriptShown
-        self.storedTranscript = storedTranscript
         _durationMs = State(initialValue: max(1, seconds * 1000))
     }
 
@@ -1234,7 +1318,7 @@ struct VoicemailPlayerRow: View {
                     .font(.golos(10.5))
                     .foregroundStyle(BrandColor.muted500)
             }
-            if let words = storedTranscript ?? backfilledTranscript {
+            if let words = backfilledTranscript {
                 VoicemailTranscript(text: words)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1319,7 +1403,7 @@ struct VoicemailPlayerRow: View {
                     )
                     return
                 }
-                if !transcriptShown, storedTranscript == nil, let words = playback.transcript, !words.isBlank {
+                if !transcriptShown, let words = playback.transcript, !words.isBlank {
                     backfilledTranscript = words
                 }
                 let next = AVPlayer(url: url)
@@ -1340,12 +1424,15 @@ private func previewCall(
     id: String,
     outcome: String?,
     direction: String = "inbound",
+    contactId: String? = nil,
     contactName: String? = nil,
     callerName: String? = nil,
     callerE164: String? = nil,
     forwardSeconds: Int = 0,
     screening: String? = nil,
     voicemailSeconds: Int? = nil,
+    transcript: String? = nil,
+    heard: Bool? = nil,
     startedAt: String = "2026-07-16T09:05:00Z",
     state: String? = nil,
     answeredBy: String? = nil,
@@ -1356,7 +1443,7 @@ private func previewCall(
         id: id,
         call_session_id: "sess-\(id)",
         caller_e164: callerE164,
-        contact_id: nil,
+        contact_id: contactId,
         contact_name: contactName,
         caller_name: callerName,
         phone_number_id: nil,
@@ -1367,12 +1454,14 @@ private func previewCall(
         screening_result: screening,
         stir_attestation: nil,
         voicemail_seconds: voicemailSeconds,
+        voicemail_transcript: transcript,
         answered_by_user_id: answeredBy,
         answered_by_name: nil,
         started_at: startedAt,
         state: state,
         answered_at: answeredAt,
-        ended_reason: endedReason
+        ended_reason: endedReason,
+        voicemail_heard: heard
     )
 }
 
@@ -1380,12 +1469,13 @@ private func previewCall(
     callLogFixture()
 }
 
-/// The call log as a screen reader meets it: a missed, an answered, an outbound,
-/// a voicemail and a screened-as-spam row. Shared by the preview and the #238
-/// accessibility audit.
+/// The call log as a screen reader meets it: somebody who rang three times, a new
+/// voicemail, an answered call, an outbound one nobody answered, a heard voicemail
+/// and a screened-as-spam row. Shared by the preview and the #238
+/// accessibility audit. `showsTextBackOffer` puts the offer to text missed callers back on top.
 @MainActor
 @ViewBuilder
-func callLogFixture() -> some View {
+func callLogFixture(showsTextBackOffer: Bool = false) -> some View {
     let service = CallsService(api: AppGraph().api)
     // Rows in the real list always carry their record menu (#712), which is what
     // takes the time's long-press, so the audit sees the row as people do.
@@ -1403,7 +1493,7 @@ func callLogFixture() -> some View {
         CallsFilterTabs(selected: .all, onSelect: { _ in })
             .padding(.horizontal, 18)
             .padding(.vertical, 10)
-        callLogFixtureRows(service: service, menu: menu)
+        callLogFixtureRows(service: service, menu: menu, showsTextBackOffer: showsTextBackOffer)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(BrandColor.canvas)
@@ -1414,58 +1504,118 @@ func callLogFixture() -> some View {
 }
 
 @MainActor
-private func callLogFixtureRows(service: CallsService, menu: [RecordAction]) -> some View {
+private func callLogFixtureRows(
+    service: CallsService, menu: [RecordAction], showsTextBackOffer: Bool
+) -> some View {
     // Built like the real list: each row gets its visible actions and its
     // ending, so the audit and its screenshots see what a person sees.
+    let newWords = [
+        "Good morning.", "The sink", "leaks again and", "there is water", "under the cabinet.",
+        "Can someone", "come by this afternoon?",
+    ].joined(separator: " ")
+    let heardWords = [
+        "Good morning,", "about the quote", "for the water heater:", "please go ahead", "with it.",
+    ].joined(separator: " ")
     let calls = [
         previewCall(
-            id: "c1",
+            id: "c1a",
             outcome: CallOutcome.missed,
-            contactName: "Dana Whitcomb",
+            contactId: "maria",
+            contactName: "Maria Alvarez",
+            startedAt: "2026-07-16T16:05:00Z",
+            endedReason: "caller_hung_up"
+        ),
+        previewCall(
+            id: "c1b",
+            outcome: CallOutcome.missed,
+            contactId: "maria",
+            contactName: "Maria Alvarez",
+            startedAt: "2026-07-16T15:50:00Z",
+            endedReason: "caller_hung_up"
+        ),
+        previewCall(
+            id: "c1c",
+            outcome: CallOutcome.missed,
+            contactId: "maria",
+            contactName: "Maria Alvarez",
+            startedAt: "2026-07-16T15:42:00Z",
             endedReason: "caller_hung_up"
         ),
         previewCall(
             id: "c2",
-            outcome: CallOutcome.answered,
-            callerName: "ARI B",
-            callerE164: "+14155550188",
-            forwardSeconds: 272,
-            endedReason: "answered"
+            outcome: CallOutcome.voicemail,
+            contactId: "priya",
+            contactName: "Priya Natarajan",
+            voicemailSeconds: 42,
+            transcript: newWords,
+            heard: false,
+            startedAt: "2026-07-16T14:20:00Z",
+            endedReason: "left_voicemail"
         ),
         previewCall(
             id: "c3",
             outcome: CallOutcome.answered,
-            direction: "outbound",
-            contactName: "Marta Reyes",
-            forwardSeconds: 58,
-            endedReason: "customer_hung_up"
+            contactId: "dana",
+            contactName: "Dana Whitcomb",
+            forwardSeconds: 272,
+            startedAt: "2026-07-15T18:30:00Z",
+            endedReason: "answered"
         ),
         previewCall(
-            id: "c4",
-            outcome: CallOutcome.voicemail,
-            callerE164: "+14155550134",
-            voicemailSeconds: 42,
-            endedReason: "left_voicemail"
+            id: "c4a",
+            outcome: CallOutcome.missed,
+            direction: "outbound",
+            contactId: "jake",
+            contactName: "Jake Turner",
+            startedAt: "2026-07-15T17:10:00Z",
+            endedReason: "no_answer"
+        ),
+        previewCall(
+            id: "c4b",
+            outcome: CallOutcome.missed,
+            direction: "outbound",
+            contactId: "jake",
+            contactName: "Jake Turner",
+            startedAt: "2026-07-15T17:02:00Z",
+            endedReason: "no_answer"
         ),
         previewCall(
             id: "c5",
+            outcome: CallOutcome.voicemail,
+            callerE164: "+14155550134",
+            voicemailSeconds: 18,
+            transcript: heardWords,
+            heard: true,
+            startedAt: "2026-07-14T19:15:00Z",
+            endedReason: "left_voicemail"
+        ),
+        previewCall(
+            id: "c6",
             outcome: CallOutcome.missed,
             callerE164: "+18005550100",
             screening: "spam_likely",
+            startedAt: "2026-07-14T16:45:00Z",
             endedReason: "no_answer_in_time"
         ),
     ]
+    let rows = foldCalls(calls)
+    let toReturn = callsToReturn(calls)
     return ScrollView {
-        PaperCard {
-            ForEach(calls, id: \.id) { call in
-                CallRow(
-                    call: call,
-                    service: service,
-                    companyId: "company-1",
-                    actions: menu
-                )
-                if call.id != calls.last?.id {
-                    RowDivider().padding(.leading, 64)
+        VStack(spacing: 14) {
+            if showsTextBackOffer { TextBackOffer(companyId: "company-1") {} }
+            PaperCard {
+                ForEach(rows) { row in
+                    CallRow(
+                        call: row.call,
+                        service: service,
+                        companyId: "company-1",
+                        actions: menu,
+                        waits: toReturn.contains(row.id),
+                        times: row.times
+                    )
+                    if row.id != rows.last?.id {
+                        RowDivider().padding(.leading, 64)
+                    }
                 }
             }
         }

@@ -3,12 +3,15 @@ package com.loonext.android.features.calls
 import com.loonext.android.core.model.Call
 import com.loonext.android.ui.common.CallActionsInput
 import com.loonext.android.ui.common.callActions
+import com.loonext.android.ui.common.previewCompany
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.telephony.AudioRoute
 import com.loonext.android.telephony.CallPhase
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.contentOrNull
@@ -146,7 +149,7 @@ class CallsLogicTest {
         val routed = voicemail.copy(routing = "after_hours")
 
         assertEquals("Manqué. L'appelant a raccroché", callOutcomeLabel(missed, locale))
-        assertEquals("Message vocal. Personne n'a répondu à temps", callOutcomeLabel(voicemail, locale))
+        assertEquals("Message vocal", callOutcomeLabel(voicemail, locale))
         assertEquals("Message vocal. Hors des heures, personne de garde", callOutcomeLabel(routed, locale))
         assertEquals("Répondu par Sam, 1 min 6 s", callOutcomeLabel(answered, locale))
         assertEquals("Sam a appelé, 1 min 6 s", callOutcomeLabel(answered.copy(direction = "outbound"), locale))
@@ -218,6 +221,91 @@ class CallsLogicTest {
         assertFalse(isActionableMiss(call(outcome = "missed", direction = "outbound")))
         assertFalse(isActionableMiss(call(outcome = "answered")))
         assertFalse(isActionableMiss(call(outcome = "missed").copy(returned = true)))
+        assertFalse(isActionableMiss(call(outcome = "missed").copy(opted_out = true)))
+    }
+
+    @Test
+    fun `nobody rings a stranger's likely spam back`() {
+        assertFalse(isActionableMiss(call(outcome = "missed", screening = "spam_likely")))
+        assertTrue(isActionableMiss(call(outcome = "missed", contactName = "Maria", screening = "spam_likely")))
+        assertEquals(setOf("c1"), callsToReturn(listOf(call(outcome = "voicemail", screening = "spam_likely"))))
+    }
+
+    @Test
+    fun `a caller with several calls has one to return, the newest`() {
+        val calls = listOf(
+            call(id = "3", outcome = "missed").copy(contact_id = "maria"),
+            call(id = "2", outcome = "voicemail").copy(contact_id = "maria"),
+            call(id = "leo", outcome = "missed", callerE164 = "+14155550123"),
+            call(id = "hidden", outcome = "missed"),
+            call(id = "hidden-too", outcome = "missed"),
+            call(id = "sam", outcome = "answered").copy(contact_id = "sam"),
+            call(id = "ana", outcome = "missed").copy(contact_id = "ana", returned = true),
+        )
+        assertEquals(setOf("3", "leo", "hidden", "hidden-too"), callsToReturn(calls))
+    }
+
+    private fun ring(id: String, change: Call.() -> Call = { this }) =
+        call(id = id, outcome = "missed").copy(contact_id = "maria", started_at = yesterdayAt(12)).change()
+
+    private fun yesterdayAt(hour: Int, daysAgo: Long = 1) =
+        LocalDate.now().minusDays(daysAgo).atTime(hour, 0).atZone(ZoneId.systemDefault()).toInstant().toString()
+
+    private fun folded(vararg calls: Call) = foldCalls(calls.toList()).map { (call, times) -> call.id to times }
+
+    @Test
+    fun `somebody who rings several times in a row is one row, the newest`() {
+        assertEquals(listOf("3" to 3), folded(ring("3"), ring("2"), ring("1")))
+        assertEquals(
+            listOf("2" to 2),
+            folded(ring("2") { copy(direction = "outbound") }, ring("1") { copy(direction = "outbound") }),
+        )
+        val number: Call.() -> Call = { copy(contact_id = null, caller_e164 = "+14155550123") }
+        assertEquals(listOf("2" to 2), folded(ring("2", number), ring("1", number)))
+    }
+
+    @Test
+    fun `anything else in between keeps its own row`() {
+        val others = mapOf<String, Call.() -> Call>(
+            "another caller" to { copy(contact_id = "leo") },
+            "a call to them" to { copy(direction = "outbound") },
+            "a voicemail" to { copy(outcome = "voicemail") },
+            "a talk" to { copy(outcome = "answered") },
+            "another day" to { copy(started_at = yesterdayAt(12, daysAgo = 2)) },
+        )
+        for ((why, change) in others) {
+            assertEquals(why, listOf("a" to 1, "b" to 1, "c" to 1), folded(ring("a"), ring("b", change), ring("c")).take(3))
+        }
+        val hidden: Call.() -> Call = { copy(contact_id = null) }
+        assertEquals(listOf("a" to 1, "b" to 1), folded(ring("a", hidden), ring("b", hidden)))
+        val talked: Call.() -> Call = { copy(outcome = "answered") }
+        assertEquals(listOf("a" to 1, "b" to 1), folded(ring("a", talked), ring("b", talked)))
+    }
+
+    @Test
+    fun `a folded row says how many times, and not why`() {
+        val missed = ring("a") { copy(ended_reason = "caller_hung_up") }
+        val unanswered = missed.copy(direction = "outbound")
+        assertEquals("Missed 3 times", callOutcomeLabel(missed, times = 3))
+        assertEquals("Called 2 times, no answer", callOutcomeLabel(unanswered, times = 2))
+        assertEquals("Manqué 3 fois", callOutcomeLabel(missed, MessageLocale.FR_CA, times = 3))
+        assertEquals("Appelé 2 fois, sans réponse", callOutcomeLabel(unanswered, MessageLocale.FR_CA, times = 2))
+        assertEquals("Missed. The caller hung up", callOutcomeLabel(missed))
+    }
+
+    @Test
+    fun `a voicemail is new until somebody hears it or talks to them`() {
+        val new = call(outcome = "voicemail").copy(voicemail_heard = false)
+        assertTrue(isNewVoicemail(new))
+        assertFalse(isNewVoicemail(new.copy(voicemail_heard = true)))
+        assertFalse(isNewVoicemail(new.copy(returned = true)))
+        assertFalse(isNewVoicemail(new.copy(direction = "outbound")))
+        assertFalse(isNewVoicemail(new.copy(outcome = "missed")))
+        assertFalse("one in the Trash", isNewVoicemail(withoutVoicemail(new)))
+        val older = Json.decodeFromString<Call>(
+            """{"id":"c1","call_session_id":"s1","outcome":"voicemail","direction":"inbound","started_at":"2026-07-15T12:00:00Z"}""",
+        )
+        assertFalse("an older server doesn't say", isNewVoicemail(older))
     }
 
     /**
@@ -747,6 +835,23 @@ class CallsLogicTest {
                 ringing = false,
             ),
         )
+    }
+
+    @Test
+    fun `texting missed callers back is offered to somebody who can turn it on and missed a call`() {
+        val company = previewCompany().copy(country = "CA")
+        val missed = listOf(call(outcome = "missed"))
+        assertTrue(offersTextBack(company, "owner", missed))
+        assertTrue(offersTextBack(company, "admin", missed))
+        assertFalse("a member", offersTextBack(company, "member", missed))
+        assertFalse("nobody missed", offersTextBack(company, "owner", listOf(call(outcome = "answered"))))
+        assertFalse("a call we made", offersTextBack(company, "owner", listOf(call(outcome = "missed", direction = "outbound"))))
+        assertFalse("spam", offersTextBack(company, "owner", listOf(call(outcome = "missed", screening = "spam_likely"))))
+        assertFalse("it is on", offersTextBack(company.copy(mctb_enabled = true), "owner", missed))
+        assertFalse("it was used and turned off", offersTextBack(company.copy(mctb_message = "Hi"), "owner", missed))
+        assertFalse("US texting isn't approved yet", offersTextBack(company.copy(country = "US"), "owner", missed))
+        val landline = company.numbers.map { it.copy(source = "hosted") }
+        assertFalse("only a landline", offersTextBack(company.copy(numbers = landline), "owner", missed))
     }
 
     @Test

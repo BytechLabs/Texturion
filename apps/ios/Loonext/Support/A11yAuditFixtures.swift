@@ -648,6 +648,8 @@ enum A11yFixtureData {
             if outcome == "voicemail" {
                 row["voicemail_seconds"] = 22
                 row["has_voicemail"] = true
+                row["voicemail_transcript"] = textWords
+                row["voicemail_heard"] = index != 2
             }
             return row
         }

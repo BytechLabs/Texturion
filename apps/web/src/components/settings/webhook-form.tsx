@@ -53,14 +53,11 @@ export function WebhookFormDialog({
   endpoint,
   open,
   onOpenChange,
-  onCancel,
   onCreated,
 }: {
   endpoint?: WebhookEndpoint;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Where Cancel goes, when it isn't out of the dialog. */
-  onCancel?: () => void;
   /** Hands over the signing key of a new connection. It is only ever sent once. */
   onCreated?: (secret: string) => void;
 }) {
@@ -68,7 +65,8 @@ export function WebhookFormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="flex max-h-[85vh] flex-col sm:max-w-md"
+        className="sm:max-w-md"
+        bodyClassName="flex flex-col"
         aria-describedby={undefined}
       >
         <DialogHeader>
@@ -76,7 +74,6 @@ export function WebhookFormDialog({
         </DialogHeader>
         <WebhookForm
           endpoint={endpoint}
-          onCancel={onCancel ?? (() => onOpenChange(false))}
           onSaved={(secret) => {
             onOpenChange(false);
             if (secret) onCreated?.(secret);
@@ -89,11 +86,9 @@ export function WebhookFormDialog({
 
 function WebhookForm({
   endpoint,
-  onCancel,
   onSaved,
 }: {
   endpoint?: WebhookEndpoint;
-  onCancel: () => void;
   onSaved: (secret?: string) => void;
 }) {
   const t = useT();
@@ -242,9 +237,6 @@ function WebhookForm({
       </div>
 
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onCancel}>
-          {t("webhooks.cancelAction")}
-        </Button>
         <Button type="submit" disabled={isSaving || url.trim() === "" || events.length === 0}>
           {t(isSaving ? "webhooks.savingAction" : "webhooks.saveAction")}
         </Button>

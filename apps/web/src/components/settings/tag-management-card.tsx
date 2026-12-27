@@ -188,9 +188,6 @@ function TagDialog({
                 {t("settingsMore.tagMergeInto")}
               </Button>
             )}
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t("common.cancel")}
-            </Button>
             <Button type="submit" disabled={update.isPending}>
               {update.isPending ? t("common.saving") : t("common.save")}
             </Button>
@@ -269,9 +266,6 @@ function MergeDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
           <Button
             disabled={into === "" || merge.isPending}
             onClick={() => {

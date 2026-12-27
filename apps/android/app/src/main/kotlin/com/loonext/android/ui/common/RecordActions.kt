@@ -415,11 +415,13 @@ data class CallActionsInput(
     val blocked: Boolean = false,
     /** #722: the server's call_back for this member; null keeps the checks above alone. */
     val allowedActions: List<String>? = null,
+    /** One we made is called again, not back. */
+    val isOutbound: Boolean = false,
 )
 
 fun callActions(input: CallActionsInput): List<RecordAction> = listOf(
     RecordAction(
-        CallActionId.CALL_BACK, "recordMenu.callBack", ActionGroup.PRIMARY,
+        CallActionId.CALL_BACK, if (input.isOutbound) "recordMenu.call" else "recordMenu.callBack", ActionGroup.PRIMARY,
         allowed = (input.hasConversation || input.hasContact || !input.callerE164.isNullOrBlank()) &&
             input.allowedActions.allows("call_back"),
     ),

@@ -186,8 +186,8 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
 
   // Templates
   entry("templates", "templates-list",
-    ["Templates", "quick replies", "canned replies", "snippets", "saved replies", "macros"],
-    ["Modèles", "réponses rapides", "réponses préenregistrées", "extraits", "macros"]),
+    ["Saved replies", "templates", "quick replies", "canned replies", "snippets", "macros"],
+    ["Réponses enregistrées", "modèles", "réponses rapides", "réponses préenregistrées", "extraits", "macros"]),
   entry("templates", "tags",
     ["Tags", "labels", "categories", "colors"],
     ["Étiquettes", "libellés", "catégories", "couleurs"]),

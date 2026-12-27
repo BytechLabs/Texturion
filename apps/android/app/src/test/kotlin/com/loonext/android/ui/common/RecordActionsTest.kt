@@ -245,6 +245,15 @@ class RecordActionsTest {
     }
 
     @Test
+    fun `a call we made is called again and not back`() {
+        fun label(isOutbound: Boolean) = callActions(
+            CallActionsInput(true, true, "+14165550100", hasVoicemail = false, canDelete = false, isOutbound = isOutbound),
+        ).first().labelKey
+        assertEquals("recordMenu.call", label(isOutbound = true))
+        assertEquals("recordMenu.callBack", label(isOutbound = false))
+    }
+
+    @Test
     fun `a caller can be blocked and unblocked by someone who may, where there is a number`() {
         fun list(number: String?, blocked: Boolean, canBlock: Boolean = true) = callActions(
             CallActionsInput(

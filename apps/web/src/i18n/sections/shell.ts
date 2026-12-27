@@ -39,7 +39,7 @@ export const shellEn = {
     "catch up on its own once you’re back.",
   sessionExpired: "Your session has expired. Sign in again to continue.",
   goToSignIn: "Go to sign in",
-  newConversation: "New conversation",
+  newConversation: "New text",
 
   // ── The account, the workspace ───────────────────────────────────────────
   you: "You",
@@ -214,7 +214,7 @@ export const shellEn = {
   // ── The command palette ──────────────────────────────────────────────────
   paletteTitle: "Command palette",
   paletteDescription:
-    "Jump to a conversation, contact, task, file, template, or page, or act " +
+    "Jump to a conversation, contact, task, file, saved reply, or page, or act " +
     "on the open conversation",
   paletteSearchPlaceholder: "Search everything",
   noMatches: "No matches.",
@@ -239,11 +239,11 @@ export const shellEn = {
   statusWaiting: "Waiting on them",
   statusClosed: "Closed",
   markedStatus: "Marked {status}",
-  groupConversations: "Conversations",
+  groupConversations: "Texts",
   searchSeeAll: "See all in Inbox",
   groupAttachments: "Attachments",
   groupVoicemails: "Voicemails",
-  groupTemplates: "Templates",
+  groupTemplates: "Saved replies",
   groupActions: "Actions",
   groupGoTo: "Go to",
   chipNote: "Note",
@@ -339,6 +339,8 @@ export const shellEn = {
   filterMissed: "Missed",
   filterVoicemail: "Voicemail",
   filterCalls: "Filter calls",
+  textBackOfferBody: "When nobody answers, the caller gets this text.",
+  textBackOn: "Missed calls get a text now",
   recentCalls: "Recent calls",
   callsLoadFailed: "Couldn't load your calls.",
   checkConnection: "Check your connection and try again.",
@@ -396,7 +398,7 @@ export const shellEn = {
   voicemailRecording: "Voicemail recording",
   voicemailLoadFailed: "Couldn't load. Retry",
   playVoicemail: "Play voicemail",
-  playVoicemailWithLength: "Play voicemail ({duration})",
+  playVoicemailWithLength: "Play ({duration})",
   spamLikely: "Spam likely",
   copyTranscript: "Copy transcript",
   transcriptCopied: "Transcript copied.",
@@ -455,7 +457,7 @@ export const shellFr: Translated<typeof shellEn> = {
     "se remettra à jour tout seul dès votre retour.",
   sessionExpired: "Votre session a expiré. Reconnectez-vous pour continuer.",
   goToSignIn: "Aller à la connexion",
-  newConversation: "Nouvelle conversation",
+  newConversation: "Nouveau texto",
 
   you: "Vous",
   signOut: "Se déconnecter",
@@ -609,8 +611,8 @@ export const shellFr: Translated<typeof shellEn> = {
 
   paletteTitle: "Palette de commandes",
   paletteDescription:
-    "Accédez à une conversation, un contact, une tâche, un fichier, un " +
-    "modèle ou une page, ou agissez sur la conversation ouverte",
+    "Accédez à une conversation, un contact, une tâche, un fichier, une " +
+    "réponse enregistrée ou une page, ou agissez sur la conversation ouverte",
   paletteSearchPlaceholder: "Rechercher partout",
   noMatches: "Aucun résultat.",
   searching: "Recherche…",
@@ -635,11 +637,11 @@ export const shellFr: Translated<typeof shellEn> = {
   statusWaiting: "En attente du client",
   statusClosed: "Fermée",
   markedStatus: "Marquée {status}",
-  groupConversations: "Conversations",
+  groupConversations: "Textos",
   searchSeeAll: "Tout voir dans la boîte de réception",
   groupAttachments: "Pièces jointes",
   groupVoicemails: "Messages vocaux",
-  groupTemplates: "Modèles",
+  groupTemplates: "Réponses enregistrées",
   groupActions: "Actions",
   groupGoTo: "Aller à",
   chipNote: "Note",
@@ -732,6 +734,8 @@ export const shellFr: Translated<typeof shellEn> = {
   filterMissed: "Manqués",
   filterVoicemail: "Messages vocaux",
   filterCalls: "Filtrer les appels",
+  textBackOfferBody: "Quand personne ne répond, l'appelant reçoit ce texto.",
+  textBackOn: "Les appels manqués reçoivent maintenant un texto",
   recentCalls: "Appels récents",
   callsLoadFailed: "Impossible de charger vos appels.",
   checkConnection: "Vérifiez votre connexion et réessayez.",
@@ -785,7 +789,7 @@ export const shellFr: Translated<typeof shellEn> = {
   voicemailRecording: "Enregistrement du message vocal",
   voicemailLoadFailed: "Chargement impossible. Réessayer",
   playVoicemail: "Écouter le message vocal",
-  playVoicemailWithLength: "Écouter le message vocal ({duration})",
+  playVoicemailWithLength: "Écouter ({duration})",
   spamLikely: "Probablement du pourriel",
   copyTranscript: "Copier la transcription",
   transcriptCopied: "Transcription copiée.",

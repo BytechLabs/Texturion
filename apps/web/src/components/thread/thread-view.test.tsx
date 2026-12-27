@@ -124,7 +124,6 @@ vi.mock("./composer", () => ({ Composer: () => <div data-testid="composer" /> })
 vi.mock("./composer-banners", () => ({ ComposerBannerCard: () => <div data-testid="banner" /> }));
 vi.mock("./alert-banner", () => ({ AlertBanner: () => null }));
 vi.mock("./scheduled-strip", () => ({ ScheduledStrip: () => null }));
-vi.mock("./their-time", () => ({ TheirTime: () => null }));
 vi.mock("./attachments-gallery", () => ({ AttachmentsGallery: () => null }));
 vi.mock("@/components/thread/presence-strip", () => ({ PresenceStrip: () => null }));
 vi.mock("@/components/thread/spam-suspected-banner", () => ({

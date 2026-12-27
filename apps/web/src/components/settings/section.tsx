@@ -51,7 +51,7 @@ export function SettingsPage({
           <ChevronLeft className="size-4" strokeWidth={1.75} aria-hidden />
           {t("settingsMore.settingsHeading")}
         </Link>
-        <PageHeader title={title} description={description} secondary={actions} />
+        <PageHeader className="gap-y-4" title={title} description={description} secondary={actions} />
       </div>
       {children}
     </div>

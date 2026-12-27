@@ -186,7 +186,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             let row = app.descendants(matching: .any)
                 .matching(NSPredicate(
                     format: "label CONTAINS %@ AND NOT (label BEGINSWITH %@) AND NOT (label BEGINSWITH %@)",
-                    "Dana Whitcomb", "Call back", "Message"
+                    "Maria Alvarez", "Call back", "Message"
                 ))
                 .firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 20), "the first call row never appeared")
@@ -578,7 +578,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             XCTAssertTrue(app.frame.contains(filter.frame), "\(filter.label) extends outside the display")
         }
         filters[1].tap()
-        let row = element(app, labelContains: "Dana Whitcomb")
+        let row = element(app, labelContains: "Maria Alvarez")
         XCTAssertTrue(row.waitForExistence(timeout: 20))
         XCTAssertGreaterThanOrEqual(row.frame.minX, app.frame.minX)
         XCTAssertLessThanOrEqual(row.frame.maxX, app.frame.maxX)

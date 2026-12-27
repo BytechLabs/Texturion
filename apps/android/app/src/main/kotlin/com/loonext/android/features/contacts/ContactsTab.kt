@@ -1,5 +1,6 @@
 package com.loonext.android.features.contacts
 
+import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.SecondaryButton
@@ -123,6 +124,8 @@ import com.loonext.android.features.shell.LocalShellPageActive
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.selectableRow
+import com.loonext.android.ui.common.BlockedBadge
+import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.PickedMark
 import com.loonext.android.ui.common.pickedRowColor
 import com.loonext.android.ui.common.stepsAside
@@ -369,6 +372,11 @@ private fun ContactListScreen(
     var workspaceTags by remember(companyId) { mutableStateOf<List<Tag>>(emptyList()) }
     LaunchedEffect(companyId, refreshKey) {
         runCatching { mutations.tags(companyId) }.onSuccess { workspaceTags = it.data }
+    }
+    var blockedPhones by remember(companyId) { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(companyId, refreshKey) {
+        runCatching { MessagingRepository(graph.api).blockedSenders(companyId) }
+            .onSuccess { rows -> blockedPhones = rows.mapTo(mutableSetOf()) { it.phone_e164 } }
     }
     val narrowed = fieldFilter != null || tagFilter != null
     var fieldDefs by remember(companyId) { mutableStateOf<List<ContactFieldDef>>(emptyList()) }
@@ -888,6 +896,7 @@ private fun ContactListScreen(
                                                 },
                                                 onHold = { selection.toggle(contact.id) },
                                                 isPicked = isPicked.takeIf { selecting },
+                                                blocked = contact.phone_e164 in blockedPhones,
                                             )
                                             if (index != rows.lastIndex) {
                                                 RowDivider(Modifier.padding(horizontal = 15.dp))
@@ -1340,6 +1349,7 @@ internal fun ContactRow(
     onHold: () -> Unit,
     /** Null outside of picking, when the row opens the contact. */
     isPicked: Boolean? = null,
+    blocked: Boolean = false,
 ) {
     val phone = formatPhone(contact.phone_e164)
     val name = contact.name?.ifBlank { null } ?: phone
@@ -1390,6 +1400,8 @@ internal fun ContactRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (blocked) BlockedBadge()
+                    if (contact.opted_out) OptedOutBadge()
                     val tags = contact.tags.take(ROW_TAGS_SHOWN)
                     tags.forEachIndexed { index, tag ->
                         Row(
@@ -1411,13 +1423,6 @@ internal fun ContactRow(
                                 )
                             }
                         }
-                    }
-                    if (contact.opted_out) {
-                        DsChip(
-                            t("contactsTasks.optedOut"),
-                            container = MaterialTheme.colorScheme.errorContainer,
-                            content = MaterialTheme.colorScheme.onErrorContainer,
-                        )
                     }
                 }
                 if (name == phone) LastActive()

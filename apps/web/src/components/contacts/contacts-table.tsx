@@ -11,7 +11,7 @@ import { roleHasCapability } from "@loonext/shared";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
-import { Badge } from "@/components/ui/badge";
+import { ContactSigns } from "@/components/blocked/contact-signs";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
@@ -148,7 +148,7 @@ function ContactRowView({
   const tags = contact.tags ?? [];
   // A contact with no name goes by its number, which is then on the row already.
   const number = contact.name?.trim() ? (
-    <CopyablePhoneNumber number={contact.phone_e164} />
+    <CopyablePhoneNumber number={contact.phone_e164} inRow />
   ) : null;
 
   // Starts the detail read before the route lands, so the page opens on it.
@@ -174,7 +174,7 @@ function ContactRowView({
   return (
     <ContactRowMenu contact={contact}>
       <TableRow
-        className={cn("group/row cursor-pointer", selected && PICKED_ROW_CLASS)}
+        className={cn("group/row group/phone cursor-pointer", selected && PICKED_ROW_CLASS)}
         onFocus={prefetch}
         onTouchStart={prefetch}
         onPointerEnter={(event) => {
@@ -237,11 +237,7 @@ function ContactRowView({
             >
               {name}
             </Link>
-            {contact.opted_out && (
-              <Badge variant="outline" className="border-destructive text-foreground">
-                {t("contacts.optedOut")}
-              </Badge>
-            )}
+            <ContactSigns contact={contact} />
             {tags.slice(0, TAGS_ON_ROW).map((tag) => (
               <span
                 key={tag.id}

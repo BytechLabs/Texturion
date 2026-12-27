@@ -794,12 +794,12 @@ private let settingsBillingEn: [String: String] = [
 
     "settings.changePlanUpgradeTitle": "Upgrade to Pro?",
     "settings.changePlanUpgradeBody":
-        "The upgrade happens right away. You're charged the prorated difference for "
-        + "the rest of this period, and your allowances go up immediately.",
+        "You have Pro right away. Today you pay the difference for the rest of "
+        + "this billing period.",
     "settings.changePlanUpgradeAction": "Upgrade now",
     "settings.changePlanDowngradeTitle": "Switch to Starter?",
     "settings.changePlanDowngradeBody":
-        "Starter is smaller, so your workspace has to fit it first.",
+        "Starter has less texting, and your workspace has to fit it first.",
     "settings.changePlanDowngradeAction": "Schedule the switch",
     "settings.downgradeNumbersOkOne": "✓ 1 phone number. You're set.",
     "settings.downgradeNumbersOk": "✓ {numbers} phone numbers. You're set.",
@@ -816,8 +816,7 @@ private let settingsBillingEn: [String: String] = [
         "✗ Starter includes {seats} members; you have {have} active. Deactivate "
         + "{excess} under Settings › Team first.",
     "settings.downgradeTiming":
-        "The change happens at the end of your current period. You keep Pro until "
-        + "then, and nothing is refunded mid-period.",
+        "You keep Pro until this billing period ends. Nothing is refunded.",
 
     "settings.prepaidPaidUpFront": "Paid up front: {amount}",
     "settings.prepaidMonthsUsed": "Months used: {months} of 12",
@@ -936,13 +935,12 @@ private let settingsBillingFr: [String: String] = [
 
     "settings.changePlanUpgradeTitle": "Passer à Pro ?",
     "settings.changePlanUpgradeBody":
-        "La mise à niveau se fait immédiatement. Vous êtes facturé la différence au "
-        + "prorata pour le reste de cette période, et vos allocations augmentent tout "
-        + "de suite.",
+        "Vous avez Pro tout de suite. Aujourd'hui, vous payez la différence pour "
+        + "le reste de cette période de facturation.",
     "settings.changePlanUpgradeAction": "Passer à Pro maintenant",
     "settings.changePlanDowngradeTitle": "Passer à Starter ?",
     "settings.changePlanDowngradeBody":
-        "Starter est plus petit : votre espace de travail doit d'abord y entrer.",
+        "Starter a moins de textos, et votre espace de travail doit d'abord y entrer.",
     "settings.changePlanDowngradeAction": "Planifier le changement",
     "settings.downgradeNumbersOkOne": "✓ 1 numéro de téléphone. Tout est bon.",
     "settings.downgradeNumbersOk": "✓ {numbers} numéros de téléphone. Tout est bon.",
@@ -960,8 +958,8 @@ private let settingsBillingFr: [String: String] = [
         "✗ Starter comprend {seats} membres ; vous en avez {have} actifs. "
         + "Désactivez-en {excess} sous Paramètres › Équipe d'abord.",
     "settings.downgradeTiming":
-        "Le changement prend effet à la fin de votre période en cours. Vous gardez "
-        + "Pro jusque-là, et rien n'est remboursé en cours de période.",
+        "Vous gardez Pro jusqu'à la fin de cette période de facturation. Rien "
+        + "n'est remboursé.",
 
     "settings.prepaidPaidUpFront": "Payé d'avance : {amount}",
     "settings.prepaidMonthsUsed": "Mois utilisés : {months} sur 12",
@@ -1072,6 +1070,7 @@ private let settingsBillingFr: [String: String] = [
 /// the English table. Editing an English value below is editing what those
 /// guards compare against `packages/shared` — do it on purpose or not at all.
 private let settingsCoreEn: [String: String] = [
+    "misc.turnOn": "Turn on",
     "misc.ownershipDetailAcceptOffer":
         "You take on billing, the spending cap and your numbers, and the current owner becomes an admin. The offer expires {when}.",
     "misc.ownershipDetailBackupStanding":
@@ -1440,6 +1439,7 @@ private let settingsCoreEn: [String: String] = [
 /// The French for the block above. Same keys, same {tokens} — `AppStringsTests`
 /// checks both, in both directions.
 private let settingsCoreFr: [String: String] = [
+    "misc.turnOn": "Activer",
     "misc.ownershipDetailAcceptOffer":
         "Vous prenez en charge la facturation, le plafond de dépenses et vos numéros, et le propriétaire actuel devient administrateur. L'offre expire {when}.",
     "misc.ownershipDetailBackupStanding":

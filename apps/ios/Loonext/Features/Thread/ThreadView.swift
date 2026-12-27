@@ -1119,6 +1119,17 @@ private struct ThreadBody: View {
                             proxy.scrollTo(first.key, anchor: .bottom)
                         }
                     }
+                    // What you put off comes into view the same way: no notice repeats it.
+                    .onChange(of: controller.justScheduled?.id) { _, id in
+                        guard id != nil, let row = controller.justScheduled else { return }
+                        AccessibilityNotification.Announcement(scheduledWords(row, locale: appLocale)).post()
+                        Task {
+                            await controller.jumpToLatest()
+                            if let first = timeline.first {
+                                withAnimation { proxy.scrollTo(first.key, anchor: .bottom) }
+                            }
+                        }
+                    }
                     // "New message ↓" pill when an inbound lands while scrolled up.
                     .onChange(of: controller.newInboundTick) { _, tick in
                         guard tick > 0, !controller.awayFromNewest else { return }

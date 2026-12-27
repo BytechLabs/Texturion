@@ -55,7 +55,8 @@ function CommandDialog({
       <DialogContent
         // Held by its top edge: the box typed in stays put as results come and
         // go, and a phone's keyboard doesn't cover it.
-        className={cn("top-[12%] translate-y-0 overflow-hidden p-0", className)}
+        className={cn("top-[12%] translate-y-0", className)}
+        bodyClassName="overflow-hidden p-0"
         showCloseButton={showCloseButton}
       >
         {/* Inside DialogContent so the (portalled) title/description mount only
@@ -67,7 +68,7 @@ function CommandDialog({
             {description ?? t("misc.commandPaletteDescription")}
           </DialogDescription>
         </DialogHeader>
-        <Command {...commandProps} className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5">
+        <Command {...commandProps} className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]>svg]:h-5 [&_[cmdk-item]>svg]:w-5">
           {children}
         </Command>
       </DialogContent>

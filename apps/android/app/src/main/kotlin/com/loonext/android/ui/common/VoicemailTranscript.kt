@@ -44,8 +44,7 @@ import com.loonext.android.core.i18n.t
  *
  * So: pass the surrounding row's own action whenever an ancestor is clickable.
  * Leaving it null is correct ONLY where nothing above this is tappable, which is
- * true of the contact detail's player row and of a thread event line with no
- * destination.
+ * true of the call's own page and of a thread event line with no destination.
  *
  * ## Why it confirms itself
  *

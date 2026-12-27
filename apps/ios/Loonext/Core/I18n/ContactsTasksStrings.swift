@@ -360,7 +360,6 @@ enum ContactsTasksStrings {
             // The filtered-empty list (#291). NOT `contactsEmpty`: under a
             // filter those customers are excluded, not missing.
             "contactsTasks.filterEmptyTitle": "Nobody matches that yet",
-            "contactsTasks.optedOut": "Opted out",
             "contactsTasks.contactGone": "This contact doesn't exist or was removed.",
 
             // Who put this record here, and who last touched it (#191)
@@ -1166,7 +1165,6 @@ enum ContactsTasksStrings {
             "contactsTasks.sortBy": "Trier par",
             // La liste vidée par un filtre (#291)
             "contactsTasks.filterEmptyTitle": "Personne ne correspond pour l'instant",
-            "contactsTasks.optedOut": "Désabonné",
             "contactsTasks.contactGone": "Ce client n'existe pas ou a été supprimé.",
 
             // Qui a créé cette fiche, et qui l'a modifiée en dernier (#191)

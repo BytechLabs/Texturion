@@ -107,7 +107,7 @@ export function NewTaskDialog() {
         if (!open) setContext(null);
       }}
     >
-      <DialogContent aria-describedby={undefined} className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain sm:max-w-md">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("tasks.newTask")}</DialogTitle>
         </DialogHeader>

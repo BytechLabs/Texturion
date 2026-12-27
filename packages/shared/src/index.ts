@@ -846,6 +846,7 @@ export {
   SCHEDULED_PRESET_HOUR,
   SCHEDULED_SEND_COPY,
   isScheduledMessageLive,
+  nextMorning,
   schedulePresets,
   type SchedulePresetKey,
   scheduledClockProvenance,

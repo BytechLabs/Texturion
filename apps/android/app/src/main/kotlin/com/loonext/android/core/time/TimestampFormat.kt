@@ -77,10 +77,10 @@ object TimestampFormat {
     }
 
     fun compactWallHour(hour: Int, locale: String?): String {
-        if (locale == MessageLocale.FR_CA) return "$hour h"
+        if (locale == MessageLocale.FR_CA) return "$hour\u00A0h"
         val twelve = if (hour % 12 == 0) 12 else hour % 12
-        val suffix = if (hour < 12) "am" else "pm"
-        return "$twelve$suffix"
+        val suffix = if (hour < 12) "AM" else "PM"
+        return "$twelve\u00A0$suffix"
     }
 
     fun weekday(day: DayOfWeek, locale: String? = null): String =

@@ -43,7 +43,7 @@ function failed(element: HTMLAudioElement) {
 
 function open() {
   const view = render(player());
-  fireEvent.click(screen.getByRole("button", { name: /Play voicemail/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Play/ }));
   return view;
 }
 

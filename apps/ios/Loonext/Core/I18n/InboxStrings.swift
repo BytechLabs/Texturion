@@ -135,7 +135,7 @@ enum InboxStrings {
             "inbox.searchNotePrefix": "Note, ",
             "inbox.searchLoadingMore": "Loading…",
             "inbox.searchMoreResults": "More results",
-            "inbox.searchHeadingConversations": "Conversations",
+            "inbox.searchHeadingConversations": "Texts",
             "inbox.searchHeadingContacts": "Contacts",
             "inbox.searchHeadingTasks": "Tasks",
             "inbox.searchHeadingAttachments": "Attachments",
@@ -245,7 +245,7 @@ enum InboxStrings {
                 "Open a conversation and reply. It goes out from the business number, and the whole crew can see it.",
             "inbox.startedMemberNoteLabel": "Leave a note for the crew",
             "inbox.startedMemberNoteHint":
-                "Switch the composer to Note. Notes stay inside the app. The customer never sees them.",
+                "Switch the message box to Note. Notes stay inside the app. The customer never sees them.",
             "inbox.startedMemberDoneLabel": "Mark something done",
             "inbox.startedMemberDoneHint":
                 "Tick a message off when it is handled, so the rest of the crew knows nobody needs to chase it.",
@@ -548,7 +548,7 @@ enum InboxStrings {
             "inbox.searchNotePrefix": "Note, ",
             "inbox.searchLoadingMore": "Chargement…",
             "inbox.searchMoreResults": "Plus de résultats",
-            "inbox.searchHeadingConversations": "Conversations",
+            "inbox.searchHeadingConversations": "Textos",
             "inbox.searchHeadingContacts": "Contacts",
             "inbox.searchHeadingTasks": "Tâches",
             "inbox.searchHeadingAttachments": "Pièces jointes",

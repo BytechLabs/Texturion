@@ -318,12 +318,11 @@ describe("/contacts/[id] Message action (#73)", () => {
     expect(html).toContain('href="/inbox/new?contact=c-1"');
   });
 
-  it("keeps the Message action available for an opted-out contact", () => {
-    // The composer's own opt-out banner does the honest gating; the entry point
-    // stays so the user can still open the (blocked) thread and see why.
+  it("offers no text and no call to somebody who opted out", () => {
     state.contact = contact({ opted_out: true });
     const html = render("c-1");
-    expect(html).toContain('href="/inbox/new?contact=c-1"');
+    expect(html).not.toContain("/inbox/new?contact=c-1");
+    expect(html).not.toContain('aria-label="Call ');
     expect(html).toContain("Opted out");
   });
 

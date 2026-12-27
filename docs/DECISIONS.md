@@ -11941,6 +11941,7 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **The task list has one row under its title**: whose tasks, and search and filter. A task nobody has shows nothing where the initials go: its menu and the task itself assign it, and so does pointing at the row on a computer. Under Today and Tomorrow a row says only the time, and under Overdue only the date. Anywhere without that heading a late task says "Was due", so its colour isn't the only sign.
 - **The inbox starts with what it shows**, such as "All", in the place of a title. Saved views are in that same list, under the built-in ones, with "Save these filters" only while filters are on. The button that held them is gone. While one is on, its name says what is filtered and no second row repeats it.
 - **Unread has one sign**, the bold name with a dot by the time.
+- **A search looks through everything**, so while it runs the list's name and its filters are gone. They are back once it is cleared. A contact it finds is one row that opens the conversation, or their own page when they opted out and there is none. Everything it finds says who is blocked or opted out.
 - A row stays shaded while its menu is open, so it is clear which one the menu is for.
 
 ## D290 - a quote reminds the customer by itself (amends D223)
@@ -11983,3 +11984,32 @@ A painter asked for "a price" often has two or three: a repair or a new one, one
 - When the customer says yes on the phone, "They said yes" asks which price.
 - An app that knows only one price can still change such a quote. It then has that one price.
 - These are whole prices to pick between, not lines that add up.
+- **A saved text is a "saved reply" everywhere**, in every client, on the website and in the history, in place of "template" (amends D255). In the message box a saved reply is one row to press, with no button on it. Its form asks for a category only once there is one, or from ten saved replies on.
+- **One call back for each person.** Only somebody's newest missed call or voicemail is marked and has Call back, on the calls list and on their page. A call the carrier marked as likely spam has neither, unless they are in Contacts or left a voicemail.
+- **At night the text can wait with one press.** Where the message box says how late it is for the customer, "Send at 8 AM" stands beside it and sends what is written in their next morning. The note is one short line: "about" says that the hour may come from their area code, and only when we don't know their time zone does it say so, with the way to set it. The waiting text says by itself when it goes: it comes into view when it is put off, is read out, and no notice repeats it. The line under it has the arrow of something that opens, and opens the same menu as the text.
+- **A dialog has one way out.** A question has Cancel and no cross. A form, a picker or a list has the cross and no Cancel. Pressing outside and Escape close both, as before.
+
+## D279 - Calls says what is new, and one caller is one row (amends D174, D264)
+
+- **Somebody who rings three times in a row is one row**, "Missed 3 times", in Calls and on their own page. The same goes for calling them without an answer. Only calls nobody picked up fold, and only within a day, because they hold nothing but their time. A talk and a voicemail keep a row each.
+- **A voicemail nobody has heard is marked like an unread text**: the bold name with a dot by the time, and "New voicemail". It plays in the row, with what they want under it.
+- **The first person to play it, or to open the call with its words on the screen, makes it heard for the whole crew.** It is the business's voicemail, and two people calling the same customer back is what the mark prevents. Talking to them settles it too.
+- **A heard voicemail is a plain row** with its first words. It plays on the call's page.
+- The server notes it when the recording or the page is fetched, so no app can forget to. Voicemails from before this count as heard.
+- **Somebody who opted out says so in Calls too, and has no Call back.** The server refuses that call, so the button could only fail.
+
+## D280 - Calls offers to text missed callers back, with our words (amends D26, D162)
+
+Texting a missed caller back is off until somebody turns it on, and it sat in Settings where few people look. A missed call is the moment it matters.
+
+- **Calls has one offer**, "Text back missed calls", with a cross. An owner or admin sees it when somebody rang and nobody answered, the setting is off, and the text could go out: their number is ours and texting is approved.
+- **The exact text is shown before anything is turned on.** It is our default with the business's name in it. The owner can change the words in Settings, and no longer has to write them first.
+- **Once put away, it stays away on that device.** A business with words of its own used the setting and turned it off, so it isn't offered there.
+- It is the only offer on Calls. Android's line at the end of the list, which said that the setting was on, is gone.
+
+## D281 - every month in the apps starts its weeks on Monday
+
+The Planner runs from Monday to Sunday, and the month somebody picks a day in started on Sunday on a phone set to America or Canada. A tap one column off booked the wrong day.
+
+- **Both phones start every month on Monday**, whatever the phone's region is. Dates are still written the phone's way. The website's date fields are the browser's own and follow the computer.
+- On Android the month is also in the app's language when that differs from the phone's.

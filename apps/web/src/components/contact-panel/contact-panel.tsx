@@ -10,7 +10,7 @@ import { roleHasCapability, suggestExistingTag } from "@loonext/shared";
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import { StatusPill } from "@/components/inbox/status-pill";
-import { Badge } from "@/components/ui/badge";
+import { OptedOutBadge } from "@/components/blocked/blocked-badge";
 import { Button } from "@/components/ui/button";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import {
@@ -177,7 +177,7 @@ export function ContactPanel({
           </p>
           {contact.opted_out && (
             <div className="flex flex-wrap items-center gap-2 px-2 pt-1.5">
-              <Badge variant="destructive">{t("contacts.optedOut")}</Badge>
+              <OptedOutBadge />
               {/* #407: a STOP the customer sent is a carrier block that only
                   they can lift, so it gets an explanation instead of a
                   button. */}

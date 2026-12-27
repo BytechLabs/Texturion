@@ -2,7 +2,7 @@
 
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { pendingIdentificationSuffix } from "@loonext/shared";
+import { pendingIdentificationSuffix, sameClock } from "@loonext/shared";
 import { ArrowLeft, Clock, FileText, Paperclip, Send, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -14,6 +14,7 @@ import { AttachmentChips, fileToBase64, MediaErrors, MergeFieldPreview, SegmentM
 import type { DraftAttachment } from '@/components/thread/composer';
 import { QuietHoursConfirm, SendLaterDialog, SendLaterMenuItems } from "@/components/thread/send-later-menu";
 import { TemplatePicker } from "@/components/thread/template-picker";
+import { ContactSigns } from "@/components/blocked/contact-signs";
 import { Button } from "@/components/ui/button";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -46,7 +47,7 @@ import { useUsage } from "@/lib/api/usage";
 import { isFilePaste } from "@/lib/attachments/clipboard";
 import { MMS_ACCEPT, MMS_MAX_MEDIA_ITEMS } from "@/lib/attachments/mms";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
-import { formatTimestamp } from "@/lib/format/time";
+import { formatScheduledTime } from "@/lib/format/time";
 import { inboxHref } from "@/lib/inbox/thread-href";
 import { cn } from "@/lib/utils";
 import { uuidOrNull } from "@/lib/uuid";
@@ -278,8 +279,8 @@ export function NewConversation() {
    * the moment of sending, which the server checks again anyway.
    */
   const localClock = useMemo(
-    () => (destinationE164 ? destinationLocalClock(destinationE164) : null),
-    [destinationE164],
+    () => (destinationE164 ? destinationLocalClock(destinationE164, undefined, t.locale) : null),
+    [destinationE164, t.locale],
   );
   const sendLaterClock = destinationE164
     ? composeDestinationClock(destinationE164, recipient?.kind === "contact" ? recipient.contact.timezone : null)
@@ -397,9 +398,6 @@ export function NewConversation() {
         bodyRef.current = "";
         setBody("");
         clearDraft(NEW_CONVERSATION_DRAFT);
-        if (sendAt) {
-          toast.success(t("thread.scheduledFor", { when: formatTimestamp(sendAt, { style: "long", t }) }));
-        }
         router.push(inboxHref({ conversationId: conversation.id, listQuery }));
       },
       onError: (error) => {
@@ -469,7 +467,7 @@ export function NewConversation() {
           </Link>
         </Button>
         <h1 className="flex-1 text-sm font-semibold text-foreground">
-          {t("inbox.composeTitle")}
+          {t("inbox.newTextAction")}
         </h1>
         <Button
           asChild
@@ -502,13 +500,17 @@ export function NewConversation() {
                 <span className="font-medium">
                   {recipient.kind === "contact"
                     ? contactDisplayName(recipient.contact)
-                    : <CopyablePhoneNumber number={recipient.e164} />}
+                    : formatPhone(recipient.e164)}
                 </span>
-                {recipient.kind === "contact" && (
-                  <span className="tabular-nums text-muted-foreground">
-                    <CopyablePhoneNumber number={selectedNumber ?? recipient.contact.phone_e164} />
-                  </span>
+                {recipient.kind === "contact" && recipient.contact.name?.trim() && (
+                  <OnlyNumber contact={recipient.contact} />
                 )}
+                {/* Opted out is a sentence over Send, so only the other sign is needed here. */}
+                <ContactSigns
+                  contact={{
+                    phone_e164: recipient.kind === "contact" ? recipient.contact.phone_e164 : recipient.e164,
+                  }}
+                />
                 <button
                   type="button"
                   onClick={() => setRecipient(null)}
@@ -607,7 +609,7 @@ export function NewConversation() {
                   className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-md border border-border bg-popover"
                 >
                   {contactRows.map((contact, index) => (
-                    <div key={contact.id} className="flex items-center">
+                    <div key={contact.id} className="group/phone flex items-center">
                       <button
                         type="button"
                         id={recipientOptionId(listboxId, index)}
@@ -617,18 +619,21 @@ export function NewConversation() {
                         onClick={() => selectContact(contact)}
                         onMouseMove={() => setActiveIndex(index)}
                         className={cn(
-                          "flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors duration-150 ease-out hover:bg-app-hover",
+                          "flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-sm transition-colors duration-150 ease-out hover:bg-app-hover",
                           index === active && "bg-secondary/60",
                         )}
                       >
                         <span className="truncate font-medium">
                           {contactDisplayName(contact)}
                         </span>
-                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                          {formatPhone(contact.phone_e164)}
-                        </span>
+                        <ContactSigns contact={contact} />
+                        {contact.name?.trim() && (
+                          <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
+                            {formatPhone(contact.phone_e164)}
+                          </span>
+                        )}
                       </button>
-                      <CopyablePhoneNumber number={contact.phone_e164} iconOnly className="p-2" />
+                      <CopyablePhoneNumber number={contact.phone_e164} iconOnly inRow className="p-2" />
                     </div>
                   ))}
                   {typedE164 && (
@@ -666,12 +671,11 @@ export function NewConversation() {
               )}
             </div>
           )}
+          {recipient?.kind === "contact" && (
+            <ContactNumberChoice contactId={recipient.contact.id} selected={selectedNumber}
+              onNumberChange={setSelectedNumber} onOptOutChange={setContactOptedOut} />
+          )}
         </div>
-
-        {recipient?.kind === "contact" && (
-          <ContactNumberChoice contactId={recipient.contact.id} selected={selectedNumber}
-            onNumberChange={setSelectedNumber} onOptOutChange={setContactOptedOut} />
-        )}
 
         {/* From number (Pro companies can hold two). */}
         {activeNumbers.length > 1 && (
@@ -682,6 +686,7 @@ export function NewConversation() {
               value={numberId ?? ""}
               onValueChange={(value) => setNumberId(value)}
               placeholder={t("inbox.composeChooseNumber")}
+              copyButton={false}
               options={activeNumbers.map((number) => ({
                 value: number.id,
                 label: formatPhone(number.number_e164!),
@@ -823,8 +828,9 @@ export function NewConversation() {
               says a confirm is coming, an ordinary hour states the time and
               promises nothing — because the server's per-state rule knows
               things this does not (Texas opens at noon on a Sunday), so a calm
-              line here must never read as "this will send". */}
-          {localClock ? (
+              line here must never read as "this will send". An ordinary hour
+              shows only when it isn't the reader's own. */}
+          {localClock && (localClock.quiet || !sameClock(localClock.label, formatScheduledTime(new Date().toISOString(), t.locale))) ? (
             <p
               className={
                 localClock.quiet
@@ -910,6 +916,13 @@ export function NewConversation() {
   );
 }
 
+/** The number beside the name, unless the choice of numbers below already says it. */
+function OnlyNumber({ contact }: { contact: { id: string; phone_e164: string } }) {
+  const { data, isPending } = useContact(contact.id);
+  if (isPending || data?.phones?.length) return null;
+  return <span className="tabular-nums text-muted-foreground">{formatPhone(contact.phone_e164)}</span>;
+}
+
 function ContactNumberChoice({
   contactId,
   selected,
@@ -931,27 +944,25 @@ function ContactNumberChoice({
   }, [optedOut, onOptOutChange]);
   if (!contact.data || !phones?.length) return null;
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor="compose-recipient-number">{t("contacts.fieldNumber")}</Label>
-      <SimpleSelect
-        id="compose-recipient-number"
-        value={selected ?? contact.data.phone_e164}
-        onValueChange={(value) => onNumberChange(value === contact.data?.phone_e164 ? null : value)}
-        options={[
-          {
-            value: contact.data.phone_e164,
-            copyValue: contact.data.phone_e164,
-            label: `${t("contacts.phoneMain")}, ${formatPhone(contact.data.phone_e164)}`,
-          },
-          ...phones.map((entry) => ({
-            value: entry.phone_e164,
-            copyValue: entry.phone_e164,
-            label: [entry.label, formatPhone(entry.phone_e164), entry.opted_out ? t("contacts.phoneOptedOut") : null]
-              .filter(Boolean).join(", "),
-          })),
-        ]}
-      />
-    </div>
+    <SimpleSelect
+      ariaLabel={t("contacts.fieldNumber")}
+      value={selected ?? contact.data.phone_e164}
+      onValueChange={(value) => onNumberChange(value === contact.data?.phone_e164 ? null : value)}
+      copyButton={false}
+      options={[
+        {
+          value: contact.data.phone_e164,
+          label: `${t("contacts.phoneMain")}, ${formatPhone(contact.data.phone_e164)}`,
+          copyValue: contact.data.phone_e164,
+        },
+        ...phones.map((entry) => ({
+          value: entry.phone_e164,
+          copyValue: entry.phone_e164,
+          label: [entry.label, formatPhone(entry.phone_e164), entry.opted_out ? t("contacts.phoneOptedOut") : null]
+            .filter(Boolean).join(", "),
+        })),
+      ]}
+    />
   );
 }
 

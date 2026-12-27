@@ -484,6 +484,7 @@ struct ContactDetailView: View {
                         companyId: companyId,
                         contactId: contact.id,
                         contactName: contact.displayName,
+                        isBlocked: blockedSender != nil,
                         conversations: conversations ?? [],
                         open: $openFolds,
                         onOpenConversation: onOpenConversation,
@@ -523,11 +524,7 @@ struct ContactDetailView: View {
                         .kerning(-0.2)
                         .foregroundStyle(BrandColor.ink)
                         .accessibilityAddTraits(.isHeader)
-                    if contact.opted_out {
-                        Text(t("contactsTasks.optedOut"))
-                            .font(.golos(13, weight: .semibold))
-                            .foregroundStyle(BrandColor.destructive)
-                    }
+                    if contact.opted_out { OptedOutBadge() }
                     if blockedSender != nil { BlockedBadge() }
                 }
                 // Somebody without a name is listed by their number already.

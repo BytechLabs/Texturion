@@ -120,7 +120,7 @@ export function PushTimingRows({
         }}
       >
         <DialogContent
-          className="max-h-[85vh] overflow-y-auto sm:max-w-md"
+          className="sm:max-w-md"
           aria-describedby={undefined}
         >
           <DialogHeader>

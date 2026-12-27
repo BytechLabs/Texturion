@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ActivityTimeline } from "@/components/activity/activity-timeline";
-import { BlockedBadge } from "@/components/blocked/blocked-badge";
+import { BlockedBadge, OptedOutBadge } from "@/components/blocked/blocked-badge";
 import { CallActionsMenu, useCallActions } from "@/components/calls/call-actions";
 import { MakeCallTask } from "@/components/calls/make-call-task";
 import { VoicemailIntakeSummary } from "@/components/calls/voicemail-intake-summary";
@@ -104,6 +104,7 @@ function CallerTitle({ row, blocked }: { row: CallDetailRow; blocked: boolean })
       </h1>
       {row.caller_e164 && who === formatPhone(row.caller_e164) && <CopyablePhoneNumber number={row.caller_e164} iconOnly />}
       {blocked && <BlockedBadge />}
+      {row.opted_out && <OptedOutBadge />}
     </div>
   );
 }

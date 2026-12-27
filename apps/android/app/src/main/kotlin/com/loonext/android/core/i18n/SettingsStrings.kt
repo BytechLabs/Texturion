@@ -875,6 +875,7 @@ private val BILLING_EN = mapOf(
     "settings.handoverPromptBackup" to "You are the backup owner.",
     "settings.handoverWithdraw" to "Withdraw my request",
     "settingsMore.ownershipDecline" to "Decline",
+    "misc.turnOn" to "Turn on",
     "misc.ownershipDetailAcceptOffer" to
         "You take on billing, the spending cap and your numbers, and the current owner becomes an admin. The offer expires {when}.",
     "misc.ownershipDetailCompleteClaim" to
@@ -1028,12 +1029,12 @@ private val BILLING_EN = mapOf(
 
     "settings.changePlanUpgradeTitle" to "Upgrade to Pro?",
     "settings.changePlanUpgradeBody" to
-        "The upgrade happens right away. You're charged the prorated difference for " +
-        "the rest of this period, and your allowances go up immediately.",
+        "You have Pro right away. Today you pay the difference for the rest of " +
+        "this billing period.",
     "settings.changePlanUpgradeAction" to "Upgrade now",
     "settings.changePlanDowngradeTitle" to "Switch to Starter?",
     "settings.changePlanDowngradeBody" to
-        "Starter is smaller, so your workspace has to fit it first.",
+        "Starter has less texting, and your workspace has to fit it first.",
     "settings.changePlanDowngradeAction" to "Schedule the switch",
     "settings.downgradeNumbersOkOne" to "✓ 1 phone number. You're set.",
     "settings.downgradeNumbersOk" to "✓ {numbers} phone numbers. You're set.",
@@ -1050,8 +1051,7 @@ private val BILLING_EN = mapOf(
         "✗ Starter includes {seats} members; you have {have} active. Deactivate " +
         "{excess} under Settings › Team first.",
     "settings.downgradeTiming" to
-        "The change happens at the end of your current period. You keep Pro until " +
-        "then, and nothing is refunded mid-period.",
+        "You keep Pro until this billing period ends. Nothing is refunded.",
 
     "settings.prepaidPaidUpFront" to "Paid up front: {amount}",
     "settings.prepaidMonthsUsed" to "Months used: {months} of 12",
@@ -1191,6 +1191,7 @@ private val BILLING_FR = mapOf(
     "settings.handoverPromptBackup" to "Vous êtes le propriétaire de relève.",
     "settings.handoverWithdraw" to "Retirer ma demande",
     "settingsMore.ownershipDecline" to "Refuser",
+    "misc.turnOn" to "Activer",
     "misc.ownershipDetailAcceptOffer" to
         "Vous prenez en charge la facturation, le plafond de dépenses et vos numéros, et le propriétaire actuel devient administrateur. L'offre expire {when}.",
     "misc.ownershipDetailCompleteClaim" to
@@ -1332,13 +1333,12 @@ private val BILLING_FR = mapOf(
 
     "settings.changePlanUpgradeTitle" to "Passer à Pro ?",
     "settings.changePlanUpgradeBody" to
-        "La mise à niveau se fait immédiatement. Vous êtes facturé la différence au " +
-        "prorata pour le reste de cette période, et vos allocations augmentent tout " +
-        "de suite.",
+        "Vous avez Pro tout de suite. Aujourd'hui, vous payez la différence pour " +
+        "le reste de cette période de facturation.",
     "settings.changePlanUpgradeAction" to "Passer à Pro maintenant",
     "settings.changePlanDowngradeTitle" to "Passer à Starter ?",
     "settings.changePlanDowngradeBody" to
-        "Starter est plus petit : votre espace de travail doit d'abord y entrer.",
+        "Starter a moins de textos, et votre espace de travail doit d'abord y entrer.",
     "settings.changePlanDowngradeAction" to "Planifier le changement",
     "settings.downgradeNumbersOkOne" to "✓ 1 numéro de téléphone. Tout est bon.",
     "settings.downgradeNumbersOk" to "✓ {numbers} numéros de téléphone. Tout est bon.",
@@ -1357,8 +1357,8 @@ private val BILLING_FR = mapOf(
         "✗ Starter comprend {seats} membres ; vous en avez {have} actifs. " +
         "Désactivez-en {excess} sous Paramètres › Équipe d'abord.",
     "settings.downgradeTiming" to
-        "Le changement prend effet à la fin de votre période en cours. Vous gardez " +
-        "Pro jusque-là, et rien n'est remboursé en cours de période.",
+        "Vous gardez Pro jusqu'à la fin de cette période de facturation. Rien " +
+        "n'est remboursé.",
 
     "settings.prepaidPaidUpFront" to "Payé d'avance : {amount}",
     "settings.prepaidMonthsUsed" to "Mois utilisés : {months} sur 12",

@@ -259,9 +259,6 @@ function PutOnCallDialog({
           />
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
           <Button disabled={create.isPending} onClick={() => void put()}>
             {t("settingsMore.onCallPutConfirm")}
           </Button>

@@ -213,10 +213,10 @@ enum TimestampFormat {
     }
 
     static func compactWallHour(_ hour: Int, locale: String?) -> String {
-        if locale == MessageLocale.frCA { return "\(hour) h" }
+        if locale == MessageLocale.frCA { return "\(hour)\u{00A0}h" }
         let twelve = hour % 12 == 0 ? 12 : hour % 12
-        let suffix = hour < 12 ? "am" : "pm"
-        return "\(twelve)\(suffix)"
+        let suffix = hour < 12 ? "AM" : "PM"
+        return "\(twelve)\u{00A0}\(suffix)"
     }
 
     static func weekday(_ date: Date, locale: String? = nil, timeZone: TimeZone = .current) -> String {

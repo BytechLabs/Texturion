@@ -19,6 +19,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import com.loonext.android.ui.common.BlockedBadge
+import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.CallActionId
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
@@ -135,7 +136,6 @@ import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -365,15 +365,17 @@ fun CallsScreen(
         }
     }
 
-    // #196: the missed-call text-back hint at the foot of the log must reflect
-    // the REAL setting, never claim it fires when it is off. Prefer the live
-    // settings-cache value (Settings writes it on every toggle, same process)
-    // and fall back to the hydrated me.company; both are cache reads, no fetch.
-    // Unknown (neither present yet) hides the hint - the honest default.
+    // Settings writes its copy on every change, so it is newer than me.company. Both are cache
+    // reads, and the offer to text missed callers back waits for one of them.
     val settingsCompany by remember(companyId) {
         graph.storeCache.flowOf<CompanyView>(CacheKeys.settingsHome(companyId))
     }.collectAsStateWithLifecycle()
-    val textBackOn = (settingsCompany ?: me.company)?.mctb_enabled == true
+    val company = settingsCompany ?: me.company
+    // From the whole log, so the offer keeps its place while the filter changes.
+    val textBackOffered = remember(company, defaultLog, me.memberships) {
+        val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
+        company?.id == companyId && offersTextBack(company, role, defaultLog?.calls.orEmpty())
+    }
 
     val snackbar = remember { SnackbarHostState() }
     fun editLogs(edit: (List<Call>) -> List<Call>) = editCallLogs(graph.storeCache, companyId, phoneLineId, edit)
@@ -550,24 +552,31 @@ fun CallsScreen(
                         }
                     } else {
                         val groups =
-                            remember(resolved, logLocale) { groupByDay(resolved, logLocale) }
+                            remember(resolved, logLocale) { groupByDay(foldCalls(resolved), logLocale) }
+                        val toReturn = remember(resolved) { callsToReturn(resolved) }
                         LazyColumn(
                             Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
                                 start = 18.dp,
                                 end = 18.dp,
                                 top = 6.dp,
-                                bottom = 24.dp,
+                                // The last call clears the Dial button.
+                                bottom = 96.dp,
                             ),
                         ) {
-                            groups.forEach { (label, calls) ->
+                            // Not beside the reason chip: that is a visit to look at a few calls.
+                            if (company != null && textBackOffered && reason == null) {
+                                item(key = "text-back-offer") {
+                                    TextBackOffer(graph = graph, company = company, say = { say(it) })
+                                }
+                            }
+                            groups.forEach { (label, rows) ->
                                 item(key = "hdr-$label") {
                                     SectionHeader(
                                         label,
                                         Modifier
                                             .animateItem()
                                             .padding(top = 10.dp),
-                                        count = calls.size,
                                     )
                                 }
                                 item(key = "card-$label") {
@@ -576,13 +585,15 @@ fun CallsScreen(
                                             .fillMaxWidth()
                                             .animateItem(),
                                     ) {
-                                        calls.forEachIndexed { index, call ->
+                                        rows.forEachIndexed { index, (call, times) ->
                                             key(call.id) {
                                                 CallRow(
                                                     call = call,
                                                     repo = repo,
                                                     companyId = companyId,
                                                     blocked = callRecord.isBlocked(call),
+                                                    waits = call.id in toReturn,
+                                                    times = times,
                                                     // #734: a tap on the row
                                                     // opens the call's details, never the conversation.
                                                     onOpen = { onOpenCall(call.call_session_id) },
@@ -591,7 +602,7 @@ fun CallsScreen(
                                                     actions = callRecord.of(call),
                                                     onAction = { actionId -> callRecord.perform(actionId, call) },
                                                 )
-                                                if (index < calls.lastIndex) RowDivider()
+                                                if (index < rows.lastIndex) RowDivider()
                                             }
                                         }
                                     }
@@ -649,35 +660,6 @@ fun CallsScreen(
                                                     }
                                                 }
                                             }) { Text(t("contactsTasks.loadMore")) }
-                                        }
-                                    }
-                                }
-                            }
-                            // #196: only shown when the missed-call text-back is
-                            // actually enabled - the hint must never claim an
-                            // automatic reply that a disabled setting will not send.
-                            if (textBackOn) {
-                                item(key = "auto-text-hint") {
-                                    Box(
-                                        Modifier
-                                            .animateItem()
-                                            .fillMaxWidth()
-                                            .padding(top = 14.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        ) {
-                                            Text(
-                                                t("contactsTasks.missedCallAutoText"),
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(
-                                                    horizontal = 14.dp,
-                                                    vertical = 7.dp,
-                                                ),
-                                            )
                                         }
                                     }
                                 }
@@ -832,7 +814,7 @@ private fun OngoingCallsCard(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        SectionHeader(t("contactsTasks.ongoing"), count = calls.size.takeIf { it > 1 })
+        SectionHeader(t("contactsTasks.ongoing"))
         PaperCard(Modifier.fillMaxWidth()) {
             calls.forEachIndexed { index, call ->
                 key(call.id) {
@@ -989,10 +971,16 @@ internal fun CallRow(
     actions: List<RecordAction>,
     onAction: (String) -> Unit,
     blocked: Boolean = false,
+    /** False when the same caller has a newer call to return, so only that one asks. */
+    waits: Boolean = true,
+    /** How many times in a row they rang, when the row stands for all of them. */
+    times: Int = 1,
 ) {
-    val offersCallBack = callWantsCallBack(call) && !blocked
+    val offersCallBack = waits && callWantsCallBack(call) && !blocked
     // Nobody calls a blocked number back, so it isn't marked as waiting.
-    val waits = isActionableMiss(call) && !blocked
+    val missed = waits && isActionableMiss(call) && !blocked
+    val fresh = isNewVoicemail(call) && !blocked
+    val plays = playsInRow(call, fresh) && !blocked
     val onMessage = if (callCanMessage(call)) {
         { onAction(CallActionId.TEXT) }
     } else {
@@ -1084,7 +1072,7 @@ internal fun CallRow(
                         Text(
                             name,
                             fontSize = 13.5.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = if (fresh) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).copyPhoneNumberOnHold(
@@ -1104,6 +1092,8 @@ internal fun CallRow(
                             maxLines = 1,
                             softWrap = false,
                         )
+                        // The inbox's dot for a text nobody has read. The words below say the same.
+                        if (fresh) AttentionDot(size = 8.dp)
                     }
                     Row(
                         Modifier.padding(top = 2.dp),
@@ -1121,7 +1111,8 @@ internal fun CallRow(
                         // reading. Fixed content ("Spam likely"), so it is safe to
                         // let it take its intrinsic width.
                         if (blocked) BlockedBadge()
-                        screeningLabel(call.screening_result, call.caller_name, LocalAppLocale.current)?.takeUnless { blocked }?.let { label ->
+                        if (call.opted_out) OptedOutBadge()
+                        screeningLabel(call.screening_result, call.caller_name, LocalAppLocale.current)?.takeUnless { blocked || call.opted_out }?.let { label ->
                             Surface(
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -1144,7 +1135,7 @@ internal fun CallRow(
                         Icon(
                             directionIcon(call),
                             contentDescription = null,
-                            tint = if (waits) {
+                            tint = if (missed) {
                                 coral
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -1152,19 +1143,19 @@ internal fun CallRow(
                             modifier = Modifier.size(IconSize.Small),
                         )
                         Text(
-                            callOutcomeLabel(call, LocalAppLocale.current, withReason = !blocked),
+                            if (fresh) {
+                                t("shell.callHistoryNewVoicemail")
+                            } else {
+                                callOutcomeLabel(call, LocalAppLocale.current, withReason = !blocked, times = times)
+                            },
                             fontSize = 11.5.sp,
                             // Coral for the actionable inbound miss — the row's one
-                            // tinted element; everything else stays quiet.
-                            fontWeight = if (waits) {
-                                FontWeight.SemiBold
-                            } else {
-                                FontWeight.Normal
-                            },
-                            color = if (waits) {
-                                coral
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                            // tinted element. A new voicemail is in ink; everything else stays quiet.
+                            fontWeight = if (missed || fresh) FontWeight.SemiBold else FontWeight.Normal,
+                            color = when {
+                                missed -> coral
+                                fresh -> MaterialTheme.colorScheme.onSurface
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             // #566: THE one element allowed to yield, and the only
                             // one that can be long — "Answered by <display_name> ·
@@ -1180,6 +1171,7 @@ internal fun CallRow(
                             modifier = Modifier.weight(1f, fill = false),
                         )
                     }
+                    if (!plays) VoicemailFirstWords(call)
                 }
                 if (offersCallBack && onDialBack != null) {
                     // #734: the one inline action, a full 48dp target with
@@ -1204,37 +1196,14 @@ internal fun CallRow(
                 }
             }
         }
-        if (call.outcome == CallOutcome.VOICEMAIL && (call.voicemail_seconds ?: 0) > 0) {
-            VoicemailPlayerRow(
-                repo = repo,
-                companyId = companyId,
-                sessionId = call.call_session_id,
-                seconds = call.voicemail_seconds ?: 0,
-                transcriptShown = !call.voicemail_transcript.isNullOrBlank(),
-                modifier = Modifier.padding(start = 64.dp, end = 15.dp, bottom = 12.dp),
+        if (plays) {
+            NewVoicemail(
+                call,
+                repo,
+                companyId,
+                onRowTap = onOpen,
+                Modifier.padding(start = 64.dp, end = 15.dp, bottom = 12.dp),
             )
-            // #367: the two lines that answer "do I need to call back", ABOVE
-            // the transcript they were read out of. A shortcut printed after the
-            // thing it shortens is not one.
-            VoicemailIntakeSummary(
-                call.voicemail_intake,
-                Modifier.padding(start = 64.dp, end = 15.dp, bottom = 6.dp),
-            )
-            // What it says, for the times playing it is not an option: on a
-            // roof, in a truck, next to a running compressor. The player stays
-            // above it: the recording is the record, this is the shortcut.
-            call.voicemail_transcript?.takeIf { it.isNotBlank() }?.let { transcript ->
-                VoicemailTranscript(
-                    transcript,
-                    // Inside this row's own clickable Column — without forwarding,
-                    // combinedClickable would eat the tap that opens the thread.
-                    modifier = Modifier.padding(
-                        start = 64.dp,
-                        end = 15.dp,
-                        bottom = 10.dp,
-                    ),
-                )
-            }
         }
     }
     RecordMenu(
@@ -1339,6 +1308,56 @@ internal fun VoicemailIntakeSummary(intake: VoicemailIntake?, modifier: Modifier
     }
 }
 
+/** Whether a row plays its voicemail. Playing it makes it heard, and the player must not go while it plays. */
+@Composable
+internal fun playsInRow(call: Call, fresh: Boolean): Boolean {
+    var opened by remember(call.id) { mutableStateOf(fresh) }
+    if (fresh && !opened) opened = true
+    return opened && (call.voicemail_seconds ?: 0) > 0
+}
+
+/** The player, then what they want, or else what they said. The call's page has both. */
+@Composable
+internal fun NewVoicemail(
+    call: Call,
+    repo: CallsRepository,
+    companyId: String,
+    onRowTap: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val words = call.voicemail_transcript?.takeIf { it.isNotBlank() }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        VoicemailPlayerRow(
+            repo = repo,
+            companyId = companyId,
+            sessionId = call.call_session_id,
+            seconds = call.voicemail_seconds ?: 0,
+            transcriptShown = words != null,
+            onRowTap = onRowTap,
+        )
+        if (call.voicemail_intake.lines().isNotEmpty()) {
+            VoicemailIntakeSummary(call.voicemail_intake)
+        } else if (words != null) {
+            VoicemailTranscript(words, onRowTap = onRowTap)
+        }
+    }
+}
+
+/** The first words of a voicemail that plays on the call's page. */
+@Composable
+internal fun VoicemailFirstWords(call: Call, modifier: Modifier = Modifier) {
+    if (call.outcome != CallOutcome.VOICEMAIL) return
+    val words = call.voicemail_transcript?.replace('\n', ' ')?.trim()?.ifEmpty { null } ?: return
+    Text(
+        words,
+        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.padding(top = 2.dp),
+    )
+}
+
 /** The colour of a call somebody still has to return. */
 @Composable
 internal fun missedInk(): Color = MaterialTheme.colorScheme.error
@@ -1352,20 +1371,19 @@ internal fun directionIcon(call: Call): ImageVector = when {
 
 /** Newest-first log → ordered day buckets ("Today", "Yesterday", "Jul 8"). */
 private fun groupByDay(
-    calls: List<Call>,
+    rows: List<FoldedCall>,
     locale: String? = null,
-): List<Pair<String, List<Call>>> {
+): List<Pair<String, List<FoldedCall>>> {
     val today = LocalDate.now()
-    val groups = LinkedHashMap<String, MutableList<Call>>()
-    calls.forEach { call ->
-        groups.getOrPut(dayLabel(call.started_at, today, locale)) { mutableListOf() }.add(call)
+    val groups = LinkedHashMap<String, MutableList<FoldedCall>>()
+    rows.forEach { row ->
+        groups.getOrPut(dayLabel(row.call, today, locale)) { mutableListOf() }.add(row)
     }
     return groups.map { (label, list) -> label to list }
 }
 
-private fun dayLabel(iso: String, today: LocalDate, locale: String? = null): String {
-    val date = parseServerTime(iso)?.atZone(ZoneId.systemDefault())?.toLocalDate()
-        ?: return AppStrings.translate(locale, "contactsTasks.earlier")
+private fun dayLabel(call: Call, today: LocalDate, locale: String? = null): String {
+    val date = callDay(call) ?: return AppStrings.translate(locale, "contactsTasks.earlier")
     return when {
         date == today -> AppStrings.translate(locale, "contactsTasks.today")
         date == today.minusDays(1) ->
@@ -1617,7 +1635,8 @@ internal fun VoicemailPlayerRow(
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
-        backfilledTranscript?.let {
+        // Once the row prints the words, they aren't said twice.
+        backfilledTranscript?.takeUnless { transcriptShown }?.let {
             VoicemailTranscript(
                 it,
                 onRowTap = onRowTap,

@@ -498,13 +498,9 @@ object ThreadStrings : AppStrings.Section {
         "thread.savedReplies" to "Saved replies",
         "thread.noTemplates" to "No saved replies yet. Add them in Settings.",
         "thread.nothingMatches" to "Nothing matches.",
-        "thread.templateHint" to
-            "Type / in the composer to open these inline. They are shared with the crew.",
         "thread.searchTemplates" to "Search saved replies…",
-        "thread.insert" to "Insert",
 
         // --- Send later (#233 / #539) ---------------------------------------------------
-        "thread.scheduledConfirm" to "Sending {when}.",
         "thread.scheduledEditText" to "Edit text",
         "thread.scheduledChangeTime" to "Change time",
         "thread.scheduledUpdateFailed" to "That scheduled text could not be updated. Try again.",
@@ -702,10 +698,10 @@ object ThreadStrings : AppStrings.Section {
 
         // --- The destination clock (#225 / D49 / #539) --------------------------
         "thread.theirTimeSet" to "It's about {time} where they are.",
-        "thread.theirTimeAreaCode" to "It's about {time} where they are, going by their area code.",
         "thread.theirTimeUnknown" to
             "It's about {time} at your business. We don't know their time zone.",
         "thread.setTheirTimezone" to "Set their time zone",
+        "thread.sendAtTime" to "Send at {time}",
 
         // --- The durable outbox (#234) ------------------------------------------
         "thread.outboxStale" to
@@ -1345,14 +1341,9 @@ object ThreadStrings : AppStrings.Section {
         "thread.savedReplies" to "Réponses enregistrées",
         "thread.noTemplates" to "Aucune réponse enregistrée. Ajoutez-en dans les paramètres.",
         "thread.nothingMatches" to "Aucun résultat.",
-        "thread.templateHint" to
-            "Tapez / dans la zone de rédaction pour les ouvrir. Ils sont partagés avec " +
-            "l'équipe",
         "thread.searchTemplates" to "Rechercher dans les réponses enregistrées…",
-        "thread.insert" to "Insérer",
 
         // --- Send later (#233 / #539) ---------------------------------------------------
-        "thread.scheduledConfirm" to "Envoi {when}.",
         "thread.scheduledEditText" to "Modifier le texte",
         "thread.scheduledChangeTime" to "Changer l’heure",
         "thread.scheduledUpdateFailed" to "Impossible de modifier ce texto programmé. Réessayez.",
@@ -1363,7 +1354,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.next" to "Suivant",
         "thread.sendAt" to "Envoyer à",
         "thread.schedule" to "Programmer",
-        "thread.quietHoursTitle" to "Ça arrive tard chez lui",
+        "thread.quietHoursTitle" to "Ça arrive tard là-bas",
         "thread.scheduleAnyway" to "Programmer quand même",
         "thread.pickAnotherTime" to "Choisir une autre heure",
 
@@ -1396,13 +1387,13 @@ object ThreadStrings : AppStrings.Section {
         "thread.fromNumber" to "De : {number}",
         "thread.fromLabel" to "De",
         "thread.sendText" to "Envoyer le texto",
-        "thread.lateThereTitle" to "Il est tard chez lui",
+        "thread.lateThereTitle" to "Il est tard là-bas",
         "thread.lateThereBody" to "Il est {time} à ce numéro. Envoyer quand même ?",
         "thread.lateThereUnknown" to "entre 20 h et 8 h",
         "thread.wait" to "Attendre",
         "thread.theirTimeAskFirst" to
             "Il est {time} chez ce client. Nous demanderons avant d'envoyer.",
-        "thread.theirTime" to "Il est {time} chez lui.",
+        "thread.theirTime" to "Il est {time} là-bas.",
 
         // --- The banner that stands in for the composer -------------------------
         // Copied from web's `sections/thread.ts` sentence by sentence wherever
@@ -1572,12 +1563,11 @@ object ThreadStrings : AppStrings.Section {
         "thread.agoSinceWriting" to "depuis que vous avez commencé à écrire",
 
         // --- The destination clock ---------------------------------------------------------
-        "thread.theirTimeSet" to "Il est environ {time} chez lui.",
-        "thread.theirTimeAreaCode" to
-            "Il est environ {time} chez lui, d'après son indicatif régional.",
+        "thread.theirTimeSet" to "Il est environ {time} là-bas.",
         "thread.theirTimeUnknown" to
             "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
         "thread.setTheirTimezone" to "Régler son fuseau horaire",
+        "thread.sendAtTime" to "Envoyer à {time}",
 
         // --- The durable outbox -----------------------------------------------------------
         "thread.outboxStale" to

@@ -581,7 +581,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionWorkspace" to "Workspace",
         "settingsMore.sectionHours" to "Business hours",
         "settingsMore.sectionCalling" to "Calling",
-        "settingsMore.sectionTemplates" to "Templates & tags",
+        "settingsMore.sectionTemplates" to "Saved replies and tags",
         "settingsMore.sectionTeam" to "Team",
         "settingsMore.sectionNumbers" to "Numbers",
         "settingsMore.sectionBlockedNumbers" to "Blocked numbers",
@@ -731,10 +731,10 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- Saved replies ---------------------------------------------------
         // The merge-field chips are `MergeFields.VARIABLES`', in the composer.
         "settingsMore.noTemplatesYet" to
-            "No templates yet. Save a reply you type all the time.",
-        "settingsMore.newTemplate" to "New template",
-        "settingsMore.editTemplate" to "Edit template",
-        "settingsMore.createTemplate" to "Create template",
+            "No saved replies yet. Save one you type all the time.",
+        "settingsMore.newTemplate" to "New saved reply",
+        "settingsMore.editTemplate" to "Edit saved reply",
+        "settingsMore.createTemplate" to "Save reply",
         "settingsMore.templateName" to "Name",
         "settingsMore.templateNameSample" to "On my way",
         "settingsMore.templateMessage" to "Message",
@@ -742,14 +742,13 @@ object SettingsMoreStrings : AppStrings.Section {
             "On our way. See you in about 20 minutes.",
         "settingsMore.templateCategory" to "Category (optional)",
         "settingsMore.previewFor" to "Preview for {name}",
-        "settingsMore.templateCreated" to "Template created.",
-        "settingsMore.templateSaved" to "Template saved.",
+        "settingsMore.templateCreated" to "Reply saved.",
+        "settingsMore.templateSaved" to "Reply saved.",
         "settingsMore.deleteTemplateTitle" to "Delete \"{name}\"?",
         "settingsMore.deleteTemplateBody" to
-            "It disappears from the composer's Templates picker for the whole crew. " +
-            "This can't be undone.",
+            "It disappears for the whole team. This can't be undone.",
         "settingsMore.keepIt" to "Keep it",
-        "settingsMore.templateDeleted" to "Template deleted.",
+        "settingsMore.templateDeleted" to "Saved reply deleted.",
 
         // -- Text-enabling a landline ----------------------------------------
         // The two ways a sentence above continues once the carrier's own reason
@@ -1712,7 +1711,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionWorkspace" to "Espace de travail",
         "settingsMore.sectionHours" to "Heures d'ouverture",
         "settingsMore.sectionCalling" to "Appels",
-        "settingsMore.sectionTemplates" to "Modèles et étiquettes",
+        "settingsMore.sectionTemplates" to "Réponses enregistrées et étiquettes",
         "settingsMore.sectionTeam" to "Équipe",
         "settingsMore.sectionNumbers" to "Numéros",
         "settingsMore.sectionBlockedNumbers" to "Numéros bloqués",
@@ -1864,11 +1863,11 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- Saved replies ---------------------------------------------------
         "settingsMore.noTemplatesYet" to
-            "Aucun modèle pour l'instant. Enregistrez une réponse que vous écrivez " +
+            "Aucune réponse enregistrée pour l'instant. Enregistrez celle que vous écrivez " +
             "tout le temps.",
-        "settingsMore.newTemplate" to "Nouveau modèle",
-        "settingsMore.editTemplate" to "Modifier le modèle",
-        "settingsMore.createTemplate" to "Créer le modèle",
+        "settingsMore.newTemplate" to "Nouvelle réponse enregistrée",
+        "settingsMore.editTemplate" to "Modifier la réponse enregistrée",
+        "settingsMore.createTemplate" to "Enregistrer la réponse",
         "settingsMore.templateName" to "Nom",
         "settingsMore.templateNameSample" to "En route",
         "settingsMore.templateMessage" to "Message",
@@ -1876,14 +1875,14 @@ object SettingsMoreStrings : AppStrings.Section {
             "Nous sommes en route. On arrive dans une vingtaine de minutes.",
         "settingsMore.templateCategory" to "Catégorie (facultatif)",
         "settingsMore.previewFor" to "Aperçu pour {name}",
-        "settingsMore.templateCreated" to "Modèle créé.",
-        "settingsMore.templateSaved" to "Modèle enregistré.",
+        "settingsMore.templateCreated" to "Réponse enregistrée.",
+        "settingsMore.templateSaved" to "Réponse enregistrée.",
         "settingsMore.deleteTemplateTitle" to "Supprimer « {name} » ?",
         "settingsMore.deleteTemplateBody" to
-            "Il disparaît du sélecteur Modèles du composeur pour toute l'équipe. " +
+            "Elle disparaît pour toute l'équipe. " +
             "Cette action est irréversible.",
         "settingsMore.keepIt" to "Le garder",
-        "settingsMore.templateDeleted" to "Modèle supprimé.",
+        "settingsMore.templateDeleted" to "Réponse enregistrée supprimée.",
 
         // -- Text-enabling a landline ----------------------------------------
         "settingsMore.plainBillUploaded" to "Facture téléversée.",

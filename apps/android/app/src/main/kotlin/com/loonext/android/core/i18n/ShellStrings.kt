@@ -155,7 +155,7 @@ object ShellStrings : AppStrings.Section {
             "you. You can change this in Settings.",
 
         // ── The FAB and the one route header that is ours ─────────────────────
-        "shell.newConversation" to "New conversation",
+        "shell.newConversation" to "New text",
 
         "shell.regBusinessDetailsNeeded" to "Enter your business details for US texting",
         "shell.regTextingDetailsNeeded" to "Finish your US texting setup",
@@ -296,6 +296,11 @@ object ShellStrings : AppStrings.Section {
         "shell.outcomeAnswered" to "Answered",
         "shell.outcomeNoAnswer" to "Called, no answer",
         "shell.outcomeMissed" to "Missed",
+        "shell.outcomeNoAnswerTimes" to "Called {count} times, no answer",
+        "shell.outcomeMissedTimes" to "Missed {count} times",
+        "shell.textBackOfferBody" to "When nobody answers, the caller gets this text.",
+        "shell.textBackOn" to "Missed calls get a text now",
+        "shell.callHistoryNewVoicemail" to "New voicemail",
         "shell.spamLikely" to "Spam likely",
         "shell.callHistoryVoicemail" to "Voicemail",
         "shell.callHistoryYouCalled" to "You called",
@@ -431,7 +436,7 @@ object ShellStrings : AppStrings.Section {
             "tâches qui vous sont assignées. Vous pouvez changer cela dans les " +
             "paramètres.",
 
-        "shell.newConversation" to "Nouvelle conversation",
+        "shell.newConversation" to "Nouveau texto",
 
         "shell.regBusinessDetailsNeeded" to "Fournissez les renseignements sur votre entreprise pour les textos vers les États-Unis",
         "shell.regTextingDetailsNeeded" to "Terminez la configuration des textos vers les États-Unis",
@@ -544,6 +549,11 @@ object ShellStrings : AppStrings.Section {
         "shell.outcomeAnswered" to "Répondu",
         "shell.outcomeNoAnswer" to "Appel effectué, sans réponse",
         "shell.outcomeMissed" to "Manqué",
+        "shell.outcomeNoAnswerTimes" to "Appelé {count} fois, sans réponse",
+        "shell.outcomeMissedTimes" to "Manqué {count} fois",
+        "shell.textBackOfferBody" to "Quand personne ne répond, l'appelant reçoit ce texto.",
+        "shell.textBackOn" to "Les appels manqués reçoivent maintenant un texto",
+        "shell.callHistoryNewVoicemail" to "Nouveau message vocal",
         "shell.spamLikely" to "Probablement du pourriel",
         "shell.callHistoryVoicemail" to "Message vocal",
         "shell.callHistoryYouCalled" to "Vous avez appelé",

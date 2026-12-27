@@ -7,7 +7,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +18,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.snooze.SnoozeTiming
 import com.loonext.android.core.snooze.laterPresets
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.rememberMonthState
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -40,7 +40,7 @@ internal fun LaterDatePicker(
     var note by remember { mutableStateOf("") }
     val first = laterPresets(kind, zone = zone).firstOrNull()?.at ?: (System.currentTimeMillis() + 3_600_000L)
     // The picker works in UTC midnights, so the day goes through the device's zone and back.
-    val state = rememberDatePickerState(
+    val state = rememberMonthState(
         initialSelectedDateMillis = Instant.ofEpochMilli(first).atZone(zone).toLocalDate()
             .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
     )

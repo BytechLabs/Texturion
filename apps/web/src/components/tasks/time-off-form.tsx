@@ -39,7 +39,7 @@ export function TimeOffForm({ week, people, startWith, saving, onSave, onRemove,
   const to = picked.at(-1);
 
   return (
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+    <DialogContent className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle>{t("tasks.planTimeOff")}</DialogTitle>
         <DialogDescription>{t("tasks.planTimeOffHint")}</DialogDescription>

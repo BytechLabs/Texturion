@@ -40,33 +40,33 @@ class DestinationClockCopyTest {
     @Test
     fun `gives the hour in plain twelve-hour terms when it is quiet`() {
         val line = theirTimeLine(clock(hour = 21))
-        assertTrue(line, line!!.contains("9pm"))
+        assertTrue(line, line!!.contains("9\u00A0PM"))
         assertTrue(line, line.contains("where they are"))
     }
 
     @Test
     fun `uses a Canadian French hour for the destination clock`() {
         val line = theirTimeLine(clock(), locale = "fr-CA")!!
-        assertEquals("Il est environ 21 h chez lui, d'après son indicatif régional.", line)
+        assertEquals("Il est environ 21\u00A0h là-bas.", line)
         val midnight = theirTimeLine(clock(hour = 0, source = "contact"), locale = "fr-CA")
-        assertEquals("Il est environ 0 h chez lui.", midnight)
+        assertEquals("Il est environ 0\u00A0h là-bas.", midnight)
     }
 
     @Test
     fun `handles midnight and noon without saying zero`() {
-        assertTrue(theirTimeLine(clock(hour = 0))!!.contains("12am"))
+        assertTrue(theirTimeLine(clock(hour = 0))!!.contains("12\u00A0AM"))
         // Noon is never quiet under the default window, but Texas Sundays make
         // it reachable — and "0pm" would be the giveaway nobody checked.
-        assertTrue(theirTimeLine(clock(hour = 12))!!.contains("12pm"))
+        assertTrue(theirTimeLine(clock(hour = 12))!!.contains("12\u00A0PM"))
     }
 
     @Test
-    fun `says when the time is a guess`() {
-        assertEquals("It's about 9pm where they are.", theirTimeLine(clock(source = "contact")))
-        assertEquals("It's about 9pm where they are, going by their area code.", theirTimeLine(clock()))
+    fun `says when the hour is our own`() {
+        assertEquals("It's about 9\u00A0PM where they are.", theirTimeLine(clock(source = "contact")))
+        assertEquals("It's about 9\u00A0PM where they are.", theirTimeLine(clock()))
         // Our own clock must not read as the customer's.
         assertEquals(
-            "It's about 9pm at your business. We don't know their time zone.",
+            "It's about 9\u00A0PM at your business. We don't know their time zone.",
             theirTimeLine(clock(source = "company")),
         )
     }

@@ -796,18 +796,18 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
   },
   "template.created": {
     kind: "settings",
-    en: ({ who, title }) => `${who} created the template ${title}`,
-    fr: ({ who, title }) => `${who} a créé le modèle ${title}`,
+    en: ({ who, title }) => `${who} created the saved reply ${title}`,
+    fr: ({ who, title }) => `${who} a créé la réponse enregistrée ${title}`,
   },
   "template.updated": {
     kind: "settings",
-    en: ({ who, title }) => `${who} changed the template ${title}`,
-    fr: ({ who, title }) => `${who} a modifié le modèle ${title}`,
+    en: ({ who, title }) => `${who} changed the saved reply ${title}`,
+    fr: ({ who, title }) => `${who} a modifié la réponse enregistrée ${title}`,
   },
   "template.deleted": {
     kind: "settings",
-    en: ({ who, title }) => `${who} deleted the template ${title}`,
-    fr: ({ who, title }) => `${who} a supprimé le modèle ${title}`,
+    en: ({ who, title }) => `${who} deleted the saved reply ${title}`,
+    fr: ({ who, title }) => `${who} a supprimé la réponse enregistrée ${title}`,
   },
   "lead_source.created": {
     kind: "settings",

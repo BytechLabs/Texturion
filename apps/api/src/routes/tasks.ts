@@ -3286,7 +3286,7 @@ tasksRoutes.post("/tasks/:id/tags", requireCapability("conversations.note"), asy
         return errorResponse(
           c,
           "conflict",
-          "This workspace has hit its tag limit. Merge the duplicates in Settings, under Templates & tags.",
+          "This workspace has hit its tag limit. Merge the duplicates in Settings, under Saved replies and tags.",
         );
       }
       return errorResponse(

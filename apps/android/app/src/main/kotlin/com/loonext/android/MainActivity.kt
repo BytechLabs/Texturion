@@ -1220,6 +1220,7 @@ private fun ReadyShell(
                         onComposeNew = { push(Overlay.Compose(it)) },
                         onComposeNumber = { contactId, number -> push(Overlay.Compose(contactId, prefillPhone = number)) },
                         onOpenTask = { push(Overlay.Task(it)) },
+                        onOpenCall = { push(Overlay.Call(it)) },
                     )
 
                     is Overlay.Call -> OverlayScaffold(

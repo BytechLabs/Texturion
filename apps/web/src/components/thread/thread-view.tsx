@@ -31,6 +31,7 @@ import { useAttachmentGallery } from "@/lib/api/gallery";
 import { flattenPages } from "@/lib/api/pagination";
 import { useMessages } from "@/lib/api/messages";
 import { useScheduledMessages } from "@/lib/api/scheduled-messages";
+import type { ScheduledMessage } from "@/lib/api/scheduled-messages";
 import type {
   ConversationDetail,
   ConversationListItem,
@@ -68,7 +69,6 @@ import { ComposerBannerCard } from "./composer-banners";
 import { Composer } from "./composer";
 import { AlertBanner } from "./alert-banner";
 import { ScheduledStrip } from "./scheduled-strip";
-import { TheirTime } from "./their-time";
 import { MessageList } from "./message-list";
 import { MessagePhoneActions } from "./message-phone-actions";
 import { ThreadHeader } from "./thread-header";
@@ -425,6 +425,7 @@ function ThreadLoaded({
   const work = useWork({ conversation, money, contactLocale, canText, wide, onShowNote: jumpTo });
   const files = useAttachmentGallery({ conversationId });
   const waiting = useScheduledMessages(conversationId).data ?? [];
+  const [justScheduled, setJustScheduled] = useState<ScheduledMessage | null>(null);
 
   const threadNotices = (
     <AlertBanner
@@ -544,6 +545,7 @@ function ThreadLoaded({
           callSessionId={callSessionId}
           findHit={findHit}
           waiting={waiting.length > 0 && <ScheduledStrip rows={waiting} clock={conversation.destination_clock} />}
+          justScheduled={justScheduled}
           onJumpToLatest={jumpToLatest}
           onSelectPhone={canLinkPhones ? setMessagePhone : undefined}
           allowFailureActions={canText}
@@ -600,13 +602,12 @@ function ThreadLoaded({
               threadActions={threadActions}
               conversationId={conversationId}
               noteOnly={conversation.viewer_level === "note"}
-              theirTime={
-                <TheirTime
-                  clock={conversation.destination_clock}
-                  contactId={role === "read_only" ? null : conversation.contact.id}
-                />
-              }
+              theirTime={{
+                clock: conversation.destination_clock,
+                contactId: role === "read_only" ? null : conversation.contact.id,
+              }}
               onTyping={() => presence.onTyping()}
+              onScheduled={setJustScheduled}
               moneyActions={money.actions}
               catchUp={{
                 shown: catchUp.hintShown,

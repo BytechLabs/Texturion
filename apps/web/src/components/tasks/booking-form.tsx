@@ -103,7 +103,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
     times.start !== times.end;
 
   return (
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+    <DialogContent className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">
           {named && !changed && onOpenTask ? (
