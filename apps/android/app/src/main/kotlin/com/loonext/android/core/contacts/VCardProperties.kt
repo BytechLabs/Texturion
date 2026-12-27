@@ -104,7 +104,7 @@ object VCardProperties {
 
     data class Property(val name: String, val values: List<String>, val total: Int)
 
-    fun review(vcf: ByteArray): List<Property> = present(String(vcf, Charsets.UTF_8))
+    fun review(vcf: ByteArray): List<Property> = present(ContactFile.text(vcf))
         .toSortedMap()
         .map { (name, values) -> Property(name, values.take(ImportColumns.VALUE_CEILING), values.size) }
 
@@ -115,7 +115,7 @@ object VCardProperties {
     private fun present(text: String): Map<String, Set<String>> {
         val found = mutableMapOf<String, MutableSet<String>>()
         var inCard = false
-        for (line in unfold(text)) {
+        for (line in ContactFile.vcardLines(text)) {
             val trimmed = line.trim()
             // BEGIN and END are matched before the property is recorded, which is
             // where the server records it too — so neither ever reaches the set
@@ -137,29 +137,6 @@ object VCardProperties {
             }
         }
         return found
-    }
-
-    /**
-     * Unfold RFC 6350 / 2426 folded lines: a line starting with SPACE or TAB
-     * continues the one before it.
-     *
-     * Load-bearing rather than tidiness. A `NOTE` folded across two lines whose
-     * continuation happens to contain a colon reads, unfolded, as one NOTE — and
-     * NOT unfolded as a second property named after whatever precedes that colon.
-     * The server unfolds, so an app that did not would ask about a property that
-     * does not exist and stay silent about the one that does.
-     */
-    internal fun unfold(text: String): List<String> {
-        val normalized = text.replace(Regex("\\r\\n?"), "\n")
-        val lines = mutableListOf<String>()
-        for (line in normalized.split("\n")) {
-            if ((line.startsWith(" ") || line.startsWith("\t")) && lines.isNotEmpty()) {
-                lines[lines.size - 1] = lines.last() + line.substring(1)
-            } else {
-                lines += line
-            }
-        }
-        return lines
     }
 
     /**
@@ -216,7 +193,7 @@ object VCardProperties {
         if (dot != -1) name = name.substring(dot + 1)
         if (name == "") return emptyList()
         val property = name.uppercase()
-        val value = if (colon == -1) "" else line.substring(colon + 1).trim()
+        val value = if (colon == -1) "" else ContactFile.vcardValue(line, line.substring(colon + 1)).trim()
         val tokens = mutableListOf(property to value)
         for (segment in segments.drop(1)) {
             // `TYPE=CELL` is the parameter TYPE; a valueless `PREF` is its own

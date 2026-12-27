@@ -106,11 +106,11 @@ struct CallsView: View {
         }
         .task(id: "\(companyId)|\(phoneLineId ?? "")|\(filter.rawValue)|\(reason ?? "")|\(refreshKey)") { await reload() }
         .onChange(of: phoneLineId) { _, _ in
-            paginationTask?.cancel()
-            nextCursor = nil
             ongoing = []
-            state = .loading
+            startOver()
         }
+        .onChange(of: filter) { _, _ in startOver() }
+        .onChange(of: reason) { _, _ in startOver() }
         .onReceive(AppRouter.shared.$callsReason) { requested in
             guard let requested else { return }
             reason = isCallReasonFilter(requested) ? requested : nil
@@ -543,6 +543,13 @@ struct CallsView: View {
         return { performAction(CallActionId.details, for: call) }
     }
 
+    /// What is listed, and where it goes on from, belong to the filter it was read for.
+    private func startOver() {
+        paginationTask?.cancel()
+        nextCursor = nil
+        state = .loading
+    }
+
     private func reload() async {
         let outcome = filter.outcome
         let requestedReason = reason
@@ -572,11 +579,13 @@ struct CallsView: View {
         } catch is CancellationError {
             return
         } catch {
-            if case .ready = state, (error as? ApiError)?.invalidatesOfflineReads != true {
+            guard !Task.isCancelled else { return }
+            let isRefused = (error as? ApiError)?.invalidatesOfflineReads == true
+            if isRefused { ongoing = [] }
+            if case .ready = state, !isRefused {
                 // Keep the stale list on a quiet refetch failure.
             } else {
                 nextCursor = nil
-                ongoing = []
                 state = .failed(error.userMessage)
             }
         }

@@ -1741,6 +1741,43 @@ describe("POST /v1/contacts/import (O/A, CSV)", () => {
     expect(res.status).toBe(403);
   });
 
+  it.each([
+    {
+      door: "import",
+      name: "customers.csv",
+      text: "Téléphone;Prénom\r\n4165550182;Hélène\r\n",
+      answers: [["column", "0:phone:Téléphone"], ["column", "1:name:Prénom"]],
+    },
+    {
+      door: "import-vcard",
+      name: "contacts.vcf",
+      text: "BEGIN:VCARD\r\nFN:Hélène\r\nTEL:4165550182\r\nEND:VCARD\r\n",
+      answers: [],
+    },
+  ])("$door reads the letters Excel saves in Windows", async ({ door, name, text, answers }) => {
+    const sb = stubWithRole("admin");
+    noStandingOptOuts(sb);
+    sb.on("GET", "/rest/v1/contacts", () => []);
+    sb.on("POST", "/rest/v1/contacts", () => [{ id: CONTACT_ID, phone_e164: "+14165550182" }]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    // Every letter here is the same number in Windows-1252 as in Unicode.
+    const file = Uint8Array.from(text, (char) => char.charCodeAt(0));
+    const form = new FormData();
+    form.append("file", new File([file], name));
+    form.append(CONTACT_IMPORT_CONSENT_FIELD, CONTACT_IMPORT_CONSENT_VALUE);
+    for (const [field, answer] of answers) form.append(field, answer);
+    const res = await apiRequest(app, env, await auth.token(), `/v1/contacts/${door}`, {
+      method: "POST",
+      companyId: COMPANY_ID,
+      rawBody: form,
+    });
+    expect(res.status).toBe(200);
+    expect(sb.find("POST", "/rest/v1/contacts")[0]?.body).toMatchObject([
+      { phone_e164: "+14165550182", name: "Hélène" },
+    ]);
+  });
+
   it("imports, updates, and reports malformed + duplicate rows; opted_out=true creates import-source opt-outs and events", async () => {
     const sb = stubWithRole("admin");
     // Pre-existing contact check: +14165550100 already exists — and carries a
@@ -4397,7 +4434,9 @@ describe("GET /v1/contacts/export (D20 §3.1)", () => {
 
   it("respects the current q filter (export what I'm looking at) and is not shadowed by /:id", async () => {
     const sb = stubWithRole("admin");
-    sb.on("GET", "/rest/v1/contacts", () => []);
+    // The search the list runs, so nobody on the screen is missing from the file.
+    sb.on("POST", "/rest/v1/rpc/api_contacts_matching", () => [contactRow({ name: "Dana Smith" })]);
+    sb.on("GET", "/rest/v1/opt_outs", () => []);
     sb.on("GET", "/rest/v1/conversations", () => []);
     stubFetch(jwksRoute(auth), sb.route);
 
@@ -4410,10 +4449,45 @@ describe("GET /v1/contacts/export (D20 §3.1)", () => {
     );
     expect(res.status).toBe(200);
     // The literal /export route ran (not /:id, which would 404 on a non-uuid).
-    const [call] = sb.find("GET", "/rest/v1/contacts");
-    expect(call.url.searchParams.get("or")).toContain("name.ilike.*smi*");
-    expect(call.url.searchParams.get("or")).toContain("contact_addresses.not.is.null");
-    expect(call.url.searchParams.get("contact_addresses.address")).toBe("ilike.*smi*");
+    const [call] = sb.find("POST", "/rest/v1/rpc/api_contacts_matching");
+    expect(call.body).toEqual({ p_company: COMPANY_ID, p_q: "smi" });
+    expect(call.url.searchParams.get("deleted_at")).toBe("is.null");
+    expect(call.url.searchParams.get("merged_into")).toBe("is.null");
+    expect(call.url.searchParams.get("select")).toContain("contact_phones(phone_e164)");
+    await expect(res.text()).resolves.toContain("Dana Smith");
+  });
+
+  describe("a list narrowed to a custom field", () => {
+    async function exported(query: string, defs: unknown[] = [{ key: "system" }]) {
+      const sb = stubWithRole("admin");
+      sb.on("GET", "/rest/v1/contact_field_defs", () => defs);
+      sb.on("GET", "/rest/v1/contacts", () => []);
+      sb.on("GET", "/rest/v1/conversations", () => []);
+      stubFetch(jwksRoute(auth), sb.route);
+      const res = await apiRequest(app, env, await auth.token(), `/v1/contacts/export?${query}`, {
+        companyId: COMPANY_ID,
+      });
+      return { res, sb, body: await res.text() };
+    }
+
+    it("exports only the contacts with that answer, and the record says so", async () => {
+      const { res, sb } = await exported("field=system&value=Oil");
+      expect(res.status).toBe(200);
+      const [call] = sb.find("GET", "/rest/v1/contacts");
+      expect(call.url.searchParams.get("custom_fields->>system")).toBe("eq.Oil");
+      expect(sb.find("POST", "/rest/v1/audit_log")[0].body).toMatchObject({
+        after: { count: 0, filtered: true },
+      });
+    });
+
+    it.each([
+      ["a field nobody defined", "field=nonexistent&value=Oil", []],
+      ["a field with no answer named", "field=system", [{ key: "system" }]],
+    ])("refuses %s instead of exporting everybody", async (_, query, defs) => {
+      const { res, sb } = await exported(query, defs);
+      expect(res.status).toBe(422);
+      expect(sb.find("GET", "/rest/v1/contacts")).toHaveLength(0);
+    });
   });
 });
 
@@ -6127,6 +6201,58 @@ describe("contact field definitions", () => {
     // whatever the client believed the fields were.
     const [read] = sb.find("GET", "/rest/v1/contact_field_defs");
     expect(read.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+  });
+
+  describe("a contact that still holds answers to a field and a choice since removed", () => {
+    const stored = { gate_code: "4471", system: "Oil", boiler_model: "Vaillant" };
+
+    function edit(custom_fields: Record<string, string>) {
+      const sb = stubWithRole("member");
+      sb.on("GET", "/rest/v1/contacts", () => [contactRow({ custom_fields: stored })]);
+      sb.on("GET", "/rest/v1/contact_field_defs", () => [
+        fieldRow(),
+        fieldRow({ key: "system", label: "System", kind: "select", options: ["Combi"] }),
+      ]);
+      sb.on("PATCH", "/rest/v1/contacts", () => [contactRow({ custom_fields })]);
+      sb.on("GET", "/rest/v1/opt_outs", () => []);
+      stubFetch(jwksRoute(auth), sb.route);
+      return auth
+        .token()
+        .then((token) =>
+          apiRequest(app, env, token, `/v1/contacts/${CONTACT_ID}`, {
+            method: "PATCH",
+            companyId: COMPANY_ID,
+            body: { custom_fields },
+          }),
+        )
+        .then((res) => ({ res, writes: sb.find("PATCH", "/rest/v1/contacts") }));
+    }
+
+    it("saves the change beside them and keeps them", async () => {
+      const next = { ...stored, boiler_model: "Worcester" };
+      const { res, writes } = await edit(next);
+      expect(res.status).toBe(200);
+      expect((writes[0].body as Record<string, unknown>).custom_fields).toEqual(next);
+    });
+
+    it("clears one that is left out", async () => {
+      const { res, writes } = await edit({ system: "Oil", boiler_model: "Vaillant" });
+      expect(res.status).toBe(200);
+      expect((writes[0].body as Record<string, unknown>).custom_fields).toEqual({
+        system: "Oil",
+        boiler_model: "Vaillant",
+      });
+    });
+
+    it.each([
+      ["a removed field", { gate_code: "9999" }, "gate_code"],
+      ["a removed choice", { system: "Gas" }, "System"],
+    ])("still refuses a new answer to %s", async (_, change, named) => {
+      const { res, writes } = await edit({ ...stored, ...change });
+      expect(res.status).toBe(422);
+      await expect(res.text()).resolves.toContain(named);
+      expect(writes).toHaveLength(0);
+    });
   });
 
   it("CFA-10: rewriting the definitions never touches the values", async () => {

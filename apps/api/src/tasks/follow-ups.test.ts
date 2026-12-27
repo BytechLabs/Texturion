@@ -9,6 +9,7 @@ const followUpByRpc = new Map([
   ["create_task", "afterTaskCreated"],
   ["create_task_with_date", "afterTaskCreated"],
   ["api_create_public_task", "afterTaskCreated"],
+  ["api_create_task_once", "afterTaskCreated"],
   ["api_bulk_tasks", "afterTasksCompleted"],
   ["set_task_done", "afterTasksCompleted"],
   ["set_message_done", "afterPromotedMessageDoneChange"],

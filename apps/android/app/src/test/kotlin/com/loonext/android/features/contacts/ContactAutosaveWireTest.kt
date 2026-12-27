@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
 import com.loonext.android.core.auth.Session
+import com.loonext.android.ui.common.rememberFormSaves
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -64,6 +65,7 @@ class ContactAutosaveWireTest {
                 compose.setContent {
                     MaterialTheme {
                         if (visible.value) {
+                            val saves = rememberFormSaves(graph.appScope) { error("Nothing was lost") }
                             AutosaveField(
                                 appScope = graph.appScope,
                                 fieldKey = "contact:notes",
@@ -72,6 +74,7 @@ class ContactAutosaveWireTest {
                                 maxLength = 5_000,
                                 placeholder = "Add notes",
                                 singleLine = false,
+                                saves = saves,
                                 save = { mutations.updateField("company", "contact", "notes", it) },
                             )
                         }

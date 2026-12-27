@@ -3,6 +3,7 @@ import {
   INTERNAL_ERROR_STATUS,
 } from "@loonext/shared";
 
+import { readerTranslate } from "@/i18n/reader";
 import { recordClientError } from "@/lib/observability/recent-errors";
 
 import type { ApiRequest } from "./core";
@@ -62,9 +63,11 @@ function itemError(error: BatchError): ApiError {
     (ERROR_CODE_STATUS as Record<string, number>)[error.code] ??
     INTERNAL_ERROR_STATUS;
   recordClientError(`POST ${BATCH_PATH} ${status} ${error.code}`);
-  return parseErrorBody(status, {
-    error: { code: error.code, message: error.message },
-  });
+  return parseErrorBody(
+    status,
+    { error: { code: error.code, message: error.message } },
+    readerTranslate,
+  );
 }
 
 function settle(item: Pending, outcome: Promise<AttachmentUrl>): void {
@@ -126,7 +129,7 @@ export function createAttachmentUrlBatcher(request: ApiRequest): LoadAttachmentU
       } else {
         settle(
           item,
-          Promise.reject(refusal ? itemError(refusal) : parseErrorBody(500, null)),
+          Promise.reject(refusal ? itemError(refusal) : parseErrorBody(500, null, readerTranslate)),
         );
       }
     }

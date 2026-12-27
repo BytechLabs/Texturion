@@ -126,7 +126,7 @@ private fun ScheduledText(
     val scheme = MaterialTheme.colorScheme
     val held = row.status == "held"
     val canEdit = row.allowed_actions.allows("edit")
-    val mediaLabel = scheduledMediaLabel(row)
+    val mediaLabel = scheduledMediaLabel(row, locale)
     var menu by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf<String?>(null) }
     var pickingTime by remember { mutableStateOf(false) }
@@ -275,9 +275,9 @@ private fun scheduledWords(row: ScheduledMessage, locale: String): String {
 }
 
 /** "2 photos", or null when the text is only words. */
-internal fun scheduledMediaLabel(row: ScheduledMessage): String? =
+internal fun scheduledMediaLabel(row: ScheduledMessage, locale: String): String? =
     row.media.takeIf { it.isNotEmpty() }?.let { files ->
-        attachmentLabel(sharedMmsKind(files.map { mmsKindOf(it.content_type) }), files.size)
+        attachmentLabel(sharedMmsKind(files.map { mmsKindOf(it.content_type) }), files.size, locale)
     }
 
 /**

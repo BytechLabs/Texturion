@@ -13,6 +13,9 @@ struct ContactAutosaveField: View {
     let placeholder: String
     let multiline: Bool
     let keyboard: UIKeyboardType
+    /// The form this is part of, so that closing it waits for this field, by the name it has there.
+    let saves: FormSaves
+    let name: String
     private let writeField: (String?) async throws -> Void
 
     @State private var value: String
@@ -29,6 +32,8 @@ struct ContactAutosaveField: View {
         placeholder: String,
         multiline: Bool = false,
         keyboard: UIKeyboardType = .default,
+        saves: FormSaves,
+        name: String,
         save: @escaping (String?) async throws -> Void
     ) {
         self.label = label
@@ -37,6 +42,8 @@ struct ContactAutosaveField: View {
         self.placeholder = placeholder
         self.multiline = multiline
         self.keyboard = keyboard
+        self.saves = saves
+        self.name = name
         writeField = save
         _value = State(initialValue: initial)
         _autosave = State(initialValue: DebouncedTextSave(initial))
@@ -64,8 +71,9 @@ struct ContactAutosaveField: View {
             guard saveState == .idle, value == previous else { return }
             value = latest
             autosave = DebouncedTextSave(latest)
+            saves.join(name, autosave)
         }
-        .onDisappear { autosave.flush() }
+        .onAppear { saves.join(name, autosave) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { autosave.flush() }
         }

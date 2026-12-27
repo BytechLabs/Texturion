@@ -4,6 +4,7 @@ import { publicEnv } from "@/env";
 import { useCompanyId } from "@/lib/company/provider";
 import { getAccessToken } from "@/lib/supabase/browser";
 
+import type { ContactFieldFilter } from "./contacts";
 import { fetchContactsExport, triggerBlobDownload } from "./contacts-export";
 
 /**
@@ -16,7 +17,9 @@ export function useExportContacts() {
   const companyId = useCompanyId();
   return useMutation({
     mutationFn: async (
-      input: string | { q: string; tagId?: string; ids?: string[] },
+      input:
+        | string
+        | { q: string; tagId?: string; field?: ContactFieldFilter; ids?: string[] },
     ) => {
       const request = typeof input === "string" ? { q: input } : input;
       const { blob, filename } = await fetchContactsExport(
@@ -27,7 +30,7 @@ export function useExportContacts() {
           getToken: getAccessToken,
           baseUrl: publicEnv.NEXT_PUBLIC_API_URL,
         },
-        { tagId: request.tagId, ids: request.ids },
+        { tagId: request.tagId, field: request.field, ids: request.ids },
       );
       triggerBlobDownload(blob, filename);
       return { filename };

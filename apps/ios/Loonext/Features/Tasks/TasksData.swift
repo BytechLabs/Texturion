@@ -259,6 +259,22 @@ private struct ChecklistLineEdit: Encodable, Sendable {
 
 // MARK: - Mutations
 
+/// The key an open form makes its task with. Pressing Create again after an answer that never
+/// came keeps it, so the server answers with the task it already made.
+@MainActor
+final class NewTaskKey {
+    private var unanswered: (body: JSONValue, key: String)?
+
+    func value(for body: JSONValue) -> String {
+        if let unanswered, unanswered.body == body { return unanswered.key }
+        let key = UUID().uuidString
+        unanswered = (body, key)
+        return key
+    }
+
+    func forget() { unanswered = nil }
+}
+
 struct TaskMutations: Sendable {
     let api: ApiClient
 
@@ -408,8 +424,18 @@ struct TaskMutations: Sendable {
     }
 
     /// Makes a task from a `taskCreateBody`. 409 = that text or call is a task already.
-    func create(companyId: String, body: JSONValue) async throws -> TaskRowPatch {
-        try await api.post("/v1/tasks", body: body, companyId: companyId)
+    func create(companyId: String, body: JSONValue, key: NewTaskKey) async throws -> TaskRowPatch {
+        do {
+            let made: TaskRowPatch = try await api.post(
+                "/v1/tasks", body: body, companyId: companyId, idempotencyKey: await key.value(for: body)
+            )
+            await key.forget()
+            return made
+        } catch let error as ApiError where error.code == ApiErrorCode.conflict {
+            // A key the server turned down would be turned down again.
+            await key.forget()
+            throw error
+        }
     }
 
     /// #689: put a task on another customer, or on none. The conversation goes with them.

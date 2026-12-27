@@ -15,6 +15,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -774,5 +775,14 @@ class CallsLogicTest {
         assertNull(after[0].voicemail_transcript)
         assertNull(after[0].voicemail_intake)
         assertEquals(5, after[1].voicemail_seconds)
+    }
+
+    @Test
+    fun `a day in the list is written the way the reader writes it`() {
+        val today = LocalDate.of(2026, 12, 27)
+        assertEquals("Dec 24", dayLabel("2026-12-24T17:00:00Z", today, "en"))
+        assertEquals("24 déc.", dayLabel("2026-12-24T17:00:00Z", today, "fr-CA"))
+        assertEquals("Dec 24, 2025", dayLabel("2025-12-24T17:00:00Z", today, "en"))
+        assertEquals("24 déc. 2025", dayLabel("2025-12-24T17:00:00Z", today, "fr-CA"))
     }
 }

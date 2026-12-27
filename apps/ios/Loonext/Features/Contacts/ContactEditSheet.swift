@@ -21,6 +21,12 @@ struct ContactEditSheet: View {
 
     @State private var zone = ContactFormWork()
     @State private var language = ContactFormWork()
+    @State private var saves = FormSaves()
+    @State private var isClosing = false
+    /// The field to scroll to, because it couldn't be saved.
+    @State private var unsaved: String?
+    /// Only then is there a way out that saves nothing.
+    @State private var isStuck = false
 
     @Environment(\.appLocale) private var appLocale
 
@@ -38,6 +44,9 @@ struct ContactEditSheet: View {
                         .contentMaxWidth()
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .onChange(of: unsaved) { _, field in
+                    if let field { withAnimation { proxy.scrollTo(fieldId(field), anchor: .center) } }
+                }
                 .task {
                     guard place == .timezone else { return }
                     // The form has no height to scroll through until it is on screen.
@@ -49,11 +58,39 @@ struct ContactEditSheet: View {
             .navigationTitle(t("contactsTasks.editContact"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if isStuck {
+                    SheetDismissAction {
+                        Button(t("common.cancel")) {
+                            saves.forget()
+                            onDone()
+                        }
+                    }
+                }
                 SheetDismissAction(placement: .confirmationAction) {
-                    Button(t("contactsTasks.done"), action: onDone)
+                    Button(t("contactsTasks.done"), action: finish)
+                        .disabled(isClosing)
                 }
             }
         }
+        .onDisappear {
+            let lost = t("contactsTasks.saveFailed")
+            saves.leave { AppRouter.shared.say(lost) }
+        }
+    }
+
+    /// Whatever didn't save says so where it was typed, and the form stays.
+    private func finish() {
+        isClosing = true
+        unsaved = nil
+        Task {
+            unsaved = await saves.finish()
+            isClosing = false
+            if unsaved == nil { onDone() } else { isStuck = true }
+        }
+    }
+
+    private func fieldId(_ field: String) -> String {
+        "\(contact.id)|\(field)"
     }
 
     private var form: some View {
@@ -85,12 +122,13 @@ struct ContactEditSheet: View {
                 multiline: true
             )
             if !fields.isEmpty {
-                CustomFields(defs: fields, values: contact.custom_fields ?? [:]) { answers in
+                CustomFields(defs: fields, values: contact.custom_fields ?? [:], saves: saves) { answers in
                     _ = try await mutations.updateCustomFields(
                         companyId: companyId, contactId: contact.id, values: answers
                     )
                     onChanged()
                 }
+                .id(fieldId(CustomFields.name))
             }
             tags
             timezone.id(ContactPlace.timezone)
@@ -120,11 +158,13 @@ struct ContactEditSheet: View {
             maxLength: maxLength,
             placeholder: t(placeholderKey),
             multiline: multiline,
-            keyboard: keyboard
+            keyboard: keyboard,
+            saves: saves,
+            name: field
         ) { next in
             try await write(field, value: next)
         }
-        .id("\(contact.id)|\(field)")
+        .id(fieldId(field))
     }
 
     private func write(_ field: String, value: String?) async throws {

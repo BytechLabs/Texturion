@@ -1,0 +1,371 @@
+{
+  "csv": [
+    {
+      "name": "semicolons, as Excel writes in French",
+      "file": "UGhvbmU7TmFtZTtBZGRyZXNzDQo0MTY1NTUwMTgyO1JlbsOpIEPDtHTDqTsiMTIgTWFpbiBTdDsgVW5pdCA0Ig0K",
+      "delimiter": ";",
+      "rows": [
+        [
+          "Phone",
+          "Name",
+          "Address"
+        ],
+        [
+          "4165550182",
+          "René Côté",
+          "12 Main St; Unit 4"
+        ]
+      ]
+    },
+    {
+      "name": "tabs",
+      "file": "UGhvbmUJTmFtZSwgZnVsbAo0MTY1NTUwMTgyCURhbmEgUmV5ZXMK",
+      "delimiter": "\t",
+      "rows": [
+        [
+          "Phone",
+          "Name, full"
+        ],
+        [
+          "4165550182",
+          "Dana Reyes"
+        ]
+      ]
+    },
+    {
+      "name": "commas, with a semicolon in a quoted heading",
+      "file": "Ik5hbWU7IG5pY2tuYW1lOyB0aXRsZSIsUGhvbmUKIlJleWVzOyBEYW5hIiw0MTY1NTUwMTgyCg==",
+      "delimiter": ",",
+      "rows": [
+        [
+          "Name; nickname; title",
+          "Phone"
+        ],
+        [
+          "Reyes; Dana",
+          "4165550182"
+        ]
+      ]
+    },
+    {
+      "name": "semicolons after blank lines",
+      "file": "DQo7Ow0KUGhvbmU7TmFtZQ0KNDE2NTU1MDE4MjtEYW5hDQo=",
+      "delimiter": ";",
+      "rows": [
+        [
+          "Phone",
+          "Name"
+        ],
+        [
+          "4165550182",
+          "Dana"
+        ]
+      ]
+    },
+    {
+      "name": "one column",
+      "file": "UGhvbmUKNDE2NTU1MDE4Mgo=",
+      "delimiter": ",",
+      "rows": [
+        [
+          "Phone"
+        ],
+        [
+          "4165550182"
+        ]
+      ]
+    },
+    {
+      "name": "Windows letters with commas",
+      "file": "UGhvbmUsTmFtZQ0KNDE2NTU1MDE4MixSZW7pIEP0dOkgliBskslwaWNlcmllDQo=",
+      "delimiter": ",",
+      "rows": [
+        [
+          "Phone",
+          "Name"
+        ],
+        [
+          "4165550182",
+          "René Côté – l’Épicerie"
+        ]
+      ]
+    },
+    {
+      "name": "Windows letters with semicolons and an accented heading",
+      "file": "VOls6XBob25lO1By6W5vbQ0KNDE2NTU1MDE4MjtI6WzobmUNCg==",
+      "delimiter": ";",
+      "rows": [
+        [
+          "Téléphone",
+          "Prénom"
+        ],
+        [
+          "4165550182",
+          "Hélène"
+        ]
+      ]
+    },
+    {
+      "name": "UTF-8 with a byte-order mark",
+      "file": "77u/UGhvbmUsTmFtZQo0MTY1NTUwMTgyLFpvw6sK",
+      "delimiter": ",",
+      "rows": [
+        [
+          "Phone",
+          "Name"
+        ],
+        [
+          "4165550182",
+          "Zoë"
+        ]
+      ]
+    },
+    {
+      "name": "UTF-8 with one damaged letter stays UTF-8",
+      "file": "UGhvbmUsTmFtZQo0MTY1NTUwMTgyLFpvw6sgUmVu6Qo=",
+      "delimiter": ",",
+      "rows": [
+        [
+          "Phone",
+          "Name"
+        ],
+        [
+          "4165550182",
+          "Zoë Ren�"
+        ]
+      ]
+    },
+    {
+      "name": "a letter another program already lost",
+      "file": "UGhvbmUsTmFtZQo0MTY1NTUwMTgyLFJlbu+/vQo=",
+      "delimiter": ",",
+      "rows": [
+        [
+          "Phone",
+          "Name"
+        ],
+        [
+          "4165550182",
+          "Ren�"
+        ]
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "name": "a vCard 2.1 from an Android phone",
+      "file": "QkVHSU46VkNBUkQNClZFUlNJT046Mi4xDQpOO0NIQVJTRVQ9VVRGLTg7RU5DT0RJTkc9UVVPVEVELVBSSU5UQUJMRTo9NTQ9NzI9NjU9NkQ9NjI9NkM9NjE9Nzk7PUMzPTg5PTcyPTY5PTYzOzs7DQpGTjtDSEFSU0VUPVVURi04O0VOQ09ESU5HPVFVT1RFRC1QUklOVEFCTEU6PUMzPTg5PTcyPTY5PTYzPTIwPTU0PTcyPTY1PTZEPTYyPTZDPTYxPTc5DQpURUw7Q0VMTDo0MTYtNTU1LTAxODINCkFEUjtIT01FO0NIQVJTRVQ9VVRGLTg7RU5DT0RJTkc9UVVPVEVELVBSSU5UQUJMRTo7Oz0zMT0zMj0yMD01Mj03NT02NT0yMD01MD03Mj02OT02RT02Mz02OT03MD02MT02Qz02NTs9NEQ9NkY9NkU9NzQ9NzI9QzM9DQo9QTk9NjE9NkM7PTUxPTQzOzsNCk5PVEU7Q0hBUlNFVD1VVEYtODtFTkNPRElORz1RVU9URUQtUFJJTlRBQkxFOj00ND02NT02RD02MT02RT02ND02NT03Mj0yMD00Qz1DMz1BOT02MT0yRT0wRD0wQT00Mz02OD02OT02NT02RT0yRQ0KRU5EOlZDQVJEDQo=",
+      "properties": [
+        "ADR",
+        "ADR;CHARSET",
+        "ADR;ENCODING",
+        "ADR;HOME",
+        "FN;CHARSET",
+        "FN;ENCODING",
+        "N;CHARSET",
+        "N;ENCODING",
+        "NOTE",
+        "NOTE;CHARSET",
+        "NOTE;ENCODING",
+        "TEL;CELL"
+      ],
+      "cards": [
+        {
+          "name": "Éric Tremblay",
+          "tels": [
+            "416-555-0182"
+          ],
+          "address": "12 Rue Principale, Montréal, QC",
+          "notes": "Demander Léa.\nChien."
+        }
+      ],
+      "shown": [
+        "Éric Tremblay"
+      ]
+    },
+    {
+      "name": "letters in codes from an older Outlook",
+      "file": "QkVHSU46VkNBUkQNClZFUlNJT046Mi4xDQpGTjtFTkNPRElORz1RVU9URUQtUFJJTlRBQkxFO0NIQVJTRVQ9V2luZG93cy0xMjUyOlJlbj1FOSBDPUY0dD1FOQ0KVEVMOjQxNi01NTUtMDE4Mg0KRU5EOlZDQVJEDQo=",
+      "properties": [
+        "FN;CHARSET",
+        "FN;ENCODING"
+      ],
+      "cards": [
+        {
+          "name": "René Côté",
+          "tels": [
+            "416-555-0182"
+          ]
+        }
+      ],
+      "shown": [
+        "René Côté"
+      ]
+    },
+    {
+      "name": "no charset and no word ENCODING",
+      "file": "QkVHSU46VkNBUkQNCkZOO1FVT1RFRC1QUklOVEFCTEU6Wm89QzM9QUINClRFTDo0MTYtNTU1LTAxODINCkVORDpWQ0FSRA0K",
+      "properties": [
+        "FN;QUOTED-PRINTABLE"
+      ],
+      "cards": [
+        {
+          "name": "Zoë",
+          "tels": [
+            "416-555-0182"
+          ]
+        }
+      ],
+      "shown": [
+        "Zoë"
+      ]
+    },
+    {
+      "name": "an encoded semicolon is part of the name",
+      "file": "QkVHSU46VkNBUkQNCk47RU5DT0RJTkc9UVVPVEVELVBSSU5UQUJMRTpSZXllcz0zQiBTb25zO0RhbmE7OzsNClRFTDo0MTYtNTU1LTAxODINCkVORDpWQ0FSRA0K",
+      "properties": [
+        "N;ENCODING"
+      ],
+      "cards": [
+        {
+          "name": "Dana Reyes; Sons",
+          "tels": [
+            "416-555-0182"
+          ]
+        }
+      ],
+      "shown": [
+        ""
+      ]
+    },
+    {
+      "name": "a line left open does not reach the next person",
+      "file": "QkVHSU46VkNBUkQNClRFTDo0MTYtNTU1LTAxODINCkZOO0VOQ09ESU5HPVFVT1RFRC1QUklOVEFCTEU6Wm89QzM9QUI9DQpFTkQ6VkNBUkQNCkJFR0lOOlZDQVJEDQpGTjpEYW5hDQpURUw6NDE2LTU1NS0wMTgzDQpFTkQ6VkNBUkQNCg==",
+      "properties": [
+        "FN;ENCODING"
+      ],
+      "cards": [
+        {
+          "name": "Zoë",
+          "tels": [
+            "416-555-0182"
+          ]
+        },
+        {
+          "name": "Dana",
+          "tels": [
+            "416-555-0183"
+          ]
+        }
+      ],
+      "shown": [
+        "Zoë",
+        "Dana"
+      ]
+    },
+    {
+      "name": "an equals sign that ends a picture joins nothing",
+      "file": "QkVHSU46VkNBUkQNClBIT1RPO0VOQ09ESU5HPWI6YUdrPQ0KQ0FURUdPUklFUzpETkMNCkZOOkRhbmEgPSBDbw0KVEVMOjQxNi01NTUtMDE4Mg0KRU5EOlZDQVJEDQo=",
+      "properties": [
+        "CATEGORIES",
+        "PHOTO",
+        "PHOTO;ENCODING"
+      ],
+      "cards": [
+        {
+          "name": "Dana = Co",
+          "tels": [
+            "416-555-0182"
+          ]
+        }
+      ],
+      "shown": [
+        "Dana = Co"
+      ]
+    },
+    {
+      "name": "Windows letters without codes",
+      "file": "QkVHSU46VkNBUkQNCkZOOlJlbukgQ/R06Q0KVEVMOjQxNi01NTUtMDE4Mg0KRU5EOlZDQVJEDQo=",
+      "properties": [],
+      "cards": [
+        {
+          "name": "René Côté",
+          "tels": [
+            "416-555-0182"
+          ]
+        }
+      ],
+      "shown": [
+        "René Côté"
+      ]
+    },
+    {
+      "name": "a byte-order mark before the first card",
+      "file": "77u/QkVHSU46VkNBUkQNCkNBVEVHT1JJRVM6RE5DDQpGTjpEYW5hDQpURUw6NDE2LTU1NS0wMTgyDQpFTkQ6VkNBUkQNCg==",
+      "properties": [
+        "CATEGORIES"
+      ],
+      "cards": [
+        {
+          "name": "Dana",
+          "tels": [
+            "416-555-0182"
+          ]
+        }
+      ],
+      "shown": [
+        "Dana"
+      ]
+    }
+  ],
+  "headings": [
+    {
+      "name": "Google Contacts",
+      "headings": [
+        "First Name",
+        "Middle Name",
+        "Last Name",
+        "Labels",
+        "E-mail 1 - Label",
+        "E-mail 1 - Value",
+        "Phone 1 - Label",
+        "Phone 1 - Value",
+        "Address 1 - Label",
+        "Address 1 - Formatted",
+        "Address 1 - Street",
+        "Address 1 - City"
+      ],
+      "address": "Address 1 - Formatted"
+    },
+    {
+      "name": "Google Contacts, older",
+      "headings": [
+        "Name",
+        "Phone 1 - Type",
+        "Phone 1 - Value",
+        "Address 1 - Type",
+        "Address 1 - Formatted"
+      ],
+      "address": "Address 1 - Formatted"
+    },
+    {
+      "name": "Outlook",
+      "headings": [
+        "First Name",
+        "E-mail Address",
+        "E-mail 2 Address",
+        "Mobile Phone",
+        "Home Address"
+      ],
+      "address": "Home Address"
+    },
+    {
+      "name": "a label and no address",
+      "headings": [
+        "Phone",
+        "Address 1 - Label"
+      ],
+      "address": null
+    }
+  ]
+}

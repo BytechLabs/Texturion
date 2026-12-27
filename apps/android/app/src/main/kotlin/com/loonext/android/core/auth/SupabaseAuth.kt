@@ -466,8 +466,8 @@ class SupabaseAuth(
                 }
             }
             .build()
-        val response = try {
-            client.newCall(request).await()
+        val answer = try {
+            client.newCall(request).awaitText()
         } catch (cause: IOException) {
             throw ApiException(
                 ApiErrorCode.NETWORK,
@@ -476,11 +476,8 @@ class SupabaseAuth(
                 messageKey = "common.errSignInNetwork",
             )
         }
-        response.use {
-            val text = it.body?.string().orEmpty()
-            if (!it.isSuccessful) throw parseAuthError(text, it.code)
-            text
-        }
+        if (answer.status !in 200..299) throw parseAuthError(answer.text, answer.status)
+        answer.text
     }
 
     /**
@@ -504,6 +501,18 @@ class SupabaseAuth(
 
     private fun refusal(code: String, message: String, status: Int) =
         ApiException(code, message, status, messageKey = AUTH_REFUSALS[code])
+}
+
+/** A whole answer, once all of it has arrived. */
+class TextAnswer(val status: Int, val text: String)
+
+/**
+ * The answer with its body. The signal can go while the body is still coming, and that throws
+ * the same [IOException] as never getting through, so both belong in one catch. The body is
+ * read off the caller's thread, which may be the main one.
+ */
+suspend fun Call.awaitText(): TextAnswer = await().use { response ->
+    withContext(Dispatchers.IO) { TextAnswer(response.code, response.body?.string().orEmpty()) }
 }
 
 /** Bridge OkHttp's callback API into coroutines with proper cancellation. */

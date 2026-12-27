@@ -520,34 +520,41 @@ final class InboxController {
 
     func renameView(id: String, name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        Task {
-            _ = try? await self.savedViewsApi.rename(
-                companyId: self.companyId,
-                id: id,
-                name: trimmed
-            )
+        changeViews {
+            _ = try await self.savedViewsApi.rename(companyId: self.companyId, id: id, name: trimmed)
             self.loadSavedViews()
         }
     }
 
     func shareView(id: String, shared: Bool) {
-        Task {
-            _ = try? await self.savedViewsApi.share(companyId: self.companyId, id: id, shared: shared)
+        changeViews {
+            _ = try await self.savedViewsApi.share(companyId: self.companyId, id: id, shared: shared)
             self.loadSavedViews()
         }
     }
 
     func deleteView(id: String) {
-        Task {
-            try? await self.savedViewsApi.delete(companyId: self.companyId, id: id)
+        changeViews {
+            try await self.savedViewsApi.delete(companyId: self.companyId, id: id)
             self.loadSavedViews()
         }
     }
 
     func setDefaultView(_ id: String?) {
-        Task {
-            try? await self.savedViewsApi.setDefault(companyId: self.companyId, viewId: id)
+        changeViews {
+            try await self.savedViewsApi.setDefault(companyId: self.companyId, viewId: id)
             self.defaultViewId = id
+        }
+    }
+
+    /// Says why when it doesn't go through, and what is shown stays as it was.
+    private func changeViews(_ change: @escaping @MainActor () async throws -> Void) {
+        Task {
+            do {
+                try await change()
+            } catch {
+                notify(error.userMessage)
+            }
         }
     }
 

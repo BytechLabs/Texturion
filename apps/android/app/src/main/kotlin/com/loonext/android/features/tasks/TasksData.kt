@@ -20,6 +20,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.net.ApiErrorCode
+import com.loonext.android.core.net.ApiException
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -31,6 +33,7 @@ import com.loonext.android.core.model.JobPhotoLink
 import com.loonext.android.core.model.JobPhotoShare
 import com.loonext.android.core.net.pathSegment
 import java.time.ZoneId
+import java.util.UUID
 
 /**
  * Tasks feature data access. Mutations honor the binding invariants:
@@ -39,6 +42,9 @@ import java.time.ZoneId
  * minted per view (never cached).
  */
 class TaskMutations(private val api: ApiClient) {
+
+    /** The task last asked for, and its key, until the server answers. */
+    private var unanswered: Pair<JsonObject, String>? = null
 
     /** Up to [pages] pages of the list, as one. Its cursor is null when that was all of it. */
     suspend fun list(
@@ -456,6 +462,9 @@ class TaskMutations(private val api: ApiClient) {
     /**
      * Promote a message, or (D64) an answered call, to a task ("Make a task"). 409 = already a task.
      * #214: [address] carries the confirmed enriched/hand-entered job address.
+     *
+     * One [TaskMutations] is one open form. Creating the same task again after an answer
+     * that never came keeps its key, so the server answers with the one it already made.
      */
     suspend fun create(
         companyId: String,
@@ -476,9 +485,8 @@ class TaskMutations(private val api: ApiClient) {
         repeat: TaskRepeat? = null,
         description: String? = null,
         dueOn: String? = null,
-    ): Task = api.post(
-        "/v1/tasks",
-        buildJsonObject {
+    ): Task {
+        val body = buildJsonObject {
             if (messageId != null) put("message_id", messageId)
             if (sourceCallId != null) put("source_call_id", sourceCallId)
             if (messageId != null || sourceCallId != null) put("independent_source", true)
@@ -493,9 +501,18 @@ class TaskMutations(private val api: ApiClient) {
             if (priority != null) put("priority", priority)
             if (labelIds.isNotEmpty()) putJsonArray("label_ids") { labelIds.forEach { add(it) } }
             if (repeat != null) put("repeat", repeatJson(repeat))
-        },
-        companyId = companyId,
-    )
+        }
+        val key = unanswered?.takeIf { it.first == body }?.second ?: UUID.randomUUID().toString()
+        unanswered = body to key
+        try {
+            return api.post<Task, JsonObject>("/v1/tasks", body, companyId = companyId, idempotencyKey = key)
+                .also { unanswered = null }
+        } catch (cause: ApiException) {
+            // A key the server turned down would be turned down again.
+            if (cause.code == ApiErrorCode.CONFLICT) unanswered = null
+            throw cause
+        }
+    }
 }
 
 private const val MAX_OPEN_PAGES = 10
