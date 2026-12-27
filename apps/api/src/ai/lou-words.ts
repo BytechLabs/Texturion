@@ -1359,10 +1359,17 @@ const DRAFT_HOLDS_OFFER =
   /\b(?:want me to|shall i|should i|i can|i could|veux-tu que je|voulez-vous que je|dois-je|je peux)\b.*\b(?:reword|rewrite|rephrase|reformul\p{L}*|(?:adjust|shorten|tweak|change|ajust\p{L}*|raccourc\p{L}*|modifi\p{L}*) (?:the|this|le|ce) (?:draft|wording|text|message|brouillon|texte))\b/iu;
 export const LOU_OFFER_IN_DRAFT_PROBLEM =
   "A line of the draft speaks to the person about the draft, and the customer would read it. An offer such as \"Want me to adjust it?\" goes after the draft, on a line of its own without the sign >.";
+export const LOU_NOW_ALONE_PROBLEM =
+  'The time now goes in a sentence of its own that shows nothing else and ends with a full stop, such as "It is [[now]]." Beside a list, a count or a value, or as a heading over one, it would read as the record\'s own time or as what was looked for.';
 export const LOU_FLAG_ALONE_PROBLEM =
-  "[[flag L1.1.body]] goes on a line of its own with nothing else on that line. Loonext writes the whole sentence.";
+  "[[flag L1.1.body]] goes on a line of its own with nothing else on that line, and with no heading of yours on the line over it. Loonext writes the whole sentence, and whose text it is.";
 export const LOU_FLAG_TEXT_PROBLEM =
-  "[[flag ...]] points at a text somebody typed, such as a message's body, a title, a note, a comment or a voicemail's words. It was given something else, or something empty.";
+  "[[flag ...]] points at a text somebody typed, such as a message's body, a title, a name, a note, a comment or a voicemail's words. It was given something else, or something empty.";
+export const LOU_FLAG_BEFORE_DRAFT_PROBLEM = "[[flag ...]] goes before a draft, under the text it is about, never after a draft's lines.";
+export function louFlagShownProblem(reference: string): string {
+  const shown = reference.replace(/^flag\s+/u, "");
+  return `[[${reference}]] points at a text your answer has not shown. Show the text first, whole, as [[${shown}]] or in [[rows ...]] with that column, and put [[${reference}]] on a line under it. The note never stands in for the text.`;
+}
 export const LOU_CONVERT_ALONE_PROBLEM =
   "A conversion stands in a sentence of its own with no words of yours around it: write [[convert 5 gallons to litres]] and nothing else on that line. Loonext writes the whole sentence.";
 

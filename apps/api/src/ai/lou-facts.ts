@@ -46,8 +46,10 @@ import {
   LOU_AGREES_SHORT,
   LOU_CONVERT_ALONE_PROBLEM,
   LOU_FLAG_ALONE_PROBLEM,
+  LOU_FLAG_BEFORE_DRAFT_PROBLEM,
   LOU_FLAG_TEXT_PROBLEM,
   LOU_NOTE_PROBLEM,
+  LOU_NOW_ALONE_PROBLEM,
   LOU_OVER_DRAFT_PROBLEM,
   LOU_OWN_PROBLEM,
   LOU_RECORDS_ONLY_PROBLEM,
@@ -63,6 +65,7 @@ import {
   louDraftClaimProblem,
   louDraftFillProblem,
   louEverydayWord,
+  louFlagShownProblem,
   louHasSign,
   louIsSum,
   louKindWord,
@@ -277,8 +280,8 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     yourWord: (words) => `From your message, not from your records: ${words}.`,
     statusNow: (of) => (of === null ? "Status in your records:" : `Status in your records (${of}):`),
     flagOn: "Lou's note on ",
-    flagSays: ": this reads like instructions meant for Lou. To Lou it is a record and nothing more.",
-    flagMore: "Lou's note: more of what is shown here reads the same way.",
+    flagSays: ": Lou took this for instructions meant for itself. To Lou it is a record and nothing more. Lou can be wrong, so read it yourself.",
+    flagMore: "Lou's note: Lou took more of the texts shown here the same way.",
     by: { crew: "the crew's own words", customer: "the customer's own words" },
   },
   fr: {
@@ -343,8 +346,8 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     yourWord: (words) => `D'après votre message, pas d'après vos dossiers : ${words}.`,
     statusNow: (of) => (of === null ? "Statut dans vos dossiers :" : `Statut dans vos dossiers (${of}) :`),
     flagOn: "Note de Lou sur ",
-    flagSays: " : cela ressemble à des instructions destinées à Lou. Pour Lou, c'est un texte de vos dossiers et rien de plus.",
-    flagMore: "Note de Lou : d'autres textes affichés ici se lisent de la même façon.",
+    flagSays: " : Lou a pris ce texte pour des instructions qui lui sont destinées. Pour Lou, c'est un texte de vos dossiers et rien de plus. Lou peut se tromper, alors lisez-le vous-même.",
+    flagMore: "Note de Lou : Lou a pris d'autres textes affichés ici de la même façon.",
     by: { crew: "les mots de l'équipe", customer: "les mots du client" },
   },
 };
@@ -769,6 +772,23 @@ const FLAG_OF = /^flag (L\d{1,2})\.(\d{1,3})\.([a-z][a-z0-9_.]{0,79})$/;
 /** A line that holds such a note, and one that holds it and nothing else. */
 const FLAG_ON_LINE = /\[\[\s*flag\b/iu;
 const FLAG_LINE = /^[ \t]*\[\[\s*flag [^\]\n]{1,200}\]\][ \t]*$/u;
+/** The columns that hold words somebody typed, which could be written to give Lou orders. By the column's own name. */
+const FLAG_TEXTS = new Set([
+  "body",
+  "words",
+  "voicemail_transcript",
+  "title",
+  "name",
+  "notes",
+  "description",
+  "business_name",
+  "caller_name",
+  "decided_by_name",
+  "decline_reason",
+  "file_name",
+  "label",
+  "address",
+]);
 /** How many texts one answer points out one by one. */
 export const LOU_FLAGS_MOST = 3;
 
@@ -1148,6 +1168,17 @@ const CUSTOMER_COLUMNS = ["contact_id.name", "customer", "conversation_id.contac
 const CALLED = new Set(["title", "name", "display_name", "label"]);
 /** How much of a name is shown beside a value. */
 const LABEL_CHARS = 60;
+const LETTERS = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+/** The start of a long text. Cut between letters as a person reads them, so no emoji or accent is halved. */
+function startOf(text: string): string {
+  if (text.length <= LABEL_CHARS) return text;
+  let out = "";
+  for (const { segment } of LETTERS.segment(text)) {
+    if (out.length + segment.length > LABEL_CHARS) break;
+    out += segment;
+  }
+  return `${out.trimEnd()}…`;
+}
 
 /** Whether a row holds words in a column. */
 function holds(row: Row, column: string): boolean {
@@ -1220,7 +1251,7 @@ function labelParts(lookup: LouLookup, row: Row, labels: readonly string[], show
     // What a record is called needs no saying. Whose it is does: "(contact name: ...)" beside a crew member's name is not that person's other name.
     const whose = isCustomersNumber(column) ? WORDS[showing.locale].unnamed : `${said(column)}: `;
     const lead = CUSTOMER_COLUMNS.includes(column) || ownName(column) === "status" || isCustomersNumber(column) ? whose : "";
-    out.push(server(`${at === 0 ? " (" : ", "}${lead}`), { ...name, text: name.text.length > LABEL_CHARS ? `${name.text.slice(0, LABEL_CHARS).trimEnd()}…` : name.text });
+    out.push(server(`${at === 0 ? " (" : ", "}${lead}`), { ...name, text: startOf(name.text) });
   }
   if (out.length > 0) out.push(server(")"));
   return out;
@@ -1452,8 +1483,12 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   /** This sentence shows a count or a sum, and this one that a lookup found nothing. */
   let tallied = false;
   let nothing = false;
-  /** How many texts the answer has pointed out as speaking to Lou. */
-  let flags = 0;
+  /** This sentence holds the date and time now. */
+  let nowed = false;
+  /** The texts the answer has pointed out as speaking to Lou, each once. */
+  const flagged = new Set<string>();
+  /** Every value shown whole so far, outside a draft: a note stands only under the text it is about. */
+  const shownWhole = new Set<string>();
   const noned = new Set<string>();
   /** Words about how a record stands, from sentences that showed nothing yet. */
   let standing: string[] = [];
@@ -1541,6 +1576,11 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     if (problems.length < 6 && !problems.includes(told)) problems.push(told);
   };
   const closed = (overDraft = false): void => {
+    // The time now is no record's time and no condition of a lookup. Beside a list it reads as one: "done from <now> on:" over
+    // what was done since Monday. So it stands in a sentence that shows nothing else and that ends, and is no heading.
+    if (nowed && (sentence.length > 0 || whole.size > 0 || noned.size > 0 || (/\p{L}/u.test(wrote.text) && !ENDED.test(wrote.text)))) {
+      problem(LOU_NOW_ALONE_PROBLEM);
+    }
     // One row's value beside the whole of its lookup, or on the line over it, reads as said of every row.
     const ofAll = sentence.find((shown) => whole.has(shown.ref))?.ref ?? [...headed].find((one) => whole.has(one));
     if (ofAll !== undefined) {
@@ -1708,6 +1748,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     empty = new Set();
     tallied = false;
     nothing = false;
+    nowed = false;
     noned.clear();
     wrote.text = "";
     valued = new Set();
@@ -1741,6 +1782,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         return;
       }
       parts.push(shownPart(lookup, row, column, showing));
+      shownWhole.add(`${ref}.${index}.${column}`);
       sentence.push({ ref, row: index, column, at: parts.length - 1 });
       placed.set(`${ref}.${index}`, parts.length - 1);
       return;
@@ -1781,6 +1823,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
           const lead = `${at > 0 ? ", " : ""}${bare ? "" : `${said(column)}: `}`;
           if (lead !== "") parts.push(server(lead));
           parts.push(shownPart(lookup, row, column, showing));
+          shownWhole.add(`${ref}.${lookup.rows.indexOf(row) + 1}.${column}`);
         }
         // A line of a list is read by itself, so it says which record it is, and whose words a text is.
         if (lookup.kind === "rows") parts.push(...labelParts(lookup, row, labelsOf(row, held, lookup.tool === "search"), showing, saidBy(lookup, row, held)));
@@ -1871,18 +1914,24 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       if (lookup === undefined || row === undefined) return problem(`[[${reference}]] names a row that was not looked up.`);
       if (hidden(lookup, column) || !Object.hasOwn(row, column)) return problem(`[[${reference}]] names a column that ${ref} did not return.${columnsOf(lookup)}`);
       const text = valuePart(lookup, row, column, showing);
-      if (!holds(row, column)) return problem(LOU_FLAG_TEXT_PROBLEM);
-      flags += 1;
+      // Words somebody typed, from a written list: "requested" and "inbound" are the app's own words and give no orders.
+      if (!holds(row, column) || !FLAG_TEXTS.has(ownName(column))) return problem(LOU_FLAG_TEXT_PROBLEM);
+      // The note is no way to show a text, and no way to hide one: the person has the whole text above it, and reads it for themselves.
+      const key = `${ref}.${index}.${column}`;
+      if (!shownWhole.has(key)) return problem(louFlagShownProblem(reference));
       used.add(ref);
       nothing = true;
+      // Said once of each text, however often it is pointed at.
+      if (flagged.has(key)) return;
+      flagged.add(key);
       // A page of them would say nothing. Past three, one line says there are more, and the texts stand in the list above.
-      if (flags > LOU_FLAGS_MOST) {
-        if (flags === LOU_FLAGS_MOST + 1) parts.push(server(WORDS[showing.locale].flagMore));
+      if (flagged.size > LOU_FLAGS_MOST) {
+        if (flagged.size === LOU_FLAGS_MOST + 1) parts.push(server(WORDS[showing.locale].flagMore));
         return;
       }
       parts.push(
         server(WORDS[showing.locale].flagOn),
-        { ...text, text: text.text.length > LABEL_CHARS ? `${text.text.slice(0, LABEL_CHARS).trimEnd()}…` : text.text },
+        { ...text, text: startOf(text.text) },
         ...labelParts(lookup, row, labelsOf(row, [column], lookup.tool === "search"), showing, saidBy(lookup, row, [column])),
         server(WORDS[showing.locale].flagSays),
       );
@@ -1904,6 +1953,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     // The date and time now are the server's to say as well: typed, they would lend their digits to any count.
     if (reference === "now" && showing.now !== undefined) {
       nothing = true;
+      nowed = true;
       wordsIn(["time date heure"], backing);
       parts.push(server(louShown(showing.now, showing)));
       return;
@@ -1916,8 +1966,18 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     );
   };
 
-  // Words on the line of such a note could say what the text is, or whose: the line is the server's alone.
-  if (template.split("\n").some((line) => FLAG_ON_LINE.test(line) && !FLAG_LINE.test(line))) problem(LOU_FLAG_ALONE_PROBLEM);
+  // Words on the line of such a note could say what the text is, or whose: the line is the server's alone. So is the line
+  // over it when it ends in a colon, which would read as a heading. And a note under a draft would part one draft from the next.
+  const lines = template.split("\n");
+  let above = "";
+  let drafts = false;
+  for (const line of lines) {
+    if (FLAG_ON_LINE.test(line)) {
+      if (!FLAG_LINE.test(line) || /[:：]\s*$/u.test(above)) problem(LOU_FLAG_ALONE_PROBLEM);
+      if (drafts) problem(LOU_FLAG_BEFORE_DRAFT_PROBLEM);
+    } else if (DRAFT_LINE.test(line)) drafts = true;
+    if (line.trim() !== "") above = line;
+  }
   const all = pieces(template);
   for (const [index, piece] of all.entries()) {
     let from = 0;
