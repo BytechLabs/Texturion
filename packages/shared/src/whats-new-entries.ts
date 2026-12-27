@@ -4,21 +4,45 @@ import type { WhatsNewEntry } from "./whats-new";
 export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   {
     date: "2026-12-27",
-    title: "whatsNew.olderIphonesTitle",
-    body: "whatsNew.olderIphonesBody",
-    href: null,
+    title: "whatsNew.crewsShareARowTitle",
+    body: "whatsNew.crewsShareARowBody",
+    href: "/tasks/planner",
   },
   {
-    date: "2026-12-26",
+    date: "2026-12-27",
+    title: "whatsNew.visitSaysWhereTitle",
+    body: "whatsNew.visitSaysWhereBody",
+    href: "/tasks/planner",
+  },
+  {
+    date: "2026-12-27",
+    title: "whatsNew.plannerOpensAheadTitle",
+    body: "whatsNew.plannerOpensAheadBody",
+    href: "/tasks/planner",
+  },
+  {
+    date: "2026-12-27",
+    title: "whatsNew.yesOnThePhoneTitle",
+    body: "whatsNew.yesOnThePhoneBody",
+    href: "/inbox",
+  },
+  {
+    date: "2026-12-27",
     title: "whatsNew.forYouInOneListTitle",
     body: "whatsNew.forYouInOneListBody",
     href: "/for-you",
   },
   {
-    date: "2026-12-26",
+    date: "2026-12-27",
     title: "whatsNew.inviteWithALinkTitle",
     body: "whatsNew.inviteWithALinkBody",
     href: "/settings/team",
+  },
+  {
+    date: "2026-12-27",
+    title: "whatsNew.olderIphonesTitle",
+    body: "whatsNew.olderIphonesBody",
+    href: null,
   },
   {
     date: "2026-12-26",
@@ -49,35 +73,5 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     title: "whatsNew.planTheWeekTitle",
     body: "whatsNew.planTheWeekBody",
     href: "/tasks/planner",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.tasksOneListTitle",
-    body: "whatsNew.tasksOneListBody",
-    href: "/tasks",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.plannerOneWeekTitle",
-    body: "whatsNew.plannerOneWeekBody",
-    href: "/tasks/planner",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.bookedVisitsReachCustomersTitle",
-    body: "whatsNew.bookedVisitsReachCustomersBody",
-    href: "/tasks/planner",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.leadSourcesCardTitle",
-    body: "whatsNew.leadSourcesCardBody",
-    href: "/settings/numbers",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.setupInTheAppTitle",
-    body: "whatsNew.setupInTheAppBody",
-    href: "/settings/numbers",
   },
 ];
