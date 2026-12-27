@@ -275,6 +275,7 @@ const SUITES = [
   "email_sends",
   "alert_email_days",
   "waiting_emails",
+  "quote_reminders",
 ];
 
 const args = process.argv.slice(2);

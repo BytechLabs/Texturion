@@ -28,6 +28,7 @@ import { sendWorkspaceMfaNotices } from "./auth/workspace-mfa-notices";
 import { buildDataExports, pruneExpiredExports } from "./workspace/export";
 import { runGraceJob } from "./billing/grace";
 import { runLeadChaseJob } from "./notifications/lead-chase";
+import { runQuoteReminderJob } from "./messaging/quote-reminders";
 import { runScheduledSendJob } from "./messaging/scheduled-send";
 import { runPendingInboundNotifications } from "./notifications/pending-inbound";
 import { runBatchFlush } from "./notifications/batch-flush";
@@ -522,6 +523,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       sweepWebhookEvents,
       retryInterruptedSends,
       failStuckOutboundSends,
+      runQuoteReminderJob,
       sweepStuckProvisioning,
       runCalendarSyncJob,
       processCustomerErasures,

@@ -244,7 +244,7 @@ class ForYouPageTest {
     fun `what somebody owes is in the line, and a row reminds or opens`() {
         open()
         assertShown("$1,835")
-        press("Quotes with no answer")
+        press("Quotes to follow up")
         scrollTo("Ada Bell")
         press("Ada Bell")
         press("Send a reminder")
@@ -413,7 +413,7 @@ class ForYouPageTest {
         press("Unassigned tasks")
         press("My other tasks")
         press("Money you're owed")
-        press("Quotes with no answer")
+        press("Quotes to follow up")
         press("Recent calls")
         shoot("for-you-opened")
     }

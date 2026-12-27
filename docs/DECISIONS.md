@@ -11947,6 +11947,19 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - Live calls stay unrecorded (D112, D117, D126), and a kind of proposal people keep dismissing is removed (D81).
 - Nothing reaches a customer until the locks and the answers have passed on sample data.
 
+## D290 - a quote reminds the customer by itself (amends D223)
+
+Quotes are won by whoever follows up, and following up meant opening For you every day and pressing the same button for each one. A crew on a roof doesn't.
+
+- **One box in the form where a quote is written: "Remind them after 3 and 7 days".** It starts as this person's last quote did, or else the workspace's last one. It is off until somebody ticks it, and there is nothing in Settings about it.
+- **A reminder goes at 10:00 on the customer's own clock**, never in their quiet hours, and never in the last day before the price expires. It is the text a crew member would have sent by pressing "Send a reminder", with a link of its own.
+- **It stops when the customer does anything**: writes, calls, says yes or no. It also stops when the quote is withdrawn, replaced or expired, and when they opt out.
+- **Nobody hears from the business twice in a day because of it.** When somebody has texted the customer in the last 20 hours, that reminder is left out. One that is more than a day late is left out too.
+- **A quote that will remind them is nobody's next step.** "Send a reminder" moves into its menu, where "Stop reminders" is too, it no longer leads the conversation as unanswered, and it leaves the list in For you. It comes back there when the last reminder has gone, or when one couldn't be sent. That list is called "Quotes to follow up" now, since it no longer holds every quote without an answer.
+- **Where a quote or a payment stands has a line of its own**: "Opened, no answer, reminder Wed", and the work under it. In one sentence it read as if the work was on Wednesday. The conversation says the same words under "Quote for $1,850", so nobody chases a customer who is about to hear from us.
+- The conversation says that the text went by itself: "Sent automatically: Quote reminder".
+- It counts as a text like any other, and the same rules decide whether it may go.
+
 ## D274 - everything runs on Amazon and Cloudflare, and Supabase goes (amends D266)
 
 One vendor held the database, sign-in, files and live updates, with one ceiling of 500 live connections for all businesses together. They now go to four places we choose one by one.

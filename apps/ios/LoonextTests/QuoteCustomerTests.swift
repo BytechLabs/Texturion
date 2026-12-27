@@ -12,7 +12,7 @@ final class QuoteCustomerTests: XCTestCase {
         let until = Date().addingTimeInterval(14 * 86_400).ISO8601Format()
         let quote = try await api.create(
             companyId: "c1", contactId: "k1", amountCents: 125_000,
-            description: "Porch steps", expiresAt: until
+            description: "Porch steps", expiresAt: until, autoRemind: true
         )
         XCTAssertEqual(quote.conversation_id, "c9")
         let sent = await server.sent
@@ -21,15 +21,38 @@ final class QuoteCustomerTests: XCTestCase {
             "amount_cents": .number(125_000),
             "description": .string("Porch steps"),
             "expires_at": .string(until),
+            "auto_remind": .bool(true),
         ]))
     }
 
     func testTheSheetInBothThemes() async throws {
-        try await keepPictures("quote customer", height: 560) { server in
+        let last = ["GET /v1/quotes/last-choice": #"{"auto_remind":true}"#]
+        try await keepPictures(
+            "quote customer", height: 620, answers: last, until: "GET /v1/quotes/last-choice"
+        ) { server in
             QuoteCustomerSheet(
                 quotes: QuotesApi(api: AppGraph(sessionStore: signedInStore(), transport: server).api),
                 companyId: "c1", contactId: "k1", customerName: "Dana Whitfield", currency: .cad, onSaved: { _ in }
             )
+        }
+    }
+
+    func testTheFormInAConversation() async throws {
+        let last = ["GET /v1/quotes/last-choice": #"{"auto_remind":true}"#]
+        try await keepPictures(
+            "quote in a conversation", height: 320, answers: last, until: "GET /v1/quotes/last-choice"
+        ) { server in
+            let form = QuoteForm()
+            form.isNew = true
+            form.amount = "1850"
+            form.work = "Replace the water heater"
+            let api = QuotesApi(api: AppGraph(sessionStore: signedInStore(), transport: server).api)
+            return QuoteFormView(
+                model: ThreadQuotesModel(quotes: api, companyId: "c1", conversationId: "c9"),
+                form: form, currency: .usd, onSent: {}
+            )
+            .padding(.top, 12)
+            .background(BrandColor.paper)
         }
     }
 }

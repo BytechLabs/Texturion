@@ -67,7 +67,7 @@ struct PipelineReportResponse: Codable, Sendable {
 /// The line says it all until five quotes have been answered. From then on it opens
 /// on the rate, and the 30 days before. Customers somebody only marked as quoted are
 /// listed too, because no other list has them. How many quotes have no answer is
-/// "Quotes with no answer", and isn't said again here.
+/// "Quotes to follow up", and isn't said again here.
 struct PipelineCard: View {
     let report: PipelineReportResponse
     let onOpenConversation: @MainActor (String) -> Void
