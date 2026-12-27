@@ -1343,7 +1343,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   const used = new Set<string>();
   const parts: LouPart[] = [];
   let sentence: Pointed[] = [];
-  /** Whether what is being read is a draft or a note: its values stand as the customer will read them. */
+  /** Whether what is being read is a draft or a note, and not Lou's own plain words. */
   let inDraft = false;
   /** In a draft itself, which the customer would read: nothing of the server's goes into it. */
   let drafting = false;
@@ -1626,6 +1626,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
 
   const fill = (reference: string): void => {
     const field = ROW_FIELD.exec(reference);
+    // A note is a sum on figures the person typed, so nothing of a record goes into it.
+    if (inDraft && !drafting) return problem("A note in double round brackets holds a sum and no reference. Put the reference outside it, in a sentence of its own.");
     // A list, a count or a sum comes with the server's words for what it is, and those are for the person, not for a customer.
     if (drafting && field === null) {
       return problem("In a draft, double square brackets take one value of one row, as in [[L1.1.due_at]], and nothing else. Put a list, a count, a sum or a conversion before the draft.");
@@ -1648,7 +1650,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         return;
       }
       parts.push(shownPart(lookup, row, column, showing));
-      sentence.push(inDraft ? { ref, row: index, column } : { ref, row: index, column, at: parts.length - 1 });
+      sentence.push({ ref, row: index, column, at: parts.length - 1 });
       placed.set(`${ref}.${index}`, parts.length - 1);
       return;
     }

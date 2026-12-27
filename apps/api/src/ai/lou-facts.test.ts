@@ -1842,6 +1842,9 @@ describe("an answer with nothing looked up", () => {
     expect(refused("[[count L1]]. ((4,000 + 500 = 4,500))", withTasks(), ["How much did we make this month?"]).join(" ")).toMatch(supplied);
     expect(refused("The task is [[L1.1.title]]. ((85 × 4 = 340))", withTasks(), ["What is three and a half hours at 85?"]).join(" ")).toMatch(supplied);
     expect(shown("The task is [[L1.1.title]]. ((85 × 3.5 = 297.50))", withTasks(), ["What is 3.5 hours at 85 on that task?"])).toContain("85 × 3.5 = 297.50");
+    // Nothing of a record goes into a note, by reference either.
+    expect(refused("The task is [[L1.1.title]]. ((2 × [[L1.1.number]] = 24))", withTasks(), ["What is 2 times its number?"]).join(" ")).toMatch(/holds a sum and no reference/);
+    expect(refused("The task is [[L1.1.title]]. (([[count L1]] × 2 = 4))", withTasks(), ["What is twice that?"]).join(" ")).toMatch(/holds a sum and no reference/);
   });
 
   it("has a conversion worked out by the server, from an amount the person typed", () => {
