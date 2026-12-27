@@ -251,6 +251,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.personHasEveryNumber" to "Owners and admins can use every number.",
         "apiRefusals.numberGone" to "This number is no longer in your workspace.",
         "apiRefusals.personLeft" to "This person is no longer on the team.",
+        "apiRefusals.teamLinkNeedsName" to "Say who the link is for.",
         "apiRefusals.teamAdminInviteNeedsEmail" to
             "An admin can only be invited by email.",
         "apiRefusals.teamInvitePlanChanged" to
@@ -682,6 +683,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.personHasEveryNumber" to "Les propriétaires et les administrateurs peuvent utiliser tous les numéros.",
         "apiRefusals.numberGone" to "Ce numéro ne fait plus partie de votre espace de travail.",
         "apiRefusals.personLeft" to "Cette personne ne fait plus partie de l’équipe.",
+        "apiRefusals.teamLinkNeedsName" to "Indiquez pour qui est le lien.",
         "apiRefusals.teamAdminInviteNeedsEmail" to
             "Un administrateur ne peut être invité que par courriel.",
         "apiRefusals.teamInvitePlanChanged" to

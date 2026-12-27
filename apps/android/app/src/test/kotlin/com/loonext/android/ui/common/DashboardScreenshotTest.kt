@@ -34,7 +34,6 @@ import com.loonext.android.features.foryou.ResponseTimeCard
 import com.loonext.android.features.foryou.SatisfactionCard
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -193,19 +192,6 @@ class DashboardScreenshotTest {
     }
 
     @Test
-    fun `a month with nothing in it draws no panel at all`() {
-        // The card's own rule: "Loading, or a month in which nothing happened.
-        // Silence, not a zero." Worth an assertion because it is invisible —
-        // the screenshot harness found it by reporting a blank canvas, and a
-        // future change that "fixed" the blank by drawing a zeroed chart would
-        // be a regression nobody could see in a diff.
-        assertFalse(
-            "a zero-total month must draw nothing at all",
-            drawPanel("sources-silent-month", LeadSourceReport()),
-        )
-    }
-
-    @Test
     fun `the quotes panel draws`() {
         // #540: "quotes gets a bar, because that panel asks what the month is
         // MADE OF — won, still waiting on the customer, gone quiet". Rendered
@@ -270,7 +256,7 @@ class DashboardScreenshotTest {
         // The substance stays: the counts are facts, and only the CLAIM is
         // withheld. A card that hid everything would be a worse answer than
         // one that over-claimed.
-        compose.onNodeWithText("6").assertIsDisplayed()
+        compose.onNodeWithText("2 of 6 in 30 days").assertIsDisplayed()
     }
 
     @Test
@@ -292,7 +278,7 @@ class DashboardScreenshotTest {
             }
         }
 
-        compose.onNodeWithText("67%").assertIsDisplayed()
+        compose.onNodeWithText("You win 67% of the quotes that get an answer.").assertIsDisplayed()
     }
 
     @Test

@@ -57,7 +57,7 @@ export function MobileTabBar() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 aria-label={
-                  showCount ? t("shell.navCount", { label, count }) : undefined
+                  showCount ? t("shell.navCount", { label, count: cap(count) }) : undefined
                 }
                 // The label comes first in the markup and the column is
                 // reversed, so the tab's text reads "For you 3" in the order its

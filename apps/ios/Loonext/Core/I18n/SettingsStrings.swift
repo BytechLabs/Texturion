@@ -887,6 +887,7 @@ private let settingsBillingEn: [String: String] = [
         "Saved. We'll send this once to each customer who texts you.",
     "settings.offRampSaveFailed": "Couldn't save that. Try again.",
 
+
     "settings.cancelTitle": "Cancel",
     "settings.cancelWhyAsk": "Tell us why (optional)",
     "settings.cancelDetailLabel": "Anything else worth telling us?",
@@ -1023,6 +1024,7 @@ private let settingsBillingFr: [String: String] = [
     "settings.offRampSaved":
         "Enregistré. Nous l'enverrons une fois à chaque client qui vous écrit.",
     "settings.offRampSaveFailed": "Impossible d'enregistrer. Réessayez.",
+
 
     "settings.cancelTitle": "Résilier",
     "settings.cancelWhyAsk": "Dites-nous pourquoi (facultatif)",

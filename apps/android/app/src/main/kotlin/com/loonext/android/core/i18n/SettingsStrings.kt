@@ -765,6 +765,7 @@ private val BILLING_EN = mapOf(
     "settings.billingOpening" to "Opening…",
     "settings.billingPortalTitle" to "Payment and invoices",
 
+
     "settings.cancelTitle" to "Cancel",
 
     /*
@@ -1096,6 +1097,7 @@ private val BILLING_FR = mapOf(
         "Seuls les propriétaires et les administrateurs peuvent modifier la facturation.",
     "settings.billingOpening" to "Ouverture…",
     "settings.billingPortalTitle" to "Paiement et factures",
+
 
     "settings.cancelTitle" to "Résilier",
 

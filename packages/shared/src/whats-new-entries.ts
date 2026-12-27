@@ -10,6 +10,18 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   },
   {
     date: "2026-12-26",
+    title: "whatsNew.forYouInOneListTitle",
+    body: "whatsNew.forYouInOneListBody",
+    href: "/for-you",
+  },
+  {
+    date: "2026-12-26",
+    title: "whatsNew.inviteWithALinkTitle",
+    body: "whatsNew.inviteWithALinkBody",
+    href: "/settings/team",
+  },
+  {
+    date: "2026-12-26",
     title: "whatsNew.whatTheyNeedFirstTitle",
     body: "whatsNew.whatTheyNeedFirstBody",
     href: "/inbox",
@@ -61,17 +73,5 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     title: "whatsNew.leadSourcesCardTitle",
     body: "whatsNew.leadSourcesCardBody",
     href: "/settings/numbers",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.setupInTheAppTitle",
-    body: "whatsNew.setupInTheAppBody",
-    href: "/settings/numbers",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.moreOnThePhoneTitle",
-    body: "whatsNew.moreOnThePhoneBody",
-    href: "/inbox",
   },
 ];

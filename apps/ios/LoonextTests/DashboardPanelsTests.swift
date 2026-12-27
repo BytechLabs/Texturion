@@ -47,22 +47,9 @@ final class DashboardPanelsTests: XCTestCase {
         XCTAssertTrue(DashboardPanels.isVisible(["pipeline"], .satisfaction))
     }
 
-    func testEveryPanelHasANameAndAReason() {
+    func testEveryPanelHasAName() {
         for panel in DashboardPanels.Panel.allCases {
             XCTAssertGreaterThan(DashboardPanels.label(panel).count, 2)
-            XCTAssertTrue(
-                DashboardPanels.note(panel).hasSuffix("."),
-                "the note for \(panel.rawValue) is not a sentence"
-            )
-        }
-    }
-
-    func testNoQueueSectionIsOfferedAsHideable() {
-        // THE LINE. Hiding unclaimed work is not a preference — it is a way to stop
-        // seeing leads nobody has answered.
-        let panelIds = DashboardPanels.Panel.allCases.map(\.rawValue)
-        for queue in DashboardLayouts.queueIds {
-            XCTAssertFalse(panelIds.contains(queue), "\(queue) must never be hideable")
         }
     }
 

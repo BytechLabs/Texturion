@@ -98,6 +98,7 @@ enum DomainStrings {
             "domain.spamWhyCount": "{count} messages since it was marked",
             // ── What one member reaches on a number, and why (#348/#286) — Model/NumberAccessExplained.swift ───
             "domain.numberAccessCanText": "Can text",
+            "domain.numberAccessCanRead": "Can read",
             "domain.numberAccessNoteOnly": "Read and notes only",
             "domain.numberAccessHidden": "Hidden",
             "domain.numberAccessRuleNamingYou": "A rule naming you",
@@ -471,16 +472,10 @@ enum DomainStrings {
             "domain.referralAskHeadlineMany": "You replied to {count} customers this month.",
             // ── The measures on the For You tab (#268) — DashboardPanels.swift ──────
             "domain.panelResponseTime": "Response time",
-            "domain.panelPipeline": "Quotes",
+            "domain.panelPipeline": "Quotes won",
             "domain.panelSatisfaction": "Satisfaction",
             "domain.panelLeadSources": "Where your customers come from",
             "domain.panelRecentCalls": "Recent calls",
-            "domain.panelResponseTimeNote": "How fast new customers got an answer this week.",
-            "domain.panelPipelineNote":
-                "What you quoted this month, and how much of it landed.",
-            "domain.panelSatisfactionNote": "Whether the people you answered were happy.",
-            "domain.panelLeadSourcesNote": "Which channels are actually bringing work in.",
-            "domain.panelRecentCallsNote": "The last few calls, in and out.",
             // ── Proving it is you before handing the workspace over — HandoverConfirmation.swift ───
             "domain.handoverTitle": "Confirm it's you",
             "domain.handoverWhereAuthenticator":
@@ -530,7 +525,6 @@ enum DomainStrings {
             "domain.twoClocksThere": "their time",
             "domain.twoClocksHere": "yours",
             "domain.twoClocksLine": "{there} their time, {here} yours",
-            "domain.twoClocksSpoken": "{there} their time, which is {here} yours",
             "domain.twoClocksChoiceTheirs": "Their time",
             "domain.twoClocksChoiceYours": "Your time",
             // ── Taking your own access away (#315) — SelfDowngrade.swift ────────────
@@ -573,7 +567,8 @@ enum DomainStrings {
             "domain.spamWhyCount": "{count} messages depuis le marquage",
             // ── What one member reaches on a number, and why (#348/#286) — Model/NumberAccessExplained.swift ───
             "domain.numberAccessCanText": "Peut texter",
-            "domain.numberAccessNoteOnly": "Consultation et notes seulement",
+            "domain.numberAccessCanRead": "Peut lire",
+            "domain.numberAccessNoteOnly": "Lecture et notes",
             "domain.numberAccessHidden": "Masqué",
             "domain.numberAccessRuleNamingYou": "Une règle qui vous nomme",
             "domain.numberAccessRuleNamingThem": "Une règle qui nomme cette personne",
@@ -986,20 +981,10 @@ enum DomainStrings {
             "domain.referralAskHeadlineMany": "Vous avez répondu à {count} clients ce mois-ci.",
             // ── The measures on the For You tab (#268) — DashboardPanels.swift ──────
             "domain.panelResponseTime": "Temps de réponse",
-            "domain.panelPipeline": "Devis",
+            "domain.panelPipeline": "Devis acceptés",
             "domain.panelSatisfaction": "Satisfaction",
             "domain.panelLeadSources": "D'où viennent vos clients",
             "domain.panelRecentCalls": "Appels récents",
-            "domain.panelResponseTimeNote":
-                "À quelle vitesse les nouveaux clients ont eu une réponse cette "
-                + "semaine.",
-            "domain.panelPipelineNote":
-                "Ce que vous avez proposé en devis ce mois-ci, et quelle part vous "
-                + "avez décrochée.",
-            "domain.panelSatisfactionNote":
-                "Si les personnes à qui vous avez répondu étaient satisfaites.",
-            "domain.panelLeadSourcesNote": "Quels canaux amènent réellement du travail.",
-            "domain.panelRecentCallsNote": "Les derniers appels, entrants et sortants.",
             // ── Proving it is you before handing the workspace over — HandoverConfirmation.swift ───
             "domain.handoverTitle": "Confirmez votre identité",
             "domain.handoverWhereAuthenticator":
@@ -1052,7 +1037,6 @@ enum DomainStrings {
             "domain.twoClocksThere": "à leur heure",
             "domain.twoClocksHere": "à la vôtre",
             "domain.twoClocksLine": "{there} à leur heure, {here} à la vôtre",
-            "domain.twoClocksSpoken": "{there} à leur heure, ce qui fait {here} à la vôtre",
             "domain.twoClocksChoiceTheirs": "Son heure locale",
             "domain.twoClocksChoiceYours": "Votre heure locale",
             // ── Taking your own access away (#315) — SelfDowngrade.swift ────────────
