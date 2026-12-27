@@ -115,6 +115,7 @@ struct ResponseTimeCard: View {
     /// for word against web and Android — it just lives where a translator can
     /// find it.
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         PanelSection(
@@ -155,7 +156,10 @@ struct ResponseTimeCard: View {
             noLeadHeadline(report)
         } else {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .lastTextBaseline, spacing: 6) {
+                let headline = textSize.isAccessibilitySize
+                    ? AnyLayout(WrappingRows(spacing: 6))
+                    : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 6))
+                headline {
                     Text(ResponseTimeFormat.format(report.median_seconds))
                         .font(.golos(24, weight: .semibold))
                         .monospacedDigit()

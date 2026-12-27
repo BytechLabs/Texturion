@@ -158,7 +158,7 @@ struct TickRow<Details: View>: View {
             Text(title)
                 .font(.golos(13.5, weight: .semibold))
                 .foregroundStyle(BrandColor.ink)
-                .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
+                .lineLimit(textSize.isAccessibilitySize ? nil : 1)
                 .multilineTextAlignment(.leading)
             WrappingRows(spacing: 10, lineSpacing: 0) { details }
         }
@@ -185,7 +185,7 @@ struct RowDetail: View {
             Text(text.visible)
                 .spokenAs(text)
                 .font(.golos(12, weight: isLate ? .semibold : .regular))
-                .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
+                .lineLimit(textSize.isAccessibilitySize ? nil : 1)
                 .multilineTextAlignment(.leading)
         }
         .foregroundStyle(isLate ? BrandColor.overdueAmber : BrandColor.muted600)
@@ -213,6 +213,7 @@ struct MenuRow: View {
     let onOpen: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         if actions.isEmpty {
@@ -233,10 +234,14 @@ struct MenuRow: View {
 
     /// Two lines of their own, so a long note never cuts the name or number above it.
     private var words: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
+        let isLarge = textSize.isAccessibilitySize
+        let line = isLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return VStack(alignment: .leading, spacing: 2) {
+            line {
                 HStack(spacing: 4) {
-                    Text(title).lineLimit(1)
+                    Text(title).lineLimit(isLarge ? nil : 1)
                     if !actions.isEmpty {
                         Image(systemName: "chevron.down")
                             .font(.scaled(IconSize.small, weight: .medium))
@@ -244,20 +249,21 @@ struct MenuRow: View {
                             .accessibilityHidden(true)
                     }
                 }
-                Spacer(minLength: 0)
+                if !isLarge { Spacer(minLength: 0) }
                 if let amount { Text(amount).monospacedDigit().fixedSize() }
             }
             .font(.golos(13.5, weight: .semibold))
             .foregroundStyle(BrandColor.ink)
-            HStack(spacing: 8) {
-                if let detail { Text(detail).lineLimit(1) }
-                Spacer(minLength: 0)
+            line {
+                if let detail { Text(detail).lineLimit(isLarge ? nil : 1) }
+                if !isLarge { Spacer(minLength: 0) }
                 if let note { latest(note) }
             }
             .font(.golos(12))
             .foregroundStyle(BrandColor.muted600)
         }
         .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .contentShape(Rectangle())
@@ -271,7 +277,7 @@ struct MenuRow: View {
             Text(note.text)
         }
         .foregroundStyle(note.color)
-        .fixedSize()
+        .fixedSize(horizontal: !textSize.isAccessibilitySize, vertical: true)
     }
 }
 
