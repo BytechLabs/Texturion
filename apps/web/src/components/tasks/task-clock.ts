@@ -15,7 +15,7 @@ export function useTaskClock(now = new Date()): TaskClock {
   return { now, timeZone: useCompany().data?.timezone };
 }
 
-/** "Pacific Time", where the reader's own clock says something else. It stands where times are picked and planned (D266). */
+/** "Pacific Time", where the reader's own clock says something else. It stands where times are picked and planned (D271). */
 export function useZoneElsewhere(): string | null {
   const t = useT();
   const { now, timeZone } = useTaskClock();

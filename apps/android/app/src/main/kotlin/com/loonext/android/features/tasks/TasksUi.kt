@@ -146,7 +146,7 @@ internal fun warningInk(): Color =
 
 /**
  * "Pacific Time", where this phone's own clock says something else. It stands
- * where times are picked and planned (D266).
+ * where times are picked and planned (D271).
  */
 @Composable
 internal fun ZoneLine(modifier: Modifier = Modifier, zone: ZoneId = LocalWorkspaceZone.current) {

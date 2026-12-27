@@ -40,7 +40,7 @@ extension EnvironmentValues {
 }
 
 /// "Pacific Time", where this phone's own clock says something else. It stands
-/// where times are picked and planned (D266).
+/// where times are picked and planned (D271).
 struct ZoneLine: View {
     let zone: TimeZone
     @Environment(\.appLocale) private var appLocale
