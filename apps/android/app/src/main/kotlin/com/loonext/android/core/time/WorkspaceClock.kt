@@ -12,7 +12,7 @@ val LocalWorkspaceZone = compositionLocalOf<ZoneId> { ZoneId.systemDefault() }
 
 /** The workspace's zone, or the phone's when the id is missing or unknown. */
 internal fun workspaceZone(id: String?): ZoneId =
-    id?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
+    zoneOf(id) ?: ZoneId.systemDefault()
 
 /** Whether a phone in [phone] shows another time than the business right now. */
 internal fun isElsewhere(zone: ZoneId, phone: ZoneId = ZoneId.systemDefault()): Boolean =

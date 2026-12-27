@@ -1,10 +1,10 @@
 package com.loonext.android.features.compose
 
+import com.loonext.android.core.time.zoneOf
 import com.loonext.android.features.contacts.Nanp as ContactNanp
 import com.loonext.android.core.model.DestinationClock
 import java.time.Instant
 import java.time.LocalTime
-import java.time.ZoneId
 
 /**
  * NANP destination helpers — a Kotlin port of the essentials of
@@ -171,10 +171,10 @@ object Nanp {
      * non-geographic/unknown codes — "unknown local time" shows no hint.
      */
     fun destinationLocalTime(e164: String, at: Instant = Instant.now()): LocalTime? {
-        val zone = lookupAreaCode(e164)?.timezone ?: return null
+        val zone = zoneOf(lookupAreaCode(e164)?.timezone) ?: return null
         // atZone().toLocalTime() rather than LocalTime.ofInstant: the latter is
         // a Java 9 addition Android maps to API 31, above this app's minSdk.
-        return runCatching { at.atZone(ZoneId.of(zone)).toLocalTime() }.getOrNull()
+        return at.atZone(zone).toLocalTime()
     }
 
     /**
