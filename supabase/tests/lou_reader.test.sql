@@ -4,10 +4,12 @@
 -- fail when a later migration gives the role more than it was meant to have.
 --
 --   LR-1  the role cannot skip row security, owns nothing, belongs to nothing
---   LR-2  any one query is ended after two seconds
+--   LR-2  the role's own limits: two seconds a query, five for a transaction
+--         left open, ten connections
 --   LR-3  it can change nothing, on any table
 --   LR-4  every table it reads is fenced to one workspace by the same policy
---   LR-5  it reads no column that looks like a key or a provider's reference
+--   LR-5  it reads no column that looks like a key or a provider's reference,
+--         and none that the app keeps from a plain member
 --   LR-6  the one function it can run with somebody else's rights is the
 --         one that checks its pass, and nobody else can reach the keys
 --   LR-7  with a pass for workspace A it sees A's rows and none of B's
@@ -16,10 +18,11 @@
 --   LR-10 a number hidden from the person asking is hidden from Lou, with
 --         its conversations and what hangs off them
 --   LR-11 a pass that does not say which numbers are hidden reads nothing
---   LR-12 what is in the Trash is not read
+--   LR-12 what is in the Trash is not read, and neither is what hangs off it
 --   LR-13 a pass is believed only when one of our keys signed it and its
 --         time is not up: a workspace cannot be named by hand
 --   LR-14 it reads the names of its own workspace's crew and nobody else's
+--   LR-15 every row that hangs off another asks whether that one can be seen
 --
 -- psql-runnable: every test is a DO block that RAISEs EXCEPTION on failure.
 -- Run with: pnpm run db:test:lou-reader
@@ -147,18 +150,28 @@ begin
 end $$;
 
 -- ===========================================================================
--- LR-2. Two seconds, set on the role so no caller can forget it.
+-- LR-2. The role's own limits, set on the role so no caller has to remember
+--       them.
 -- ===========================================================================
 do $$
+declare
+  setting text;
 begin
-  if not exists (
-    select 1
-    from pg_db_role_setting s
-    join pg_roles r on r.oid = s.setrole
-    where r.rolname = 'lou_reader'
-      and 'statement_timeout=2s' = any(s.setconfig)
-  ) then
-    raise exception 'LR-2: lou_reader has no two-second limit on a query';
+  foreach setting in array array[
+    'statement_timeout=2s', 'idle_in_transaction_session_timeout=5s'
+  ] loop
+    if not exists (
+      select 1
+      from pg_db_role_setting s
+      join pg_roles r on r.oid = s.setrole
+      where r.rolname = 'lou_reader'
+        and setting = any(s.setconfig)
+    ) then
+      raise exception 'LR-2: lou_reader is missing the setting %', setting;
+    end if;
+  end loop;
+  if (select rolconnlimit from pg_roles where rolname = 'lou_reader') is distinct from 10 then
+    raise exception 'LR-2: lou_reader should hold at most ten connections';
   end if;
 end $$;
 
@@ -318,6 +331,53 @@ begin
   if bad is not null then
     raise exception 'LR-5: lou_reader can read %', bad;
   end if;
+end $$;
+
+-- What the app keeps from a plain member is not Lou's either: who is kept off
+-- which line, a teammate's private note and sign-in state, what a provider
+-- answered, and what a line the person may not see was last used for. For the
+-- crew list and the numbers the whole of what Lou reads is written down here.
+do $$
+declare
+  bad text;
+  got text;
+  pinned record;
+begin
+  select string_agg(c.relname || '.' || a.attname, ', ' order by c.relname, a.attname)
+    into bad
+  from pg_attribute a
+  join pg_class c on c.oid = a.attrelid
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public'
+    and c.relkind = 'r'
+    and a.attnum > 0
+    and not a.attisdropped
+    and has_column_privilege('lou_reader', c.oid, a.attnum, 'SELECT')
+    and (
+      c.relname in ('number_access', 'call_records')
+      or a.attname ~ '(^deleted_|^purged_|^erasure_|^merged_|_deleted_|^trashed_|^last_activity_at$|^joining_note$|^signed_out_before$|^mfa_|provision|connection_id|^payload$|^error_code$|^error_detail$)'
+    );
+  if bad is not null then
+    raise exception 'LR-5: lou_reader can read %', bad;
+  end if;
+
+  for pinned in
+    select * from (values
+      ('company_members', 'company_id, created_at, deactivated_at, id, role, user_id'),
+      ('phone_numbers', 'company_id, country, created_at, id, label, number_e164, status, timezone')
+    ) as l(relname, cols)
+  loop
+    select string_agg(a.attname, ', ' order by a.attname) into got
+    from pg_attribute a
+    where a.attrelid = ('public.' || pinned.relname)::regclass
+      and a.attnum > 0
+      and not a.attisdropped
+      and has_column_privilege('lou_reader', a.attrelid, a.attnum, 'SELECT');
+    if got is distinct from pinned.cols then
+      raise exception 'LR-5: of public.% lou_reader reads (%), and the list here says (%)',
+        pinned.relname, got, pinned.cols;
+    end if;
+  end loop;
 end $$;
 
 -- ===========================================================================
@@ -630,7 +690,7 @@ begin
     + (select count(*) from public.tasks where id = '10000000-0000-4000-8000-000000000072')
     + (select count(*) from public.messages
        where conversation_id = '10000000-0000-4000-8000-0000000000e2')
-    + (select count(*) from public.tasks where deleted_at is not null)
+    + (select count(*) from public.tasks where id = '10000000-0000-4000-8000-000000000073')
   into n;
   reset role;
   if n is distinct from 0 then
@@ -694,6 +754,174 @@ begin
   reset role;
   if got is not null then
     raise exception 'LR-14: lou_reader read the name of somebody outside its crew: %', got;
+  end if;
+end $$;
+
+-- ===========================================================================
+-- LR-12. The Trash, for somebody no number is closed to. What was thrown away
+--        is not read, and neither is what hangs off it: the texts and the task
+--        of a deleted conversation, the file on a deleted text, the comment on
+--        a deleted task, the phones, addresses and tags of a deleted contact, a
+--        call whose voicemail was deleted. Every thrown-away row has a twin
+--        that was kept, so a rule that hides everything fails here too.
+-- ===========================================================================
+insert into public.contacts (id, company_id, phone_e164, deleted_at)
+values ('10000000-0000-4000-8000-0000000000d3', '10000000-0000-4000-8000-0000000000a1', '+15555550103', null),
+       ('10000000-0000-4000-8000-0000000000d4', '10000000-0000-4000-8000-0000000000a1', '+15555550104', now());
+
+insert into public.contact_phones (id, company_id, contact_id, phone_e164)
+values ('10000000-0000-4000-8000-0000000000c1', '10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-0000000000d1', '+15555550111'),
+       ('10000000-0000-4000-8000-0000000000c2', '10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-0000000000d4', '+15555550112');
+
+insert into public.contact_addresses (id, company_id, contact_id, address)
+values ('10000000-0000-4000-8000-0000000000c3', '10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-0000000000d1', '1 Sample Street'),
+       ('10000000-0000-4000-8000-0000000000c4', '10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-0000000000d4', '2 Sample Street');
+
+insert into public.tags (id, company_id, name)
+values ('10000000-0000-4000-8000-000000000091', '10000000-0000-4000-8000-0000000000a1', 'Sample tag');
+
+insert into public.contact_tags (company_id, contact_id, tag_id)
+values ('10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-0000000000d1', '10000000-0000-4000-8000-000000000091'),
+       ('10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-0000000000d4', '10000000-0000-4000-8000-000000000091');
+
+-- e3 is on the open line and in the Trash. Nothing in it was stamped.
+insert into public.conversations (id, company_id, contact_id, phone_number_id, deleted_at)
+values ('10000000-0000-4000-8000-0000000000e3', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-0000000000d3', '10000000-0000-4000-8000-0000000000f1', now());
+
+insert into public.messages (id, company_id, conversation_id, direction, body, deleted_at)
+values ('10000000-0000-4000-8000-000000000033', '10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-0000000000e3', 'note', 'a note in a deleted conversation', null),
+       ('10000000-0000-4000-8000-000000000034', '10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-0000000000e1', 'note', 'a deleted note', now()),
+       ('10000000-0000-4000-8000-000000000035', '10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-0000000000e1', 'note', 'a kept note with a file', null);
+
+insert into public.message_attachments (id, message_id, company_id, storage_path, content_type)
+values ('10000000-0000-4000-8000-000000000041', '10000000-0000-4000-8000-000000000034', '10000000-0000-4000-8000-0000000000a1', 'sample/lou-reader-41', 'image/jpeg'),
+       ('10000000-0000-4000-8000-000000000042', '10000000-0000-4000-8000-000000000035', '10000000-0000-4000-8000-0000000000a1', 'sample/lou-reader-42', 'image/jpeg');
+
+insert into public.tasks (id, company_id, title, created_by_user_id, conversation_id)
+values ('10000000-0000-4000-8000-000000000074', '10000000-0000-4000-8000-0000000000a1', 'Task in a deleted conversation',
+        '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-0000000000e3');
+
+insert into public.task_comments (id, company_id, task_id, author_user_id, body)
+values ('10000000-0000-4000-8000-000000000051', '10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-000000000073', '10000000-0000-4000-8000-000000000001', 'a comment on a deleted task'),
+       ('10000000-0000-4000-8000-000000000052', '10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-000000000071', '10000000-0000-4000-8000-000000000001', 'a comment on a kept task');
+
+insert into public.calls
+  (id, company_id, call_session_id, phone_number_id, conversation_id, voicemail_transcript,
+   voicemail_deleted_at, deleted_at)
+values ('10000000-0000-4000-8000-000000000061', '10000000-0000-4000-8000-0000000000a1', 'lou-reader-call-1', '10000000-0000-4000-8000-0000000000f1', null, 'a kept voicemail', null, null),
+       ('10000000-0000-4000-8000-000000000062', '10000000-0000-4000-8000-0000000000a1', 'lou-reader-call-2', '10000000-0000-4000-8000-0000000000f1', null, 'a deleted voicemail', now(), null),
+       ('10000000-0000-4000-8000-000000000063', '10000000-0000-4000-8000-0000000000a1', 'lou-reader-call-3', '10000000-0000-4000-8000-0000000000f1', null, null, null, now()),
+       ('10000000-0000-4000-8000-000000000064', '10000000-0000-4000-8000-0000000000a1', 'lou-reader-call-4', '10000000-0000-4000-8000-0000000000f1', '10000000-0000-4000-8000-0000000000e3', 'a voicemail in a deleted conversation', null, null);
+
+insert into public.attachments (id, company_id, owner_type, owner_id, conversation_id, storage_path)
+values ('10000000-0000-4000-8000-000000000081', '10000000-0000-4000-8000-0000000000a1', 'task', '10000000-0000-4000-8000-000000000071', null, 'sample/lou-reader-81'),
+       ('10000000-0000-4000-8000-000000000082', '10000000-0000-4000-8000-0000000000a1', 'task', '10000000-0000-4000-8000-000000000073', null, 'sample/lou-reader-82'),
+       ('10000000-0000-4000-8000-000000000083', '10000000-0000-4000-8000-0000000000a1', 'note', '10000000-0000-4000-8000-000000000034', '10000000-0000-4000-8000-0000000000e1', 'sample/lou-reader-83'),
+       ('10000000-0000-4000-8000-000000000084', '10000000-0000-4000-8000-0000000000a1', 'task_comment', '10000000-0000-4000-8000-000000000051', null, 'sample/lou-reader-84'),
+       ('10000000-0000-4000-8000-000000000085', '10000000-0000-4000-8000-0000000000a1', 'note', '10000000-0000-4000-8000-000000000035', '10000000-0000-4000-8000-0000000000e1', 'sample/lou-reader-85'),
+       ('10000000-0000-4000-8000-000000000086', '10000000-0000-4000-8000-0000000000a1', 'task_comment', '10000000-0000-4000-8000-000000000052', null, 'sample/lou-reader-86');
+
+do $$
+declare
+  row record;
+  n bigint;
+  wrong text := '';
+begin
+  perform set_config('lou.pass', pg_temp.lou_pass_for('10000000-0000-4000-8000-0000000000a1'), true);
+  set local role lou_reader;
+  for row in
+    select * from (values
+      ('the deleted conversation', 'conversations', 'id', '10000000-0000-4000-8000-0000000000e3', 0),
+      ('a note in the deleted conversation', 'messages', 'id', '10000000-0000-4000-8000-000000000033', 0),
+      ('every text of the deleted conversation', 'messages', 'conversation_id', '10000000-0000-4000-8000-0000000000e3', 0),
+      ('the task in the deleted conversation', 'tasks', 'id', '10000000-0000-4000-8000-000000000074', 0),
+      ('the voicemail in the deleted conversation', 'calls', 'id', '10000000-0000-4000-8000-000000000064', 0),
+      ('a deleted note', 'messages', 'id', '10000000-0000-4000-8000-000000000034', 0),
+      ('the file on a deleted note', 'message_attachments', 'id', '10000000-0000-4000-8000-000000000041', 0),
+      ('the upload on a deleted note', 'attachments', 'id', '10000000-0000-4000-8000-000000000083', 0),
+      ('the deleted task', 'tasks', 'id', '10000000-0000-4000-8000-000000000073', 0),
+      ('a comment on the deleted task', 'task_comments', 'id', '10000000-0000-4000-8000-000000000051', 0),
+      ('the upload on the deleted task', 'attachments', 'id', '10000000-0000-4000-8000-000000000082', 0),
+      ('the upload on a comment of the deleted task', 'attachments', 'id', '10000000-0000-4000-8000-000000000084', 0),
+      ('a call whose voicemail was deleted', 'calls', 'id', '10000000-0000-4000-8000-000000000062', 0),
+      ('a deleted call', 'calls', 'id', '10000000-0000-4000-8000-000000000063', 0),
+      ('the deleted contact', 'contacts', 'id', '10000000-0000-4000-8000-0000000000d4', 0),
+      ('a phone of the deleted contact', 'contact_phones', 'contact_id', '10000000-0000-4000-8000-0000000000d4', 0),
+      ('an address of the deleted contact', 'contact_addresses', 'contact_id', '10000000-0000-4000-8000-0000000000d4', 0),
+      ('a tag of the deleted contact', 'contact_tags', 'contact_id', '10000000-0000-4000-8000-0000000000d4', 0),
+      -- The twins that were kept.
+      ('a kept note', 'messages', 'id', '10000000-0000-4000-8000-000000000035', 1),
+      ('the file on a kept note', 'message_attachments', 'id', '10000000-0000-4000-8000-000000000042', 1),
+      ('the upload on a kept note', 'attachments', 'id', '10000000-0000-4000-8000-000000000085', 1),
+      ('the upload on a kept task', 'attachments', 'id', '10000000-0000-4000-8000-000000000081', 1),
+      ('the upload on a comment of a kept task', 'attachments', 'id', '10000000-0000-4000-8000-000000000086', 1),
+      ('a comment on a kept task', 'task_comments', 'id', '10000000-0000-4000-8000-000000000052', 1),
+      ('a kept voicemail', 'calls', 'id', '10000000-0000-4000-8000-000000000061', 1),
+      ('a phone of a kept contact', 'contact_phones', 'id', '10000000-0000-4000-8000-0000000000c1', 1),
+      ('an address of a kept contact', 'contact_addresses', 'id', '10000000-0000-4000-8000-0000000000c3', 1),
+      ('a tag of a kept contact', 'contact_tags', 'contact_id', '10000000-0000-4000-8000-0000000000d1', 1),
+      ('the contact whose conversation was deleted', 'contacts', 'id', '10000000-0000-4000-8000-0000000000d3', 1)
+    ) as l(what, relname, col, val, want)
+  loop
+    execute format('select count(*) from public.%I where %I = %L', row.relname, row.col, row.val) into n;
+    if n is distinct from row.want::bigint then
+      wrong := wrong || format(E'\n  %s: read %s, should read %s', row.what, n, row.want);
+    end if;
+  end loop;
+  reset role;
+  if wrong <> '' then
+    raise exception 'LR-12: with nothing hidden lou_reader got the Trash wrong:%', wrong;
+  end if;
+end $$;
+
+-- ===========================================================================
+-- LR-15. Every row that hangs off a conversation, a task, a text or a contact
+--        asks whether that one can be seen. Read from the catalog, so a table
+--        added later without the question fails here.
+-- ===========================================================================
+do $$
+declare
+  missing text;
+begin
+  with readable as (
+    select c.oid, c.relname
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind = 'r'
+      and has_any_column_privilege('lou_reader', c.oid, 'SELECT')
+  ),
+  links as (
+    -- A link that has to be there for the row to exist.
+    select r.oid, r.relname, a.attname
+    from pg_constraint k
+    join readable r on r.oid = k.conrelid
+    join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1]
+    where k.contype = 'f' and array_length(k.conkey, 1) = 1 and a.attnotnull
+      and (
+        k.confrelid in ('public.conversations'::regclass, 'public.tasks'::regclass, 'public.messages'::regclass)
+        or (k.confrelid = 'public.contacts'::regclass and r.relname like 'contact\_%')
+      )
+      -- The summary is kept by its conversation. Its last text is only a marker.
+      and (r.relname, a.attname) <> ('conversation_summaries', 'last_message_id')
+    union
+    -- And every conversation a row names, required or not.
+    select r.oid, r.relname, a.attname
+    from readable r
+    join pg_attribute a on a.attrelid = r.oid and a.attname = 'conversation_id' and not a.attisdropped
+  )
+  select string_agg(l.relname || '.' || l.attname, ', ' order by l.relname, l.attname)
+    into missing
+  from links l
+  where not exists (
+    select 1 from pg_policy p
+    where p.polrelid = l.oid
+      and p.polname = 'lou_reads_as_one_person'
+      and not p.polpermissive
+      and pg_get_expr(p.polqual, p.polrelid) like '%seen.id = ' || l.relname || '.' || l.attname || ')%'
+  );
+  if missing is not null then
+    raise exception 'LR-15: nothing asks whether the row behind % can be seen', missing;
   end if;
 end $$;
 

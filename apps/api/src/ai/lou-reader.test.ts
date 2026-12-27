@@ -10,11 +10,14 @@ import type { Env } from "../env";
 import { completeEnv } from "../test/support";
 import {
   LOU_PASS_SECONDS,
+  LOU_READER_SECONDS,
   louName,
   louPass,
   louReader,
   louReaderConfigured,
   louReaderFor,
+  LouReadError,
+  louScoped,
   louSql,
   louSteppedBack,
   LouUnavailableError,
@@ -136,6 +139,44 @@ describe("a query for Lou's reader", () => {
   });
 });
 
+describe("the select as it travels", () => {
+  const PASS = "v1.claims.signature-of-this-pass";
+
+  it("carries the signature of its pass as one more value", () => {
+    const scoped = louScoped(louSql`select id from tasks where title = ${"Fix the tap"}`, PASS);
+    expect(scoped.text).toBe(
+      "with lou_scope(pass) as (select $2::text) select id from tasks where title = $1",
+    );
+    expect(scoped.values).toEqual(["Fix the tap", "signature-of-this-pass"]);
+  });
+
+  it("joins a select that already begins with its own pieces", () => {
+    const scoped = louScoped(louSql`with open as (select id from tasks) select count(*) from open`, PASS);
+    expect(scoped.text).toBe(
+      "with lou_scope(pass) as (select $1::text), open as (select id from tasks) select count(*) from open",
+    );
+    const again = louScoped(louSql`WITH RECURSIVE up as (select 1) select * from up`, PASS);
+    expect(again.text).toBe("WITH RECURSIVE lou_scope(pass) as (select $1::text), up as (select 1) select * from up");
+  });
+
+  it("is never the same statement for two passes", () => {
+    const query = louSql`select id from tasks`;
+    const one = louScoped(query, "v1.claims.one");
+    const two = louScoped(query, "v1.claims.two");
+    expect(one.text).toBe(two.text);
+    expect(one.values).not.toEqual(two.values);
+  });
+});
+
+describe("a read the database refused", () => {
+  it("keeps the code and nothing the database said", () => {
+    const refused = new LouReadError("22P02");
+    expect(refused.code).toBe("22P02");
+    expect(refused.message).toBe("Lou's read was refused: 22P02");
+    expect(refused.cause).toBeUndefined();
+  });
+});
+
 describe("Lou's reader", () => {
   it.each([
     ["the signing key", { LOU_PASS_SIGNING_KEY: undefined }],
@@ -171,21 +212,36 @@ describe("Lou's reader", () => {
     expect(asked.map((read) => claimsOf(read.pass).c)).toEqual([COMPANY, other]);
   });
 
-  it("signs a new pass before the old one runs out", async () => {
+  it("signs one pass and reads under it for as long as it reads", async () => {
     vi.useFakeTimers({ now: Date.UTC(2026, 11, 27, 9, 0, 0) });
     try {
       const { asked, transaction } = recorder();
       const reader = louReader(env(), COMPANY, [], transaction);
       await reader.read(louSql`select id from tasks`);
-      vi.advanceTimersByTime(30_000);
-      await reader.read(louSql`select id from tasks`);
-      vi.advanceTimersByTime(30_000);
+      vi.advanceTimersByTime((LOU_READER_SECONDS - 1) * 1000);
       await reader.read(louSql`select id from tasks`);
 
-      const [first, second, third] = asked.map((read) => read.pass);
+      const [first, second] = asked.map((read) => read.pass);
       expect(second).toBe(first);
-      expect(third).not.toBe(first);
-      expect(claimsOf(third ?? "").exp - claimsOf(first ?? "").exp).toBe(60);
+      // The pass outlives the reader, so the last read is never out of time.
+      expect(LOU_PASS_SECONDS).toBeGreaterThan(LOU_READER_SECONDS);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops reading after a minute, so it is made again for the next request", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 27, 9, 0, 0) });
+    try {
+      const { asked, transaction } = recorder();
+      const reader = louReader(env(), COMPANY, [], transaction);
+      await reader.read(louSql`select id from tasks`);
+      vi.advanceTimersByTime(LOU_READER_SECONDS * 1000);
+
+      const late = reader.read(louSql`select id from tasks`);
+      await expect(late).rejects.toBeInstanceOf(LouUnavailableError);
+      await expect(late).rejects.toMatchObject({ reason: "not_allowed" });
+      expect(asked).toHaveLength(1);
     } finally {
       vi.useRealTimers();
     }

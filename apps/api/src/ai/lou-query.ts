@@ -33,7 +33,6 @@ export const LOU_QUERY_CONDITIONS = 8;
  */
 export const LOU_TABLE_WORDS: Readonly<Record<string, string>> = {
   attachments: "files on a conversation, a task or a contact",
-  call_records: "the billing record of each call leg",
   calls: "phone calls, with who called, the outcome and when",
   company_members: "the crew: one row for each person, with their role",
   contact_addresses: "the addresses of a contact",
@@ -48,7 +47,6 @@ export const LOU_TABLE_WORDS: Readonly<Record<string, string>> = {
   member_time_off: "days a crew member is off",
   message_attachments: "pictures and files sent or received in a text",
   messages: "texts in and out, and the crew's own notes in a conversation",
-  number_access: "which crew members may use which phone number",
   opt_outs: "phone numbers that asked not to be texted",
   payment_requests: "payment requests sent to customers, and whether they were paid",
   phone_numbers: "the business's own phone numbers",
