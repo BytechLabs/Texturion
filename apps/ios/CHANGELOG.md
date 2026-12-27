@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.34.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.33.0...ios-v0.34.0) (2026-12-27)
+
+
+### Features
+
+* **ios:** the app runs on iPhones with iOS 17 and later ([#1488](https://github.com/BytechLabs/Texturion/issues/1488)) ([88ca731](https://github.com/BytechLabs/Texturion/commit/88ca731f0594c107ad04bd0cae84969ddeb9b90a))
+
+
+### Performance
+
+* **api:** room for many more people to be online at once ([#1519](https://github.com/BytechLabs/Texturion/issues/1519)) ([2a335c3](https://github.com/BytechLabs/Texturion/commit/2a335c37fd0a9f0df1c5449ce997bc684445a012))
+
 ## [0.33.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.32.0...ios-v0.33.0) (2026-12-27)
 
 

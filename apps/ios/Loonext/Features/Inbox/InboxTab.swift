@@ -2261,7 +2261,7 @@ private struct InboxFilterSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(AppStrings.translate(appLocale, "inbox.filterGroupAssignee")) {
+                Section(heading: AppStrings.translate(appLocale, "inbox.filterGroupAssignee")) {
                     option(
                         AppStrings.translate(appLocale, "inbox.filterAnyone"),
                         selected: !controller.assignedToMe && controller.assigneeUserId == nil && !controller.unassignedOnly
@@ -2286,7 +2286,7 @@ private struct InboxFilterSheet: View {
                     }
                 }
                 if !controller.allTags.isEmpty {
-                    Section(AppStrings.translate(appLocale, "inbox.filterGroupTag")) {
+                    Section(heading: AppStrings.translate(appLocale, "inbox.filterGroupTag")) {
                         option(
                             AppStrings.translate(appLocale, "inbox.filterAnyTag"),
                             selected: controller.tagId == nil
@@ -3154,7 +3154,7 @@ private struct SaveViewSheet: View {
                         text: $name
                     )
                 } header: {
-                    Text(AppStrings.translate(appLocale, "inbox.viewsSave"))
+                    FormHeading(AppStrings.translate(appLocale, "inbox.viewsSave"))
                 } footer: {
                     Text(AppStrings.translate(appLocale, "inbox.viewSaveDescription"))
                 }
