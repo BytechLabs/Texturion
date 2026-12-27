@@ -462,7 +462,7 @@ export function louOwnWordsOutside(sentence: string, given: ReadonlySet<string> 
       else if (OWN_NOT.has(one)) cannot = true;
     }
     // An answer ends Lou's turn, so nothing it says it will do ever happens: "I can" and "Want me to" offer, "I'll" promises.
-    if (whole === "i'll" || ((whole === "will" || whole === "shall") && prev === "i") || (whole === "vais" && prev === "je")) out.add(whole === "i'll" ? whole : `${prev} ${whole}`);
+    if (whole === "i'll" || ((whole === "will" || whole === "shall") && prev === "i")) out.add(whole === "i'll" ? whole : `${prev} ${whole}`);
     if (OWN_DOES.has(word) || NOT_LOUS.has(word)) {
       // "The draft reply" and "a thank-you text" are things.
       const thing = THING_AFTER.has(prev) || (OWN_DOES.has(prev) && THING_AFTER.has(earlier)) || (prev === "you" && earlier === "thank");

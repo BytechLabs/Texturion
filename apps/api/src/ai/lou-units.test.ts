@@ -25,6 +25,7 @@ describe("a unit conversion, worked out by the server", () => {
     expect(louConvert("-40 °F to °C")).toEqual({ amount: -40, text: "-40 degrees Fahrenheit is -40 degrees Celsius" });
     expect(louConvert("100 celsius to fahrenheit")?.text).toBe("100 degrees Celsius is 212 degrees Fahrenheit");
     expect(louConvert("0 C to K")?.text).toBe("0 degrees Celsius is 273.15 kelvin");
+    expect(louConvert("300 K to C")?.text).toBe("300 kelvin is 26.85 degrees Celsius");
   });
 
   it("answers in French with a comma for the decimals", () => {
