@@ -40,7 +40,7 @@ import { requireTask } from "./task-activity";
 
 const RELATIONS = ["blocked_by", "blocks", "parent", "sub_task"] as const;
 
-const linkSchema = z.object({
+export const linkSchema = z.object({
   relation: z.enum(RELATIONS),
   task_id: z.uuid(),
 });

@@ -79,7 +79,7 @@ describe("#238 the accessibility statement is published", () => {
     // subject is not letting people down.
     expect(LIVE_ROUTES.accessibility).toBe("/legal/accessibility");
     const footer = readFileSync(
-      join(REPO, "apps", "web", "src", "components", "marketing", "footer.tsx"),
+      join(REPO, "apps", "web", "src", "components", "marketing", "page-links.ts"),
       "utf8",
     );
     expect(footer).toContain("LIVE_ROUTES.accessibility");

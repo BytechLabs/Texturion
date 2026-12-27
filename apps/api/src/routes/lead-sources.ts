@@ -98,7 +98,7 @@ leadSourcesRoutes.get(
   },
 );
 
-const createSchema = z.object({ name: nameSchema });
+export const createSchema = z.object({ name: nameSchema });
 
 /**
  * POST /v1/lead-sources — add one (O/A).
@@ -172,7 +172,7 @@ leadSourcesRoutes.post(
   },
 );
 
-const patchSchema = z
+export const patchSchema = z
   .object({
     name: nameSchema.optional(),
     /**
