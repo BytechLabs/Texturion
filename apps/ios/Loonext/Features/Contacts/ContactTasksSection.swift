@@ -119,21 +119,25 @@ private struct ContactTaskRow: View {
 
     var body: some View {
         Button { AppRouter.shared.openTaskId = row.id } label: {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(row.task.title)
-                    .font(.golos(15, weight: .medium))
-                    .foregroundStyle(row.task.done ? BrandColor.muted600 : BrandColor.ink)
-                    .strikethrough(row.task.done)
-                    .lineLimit(2)
-                if let when = row.whenWords(now: now, locale: appLocale) {
-                    Text(when)
-                        .font(.golos(13))
-                        .foregroundStyle(row.isLate ? BrandColor.overdueAmber : BrandColor.muted600)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(row.task.title)
+                        .font(.golos(15, weight: .medium))
+                        .foregroundStyle(row.task.done ? BrandColor.muted600 : BrandColor.ink)
+                        .strikethrough(row.task.done)
+                        .lineLimit(2)
+                    if let when = row.whenWords(now: now, locale: appLocale) {
+                        Text(when)
+                            .font(.golos(13))
+                            .foregroundStyle(row.isLate ? BrandColor.overdueAmber : BrandColor.muted600)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                RowChevron()
             }
             .multilineTextAlignment(.leading)
             .padding(.vertical, 7)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

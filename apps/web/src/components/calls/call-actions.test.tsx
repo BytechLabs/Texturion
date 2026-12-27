@@ -80,6 +80,14 @@ describe("CallActions (#691)", () => {
     expect(place).toHaveBeenCalledExactlyOnceWith({ to: "+14165550133", contactName: "(416) 555-0133" });
   });
 
+  it("calls again, and not back, after a call we made", () => {
+    render(<CallActions call={{ ...CALL, direction: "outbound" }} />);
+    open();
+    fireEvent.click(screen.getByText("Call"));
+    expect(place).toHaveBeenCalledOnce();
+    expect(screen.queryByText("Call back")).toBeNull();
+  });
+
   it("wants a call back only until somebody has talked to them (D262)", () => {
     const missed = { direction: "inbound", outcome: "missed", conversation_id: null, contact_id: null, caller_e164: "+14155550101" };
     expect(callWantsCallBack(missed)).toBe(true);
