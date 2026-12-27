@@ -172,6 +172,38 @@ export interface LouTurn {
   readonly toolCalls: readonly LouToolCall[];
   readonly usage: LouUsage;
   readonly costCents: number;
+  /** The provider did not say what it counted, so `usage` was worked out from the lengths. */
+  readonly estimated?: boolean;
+}
+
+/**
+ * About how many tokens a piece of text is. Three characters a token is on the high side
+ * for English and French and about right for JSON, and this is used where too high is
+ * the safe mistake: what a turn may cost before it is asked, and what one cost when the
+ * provider did not say.
+ */
+export function louTokensIn(text: string): number {
+  return Math.ceil(text.length / 3);
+}
+
+function requestTokens(request: LouRequest): number {
+  return louTokensIn(JSON.stringify(wireMessages(request.messages))) + louTokensIn(JSON.stringify(request.tools));
+}
+
+/** The most one turn on this model could cost: all of it read at full price, and the most it may write. */
+export function louWorstModelCents(model: LouModel, request: LouRequest): number {
+  return louCostCents(model, { in: requestTokens(request), cachedIn: 0, out: Math.max(0, request.maxTokens) });
+}
+
+/**
+ * The most one turn could cost with these models: the first, and the second on top,
+ * because the second is asked when the first was sent the request and gave nothing.
+ */
+export function louWorstTurnCents(choice: LouModelChoice, request: LouRequest): number {
+  return (
+    louWorstModelCents(choice.first, request) +
+    (choice.second === null ? 0 : louWorstModelCents(choice.second, request))
+  );
 }
 
 /** Why a model gave nothing: it is not set up here, it failed, or its answer was unreadable. */
@@ -179,11 +211,19 @@ export class LouModelError extends Error {
   override name = "LouModelError";
   readonly reason: "not_configured" | "failed" | "timed_out" | "unreadable";
   readonly model: LouModel;
+  /**
+   * What this may have cost although it gave nothing, in cents. A request the provider
+   * took and then lost, answered too late or answered unreadably was still worked on.
+   */
+  readonly spentCents: number;
+  readonly detail: string;
 
-  constructor(reason: LouModelError["reason"], model: LouModel, detail: string) {
+  constructor(reason: LouModelError["reason"], model: LouModel, detail: string, spentCents = 0) {
     super(`${model.provider} ${model.id}: ${detail}`);
     this.reason = reason;
     this.model = model;
+    this.detail = detail;
+    this.spentCents = spentCents;
   }
 }
 
@@ -246,10 +286,17 @@ function parsedInput(raw: unknown): Record<string, unknown> | null {
  * Read one answer. Both providers answer in the chat format (`choices[0].message`), and
  * Cloudflare's older models answer with `response` and `tool_calls` at the top, so both
  * are read. Tokens the provider did not count as cached are charged in full.
+ *
+ * With the request at hand, an answer that does not say what was read is charged for the
+ * whole request by its length, and an answer that cannot be read is charged the most the
+ * turn could cost: the provider worked on both.
  */
-export function readLouTurn(model: LouModel, raw: unknown): LouTurn {
+export function readLouTurn(model: LouModel, raw: unknown, request?: LouRequest): LouTurn {
+  const most = request === undefined ? 0 : louWorstModelCents(model, request);
   const envelope = objectOf(objectOf(raw)?.result) ?? objectOf(raw);
-  if (envelope === null) throw new LouModelError("unreadable", model, "the answer is not an object");
+  if (envelope === null) {
+    throw new LouModelError("unreadable", model, "the answer is not an object", most);
+  }
 
   const choices = Array.isArray(envelope.choices) ? envelope.choices : [];
   const message = objectOf(objectOf(choices[0])?.message);
@@ -270,11 +317,21 @@ export function readLouTurn(model: LouModel, raw: unknown): LouTurn {
 
   const text = typeof content === "string" && content.trim().length > 0 ? content : null;
   if (text === null && toolCalls.length === 0) {
-    throw new LouModelError("unreadable", model, "the answer has no words and no tool call");
+    throw new LouModelError("unreadable", model, "the answer has no words and no tool call", most);
   }
 
   const counted = objectOf(envelope.usage);
   const read = count(counted?.prompt_tokens);
+  if (read === 0 && request !== undefined) {
+    // Nothing read is not an answer a provider can give to a request with words in it.
+    const wrote = louTokensIn(text ?? "") + louTokensIn(JSON.stringify(toolCalls));
+    const usage: LouUsage = {
+      in: requestTokens(request),
+      cachedIn: 0,
+      out: Math.max(count(counted?.completion_tokens), wrote),
+    };
+    return { model, text, toolCalls, usage, costCents: louCostCents(model, usage), estimated: true };
+  }
   const cachedIn = Math.min(read, count(objectOf(counted?.prompt_tokens_details)?.cached_tokens));
   const usage: LouUsage = {
     in: read - cachedIn,
@@ -318,7 +375,13 @@ async function askTelnyx(env: Env, model: LouModel, request: LouRequest): Promis
   );
   if (!response.ok) {
     // The status and nothing of the body: a provider's error can quote the request back.
-    throw new LouModelError("failed", model, `HTTP ${response.status}`);
+    // A refusal (4xx) cost nothing. A failure on their side came after they took it.
+    throw new LouModelError(
+      "failed",
+      model,
+      `HTTP ${response.status}`,
+      response.status >= 500 ? louWorstModelCents(model, request) : 0,
+    );
   }
   return response.json();
 }
@@ -342,7 +405,12 @@ async function askCloudflare(env: Env, model: LouModel, request: LouRequest): Pr
       }),
     ]);
     if (answer === TIMED_OUT) {
-      throw new LouModelError("timed_out", model, `no answer in ${request.timeoutMs} ms`);
+      throw new LouModelError(
+        "timed_out",
+        model,
+        `no answer in ${request.timeoutMs} ms`,
+        louWorstModelCents(model, request),
+      );
     }
     return answer;
   } finally {
@@ -370,14 +438,22 @@ export async function askLouModel(env: Env, model: LouModel, request: LouRequest
       timedOut ? "timed_out" : "failed",
       model,
       timedOut ? `no answer in ${request.timeoutMs} ms` : "the request failed",
+      // Out of time, the provider may still be writing. A request that never got there cost nothing.
+      timedOut ? louWorstModelCents(model, request) : 0,
     );
   }
-  return readLouTurn(model, raw);
+  return readLouTurn(model, raw, request);
+}
+
+function spentOn(error: unknown): number {
+  return error instanceof LouModelError ? error.spentCents : 0;
 }
 
 /**
  * One turn from the first model that answers. The second is asked only when the first
  * gave nothing, and when both give nothing the first one's reason is the one thrown.
+ * What the first may have cost is on the turn the second gives, and what both may have
+ * cost is on the error.
  */
 export async function askLou(
   env: Env,
@@ -389,9 +465,16 @@ export async function askLou(
   } catch (error) {
     if (choice.second === null) throw error;
     try {
-      return await askLouModel(env, choice.second, request);
-    } catch {
-      throw error;
+      const turn = await askLouModel(env, choice.second, request);
+      return { ...turn, costCents: turn.costCents + spentOn(error) };
+    } catch (secondError) {
+      if (!(error instanceof LouModelError)) throw error;
+      throw new LouModelError(
+        error.reason,
+        error.model,
+        error.detail,
+        error.spentCents + spentOn(secondError),
+      );
     }
   }
 }

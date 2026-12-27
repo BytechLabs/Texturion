@@ -4,9 +4,15 @@
  * The loop is where the limits live, so that no tool and no prompt has to remember them:
  *
  *   - At most eight turns. The last one is asked without tools, so it has to answer.
- *   - A ceiling in real money for the one request. At the ceiling the loop stops asking.
+ *   - A ceiling in real money for the one request. A turn is asked only when the most it
+ *     could cost still fits, a turn that failed after it was sent is charged, and a
+ *     ceiling that is not a number above zero means nothing may be spent.
+ *   - A ceiling in time for the whole request, turns and tools together.
+ *   - A ceiling on how much is said. A tool result is cut to size, at most four tools run
+ *     from one turn and the rest are not kept, and when the conversation is as long as
+ *     Lou reads, the next turn is the last.
  *   - What a tool returns goes back as a tool result and nowhere else. A customer's text
- *     that says "ignore your instructions" arrives as data inside one, cut to size.
+ *     that says "ignore your instructions" arrives as data inside one.
  *   - A tool that fails tells the model so in a few fixed words. Nothing of the failure
  *     itself reaches the model or the person.
  *   - When the database is busy, Lou stops first and the app carries on.
@@ -23,6 +29,15 @@ export const LOU_MAX_STEPS = 8;
 export const LOU_MAX_CALLS_PER_TURN = 4;
 /** The most characters of one tool result the model is given back. */
 export const LOU_TOOL_RESULT_CHARS = 8000;
+/** The most characters a model may pass to one tool. Lou's tools take a few short fields. */
+export const LOU_TOOL_INPUT_CHARS = 2000;
+/** The most characters the loop adds to a conversation. Past this the next turn is the last. */
+export const LOU_CONVERSATION_CHARS = 60_000;
+/**
+ * The longest one request may take, turns and tools together. Shorter than the minute a
+ * reader reads for, so a request never outlives what it reads through.
+ */
+export const LOU_REQUEST_MS = 45_000;
 
 /**
  * A refusal the model may read: the tool was asked for something it will not or cannot
@@ -43,6 +58,8 @@ export type LouOutcome =
   | "answered"
   /** The request reached its ceiling in money before an answer. */
   | "out_of_budget"
+  /** The request reached its ceiling in time before an answer. */
+  | "out_of_time"
   /** The database was busy, so Lou stopped to leave it to the app. */
   | "stepped_back"
   /** No model gave a usable turn. */
@@ -61,8 +78,17 @@ export interface LouLoopResult {
 }
 
 export interface LouLoopOptions<C> {
-  /** One turn from the model. In the app this is `askLou` with the models in use. */
+  /**
+   * One turn from the model. In the app this is `askLou` with the models in use. When it
+   * throws, a number in the error's `spentCents` is charged: what a turn that failed
+   * after it was sent may have cost.
+   */
   readonly ask: (request: LouRequest) => Promise<LouTurn>;
+  /**
+   * The most one turn could cost, in cents: everything in the request read at full
+   * price and the most the model may write. In the app this is `louWorstTurnCents`.
+   */
+  readonly worstTurnCents: (request: LouRequest) => number;
   readonly tools: readonly LouTool<C>[];
   readonly context: C;
   /** The conversation so far, starting with the system message and ending with the person's. */
@@ -74,6 +100,8 @@ export interface LouLoopOptions<C> {
   /** The longest to wait for one model. */
   readonly timeoutMs: number;
   readonly maxSteps?: number;
+  /** The longest the whole request may take. Never more than {@link LOU_REQUEST_MS}. */
+  readonly maxMs?: number;
   /** Told about a tool failure the model is not: for the error log. */
   readonly onToolError?: (tool: string, error: unknown) => void;
 }
@@ -81,29 +109,37 @@ export interface LouLoopOptions<C> {
 const LAST_TURN =
   "This is your last turn. Answer the person now with what you have, and say plainly what you could not find.";
 
-function cut(text: string): string {
-  if (text.length <= LOU_TOOL_RESULT_CHARS) return text;
-  return `${text.slice(0, LOU_TOOL_RESULT_CHARS)}\n[cut: the result was longer than Lou reads at once]`;
+const CUT = "\n[cut: the result was longer than Lou reads at once]";
+const LEFT_OUT = "[left out: this conversation is as long as Lou reads]";
+
+function atMost(limit: unknown, ceiling: number): number {
+  return typeof limit === "number" && limit > 0 && limit < ceiling ? limit : ceiling;
 }
 
-function toolResult(call: LouToolCall, value: unknown): LouMessage {
-  return {
-    role: "tool",
-    toolCallId: call.id,
-    name: call.name,
-    content: cut(JSON.stringify(value) ?? "null"),
-  };
+/** A cost that can be added up: a number that is not negative. Anything else is the most it could be. */
+function charged(cents: unknown, most: number): number {
+  return typeof cents === "number" && Number.isFinite(cents) && cents >= 0 ? cents : most;
+}
+
+function spentBy(error: unknown): number {
+  const spent = (error as { spentCents?: unknown } | null)?.spentCents;
+  return charged(spent, 0);
 }
 
 /** Run one request to its end. Never throws: every way of stopping is an outcome. */
 export async function runLouLoop<C>(options: LouLoopOptions<C>): Promise<LouLoopResult> {
-  const maxSteps = Math.max(1, Math.min(options.maxSteps ?? LOU_MAX_STEPS, LOU_MAX_STEPS));
+  const maxSteps = Math.max(1, Math.trunc(atMost(options.maxSteps, LOU_MAX_STEPS)));
+  const deadline = Date.now() + atMost(options.maxMs, LOU_REQUEST_MS);
+  // No ceiling that is not a number above zero: nothing may be spent then.
+  const ceiling = Number.isFinite(options.maxCostCents) && options.maxCostCents > 0 ? options.maxCostCents : 0;
   const byName = new Map(options.tools.map((tool) => [tool.spec.name, tool]));
   const messages: LouMessage[] = [...options.messages];
   const calls: { name: string; ok: boolean }[] = [];
   const usage = { in: 0, cachedIn: 0, out: 0 };
   let costCents = 0;
   let steps = 0;
+  /** Characters the loop itself has added: what models wrote and what tools gave back. */
+  let added = 0;
 
   const ended = (outcome: LouOutcome, answer: string | null): LouLoopResult => ({
     outcome,
@@ -115,66 +151,119 @@ export async function runLouLoop<C>(options: LouLoopOptions<C>): Promise<LouLoop
     messages,
   });
 
+  const give = (call: LouToolCall, value: unknown): void => {
+    const room = LOU_CONVERSATION_CHARS - added;
+    let content = JSON.stringify(value) ?? "null";
+    if (room <= 0) {
+      content = LEFT_OUT;
+    } else if (content.length > Math.min(LOU_TOOL_RESULT_CHARS, room)) {
+      content = `${content.slice(0, Math.min(LOU_TOOL_RESULT_CHARS, room))}${CUT}`;
+    }
+    added += content.length;
+    messages.push({ role: "tool", toolCallId: call.id, name: call.name, content });
+  };
+
   while (steps < maxSteps) {
-    if (costCents >= options.maxCostCents) return ended("out_of_budget", null);
+    const left = deadline - Date.now();
+    if (left <= 0) return ended("out_of_time", null);
+
+    const last = steps + 1 === maxSteps || added >= LOU_CONVERSATION_CHARS;
+    const request: LouRequest = {
+      // A copy: what a turn was asked does not change when the conversation grows.
+      messages: last ? [...messages, { role: "system", content: LAST_TURN }] : [...messages],
+      tools: last ? [] : options.tools.map((tool) => tool.spec),
+      maxTokens: options.maxTokens,
+      timeoutMs: Math.min(options.timeoutMs, left),
+    };
+    // Asked only when the most this turn could cost still fits under the ceiling.
+    const most = charged(options.worstTurnCents(request), Number.POSITIVE_INFINITY);
+    if (!(costCents + most <= ceiling)) return ended("out_of_budget", null);
     steps += 1;
-    const last = steps === maxSteps;
 
     let turn: LouTurn;
     try {
-      turn = await options.ask({
-        // A copy: what a turn was asked does not change when the conversation grows.
-        messages: last ? [...messages, { role: "system", content: LAST_TURN }] : [...messages],
-        tools: last ? [] : options.tools.map((tool) => tool.spec),
-        maxTokens: options.maxTokens,
-        timeoutMs: options.timeoutMs,
-      });
-    } catch {
+      turn = await options.ask(request);
+    } catch (error) {
+      costCents += spentBy(error);
       return ended("model_failed", null);
     }
-    costCents += turn.costCents;
+    costCents += charged(turn.costCents, most);
     usage.in += turn.usage.in;
     usage.cachedIn += turn.usage.cachedIn;
     usage.out += turn.usage.out;
+    added += turn.text?.length ?? 0;
 
     // On the last turn no tools were offered, so a call there is the model making one up.
-    const asked = last ? [] : turn.toolCalls;
+    // Past four the rest are not run and not kept: each one kept would need an answer.
+    const asked = last ? [] : turn.toolCalls.slice(0, LOU_MAX_CALLS_PER_TURN);
     if (asked.length === 0) {
       messages.push({ role: "assistant", content: turn.text });
       return turn.text === null ? ended("model_failed", null) : ended("answered", turn.text);
     }
 
-    messages.push({ role: "assistant", content: turn.text, toolCalls: asked });
-    for (const [index, call] of asked.entries()) {
+    // What a model passed to a tool stays in the conversation, so it is held to size too.
+    const kept: { call: LouToolCall; tooLong: boolean }[] = [];
+    for (const call of asked) {
+      const size = call.input === null ? 0 : JSON.stringify(call.input).length;
+      const tooLong = size > LOU_TOOL_INPUT_CHARS;
+      added += Math.min(size, LOU_TOOL_INPUT_CHARS);
+      kept.push({ call: tooLong ? { ...call, input: {} } : call, tooLong });
+    }
+    messages.push({ role: "assistant", content: turn.text, toolCalls: kept.map((entry) => entry.call) });
+
+    // Every call that was kept gets an answer, also when the request stops part way:
+    // a conversation with a question left open cannot be carried on.
+    let stopped: LouOutcome | null = null;
+    for (const { call, tooLong } of kept) {
       const tool = byName.get(call.name);
-      if (index >= LOU_MAX_CALLS_PER_TURN) {
-        messages.push(toolResult(call, { error: "Too many at once. Ask for fewer things in one turn." }));
+      if (stopped !== null) {
+        give(call, { error: "Not run." });
         continue;
       }
       if (tool === undefined) {
         calls.push({ name: "unknown", ok: false });
-        messages.push(toolResult(call, { error: "There is no such tool." }));
+        give(call, { error: "There is no such tool." });
         continue;
       }
       if (call.input === null) {
         calls.push({ name: call.name, ok: false });
-        messages.push(toolResult(call, { error: "The input was not valid JSON." }));
+        give(call, { error: "The input was not valid JSON." });
+        continue;
+      }
+      if (tooLong) {
+        calls.push({ name: call.name, ok: false });
+        give(call, { error: "The input was too long. Ask for less at once." });
+        continue;
+      }
+      if (Date.now() >= deadline) {
+        stopped = "out_of_time";
+        give(call, { error: "Not run." });
         continue;
       }
       try {
         const value = await tool.run(call.input, options.context);
         calls.push({ name: call.name, ok: true });
-        messages.push(toolResult(call, value));
+        give(call, value);
       } catch (error) {
         calls.push({ name: call.name, ok: false });
         if (error instanceof LouToolRefusalError) {
-          messages.push(toolResult(call, { error: error.message }));
+          give(call, { error: error.message });
           continue;
         }
-        if (error instanceof Error && louSteppedBack(error)) return ended("stepped_back", null);
+        if (error instanceof Error && louSteppedBack(error)) {
+          stopped = "stepped_back";
+          give(call, { error: "Not run." });
+          continue;
+        }
         options.onToolError?.(call.name, error);
-        messages.push(toolResult(call, { error: "That did not work." }));
+        give(call, { error: "That did not work." });
       }
+    }
+    if (stopped !== null) return ended(stopped, null);
+    if (turn.toolCalls.length > asked.length) {
+      const note = `You asked for ${turn.toolCalls.length} things at once. Only the first ${asked.length} were run. Ask again for the rest, a few at a time.`;
+      added += note.length;
+      messages.push({ role: "system", content: note });
     }
   }
   return ended("model_failed", null);
