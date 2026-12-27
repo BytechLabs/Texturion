@@ -1942,6 +1942,8 @@ struct AssigneePickerSheet: View {
 
 // MARK: - Previews
 
+#if DEBUG
 #Preview("Thread timeline") {
     threadTimelineFixture()
 }
+#endif

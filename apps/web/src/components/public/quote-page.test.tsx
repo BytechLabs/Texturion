@@ -83,7 +83,7 @@ describe(QuotePage, () => {
 
   it("opens again when the quote was answered in the meantime, so the receipt is what was kept", async () => {
     const reload = vi.fn();
-    vi.stubGlobal("location", { ...globalThis.location, reload });
+    vi.stubGlobal("location", { reload });
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json({ accepted: false, status: "accepted" }, { status: 409 }))));
     const { container } = render(<QuotePage quote={{
       business_name: "Apex Painting", amount_cents: 180_000, currency: "cad", description: "Paint the hall", status: "viewed",
