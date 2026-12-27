@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -94,8 +96,8 @@ class QuoteCustomerTest {
 
     private fun price() {
         val fields = compose.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))
-        fields[0].performTextReplacement("1250")
-        fields[1].performTextReplacement("Rebuild the porch steps")
+        fields[0].assertIsFocused().performTextReplacement("Rebuild the porch steps")
+        fields[1].performTextReplacement("1250")
     }
 
     @Test
@@ -139,6 +141,7 @@ class QuoteCustomerTest {
         compose.onNodeWithText("Add another price").assertDoesNotExist()
         compose.onNodeWithContentDescription("Remove price 3").performClick()
         compose.onNodeWithContentDescription("Name of price 2").performTextReplacement("Pine steps")
+        waitFor("The prices hold for 14 days.")
         compose.keepPicture("quote-customer-sheet-two-prices")
         compose.onNodeWithContentDescription("Name of price 2").performTextReplacement(" Pine steps ")
         compose.onNodeWithText("Send for", substring = true).performClick()
@@ -179,6 +182,20 @@ class QuoteCustomerTest {
         compose.keepPicture("quote-customer-sheet-dark-fr")
         compose.onNodeWithText("Envoyer pour", substring = true).performClick()
         compose.waitUntil(5_000) { opened == "c9" }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi", fontScale = 1.6f)
+    fun `three prices in large French still scroll to the last button`() {
+        show(locale = "fr-CA")
+        compose.onNodeWithText("Nouveau").performClick()
+        compose.onNodeWithText("Faire un devis").performClick()
+        waitFor("Devis pour Dana Whitfield")
+        price()
+        repeat(2) { compose.onNodeWithText("Ajouter un autre prix").performScrollTo().performClick() }
+        compose.keepPicture("quote-customer-sheet-three-prices-fr")
+        compose.onNodeWithText("Enregistrer le brouillon").performScrollTo().assertIsDisplayed()
+        compose.keepPicture("quote-customer-sheet-three-prices-fr-end")
     }
 
     @Test

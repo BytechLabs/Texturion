@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.loonext.android.AppGraph
 import com.loonext.android.core.data.CacheKeys
@@ -47,7 +52,7 @@ import com.loonext.android.features.quotes.Quotes
 import com.loonext.android.features.quotes.QuotesRepository
 import com.loonext.android.features.quotes.RemindChoice
 import com.loonext.android.features.quotes.price
-import com.loonext.android.features.quotes.priceRange
+import com.loonext.android.features.quotes.pricesOnOffer
 import com.loonext.android.features.quotes.readPrices
 import com.loonext.android.features.quotes.rememberLastReminded
 import com.loonext.android.features.quotes.typedPrices
@@ -165,7 +170,7 @@ fun threadQuotes(
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
     var prices by remember { mutableStateOf(ONE_PRICE) }
-    var description by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf(TextFieldValue()) }
     /** Null until somebody presses it. */
     var remindChoice by remember { mutableStateOf<Boolean?>(null) }
     var sendingId by remember { mutableStateOf<String?>(null) }
@@ -193,9 +198,15 @@ fun threadQuotes(
         editId = null
         revising = null
         prices = ONE_PRICE
-        description = ""
+        description = TextFieldValue()
         remindChoice = null
         onCloseDraft()
+    }
+
+    fun leaveForm() {
+        if (busy) return
+        // A new quote keeps what was typed, in case the press was a slip.
+        if (editId != null || revising != null) closeForm() else onCloseDraft()
     }
 
     /** Both put a text in the thread, so both end the same way. */
@@ -218,7 +229,8 @@ fun threadQuotes(
 
     fun openForm(quote: Quote) {
         prices = typedPrices(quote)
-        description = quote.description
+        // It has the focus, and more is written after it.
+        description = TextFieldValue(quote.description, TextRange(quote.description.length))
         remindChoice = null
     }
 
@@ -231,12 +243,12 @@ fun threadQuotes(
             onNotice(AppStrings.translate(locale, read.missing ?: "quotes.needAmount"))
             return
         }
-        if (description.isBlank()) {
+        if (description.text.isBlank()) {
             onNotice(AppStrings.translate(locale, "quotes.needDescription"))
             return
         }
         val quoteId = editId
-        val work = description.trim()
+        val work = description.text.trim()
         val expiry = Quotes.defaultExpiry(now)
         busy = true
         coroutines.launch {
@@ -353,7 +365,7 @@ fun threadQuotes(
     return MoneyPart(
         rows = rows,
         lines = lines,
-        formOpen = showForm,
+        onClose = if (showForm) ::leaveForm else null,
         failed = state is LoadState.Failed,
         retry = { refreshKey++ },
     ) {
@@ -403,8 +415,8 @@ fun threadQuotes(
                 confirmEnabled = option != null,
                 extraContent = {
                     ChoiceCards(
-                        choices = quote.options.orEmpty().mapIndexed { index, it ->
-                            Choice(index, it.name, trailing = priceRange(it.amount_cents, null, quote.money, locale))
+                        choices = quote.pricesOnOffer(locale).orEmpty().mapIndexed { index, price ->
+                            Choice(index, price.name, trailing = price.amount)
                         },
                         selected = option,
                         onSelect = { choosing = Choosing(quote, it) },
@@ -443,21 +455,20 @@ fun threadQuotes(
         }
 
         if (showForm) Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
-            QuotePrices(prices, onChange = { prices = it }) {
-                // A new quote keeps what was typed, in case the press was a slip.
-                CloseForm({ if (editId != null || revising != null) closeForm() else onCloseDraft() }, enabled = !busy)
-            }
+            val workField = remember { FocusRequester() }
+            LaunchedEffect(changing) { workField.requestFocus() }
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
                 label = { Text(t("quotes.descriptionLabel")) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).focusRequester(workField),
             )
+            QuotePrices(prices, onChange = { prices = it })
             // The default, said out loud rather than hidden in a field nobody
             // filled in. A price with no expiry binds the business forever.
             Text(
                 listOfNotNull(
-                    t("quotes.expiresInDays", "days" to Quotes.EXPIRY_DAYS.toString()),
+                    t(if (read.options == null) "quotes.expiresInDays" else "quotes.pricesExpireInDays", "days" to Quotes.EXPIRY_DAYS.toString()),
                     if (revising?.open == true) t("quotes.replaces") else null,
                 ).joinToString(" "),
                 style = MaterialTheme.typography.bodySmall,
@@ -597,6 +608,7 @@ internal fun quoteLine(
             .joinToString(", ")
             .ifEmpty { null },
         detail = quote.description,
+        prices = quote.pricesOnOffer(locale),
         main = next.firstOrNull()?.let {
             NextStep(if (sending) t("quotes.sending") else it.label, listOf(it), busy = sending)
         },

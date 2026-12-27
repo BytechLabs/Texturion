@@ -64,9 +64,19 @@ internal fun priceRange(lowest: Int, highest: Int?, currency: BillingCurrency, l
     return AppStrings.translate(locale, "quotes.priceRange", mapOf("low" to money(lowest), "high" to money(highest)))
 }
 
+/** The prices they can still pick from. Once one is picked, the quote is that one. */
+private val Quote.onOffer: List<QuoteOption>?
+    get() = options?.takeIf { chosen_option == null }
+
+data class OfferedPrice(val name: String, val amount: String)
+
+/** What they are choosing between, to read out when they ring. */
+internal fun Quote.pricesOnOffer(locale: String?): List<OfferedPrice>? =
+    onOffer?.map { OfferedPrice(it.name, priceRange(it.amount_cents, null, money, locale)) }
+
 /** How far it goes while they can still pick, then the one they picked. */
 internal fun Quote.price(locale: String?): String =
-    priceRange(amount_cents, options?.takeIf { chosen_option == null }?.maxOfOrNull { it.amount_cents }, money, locale)
+    priceRange(amount_cents, onOffer?.maxOfOrNull { it.amount_cents }, money, locale)
 
 /** One price as it is typed. The name is only asked for once there are several. */
 internal data class TypedPrice(val name: String = "", val amount: String = "")
@@ -79,7 +89,7 @@ internal val TypedPricesSaver: Saver<List<TypedPrice>, Any> = listSaver(
 )
 
 internal fun typedPrices(quote: Quote): List<TypedPrice> =
-    quote.options?.map { TypedPrice(it.name, typedAmount(it.amount_cents)) }
+    quote.onOffer?.map { TypedPrice(it.name, typedAmount(it.amount_cents)) }
         ?: listOf(TypedPrice(amount = typedAmount(quote.amount_cents)))
 
 internal class ReadPrices(
@@ -110,12 +120,7 @@ internal fun readPrices(prices: List<TypedPrice>, locale: String): ReadPrices {
 
 /** The amount, or two or three named ones the customer picks from. */
 @Composable
-internal fun QuotePrices(
-    prices: List<TypedPrice>,
-    onChange: (List<TypedPrice>) -> Unit,
-    /** The way out of the form, beside the first line. */
-    close: (@Composable () -> Unit)? = null,
-) {
+internal fun QuotePrices(prices: List<TypedPrice>, onChange: (List<TypedPrice>) -> Unit) {
     fun change(at: Int, price: TypedPrice) = onChange(prices.mapIndexed { index, old -> if (index == at) price else old })
     val several = prices.size > 1
     val firstName = remember { FocusRequester() }
@@ -127,10 +132,10 @@ internal fun QuotePrices(
     }
     Column(Modifier.fillMaxWidth()) {
         if (several) {
-            Row(horizontalArrangement = Arrangement.spacedBy(GAP), verticalAlignment = Alignment.Bottom) {
+            Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
                 Heading(t("quotes.priceName"), Modifier.weight(1f))
                 Heading(t("quotes.amountLabel"), Modifier.width(AMOUNT_WIDTH))
-                if (close == null) Spacer(Modifier.width(END_WIDTH)) else AtTheEnd(close)
+                Spacer(Modifier.width(END_WIDTH))
             }
             prices.forEachIndexed { index, price ->
                 val number = "number" to "${index + 1}"
@@ -173,17 +178,14 @@ internal fun QuotePrices(
                 }
             }
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(GAP), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = prices.first().amount,
-                    onValueChange = { change(0, TypedPrice(amount = it)) },
-                    label = { Text(t("quotes.amountLabel")) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1f),
-                )
-                close?.let { AtTheEnd(it) }
-            }
+            OutlinedTextField(
+                value = prices.first().amount,
+                onValueChange = { change(0, TypedPrice(amount = it)) },
+                label = { Text(t("quotes.amountLabel")) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         if (prices.size < MAX_PRICES) FormAddButton(t("quotes.addPrice")) { onChange(prices + TypedPrice()) }
     }

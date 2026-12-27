@@ -3,6 +3,8 @@ package com.loonext.android.features.thread
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -177,6 +179,23 @@ class QuoteRowTest {
             compose.onNodeWithText(title).assertExists()
         }
         assertEquals("480\u00A0$ à 3\u00A0950\u00A0$", open.price("fr-CA"))
+    }
+
+    @Test
+    fun `the menu starts with the prices, and opens for them alone`() {
+        show(quote(QuoteStatus.SENT, listOf("accept")).copy(options = heaters), canAct = false)
+        more()
+        compose.onNode(hasText("Repair the one you have") and hasText("$480")).assertExists().assertHasNoClickAction()
+        compose.onNode(hasText("New heater") and hasText("$3,950")).assertExists()
+        compose.onNodeWithText("They said yes").assertDoesNotExist()
+    }
+
+    @Test
+    fun `once one is picked the others are not in the menu`() {
+        show(quote(QuoteStatus.ACCEPTED, listOf("revise")).copy(options = heaters, chosen_option = 0))
+        more()
+        compose.onNodeWithText("Quote again").assertExists()
+        compose.onNodeWithText("New heater").assertDoesNotExist()
     }
 
     @Test

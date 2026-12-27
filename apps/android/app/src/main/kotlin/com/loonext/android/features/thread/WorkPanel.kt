@@ -14,9 +14,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.PauseCircle
@@ -29,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -117,7 +121,7 @@ internal fun WorkPanel(
         MoreRow(who.firstOrNull() ?: t("thread.customerDetails"), who.drop(1), t("thread.customerDetails"), tags, onOpen = onOpenDetails)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         if (money.lines.isNotEmpty() || money.actions.isNotEmpty() || money.failed) {
-            WorkSection(t("thread.workMoney"), t("thread.addMoneyAria"), money.actions) {
+            WorkSection(t("thread.workMoney"), t("thread.addMoneyAria"), money.actions, money.onClose) {
                 if (money.failed) LoadError(onRetry = money.retry, modifier = Modifier.padding(horizontal = 16.dp), variant = LoadErrorVariant.Inline)
                 money.panel()
                 MoneyLines(money.lines, lead)
@@ -174,15 +178,31 @@ private fun WorkSection(
     title: String,
     addLabel: String,
     add: List<LineAction>,
+    /** While a form is open here, the way out stands where the way in was. */
+    onClose: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val place = remember { BringIntoViewRequester() }
+    val formOpen = onClose != null
+    LaunchedEffect(formOpen) { if (formOpen) place.bringIntoView() }
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp),
+            Modifier.fillMaxWidth().bringIntoViewRequester(place).heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
-            if (add.isNotEmpty()) AddTo(addLabel, add)
+            if (onClose != null) {
+                IconButton(onClick = onClose) {
+                    Icon(
+                        Icons.Outlined.Close,
+                        contentDescription = t("common.cancel"),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(IconSize.Large),
+                    )
+                }
+            } else if (add.isNotEmpty()) {
+                AddTo(addLabel, add)
+            }
         }
         content()
     }

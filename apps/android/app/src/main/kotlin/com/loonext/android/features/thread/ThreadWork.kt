@@ -89,6 +89,8 @@ internal class ThreadMoney(
     val askForPayment: (() -> Unit)? = null,
     val failed: Boolean = false,
     val retry: () -> Unit = {},
+    /** Leaves the form that is open. Null while none is. */
+    val onClose: (() -> Unit)? = null,
     /** The form that is open, and the questions a line asks. */
     val panel: @Composable () -> Unit = {},
 ) {
@@ -163,7 +165,8 @@ internal fun rememberThreadMoney(
         onSent = controller::refreshAfterReconnect,
         onSendAgain = controller::sendAgain,
     )
-    val formOpen = payments.formOpen || quotes.formOpen
+    val onClose = quotes.onClose ?: payments.onClose
+    val formOpen = onClose != null
     val openForm by rememberUpdatedState(onOpenForm)
     LaunchedEffect(formOpen) { if (formOpen) openForm() }
     return ThreadMoney(
@@ -183,6 +186,7 @@ internal fun rememberThreadMoney(
             if (payments.failed) payments.retry()
             if (quotes.failed) quotes.retry()
         },
+        onClose = onClose,
         panel = {
             payments.panel()
             quotes.panel()

@@ -82,6 +82,7 @@ object ThreadStrings : AppStrings.Section {
             "The work",
         "quotes.expiresInDays" to
             "The price holds for {days} days.",
+        "quotes.pricesExpireInDays" to "The prices hold for {days} days.",
         "quotes.needAmount" to
             "Put a number in, and make it more than zero.",
         "quotes.needDescription" to
@@ -921,6 +922,7 @@ object ThreadStrings : AppStrings.Section {
             "Les travaux",
         "quotes.expiresInDays" to
             "Le prix tient pendant {days} jours.",
+        "quotes.pricesExpireInDays" to "Les prix tiennent pendant {days} jours.",
         "quotes.needAmount" to
             "Inscrivez un montant supérieur à zéro.",
         "quotes.needDescription" to

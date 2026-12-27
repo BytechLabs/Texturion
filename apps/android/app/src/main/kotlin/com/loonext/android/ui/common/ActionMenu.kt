@@ -2,6 +2,7 @@ package com.loonext.android.ui.common
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,11 +26,17 @@ fun ActionMenu(
     actions: List<LineAction>,
     /** Over the actions, when choosing one of them does it at once. */
     heading: String? = null,
+    /** To read before the actions. Not to press. */
+    facts: (@Composable () -> Unit)? = null,
     label: (LineAction) -> String = { it.label },
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         heading?.let {
             Text(it, Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.titleSmall)
+        }
+        facts?.let {
+            it()
+            if (actions.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
         }
         actions.forEach { action ->
             DropdownMenuItem(

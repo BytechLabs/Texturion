@@ -13,6 +13,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +21,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.AppStrings
@@ -62,6 +65,7 @@ fun QuoteCustomerSheet(
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val read = readPrices(prices, locale)
+    val workField = remember { FocusRequester() }
 
     fun save(sendNow: Boolean) {
         val cents = read.amountCents
@@ -102,6 +106,7 @@ fun QuoteCustomerSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         closesOnTouch = !busy && prices.all { it.name.isBlank() && it.amount.isBlank() } && work.isBlank(),
     ) {
+        LaunchedEffect(Unit) { workField.requestFocus() }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -115,13 +120,6 @@ fun QuoteCustomerSheet(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.asHeading(),
             )
-            QuotePrices(
-                prices = prices,
-                onChange = {
-                    prices = it
-                    problem = null
-                },
-            )
             OutlinedTextField(
                 value = work,
                 onValueChange = {
@@ -129,10 +127,17 @@ fun QuoteCustomerSheet(
                     problem = null
                 },
                 label = { Text(t("quotes.descriptionLabel")) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(workField),
+            )
+            QuotePrices(
+                prices = prices,
+                onChange = {
+                    prices = it
+                    problem = null
+                },
             )
             Text(
-                t("quotes.expiresInDays", "days" to Quotes.EXPIRY_DAYS.toString()),
+                t(if (read.options == null) "quotes.expiresInDays" else "quotes.pricesExpireInDays", "days" to Quotes.EXPIRY_DAYS.toString()),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
