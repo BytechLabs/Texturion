@@ -505,6 +505,7 @@
     "api_create_linked_task": [{"args":[["p_request","jsonb",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_create_public_task": [{"args":[["p_company_id","uuid",false],["p_api_key_id","uuid",false],["p_actor_user_id","uuid",false],["p_task","jsonb",false],["p_idempotency_key","text",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_create_saved_view": [{"args":[["p_company_id","uuid",false],["p_user_id","uuid",false],["p_surface","text",false],["p_name","text",false],["p_filters","jsonb",false],["p_shared","boolean",false]],"set":false,"saves":true,"returns":"value","table":null}],
+    "api_create_task_once": [{"args":[["p_request","jsonb",false],["p_idempotency_key","text",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_customer_erasure_batch": [{"args":[["p_company","uuid",false],["p_contact","uuid",false],["p_limit","integer",false]],"set":true,"saves":false,"returns":"row","table":null}],
     "api_customer_erasure_exports": [{"args":[["p_company","uuid",false],["p_contact","uuid",false],["p_limit","integer",false]],"set":true,"saves":true,"returns":"row","table":null}],
     "api_customer_erasures_due": [{"args":[["p_limit","integer",false]],"set":true,"saves":false,"returns":"row","table":null}],

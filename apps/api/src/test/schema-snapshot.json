@@ -538,6 +538,7 @@
     "api_create_linked_task": [[{"name":"p_request","hasDefault":false}]],
     "api_create_public_task": [[{"name":"p_company_id","hasDefault":false},{"name":"p_api_key_id","hasDefault":false},{"name":"p_actor_user_id","hasDefault":false},{"name":"p_task","hasDefault":false},{"name":"p_idempotency_key","hasDefault":false}]],
     "api_create_saved_view": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":false},{"name":"p_surface","hasDefault":false},{"name":"p_name","hasDefault":false},{"name":"p_filters","hasDefault":false},{"name":"p_shared","hasDefault":false}]],
+    "api_create_task_once": [[{"name":"p_request","hasDefault":false},{"name":"p_idempotency_key","hasDefault":false}]],
     "api_customer_erasure_batch": [[{"name":"p_company","hasDefault":false},{"name":"p_contact","hasDefault":false},{"name":"p_limit","hasDefault":false}]],
     "api_customer_erasure_exports": [[{"name":"p_company","hasDefault":false},{"name":"p_contact","hasDefault":false},{"name":"p_limit","hasDefault":false}]],
     "api_customer_erasures_due": [[{"name":"p_limit","hasDefault":false}]],
