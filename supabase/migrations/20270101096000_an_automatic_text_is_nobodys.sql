@@ -4,7 +4,8 @@
 --
 -- An automatic text is the automation's now. Who wrote the others is unchanged.
 -- The inbox gets to know it too: its row said "You: Thanks for texting us", which reads
--- as if somebody on the crew had answered.
+-- as if somebody on the crew had answered. When the app answered a customer by itself, the
+-- row shows what they wrote, because the answer is the same for everybody.
 
 create or replace function public.record_activity_message(m public.messages)
 returns void
@@ -58,7 +59,24 @@ begin
   v_new := replace(v_def, $o$'direction', lm.direction,$o$, $n$'direction', lm.direction,
              'automated', lm.automated,$n$);
   v_new := replace(v_new, 'select m.id, m.direction, m.body, m.created_at,', 'select m.id, m.direction, m.automated, m.body, m.created_at,');
-  if v_new not like '%lm.automated%' or v_new not like '%m.direction, m.automated%' then
+  v_new := replace(v_new, $o$    where m.conversation_id = c.id
+      and m.deleted_at is null
+    order by m.created_at desc, m.id desc
+    limit 1
+  ) lm on true$o$, $n$    where m.id = (
+      select case when newest.automated and said.direction = 'inbound'
+                   and said.created_at >= newest.created_at - interval '1 hour'
+                  then said.id else newest.id end
+        from (select t.id, t.automated, t.created_at from public.messages t
+               where t.conversation_id = c.id and t.deleted_at is null
+               order by t.created_at desc, t.id desc limit 1) newest
+        left join lateral (
+          select t.id, t.direction, t.created_at from public.messages t
+           where newest.automated and t.conversation_id = c.id and t.deleted_at is null
+             and t.automated is not true
+           order by t.created_at desc, t.id desc limit 1) said on true)
+  ) lm on true$n$);
+  if v_new not like '%said.id else newest.id%' or v_new not like '%lm.automated%' or v_new not like '%m.direction, m.automated%' then
     raise exception 'api_list_conversations: an anchor was not found';
   end if;
   execute v_new;

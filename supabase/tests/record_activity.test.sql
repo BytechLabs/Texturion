@@ -127,6 +127,21 @@ begin
        where l.item->>'id' = 'a7000000-0000-4000-8000-000000000c01') is distinct from 'true' then
     raise exception 'RA-1b FAILED: the inbox does not know that the last text was automatic';
   end if;
+  -- The app answered them by itself: the inbox shows what they wrote.
+  insert into public.messages (company_id, conversation_id, direction, body, status, created_at)
+  values ('a7000000-0000-4000-8000-0000000000c1', 'a7000000-0000-4000-8000-000000000c01',
+          'inbound', 'my sink leaks', 'received', now() + interval '2 seconds');
+  insert into public.messages (company_id, conversation_id, direction, body, status,
+                               sent_by_user_id, automated, automation, created_at)
+  values ('a7000000-0000-4000-8000-0000000000c1', 'a7000000-0000-4000-8000-000000000c01',
+          'outbound', 'thanks', 'sent', 'a7000000-0000-4000-8000-00000000000a', true, 'front_desk',
+          now() + interval '3 seconds');
+  if (select l.item->'last_message'->>'body'
+        from public.api_list_conversations('a7000000-0000-4000-8000-0000000000c1',
+               'a7000000-0000-4000-8000-00000000000a', 25) l(item)
+       where l.item->>'id' = 'a7000000-0000-4000-8000-000000000c01') is distinct from 'my sink leaks' then
+    raise exception 'RA-1b FAILED: the inbox hides what they wrote behind our automatic answer';
+  end if;
   raise notice 'RA-1b PASSED: an automatic text is the automation''s';
 end $$;
 

@@ -16,6 +16,7 @@ import { avatarInitials, isFlaggedUrgent, mmsMediaKind, URGENT_BADGE_LABEL } fro
 import { attachmentLabel, sharedMediaKind } from "@/lib/attachments/media-label";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
+import { rowText } from "@/lib/api/cache";
 import type { ThreadData } from "@/lib/api/cache";
 import { keys } from "@/lib/api/keys";
 import type {
@@ -60,7 +61,7 @@ function useSnippet(conversation: ConversationListItem): MessagePreview | null {
   const thread = useCachedQuery<ThreadData>(keys.thread(companyId, conversation.id));
   const detail = useCachedQuery<ConversationDetail>(keys.conversations.detail(companyId, conversation.id));
   const cached =
-    thread?.pages[0]?.data[0] ?? detail?.messages.data[0] ?? null;
+    rowText(thread?.pages[0]?.data ?? []) ?? rowText(detail?.messages.data ?? []) ?? null;
   const row: ConversationSnippet | null = conversation.last_message;
 
   // Caches win ties (they carry live delivery state); the row wins when the

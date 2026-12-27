@@ -40,6 +40,22 @@ function byKeyDesc(
   return bId < aId ? -1 : (bId > aId ? 1 : 0);
 }
 
+const HOUR_MS = 60 * 60_000;
+
+/**
+ * The text a row shows, out of the newest ones. When the app answered somebody by itself,
+ * what they wrote says more than the answer everybody gets. The same as api_list_conversations.
+ */
+export function rowText<T extends { direction: string; created_at: string; automated?: boolean | null }>(
+  newestFirst: readonly T[],
+): T | undefined {
+  const newest = newestFirst.at(0);
+  if (!newest?.automated) return newest;
+  const before = newestFirst.find((message) => !message.automated);
+  const isAnswered = before?.direction === "inbound" && Date.parse(newest.created_at) - Date.parse(before.created_at) <= HOUR_MS;
+  return isAnswered ? before : newest;
+}
+
 /** Shape a full message into the list row's `last_message` embed (G4). */
 export function snippetFromMessage(message: Message): ConversationSnippet {
   // Derive the kind exactly as the server does for the snippet (migration
