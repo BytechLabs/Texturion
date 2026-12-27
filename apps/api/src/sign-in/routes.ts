@@ -12,6 +12,7 @@ import { getEnv } from "../env";
 import { afterResponse } from "../http/after-response";
 import { passOn } from "../moving";
 import { reportHandledFailure } from "../observability/capture";
+import { whoAppleSigned } from "./apple";
 import { newSecret, setUpAddress, stepOf } from "./authenticator";
 import { emailChangePage } from "./change-page";
 import { askSignIn } from "./database";
@@ -22,6 +23,7 @@ import {
 } from "./emails";
 import { challengeOf, googleOf, leaveForGoogle, whoGoogleSentBack } from "./google";
 import { hashPassword, isPassword, NO_ACCOUNT, requireStrong } from "./passwords";
+import { isOffered, notOffered } from "./providers";
 import {
   banned, codeRefused, invalid, needsSecondFactor, RefusalError, sessionEnded, tooManyEmails, tooManyTries,
 } from "./refusals";
@@ -29,7 +31,7 @@ import {
   captcha, countPlace, countTry, details, deviceOf, forgetTries, isTooFast, placeKey, placeOf, readBody, readEmail,
   requireCaptcha,
 } from "./request";
-import { decrypt, encrypt, hashOf, keyedHash, newToken, signInOf, toBase64Url, tokenHash } from "./secrets";
+import { decrypt, encrypt, hashOf, keyedHash, newToken, signInOf, toBase64Url, toHex, tokenHash } from "./secrets";
 import type { SignIn } from "./secrets";
 import {
   CODE_LASTS, CODE_WAIT, countEmail, countOwnEmail, freshCode, hashCode, send, sendFresh,
@@ -330,7 +332,7 @@ signInRoutes.post("/token", async (c) => {
       return collect(c);
     }
     case "id_token": {
-      throw invalid("Unsupported provider: provider is not enabled");
+      return withApple(c);
     }
     default: {
       throw new RefusalError(400, "invalid_credentials", "unsupported_grant_type");
@@ -447,9 +449,7 @@ function endOfTrip(c: Context<AppEnv>): string {
 
 signInRoutes.get("/authorize", async (c) => {
   const { env, signIn, issuer } = from(c);
-  if (c.req.query("provider") !== "google") {
-    throw invalid("Unsupported provider: provider is not enabled");
-  }
+  if (!isOffered("authorize", c.req.query("provider"))) throw notOffered();
   const google = googleOf(env);
   const challenge = c.req.query("code_challenge") ?? "";
   // Without a challenge, whoever saw the way back could take the session.
@@ -532,6 +532,47 @@ async function collect(c: Context<AppEnv>): Promise<Response> {
 
 const noSuchTrip = () =>
   new RefusalError(404, "flow_state_not_found", "invalid flow state, no valid flow state found");
+
+// ---------------------------------------------------------------------------
+// Apple, from the iPhone app
+// ---------------------------------------------------------------------------
+
+async function withApple(c: Context<AppEnv>): Promise<Response> {
+  const { signIn } = from(c);
+  const body = await readBody(c, {
+    provider: z.string(), id_token: z.string().max(8192), nonce: z.string().min(32).max(128),
+  });
+  if (!isOffered("id_token", body.provider)) throw notOffered();
+  await countPlace(c, signIn, "trip");
+  const { subject, email, data } = await whoAppleSigned(body.id_token, body.nonce);
+  // One session for each token, which is good for ten minutes. The same token can be
+  // written in more than one way, and what is signed inside it can't.
+  const token = toHex(await keyedHash(signIn, "token", `apple|${subject}|${body.nonce}`));
+  if ((await askSignIn(signIn, "count_try", { key: `apple:${token}`, seconds: FRESH })) > 1) {
+    throw new RefusalError(400, "bad_jwt", "ID token was used already");
+  }
+  const account = await askSignIn(signIn, "from_provider", {
+    provider: "apple", subject, email, data: JSON.stringify(data),
+  });
+  if (account.outcome !== "ok") throw banned();
+  return signedIn(c, await openFor(c, account.user_id));
+}
+
+/** A session for somebody their provider vouched for: a trip that never leaves the server. */
+async function openFor(c: Context<AppEnv>, user: string): Promise<Session> {
+  const { signIn } = from(c);
+  const state = await tokenHash(signIn, await newToken(signIn));
+  const code = await tokenHash(signIn, await newToken(signIn));
+  const challenge = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  await askSignIn(signIn, "leave_for", { provider: "apple", state, challenge, redirect: "" });
+  const trip = await askSignIn(signIn, "came_back", { state });
+  if (trip.outcome !== "ok") throw new Error("a trip was lost on the way");
+  await askSignIn(signIn, "finish_trip", { trip: trip.trip, user, code });
+  const session = await askSignIn(signIn, "collect", { code, challenge, ...deviceOf(c) });
+  // Closed in this very moment.
+  if (session.outcome !== "ok") throw banned();
+  return session;
+}
 
 // ---------------------------------------------------------------------------
 // The person's own account
