@@ -493,7 +493,7 @@ class IssueEvidenceScreenshotTest {
         val repo = CallsRepository(graph.api)
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
             Spacer(Modifier.height(12.dp))
-            SectionHeader("Jul 15", count = 4)
+            SectionHeader("Jul 15")
             PaperCard(Modifier.fillMaxWidth()) {
                 callFixtures().forEachIndexed { index, call ->
                     if (index > 0) RowDivider()
