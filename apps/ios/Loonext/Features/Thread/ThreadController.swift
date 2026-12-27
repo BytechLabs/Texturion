@@ -1740,10 +1740,10 @@ final class ThreadController {
     func toggleTaskDone(_ task: TaskItem) {
         guard case .ready(let rows)? = conversationTasks else { return }
         let turningOn = !task.done
-        func swap(_ rows: [TaskItem], _ value: Bool) -> [TaskItem] {
-            rows.map { $0.id == task.id ? $0.replacingDone(value) : $0 }
+        func swap(_ rows: [TaskItem], _ now: TaskItem) -> [TaskItem] {
+            rows.map { $0.id == task.id ? now : $0 }
         }
-        conversationTasks = .ready(swap(rows, turningOn))
+        conversationTasks = .ready(swap(rows, task.ticked(turningOn)))
         Task {
             do {
                 try await tickTask(task.id, task.message_id, turningOn)
@@ -1759,7 +1759,7 @@ final class ThreadController {
                 try? await refreshEvents()
             } catch {
                 if case .ready(let current)? = conversationTasks {
-                    conversationTasks = .ready(swap(current, task.done))
+                    conversationTasks = .ready(swap(current, task))
                 }
                 notify(error.userMessage)
             }
@@ -1950,48 +1950,6 @@ extension Message {
             automation: automation,
             edited_at: edited_at,
             public_link_ids: public_link_ids
-        )
-    }
-}
-
-extension TaskItem {
-    /// The contact-panel checklist's optimistic done toggle (`done`/`status`
-    /// are DERIVED from the source message server-side; this is the local echo).
-    func replacingDone(_ done: Bool) -> TaskItem {
-        TaskItem(
-            id: id,
-            company_id: company_id,
-            message_id: message_id,
-            conversation_id: conversation_id,
-            title: title,
-            description: description,
-            assigned_user_id: assigned_user_id,
-            due_at: due_at,
-            created_by_user_id: created_by_user_id,
-            created_at: created_at,
-            updated_at: updated_at,
-            done: done,
-            status: done ? "done" : "open",
-            contact: contact,
-            attachment_count: attachment_count,
-            addr_street: addr_street,
-            addr_unit: addr_unit,
-            addr_city: addr_city,
-            addr_state: addr_state,
-            addr_postal_code: addr_postal_code,
-            addr_country: addr_country,
-            addr_provenance: addr_provenance,
-            source: source,
-            call: call,
-            priority: priority,
-            labels: labels,
-            series_id: series_id,
-            occurrence_no: occurrence_no,
-            `repeat`: `repeat`,
-            // #689 C: carried, or an optimistic done toggle would drop the crew
-            // from the checklist row until the next refetch.
-            assignee_ids: assignee_ids,
-            assignees: assignees
         )
     }
 }

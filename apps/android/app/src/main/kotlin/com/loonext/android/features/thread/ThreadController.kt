@@ -1673,12 +1673,15 @@ class ThreadController(
     fun toggleTaskDone(task: Task) {
         val ready = conversationTasks as? LoadState.Ready ?: return
         val turningOn = !task.done
-        fun swap(rows: List<Task>, value: Boolean) = rows.map {
+        fun swap(rows: List<Task>, now: Task) = rows.map { if (it.id == task.id) now else it }
+        val moved = task.copy(
+            done = turningOn,
+            done_at = Instant.now().toString().takeIf { turningOn },
+            status = if (turningOn) "done" else "open",
             // The list was for the old state; null keeps the screen's own check until a refetch.
-            if (it.id == task.id) it.copy(done = value, status = if (value) "done" else "open", allowed_actions = null)
-            else it
-        }
-        conversationTasks = LoadState.Ready(swap(ready.value, turningOn))
+            allowed_actions = null,
+        )
+        conversationTasks = LoadState.Ready(swap(ready.value, moved))
         scope.launch {
             try {
                 outboxCoordinator.setTaskDone(companyId, task.id, task.message_id, turningOn, conversationId)
@@ -1693,7 +1696,7 @@ class ThreadController(
             } catch (cause: Exception) {
                 val current = conversationTasks as? LoadState.Ready
                 if (current != null) {
-                    conversationTasks = LoadState.Ready(swap(current.value, task.done))
+                    conversationTasks = LoadState.Ready(swap(current.value, task))
                 }
                 notify(cause.userMessageForReader())
             }

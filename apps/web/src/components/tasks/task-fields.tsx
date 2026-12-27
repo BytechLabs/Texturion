@@ -57,8 +57,8 @@ export interface TaskFieldsProps {
   /** The day somebody is going, which a repeat counts from. */
   bookedDay?: string;
   assigneeIds: readonly string[];
-  /** Every visit names who goes, and that is everybody. */
-  peopleAreOnVisits?: boolean;
+  /** The visits, or who finished it, name everybody already. */
+  peopleAreNamed?: boolean;
   onAssignees: (ids: string[]) => void;
   customer: { name: string; href?: string } | null;
   /** Left out when the text or call a task came from decides its customer, and once a saved task has one. */
@@ -93,8 +93,8 @@ export interface TaskFieldsProps {
   textingCustomer?: { name?: string | null };
   /** Books the first visit. */
   onBook?: () => void;
-  /** Once it is finished there is nothing left to plan about it. */
-  done?: boolean;
+  /** When it was finished, and by whom. There is nothing left to plan about it then, so its due date goes. */
+  finished?: ReactNode;
   /** Has the finished work done again, that many months from now. */
   onAgain?: (months: number) => void;
   /** When the next one is, once this one is finished. */
@@ -114,10 +114,11 @@ type Detail = "checklist" | "due" | "customer" | "address" | "notes" | "priority
  * and after it exists.
  */
 export function TaskFields({
-  due, onDue, overdue, dueMarks, blockers, booking, bookedDay, assigneeIds, peopleAreOnVisits = false, onAssignees, customer, onCustomer, onMyWay, told, threadLink, reminder, address,
+  due, onDue, overdue, dueMarks, blockers, booking, bookedDay, assigneeIds, peopleAreNamed = false, onAssignees, customer, onCustomer, onMyWay, told, threadLink, reminder, address,
   onAddress,  addressSource, notes, onNotes, onAddChecklist, priority, onPriority, labels, onAddLabel, onNewLabel, onRemoveLabel, repeat, onRepeat,
-  repeatSaved = false, textingCustomer, onBook, done = false, onAgain, nextOne, lastOne,
+  repeatSaved = false, textingCustomer, onBook, finished, onAgain, nextOne, lastOne,
 }: TaskFieldsProps) {
+  const done = Boolean(finished);
   const t = useT();
   const hasTeammates = useHasTeammates();
   const clock = useTaskClock();
@@ -146,6 +147,7 @@ export function TaskFields({
 
   return (
     <div className="space-y-0.5">
+      {finished}
       {isShown("priority", flagged) && (
         <FieldRow icon={flagged ? PRIORITY_SIGNS[priority].icon : Flag} iconClass={flagged ? PRIORITY_SIGNS[priority].ink : undefined}>
           <PriorityMenu priority={priority} onPriority={onPriority} defaultOpen={adding === "priority"}>
@@ -157,7 +159,7 @@ export function TaskFields({
       )}
       {blockers}
       {booking}
-      {isShown("due", due !== null) && (
+      {isShown("due", due !== null && !done) && (
         <FieldRow icon={CalendarDays} action={dueMarks} late={overdue}>
           <DueField value={due} onCommit={onDue} defaultOpen={adding === "due"}>
             <FieldButton empty={!due}>
@@ -166,7 +168,7 @@ export function TaskFields({
           </DueField>
         </FieldRow>
       )}
-      {!peopleAreOnVisits && assigneeIds.length > (hasTeammates ? 0 : 1) && (
+      {!peopleAreNamed && assigneeIds.length > (hasTeammates ? 0 : 1) && (
         <FieldRow icon={Users}>
           <AssigneeField ariaLabel={t("tasks.assignee")} value={assigneeIds} onCommit={onAssignees} />
         </FieldRow>
@@ -266,7 +268,7 @@ export function TaskFields({
           {offersDue && (
             <DueField value={due} onCommit={onDue}><PromptButton icon={CalendarDays}>{t("tasks.addDueDate")}</PromptButton></DueField>
           )}
-          {hasTeammates && !done && !peopleAreOnVisits && assigneeIds.length === 0 && (
+          {hasTeammates && !done && !peopleAreNamed && assigneeIds.length === 0 && (
             <AssigneeField ariaLabel={t("tasks.assignee")} value={assigneeIds} onCommit={onAssignees}>
               <PromptButton icon={Users}>{t("tasks.assignSomeone")}</PromptButton>
             </AssigneeField>

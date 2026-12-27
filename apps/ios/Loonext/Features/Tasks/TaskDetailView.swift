@@ -188,7 +188,7 @@ struct TaskDetailView: View {
             )
             .id(model.resets)
             .font(.golos(20, weight: .semibold))
-            .foregroundStyle(task.done ? BrandColor.muted600 : BrandColor.ink)
+            .foregroundStyle(BrandColor.ink)
             HStack(spacing: 8) {
                 TaskNumberTag(number: task.number)
                 if !task.isHidden { alerts(task) }
@@ -219,7 +219,7 @@ struct TaskDetailView: View {
                 .frame(width: 44, height: 44)
                 .accessibilityHidden(true)
         } else {
-            Button { model.toggleDone() } label: { TaskDoneRing(isDone: task.done) }
+            Button { model.toggleDone(by: me.user_id) } label: { TaskDoneRing(isDone: task.done) }
                 .buttonStyle(.plain)
                 .disabled(!task.doneToggleAllowed)
                 .accessibilityLabel(text(task.done ? "contactsTasks.markNotDone" : "contactsTasks.markDone"))

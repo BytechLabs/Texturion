@@ -56,7 +56,7 @@ extension TaskFieldValues {
             booked: booked,
             visits: visits,
             isVisitOver: !task.done && booked.map { $0.day < clock.today } == true,
-            due: due,
+            due: task.done ? nil : due,
             isOverdue: isOverdue,
             isHeld: task.calendar_hold == true,
             isConfirmed: task.confirmed_at != nil,
@@ -74,6 +74,8 @@ extension TaskFieldValues {
             isRepeatSaved: true,
             labels: task.labelList,
             isDone: task.done,
+            finished: task.done ? doneWhen(task.done_at, clock: clock) : nil,
+            finishedBy: task.done_by_user_id.map { AssigneeFace(id: $0, name: nameOf($0)) },
             nextOne: task.nextOne(clock),
             lastOne: task.lastOne(clock)
         )

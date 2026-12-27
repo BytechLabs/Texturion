@@ -12092,3 +12092,15 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **What the other one had goes along.** Their address joins the other addresses. A second email address, another business name and other answers in the workspace's own fields join the notes, one to a line, where people read and correct them.
 - **A yes or no that differs is not copied**, because "Dog: No" under a customer who has one is worse than nothing.
 - Undo takes all of it away again.
+
+## D302 - a finished task says when it was done, and by whom (amends D174, D182)
+
+A finished task said when it had been due. A customer calls about the hallway, or the bill has to go out, and what somebody needs then is the day it was finished and who was there. The server knew both and nobody could see them.
+
+- **The task's own page says it in its first line**: "Done Dec 24, 1:10 PM by Sam Rivera". It takes the place of the due date, which says nothing about work that is over, and a visit reads "Was booked". When the one person it was given to finished it, the row with their name goes, because this line has it. Working alone, the name is left out.
+- **A row says the day only.** Under "Done" that is "Today" or "Dec 24". At the customer and in the conversation, where open and finished stand together, it is "Done Dec 24".
+- **In the task list the face is of whoever finished it**, and no longer of who it was given to. Beside "Dec 24" it read as who did it, and somebody would have asked the wrong person.
+- **What was finished last is on top**, however old the task is. The list used to start with what was made last, so a task from spring that was finished this morning was pages down.
+- **The title is no longer struck through on the task's own page.** The tick and the line under it say it already, and the name has to be read there.
+- A tick made without a signal says when it was made, on every screen, and keeps that time once it is sent.
+- **The website's customer page shows their tasks by the same rules as the phones**, with visits and days without a time. It read an older list that knew neither. Tasks that are only mentioned in a note are no longer listed a second time there and in the conversation: the note names them, and pressing the name opens them. The phones never listed them.

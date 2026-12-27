@@ -8,7 +8,6 @@ import { apiFetch } from "./client";
 import type { ApiError } from "./error";
 import { keys } from "./keys";
 import type {
-  LinkedTask,
   ResolvedReferences,
   TaskLink,
   TaskRelation,
@@ -82,24 +81,6 @@ export function useRemoveTaskLink(taskId: string) {
         { method: "DELETE", companyId, searchParams: { relation } },
       ),
     onSuccess: (_data, input) => refresh(input.otherTaskId),
-  });
-}
-
-/** The tasks a conversation or a contact links to. */
-export function useLinkedTasks(
-  kind: "conversation" | "contact",
-  id: string,
-  enabled = true,
-) {
-  const companyId = useCompanyId();
-  return useQuery({
-    queryKey: keys.tasks.linked(companyId, kind, id),
-    queryFn: () =>
-      apiFetch<{ data: LinkedTask[] }>(
-        `/v1/${kind === "contact" ? "contacts" : "conversations"}/${id}/linked-tasks`,
-        { companyId },
-      ),
-    enabled,
   });
 }
 

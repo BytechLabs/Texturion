@@ -1269,6 +1269,10 @@ export interface Task {
   confirmed_by?: "customer" | "crew" | null;
   /** Derived: true when the source message is done (joined done_at set). */
   done: boolean;
+  /** When it was finished. Absent on an older cached row. */
+  done_at?: string | null;
+  /** Who finished it, in the task list and on its own page. */
+  done_by_user_id?: string | null;
   /** Derived label: "done" iff `done`, else "open". */
   status: TaskStatus;
   /**
@@ -1446,16 +1450,6 @@ export interface TaskLink {
   number: number;
   title: string;
   done: boolean;
-}
-
-/** #690: one task of GET /v1/conversations/:id/linked-tasks and /v1/contacts/:id/linked-tasks. */
-export interface LinkedTask {
-  id: string;
-  number: number;
-  title: string;
-  done: boolean;
-  due_at: string | null;
-  how: ("anchored" | "mentioned" | "points_at")[];
 }
 
 /** #690: GET /v1/references/resolve. Anything unknown or hidden is absent. */
