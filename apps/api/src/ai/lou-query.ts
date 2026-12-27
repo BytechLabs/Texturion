@@ -424,10 +424,15 @@ function condition(table: string, raw: unknown, zone: string): LouQuery {
     } else if (day === null) {
       test = compare(louSql`${col}`, louSql`${value}`);
     } else {
-      // A task due on a day with no time is compared by its day, in the workspace's own time zone.
+      // A task due on a day with no time is due by the end of that day. Which day the time falls on here is worked
+      // out on the server, once, by the same clock that reads and shows every other time: the database's own list of
+      // time zones can be older, and would start a day an hour apart.
       const timed = compare(louSql`${col}`, louSql`${value}`);
-      const dated = compare(louSql`${day}`, louSql`(${value}::timestamptz at time zone ${zone})::date`);
-      test = op === "!=" ? louSql`(${timed} and ${dated})` : louSql`(${timed} or ${dated})`;
+      const on = dayIn(new Date(String(value)).getTime(), zone);
+      if (op === "<" || op === "<=") test = louSql`(${timed} or ${day} < ${on}::date)`;
+      else if (op === ">" || op === ">=") test = louSql`(${timed} or ${day} >= ${on}::date)`;
+      // No day is one instant, and every day is another than it.
+      else test = timed;
     }
   }
   // From the innermost record outwards: rows whose link is among the records that pass.

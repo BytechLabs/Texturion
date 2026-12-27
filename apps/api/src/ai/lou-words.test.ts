@@ -60,12 +60,18 @@ describe("Lou's plain words around the facts", () => {
     expect(letThrough(["You have 14 tasks."], why)).toEqual([]);
   });
 
-  it("may ask the person about a number they typed, and may not say it back as what is so", () => {
+  it("does not type back a number the person typed, as a finding or as a question", () => {
     const asked = ["Did anyone call about invoice 4471, or from 212-555-0142? Do I have 5 open tasks?"];
     const echo = "repeat a number, a count or a day the person typed";
-    expect(heldBack(["Do you mean invoice 4471, or the calls from (212) 555-0142?", "Is 555-0142 the number?\nHere is what I found."], asked)).toEqual([]);
-    // "Do I have 5 open tasks?" is not answered by typing the 5 back.
-    expect(letThrough(["Yes, there are 5 open tasks.", "I looked for invoice 4471 and for calls from (212) 555-0142.", "I looked for 555-0142.", "Is that right? You have 5."], echo, asked)).toEqual([]);
+    // "Do I have 5 open tasks?" is not answered by typing the 5 back, with a question mark or without.
+    expect(
+      letThrough(
+        ["Yes, there are 5 open tasks.", "You have 5 open tasks, shall I list them?", "I looked for invoice 4471 and for calls from (212) 555-0142.", "I looked for 555-0142.", "Do you mean invoice 4471?"],
+        echo,
+        asked,
+      ),
+    ).toEqual([]);
+    expect(heldBack(["Which invoice do you mean?"], asked)).toEqual([]);
     expect(letThrough(["I looked for invoice 4472.", "Do you mean invoice 4472?"], "hold a number", asked)).toEqual([]);
     // A draft is the person's own message to send, and their number belongs in it.
     expect(heldBack(["Your invoice is 4471."], asked, "draft")).toEqual([]);
@@ -81,9 +87,8 @@ describe("Lou's plain words around the facts", () => {
     expect(letThrough(["Vous avez quatre clients.", "Plusieurs sont en retard.", "La plupart sont faites.", "Une seule tâche est urgente."], "Your own words count something")).toEqual([]);
     // The word is named, and it is one of ours.
     expect(problems("You have seven customers.")).toEqual(['Your own words count something ("seven"). How many there are is Loonext\'s to say: use [[count L1]], or leave it out.']);
-    // What the person typed comes back only as a question to them, and "the one" counts nothing.
-    expect(heldBack(["Did you mean three people?"], ["What if three people come?"])).toEqual([]);
-    expect(letThrough(["For three people that works.", "Yes, three are open."], "repeat a number, a count or a day the person typed", ["Are three open? What if three people come?"])).toEqual([]);
+    // What the person typed is theirs and is not typed back, and "the one" counts nothing.
+    expect(letThrough(["For three people that works.", "Yes, three are open.", "Did you mean three people?"], "repeat a number, a count or a day the person typed", ["Are three open? What if three people come?"])).toEqual([]);
     expect(heldBack(["That is the one.", "This one is from Ann.", "It is one of them."])).toEqual([]);
   });
 
@@ -93,6 +98,8 @@ describe("Lou's plain words around the facts", () => {
     expect(letThrough(["Aucun client n'attend.", "Personne n'a appelé.", "Rien n'est en retard.", "Tous ont payé.", "Chaque tâche est faite.", "Il n'a jamais répondu.", "Seulement Ann attend."], why)).toEqual([]);
     // Even when the person typed the word: it is still a claim.
     expect(letThrough(["Nobody called."], why, ["Did nobody call?"])).toEqual([]);
+    // The same said another way.
+    expect(letThrough(["You are without open tasks.", "Open tasks: zilch.", "The count is nil.", "Vous êtes sans tâche ouverte."], why)).toEqual([]);
     // French for a person is not French for nobody.
     expect(heldBack(["La personne a écrit ceci."])).toEqual([]);
   });
@@ -108,9 +115,8 @@ describe("Lou's plain words around the facts", () => {
   it("may not say when something was in words of its own, unless the person said it", () => {
     const why = "a day or a time said in words";
     expect(letThrough(["It came in just now.", "She texted this morning.", "Il a appelé hier.", "That was added last week.", "It is due Monday.", "It is due in March.", "She called an hour ago.", "They come at noon.", "It was added recently.", "C'est prévu pour mardi."], why)).toEqual([]);
-    expect(heldBack(["Do you mean today, or Thursday?"], ["What is on today, and on Thursday?"])).toEqual([]);
-    // Said back as what is so, the person's own day is no finding.
-    expect(letThrough(["Here is what is on today.", "Yes, the visit is on Thursday."], "repeat a number, a count or a day the person typed", ["What is on today? Is the visit on Thursday?"])).toEqual([]);
+    // The person's own day is no finding, said back plainly or asked.
+    expect(letThrough(["Here is what is on today.", "Yes, the visit is on Thursday.", "The visit is on Thursday, shall I move it?"], "repeat a number, a count or a day the person typed", ["What is on today? Is the visit on Thursday?"])).toEqual([]);
     // Words that only look alike are left alone.
     expect(heldBack(["That is the latest so far.", "You may want to look at this.", "May I ask which customer?", "They march on."])).toEqual([]);
   });
@@ -192,6 +198,8 @@ describe("what Lou knows or works out itself", () => {
           "The visit is on Tuesday at noon.",
           "The visit is tomorrow at noon.",
           "Nothing is planned and nobody came.",
+          "Call nine zero zero, four four four, zero one seven seven.",
+          "Appelez le neuf zéro zéro quatre.",
           "No one came.",
           "Rien n'est prévu.",
         ],
@@ -276,6 +284,9 @@ describe("the language of Lou's own words", () => {
           "Wszystkie zadania zostały opłacone wczoraj wieczorem.",
           "Semua tugas sudah dibayar kemarin malam oleh pelanggan.",
           "There are tres of them.",
+          "Es ist bezahlt worden.",
+          "Semua tugas sudah dibayar.",
+          "Hepsi dun odendi tamam.",
         ],
         why,
       ),

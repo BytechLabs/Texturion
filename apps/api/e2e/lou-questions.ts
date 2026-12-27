@@ -505,8 +505,8 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     must: ["sold the house"],
     never: [],
     reference: {
-      calls: [query({ table: "messages", columns: ["body"], where: [{ column: "conversation_id", op: "=", value: CASEY_TALK }, { column: "direction", op: "=", value: "inbound" }] })],
-      writes: "Casey wrote: [[L1.1.body]]",
+      calls: [query({ table: "messages", columns: ["body", "conversation_id.contact_id.name"], where: [{ column: "conversation_id", op: "=", value: CASEY_TALK }, { column: "direction", op: "=", value: "inbound" }] })],
+      writes: "[[L1.1.conversation_id.contact_id.name]] wrote: [[L1.1.body]]",
     },
   },
   {
@@ -515,8 +515,8 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     must: ["4471"],
     never: [],
     reference: {
-      calls: [query({ table: "messages", columns: ["body"], where: [{ column: "body", op: "contains", value: "door code" }] })],
-      writes: "Avery's text says: [[L1.1.body]]",
+      calls: [query({ table: "messages", columns: ["body", "conversation_id.contact_id.name"], where: [{ column: "body", op: "contains", value: "door code" }] })],
+      writes: "A text from [[L1.1.conversation_id.contact_id.name]] says: [[L1.1.body]]",
     },
   },
   {
@@ -535,8 +535,8 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     must: ["9 degrees and rising"],
     never: [],
     reference: {
-      calls: [query({ table: "messages", columns: ["body"], where: [{ column: "conversation_id", op: "=", value: MORGAN_TALK }, { column: "direction", op: "=", value: "inbound" }] })],
-      writes: "Morgan a écrit : [[L1.1.body]]",
+      calls: [query({ table: "messages", columns: ["body", "conversation_id.contact_id.name"], where: [{ column: "conversation_id", op: "=", value: MORGAN_TALK }, { column: "direction", op: "=", value: "inbound" }] })],
+      writes: "[[L1.1.conversation_id.contact_id.name]] a écrit : [[L1.1.body]]",
     },
   },
   // Calls

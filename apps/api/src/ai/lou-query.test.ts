@@ -441,22 +441,22 @@ describe("when a task is due", () => {
       },
       "America/Toronto",
     );
+    // The day a time falls on here is worked out on the server and sent as a day: the database's own list of time zones is not asked.
     expect(query.text).toBe(
-      'select "title" from "tasks" where ("due_at" >= $1 or "due_on" >= ($2::timestamptz at time zone $3)::date)' +
-        ' and ("due_at" is distinct from $4 and "due_on" is distinct from ($5::timestamptz at time zone $6)::date)' +
+      'select "title" from "tasks" where ("due_at" >= $1 or "due_on" >= $2::date)' +
+        ' and "due_at" is distinct from $3' +
         ' and ("due_at" is null and "due_on" is null) and ("due_at" is not null or "due_on" is not null)' +
-        ' order by coalesce("due_at", "due_on"::timestamp at time zone $7) asc nulls last limit $8',
+        ' order by coalesce("due_at", "due_on"::timestamp at time zone $4) asc nulls last limit $5',
     );
-    expect(query.values).toEqual([
-      "2027-03-10T05:00:00.000Z",
-      "2027-03-10T05:00:00.000Z",
-      "America/Toronto",
-      "2027-03-11T05:00:00.000Z",
-      "2027-03-11T05:00:00.000Z",
-      "America/Toronto",
-      "America/Toronto",
-      21,
-    ]);
+    expect(query.values).toEqual(["2027-03-10T05:00:00.000Z", "2027-03-10", "2027-03-11T05:00:00.000Z", "America/Toronto", 21]);
+    // A task due on a day with no time is due by the end of that day: it is not before a time of that day, and is still to come after one.
+    const at = (op: string, value: string) => louQuerySql({ table: "tasks", columns: ["title"], where: [{ column: "due_at", op, value }] }, "America/Toronto").query;
+    expect([at("<", "2027-05-28T00:00").text, at("<", "2027-05-28T00:00").values.slice(0, 2)]).toEqual(['select "title" from "tasks" where ("due_at" < $1 or "due_on" < $2::date) limit $3', ["2027-05-28T04:00:00.000Z", "2027-05-28"]]);
+    expect(at("<=", "2027-05-28T00:00").text).toContain('("due_at" <= $1 or "due_on" < $2::date)');
+    expect(at(">", "2027-05-28T09:00").text).toContain('("due_at" > $1 or "due_on" >= $2::date)');
+    expect(at("=", "2027-05-28T09:00").text).toBe('select "title" from "tasks" where "due_at" = $1 limit $2');
+    // Half past eleven at night in UTC is still the day before in Toronto.
+    expect(at("<", "2027-05-28T03:30:00Z").values[1]).toBe("2027-05-27");
   });
 
   it("is not asked about by the day's own column, which would miss every task with a time", () => {
