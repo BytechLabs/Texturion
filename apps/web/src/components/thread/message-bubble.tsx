@@ -200,10 +200,12 @@ function messageDetails(message: Message, author: string, t: Translate, elsewher
 export const FAILED_FILL =
   "border-2 border-dashed border-destructive/60 bg-app-paper text-app-ink [border-bottom-right-radius:5px]";
 
+// The utility carries its own theme-paired text color (#26).
+export const OUTBOUND_FILL = "app-bubble-out [border-bottom-right-radius:5px]";
+
 const FILL = {
   inbound: "bg-app-bubble-in text-app-ink [border-bottom-left-radius:5px]",
-  // The utility carries its own theme-paired text color (#26).
-  outbound: "app-bubble-out [border-bottom-right-radius:5px]",
+  outbound: OUTBOUND_FILL,
   note: "w-full bg-app-note text-app-note-ink",
   failed: FAILED_FILL,
 } as const;

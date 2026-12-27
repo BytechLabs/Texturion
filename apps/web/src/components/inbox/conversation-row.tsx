@@ -24,6 +24,7 @@ import type {
   ConversationSnippet,
   Tag,
 } from "@/lib/api/types";
+import { useSendingKeys } from "@/lib/api/messages";
 import { useCachedQuery } from "@/lib/api/use-cached-query";
 import { useCompanyId } from "@/lib/company/provider";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
@@ -195,7 +196,9 @@ function ConversationRowView({
 
   const tagNames = conversation.tags.map((tag) => tag.name).join(", ");
   const notDelivered = conversation.last_outbound_failed_at ? t("inbox.rowNotDelivered") : null;
-  const deliveryFailure = unsent === null ? notDelivered : t("thread.outboxNotSent");
+  const isSending = useSendingKeys(conversation.id).length > 0;
+  const unsentState = isSending ? t("thread.deliverySending") : t("thread.outboxNotSent");
+  const deliveryFailure = unsent === null ? notDelivered : unsentState;
   const isNote = unsent === null && snippet?.direction === "note";
   const hasFiles = unsent === null && snippet?.hasAttachments;
   const rowLabel = `${t("inbox.rowAriaConversationWith", { name })}${
@@ -326,8 +329,8 @@ function ConversationRowView({
           className="mt-0.5 flex items-start gap-1 text-[13px] leading-snug text-app-muted"
         >
           {deliveryFailure && (
-            <span className="flex shrink-0 items-center gap-1 font-medium text-destructive">
-              <TriangleAlert className="size-3" aria-hidden />
+            <span className={cn("flex shrink-0 items-center gap-1 font-medium", unsent !== null && isSending ? "text-app-muted" : "text-destructive")}>
+              {(unsent === null || !isSending) && <TriangleAlert className="size-3" aria-hidden />}
               {deliveryFailure}
             </span>
           )}

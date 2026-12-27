@@ -1,9 +1,12 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Copy, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import type { RecordAction } from "@/lib/record-actions/types";
+import { RecordHoverMenu, RecordPressMenu } from "@/components/ui/record-menu";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
@@ -18,7 +21,7 @@ import {
 import type { StoredSendAttempt } from "@/lib/messaging/composer-drafts";
 import { cn } from "@/lib/utils";
 
-import { FAILED_FILL } from "./message-bubble";
+import { FAILED_FILL, OUTBOUND_FILL } from "./message-bubble";
 
 interface UnsentTextsState {
   texts: StoredSendAttempt[];
@@ -95,40 +98,60 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
     });
   }
 
+  // What any text has, as far as it makes sense for one that never left.
+  const actionsFor = (text: StoredSendAttempt): RecordAction[] => [
+    {
+      id: "copy-text",
+      label: t("thread.copyText"),
+      icon: Copy,
+      group: "primary",
+      allowed: text.body.trim() !== "",
+      onSelect: async () => {
+        try {
+          await navigator.clipboard.writeText(text.body);
+          toast.success(t("thread.copied"));
+        } catch {
+          toast.error(t("thread.copyFailed"));
+        }
+      },
+    },
+    {
+      id: "delete",
+      label: t("common.delete"),
+      icon: Trash2,
+      group: "danger",
+      allowed: true,
+      destructive: true,
+      onSelect: () => remove(text),
+    },
+  ];
+
   return (
     <div className="mx-auto flex w-full max-w-[42rem] flex-col items-end gap-1.5 pt-2">
       <ul className="flex w-full flex-col items-end gap-2">
         {texts.map((text) => (
-          <li key={text.key} className="flex max-w-[92%] flex-col items-end gap-1 md:max-w-[min(90%,37rem)]">
-            <div className="flex max-w-full items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="text-app-muted disabled:invisible"
-                disabled={isSending}
-                aria-label={t("thread.deleteUnsent", { body: text.body.trim() || t("thread.oneAttachment") })}
-                title={t("common.delete")}
-                onClick={() => remove(text)}
-              >
-                <X aria-hidden />
-              </Button>
-              <div
-                className={cn(
-                  "min-w-0 whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2.5 text-[16px] leading-[1.45] md:text-[14px]",
-                  FAILED_FILL,
-                )}
-              >
-                {text.body}
-                {text.media.length > 0 && (
-                  <span className={cn("block", text.body.trim() !== "" && "text-[13px] text-app-muted")}>
-                    {text.media.length === 1
-                      ? t("thread.oneAttachment")
-                      : t("thread.manyAttachments", { count: text.media.length })}
-                  </span>
-                )}
+          <li key={text.key} className="flex w-full flex-col items-end gap-1">
+            <RecordPressMenu actions={isSending ? [] : actionsFor(text)}>
+              <div className="group/message flex w-full flex-row-reverse items-center gap-0.5">
+                <div
+                  className={cn(
+                    "max-w-[82%] whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2.5 text-[16px] leading-[1.45] md:max-w-[min(85%,34rem)] md:text-[14px]",
+                    "group-data-[state=open]/message:ring-2 group-data-[state=open]/message:ring-app-ink/40",
+                    isSending ? OUTBOUND_FILL : FAILED_FILL,
+                  )}
+                >
+                  {text.body}
+                  {text.media.length > 0 && (
+                    <span className={cn("block", text.body.trim() !== "" && "text-[13px] opacity-75")}>
+                      {text.media.length === 1
+                        ? t("thread.oneAttachment")
+                        : t("thread.manyAttachments", { count: text.media.length })}
+                    </span>
+                  )}
+                </div>
+                {!isSending && <RecordHoverMenu actions={actionsFor(text)} label={t("thread.moreActions")} />}
               </div>
-            </div>
+            </RecordPressMenu>
             {!isSending && text.reason && (
               <span className="px-1 text-right text-[13px] text-app-clay">{text.reason}</span>
             )}

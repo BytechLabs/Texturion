@@ -66,6 +66,12 @@ async function pressSend(count: number) {
   await waitFor(() => expect(sent()).toHaveLength(count));
 }
 
+/** From the menu that a press on the text opens, as on every other one. */
+async function remove(body: string) {
+  fireEvent.contextMenu(conversation().getByText(body));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+}
+
 const answer = (index: number, body: string) => act(async () => sends[index].resolve({
   id: `message-${index}`, body, status: "queued", direction: "outbound", created_at: "2026-12-01T15:00:00Z",
 } as Message));
@@ -122,8 +128,7 @@ it("sends it again with the key it had, so the customer never gets two", async (
   await waitFor(() => expect(sent()).toHaveLength(2));
   expect(sent()[1]).toEqual(sent()[0]);
   expect(conversation().getByRole("status").textContent).toBe("Sending…");
-  expect(conversation().queryByRole("button", { name: "Send again" })).toBeNull();
-  expect(conversation().getByRole<HTMLButtonElement>("button", { name: "Delete: On my way." }).disabled).toBe(true);
+  expect(conversation().queryByRole("button")).toBeNull();
 
   await answer(1, "On my way.");
   expect(conversation().queryByText("On my way.")).toBeNull();
@@ -149,7 +154,7 @@ it("is still there after a reload, and gone for good once deleted", async () => 
 
   const second = openThread();
   expect(box().value).toBe("Do you have a dog?");
-  fireEvent.click(conversation().getByRole("button", { name: "Delete: On my way." }));
+  await remove("On my way.");
   expect(conversation().queryByText("On my way.")).toBeNull();
   second.unmount();
 
@@ -161,7 +166,7 @@ it("is still there after a reload, and gone for good once deleted", async () => 
 it("brings a deleted one back with Undo", async () => {
   openThread();
   await failWhileTypingTheNext();
-  fireEvent.click(conversation().getByRole("button", { name: "Delete: On my way." }));
+  await remove("On my way.");
   expect(undoable).toHaveBeenCalledOnce();
   act(() => undoable.mock.lastCall?.[0].onUndo());
   expect(conversation().getByText("On my way.")).toBeInstanceOf(Element);
@@ -236,7 +241,8 @@ it("can only be deleted while this customer can't be texted", async () => {
   openThread(false);
   await failWhileTypingTheNext();
   expect(conversation().queryByRole("button", { name: "Send again" })).toBeNull();
-  expect(conversation().getByRole("button", { name: "Delete: On my way." })).toBeInstanceOf(Element);
+  await remove("On my way.");
+  expect(conversation().queryByText("On my way.")).toBeNull();
 });
 
 it("goes to the end of the conversation once a text has gone out", async () => {
