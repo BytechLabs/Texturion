@@ -11943,7 +11943,7 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **Unread has one sign**, the bold name with a dot by the time.
 - A row stays shaded while its menu is open, so it is clear which one the menu is for.
 
-## D274 - a quote reminds the customer by itself (amends D223)
+## D290 - a quote reminds the customer by itself (amends D223)
 
 Quotes are won by whoever follows up, and following up meant opening For you every day and pressing the same button for each one. A crew on a roof doesn't.
 
