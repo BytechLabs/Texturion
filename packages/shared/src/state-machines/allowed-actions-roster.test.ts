@@ -140,9 +140,9 @@ const ROSTER: Record<string, Served> = {
   },
   invite: {
     api: "apps/api/src/routes/team.ts",
-    web: "apps/web/src/app/(app)/settings/team/page.tsx",
-    android: `${ANDROID  }features/settings/TeamSection.kt`,
-    ios: `${IOS  }Features/Settings/TeamSection.swift`,
+    web: "apps/web/src/components/settings/invite-row.tsx",
+    android: `${ANDROID  }features/settings/TeamInvites.kt`,
+    ios: `${IOS  }Features/Settings/TeamInvites.swift`,
   },
 };
 

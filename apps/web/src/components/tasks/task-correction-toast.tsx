@@ -46,9 +46,7 @@ function BookingCorrectionToast({ correction, close }: { correction: BookingCorr
           </Button>
         )}
         <Button type="button" variant="outline" size="sm" disabled={pending}
-          onClick={() => cancel.mutate(correction.id, {
-            onSuccess: close, onError: () => toast.error(t("thread.scheduledUpdateFailed")),
-          })}>
+          onClick={() => cancel.mutate(correction.id, { onSuccess: close })}>
           {t("tasks.correctionCancel")}
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={close}>{t("common.close")}</Button>
