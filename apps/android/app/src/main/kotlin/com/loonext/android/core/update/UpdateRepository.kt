@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -15,7 +16,11 @@ import java.io.IOException
 data class UpdateState(
     val requirement: UpdateRequirement = UpdateRequirement.NONE,
     val policy: AppReleasePolicy? = null,
-)
+    /** Per recommended version, so last week's no can't swallow the next notice. */
+    val dismissedVersion: String? = null,
+) {
+    val isDismissed: Boolean get() = dismissedVersion != null && dismissedVersion == policy?.recommended_version
+}
 
 /**
  * #339 — reads the public update policy.
@@ -44,11 +49,10 @@ class UpdateRepository(
      */
     suspend fun refresh() {
         val policy = fetch()
-        _state.value = UpdateState(
-            requirement = updateRequirement(BuildConfig.VERSION_NAME, policy),
-            policy = policy,
-        )
+        _state.update { it.copy(requirement = updateRequirement(BuildConfig.VERSION_NAME, policy), policy = policy) }
     }
+
+    fun dismiss() = _state.update { it.copy(dismissedVersion = it.policy?.recommended_version) }
 
     private suspend fun fetch(): AppReleasePolicy? = withContext(Dispatchers.IO) {
         val url = baseUrl.trimEnd('/') + "/app-release?platform=android"

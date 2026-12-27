@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RegistrationUiState } from "./registration-ui-state";
 import { WorkspaceStatusBanner } from "./status-banner";
 
-const { derived, company, pathname } = vi.hoisted(() => {
+const { derived, company, pathname, canOpen } = vi.hoisted(() => {
   const derivedState: { current: RegistrationUiState } = { current: { kind: "none" } };
   const companyQuery: { current: { data: unknown } } = { current: { data: undefined } };
   const path: { current: string } = { current: "/inbox" };
-  return { derived: derivedState, company: companyQuery, pathname: path };
+  return { derived: derivedState, company: companyQuery, pathname: path, canOpen: { current: true } };
 });
 
 vi.mock("next/navigation", () => ({ usePathname: () => pathname.current }));
@@ -17,7 +17,7 @@ vi.mock("@/lib/company/provider", () => ({
   useActiveCompany: () => ({ role: "owner" }),
 }));
 vi.mock("@/components/settings/settings-link-guard", () => ({
-  useCanOpenSettings: () => () => true,
+  useCanOpenSettings: () => () => canOpen.current,
 }));
 vi.mock("@/lib/use-now", () => ({ useNow: () => Date.now() }));
 vi.mock("./registration-ui-state", () => ({
@@ -36,6 +36,7 @@ const view = {
 beforeEach(() => {
   pathname.current = "/inbox";
   company.current = { data: view };
+  canOpen.current = true;
 });
 
 describe("WorkspaceStatusBanner for a number that waits on somebody", () => {
@@ -84,8 +85,18 @@ describe("WorkspaceStatusBanner for a number that waits on somebody", () => {
     expect(renderToStaticMarkup(<WorkspaceStatusBanner />)).toContain("Your US texting needs a fix");
   });
 
-  it("opens the code page when the code is what waits", () => {
+  it("opens the box for the code, and isn't over the box itself", () => {
     derived.current = { kind: "otp_pending" };
+    expect(renderToStaticMarkup(<WorkspaceStatusBanner />)).toContain(
+      'href="/settings/numbers#us-registration"',
+    );
+    pathname.current = "/settings/numbers";
+    expect(renderToStaticMarkup(<WorkspaceStatusBanner />)).toBe("");
+  });
+
+  it("opens the setup page for the code when somebody can't open Numbers", () => {
+    derived.current = { kind: "otp_pending" };
+    canOpen.current = false;
     expect(renderToStaticMarkup(<WorkspaceStatusBanner />)).toContain(
       'href="/onboarding/setting-up"',
     );

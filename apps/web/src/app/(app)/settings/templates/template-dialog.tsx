@@ -1,12 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { MERGE_FIELD_VARIABLES } from "@loonext/shared";
+import { MERGE_FIELD_TOKENS, MERGE_FIELD_VARIABLES } from "@loonext/shared";
 import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { MessageBox, MessagePreview, useMessageWords } from "@/components/settings/auto-message-field";
 import { segmentMeter } from "@/components/thread/segment-meter";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,14 +27,12 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 import { useCreateTemplate, useTemplates, useUpdateTemplate } from "@/lib/api/templates";
 import type { Template } from "@/lib/api/types";
-import { timeInWords } from "@/lib/format/time";
 import { previewTemplate, SAMPLE_FIRST_NAME } from "@/lib/settings/template-preview";
 import { cn } from "@/lib/utils";
 
@@ -92,15 +91,6 @@ function makeSchema(t: Translate) {
 
 type FormValues = z.infer<ReturnType<typeof makeSchema>>;
 
-/** "Updated 8 minutes ago by Dana". The name is left out when nobody can be named. */
-function lastChange(template: Template, t: Translate): string {
-  const by = template.updated_by_name;
-  return (
-    t("appShell.templateUpdatedAgo", { when: timeInWords(template.updated_at, t, "long") }) +
-    (by === null ? "" : t("appShell.templateUpdatedBy", { name: by }))
-  );
-}
-
 /** Create/edit dialog for saved replies (G8 Templates; RHF + zod per G12). */
 export function TemplateDialog({
   open,
@@ -122,6 +112,7 @@ export function TemplateDialog({
   const create = useCreateTemplate();
   const update = useUpdateTemplate();
   const company = useCompany();
+  const words = useMessageWords(MERGE_FIELD_TOKENS, company.data?.name ?? "");
 
   const schema = useMemo(() => makeSchema(t), [t]);
   const form = useForm<FormValues>({
@@ -162,8 +153,6 @@ export function TemplateDialog({
   const offeredCategories = existingCategories.filter((name) => name !== chosenCategory);
   const busy = create.isPending || update.isPending;
 
-  // Append a {token} to the draft (one space if the draft doesn't end in one),
-  // keeping RHF's dirty/validation state in sync.
   function insertVariable(token: string) {
     const current = form.getValues("body");
     const sep = current.length === 0 || current.endsWith(" ") ? "" : " ";
@@ -216,18 +205,16 @@ export function TemplateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent {...(template && { "aria-describedby": undefined })}>
         <DialogHeader>
           <DialogTitle>
             {template
               ? t("appShell.templateDialogEditTitle")
               : t("appShell.templateNew")}
           </DialogTitle>
-          <DialogDescription className={template ? "text-xs" : undefined}>
-            {template
-              ? lastChange(template, t)
-              : t("appShell.templateDialogDescription")}
-          </DialogDescription>
+          {template === null && (
+            <DialogDescription>{t("appShell.templateDialogDescription")}</DialogDescription>
+          )}
         </DialogHeader>
         <Form {...form}>
           <form
@@ -304,7 +291,8 @@ export function TemplateDialog({
                 <FormItem>
                   <FormLabel>{t("appShell.templateMessageLabel")}</FormLabel>
                   <FormControl>
-                    <Textarea
+                    <MessageBox
+                      words={words}
                       rows={4}
                       maxLength={2000}
                       placeholder={t("appShell.templateMessagePlaceholder")}
@@ -329,42 +317,25 @@ export function TemplateDialog({
               )}
             />
 
-            {/* Available variables — tap to insert; they fill in per contact at
-                send time. */}
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground">
-                {t("appShell.templateVariablesHeading")}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {MERGE_FIELD_VARIABLES.map((v) => (
-                  <button
-                    key={v.token}
-                    type="button"
-                    onClick={() => insertVariable(v.token)}
-                    className="rounded-md border border-border bg-secondary px-2 py-1 text-xs transition-colors hover:bg-secondary/70 focus-visible:outline-2 focus-visible:outline-ring"
-                  >
-                    {t(v.nameKey)}
-                  </button>
-                ))}
-              </div>
+            {/* What fills itself in for each customer. */}
+            <div className="flex flex-wrap gap-1.5">
+              {MERGE_FIELD_VARIABLES.map((field) => (
+                <button
+                  key={field.token}
+                  type="button"
+                  onClick={() => insertVariable(field.token)}
+                  className="rounded-md border border-border bg-secondary px-2 py-1 text-xs transition-colors hover:bg-secondary/70 focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {t(field.nameKey)}
+                </button>
+              ))}
             </div>
 
-            {/* Live preview — the exact send-time substitution (sample name +
-                your business name), so what you see is what ships. */}
-            {body.trim() !== "" && (
-              <div className="space-y-1.5">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {t("appShell.templatePreviewFor", {
-                    name: SAMPLE_FIRST_NAME,
-                  })}
-                </p>
-                <div
-                  aria-live="polite"
-                  className="rounded-md border border-border-subtle bg-accent/40 px-3 py-2.5 text-sm whitespace-pre-wrap"
-                >
-                  {preview}
-                </div>
-              </div>
+            {preview !== body && (
+              <MessagePreview
+                label={t("appShell.templatePreviewFor", { name: SAMPLE_FIRST_NAME })}
+                text={preview}
+              />
             )}
 
             {form.formState.errors.root && (

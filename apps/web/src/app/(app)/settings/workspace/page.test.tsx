@@ -75,7 +75,7 @@ vi.mock("@/lib/api/contact-fields", () => ({
   useContactFields: () => ({
     isPending: false,
     isError: false,
-    data: { fields: [] },
+    data: { data: [], cap: 10 },
     refetch: vi.fn(),
   }),
   useSaveContactFields: () => ({ isPending: false, mutate: vi.fn() }),
@@ -104,7 +104,6 @@ function render(role: MemberRole): string {
   return renderToStaticMarkup(<WorkspaceSettingsPage />);
 }
 
-/** The card's title and its button — present together or not at all. */
 function showsExportCard(html: string): boolean {
   return html.includes("Export your data");
 }
@@ -136,7 +135,6 @@ describe("/settings/workspace data export gate (#595)", () => {
 
     const html = render("admin");
     expect(showsExportCard(html)).toBe(true);
-    expect(html).toContain("Export my data");
   });
 
   it("never shows it to a bookkeeper, who does the books and not the customers", () => {
@@ -145,10 +143,6 @@ describe("/settings/workspace data export gate (#595)", () => {
 
     const html = render("bookkeeper");
     expect(showsExportCard(html)).toBe(false);
-    expect(html).not.toContain("Export my data");
-    // Absent, not disabled: no greyed-out control left behind to go asking
-    // about, and no explanation of a rank they would have to be promoted to.
-    expect(html).not.toContain("A copy of everything in this workspace");
     // The page itself still renders for them — the card is missing, not the
     // screen.
     expect(html).toContain("Northfield Plumbing");

@@ -420,19 +420,12 @@ export const appShellEn = {
 
   // ── Settings › Templates & tags ───────────────────────────────────────────
   templatesTitle: "Templates & tags",
-  templatesDescription:
-    "Saved replies your team can send in one tap, and the tags they file work " +
-    "under.",
   templatesLoading: "Loading templates",
   templatesReadOnlyNote:
     "Anyone can send these. Type / in the composer. Only an owner or admin " +
     "can add or change them.",
-  templatesEmpty:
-    "No templates yet. Save a reply you type all the time, then insert it " +
-    "with / in the composer.",
+  templatesEmpty: "No templates yet. Save a reply you type all the time.",
   templateNew: "New template",
-  templateUpdatedAgo: "Updated {when}",
-  templateUpdatedBy: " by {name}",
   templateDeleteTitle: "Delete \"{name}\"?",
   templateDeleteBody:
     "It disappears from the composer's / picker for the whole team. This " +
@@ -458,7 +451,6 @@ export const appShellEn = {
   templateCategoryOptional: "(optional)",
   templateMessageLabel: "Message",
   templateMessagePlaceholder: "On our way. See you in about 20 minutes.",
-  templateVariablesHeading: "Variables: tap to insert",
   templatePreviewFor: "Preview (for {name})",
   templateYourBusiness: "your business",
   templateCreateAction: "Create template",
@@ -495,7 +487,7 @@ export const appShellEn = {
   workspaceTitle: "Workspace",
   workspaceLoading: "Loading workspace settings",
   workspaceBusinessTitle: "Your business",
-  workspaceNameTitle: "Company name",
+  workspaceNameTitle: "Business name",
   workspaceNameSaved: "Company name saved.",
   workspaceNameSaveFailed: "Couldn't save the name. Try again.",
   workspaceIdentityTitle: "Business identification",
@@ -926,19 +918,14 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Modèles et étiquettes ────────────────────────────────────
   templatesTitle: "Modèles et étiquettes",
-  templatesDescription:
-    "Des réponses enregistrées que votre équipe peut envoyer en une touche, " +
-    "et les étiquettes sous lesquelles elle classe le travail.",
   templatesLoading: "Chargement des modèles",
   templatesReadOnlyNote:
     "Tout le monde peut les envoyer. Tapez / dans la zone de rédaction. Seul " +
     "un propriétaire ou un administrateur peut en ajouter ou en modifier.",
   templatesEmpty:
     "Aucun modèle pour l'instant. Enregistrez une réponse que vous écrivez " +
-    "tout le temps, puis insérez-la avec / dans la zone de rédaction.",
+    "tout le temps.",
   templateNew: "Nouveau modèle",
-  templateUpdatedAgo: "Mis à jour {when}",
-  templateUpdatedBy: " par {name}",
   templateDeleteTitle: "Supprimer « {name} » ?",
   templateDeleteBody:
     "Il disparaît du sélecteur / de la zone de rédaction pour toute l'équipe. " +
@@ -962,7 +949,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
   templateCategoryOptional: "(facultatif)",
   templateMessageLabel: "Message",
   templateMessagePlaceholder: "En route. On arrive dans une vingtaine de minutes.",
-  templateVariablesHeading: "Variables : touchez pour insérer",
   templatePreviewFor: "Aperçu (pour {name})",
   templateYourBusiness: "votre entreprise",
   templateCreateAction: "Créer le modèle",

@@ -431,8 +431,10 @@ private struct ControlToggle: View {
                     Text(title)
                         .font(.golos(10.5, weight: on ? .bold : .semibold))
                         .foregroundStyle(on ? BrandColor.ink : BrandColor.muted700)
+                        // Larger than this, the words under the buttons run into each other.
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.4)
+                        .minimumScaleFactor(0.6)
                 }
             }
         }

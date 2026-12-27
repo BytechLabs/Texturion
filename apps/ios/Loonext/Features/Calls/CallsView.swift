@@ -1184,6 +1184,7 @@ private struct CallRowSummary: View {
                             .truncationMode(.tail)
                     }
                 }
+                .padding(.vertical, 5)
         }
         .contentShape(Rectangle())
         .onTapGesture { onOpen?() }

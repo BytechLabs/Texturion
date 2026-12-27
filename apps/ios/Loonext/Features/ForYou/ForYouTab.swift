@@ -1605,6 +1605,7 @@ private struct TaskLineRow<Row: QueuedTask>: View {
     let onTap: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         HStack(spacing: 0) {
@@ -1625,11 +1626,12 @@ private struct TaskLineRow<Row: QueuedTask>: View {
     private var details: some View {
         let timing = queuedTaskTiming(task, now: Date(), locale: appLocale)
         let place = queuedTaskPlace(task)
+        let lines = textSize.isAccessibilitySize ? nil : 1
         return VStack(alignment: .leading, spacing: 0) {
             Text(task.title)
                 .font(.golos(13.5, weight: .semibold))
                 .foregroundStyle(BrandColor.ink)
-                .lineLimit(1)
+                .lineLimit(lines)
             WrappingRows(spacing: 10, lineSpacing: 0) {
                 if let timing {
                     Text(timing.text.visible)
@@ -1643,7 +1645,7 @@ private struct TaskLineRow<Row: QueuedTask>: View {
                     Text(place)
                         .font(.golos(11.5))
                         .foregroundStyle(BrandColor.muted400)
-                        .lineLimit(1)
+                        .lineLimit(lines)
                         .padding(.top, 2)
                 }
             }

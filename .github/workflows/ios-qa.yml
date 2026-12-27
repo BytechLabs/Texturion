@@ -133,7 +133,8 @@ jobs:
             | tee "$RUNNER_TEMP/ios-qa/build.log"
 
       - name: Boot iPhone Simulator and install QA app
-        timeout-minutes: 7
+        # An older iOS that was just downloaded moves its data over on its first start.
+        timeout-minutes: ${{ inputs.runtime && 45 || 7 }}
         run: |
           xcrun simctl bootstatus "$QA_SIMULATOR" -b
           for flag in DidShowContinuousPathIntroduction DidShowGestureKeyboardIntroduction \

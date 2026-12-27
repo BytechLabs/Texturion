@@ -269,17 +269,17 @@ class EnableUsPausedTest {
             consulted.firstOrNull()?.startsWith("val copy = enableUsCopy(fee, pause.isPaused") == true,
         )
 
-        // ...and the block above it still hands the card the fact rather than
-        // deciding for itself whether to draw it at all.
-        val block = withoutComments(composable("RegistrationBlock"))
+        // ...and the page hands the card the fact rather than deciding for itself
+        // whether to draw it at all.
+        val page = withoutComments(readMainSource(numbers))
         assertTrue(
             "the enable-US card must still be reached for a CA workspace without " +
                 "US texting, on the same condition as before",
-            block.contains("company.country == \"CA\" && !company.us_texting_enabled"),
+            page.contains("val mayEnableUs = company.country == \"CA\" && !company.us_texting_enabled"),
         )
-        assertFalse(
+        assertTrue(
             "and reaching it may not depend on the pause",
-            block.substringBefore("EnableUsCard(").contains("pause."),
+            page.contains("if (mayEnableUs) EnableUsCard(scope, company, pause"),
         )
     }
 
@@ -371,7 +371,7 @@ class EnableUsPausedTest {
         )
         assertTrue(
             "the read has to reach the card",
-            Regex("RegistrationBlock\\([^)]*\\bpause\\b").containsMatchIn(src),
+            Regex("EnableUsCard\\([^)]*\\bpause\\b").containsMatchIn(src),
         )
     }
 

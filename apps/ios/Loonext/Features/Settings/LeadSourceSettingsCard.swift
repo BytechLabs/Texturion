@@ -105,7 +105,7 @@ final class LeadSourceList {
 
 /// The list of places customers come from, behind one row. Which number is on which is
 /// chosen on the number itself (`NumberSourceSheet`).
-struct LeadSourceSettingsCard: View {
+struct LeadSourcesRow: View {
     let sources: LeadSourceList
 
     @State private var isOpen = false
@@ -113,22 +113,14 @@ struct LeadSourceSettingsCard: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        if sources.all != nil {
-            PaperCard {
-                SettingsRowAnchor(anchor: leadSourcesAnchor) {
-                    ItemRow(
-                        title: AppStrings.translate(appLocale, "settings.leadSourcesTitle"),
-                        detail: TimedText(visible: detail, spoken: detail),
-                        onOpen: { isOpen = true }
-                    )
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 4)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
-            .sheet(isPresented: $isOpen) { SourcesSheet(sources: sources) }
+        SettingsRowAnchor(anchor: leadSourcesAnchor) {
+            ItemRow(
+                title: AppStrings.translate(appLocale, "settings.leadSourcesTitle"),
+                detail: TimedText(visible: detail, spoken: detail),
+                onOpen: { isOpen = true }
+            )
         }
+        .sheet(isPresented: $isOpen) { SourcesSheet(sources: sources) }
     }
 
     private var detail: String {

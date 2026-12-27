@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.loonext.android.core.auth.AppPrefs
 import com.loonext.android.core.auth.AuthManager
 import com.loonext.android.core.auth.SessionEnded
@@ -30,6 +31,8 @@ import com.loonext.android.core.i18n.UiLocale
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ConnectionWatch
 import com.loonext.android.core.realtime.RealtimeClient
+import com.loonext.android.core.update.InstallUpdateWhenAway
+import com.loonext.android.core.update.PlayUpdates
 import com.loonext.android.core.update.UpdateRepository
 import com.loonext.android.features.compose.ComposerDrafts
 import com.loonext.android.features.contacts.MultipartClient
@@ -141,6 +144,9 @@ class AppGraph(
      * purpose — see UpdateRepository for why it must not ride ApiClient.
      */
     val updates = UpdateRepository(http = http, baseUrl = apiUrl)
+    val playUpdates by lazy {
+        PlayUpdates(AppUpdateManagerFactory.create(app), { prefs.updateDismissedAt.first() }, prefs::setUpdateDismissedAt)
+    }
     val authManager = AuthManager(supabaseAuth, sessionStore, prefs)
     /**
      * #289: is a call live on this device right now?
@@ -377,5 +383,6 @@ class LoonextApp : Application() {
         com.loonext.android.push.ensureChannels(this)
         graph.clearLeftoversWhenSignedOut()
         graph.startOutbox()
+        ProcessLifecycleOwner.get().lifecycle.addObserver(InstallUpdateWhenAway(this, graph.playUpdates))
     }
 }
