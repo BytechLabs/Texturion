@@ -88,11 +88,11 @@ After A and B, the zone should have:
   setup), so the two do not conflict.
 - **DKIM** → the three CNAME/TXT records from Resend's domain verification (already
   required for transactional sending; verify they are green in Resend).
-- **DMARC** (add manually, TXT on `_dmarc.loonext.com`):
+- **DMARC** (live since 2026-12-27, TXT on `_dmarc.loonext.com`):
   `v=DMARC1; p=quarantine; rua=mailto:dmarc@loonext.com; fo=1`
   The `rua` points at the routed `dmarc@loonext.com` address (section A) so aggregate
-  reports stay out of the support inbox. Start with `p=none` for the first week if you
-  want to observe reports before enforcement, then move to `p=quarantine`.
+  reports stay out of the support inbox. The rules for a new sender are in
+  [08-operations.md](08-operations.md), section 4b.
 
 ## D. What this deliberately avoids paying for
 
@@ -104,49 +104,25 @@ After A and B, the zone should have:
 
 Total: **$0/month**, and every address on the site actually works.
 
-## Email authentication, verified 2026-07-28 (#386 ask 5)
+## Email authentication, verified 2026-12-27 (#386 ask 5)
 
 Queried live over DNS-over-HTTPS. This is what the internet actually returns
 for `loonext.com`, not what the setup guide says it should:
 
 | Record | State | Value |
 |---|---|---|
-| SPF (root `loonext.com`) | present, **does not authorize Resend** | `v=spf1 include:_spf.mx.cloudflare.net ~all` |
+| SPF (root `loonext.com`) | present, for incoming mail only | `v=spf1 include:_spf.mx.cloudflare.net ~all` |
 | SPF (`send.loonext.com`) | present, correct for Resend | `v=spf1 include:amazonses.com ~all` |
 | DKIM (`resend._domainkey.loonext.com`) | **present at the root**, 1024-bit RSA | published |
-| DMARC (`_dmarc.loonext.com`) | **MISSING** | — |
-| DMARC (`_dmarc.send.loonext.com`) | **MISSING** | — |
+| DMARC (`_dmarc.loonext.com`, covers its subdomains) | present since 2026-12-27 | `v=DMARC1; p=quarantine; rua=mailto:dmarc@loonext.com; fo=1` |
 
-### Two findings, both operator actions (DNS is not changed from code)
+### Our own mail passes
 
-**1. No DMARC record anywhere.** This is the significant one. Gmail and Yahoo's
-bulk-sender rules require a DMARC policy of at least `p=none`, and without a
-record we also receive no aggregate reports — so we have no visibility into
-whether our mail authenticates, or into anyone spoofing the domain. That
-absence is the #386/D55 shape exactly: nothing fails loudly, and "authenticating
-fine" and "stopped authenticating" look identical from here.
+Checked on 2026-12-27 in the headers of a real alert email that Gmail received:
 
-Suggested first step, deliberately the non-destructive one:
-
-```
-_dmarc.loonext.com  TXT  "v=DMARC1; p=none; rua=mailto:dmarc@loonext.com"
-```
-
-`p=none` changes no delivery behaviour and starts the reports. Tighten to
-`quarantine` only after the reports show alignment is clean.
-
-**2. `RESEND_FROM` sends from the root domain, whose SPF does not include
-Resend.** The root SPF is Cloudflare Email Routing's (that is inbound routing,
-which is correct and should stay). The Resend SPF is published on
-`send.loonext.com`, which the sender does not use. DKIM is published at the
-root and signs with `d=loonext.com`, so mail should still authenticate on DKIM
-alone — but it authenticates on one leg instead of two, and once DMARC exists
-SPF will fail alignment.
-
-Either is a fix; the first is less invasive:
-
-- point `RESEND_FROM` at `send.loonext.com` (already configured correctly), or
-- add Resend's include to the root SPF alongside Cloudflare's.
+- **DKIM** passes, signed for `loonext.com`.
+- **SPF** passes for `send.loonext.com`, the envelope sender. DMARC accepts a
+  subdomain of `loonext.com`, so the root SPF doesn't need to list Resend.
 
 Re-verify with:
 
