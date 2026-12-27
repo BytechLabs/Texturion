@@ -447,8 +447,8 @@ const envSchema = z.object({
    * blast radius of a bad script is the script.
    *
    * OPTIONAL, like its neighbours: absent in local dev and tests, where the
-   * gate is skipped. That is safe here because the limiter bounds COST rather
-   * than authority; nothing about who may reach what depends on it.
+   * gate is skipped. Production does not answer a public API request without
+   * it (`requiresRequestCounters`).
    */
   PUBLIC_API_RATE_LIMITER: rateLimiterSchema.optional(),
   /**
