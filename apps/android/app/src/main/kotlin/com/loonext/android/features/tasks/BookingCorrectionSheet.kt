@@ -33,6 +33,7 @@ import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
+import com.loonext.android.ui.common.wrappedGap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
 
@@ -98,7 +99,10 @@ internal fun BookingCorrectionSheet(
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
             )
             InlineError(error)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(wrappedGap()),
+            ) {
                 Button(
                     enabled = !saving && draft.isNotBlank(),
                     onClick = {

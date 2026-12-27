@@ -10,9 +10,12 @@ enum ItemRowStyle {
 /// thing, so a list never repeats the same actions on every line. A row with nothing
 /// to open leaves out `onOpen` and draws no arrow. A row about a phone number passes it
 /// as `copyValue`, so holding the row copies it. A row that unfolds what is under it passes
-/// `isExpanded`, and one that leaves the app `isExternal`.
+/// `isExpanded`, and one that leaves the app `isExternal`. With large text the figure stands
+/// under the name, which would otherwise be squeezed to a few letters on each line.
 @MainActor
 struct ItemRow<Leading: View, Sign: View>: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+
     let title: String
     let copyValue: String?
     let detail: TimedText?
@@ -68,6 +71,16 @@ struct ItemRow<Leading: View, Sign: View>: View {
         return isExpanded ? "chevron.up" : "chevron.down"
     }
 
+    @ViewBuilder private var figure: some View {
+        if let value {
+            let isUnderName = textSize.isAccessibilitySize
+            Text(value)
+                .accessibilityLabel(valueSpoken ?? value)
+                .font(isUnderName ? .golos(12) : .golos(15, weight: .medium))
+                .foregroundStyle(isUnderName ? BrandColor.muted600 : BrandColor.ink)
+        }
+    }
+
     private var content: some View {
         HStack(spacing: 12) {
             leading
@@ -85,14 +98,10 @@ struct ItemRow<Leading: View, Sign: View>: View {
                         .foregroundStyle(BrandColor.muted600)
                         .lineLimit(detailLines)
                 }
+                if textSize.isAccessibilitySize { figure }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let value {
-                Text(value)
-                    .accessibilityLabel(valueSpoken ?? value)
-                    .font(.golos(15, weight: .medium))
-                    .foregroundStyle(BrandColor.ink)
-            }
+            if !textSize.isAccessibilitySize { figure }
             if onOpen != nil {
                 Image(systemName: arrow)
                     .font(.scaled(IconSize.small, weight: .semibold))

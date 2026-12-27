@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** `Surface(onClick)` and a bare `clickable` set no role, so TalkBack never says "button". */
@@ -47,6 +48,17 @@ fun Modifier.announcesChanges(): Modifier = semantics { liveRegion = LiveRegionM
 /** Text scaled past this is "large text": a fixed header may no longer fit beside its list. */
 private const val LARGE_TEXT_SCALE = 1.3f
 
+/** Whether the reader's text is so large that what stood side by side goes one under the other. */
+@Composable
+internal fun isLargeText(): Boolean = LocalDensity.current.fontScale > LARGE_TEXT_SCALE
+
+/**
+ * The gap between lines of buttons that wrapped. At the usual text size their touch areas,
+ * which are taller than the buttons, leave one already.
+ */
+@Composable
+internal fun wrappedGap(): Dp = if (isLargeText()) 8.dp else 0.dp
+
 /**
  * A header that sits above a list and does not scroll with it. At 200% text the same header
  * took more than half of the screen and left the list a sliver, so past [LARGE_TEXT_SCALE] it is
@@ -54,7 +66,7 @@ private const val LARGE_TEXT_SCALE = 1.3f
  */
 @Composable
 fun Modifier.cappedAtLargeText(share: Float = 0.3f): Modifier {
-    if (LocalDensity.current.fontScale <= LARGE_TEXT_SCALE) return this
+    if (!isLargeText()) return this
     val limit = (LocalConfiguration.current.screenHeightDp * share).dp
     return this.heightIn(max = limit).verticalScroll(rememberScrollState())
 }

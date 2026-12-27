@@ -36,8 +36,10 @@ import com.loonext.android.core.time.zoneNameId
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.asHeading
+import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.common.touchTarget
 import com.loonext.android.ui.theme.BrandColor
+import java.time.LocalDate
 import java.time.ZoneId
 
 /**
@@ -158,4 +160,11 @@ internal fun ZoneLine(modifier: Modifier = Modifier, zone: ZoneId = LocalWorkspa
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,
     )
+}
+
+/** What stands above a day in a week: "Thu", or "T" where large text would cut it off. */
+@Composable
+internal fun weekdayHead(day: LocalDate): String {
+    val locale = LocalAppLocale.current
+    return if (isLargeText()) TimestampFormat.weekdayLetter(day, locale) else TimestampFormat.shortWeekday(day, locale)
 }
