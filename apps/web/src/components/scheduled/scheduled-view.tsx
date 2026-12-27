@@ -33,7 +33,7 @@ import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { AlertTriangle, CalendarClock, Clock, ExternalLink, X } from "lucide-react";
 import Link from "next/link";
 
-import { scheduledClockProvenance, scheduledHoldText } from "@loonext/shared";
+import { scheduledHoldText } from "@loonext/shared";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
@@ -116,16 +116,7 @@ export function ScheduledView() {
     <>
       <ConversationsNavigation />
       <PageFrame className="space-y-6">
-        <PageHeader
-          title={t("tasks.scheduledTitle")}
-          description={
-            rows.length === 0
-              ? undefined
-              : (rows.length === 1
-                ? t("tasks.scheduledOneWaiting")
-                : t("tasks.scheduledManyWaiting", { count: rows.length }))
-          }
-        />
+        <PageHeader title={t("tasks.scheduledTitle")} />
 
         {scheduledRows}
       </PageFrame>
@@ -164,9 +155,8 @@ function ScheduledGroup({
 }
 
 /**
- * #712: the scheduled text's ONE action list. The row's visible Cancel button
- * and its right-click / long-press menu both run this list, so they cannot
- * offer different things. Cancelling something that has not gone is plain and
+ * #712: the scheduled text's ONE action list. Its right-click and
+ * long-press menu run it. Cancelling something that has not gone is plain and
  * reversible by scheduling again, so it asks nothing.
  */
 export function buildScheduledActions(input: {
@@ -228,7 +218,7 @@ function ScheduledListRow({
   const holdText = scheduledHoldText(row.held_reason_key, row.held_reason, t);
   return (
     <RecordContextMenu actions={actions}>
-    <li className="group/phone flex items-start gap-[11px] border-b border-app-line-soft p-[11px] last:border-b-0">
+    <li className="group/phone relative flex items-start gap-[11px] border-b border-app-line-soft p-[11px] last:border-b-0 hover:bg-app-hover">
       {held ? (
         <AlertTriangle
           className="mt-0.5 size-4 shrink-0 text-app-amber"
@@ -243,54 +233,29 @@ function ScheduledListRow({
         />
       )}
       <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-3">
-          {/* The thread, not a modal. A queued text only makes sense beside
-              what the customer last said, and that lives one click away. */}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          {/* The whole row opens the conversation, where the text waits under what the
+              customer last said, with everything that can be done to it (D286). */}
           <div className="flex min-w-0 items-center gap-2">
             <Link
               href={`/inbox/${row.conversation_id}`}
-              className="truncate text-[13.5px] font-medium text-app-ink hover:underline"
+              className="truncate text-[13.5px] font-medium text-app-ink outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
             >
               {scheduledRecipient(row)}
             </Link>
-            {recipientNumber && <CopyablePhoneNumber number={recipientNumber} iconOnly inRow />}
+            {recipientNumber && <CopyablePhoneNumber number={recipientNumber} iconOnly inRow className="relative" />}
           </div>
-          <span
-            className={cn(
-              "shrink-0 text-[12px] tabular-nums first-letter:uppercase",
-              held ? "text-app-amber" : "text-app-muted",
-            )}
-          >
-            {held ? t("tasks.scheduledWaiting") : sendAtLabel(row, t)}
+          <span className="shrink-0 text-[12px] text-app-muted tabular-nums first-letter:uppercase">
+            {sendAtLabel(row, t)}
           </span>
         </div>
         <p className="mt-0.5 truncate text-[12.5px] text-app-muted">
           {[row.body, scheduledMediaLabel(row)].filter(Boolean).join(", ")}
         </p>
-{/* The reason, in ONE sentence chosen by the shared module. Not
-            paraphrased per surface: two surfaces paraphrasing one sentence is
-            how they end up disagreeing about why a text did not go.
-
-            #228: the key where we have words for it, the stored English
-            otherwise — a row written before the key existed still says why. */}
-        {held && holdText ? (
-          <p className="mt-1 text-[12px] text-app-amber">{holdText}</p>
-        ) : (
-          <p className="mt-1 text-[11px] text-app-muted-2">
-            {t(scheduledClockProvenance(row.clock_source))}
-          </p>
-        )}
+        {/* The reason, in the one sentence the shared module chose, so no two
+            surfaces disagree about why a text did not go. */}
+        {held && <p className="mt-1 text-[12px] text-app-amber">{holdText ?? t("tasks.scheduledWaiting")}</p>}
       </div>
-      {canCancel && (
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={cancelling}
-          className="tap-target shrink-0 rounded-app-ctrl px-2 py-1 text-[12px] font-medium text-app-muted transition-colors duration-150 ease-out hover:bg-app-line-soft hover:text-app-ink disabled:opacity-45"
-        >
-          {t("common.cancel")}
-        </button>
-      )}
     </li>
     </RecordContextMenu>
   );

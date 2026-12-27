@@ -95,6 +95,20 @@ private struct ScheduledSheetRow: View {
 
     @Environment(\.appLocale) private var appLocale
 
+    private var recipient: some View {
+        Text(scheduledRecipient(row, appLocale))
+            .font(.golos(14, weight: .medium))
+            .foregroundStyle(BrandColor.ink)
+            .lineLimit(1)
+    }
+
+    private var when: some View {
+        Text(sendAtOf(row, locale: appLocale).capitalizedFirst)
+            .font(.golos(11))
+            .monospacedDigit()
+            .foregroundStyle(BrandColor.muted500)
+    }
+
     var body: some View {
         // The thread, not a detail screen. A queued text only makes sense
         // beside what the customer last said, and that is one tap away.
@@ -106,52 +120,32 @@ private struct ScheduledSheetRow: View {
                     .padding(.top, 2)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(scheduledRecipient(row, appLocale))
-                            .font(.golos(14, weight: .medium))
-                            .foregroundStyle(BrandColor.ink)
-                            .lineLimit(1)
-                            .phoneNumberCopyOnHold((row.conversations?.contacts).flatMap { contact in
-                                (contact.name?.trimmingCharacters(in: .whitespaces) ?? "").isEmpty ? contact.phone_e164 : nil
-                            })
-                        Spacer(minLength: 0)
-                        Text(
-                            row.isHeld
-                                ? AppStrings.translate(
-                                    appLocale, "inbox.scheduledWaiting"
-                                )
-                                : sendAtOf(row, locale: appLocale)
-                        )
-                            .font(.golos(11))
-                            .monospacedDigit()
-                            .foregroundStyle(row.isHeld ? NoteAmber.ink : BrandColor.muted500)
+                    // A long time goes under the name rather than cutting the name short.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            recipient
+                            Spacer(minLength: 0)
+                            when.lineLimit(1)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            recipient
+                            when
+                        }
                     }
                     Text([row.body, scheduledMediaLabel(row) ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
                         .font(.golos(12))
                         .foregroundStyle(BrandColor.muted500)
                         .lineLimit(1)
-                    // The reason, in the API's own words. Not paraphrased per
-                    // surface: two surfaces paraphrasing one sentence is how
-                    // they end up disagreeing about why a text did not go.
-                    // #228: the key where this build has words for it, the
-                    // stored English otherwise.
-                    if row.isHeld,
-                       let reason = ScheduledSend.holdText(
-                           reasonKey: row.held_reason_key,
-                           storedEnglish: row.held_reason,
-                           locale: appLocale
-                       ),
-                       !reason.isEmpty {
-                        Text(reason)
+                    if row.isHeld {
+                        Text(scheduledWords(row, locale: appLocale))
                             .font(.golos(11))
                             .foregroundStyle(NoteAmber.ink)
-                    } else if !row.isHeld {
-                        Text(ScheduledSend.clockProvenance(row.rung, locale: appLocale))
-                            .font(.golos(11))
-                            .foregroundStyle(BrandColor.muted500)
                     }
                 }
             }
+            // The whole row opens, its empty part included.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         // #712: the scheduled text's one action list. The swipe's Cancel and the

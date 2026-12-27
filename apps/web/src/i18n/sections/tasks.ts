@@ -416,8 +416,6 @@ export const tasksEn = {
   // /scheduled — everything the workspace has queued (#233).
   // -------------------------------------------------------------------------
   scheduledTitle: "Scheduled",
-  scheduledOneWaiting: "1 text waiting",
-  scheduledManyWaiting: "{count} texts waiting",
   scheduledLoadFailed: "Couldn't load what's scheduled.",
   scheduledEmptyHint: "Anything you schedule shows up here.",
   scheduledNeedsYou: "Needs you",
@@ -932,8 +930,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   // /scheduled — tout ce que l'espace de travail a mis en file.
   // -------------------------------------------------------------------------
   scheduledTitle: "Programmés",
-  scheduledOneWaiting: "1 texto en attente",
-  scheduledManyWaiting: "{count} textos en attente",
   scheduledLoadFailed: "Impossible de charger ce qui est planifié.",
   scheduledEmptyHint: "Tout ce que vous programmez apparaît ici.",
   scheduledNeedsYou: "Nécessite votre attention",

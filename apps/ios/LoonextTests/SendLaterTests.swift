@@ -170,7 +170,7 @@ final class SendLaterTests: XCTestCase {
             clock_timezone: "America/Vancouver",
             status: "pending"
         )
-        XCTAssertTrue(sendAtOf(row).contains("8:00"), sendAtOf(row))
+        XCTAssertTrue(sendAtOf(row).contains("8 AM"), sendAtOf(row))
 
         // A second row rather than a mutation: `clock_timezone` is a `let`,
         // because the zone a send was scheduled against is not something a
@@ -183,7 +183,7 @@ final class SendLaterTests: XCTestCase {
             clock_timezone: "America/Toronto",
             status: "pending"
         )
-        XCTAssertTrue(sendAtOf(here).contains("11:00"), sendAtOf(here))
+        XCTAssertTrue(sendAtOf(here).contains("11 AM"), sendAtOf(here))
     }
 
     func testAnUnparseableInstantDegradesRatherThanCrashing() {
