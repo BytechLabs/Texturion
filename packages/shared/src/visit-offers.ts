@@ -21,7 +21,7 @@ const OFFER_SMS: Record<Locale, (business: string, why: string, times: string) =
 };
 
 /** How long after the last visit this one was planned, for work that comes back. */
-export interface ComesBackEvery {
+interface ComesBackEvery {
   every: number;
   unit: "day" | "week" | "month" | "year";
 }
