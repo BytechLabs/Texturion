@@ -48,6 +48,9 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
     /** Every write, oldest first: "PATCH /v1/tasks/t1 {…}". */
     val sent = CopyOnWriteArrayList<String>()
 
+    /** The Idempotency-Key of each task made. */
+    val keys = CopyOnWriteArrayList<String>()
+
     /** Every read, oldest first: "GET /v1/tasks?q=tap". */
     val asked = CopyOnWriteArrayList<String>()
 
@@ -106,6 +109,7 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
             val body = request.body?.utf8().orEmpty()
             // Lou's reading of a text and the report on it are not changes to a task.
             if (path != "/v1/tasks/enrich") sent += "$route$query $body".trim()
+            if (route == "POST /v1/tasks") keys += request.headers["Idempotency-Key"].orEmpty()
             refusal?.let { return it }
             if (path.startsWith("/v1/tasks/t1/checklist")) return changeChecklist(request.method, path.substringAfter("checklist").trim('/'), body)
             if (path == "/v1/tasks/t1" && request.method == "PATCH") change(Json.parseToJsonElement(body).jsonObject)
