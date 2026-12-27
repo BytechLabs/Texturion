@@ -74,16 +74,16 @@ function planStub(sb: SupabaseStub, company: Record<string, unknown> = {}): void
   ]);
 }
 
-/** Storage's batch sign endpoint: one token per path, in request order. */
-function stubSigning(sb: SupabaseStub): void {
+/** Storage's batch sign endpoint: one token per path, in request order. An object in `gone` isn't there. */
+function stubSigning(sb: SupabaseStub, gone: readonly string[] = []): void {
   sb.on("POST", /^\/storage\/v1\/object\/sign\/[^/]+$/, (call) => {
     const bucket = call.path.split("/").pop();
     const { paths } = call.body as { paths: string[] };
-    return paths.map((path) => ({
-      error: null,
-      path,
-      signedURL: `/object/sign/${bucket}/${path}?token=sig`,
-    }));
+    return paths.map((path) =>
+      gone.includes(path)
+        ? { error: "Object not found", path, signedURL: null }
+        : { error: null, path, signedURL: `/object/sign/${bucket}/${path}?token=sig` },
+    );
   });
 }
 
@@ -295,7 +295,7 @@ describe("GET /v1/attachments/:id/url", () => {
     const ORIGINAL = `${COMPANY_ID}/note/${TASK_ID}/uuid-roof.jpg`;
     const PREVIEW = `${COMPANY_ID}/note/${TASK_ID}/preview-uuid-roof.jpg`;
 
-    function rowWithPreview(sb: SupabaseStub) {
+    function rowWithPreview(sb: SupabaseStub, gone: readonly string[] = []) {
       sb.on("GET", "/rest/v1/attachments", () => [
         {
           id: ATTACHMENT_ID,
@@ -308,7 +308,7 @@ describe("GET /v1/attachments/:id/url", () => {
       ]);
       sb.on("GET", "/rest/v1/message_attachments", () => []);
       egressStubs(sb);
-      stubSigning(sb);
+      stubSigning(sb, gone);
     }
 
     async function mint(sb: SupabaseStub, query = "") {
@@ -332,6 +332,26 @@ describe("GET /v1/attachments/:id/url", () => {
       expect(res.status).toBe(200);
       await expect(res.json()).resolves.toMatchObject({ variant: "preview" });
       expect(signedObjects(sb)).toEqual([`attachments/${PREVIEW}`]);
+    });
+
+    it("serves the whole photo when its preview is gone, and charges for it", async () => {
+      const sb = stubWithRole("member");
+      rowWithPreview(sb, [PREVIEW]);
+      const res = await mint(sb);
+      expect(res.status).toBe(200);
+      const body = await res.json<{ url: string; variant: string }>();
+      expect(body.variant).toBe("original");
+      expect(body.url).toContain(ORIGINAL);
+      const claims = sb.find("POST", "/rest/v1/rpc/claim_signed_url_egress_objects");
+      expect(claims.map((call) => JSON.stringify(call.body).includes("20971520"))).toEqual([false, true]);
+    });
+
+    it("fails when the photo itself is gone too", async () => {
+      const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
+      const sb = stubWithRole("member");
+      rowWithPreview(sb, [PREVIEW, ORIGINAL]);
+      expect((await mint(sb)).status).toBe(500);
+      logged.mockRestore();
     });
 
     it("charges egress for the bytes it actually serves", async () => {
