@@ -5,7 +5,7 @@ struct ChoiceOption<Value: Hashable> {
     let value: Value
     let title: String
     var detail: String?
-    /// A figure at the far edge, such as a price.
+    /// A figure at the far edge, such as a price. With large text it goes under the title.
     var trailing: String?
     /// The number `title` shows, which holding the row copies.
     var phoneNumber: String?
@@ -37,6 +37,8 @@ struct ChoiceCards<Value: Hashable>: View {
     let selected: Value?
     var enabled: Bool
     let onSelect: @MainActor (Value) -> Void
+
+    @Environment(\.dynamicTypeSize) private var textSize
 
     init(
         options: [ChoiceOption<Value>],
@@ -73,6 +75,7 @@ struct ChoiceCards<Value: Hashable>: View {
                     Text(option.title)
                         .font(.golos(16))
                         .foregroundStyle(Color.primary)
+                    if textSize.isAccessibilitySize { figure(option) }
                     if let detail = option.detail {
                         Text(detail)
                             .font(.golos(13))
@@ -81,11 +84,7 @@ struct ChoiceCards<Value: Hashable>: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if let trailing = option.trailing {
-                    Text(trailing)
-                        .font(.golos(16))
-                        .foregroundStyle(Color.primary)
-                }
+                if !textSize.isAccessibilitySize { figure(option).fixedSize() }
             }
             .padding(.vertical, 6)
             .contentShape(Rectangle())
@@ -94,5 +93,15 @@ struct ChoiceCards<Value: Hashable>: View {
         .disabled(!enabled)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .phoneNumberCopyOnHold(option.phoneNumber)
+    }
+
+    @ViewBuilder
+    private func figure(_ option: ChoiceOption<Value>) -> some View {
+        if let trailing = option.trailing {
+            Text(trailing)
+                .font(.golos(16))
+                .monospacedDigit()
+                .foregroundStyle(Color.primary)
+        }
     }
 }

@@ -19,6 +19,7 @@ struct QuoteCustomerSheet: View {
     @State private var lastReminded = false
     @State private var busy = false
     @State private var problem: String?
+    @FocusState private var isOnWork: Bool
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
@@ -44,11 +45,12 @@ struct QuoteCustomerSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    QuotePrices(prices: $prices)
                     TextField(t("quotes.descriptionLabel"), text: $work, axis: .vertical)
+                        .focused($isOnWork)
+                    QuotePrices(prices: $prices)
                     RemindChoice(isOn: Binding(get: { autoRemind }, set: { remindChoice = $0 }))
                 } footer: {
-                    Text(t("quotes.expiresInDays", ["days": String(Quotes.expiryDays)]))
+                    Text(expiryNote(prices, locale: appLocale))
                 }
                 Section {
                     InlineError(problem)
@@ -70,7 +72,10 @@ struct QuoteCustomerSheet: View {
                 }
             }
         }
-        .task { lastReminded = (try? await quotes.lastReminded(companyId: companyId)) ?? false }
+        .task {
+            isOnWork = true
+            lastReminded = (try? await quotes.lastReminded(companyId: companyId)) ?? false
+        }
         .onChange(of: prices) { problem = nil }
         .onChange(of: work) { problem = nil }
         .interactiveDismissDisabled(busy || isTyped)

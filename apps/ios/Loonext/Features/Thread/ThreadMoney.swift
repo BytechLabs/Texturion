@@ -40,6 +40,8 @@ struct ThreadMoney {
     var lines: [MoneyLine] = []
     /// What somebody can start, from the list's own "+".
     var actions: [LineAction] = []
+    /// Leaves the quote being written, while one is.
+    var closeForm: (@MainActor () -> Void)?
     /// Couldn't be read, and there is nothing older to show.
     var failed = false
 }
@@ -80,7 +82,10 @@ extension ThreadMoney {
             }
         }
         lines = (owed + quoted).byRank
-        if state.form.isOpen { lines = lines.map(\.withoutButton) }
+        if state.form.isOpen {
+            lines = lines.map(\.withoutButton)
+            closeForm = { if state.quotes?.busy != true { state.form.dismiss() } }
+        }
 
         guard canAct else { return }
         if state.quotes != nil {

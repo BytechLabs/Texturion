@@ -17,6 +17,23 @@ func memoOf(_ detail: ConversationDetail, contact: Contact?) -> String? {
     return memo.flatMap { $0.isEmpty ? nil : $0 }
 }
 
+private let moneySectionId = "money"
+
+/// Scrolls to the money when a form opens in it, so its heading stays in sight with the way out.
+struct ShowsMoneyForm: ViewModifier {
+    let openedFor: String?
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content.onChange(of: openedFor) { _, opened in
+                guard opened != nil else { return }
+                // The form is laid out by the next turn.
+                Task { withAnimation { proxy.scrollTo(moneySectionId, anchor: .top) } }
+            }
+        }
+    }
+}
+
 /// What somebody can press in the list behind the customer's name.
 struct WorkPanelActions {
     let onRetryTasks: @MainActor () -> Void
@@ -84,11 +101,15 @@ struct WorkPanel<MoneyForm: View>: View {
     }
 
     private var moneySection: some View {
-        WorkSection(title: t("thread.workMoney"), addLabel: t("thread.addMoneyAria"), add: money.actions) {
+        WorkSection(
+            title: t("thread.workMoney"), addLabel: t("thread.addMoneyAria"), add: money.actions,
+            onClose: money.closeForm
+        ) {
             if money.failed { couldNotRead(onRetryMoney) }
             moneyForm
             MoneyLines(lines: money.lines, lead: lead)
         }
+        .id(moneySectionId)
     }
 
     private var taskSection: some View {
@@ -154,6 +175,8 @@ private struct WorkSection<Rows: View>: View {
     let title: String
     let addLabel: String
     let add: [LineAction]
+    /// While a form is open here, the way out stands where the way in was.
+    var onClose: (@MainActor () -> Void)?
     @ViewBuilder let rows: Rows
 
     var body: some View {
@@ -164,7 +187,7 @@ private struct WorkSection<Rows: View>: View {
                     .foregroundStyle(BrandColor.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                adding
+                if let onClose { CloseFormButton(onPress: onClose) } else { adding }
             }
             .frame(minHeight: 48)
             .padding(.leading, 16)

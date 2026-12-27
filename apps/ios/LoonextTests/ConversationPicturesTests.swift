@@ -181,12 +181,13 @@ final class ConversationPicturesTests: XCTestCase {
     }
 
     private func keepBehind<Shown: View>(
-        _ name: String, _ answers: [String: String]? = nil,
+        _ name: String, _ answers: [String: String]? = nil, writing: [TypedPrice] = [],
         @ViewBuilder _ shown: @escaping @MainActor (OpenConversation) -> Shown
     ) async throws {
         try await keepPictures(name, height: 844, answers: answers ?? customer(), until: "GET /v1/quotes") { server in
             BehindTheConversation(
-                graph: AppGraph(sessionStore: signedInStore(), transport: server), me: me, shown: shown
+                graph: AppGraph(sessionStore: signedInStore(), transport: server), me: me, writing: writing,
+                shown: shown
             )
         }
     }
@@ -345,7 +346,22 @@ final class ConversationPicturesTests: XCTestCase {
                     onRetryTasks: {}, onTaskDone: { _ in }, onNewTask: {}, onOpenTask: { _ in },
                     onOpenGallery: {}, onOpenHistory: {}, onOpenDetails: {}
                 )
-            ) { EmptyView() }
+            ) {
+                if let quotes = open.moneyState.quotes, open.moneyState.form.isOpen {
+                    QuoteFormView(model: quotes, form: open.moneyState.form, currency: .usd, onSent: {})
+                }
+            }
+        }
+    }
+
+    func testWritingAQuoteUnderTheMoneyHeading() async throws {
+        let prices = [
+            TypedPrice(name: "New 50 gallon heater", amount: "1850"),
+            TypedPrice(name: "New tankless heater, with the gas line moved", amount: "3950"),
+        ]
+        try await keepBehind("conversation writing a quote", writing: [prices[0]]) { open in self.behindTheLine(open) }
+        try await keepBehind("conversation writing a quote with prices", writing: prices) { open in
+            self.behindTheLine(open)
         }
     }
 
@@ -391,6 +407,7 @@ final class ConversationPicturesTests: XCTestCase {
 private struct OpenConversation {
     let controller: ThreadController
     let detail: ConversationDetail
+    let moneyState: ThreadMoneyState
     let money: ThreadMoney
     let work: ThreadWork
     let names: [String: String]
@@ -400,6 +417,8 @@ private struct OpenConversation {
 private struct BehindTheConversation<Shown: View>: View {
     let graph: AppGraph
     let me: Me
+    /// The prices of a new quote that is being written.
+    var writing: [TypedPrice] = []
     @ViewBuilder let shown: @MainActor (OpenConversation) -> Shown
 
     @State private var controller: ThreadController?
@@ -428,6 +447,11 @@ private struct BehindTheConversation<Shown: View>: View {
         )
         .task {
             money.canSee = true
+            if !writing.isEmpty {
+                money.form.work = "Replace the water heater"
+                money.form.prices = writing
+                money.form.isNew = true
+            }
             let opened = ThreadController(
                 repo: MessagingRepository(api: graph.api),
                 meApi: graph.meApi,
@@ -447,6 +471,7 @@ private struct BehindTheConversation<Shown: View>: View {
         return OpenConversation(
             controller: controller,
             detail: detail,
+            moneyState: money,
             money: read,
             work: ThreadWork(
                 work, controller: controller, money: read,

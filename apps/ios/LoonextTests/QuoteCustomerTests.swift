@@ -131,9 +131,14 @@ final class QuoteCustomerTests: XCTestCase {
          {"name":"New 50 gallon heater","amount_cents":265000},
          {"name":"New tankless heater, with the gas line moved","amount_cents":395000}]}
         """.utf8))
-        try await keepPictures("quote which price", height: 420) { _ in
-            AcceptedPriceSheet(quote: quote, model: nil, onAccept: { _ in }, onDismiss: {})
-                .background(BrandColor.paper)
+        for (name, size, height) in [
+            ("quote which price", DynamicTypeSize.large, 420), ("quote which price large text", .accessibility3, 844),
+        ] {
+            try await keepPictures(name, height: CGFloat(height)) { _ in
+                AcceptedPriceSheet(quote: quote, model: nil, onAccept: { _ in }, onDismiss: {})
+                    .background(BrandColor.paper)
+                    .dynamicTypeSize(size)
+            }
         }
     }
 }

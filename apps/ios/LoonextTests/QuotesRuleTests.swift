@@ -205,6 +205,14 @@ final class QuotesRuleTests: XCTestCase {
         XCTAssertEqual(noName.label(.usd, locale: "en"), "$480 to $900")
     }
 
+    func testTheNoteUnderTheFormSaysPricesOnceThereAreSeveral() {
+        XCTAssertEqual(expiryNote([TypedPrice()], locale: "en"), "The price holds for 14 days.")
+        XCTAssertEqual(expiryNote([TypedPrice(), TypedPrice()], locale: "en"), "The prices hold for 14 days.")
+        XCTAssertEqual(
+            expiryNote([TypedPrice(), TypedPrice()], locale: "fr-CA"), "Les prix tiennent pendant 14 jours."
+        )
+    }
+
     func testTheTimelineSaysWhatHappenedToAQuote() {
         func line(_ type: String, by actor: String? = nil, figure: Bool = true, highest: Int? = nil) -> String {
             var payload: [String: JSONValue] = ["quote_id": .string("q1")]

@@ -5,6 +5,8 @@ import SwiftUI
 
 private let quoteOptionsMax = 3
 private let quoteOptionNameMax = 60
+/// The button at the end of each price.
+private let removeWidth: CGFloat = 44
 
 /// "$450", or "$450 to $2,100" while they can still pick. An amount stays in one piece
 /// where the line has to wrap.
@@ -25,7 +27,7 @@ struct TypedPrice: Identifiable, Equatable {
 }
 
 func typedPrices(of quote: Quote) -> [TypedPrice] {
-    guard let options = quote.options else { return [TypedPrice(amount: typedAmount(quote.amount_cents))] }
+    guard let options = quote.pricesOnOffer else { return [TypedPrice(amount: typedAmount(quote.amount_cents))] }
     return options.map { TypedPrice(name: $0.name, amount: typedAmount($0.amount_cents)) }
 }
 
@@ -62,11 +64,16 @@ func readPrices(_ prices: [TypedPrice], locale: String) -> ReadPrices {
     )
 }
 
+func expiryNote(_ prices: [TypedPrice], locale: String) -> String {
+    AppStrings.translate(
+        locale, prices.count > 1 ? "quotes.pricesExpireInDays" : "quotes.expiresInDays",
+        ["days": String(Quotes.expiryDays)]
+    )
+}
+
 /// The amount, or a row for each price once there are several.
 struct QuotePrices: View {
     @Binding var prices: [TypedPrice]
-    /// The way out of the form, beside the first line.
-    var onClose: (@MainActor () -> Void)?
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dynamicTypeSize) private var textSize
@@ -95,17 +102,15 @@ struct QuotePrices: View {
     @ViewBuilder
     private var one: some View {
         if let price = prices.first {
-            HStack(spacing: 6) {
-                TextField(t("quotes.amountLabel"), text: binding(price).amount)
-                    .keyboardType(.decimalPad)
-                if let onClose { CloseFormButton(onPress: onClose) }
-            }
+            TextField(t("quotes.amountLabel"), text: binding(price).amount)
+                .keyboardType(.decimalPad)
         }
     }
 
     @ViewBuilder
     private var several: some View {
-        headings
+        // With large text the names are in the fields, which stand under each other then.
+        if !textSize.isAccessibilitySize { headings }
         ForEach(Array(prices.enumerated()), id: \.element.id) { index, price in
             QuotePriceRow(price: binding(price), number: index + 1, amountWidth: amountWidth, named: $named) {
                 prices.removeAll { $0.id == price.id }
@@ -114,24 +119,14 @@ struct QuotePrices: View {
         .textFieldStyle(.roundedBorder)
     }
 
-    /// With large text the names are in the fields, which stand under each other then.
-    @ViewBuilder
     private var headings: some View {
-        if !textSize.isAccessibilitySize || onClose != nil {
-            HStack(alignment: .bottom, spacing: 0) {
-                if textSize.isAccessibilitySize {
-                    Spacer(minLength: 0)
-                } else {
-                    FieldLabel(t("quotes.priceName")).frame(maxWidth: .infinity, alignment: .leading)
-                    FieldLabel(t("quotes.amountLabel")).frame(width: amountWidth, alignment: .leading)
-                }
-                if let onClose {
-                    CloseFormButton(onPress: onClose)
-                } else {
-                    Color.clear.frame(width: 44, height: 1)
-                }
-            }
+        HStack(spacing: 0) {
+            FieldLabel(t("quotes.priceName")).frame(maxWidth: .infinity, alignment: .leading)
+            FieldLabel(t("quotes.amountLabel")).frame(width: amountWidth, alignment: .leading)
         }
+        .padding(.trailing, removeWidth)
+        // The fields carry their own names.
+        .accessibilityHidden(true)
     }
 
     /// By its id, because a field that is taken away still writes once.
@@ -200,7 +195,7 @@ private struct QuotePriceRow: View {
             Image(systemName: "minus.circle")
                 .font(.scaled(IconSize.standard))
                 .foregroundStyle(BrandColor.muted500)
-                .frame(width: 44, height: 44)
+                .frame(width: removeWidth, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

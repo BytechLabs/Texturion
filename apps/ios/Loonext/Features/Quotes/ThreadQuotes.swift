@@ -219,6 +219,8 @@ final class QuoteForm {
     var quoteId: String? { editId ?? revising?.id }
     var isOpenedFromRow: Bool { quoteId != nil }
     var isOpen: Bool { isNew || isOpenedFromRow }
+    /// Changes when the form opens, and when it turns to another quote.
+    var openedFor: String? { quoteId ?? (isNew ? "new" : nil) }
 
     func edit(_ quote: Quote) {
         editId = quote.id
@@ -342,7 +344,7 @@ struct AcceptedPriceSheet: View {
         (quote.options ?? []).enumerated().map { index, option in
             ChoiceOption(
                 index, title: option.name,
-                detail: quotePrice(option.amount_cents, quote.billingCurrency, locale: appLocale)
+                trailing: quotePrice(option.amount_cents, quote.billingCurrency, locale: appLocale)
             )
         }
     }
@@ -418,6 +420,7 @@ struct QuoteFormView: View {
     let onSent: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
+    @FocusState private var isOnWork: Bool
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
@@ -426,17 +429,19 @@ struct QuoteFormView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             InlineError(model.notice)
-            QuotePrices(prices: $form.prices, onClose: { form.dismiss() })
-                .textFieldStyle(.roundedBorder)
-                .disabled(model.busy)
             TextField(t("quotes.descriptionLabel"), text: $form.work, axis: .vertical)
+                .focused($isOnWork)
                 .textFieldStyle(.roundedBorder)
                 .padding(.trailing, 10)
+            QuotePrices(prices: $form.prices)
+                .textFieldStyle(.roundedBorder)
+                .padding(.trailing, form.prices.count > 1 ? 0 : 10)
+                .disabled(model.busy)
             // The default, said out loud rather than hidden in a field nobody
             // filled in. A price with no expiry binds the business forever.
             Text(
                 [
-                    t("quotes.expiresInDays", ["days": String(Quotes.expiryDays)]),
+                    expiryNote(form.prices, locale: appLocale),
                     form.revising?.isOpen == true ? t("quotes.replaces") : nil,
                 ].compactMap { $0 }.joined(separator: " ")
             )
@@ -456,6 +461,7 @@ struct QuoteFormView: View {
         .padding(.trailing, 6)
         .padding(.bottom, 8)
         .task { await model.loadLastChoice() }
+        .task(id: form.openedFor) { isOnWork = true }
     }
 
     private var autoRemind: Bool { form.remindChoice ?? model.lastReminded }
@@ -611,6 +617,9 @@ func quoteLine(
         title: t(title, ["amount": money]),
         state: stands.isEmpty ? nil : stands.joined(separator: ", "),
         detail: quote.description,
+        prices: (quote.pricesOnOffer ?? []).map { option in
+            "\(option.name), \(quotePrice(option.amount_cents, quote.billingCurrency, locale: locale))"
+        },
         main: next.first.map { first in
             NextStep(label: isSending ? t("quotes.sending") : first.label, actions: [first], isBusy: isSending)
         },

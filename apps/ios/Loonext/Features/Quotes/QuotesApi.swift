@@ -173,14 +173,12 @@ struct Quote: Codable, Sendable, Identifiable {
         BillingCurrency(rawValue: currency.lowercased()) ?? .usd
     }
 
-    /// The most it can come to, while they can still pick.
-    var highestCents: Int? {
-        chosen_option == nil ? options?.map(\.amount_cents).max() : nil
-    }
+    /// The prices they can still pick from. Once one is picked, the quote is that one.
+    var pricesOnOffer: [QuoteOption]? { chosen_option == nil ? options : nil }
 
     /// The amount, through the money formatter rather than typed (#522).
     func amountLabel(locale: String?) -> String {
-        quotePrice(amount_cents, to: highestCents, billingCurrency, locale: locale)
+        quotePrice(amount_cents, to: pricesOnOffer?.map(\.amount_cents).max(), billingCurrency, locale: locale)
     }
 }
 

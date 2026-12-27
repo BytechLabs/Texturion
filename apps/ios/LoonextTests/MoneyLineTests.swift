@@ -105,6 +105,38 @@ final class MoneyLineTests: XCTestCase {
         XCTAssertEqual(line(try quote("accepted", [], prices + #","chosen_option":0"#)).title, "Said yes to $480")
     }
 
+    func testEachPriceIsOnTheLineToReadOutWhileTheyCanStillPick() throws {
+        let prices = #","options":[{"name":"Repair","amount_cents":48000},{"name":"New","amount_cents":395000}]"#
+        let shown = line(try quote("sent", [], prices), canAct: false)
+        XCTAssertEqual(shown.prices, ["Repair, $480", "New, $3,950"])
+        XCTAssertTrue(shown.more.isEmpty)
+        XCTAssertEqual(shown.withoutButton.prices, shown.prices)
+        XCTAssertTrue(line(try quote("accepted", [], prices + #","chosen_option":1"#)).prices.isEmpty)
+        XCTAssertTrue(line(try quote("sent", [])).prices.isEmpty)
+    }
+
+    func testTheWayOutOfAFormIsWithTheMoneyWhileOneIsOpen() throws {
+        let state = ThreadMoneyState()
+        state.canSee = true
+        func money() -> ThreadMoney {
+            ThreadMoney(state, canAct: true, locale: "en", onBook: { _ in }, onSent: {})
+        }
+        XCTAssertNil(money().closeForm)
+        state.form.isNew = true
+        state.form.work = "Deck"
+        XCTAssertEqual(state.form.openedFor, "new")
+        money().closeForm?()
+        XCTAssertFalse(state.form.isOpen)
+        XCTAssertNil(state.form.openedFor)
+        XCTAssertEqual(state.form.work, "Deck", "a new quote keeps what was typed")
+
+        state.form.edit(try quote("draft", ["edit"]))
+        XCTAssertEqual(state.form.openedFor, "q1")
+        money().closeForm?()
+        XCTAssertNil(money().closeForm)
+        XCTAssertEqual(state.form.work, "")
+    }
+
     func testNothingIsOfferedToSomebodyWhoOnlyWatches() throws {
         let shown = line(try quote("draft", ["send"], lost), canAct: false)
         XCTAssertNil(shown.main)

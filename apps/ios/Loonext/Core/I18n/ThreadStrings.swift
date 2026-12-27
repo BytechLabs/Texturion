@@ -108,6 +108,8 @@ enum ThreadStrings {
                 "The work",
             "quotes.expiresInDays":
                 "The price holds for {days} days.",
+            "quotes.pricesExpireInDays":
+                "The prices hold for {days} days.",
             "quotes.needAmount":
                 "Put a number in, and make it more than zero.",
             "quotes.needDescription":
@@ -943,6 +945,8 @@ enum ThreadStrings {
                 "Les travaux",
             "quotes.expiresInDays":
                 "Le prix tient pendant {days} jours.",
+            "quotes.pricesExpireInDays":
+                "Les prix tiennent pendant {days} jours.",
             "quotes.needAmount":
                 "Inscrivez un montant supérieur à zéro.",
             "quotes.needDescription":
