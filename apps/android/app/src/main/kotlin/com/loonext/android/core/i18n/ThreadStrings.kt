@@ -394,7 +394,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.workTasks" to "Tasks",
         "thread.workNotes" to "Notes",
         "thread.showDone" to "Show {count} done",
-        "thread.hideDone" to "Hide what's done",
+        "thread.hideDone" to "Hide done",
         "thread.addMoneyAria" to "Send a quote or ask for a payment",
         "thread.whatHappened" to "What happened",
         "thread.nothingHappened" to "Nothing yet.",

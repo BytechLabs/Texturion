@@ -557,7 +557,7 @@ export const threadEn = {
   workTasks: "Tasks",
   workNotes: "Notes",
   showDone: "Show {count} done",
-  hideDone: "Hide what's done",
+  hideDone: "Hide done",
   addMoneyAria: "Send a quote or ask for a payment",
   photosAndFiles: "Photos and files",
   whatHappened: "What happened",

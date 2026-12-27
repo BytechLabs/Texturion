@@ -207,7 +207,16 @@ internal class TaskEditor(
         refresh()
     }
 
-    fun toggleDone() = change(shown = { it.copy(done = !it.done) }) { before, _ ->
+    fun toggleDone(meUserId: String) = change(
+        shown = {
+            val isDone = !it.done
+            it.copy(
+                done = isDone,
+                done_at = Instant.now().toString().takeIf { isDone },
+                done_by_user_id = meUserId.takeIf { isDone },
+            )
+        },
+    ) { before, _ ->
         // A task made from a text is done when its message is.
         graph.outbox.setTaskDone(companyId, taskId, before.message_id, !before.done)
         refresh()

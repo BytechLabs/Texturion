@@ -390,11 +390,15 @@ final class TaskDetailModel {
         })
     }
 
-    func toggleDone() {
+    func toggleDone(by meUserId: String) {
         guard let task else { return }
         let isDone = !task.done
         if isDone { Haptics.confirm() } else { Haptics.tap() }
-        showAndSave({ $0.done = isDone }, { [self] in
+        showAndSave({
+            $0.done = isDone
+            $0.done_at = isDone ? isoTimestamp(Date()) : nil
+            $0.done_by_user_id = isDone ? meUserId : nil
+        }, { [self] in
             try await graph.outbox.setTaskDone(
                 companyId: companyId, taskId: taskId, messageId: task.message_id, done: isDone
             )

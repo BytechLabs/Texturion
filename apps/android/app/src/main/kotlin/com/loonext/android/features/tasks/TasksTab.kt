@@ -64,6 +64,7 @@ import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.common.stepsAside
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.valueOrNull
+import java.time.Instant
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -199,7 +200,9 @@ fun TasksTab(
     }
 
     suspend fun setDone(task: Task, isDone: Boolean): Boolean {
-        val moved = listOf(task.copy(done = isDone))
+        val moved = listOf(
+            task.copy(done = isDone, done_at = Instant.now().toString().takeIf { isDone }, done_by_user_id = me.user_id.takeIf { isDone }),
+        )
         show(TaskStatus.OPEN) { rows -> rows.filterNot { it.id == task.id } + moved.filterNot { isDone } }
         show(TaskStatus.DONE) { rows -> moved.filter { isDone } + rows.filterNot { it.id == task.id } }
         return save { graph.outbox.setTaskDone(companyId, task.id, task.message_id, isDone) }

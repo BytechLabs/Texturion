@@ -144,7 +144,7 @@ class ConversationScreenTest {
         texts = texts, events = happened, payments = listOf(owed()), quotes = listOf(quote()),
         tasks = listOf(
             task("t1", "Order the 50 gallon Rheem", ""","message_id":"n1","due_at":"${at(-1, "09:00")}","due_time_set":true"""),
-            task("t2", "Confirm the tank is in stock").replace("\"done\":false", "\"done\":true"),
+            task("t2", "Confirm the tank is in stock").replace("\"done\":false", """"done":true,"done_at":"2020-01-15T18:00:00Z""""),
         ),
         detail = detail,
     )
@@ -447,6 +447,7 @@ class ConversationScreenTest {
         assertFalse(shows("Confirm the tank is in stock"))
         press("Show 1 done")
         waitFor("Confirm the tank is in stock")
+        assertTrue(shows("Done Jan 15, 2020"))
         assertFalse("a note that became a task is that task", shows("Rheem and an expansion tank"))
     }
 

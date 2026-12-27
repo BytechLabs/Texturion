@@ -44,7 +44,7 @@ export function TaskVisits({ task, visits, crewText, clock, marks, onBook }: {
         action={!task.done && onBook ? <Button type="button" variant="outline" size="sm" onClick={() => onBook()}>{t("tasks.bookAgain")}</Button> : marks}
       >
         <p className="px-2 py-2 text-base md:text-sm">
-          {t(task.done ? "tasks.bookedWhen" : "thread.leadWasBooked", { when: when(task.scheduled_at) })}
+          {t("thread.leadWasBooked", { when: when(task.scheduled_at) })}
         </p>
       </FieldRow>
     );

@@ -366,6 +366,45 @@ final class BookingSheetTests: XCTestCase {
         try await keepPictures("work that came back", height: 480) { _ in taskPage(values) }
     }
 
+    /// Its own page says when and by whom. In the list the newest is on top, each with its day.
+    func testFinishedWorkSaysWhenItWasDone() async throws {
+        let clock = TaskClock(in: .current)
+        func done(_ title: String, daysAgo: Int) -> TaskItem {
+            let at = encodeDueAt(Date(timeIntervalSinceNow: TimeInterval(-daysAgo) * 86_400))
+            return TaskItem(
+                id: title, company_id: "c1", message_id: nil, conversation_id: nil, title: title, description: "",
+                assigned_user_id: nil, due_at: nil, due_on: "2026-12-01", scheduled_at: nil, created_by_user_id: "u1",
+                created_at: at, updated_at: at, done: true, done_at: at, done_by_user_id: "u2", status: "done",
+                contact: nil, attachment_count: nil,
+                assignees: [TaskProfile(user_id: "u2", display_name: "Sam Rivera")]
+            )
+        }
+        let sam = AssigneeFace(id: "Sam", name: "Sam Rivera")
+        let finished = TaskWhen(day: "2026-12-24", at: Date(timeIntervalSince1970: 1_798_146_600), booked: false)
+        let values = TaskFieldValues(
+            booked: TaskWhen(day: "2026-12-24", at: Date(timeIntervalSince1970: 1_798_128_000), booked: true),
+            people: [sam], customer: TaskCustomer(contactId: "c1", name: "Priya Shah"), address: "14 Birch Lane",
+            isDone: true, finished: finished, finishedBy: sam
+        )
+        try await keepPictures("a finished task", height: 420) { _ in taskPage(values) }
+        let page = Page(data: [done("Fix faucet", daysAgo: 0), done("Flush tank", daysAgo: 3)], next_cursor: nil)
+        try await keepPictures("finished tasks in the list", height: 260) { _ in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    DoneTasksSection(
+                        done: page, failure: nil, loadingMore: false, clock: clock,
+                        context: TaskListContext(
+                            showsPeople: true, people: [], selection: nil, ticks: [:],
+                            onOpen: { _ in }, onTick: { _, _ in }, onAssign: { _ in }, onSelect: { _ in }
+                        ),
+                        onRetry: {}, onLoadMore: {}
+                    )
+                }
+            }
+            .background(BrandColor.canvas)
+        }
+    }
+
     /// The customer's row on the day of the visit: before the text, on the way, and when it never arrived.
     func testOnTheDayTheCustomerCanBeToldFromTheTask() async throws {
         let clock = TaskClock(in: .current)

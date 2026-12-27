@@ -58,6 +58,9 @@ internal fun taskWhen(scheduledAt: String?, dueOn: String?, dueAt: String?, now:
 internal fun taskWhen(task: Task, now: ZonedDateTime): TaskWhen? =
     taskWhen(task.scheduled_at, task.due_on, task.due_at, now)
 
+/** When it was finished. A row says the day, its own page the time too. */
+internal fun doneWhen(doneAt: String?, now: ZonedDateTime): TaskWhen? = timed(doneAt, now, booked = false)
+
 internal fun isOverdue(task: Task, now: ZonedDateTime): Boolean {
     if (task.done) return false
     task.due_on?.let { return LocalDate.parse(it) < now.toLocalDate() }
