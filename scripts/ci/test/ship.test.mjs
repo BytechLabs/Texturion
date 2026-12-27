@@ -55,7 +55,7 @@ test("only the steps that deploy, purge or read Cloudflare hold its token", () =
   const holding = steps.filter((step) => step.includes("secrets.CLOUDFLARE_API_TOKEN"));
   assert.deepEqual(
     holding.map((step) => /name: (.*)/.exec(step)[1]),
-    ["Deploy api Worker", "Deploy web Worker", "Purge Cloudflare cache", "Verify the TLS floor has not been lowered"],
+    ["Verify the database is asked without a cache", "Deploy api Worker", "Deploy web Worker", "Purge Cloudflare cache", "Verify the TLS floor has not been lowered"],
   );
   for (const step of steps) assert.doesNotMatch(step, /posthog-cli /);
   assert.equal(ship.split("secrets.CLOUDFLARE_API_TOKEN").length - 1, holding.length);
@@ -63,18 +63,28 @@ test("only the steps that deploy, purge or read Cloudflare hold its token", () =
 
 test("every job that ships names the production environment", () => {
   const ship = readFileSync(new URL("../../../.github/workflows/ship.yml", import.meta.url), "utf8");
-  for (const job of ["backend", "symbols", "android", "ios"]) {
+  for (const job of ["amazon", "backend", "symbols", "android", "ios"]) {
     assert.match(stepsOf(ship, job).header, /^ {4}environment: production$/m, job);
   }
+});
+
+test("the job that may change the database at Amazon installs and builds nothing", () => {
+  const ship = readFileSync(new URL("../../../.github/workflows/ship.yml", import.meta.url), "utf8");
+  const { steps } = stepsOf(ship, "amazon");
+  assert.deepEqual(
+    steps.map((step) => /(?:uses|run): (\S+ \S+)/.exec(step)[1].split("@")[0]),
+    ["actions/checkout", "bash scripts/amazon/build.sh"],
+  );
+  assert.equal(ship.split("id-token: write").length - 1, 1);
+  assert.match(stepsOf(ship, "backend").header, /^ {4}needs: amazon$/m);
 });
 
 test("production ships from main, after the gate, whether pushed or started by hand", () => {
   const main = readFileSync(new URL("../../../.github/workflows/main.yml", import.meta.url), "utf8");
   const ship = main.slice(main.indexOf("\n  ship:\n"));
-  assert.match(ship, /needs: \[gate, swift-lockfile, release\]/);
+  assert.match(ship, /needs: \[gate, release\]/);
   assert.match(ship, /github\.ref == 'refs\/heads\/main' &&/);
   assert.match(ship, /needs\.gate\.result == 'success' &&/);
-  assert.match(ship, /needs\.swift-lockfile\.result == 'success' &&/);
   const gate = main.slice(main.indexOf("\n  gate:\n"), main.indexOf("\n  release:\n"));
   assert.doesNotMatch(gate, /^ {4}if:/m);
   assert.doesNotMatch(gate, /secrets: inherit/);

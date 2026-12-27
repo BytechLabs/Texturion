@@ -35,6 +35,9 @@ begin
     -- Worker cannot rewrite history even by mistake. Retention goes through
     -- api_prune_audit_log, which is security definer for exactly this reason.
     and c.relname <> 'audit_log'
+    -- stored_files_total is one row for good: the Worker reads and changes it, and never
+    -- adds or removes one (20261231234000_room_that_nobody_can_use_up.sql).
+    and c.relname <> 'stored_files_total'
     and not (
       has_table_privilege('service_role', c.oid, 'SELECT')
       and has_table_privilege('service_role', c.oid, 'INSERT')
@@ -43,7 +46,7 @@ begin
   if bad is not null then
     raise exception 'G1 FAILED: service_role missing DML privilege on: %', bad;
   end if;
-  raise notice 'G1 PASSED: service_role has SELECT/INSERT/UPDATE/DELETE on every public table (contact_messages and audit_log are append-only, exempt)';
+  raise notice 'G1 PASSED: service_role has SELECT/INSERT/UPDATE/DELETE on every public table (contact_messages and audit_log are append-only and stored_files_total is one row, exempt)';
 end $$;
 
 -- ===========================================================================
