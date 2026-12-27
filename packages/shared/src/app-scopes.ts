@@ -45,7 +45,7 @@ export const APP_SCOPE_KINDS: Readonly<Record<string, AppScopeKind>> = Object.fr
  * permission that carries one is not a permission. What finally keeps an app
  * out of these parts is the check on each route.
  */
-export const APP_NEVER = [
+export const APP_NEVER = Object.freeze([
   "billing",
   "payments",
   "payment_requests",
@@ -72,7 +72,7 @@ export const APP_NEVER = [
   "admin",
   "all",
   "everything",
-] as const;
+] as const);
 
 /** An app for one person changes nothing except through this one permission. */
 export const PERSON_APP_DRAFT_SCOPE = "drafts:write";
@@ -137,8 +137,10 @@ export function appScopeProblems(list: unknown): string[] {
   return problems;
 }
 
-/** Every permission, in the order of the file. */
-export const APP_SCOPES: readonly AppScopeRow[] = rows;
+/** Every permission, in the order of the file. Frozen, rows too, so nothing changes one while the program runs. */
+export const APP_SCOPES: readonly Readonly<AppScopeRow>[] = Object.freeze(
+  (rows as AppScopeRow[]).map((row) => Object.freeze(row)),
+);
 
 /** Who is asking to hold a permission. */
 export interface AppHolder {
@@ -163,7 +165,7 @@ export interface AppHolder {
 export function appMayHold(holder: AppHolder, scope: string): boolean {
   const kind = appScopeKind(scope);
   if (kind === null) return false;
-  const listed = APP_SCOPES.filter((entry) => entry?.scope === scope);
+  const listed = APP_SCOPES.filter((entry) => (entry as AppScopeRow | null)?.scope === scope);
   if (listed.length !== 1) return false;
   const parsed = scopeSchema.safeParse(listed[0]);
   if (!parsed.success || scopeRowProblems(parsed.data).length > 0) return false;
@@ -196,5 +198,7 @@ export function grantableAppScopes(
   for (const scope of requested) {
     if (typeof scope === "string" && largest.includes(scope) && appMayHold(holder, scope)) kept.add(scope);
   }
-  return APP_SCOPES.map((row) => row.scope).filter((scope) => kept.has(scope));
+  return [...new Set(APP_SCOPES.map((row) => (row as AppScopeRow | null)?.scope))].filter(
+    (scope): scope is string => typeof scope === "string" && kept.has(scope),
+  );
 }
