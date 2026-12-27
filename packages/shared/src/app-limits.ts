@@ -117,8 +117,10 @@ export function appLimitProblems(list: unknown): string[] {
   return problems;
 }
 
-/** Every limit, in the order of the file. */
-export const APP_LIMITS: readonly AppLimit[] = rows as AppLimit[];
+/** Every limit, in the order of the file. Frozen, entries too, so nothing changes one while the program runs. */
+export const APP_LIMITS: readonly Readonly<AppLimit>[] = Object.freeze(
+  (rows as AppLimit[]).map((entry) => Object.freeze(entry)),
+);
 
 export type AppLimitId = string;
 

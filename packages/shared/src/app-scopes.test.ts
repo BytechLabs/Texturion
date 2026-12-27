@@ -122,19 +122,22 @@ describe("who may hold what", () => {
   });
 
   it("a bot never drafts, since nobody would confirm it", () => {
-    const row = (APP_SCOPES as AppScopeRow[]).find((entry) => entry.scope === PERSON_APP_DRAFT_SCOPE)!;
-    row.company_app = true;
-    try {
-      for (const holder of everyone) expect(appMayHold(holder, PERSON_APP_DRAFT_SCOPE)).toBe(false);
-    } finally {
-      row.company_app = false;
-    }
     expect(appMayHold(ownBot, PERSON_APP_DRAFT_SCOPE)).toBe(false);
+    expect(appMayHold(subscribingBot, PERSON_APP_DRAFT_SCOPE)).toBe(false);
     expect(appMayHold(person, PERSON_APP_DRAFT_SCOPE)).toBe(true);
   });
 
-  it("the fixed list cannot be added to while the program runs", () => {
+  it("no list can be changed while the program runs", () => {
     expect(Object.isFrozen(APP_SCOPE_KINDS)).toBe(true);
+    expect(Object.isFrozen(APP_NEVER)).toBe(true);
+    expect(Object.isFrozen(APP_SCOPES)).toBe(true);
+    for (const row of APP_SCOPES) expect(Object.isFrozen(row)).toBe(true);
+    const row = APP_SCOPES.find((entry) => entry.scope === "messages:send") as AppScopeRow;
+    expect(() => {
+      row.person_app = true;
+    }).toThrow(TypeError);
+    expect(() => (APP_SCOPES as AppScopeRow[]).push(row)).toThrow(TypeError);
+    expect(appMayHold(person, "messages:send")).toBe(false);
   });
 
   it("only an app whose record says so subscribes webhooks through the API", () => {
@@ -163,42 +166,6 @@ describe("who may hold what", () => {
       const holder = { kind: "company", subscribesWebhooks: yes } as unknown as AppHolder;
       expect(appMayHold(holder, "webhooks:manage"), JSON.stringify(yes)).toBe(false);
     }
-  });
-
-  it("does not believe a row that breaks the floor, even once it is in the list", () => {
-    const list = APP_SCOPES as AppScopeRow[];
-    const broken = [
-      { scope: "billing:write", person_app: true, company_app: true },
-      { scope: "contacts:write", person_app: true, company_app: true },
-      { scope: "messages:send", person_app: true, company_app: true },
-      { scope: "webhooks:manage", person_app: true, company_app: true, kind: "read" },
-      null,
-    ] as unknown as AppScopeRow[];
-    list.push(...broken);
-    try {
-      for (const holder of everyone) expect(appMayHold(holder, "billing:write")).toBe(false);
-      // Listed twice now, so nobody holds them until the list is mended.
-      for (const holder of everyone) {
-        for (const scope of ["contacts:write", "messages:send", "webhooks:manage"]) {
-          expect(appMayHold(holder, scope), scope).toBe(false);
-        }
-      }
-      expect(appScopeProblems(APP_SCOPES)).not.toEqual([]);
-    } finally {
-      list.length -= broken.length;
-    }
-    expect(appScopeProblems(APP_SCOPES)).toEqual([]);
-  });
-
-  it("does not believe a row changed in place either", () => {
-    const row = (APP_SCOPES as AppScopeRow[]).find((entry) => entry.scope === "messages:send")!;
-    row.person_app = true;
-    try {
-      for (const holder of everyone) expect(appMayHold(holder, "messages:send")).toBe(false);
-    } finally {
-      row.person_app = false;
-    }
-    expect(appMayHold(ownBot, "messages:send")).toBe(true);
   });
 });
 

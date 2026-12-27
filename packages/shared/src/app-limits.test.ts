@@ -203,30 +203,22 @@ describe("what the limit function does not take on trust", () => {
   });
 
   it("reads the highest value from the list, never from the caller", () => {
-    const list = APP_LIMITS as AppLimit[];
-    const index = list.findIndex((limit) => limit.id === "app_texts");
-    const real = list[index];
-    const broken: Record<string, unknown>[] = [
-      { highest: undefined },
-      { highest: "unlimited" },
-      { highest: null },
-      { starts_at: undefined },
-      { starts_at: Number.POSITIVE_INFINITY },
-      { highest: 100 },
-      { unlimited: true },
-    ];
-    for (const change of broken) {
-      list[index] = { ...real, ...change };
-      try {
-        expect(() => effectiveAppLimit("app_texts", 999_999, established), JSON.stringify(change)).toThrow(/not a limit/);
-      } finally {
-        list[index] = real;
-      }
-    }
+    const real = appLimit("app_texts");
     expect(effectiveAppLimit("app_texts", 999_999, established)).toEqual({ value: 1000, row: "cut_back" });
     expect(() => effectiveAppLimit("no_such_limit", 5, established)).toThrow(/no such limit/);
     expect(() =>
       effectiveAppLimit({ ...real, highest: 9_000_000_000 } as never, 8_000_000_000, established),
     ).toThrow(/no such limit/);
+  });
+
+  it("no limit can be changed while the program runs", () => {
+    expect(Object.isFrozen(APP_LIMITS)).toBe(true);
+    for (const limit of APP_LIMITS) expect(Object.isFrozen(limit)).toBe(true);
+    const entry = APP_LIMITS.find((limit) => limit.id === "app_texts") as AppLimit;
+    expect(() => {
+      entry.highest = 9_000_000_000;
+    }).toThrow(TypeError);
+    expect(() => (APP_LIMITS as AppLimit[]).push(entry)).toThrow(TypeError);
+    expect(effectiveAppLimit("app_texts", 8_000_000_000, established).value).toBe(1000);
   });
 });
