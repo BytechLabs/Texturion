@@ -2,6 +2,7 @@ package com.loonext.android.features.inbox
 
 import android.app.Application
 import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.features.thread.MessagingRepository
 import mockwebserver3.MockResponse
@@ -25,8 +26,8 @@ class SavedViewChangeTest {
     @get:Rule(order = 1)
     internal val server = TaskTestServer(preferences)
 
-    private fun inbox() = server.graph.let { graph ->
-        InboxController(MessagingRepository(graph.api), graph.storeCache, "co_1", "usr_1", graph.appScope, "en", null)
+    private fun inbox(locale: String = "en") = server.graph.let { graph ->
+        InboxController(MessagingRepository(graph.api), graph.storeCache, "co_1", "usr_1", graph.appScope, locale, null)
     }
 
     private fun waitFor(condition: () -> Boolean) {
@@ -54,6 +55,17 @@ class SavedViewChangeTest {
             waitFor { inbox.notice != null }
             assertEquals(refused, inbox.notice?.text)
             assertNull(inbox.defaultViewId)
+        }
+    }
+
+    @Test
+    fun `saving what is shown says why in the reader's language`() {
+        server.refusal = MockResponse(code = 409, body = """{"error":{"code":"conflict","message":"Views are full."}}""")
+        for ((locale, reason) in listOf("en" to "Views are full.", "fr-CA" to AppStrings.translate("fr-CA", "apiErrors.conflict"))) {
+            var said: String? = null
+            inbox(locale).saveCurrentView("Today", shared = false) { said = it }
+            waitFor { said != null }
+            assertEquals(reason, said)
         }
     }
 

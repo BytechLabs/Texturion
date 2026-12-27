@@ -843,7 +843,7 @@ internal class InboxController(
             }.onSuccess {
                 loadSavedViews()
                 onDone(null)
-            }.onFailure { onDone(it.message ?: say("inbox.viewSaveFailed")) }
+            }.onFailure { onDone(it.userMessage(locale)) }
         }
     }
 
