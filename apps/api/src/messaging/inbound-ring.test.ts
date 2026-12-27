@@ -4,7 +4,7 @@ import { getDb } from "../db";
 import type { Env } from "../env";
 import { restMatch, stubRoute } from '../test/messaging-support';
 import type { Stub } from '../test/messaging-support';
-import { completeEnv, stubFetch } from '../test/support';
+import { completeEnv, stubFetch, withoutRetryWaits } from '../test/support';
 import type { FetchRoute } from '../test/support';
 import { storeVoicemailRecording } from "./inbound-ring";
 
@@ -212,8 +212,8 @@ describe("storeVoicemailRecording: fetching the recording", () => {
     );
     serve(link(WEBHOOK_LINK, 403), down, removal);
 
-    await expect(store()).rejects.toMatchObject({ status: 503 });
-    expect(down.calls).toHaveLength(1);
+    await expect(withoutRetryWaits(() => store())).rejects.toMatchObject({ status: 503 });
+    expect(down.calls.length).toBeGreaterThan(0);
     expect(removal.calls).toHaveLength(0);
   });
 

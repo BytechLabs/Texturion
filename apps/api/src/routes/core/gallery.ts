@@ -267,20 +267,22 @@ export async function galleryPage(
   // BEFORE any signing — over the allowance the page 402s usage_cap_reached
   // and nothing is signed; a claim error signs nothing (fail closed). NULL
   // sizes claim 0, matching the /v1/attachments/:id/url route's posture.
-  await assertEgressWithinAllowance(
-    db,
-    companyId,
-    // #240: claim what is actually SERVED. Charging the original's size for
-    // a 200 KB preview would spend a workspace's allowance on bytes that
-    // never left — the opposite of what serving derivatives is for.
-    pageRows.map((row) => ({
-      bucket: row.bucket,
-      path: row.renderPath,
-      sizeBytes: row.renderBytes,
-    })),
-    MMS_SIGNED_URL_TTL_SECONDS,
-    currentPeriodStart,
-  );
+  const claim = (rows: readonly GalleryRow[]) =>
+    assertEgressWithinAllowance(
+      db,
+      companyId,
+      // #240: claim what is actually SERVED. Charging the original's size for
+      // a 200 KB preview would spend a workspace's allowance on bytes that
+      // never left — the opposite of what serving derivatives is for.
+      rows.map((row) => ({
+        bucket: row.bucket,
+        path: row.renderPath,
+        sizeBytes: row.renderBytes,
+      })),
+      MMS_SIGNED_URL_TTL_SECONDS,
+      currentPeriodStart,
+    );
+  await claim(pageRows);
 
   // Sign the page (short-lived), the single authorize+sign point.
   // #317: the disposition follows the type. This is the gallery for a
@@ -291,17 +293,32 @@ export async function galleryPage(
     row.bucket === MMS_BUCKET
       ? MMS_SIGNED_URL_TTL_SECONDS
       : ATTACHMENT_SIGNED_URL_TTL_SECONDS;
-  const signed = await signObjects(
-    db,
-    pageRows.map((row) => ({
-      bucket: row.bucket,
-      path: row.renderPath,
-      ttlSeconds: ttlOf(row),
-      contentType: row.content_type,
-    })),
-  );
-  const data = pageRows.flatMap((row, index) => {
-    const result = signed[index];
+  const sign = async (rows: readonly GalleryRow[]) => {
+    const signed = await signObjects(
+      db,
+      rows.map((row) => ({
+        bucket: row.bucket,
+        path: row.renderPath,
+        ttlSeconds: ttlOf(row),
+        contentType: row.content_type,
+      })),
+    );
+    return rows.map((row, index) => ({ row, result: signed[index] }));
+  };
+  const signed = await sign(pageRows);
+
+  // A photo whose preview is gone is served whole, instead of missing from the page.
+  const lost = signed.filter(({ row, result }) =>
+    "error" in result && result.isGone && row.renderPath !== row.objectPath);
+  const wholes = lost.map(({ row }) => ({ ...row, renderPath: row.objectPath, renderBytes: row.size_bytes }));
+  if (wholes.length > 0) {
+    await claim(wholes);
+    for (const again of await sign(wholes)) {
+      signed[pageRows.findIndex((row) => row.id === again.row.id)] = again;
+    }
+  }
+
+  const data = signed.flatMap(({ row, result }) => {
     if ("error" in result) {
       const reason = `gallery signed URL failed (${row.bucket}/${row.renderPath}): ${result.error}`;
       if (!result.isGone) throw new Error(reason);
