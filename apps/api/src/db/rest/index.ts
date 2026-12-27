@@ -364,8 +364,8 @@ function isPostgresError(error: unknown): error is PostgresError {
 function refuse(error: unknown): Response {
   if (isPostgresError(error)) {
     const { code, message, detail, hint } = error;
-    const [, undone] = message.split(TOO_MANY);
-    if (code === "22P02" && undone !== undefined) return refuse(notOneRow(undone.replace('"', "")));
+    const undone = new RegExp(`${TOO_MANY}(\\d+)`, "u").exec(message)?.[1];
+    if (code === "22P02" && undone !== undefined) return refuse(notOneRow(undone));
     return answer(
       statusOf(code),
       JSON.stringify({ code, message, details: detail ?? null, hint: hint ?? null }),

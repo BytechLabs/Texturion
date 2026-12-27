@@ -82,6 +82,23 @@ Resources:
       CopyTagsToSnapshot: true
       DeletionProtection: true
 
+  # Whole copies, taken before a move or a risky change.
+  Backups:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "loonext-backups-${AWS::AccountId}"
+      VersioningConfiguration: { Status: Enabled }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+
   MigrateRole:
     Type: AWS::IAM::Role
     Properties:
@@ -106,6 +123,9 @@ Resources:
               - Effect: Allow
                 Action: rds-db:connect
                 Resource: !Sub "arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${Database.DbiResourceId}/postgres"
+              - Effect: Allow
+                Action: [s3:PutObject, s3:GetObject]
+                Resource: !Sub "${Backups.Arn}/*"
               - Effect: Allow
                 Action: ssm:GetParameters
                 Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/loonext/*"
@@ -136,6 +156,7 @@ Resources:
         EnvironmentVariables:
           - { Name: DOOR, Value: !Ref Door }
           - { Name: PGHOST, Value: !GetAtt Database.Endpoint.Address }
+          - { Name: BACKUPS, Value: !Ref Backups }
       LogsConfig:
         CloudWatchLogs: { Status: ENABLED, GroupName: !Ref MigrateLogs }
       ConcurrentBuildLimit: 1
