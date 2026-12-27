@@ -115,6 +115,7 @@ import { useActiveCompany } from "@/lib/company/provider";
 import { CatchUpHint } from "./catch-up-hint";
 import { formatBytes } from "./gallery-grouping";
 import { segmentMeter, segmentTooltip } from "./segment-meter";
+import { showFailedNote } from "./failed-note-notice";
 import { MentionPicker } from "./mention-picker";
 import { ReferencePicker } from "@/components/tasks/reference-picker";
 import { useReferenceTrigger } from "@/components/tasks/use-reference-trigger";
@@ -993,16 +994,12 @@ export function Composer({
         return;
       }
       // Something else is being written there by now, so the notice keeps the note.
-      // One the server refuses would be refused again, so its words can be taken along instead.
-      const canRetry = !(error instanceof ApiError) || error.retryable;
-      toast.error(refusal ?? t("thread.noteNotSaved"), {
-        description: body,
-        classNames: { description: "line-clamp-3 whitespace-pre-line", closeButton: "tap-target absolute!" },
-        duration: Infinity,
-        closeButton: true,
-        action: canRetry
-          ? { label: t("common.retry"), onClick: () => void saveNote(draft, attempt) }
-          : { label: t("thread.copyText"), onClick: () => void navigator.clipboard.writeText(body) },
+      showFailedNote({
+        id: attempt.key,
+        body,
+        refusal,
+        // One the server refuses would be refused again, so its words can be taken along instead.
+        saveAgain: error instanceof ApiError && !error.retryable ? null : () => void saveNote(draft, attempt),
       });
       return;
     }
