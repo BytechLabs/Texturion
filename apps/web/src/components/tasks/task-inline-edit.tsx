@@ -20,7 +20,7 @@ import { taskAssigneeIds } from "./task-assignees";
 import type { TaskClock } from "./task-clock";
 import { dueRequest, dueWhen, taskDue } from "./task-due";
 import { isOverdue } from "./task-format";
-import { formatWhen, taskWhen } from "./task-when";
+import { formatWhen, taskWhen, upperFirst } from "./task-when";
 
 const WHEN_CLASS =
   "tap-target inline-flex min-h-6 items-center whitespace-nowrap rounded-app-ctrl px-1.5 text-[13px] tabular-nums text-app-muted transition-colors hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -77,7 +77,8 @@ export function InlineWhen({ task, clock, underHeading }: WhenProps) {
   const when = taskWhen(task, clock);
   if (!when?.booked) return <InlineDue task={task} clock={clock} underHeading={underHeading} />;
   const full = formatWhen(when, clock, t);
-  const shown = underHeading ? formatWhen(when, clock, t, { underHeading }) : t("tasks.bookedWhen", { when: full });
+  // Only a due date carries its word, so a list of visits doesn't start every line with "Booked".
+  const shown = upperFirst(formatWhen(when, clock, t, { underHeading }));
   if (!roleHasCapability(role, "conversations.note")) return <span className="px-1.5 text-[13px] tabular-nums text-app-muted">{shown}</span>;
   return (
     <>

@@ -58,7 +58,10 @@ it("says when a task is due, and lets that be pressed to change it", () => {
 
 it("opens the visit a task is booked for, to change it where it is", () => {
   render(<InlineWhen clock={{ ...clock, timeZone: "America/Toronto" }} task={{ ...task, scheduled_at: "2099-11-27T18:00:00Z" }} />);
-  fireEvent.click(screen.getByRole("button", { name: /^Booked Nov 27, 2099/ }));
+  const visit = screen.getByRole("button", { name: /^Booked Nov 27, 2099/ });
+  // The row shows the day alone, and a screen reader still hears what it is.
+  expect(visit.textContent).toMatch(/^Nov 27, 2099/);
+  fireEvent.click(visit);
   expect(bookTask).toHaveBeenCalledWith(expect.objectContaining({ taskId: "t1", visit: { date: "2099-11-27", time: "13:00" } }));
 });
 
@@ -66,7 +69,7 @@ it("only says when the visit is to somebody who can only read", () => {
   member.role = "read_only";
   render(<InlineWhen clock={{ ...clock, timeZone: "America/Toronto" }} task={{ ...task, scheduled_at: "2099-11-27T18:00:00Z" }} />);
   member.role = "member";
-  expect(screen.getByText(/^Booked Nov 27, 2099/)).toBeInstanceOf(Element);
+  expect(screen.getByText(/^Nov 27, 2099/)).toBeInstanceOf(Element);
   expect(screen.queryByRole("button")).toBeNull();
 });
 
