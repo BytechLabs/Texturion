@@ -2093,7 +2093,7 @@ private struct ConversationRow: View {
                                 .lineLimit(compact && !largeText ? 1 : 2)
                         }
                     }
-                    if row.last_outbound_failed_at != nil, !isFailedTextLast {
+                    if row.last_outbound_failed_at != nil, !isFailedTextLast, outboxBlocked == nil {
                         failedTextLabel("inbox.rowTextNotDelivered")
                     }
                     if let outboxBlocked {

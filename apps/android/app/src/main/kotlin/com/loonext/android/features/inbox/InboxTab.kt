@@ -2422,7 +2422,7 @@ private fun ConversationRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (hasFailedText && !failedIsLast) Row(
+            if (hasFailedText && !failedIsLast && outboxBlocked == null) Row(
                 Modifier.padding(top = 3.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,

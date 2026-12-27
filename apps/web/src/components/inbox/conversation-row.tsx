@@ -202,7 +202,7 @@ function ConversationRowView({
   // In front of the words only when they are the ones that failed. Beside the
   // customer's own words it would read as theirs.
   const notDelivered = hasFailedText && snippet?.direction === "outbound" ? t("inbox.rowNotDelivered") : null;
-  const earlierNotDelivered = hasFailedText && !notDelivered ? t("inbox.rowTextNotDelivered") : null;
+  const earlierNotDelivered = hasFailedText && !notDelivered && unsent === null ? t("inbox.rowTextNotDelivered") : null;
   const isSending = sendingKeys.length > 0;
   const unsentState = unsentIsNote
     ? t(isSending ? "common.saving" : "thread.noteNotSaved")
