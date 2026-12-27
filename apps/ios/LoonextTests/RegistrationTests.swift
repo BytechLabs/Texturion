@@ -125,7 +125,16 @@ final class RegistrationTests: XCTestCase {
         try await picture(
             "register sent",
             #"""
-            {"brand":{"id":"b","kind":"brand","status":"submitted","sole_proprietor":true},
+            {"brand":{"id":"b","kind":"brand","status":"submitted","submitted_at":"2026-12-24T17:00:00Z"},
+            "campaign":{"id":"c","kind":"campaign","status":"draft"}}
+            """#,
+            waitsFor: "GET /v1/registration"
+        )
+        try await picture(
+            "register waiting for the code",
+            #"""
+            {"brand":{"id":"b","kind":"brand","status":"submitted","sole_proprietor":true,
+            "data":{"mobilePhone":"+15125550100"}},
             "campaign":{"id":"c","kind":"campaign","status":"draft"}}
             """#,
             waitsFor: "GET /v1/registration"

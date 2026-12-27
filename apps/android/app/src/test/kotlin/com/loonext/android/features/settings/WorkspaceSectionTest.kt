@@ -1,5 +1,7 @@
 package com.loonext.android.features.settings
 
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,6 +77,10 @@ class WorkspaceSectionTest {
 
     private var registration = """{"brand":null,"campaign":null}"""
     private var openedNumbers = false
+    private var role by mutableStateOf(MemberRole.OWNER)
+    private var fields = "[]"
+    private val fieldSaves = CopyOnWriteArrayList<String>()
+    private val window by lazy { WindowReader(compose) }
 
     private fun router() = object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse =
@@ -85,7 +91,14 @@ class WorkspaceSectionTest {
                     MockResponse(body = JsonObject(companyJson() + Json.parseToJsonElement(patch).jsonObject).toString())
                 }
                 "GET /v1/registration" -> MockResponse(body = registration)
-                "GET /v1/contact-fields" -> MockResponse(body = """{"data":[],"cap":10}""")
+                "GET /v1/contact-fields" -> MockResponse(body = """{"data":$fields,"cap":10}""")
+                "PUT /v1/contact-fields" -> {
+                    val body = request.body?.utf8().orEmpty()
+                    fieldSaves += body
+                    MockResponse(
+                        body = """{"data":${Json.parseToJsonElement(body).jsonObject.getValue("fields")},"cap":10}""",
+                    )
+                }
                 else -> MockResponse(code = 404, body = "{}")
             }
     }
@@ -129,7 +142,7 @@ class WorkspaceSectionTest {
     }
 
     private fun render() {
-        val scope = SettingsScope(
+        fun scope() = SettingsScope(
             graph = graph,
             repo = SettingsRepository(
                 ApiClient(
@@ -145,14 +158,14 @@ class WorkspaceSectionTest {
             ),
             companyId = "c1",
             me = Me(user_id = "user-1", display_name = "Dana", memberships = emptyList()),
-            role = MemberRole.OWNER,
+            role = role,
             showMessage = {},
         )
         compose.setContent {
             MaterialTheme {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     WorkspaceSection(
-                        scope,
+                        scope(),
                         company,
                         onCompanyUpdated = { company = it },
                         onOpenNumbers = { openedNumbers = true },
@@ -245,9 +258,85 @@ class WorkspaceSectionTest {
         registration = """{"brand":{"kind":"brand","status":"approved","sole_proprietor":false,"data":{"companyName":"Northside Plumbing Inc."}},"campaign":null}"""
         render()
         awaitUntil("the legal name") { count("Northside Plumbing Inc.") > 0 }
+        assertEquals(0, count(en("settingsMore.manageRegistration")))
 
+        press(en("settingsMore.businessIdCard"))
         press(en("settingsMore.manageRegistration"))
 
         assertEquals(true, openedNumbers)
+    }
+
+    private val gateCode = """{"key":"gate_code","label":"Gate code","kind":"text","options":null,"position":0}"""
+
+    private fun savedFields() = fieldSaves.map { body ->
+        Json.parseToJsonElement(body).jsonObject.getValue("fields").jsonArray.map {
+            it.jsonObject.getValue("key").jsonPrimitive.content to it.jsonObject.getValue("label").jsonPrimitive.content
+        }
+    }
+
+    @Test
+    fun `a new field is saved beside the ones there are`() {
+        fields = "[$gateCode]"
+        render()
+        awaitUntil("the field") { count("Gate code") > 0 }
+        assertEquals("nothing to explain once there is one", 0, count(en("settings.contactFieldsIntro")))
+
+        compose.onNodeWithText(en("settings.contactFieldsAdd")).performScrollTo()
+        window.pressOnPage(en("settings.contactFieldsAdd"))
+        window.waitUntil("the form") { window.shows(en("settings.contactFieldsPrivacy")) }
+        window.type("Gate code")
+        window.press(en("common.save"))
+        window.waitUntil("the refusal") { window.shows(en("settings.contactFieldsNameTaken")) }
+        window.type("Boiler model")
+        window.press(en("common.save"))
+
+        window.waitUntil("the save") { fieldSaves.isNotEmpty() }
+        assertEquals(listOf(listOf("gate_code" to "Gate code", "boiler_model" to "Boiler model")), savedFields())
+    }
+
+    @Test
+    fun `a renamed field keeps the key its answers are stored under`() {
+        fields = "[$gateCode]"
+        render()
+        awaitUntil("the field") { count("Gate code") > 0 }
+
+        compose.onNodeWithText("Gate code").performScrollTo()
+        window.pressOnPage("Gate code" + en("settings.contactFieldKindText"))
+        window.waitUntil("the form") { window.canPress(en("common.save")) }
+        window.type("Side gate code")
+        window.press(en("common.save"))
+
+        window.waitUntil("the save") { fieldSaves.isNotEmpty() }
+        assertEquals(listOf(listOf("gate_code" to "Side gate code")), savedFields())
+    }
+
+    @Test
+    fun `removing a field asks first`() {
+        fields = "[$gateCode]"
+        render()
+        awaitUntil("the field") { count("Gate code") > 0 }
+
+        compose.onNodeWithText("Gate code").performScrollTo()
+        window.pressOnPage("Gate code" + en("settings.contactFieldKindText"))
+        window.waitUntil("the form") { window.canPress(en("settings.contactFieldsRemove")) }
+        window.press(en("settings.contactFieldsRemove"))
+        window.waitUntil("the question") { window.shows(en("settings.contactFieldsDeleteWarning")) }
+        assertEquals(emptyList<String>(), fieldSaves.toList())
+        window.press(en("settings.contactFieldsRemove"))
+
+        window.waitUntil("the save") { fieldSaves.isNotEmpty() }
+        assertEquals(listOf(emptyList<Pair<String, String>>()), savedFields())
+    }
+
+    @Test
+    fun `an admin can take a copy but not close the workspace, and a bookkeeper neither`() {
+        role = MemberRole.ADMIN
+        render()
+        assertEquals(1, count(en("settingsMore.exportDataTitle")))
+        assertEquals(0, count(en("settings.closeWorkspaceTitle")))
+
+        role = MemberRole.BOOKKEEPER
+        compose.waitForIdle()
+        assertEquals(0, count(en("settingsMore.exportDataTitle")))
     }
 }

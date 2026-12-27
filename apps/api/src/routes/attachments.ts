@@ -1498,7 +1498,8 @@ export interface SignRequest {
   contentType: string | null | undefined;
 }
 
-export type SignResult = { url: string; expiresAt: string } | { error: string };
+/** `isGone`: Storage answered, and the object isn't there. Asking again changes nothing. */
+export type SignResult = { url: string; expiresAt: string } | { error: string; isGone: boolean };
 
 /**
  * Mint short-lived signed Storage URLs (D19 §2.5 / §7): one createSignedUrls
@@ -1550,7 +1551,7 @@ export async function signObjects(
           path,
           entry?.signedUrl
             ? { url: entry.signedUrl, expiresAt }
-            : { error: error?.message ?? entry?.error ?? "no URL" },
+            : { error: error?.message ?? entry?.error ?? "no URL", isGone: Boolean(!error && entry?.error) },
         );
       }
       answers.set(key, byPath);
@@ -1559,6 +1560,6 @@ export async function signObjects(
 
   return requests.map(
     (request, index) =>
-      answers.get(groupKeys[index])?.get(request.path) ?? { error: "no URL" },
+      answers.get(groupKeys[index])?.get(request.path) ?? { error: "no URL", isGone: false },
   );
 }

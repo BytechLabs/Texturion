@@ -83,8 +83,8 @@ import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.net.asRecordId
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.model.canDeleteRecords
-import com.loonext.android.core.update.UpdatePrompt
-import com.loonext.android.core.update.UpdateState
+import com.loonext.android.core.update.UpdateNotice
+import com.loonext.android.core.update.Updates
 import com.loonext.android.features.contacts.showContactTrashUndo
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.features.auth.AuthCallbacks
@@ -452,13 +452,9 @@ class MainActivity : FragmentActivity() {
                         // inbox — the gate turns the card off itself instead.
                         AppLockGate(graph.prefs) {
                             Root(graph, deepLinks)
-                            // #339: ambient when an update is merely available; a full
-                            // stop only below the server-set floor (D71). Last in the
-                            // stack so the block genuinely covers everything.
-                            val updateState by graph.updates.state
-                                .collectAsStateWithLifecycle(initialValue = UpdateState())
-                            LaunchedEffect(Unit) { graph.updates.refresh() }
-                            UpdatePrompt(updateState)
+                            // #339: a full stop, only below the server-set floor (D71).
+                            // Last in the stack so it genuinely covers everything.
+                            Updates(graph.updates, graph.playUpdates)
                         }
                     }
                 }
@@ -982,7 +978,8 @@ private fun ReadyShell(
                     }
                     val setupStep = hydratedMe.company?.registration?.completion_step
                     RegistrationSetupBanner(setupStep, role) { push(Overlay.Registration) }
-                    NumberNeedsYouBanner(whatNeedsYou(hydratedMe.company, role)) { need ->
+                    val whatNeedsYou = whatNeedsYou(hydratedMe.company, role)
+                    NumberNeedsYouBanner(whatNeedsYou) { need ->
                         push(
                             when {
                                 need.kind == PAYMENT_FAILED -> Overlay.Settings(SettingsSection.Billing)
@@ -990,6 +987,10 @@ private fun ReadyShell(
                                 else -> Overlay.Settings(SettingsSection.Numbers, NEEDS_YOU_ANCHOR)
                             },
                         )
+                    }
+                    // One notice at a time, and the business comes first.
+                    if (whatNeedsYou == null && setupStep == null && hydratedMe.company?.mfa_setup?.enrolled != false) {
+                        UpdateNotice(graph.updates, graph.playUpdates)
                     }
                 },
                 floatingAction = if (tab == ShellTab.Inbox) {
@@ -1267,7 +1268,7 @@ private fun ReadyShell(
                     }
 
                     Overlay.Registration -> OverlayScaffold(
-                        t("settingsMore.textingRegistration"),
+                        t("settingsMore.regSectionTitle"),
                         onBack = { pop() },
                     ) {
                         RegistrationScreen(graph = graph, companyId = companyId, me = hydratedMe, modifier = it)

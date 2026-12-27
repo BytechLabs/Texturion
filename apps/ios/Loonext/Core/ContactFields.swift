@@ -29,14 +29,14 @@ enum ContactFields {
     /// own support burden and its own way of being wrong.
     static let kinds = ["text", "number", "date", "select", "checkbox"]
 
-    /// What each type is called on screen.
-    static func kindLabel(_ kind: String) -> String {
+    /// The catalogue key for what each type is called on screen.
+    static func kindKey(_ kind: String) -> String {
         switch kind {
-        case "number": return "Number"
-        case "date": return "Date"
-        case "select": return "Dropdown"
-        case "checkbox": return "Yes / no"
-        default: return "Text"
+        case "number": return "settings.contactFieldKindNumber"
+        case "date": return "settings.contactFieldKindDate"
+        case "select": return "settings.contactFieldKindSelect"
+        case "checkbox": return "settings.contactFieldKindCheckbox"
+        default: return "settings.contactFieldKindText"
         }
     }
 

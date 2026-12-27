@@ -535,36 +535,44 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
     expect(signedObjects(sb)).toEqual([`attachments/${COMPANY_ID}/note/n/same.png`]);
   });
 
-  it("fails the page when Storage cannot sign one of its objects", async () => {
+  /** Two photos on notes: `gone.png` has no object in Storage, `here.png` has. */
+  async function openWithOneLost(sign: (paths: string[]) => unknown) {
     const sb = memberStub();
     sb.on("GET", "/rest/v1/message_attachments", () => []);
-    sb.on("POST", FILES_RPC, () => [
-      {
-        id: "20000000-0000-4000-8000-000000000002",
+    sb.on("POST", FILES_RPC, () =>
+      ["gone.png", "here.png"].map((name, index) => ({
+        id: `20000000-0000-4000-8000-00000000000${index}`,
         owner_type: "note",
-        storage_path: `${COMPANY_ID}/note/n/gone.png`,
-        file_name: "gone.png",
+        storage_path: `${COMPANY_ID}/note/n/${name}`,
+        file_name: name,
         content_type: "image/png",
         size_bytes: 1,
-        created_at: "2026-07-02T13:00:00+00:00",
-      },
-    ]);
-    sb.on("POST", /^\/storage\/v1\/object\/sign\/[^/]+$/, (call) =>
-      (call.body as { paths: string[] }).paths.map((path) => ({
-        error: "Either the object does not exist",
-        path,
-        signedURL: null,
+        created_at: `2026-07-0${index + 1}T13:00:00+00:00`,
       })),
     );
+    sb.on("POST", /^\/storage\/v1\/object\/sign\/[^/]+$/, (call) => sign((call.body as { paths: string[] }).paths));
     stubFetch(jwksRoute(auth), sb.route);
+    return apiRequest(app, env, await auth.token(), `/v1/conversations/${CONV_ID}/attachments`, { companyId: COMPANY_ID });
+  }
 
-    const res = await apiRequest(
-      app,
-      env,
-      await auth.token(),
-      `/v1/conversations/${CONV_ID}/attachments`,
-      { companyId: COMPANY_ID },
+  it("shows the other photos when one object is lost", async () => {
+    const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
+    const res = await openWithOneLost((paths) =>
+      paths.map((path) =>
+        path.endsWith("gone.png")
+          ? { error: "Either the object does not exist or you do not have access to it", path, signedURL: null }
+          : { error: null, path, signedURL: `/object/sign/attachments/${path}?token=sig` },
+      ),
     );
+    expect(res.status).toBe(200);
+    const body = await res.json<{ data: { file_name: string }[] }>();
+    expect(body.data.map((file) => file.file_name)).toEqual(["here.png"]);
+    expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
+  });
+
+  it("fails the page when Storage itself doesn't answer, so nobody thinks the photos are lost", async () => {
+    const res = await openWithOneLost(() => new Response("{}", { status: 503 }));
     expect(res.status).toBe(500);
   });
 });

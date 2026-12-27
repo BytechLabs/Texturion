@@ -16,8 +16,8 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.ConfirmDialog
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LinkButton
-import com.loonext.android.ui.common.SecondaryButton
 import kotlinx.coroutines.launch
 
 private const val CLOSE_WORKSPACE = "close_workspace"
@@ -30,7 +30,7 @@ private val CONSEQUENCES = listOf(
 
 /** The owner ends the business's account, once the server has checked who is asking. */
 @Composable
-internal fun CloseWorkspaceCard(scope: SettingsScope, workspaceName: String, onClosed: () -> Unit) {
+internal fun CloseWorkspaceRow(scope: SettingsScope, workspaceName: String, onClosed: () -> Unit) {
     var isAsking by remember { mutableStateOf(false) }
     var proof by remember { mutableStateOf<HandoverProof?>(null) }
     var codeRejected by remember { mutableStateOf(false) }
@@ -66,12 +66,8 @@ internal fun CloseWorkspaceCard(scope: SettingsScope, workspaceName: String, onC
         }
     }
 
-    SettingsCard(
-        anchor = "close-workspace",
-        title = t("settings.closeWorkspaceTitle"),
-        description = t("settings.closeWorkspaceDescription"),
-    ) {
-        SecondaryButton(onClick = { isAsking = true }) { Text(t("settings.closeWorkspaceAction")) }
+    SettingsRowAnchor("close-workspace") {
+        ItemRow(t("settings.closeWorkspaceTitle"), onOpen = { isAsking = true })
     }
 
     val pending = proof
@@ -132,7 +128,7 @@ private fun CloseWorkspaceDialog(
                 CONSEQUENCES.forEach {
                     Text(t(it), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 10.dp))
                 }
-                // The export card is right above this one.
+                // The export is the row right above this one.
                 LinkButton(onClick = onKeep, enabled = !isClosing) {
                     Text(t("settings.closeWorkspaceExportFirst"))
                 }
