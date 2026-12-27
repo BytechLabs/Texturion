@@ -543,6 +543,7 @@ export function Composer({
   // count) — rendered above the pill, replaced or cleared on the next intake.
   const [mediaErrors, setMediaErrors] = useState<string[]>([]);
   const noteStage = useStagedFiles();
+  const { restore: restoreNoteFiles } = noteStage;
   /**
    * #294: whether these photos are the before or the after.
    *
@@ -633,13 +634,15 @@ export function Composer({
   useEffect(() => onComposerDraftRestored(conversationId, (draft) => {
     const box = draftRef.current;
     const isEmpty = box.text.trim() === "" && attachmentsRef.current.length === 0 && noteStage.files.length === 0;
-    if (!isEmpty) return box.mode === draft.mode && box.text === draft.text;
+    if (!isEmpty) return draft.files.length === 0 && box.mode === draft.mode && box.text === draft.text;
     setText(draft.text);
     setMode(draft.mode);
     setPicked([...draft.mentions]);
+    setWorkPhase(draft.workPhase);
+    restoreNoteFiles(draft.files.map((file) => ({ id: crypto.randomUUID(), file })));
     if (draft.mode === "sms") textareaRef.current?.focus();
     return true;
-  }), [conversationId, noteStage.files.length, textareaRef]);
+  }), [conversationId, noteStage.files.length, restoreNoteFiles, textareaRef]);
   useEffect(() => onSendAgain(conversationId, (body) => {
     if (noteOnly) return;
     if (draftRef.current.text.trim() !== "" || attachments.length > 0 || noteStage.files.length > 0) {

@@ -11874,4 +11874,4 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 - **The menu every text has** copies it, puts it back into an empty box to change it, or deletes it, with Undo.
 - **The inbox row says the same**, without the time of the text before it.
 - A notice appears only when the conversation isn't open.
-- **A note for the crew does the same**, in its own yellow: "Saving...", then "Not saved" with "Save again". It never shares a button with a text to the customer.
+- **A note for the crew does the same**, in its own yellow: "Saving...", then "Not saved" with "Save again". It never shares a button with a text to the customer. One that can never be saved as it stands says why and has "Edit", which puts its words and files back in the box.

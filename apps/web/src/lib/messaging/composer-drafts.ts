@@ -149,6 +149,8 @@ interface ReturnedDraft {
   text: string;
   mode: ComposerDraftMode;
   mentions: readonly StoredMention[];
+  workPhase: WorkPhase | null;
+  files: readonly File[];
 }
 
 /** False when other words are in the box: they stay, and these need another place. */
@@ -156,13 +158,13 @@ export function restoreComposerDraft(
   conversationId: string,
   text: string,
   mode: ComposerDraftMode,
-  mentions: readonly StoredMention[] = [],
+  { mentions = [], workPhase = null, files = [] }: Partial<Pick<ReturnedDraft, "mentions" | "workPhase" | "files">> = {},
 ): boolean {
   const current = loadDraft(conversationId);
   if (current.trim() !== "" && current !== text) return false;
   // Asked first: the box on screen is ahead of storage, which is written a moment after typing.
   const taken = window.dispatchEvent(new CustomEvent<ReturnedDraft>(DRAFT_RESTORED, {
-    detail: { conversationId, text, mode, mentions },
+    detail: { conversationId, text, mode, mentions, workPhase, files },
     cancelable: true,
   }));
   if (!taken) return false;
@@ -353,6 +355,8 @@ export interface UnansweredText {
   failed?: true;
   /** Why the server refused it. */
   reason?: string;
+  /** The server will never take it as it stands, so its words have to change first. */
+  refused?: true;
   /** It is a note for the crew. No customer may ever get it. */
   note?: UnsavedNote;
 }
@@ -467,11 +471,11 @@ export function addUnansweredText(userId: string, conversationId: string, text: 
 }
 
 /** It did not go out, and why if the server said. True when the conversation is open, so it is on screen. */
-export function markTextFailed(userId: string, conversationId: string, key: string, reason?: string): boolean {
+export function markTextFailed(userId: string, conversationId: string, key: string, reason?: string, refused?: true): boolean {
   const texts = loadUnansweredTexts(userId, conversationId);
   if (!texts.some((text) => text.key === key)) return false;
   writeUnansweredTexts(userId, conversationId, texts.map((text) =>
-    text.key === key ? { ...text, failed: true, reason } : text));
+    text.key === key ? { ...text, failed: true, reason, refused } : text));
   return [...attemptWatchers.values()].includes(conversationId);
 }
 

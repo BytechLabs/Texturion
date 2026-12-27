@@ -1,7 +1,7 @@
 "use client";
 
 import { Copy, Pencil, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { ApiError } from "@/lib/api/error";
 import { useMessages, useSendingKeys, useSendMessage } from "@/lib/api/messages";
 import { useActiveCompany } from "@/lib/company/provider";
 import {
+  filesOfUnsavedNote,
   loadUnansweredTexts,
   markTextFailed,
   putBackUnansweredText,
@@ -136,8 +137,13 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
 
   /** Back into the box, unless something else is being written there. */
   function edit(text: UnansweredText) {
-    if (restoreComposerDraft(conversationId, text.body, text.note ? "note" : "sms", text.note?.mentions)) removeUnansweredText(userId, conversationId, text.key);
-    else toast.info(t("thread.finishCurrentDraft"));
+    const files = filesOfUnsavedNote(text.key);
+    if (!restoreComposerDraft(conversationId, text.body, text.note ? "note" : "sms", { ...text.note, files })) {
+      toast.info(t("thread.finishCurrentDraft"));
+      return;
+    }
+    removeUnansweredText(userId, conversationId, text.key);
+    if (text.note && files.length < text.note.fileCount) toast.info(t("thread.noteFilesGone"));
   }
 
   function remove(text: UnansweredText) {
@@ -172,8 +178,8 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
       label: t("thread.editFailedDraft"),
       icon: Pencil,
       group: "primary",
-      // Its photos can't go back into the box, so those texts are sent again or deleted.
-      allowed: text.note ? text.note.fileCount === 0 : canSend && text.media.length === 0,
+      // A text's photos can't go back into the box, so it is sent again or deleted.
+      allowed: text.note !== undefined || (canSend && text.media.length === 0),
       onSelect: () => edit(text),
     },
     {
@@ -212,6 +218,8 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
   /** What failed, with one button for all of it. A note never shares it with a text to the customer. */
   const failures = (these: UnansweredText[], state: string, button: React.ReactNode) => {
     const hasNew = these.some((text) => text.key === justFailed);
+    // One that says why stands in the place of "Not sent", which would only repeat it.
+    const onlyReason = these.length === 1 ? these[0].reason : undefined;
     return (
       <>
         <ul className="flex w-full flex-col items-end gap-2">
@@ -223,14 +231,14 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
                   <RecordHoverMenu actions={actionsFor(text)} label={t("thread.moreActions")} />
                 </div>
               </RecordPressMenu>
-              {text.reason && (
+              {text.reason && !onlyReason && (
                 <span className="px-1 text-right text-[13px] text-app-clay">{text.reason}</span>
               )}
             </li>
           ))}
         </ul>
-        <div ref={hasNew ? failedRef : undefined} className="flex min-h-8 items-center gap-2 px-1 text-[13px]">
-          <span role={hasNew ? "alert" : "status"} className="text-app-clay">{state}</span>
+        <div ref={hasNew ? failedRef : undefined} className="flex min-h-8 items-center justify-end gap-2 px-1 text-[13px]">
+          <span role={hasNew ? "alert" : "status"} className="min-w-0 text-right text-app-clay">{onlyReason ?? state}</span>
           {button}
         </div>
       </>
@@ -238,31 +246,45 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
   };
 
   const failedTexts = failed.filter((text) => !text.note);
-  const failedNotes = failed.filter((text) => text.note);
+  const refusedNotes = failed.filter((text) => text.note && text.refused);
+  const failedNotes = failed.filter((text) => text.note && !text.refused);
+  const onTheirWay = [
+    { texts: sending.filter((text) => !text.note), state: t("thread.deliverySending") },
+    { texts: sending.filter((text) => text.note), state: t("common.saving") },
+  ].filter((group) => group.texts.length > 0);
   return (
     <div className="mx-auto flex w-full max-w-[42rem] flex-col items-end gap-1.5 pt-2">
       {failedTexts.length > 0 && failures(failedTexts, t("thread.outboxNotSent"),
         canSend && (
-          <Button type="button" variant="outline" size="sm" className="text-app-ink" onClick={() => void sendAgain(failedTexts)}>
+          <Button type="button" variant="outline" size="sm" className="shrink-0 text-app-ink" onClick={() => void sendAgain(failedTexts)}>
             {t("thread.sendAgain")}
           </Button>
         ))}
       {failedNotes.length > 0 && failures(failedNotes, t("thread.noteNotSaved"),
-        <Button type="button" variant="outline" size="sm" className="text-app-ink" onClick={() => void saveAgain(failedNotes)}>
+        <Button type="button" variant="outline" size="sm" className="shrink-0 text-app-ink" onClick={() => void saveAgain(failedNotes)}>
           {t("thread.noteSaveAgain")}
         </Button>)}
-      {sending.length > 0 && (
-        <>
+      {refusedNotes.map((note) => (
+        <Fragment key={note.key}>
+          {failures([note], t("thread.noteNotSaved"),
+            <Button type="button" variant="outline" size="sm" className="shrink-0 text-app-ink" onClick={() => edit(note)}>
+              {t("thread.editFailedDraft")}
+            </Button>)}
+        </Fragment>
+      ))}
+      {onTheirWay.map(({ texts: these, state }, index) => (
+        <Fragment key={state}>
           <ul className="flex w-full flex-col items-end gap-2">
-            {sending.map((text) => (
-              <li key={text.key} className="flex w-full flex-col items-end">{bubble(text, false)}</li>
+            {these.map((text) => (
+              // As wide as beside the menu button it gets once it is saved or fails.
+              <li key={text.key} className={cn("flex w-full flex-col items-end", text.note && "[@media(hover:hover)]:pl-[26px]")}>{bubble(text, false)}</li>
             ))}
           </ul>
-          <div ref={sendingRef} role="status" className="flex min-h-8 items-center px-1 text-[13px] text-app-muted">
-            {t(sending.every((text) => text.note) ? "common.saving" : "thread.deliverySending")}
+          <div ref={index === onTheirWay.length - 1 ? sendingRef : undefined} role="status" className="flex min-h-8 items-center px-1 text-[13px] text-app-muted">
+            {state}
           </div>
-        </>
-      )}
+        </Fragment>
+      ))}
     </div>
   );
 }
