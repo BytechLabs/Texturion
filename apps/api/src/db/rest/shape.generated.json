@@ -1,5 +1,6 @@
 {
   "primaryKeys": {
+    "alert_email_days": ["day"],
     "alert_escalations": ["id"],
     "api_keys": ["id"],
     "appointment_reminder_rules": ["id"],
@@ -46,6 +47,7 @@
     "egress_events": ["id"],
     "email_events": ["id"],
     "email_ledger": ["company_id","email_key"],
+    "email_sends": ["key"],
     "email_suppressions": ["email"],
     "feature_flag_overrides": ["key","company_id"],
     "feature_flags": ["key"],
@@ -462,6 +464,7 @@
     "api_claim_due_calendar_pulls": [{"args":[["p_worker_id","text",false],["p_limit","integer",true],["p_lease_seconds","integer",true]],"set":true,"saves":true,"returns":"row","table":"calendar_connections"}],
     "api_claim_due_notifications": [{"args":[["p_now","timestamp with time zone",true],["p_limit","integer",true]],"set":true,"saves":true,"returns":"row","table":"pending_notifications"}],
     "api_claim_due_scheduled_messages": [{"args":[["p_now","timestamp with time zone",false],["p_limit","integer",false],["p_lease_seconds","integer",true]],"set":false,"saves":true,"returns":"value","table":null}],
+    "api_claim_email_send": [{"args":[["p_key","text",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_claim_inbound_line": [{"args":[["p_company_id","uuid",false],["p_phone_number_id","uuid",false],["p_call_session_id","text",false],["p_caller_e164","text",false],["p_window_start","timestamp with time zone",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_claim_job_rating": [{"args":[["p_company_id","uuid",false],["p_task_id","uuid",false],["p_conversation_id","uuid",false],["p_contact_id","uuid",false],["p_rated_user_id","uuid",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_claim_lead_chases": [{"args":[["p_conversation_ids","uuid[]",false],["p_from_level","smallint",false]],"set":false,"saves":true,"returns":"value","table":null}],
@@ -495,6 +498,7 @@
     "api_contact_number_owners": [{"args":[["p_company_id","uuid",false],["p_numbers","text[]",false]],"set":true,"saves":false,"returns":"row","table":null}],
     "api_contact_timeline": [{"args":[["p_company_id","uuid",false],["p_contact_id","uuid",false],["p_limit","integer",true],["p_before_ts","timestamp with time zone",true],["p_before_id","uuid",true],["p_hidden_number_ids","uuid[]",true]],"set":true,"saves":false,"returns":"value","table":null}],
     "api_conversation_files": [{"args":[["p_company_id","uuid",false],["p_conversation_id","uuid",false],["p_limit","integer",false],["p_before_ts","timestamp with time zone",true],["p_before_id","uuid",true]],"set":true,"saves":false,"returns":"row","table":null}],
+    "api_count_alert_emails": [{"args":[["p_count","integer",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_create_calendar_oauth_state": [{"args":[["p_company_id","uuid",false],["p_user_id","uuid",false],["p_provider","text",false],["p_state_hash","text",false],["p_verifier_ciphertext","text",false],["p_verifier_iv","text",false],["p_verifier_key_version","text",false],["p_redirect_uri","text",false],["p_return_to","text",false],["p_expires_at","timestamp with time zone",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_create_company": [{"args":[["p_owner_user_id","uuid",false],["p_name","text",false],["p_country","text",false],["p_requested_area_code","text",false],["p_us_texting_enabled","boolean",false],["p_timezone","text",true]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_create_invite": [{"args":[["p_company_id","uuid",false],["p_invited_by","uuid",false],["p_email","text",false],["p_role","member_role",false],["p_note","text",false],["p_plan","text",false],["p_seats","integer",false],["p_resend_invite_id","uuid",true],["p_token_hash","text",true],["p_name","text",true]],"set":false,"saves":true,"returns":"value","table":null}],
@@ -528,6 +532,7 @@
     "api_find_thread_messages": [{"args":[["p_company","uuid",false],["p_thread","uuid",false],["p_query","text",false]],"set":true,"saves":false,"returns":"row","table":null}],
     "api_finish_calendar_visit_sync": [{"args":[["p_connection_id","uuid",false],["p_worker_id","text",false],["p_generation","bigint",false],["p_more","boolean",false],["p_retry_seconds","integer",true],["p_error_code","text",true]],"set":false,"saves":true,"returns":"void","table":null}],
     "api_finish_customer_erasure": [{"args":[["p_company","uuid",false],["p_contact","uuid",false]],"set":false,"saves":true,"returns":"value","table":null}],
+    "api_finish_email_send": [{"args":[["p_key","text",false],["p_message_id","text",false]],"set":false,"saves":true,"returns":"void","table":null}],
     "api_fire_scheduled_message": [{"args":[["p_id","uuid",false],["p_segments_estimate","integer",false],["p_claimed_at","timestamp with time zone",true]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_for_you": [{"args":[["p_company_id","uuid",false],["p_user_id","uuid",false],["p_now","timestamp with time zone",false],["p_limit","integer",true],["p_hidden_number_ids","uuid[]",true]],"set":false,"saves":false,"returns":"value","table":null}],
     "api_for_you_by_line": [{"args":[["p_company_id","uuid",false],["p_user_id","uuid",false],["p_now","timestamp with time zone",false],["p_limit","integer",false],["p_hidden_number_ids","uuid[]",false],["p_phone_number_id","uuid",false]],"set":false,"saves":false,"returns":"value","table":null}],

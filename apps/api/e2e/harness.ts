@@ -263,7 +263,7 @@ export async function startHarness(): Promise<Harness> {
     SUPABASE_SECRET_KEY: secretKey,
     SUPABASE_JWKS_URL: jwks.jwksUrl,
     SIGN_IN_KEYS: jwks.signInKeys,
-    SIGN_IN_SECRET: `${runId} signs nobody in anywhere else`,
+    SIGN_IN_SECRET: `${crypto.randomUUID()} signs nobody in anywhere else`,
     TELNYX_API_KEY: "KEY_E2E_TELNYX",
     TELNYX_PUBLIC_KEY: telnyx.publicKeyB64,
     TELNYX_VOICE_CONNECTION_ID: "2000000000000000001",
