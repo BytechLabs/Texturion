@@ -43,9 +43,9 @@ import com.loonext.android.features.tasks.doneTiming
 import com.loonext.android.features.tasks.groupTasks
 import com.loonext.android.features.tasks.isOverdue
 import com.loonext.android.features.tasks.latestOfEach
+import com.loonext.android.features.tasks.namedTaskTiming
 import com.loonext.android.features.tasks.newestFirst
 import com.loonext.android.features.tasks.taskListKey
-import com.loonext.android.features.tasks.taskTiming
 import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.features.thread.FoldButton
 import com.loonext.android.features.thread.FoldRow
@@ -133,7 +133,7 @@ internal fun ContactTasksSection(
 @Composable
 private fun TaskLine(task: Task, time: TaskWhen?, now: ZonedDateTime, onOpen: (String) -> Unit) {
     val locale = LocalAppLocale.current
-    val timing = if (task.done) doneTiming(task.done_at, now, locale) else time?.let { taskTiming(it, now, locale, isOverdue(task, now)) }
+    val timing = if (task.done) doneTiming(task.done_at, now, locale) else time?.let { namedTaskTiming(it, now, locale, isOverdue(task, now)) }
     PressableLine(onClick = { onOpen(task.id) }) {
         Text(
             task.title,
@@ -145,7 +145,7 @@ private fun TaskLine(task: Task, time: TaskWhen?, now: ZonedDateTime, onOpen: (S
         )
         if (timing != null) {
             Text(
-                timing.visible.replaceFirstChar { it.uppercase() },
+                timing.visible,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (isOverdue(task, now)) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.spokenAs(timing),
