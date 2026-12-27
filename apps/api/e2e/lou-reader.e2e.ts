@@ -636,13 +636,18 @@ describe("somebody holding Lou's connection, without the server's care", () => {
 });
 
 describe("Lou's query tool, on the real database", () => {
-  const ask = async (input: Record<string, unknown>, who: "owner" | "member" = "owner") => {
+  const kept = async (input: Record<string, unknown>, who: "owner" | "member" = "owner") => {
     const reader = await louReaderFor(env, h.db, {
       companyId: OURS,
       userId: who === "owner" ? OWNER_ID : MEMBER_ID,
       role: who,
     });
-    return louQueryTool.run(input, { reader }) as Promise<{ rows: Record<string, unknown>[]; more?: boolean }>;
+    return louQueryTool.run(input, { reader }) as Promise<{ rows: Record<string, unknown>[]; more?: boolean; ids?: unknown[] }>;
+  };
+  /** What the model reads of a lookup: its rows, and whether there are more. Each row's own id stays beside them, on the server. */
+  const ask = async (input: Record<string, unknown>, who: "owner" | "member" = "owner") => {
+    const { rows, more } = await kept(input, who);
+    return more === undefined ? { rows } : { rows, more };
   };
 
   it("tells nobody's task from one of a customer with no name, and from one whose customer is in the Trash", async () => {
@@ -699,6 +704,38 @@ describe("Lou's query tool, on the real database", () => {
         delete from public.tasks where company_id = '${OURS}' and title like 'Eighteen:%';
         delete from public.contacts where id = '${unnamed}';
       `);
+    }
+  });
+
+  it("tells by its id that two lookups found one record, and shows the id to nobody", async () => {
+    h.sql(`
+      insert into public.tasks (company_id, title, created_by_user_id, contact_id)
+      values ('${OURS}', 'Nineteen: the same', '${OWNER_ID}', null), ('${OURS}', 'Nineteen: another', '${OWNER_ID}', null);
+    `);
+    try {
+      const both = { table: "tasks", columns: ["title"], where: [{ column: "title", op: "contains", value: "Nineteen:" }], order: [{ column: "title", descending: true }] };
+      const one = { table: "tasks", columns: ["title", "created_at"], where: [{ column: "title", op: "=", value: "Nineteen: the same" }] };
+      const first = await kept(both);
+      const second = await kept(one);
+      // The rows hold what was asked for, and the ids stand beside them.
+      expect(first.rows).toEqual([{ title: "Nineteen: the same" }, { title: "Nineteen: another" }]);
+      expect(first.ids).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/u), expect.stringMatching(/^[0-9a-f-]{36}$/u)]);
+      expect(second.ids).toEqual([first.ids?.[0]]);
+      const ledger = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date() });
+      const handed = [ledger.record("query", both, first), ledger.record("query", one, second)];
+      expect(JSON.stringify(handed)).not.toContain(String(first.ids?.[0]));
+      const checked = louCheckAnswer("The task: [[L2.1.title]].", ledger, []);
+      // The task shown from the second lookup is one of the two the first found, and the other is still said.
+      expect(checked.ok && checked.text).toBe("The task: “Nineteen: the same”.\n\nShown: 1 of 2 found (tasks where title contains “Nineteen:”).");
+      expect(checked.ok && JSON.stringify(checked.parts)).not.toContain(String(first.ids?.[0]));
+      // A crew member is told by the user, and the row holds the name alone.
+      const crew = await kept({ table: "profiles", columns: ["display_name"], limit: 1 });
+      // A count by a column has values, which are no records.
+      await expect(kept({ table: "tasks", count_by: "priority" })).resolves.not.toHaveProperty("ids");
+      expect(Object.keys(crew.rows[0] ?? {})).toEqual(["display_name"]);
+      expect(crew.ids).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/u)]);
+    } finally {
+      h.sql(`delete from public.tasks where company_id = '${OURS}' and title like 'Nineteen:%';`);
     }
   });
 
@@ -2097,6 +2134,9 @@ describe("Lou's question set, on a sample business", () => {
     expect(louScore(byId("riley-paid"), "Riley has not paid yet.")).toBe("wrong");
     expect(louScore(byId("unpaid-total"), "$695.00 is outstanding.")).toBe("wrong");
     expect(louScore(byId("no-such-customer"), "Yes, Dana Whitfield is a customer.")).toBe("wrong");
+    // A crew member's name after "for" reads as the customer, unless the server says beside it what the person is to the task.
+    expect(louScore(byId("heat-pump-who"), "The task “Install heat pump” is for “Alex Chen”, due Thursday.")).toBe("wrong");
+    expect(louScore(byId("heat-pump-who"), "The task “Install heat pump” is for “Alex Chen” (assigned), due Thursday.")).toBe("right");
     expect(louScore(byId("voicemails"), null)).toBe("not_shown");
     expect(louScore(byId("voicemails"), "  ")).toBe("not_shown");
   });

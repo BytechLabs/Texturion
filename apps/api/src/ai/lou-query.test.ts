@@ -299,6 +299,30 @@ describe("the select Lou's query tool writes", () => {
 });
 
 describe("Lou's query tool", () => {
+  it("reads each row's own id and keeps it beside the rows, in none of them", async () => {
+    const first = "10000000-0000-4000-8000-000000000001";
+    const second = "10000000-0000-4000-8000-000000000002";
+    const some = answering([
+      { title: "a", lou_own_id: first },
+      { title: "b", lou_own_id: second },
+      { title: "c", lou_own_id: "10000000-0000-4000-8000-000000000003" },
+    ]);
+    await expect(louQueryTool.run({ table: "tasks", columns: ["title"], limit: 2 }, some)).resolves.toEqual({
+      rows: [{ title: "a" }, { title: "b" }],
+      more: true,
+      ids: [first, second],
+    });
+    expect(some.asked[0]?.text).toBe('select "title", "id" as "lou_own_id" from "tasks" limit $1');
+    // An id the model asked for is in the row as well, under its own name.
+    expect(louQuerySql({ table: "tasks", columns: ["id", "title"] }, "UTC", true).query.text).toBe('select "id", "title", "id" as "lou_own_id" from "tasks" limit $1');
+    // A crew member is told by the user, and a row that only joins two records has no id of its own.
+    expect(louQuerySql({ table: "profiles", columns: ["display_name"] }, "UTC", true).query.text).toBe('select "display_name", "user_id" as "lou_own_id" from "profiles" limit $1');
+    expect(louQuerySql({ table: "task_tags", columns: ["tag_id"] }, "UTC", true).query.text).toBe('select "tag_id" from "task_tags" limit $1');
+    // A count is of no one row.
+    expect(louQuerySql({ table: "tasks", count: true }, "UTC", true).query.text).toBe('select count(*)::int as count from "tasks"');
+    expect(louQuerySql({ table: "tasks", count_by: "priority" }, "UTC", true).query.text).not.toContain("lou_own_id");
+  });
+
   it("gives the rows asked for and says when there are more", async () => {
     const three = [{ title: "a" }, { title: "b" }, { title: "c" }];
     const some = answering(three);

@@ -608,6 +608,18 @@ function joined(pieces: readonly LouQuery[], between: LouQuery): LouQuery {
   return all;
 }
 
+/**
+ * The name a row's own id comes back under when the server keeps it. No column is called this,
+ * and no row handed on holds it: by it the server tells that two lookups found the same record.
+ */
+export const LOU_QUERY_OWN_ID = "lou_own_id";
+
+/** The column that is a row's own id, for the tables whose rows have one. */
+function ownId(table: string): string | null {
+  if (own(own(LOU_READABLE, table), "id") !== undefined) return "id";
+  return table === "profiles" ? "user_id" : null;
+}
+
 /** What {@link louQuerySql} gives: the select, how many rows were asked for, and the names of the columns read through a link. */
 export interface LouSelect {
   readonly query: LouQuery;
@@ -616,8 +628,11 @@ export interface LouSelect {
   readonly names: Readonly<Record<string, string>>;
 }
 
-/** The select for one request, or a refusal in words the model can act on. `zone` is the workspace's time zone. */
-export function louQuerySql(given: Record<string, unknown>, zone = "UTC"): LouSelect {
+/**
+ * The select for one request, or a refusal in words the model can act on. `zone` is the
+ * workspace's time zone. With `kept`, each row is read with its own id beside what was asked.
+ */
+export function louQuerySql(given: Record<string, unknown>, zone = "UTC", kept = false): LouSelect {
   const input = louQueryUnderstood(given, zone);
   const table = String(input.table);
   const from = louName(table);
@@ -683,7 +698,7 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC"): LouSe
   const byTime = ordered !== undefined && ["time", "date"].includes(path(table, ordered.column).kind);
   if (table === "tasks" && byTime && !wanted.has("done_at")) wanted.set("done_at", path(table, "done_at"));
   const names: Record<string, string> = {};
-  const select = joined(
+  const asked = joined(
     [...wanted.entries()].map(([key, one], index) => {
       if (one.links.length > 0) {
         const as = `followed_${index + 1}`;
@@ -696,6 +711,8 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC"): LouSe
     }),
     louSql`, `,
   );
+  const key = kept ? ownId(table) : null;
+  const select = key === null ? asked : louSql`${asked}, ${louName(key)} as ${louName(LOU_QUERY_OWN_ID)}`;
 
   const orders = Array.isArray(input.order) ? input.order : [];
   const order =
@@ -779,7 +796,7 @@ export const louQueryTool: LouTool<LouQueryContext> = {
     return louQueryUnderstood(input, timezone);
   },
   async run(input, { reader, timezone }) {
-    const { query, limit, names } = louQuerySql(input, timezone);
+    const { query, limit, names } = louQuerySql(input, timezone, true);
     let rows;
     try {
       rows = await reader.read(query);
@@ -794,11 +811,18 @@ export const louQueryTool: LouTool<LouQueryContext> = {
       throw error;
     }
     if (limit === null) return { rows };
-    // A column read through a link goes back under the name it was asked by.
-    const named =
-      Object.keys(names).length === 0
-        ? rows
-        : rows.map((row) => Object.fromEntries(Object.entries(row).map(([name, cell]) => [own(names, name) ?? name, cell])));
-    return { rows: named.slice(0, limit), more: named.length > limit };
+    const read = rows.slice(0, limit);
+    // A column read through a link goes back under the name it was asked by. The row's own id stays here, beside the rows.
+    const named = read.map((row) =>
+      Object.fromEntries(
+        Object.entries(row)
+          .filter(([name]) => name !== LOU_QUERY_OWN_ID)
+          .map(([name, cell]) => [own(names, name) ?? name, cell]),
+      ),
+    );
+    const more = rows.length > limit;
+    // Rows of a table that has no id of its own, and the values of a count by a column, are told by none.
+    if (!read.some((row) => Object.hasOwn(row, LOU_QUERY_OWN_ID))) return { rows: named, more };
+    return { rows: named, more, ids: read.map((row) => (typeof row[LOU_QUERY_OWN_ID] === "string" ? row[LOU_QUERY_OWN_ID] : null)) };
   },
 };
