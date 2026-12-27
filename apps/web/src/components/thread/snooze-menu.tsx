@@ -46,7 +46,6 @@ export function SnoozeDialog({
         </DialogHeader>
         <WhenAndWhy
           kind={kind}
-          onCancel={() => onOpenChange(false)}
           onConfirm={(untilIso, note) => {
             onOpenChange(false);
             onConfirm(untilIso, note);
@@ -58,9 +57,8 @@ export function SnoozeDialog({
 }
 
 /** Mounted only while the dialog is open, so it starts from now and from the ladder it was opened from. */
-function WhenAndWhy({ kind, onCancel, onConfirm }: {
+function WhenAndWhy({ kind, onConfirm }: {
   kind: DeferralKind;
-  onCancel: () => void;
   onConfirm: (untilIso: string, note?: string) => void;
 }) {
   const t = useT();
@@ -88,9 +86,6 @@ function WhenAndWhy({ kind, onCancel, onConfirm }: {
         />
       </div>
       <DialogFooter>
-        <Button variant="ghost" onClick={onCancel}>
-          {t("common.cancel")}
-        </Button>
         <Button
           disabled={!valid}
           onClick={() => {

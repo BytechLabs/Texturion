@@ -259,9 +259,6 @@ function SaveViewDialog({
           )}
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {t("common.cancel")}
-          </Button>
           <Button
             disabled={name.trim() === "" || create.isPending}
             onClick={() => {
@@ -404,11 +401,6 @@ function ManageViewsDialog({
               );
             })}
           </ul>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              {t("common.close")}
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
       <RenameViewDialog view={renaming} surface={surface} onClose={() => setRenaming(null)} />
@@ -475,9 +467,6 @@ function RenameViewDialog({
           )}
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
           <Button
             disabled={name.trim() === "" || update.isPending}
             onClick={() => {

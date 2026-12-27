@@ -277,7 +277,7 @@ describe("fixing a transfer", () => {
     const file = new File(["signed"], "signed.pdf", { type: "application/pdf" });
     fireEvent.change(within(form).getByLabelText("Signed authorization"), { target: { files: [file] } });
     await waitFor(() => expect(send().disabled).toBe(false));
-    fireEvent.click(within(form).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Close" }));
     fireEvent.click(row());
     fireEvent.click(send());
     form = screen.getByRole("dialog");

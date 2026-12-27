@@ -327,12 +327,14 @@ describe("the form", () => {
     ]);
   });
 
-  it("goes back to the connection on Cancel", async () => {
+  it("closes on the cross, its only way out, and changes nothing", async () => {
     show(WORKING);
     await press(/Accounting tool/);
     await press("Edit");
-    await press("Cancel");
-    await expect(choices()).resolves.toContain("Pause");
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    await press("Close");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /Accounting tool/ })).toHaveLength(1);
   });
 
   it("says at the address why it was refused, until the address changes", async () => {
