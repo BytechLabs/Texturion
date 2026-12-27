@@ -778,8 +778,8 @@ export const tasksFr: Translated<typeof tasksEn> = {
   repeatTextEveryVisit: "Envoyer un texto au client avant chaque visite",
   correctionQueued: "{name} sera avisé du changement d’horaire.",
   correctionQueuedAnonymous: "Le client sera avisé du changement d’horaire.",
-  bulkDeletedTellsOne: "Un texto avisera le client que sa visite est annulée.",
-  bulkDeletedTellsMany: "Un texto avisera {count} clients que leur visite est annulée.",
+  bulkDeletedTellsOne: "Un texto avisera le client que sa visite n’aura pas lieu.",
+  bulkDeletedTellsMany: "Un texto avisera {count} clients que leur visite n’aura pas lieu.",
   correctionEdit: "Modifier le texto",
   correctionCancel: "Ne pas envoyer",
 
