@@ -36,6 +36,13 @@ struct ConfirmSheet<Extra: View>: View {
 
     @Environment(\.appLocale) private var appLocale
 
+    /// The sheet is as tall as what it holds: a one line question is a short sheet.
+    @State private var titleHeight: CGFloat = 0
+    @State private var contentHeight: CGFloat = 0
+    @State private var buttonsHeight: CGFloat = 0
+    private let edge: CGFloat = 20
+    private let buttonsGap: CGFloat = 16
+
     init(
         title: String,
         message: String?,
@@ -68,12 +75,21 @@ struct ConfirmSheet<Extra: View>: View {
         dismissLabel ?? AppStrings.translate(appLocale, "common.cancel")
     }
 
+    /// Half a screen until the parts are measured. What is taller than the screen scrolls.
+    private var detents: Set<PresentationDetent> {
+        guard titleHeight > 0, buttonsHeight > 0 else { return [.medium, .large] }
+        let parts = titleHeight + contentHeight + buttonsGap + buttonsHeight
+        return [.height((parts + edge * 2).rounded(.up)), .large]
+    }
+
     var body: some View {
         let dismissText = resolvedDismissLabel
         return VStack(alignment: .leading, spacing: 0) {
             Text(title)
                 .font(.golos(17, weight: .semibold))
                 .foregroundStyle(BrandColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { titleHeight = $0 }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if let message {
@@ -86,7 +102,9 @@ struct ConfirmSheet<Extra: View>: View {
                     InlineError(error)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
             }
+            .scrollBounceBehavior(.basedOnSize)
             HStack {
                 if !dismissText.isEmpty {
                     Button(dismissText) { onDismiss() }
@@ -100,10 +118,12 @@ struct ConfirmSheet<Extra: View>: View {
                 .buttonStyle(.filled(destructive ? BrandColor.destructive : BrandColor.ink))
                 .disabled(!confirmEnabled || pending)
             }
-            .padding(.top, 16)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { buttonsHeight = $0 }
+            .padding(.top, buttonsGap)
         }
-        .padding(20)
-        .presentationDetents([.medium, .large])
+        .padding(edge)
+        .presentationDetents(detents)
         .presentationDragIndicator(.visible)
         // A sheet with no dismiss button must not be swipeable away either, or
         // the hidden button is decoration and the gesture is a silent trap.
