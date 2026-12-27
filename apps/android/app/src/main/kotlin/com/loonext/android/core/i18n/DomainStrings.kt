@@ -94,6 +94,7 @@ object DomainStrings : AppStrings.Section {
 
         // ── What one member reaches on one number, and why (#348/#286) ───────
         "domain.numberAccessCanText" to "Can text",
+        "domain.numberAccessCanRead" to "Can read",
         "domain.numberAccessNoteOnly" to "Read and notes only",
         "domain.numberAccessHidden" to "Hidden",
         // `{role}` is the wire value the rule named — a role, never translated,
@@ -604,9 +605,6 @@ object DomainStrings : AppStrings.Section {
         "domain.twoClocksThere" to "their time",
         "domain.twoClocksHere" to "yours",
         "domain.twoClocksLine" to "{there} their time, {here} yours",
-        // A middot is announced as "middle dot" or skipped entirely, so the
-        // spoken form spells the two facts out.
-        "domain.twoClocksSpoken" to "{there} their time, which is {here} yours",
         "domain.twoClocksChoiceTheirs" to "Their time",
         "domain.twoClocksChoiceYours" to "Your time",
 
@@ -663,7 +661,8 @@ object DomainStrings : AppStrings.Section {
 
         // ── What one member reaches on one number, and why (#348/#286) ───────
         "domain.numberAccessCanText" to "Peut texter",
-        "domain.numberAccessNoteOnly" to "Consultation et notes seulement",
+        "domain.numberAccessCanRead" to "Peut lire",
+        "domain.numberAccessNoteOnly" to "Lecture et notes",
         "domain.numberAccessHidden" to "Masqué",
         "domain.numberAccessRuleNamingYou" to "Une règle qui vous nomme",
         "domain.numberAccessRuleNamingThem" to "Une règle qui nomme cette personne",
@@ -1183,8 +1182,6 @@ object DomainStrings : AppStrings.Section {
         "domain.twoClocksThere" to "à leur heure",
         "domain.twoClocksHere" to "à la vôtre",
         "domain.twoClocksLine" to "{there} à leur heure, {here} à la vôtre",
-        "domain.twoClocksSpoken" to
-            "{there} à leur heure, ce qui fait {here} à la vôtre",
         "domain.twoClocksChoiceTheirs" to "Son heure locale",
         "domain.twoClocksChoiceYours" to "Votre heure locale",
 

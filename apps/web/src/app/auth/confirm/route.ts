@@ -10,10 +10,9 @@ import {
   SWITCH_ACCOUNT_PATH,
 } from "@/lib/auth/email-link";
 import type { HeldSignIn } from "@/lib/auth/email-link";
+import { invitePath } from "@/lib/auth/invite-link";
 import { hasSupabaseSessionCookie } from "@/lib/auth/redirects";
 import { getSupabaseServer, getSupabaseWithoutCookies } from "@/lib/supabase/server";
-
-const INVITE_PATH = /^\/invite\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 type SupabaseServer = Awaited<ReturnType<typeof getSupabaseServer>>;
 type LinkType = "signup" | "invite" | "recovery";
@@ -62,10 +61,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   let target: string | null = null;
   if (type === "signup") {
-    target = "/onboarding";
+    // Somebody who signed up from an invitation goes back to it, not to setting up a business.
+    target = (next?.origin === origin && invitePath(next.pathname)) || "/onboarding";
     if (next?.origin === origin && next.pathname === target) target += next.search;
   } else if (
-    type === "invite" && next?.origin === origin && INVITE_PATH.test(next.pathname)
+    type === "invite" && next?.origin === origin && invitePath(next.pathname)
   ) {
     target = next.pathname;
   } else if (type === "recovery") {
