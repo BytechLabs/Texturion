@@ -1862,7 +1862,7 @@ fun PhotoChipsRow(
     }
 }
 
-/** A staged non-image MMS file: kind icon + name + size + remove (#189). */
+/** A staged non-image MMS file: kind icon + name + remove (#189). */
 @Composable
 private fun StagedMediaChip(
     photo: StagedPhoto,
@@ -1889,23 +1889,13 @@ private fun StagedMediaChip(
             modifier = Modifier.size(IconSize.Small),
         )
         Spacer(Modifier.width(7.dp))
-        Column {
-            Text(
-                name,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 140.dp),
-            )
-            val size = info?.sizeBytes?.let(::stagedSizeLabel)
-            if (size != null) {
-                Text(
-                    size,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        Text(
+            name,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 140.dp),
+        )
         Spacer(Modifier.width(7.dp))
         Icon(
             Icons.Filled.Close,
@@ -2307,19 +2297,12 @@ val MmsKind.icon: ImageVector
         MmsKind.Image, MmsKind.File -> Icons.Outlined.InsertDriveFile
     }
 
-/** Display metadata for one staged MMS item (chips show name + size). */
-data class StagedMediaInfo(val name: String?, val sizeBytes: Long?)
+/** What a staged file's chip shows. */
+data class StagedMediaInfo(val name: String?)
 
 sealed interface MmsStageResult {
     data class Ready(val media: StagedPhoto, val info: StagedMediaInfo) : MmsStageResult
     data class Rejected(val reason: String) : MmsStageResult
-}
-
-/** "312 B" / "48 KB" / "0.9 MB" for staged chips. */
-fun stagedSizeLabel(sizeBytes: Long): String = when {
-    sizeBytes < 1024 -> "$sizeBytes B"
-    sizeBytes < 1024 * 1024 -> "${(sizeBytes + 512) / 1024} KB"
-    else -> String.format(Locale.US, "%.1f MB", sizeBytes / (1024.0 * 1024.0))
 }
 
 /**
@@ -2366,7 +2349,7 @@ suspend fun stageMmsMedia(
             return@withContext when (val result = preparePhoto(context, uri, locale)) {
                 is PhotoPrepResult.Ready -> MmsStageResult.Ready(
                     result.photo,
-                    StagedMediaInfo(name, result.photo.bytes.size.toLong()),
+                    StagedMediaInfo(name),
                 )
 
                 is PhotoPrepResult.Rejected -> MmsStageResult.Rejected(result.reason)
@@ -2417,7 +2400,7 @@ suspend fun stageMmsMedia(
                 contentType = contentType,
                 bytes = bytes,
             ),
-            StagedMediaInfo(name, bytes.size.toLong()),
+            StagedMediaInfo(name),
         )
     }
 
