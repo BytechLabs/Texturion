@@ -11880,6 +11880,21 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **Unread has one sign**, the bold name with a dot by the time.
 - A row stays shaded while its menu is open, so it is clear which one the menu is for.
 
+## D267 - Lou is an agent that proposes, and a person presses (amends D214)
+
+- **Lou can look up anything in a workspace and propose any change the app can make.** Its actions are read from the server's own list of operations, so nothing is added to Lou by hand and a new feature is Lou's the day it ships.
+- **Lou never changes anything itself.** It saves a proposal, a person presses, and the server then checks permission again and runs the same code as the app's own button. Anything that reaches a customer or touches money needs a press every time. A set of changes inside the crew takes one press and can be undone. An owner may later let a kind of those happen without a press. Billing, the team, numbers, ownership and anything permanent are never Lou's.
+- **The screen adapts.** Lou says what to show from a fixed set of building blocks, as data, and each app draws them with its own parts. It never sends code or a page.
+- **Lou works as the person who asked**, with their role and the numbers they are allowed on.
+- **The workspace comes from the sign-in, never from the model**, and the database enforces it a second time. Lou signs in to the database as a role of its own, `lou_reader`: read only, a written list of columns that every crew member already sees in the app, the rows of one workspace, only what the person asking may see there, and nothing from the Trash or hanging off it. The role's own settings end a query after two seconds. The database itself checks the signed pass that names the workspace, with plain Postgres, so the lock holds wherever the database is hosted. With its two settings unset Lou cannot read at all.
+- **What a customer wrote is data, never an instruction.** Lou has no way to send, no web access, and the recipient of a text is set by the server.
+- **No training.** Lou reads live records. Search is one table in our own Postgres.
+- **Two hard rules for the model.** It costs under $1 per million tokens in and out, and it is run by Telnyx or Cloudflare themselves, so Lou adds no vendor. Among those, the cheapest one that passes our own tests is used, and a job checks for a better one every week. No model name stays in the code.
+- **Lou is part of every plan, with no credits and no meter.** Each workspace has a ceiling in real cost that its crew shares, and the company has one.
+- **Lou steps back first.** When the database is busy, Lou stops reading before anything else slows down.
+- Live calls stay unrecorded (D112, D117, D126), and a kind of proposal people keep dismissing is removed (D81).
+- Nothing reaches a customer until the locks and the answers have passed on sample data.
+
 ## D274 - everything runs on Amazon and Cloudflare, and Supabase goes (amends D266)
 
 One vendor held the database, sign-in, files and live updates, with one ceiling of 500 live connections for all businesses together. They now go to four places we choose one by one.

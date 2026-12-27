@@ -87,6 +87,19 @@ const envSchema = z.object({
   SUPABASE_SECRET_KEY: z.string().min(1),
   SUPABASE_JWKS_URL: z.url(),
   /**
+   * Lou's read-only way into the database (ai/lou-reader.ts). BOTH OPTIONAL,
+   * and that is the switch: with either unset Lou cannot read the database at
+   * all. There is no fallback to the server's own connection.
+   *
+   * LOU_DB is a Hyperdrive binding that signs in to Postgres as `lou_reader`,
+   * with query caching OFF: a cached answer would be handed to the next
+   * workspace that asked the same question. LOU_PASS_SIGNING_KEY signs the
+   * pass that names the one workspace, and the database holds the same key to
+   * check it (lou_private.pass_keys).
+   */
+  LOU_DB: hyperdriveSchema.optional(),
+  LOU_PASS_SIGNING_KEY: z.string().min(1).optional(),
+  /**
    * The server's own way into Postgres, as `api_server`, with query caching OFF:
    * a screen has to show what was saved a moment ago. Unset, database calls go
    * over HTTP to SUPABASE_URL instead (db.ts).
@@ -517,7 +530,7 @@ const envSchema = z.object({
    */
   TELNYX_BILLING_GROUP_ID: z.string().min(1).optional(),
   /**
-   * D264: a Telnyx key for Lou's model and nothing else, so the key that buys
+   * D267: a Telnyx key for Lou's model and nothing else, so the key that buys
    * numbers and sends texts is never the one that goes out with a prompt. UNSET,
    * Lou's Telnyx model is not asked and the one at Cloudflare answers.
    */

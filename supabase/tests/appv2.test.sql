@@ -71,7 +71,9 @@ begin
   where n.nspname='public' and c.relname='tasks';
   if has_rls is null then raise exception 'A1 FAILED: public.tasks table missing'; end if;
   if has_rls is distinct from true then raise exception 'A1 FAILED: RLS not enabled on tasks'; end if;
-  select count(*) into n_pol from pg_policies where schemaname='public' and tablename='tasks';
+  -- Lou's read-only role has one policy of its own, fenced by lou_reader.test.sql.
+  select count(*) into n_pol from pg_policies where schemaname='public' and tablename='tasks'
+    and roles <> array['lou_reader']::name[];
   if n_pol is distinct from 0 then raise exception 'A1 FAILED: tasks has % RLS policies (want 0)', n_pol; end if;
   raise notice 'A1 PASSED: tasks exists, RLS enabled, deny-by-default (0 policies)';
 end $$;
@@ -300,7 +302,9 @@ begin
   where n.nspname='public' and c.relname='attachments';
   if has_rls is null then raise exception 'A9 FAILED: public.attachments table missing'; end if;
   if has_rls is distinct from true then raise exception 'A9 FAILED: RLS not enabled on attachments'; end if;
-  select count(*) into n_pol from pg_policies where schemaname='public' and tablename='attachments';
+  -- Lou's read-only role has one policy of its own, fenced by lou_reader.test.sql.
+  select count(*) into n_pol from pg_policies where schemaname='public' and tablename='attachments'
+    and roles <> array['lou_reader']::name[];
   if n_pol is distinct from 0 then raise exception 'A9 FAILED: attachments has % RLS policies (want 0)', n_pol; end if;
 
   select exists (select 1 from information_schema.columns
