@@ -20,6 +20,7 @@ import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.paidWays
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuoteStatus
+import com.loonext.android.features.quotes.price
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
@@ -136,7 +137,7 @@ internal fun OutstandingQuoteRow(
     MenuRow(
         title = quote.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) } ?: quote.description,
         detail = quote.description.takeIf { quote.contact != null },
-        amount = formatMoney(quote.amount_cents, quote.money, locale = LocalAppLocale.current),
+        amount = quote.price(LocalAppLocale.current),
         // What decides whether to chase, never the deadline.
         note = t(
             when {

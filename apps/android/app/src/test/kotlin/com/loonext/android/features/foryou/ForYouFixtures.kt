@@ -26,6 +26,7 @@ import com.loonext.android.features.payments.PaymentContact
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuoteContact
+import com.loonext.android.features.quotes.QuoteOption
 import com.loonext.android.features.quotes.QuoteStatus
 import java.time.ZonedDateTime
 
@@ -92,7 +93,8 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
             totals = listOf(MoneyTotal("usd", 183_500)),
         ),
         quotes = listOf(
-            quote("q1", "Priya Natarajan", "New deck boards", 280_000, QuoteStatus.VIEWED, 5),
+            quote("q1", "Priya Natarajan", "New deck boards", 280_000, QuoteStatus.VIEWED, 5)
+                .copy(options = listOf(QuoteOption("Pine", 280_000), QuoteOption("Cedar", 415_000))),
             quote("q2", "Ada Bell", "Paint the hallway", 64_000, QuoteStatus.SENT, 2),
             quote("q3", "Tom Reyes", "Fix the gate", 32_000, QuoteStatus.VIEWED, 6).copy(reminded_at = ago(60), allowed_actions = emptyList()),
             quote("q4", "Nina Cole", "Stain the fence", 41_000, QuoteStatus.SENT, 1).copy(failed_text = FailedText("m4", send_again = true)),

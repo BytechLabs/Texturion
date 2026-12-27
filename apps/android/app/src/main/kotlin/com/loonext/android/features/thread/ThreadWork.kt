@@ -22,6 +22,7 @@ import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.PaymentState
 import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.price
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
@@ -375,7 +376,7 @@ private class LeadWords(
 
     @Composable
     private fun quote(kind: LeadKind, row: Quote): LeadLine {
-        val said = "amount" to amount(row.amount_cents, row.money)
+        val said = "amount" to row.price(LocalAppLocale.current)
         if (kind == LeadKind.UNDELIVERED) return undelivered(row.id, t("thread.leadQuoteFailed", said), row.description, row.failed_text)
         if (kind.quiet) {
             // Where it stands says whether to chase them. The work is one press away.

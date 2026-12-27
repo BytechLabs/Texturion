@@ -10,6 +10,7 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.payments.PAID_BY_HAND
 import com.loonext.android.features.payments.paidByKey
+import com.loonext.android.features.quotes.priceRange
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
@@ -693,7 +694,11 @@ private fun quoteLine(event: ConversationEvent, actor: String, locale: String?):
     return AppStrings.translate(
         locale,
         "thread.sysQuoteDetail",
-        mapOf("line" to line, "amount" to formatMoney(cents, money, locale = locale), "description" to description),
+        mapOf(
+            "line" to line,
+            "amount" to priceRange(cents, event.payloadInt("highest_cents"), money, locale),
+            "description" to description,
+        ),
     )
 }
 

@@ -12,14 +12,18 @@ import com.loonext.android.features.foryou.OutstandingQuoteRow
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuoteContact
+import com.loonext.android.features.quotes.QuoteOption
 import com.loonext.android.features.quotes.QuoteStatus
 import com.loonext.android.features.quotes.QuoteTask
+import com.loonext.android.features.quotes.price
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.theme.LoonextTheme
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -153,6 +157,35 @@ class QuoteRowTest {
         assertEquals(listOf("revise"), pressed)
     }
 
+    private val heaters = listOf(QuoteOption("Repair the one you have", 48_000), QuoteOption("New heater", 395_000))
+
+    @Test
+    fun `several prices are said from the lowest to the highest until one is picked`() {
+        val open = quote(QuoteStatus.SENT).copy(options = heaters)
+        compose.setContent {
+            LoonextTheme {
+                MoneyLines(
+                    listOf(
+                        lineOf(open),
+                        lineOf(open.copy(id = "q2", status = QuoteStatus.DECLINED)),
+                        lineOf(open.copy(id = "q3", status = QuoteStatus.ACCEPTED, chosen_option = 0)),
+                    ),
+                )
+            }
+        }
+        for (title in listOf("Quote for $480 to $3,950", "Said no to every price", "Said yes to $480")) {
+            compose.onNodeWithText(title).assertExists()
+        }
+        assertEquals("480\u00A0$ à 3\u00A0950\u00A0$", open.price("fr-CA"))
+    }
+
+    @Test
+    fun `an answer from before there were several prices still reads`() {
+        val old = Json.decodeFromString<Quote>("""{"id":"q1","amount_cents":48000,"currency":"usd"}""")
+        assertNull(old.options)
+        assertEquals("$480", old.price("en"))
+    }
+
     @Test
     fun `one whose text never arrived says so, and offers nothing else that sends`() {
         val lost = quote(QuoteStatus.DRAFT, listOf("send", "revise"))
@@ -194,6 +227,14 @@ class QuoteRowTest {
         compose.onNodeWithText("Maria Alvarez").performClick()
         compose.onNodeWithText("Send a reminder").performClick()
         assertEquals(listOf("remind"), pressed)
+    }
+
+    @Test
+    fun `the list says how far several prices go`() {
+        compose.setContent {
+            LoonextTheme { OutstandingQuoteRow(quote(QuoteStatus.SENT).copy(options = heaters), false, {}, {}) }
+        }
+        compose.onNodeWithText("$480 to $3,950").assertExists()
     }
 
     @Test

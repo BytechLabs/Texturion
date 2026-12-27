@@ -86,6 +86,15 @@ object ThreadStrings : AppStrings.Section {
             "Put a number in, and make it more than zero.",
         "quotes.needDescription" to
             "Say what the work is. The customer sees this.",
+        "quotes.addPrice" to "Add another price",
+        "quotes.priceName" to "Name",
+        "quotes.priceNameOf" to "Name of price {number}",
+        "quotes.priceAmountOf" to "Amount of price {number}",
+        "quotes.removePrice" to "Remove price {number}",
+        "quotes.needPriceNames" to "Give each price a name. The customer picks between them.",
+        "quotes.priceRange" to "{low} to {high}",
+        "quotes.leadSaidNoToPrices" to "Said no to every price",
+        "quotes.whichPrice" to "Which price did they say yes to?",
         // --- The thread itself -------------------------------------------
         "thread.notFound" to "This conversation doesn't exist or was removed.",
         "thread.backToInbox" to "Back to inbox",
@@ -916,6 +925,15 @@ object ThreadStrings : AppStrings.Section {
             "Inscrivez un montant supérieur à zéro.",
         "quotes.needDescription" to
             "Précisez les travaux. Le client voit cette ligne.",
+        "quotes.addPrice" to "Ajouter un autre prix",
+        "quotes.priceName" to "Nom",
+        "quotes.priceNameOf" to "Nom du prix {number}",
+        "quotes.priceAmountOf" to "Montant du prix {number}",
+        "quotes.removePrice" to "Retirer le prix {number}",
+        "quotes.needPriceNames" to "Donnez un nom à chaque prix. Le client choisit entre eux.",
+        "quotes.priceRange" to "{low} à {high}",
+        "quotes.leadSaidNoToPrices" to "A dit non à tous les prix",
+        "quotes.whichPrice" to "À quel prix le client a-t-il dit oui ?",
         // --- The thread itself -------------------------------------------
         "thread.notFound" to "Cette conversation n'existe pas ou a été supprimée.",
         "thread.backToInbox" to "Retour à la boîte de réception",
