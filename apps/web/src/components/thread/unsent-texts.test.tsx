@@ -197,7 +197,7 @@ it("brings a deleted one back with Undo", async () => {
   await failWhileTypingTheNext();
   await remove("On my way.");
   expect(undoable).toHaveBeenCalledOnce();
-  act(() => undoable.mock.lastCall?.[0].onUndo());
+  act(() => { undoable.mock.lastCall?.[0].onUndo(); });
   expect(conversation().getByText("On my way.")).toBeInstanceOf(Element);
 });
 
