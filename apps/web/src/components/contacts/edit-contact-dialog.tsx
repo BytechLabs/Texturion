@@ -10,6 +10,7 @@ import { ContactCustomFields } from "@/components/contacts/custom-fields";
 import { PhoneList } from "@/components/contacts/phone-list";
 import { TimezoneSelect } from "@/components/settings/timezone-select";
 import { Button } from "@/components/ui/button";
+import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import {
   Dialog,
   DialogClose,
@@ -28,7 +29,6 @@ import type { ContactPatch } from "@/lib/api/contacts";
 import { ApiError } from "@/lib/api/error";
 import { useMembers } from "@/lib/api/team";
 import type { ContactDetail } from "@/lib/api/types";
-import { formatPhone } from "@/lib/format/phone";
 import { formatTimestamp } from "@/lib/format/time";
 import { useDebouncedAutosave } from "@/lib/hooks/use-debounced-autosave";
 
@@ -84,7 +84,7 @@ export function EditContactDialog({
           />
           <div>
             <p className="text-sm font-medium">{t("contacts.phoneMain")}</p>
-            <p className="text-sm tabular-nums">{formatPhone(contact.phone_e164)}</p>
+            <CopyablePhoneNumber number={contact.phone_e164} className="text-sm tabular-nums" />
           </div>
           <PhoneList contact={contact} />
           <AutosaveField
