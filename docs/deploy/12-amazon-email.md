@@ -12,6 +12,8 @@ SES is $0.10 for 1,000 emails. The spend limit of step 1 is in dollars and cover
 service in the project, not only email. At the limit Amazon pauses the project. Tax comes
 on top.
 
+- Alerts about texts stop at 5,000 a day for everybody together, about $15 a month, so that
+  a flood of them can't pause sign-in codes and bills. The push still goes out.
 - **Never press "Activate advanced features"** in that account. It removes the limit.
 - A limit belongs to one project. A second project needs its own.
 - A paused project keeps its data for 90 days. Raising the limit starts it again.

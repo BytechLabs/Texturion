@@ -267,6 +267,7 @@ const SUITES = [
   "task_checklist",
   "persons_numbers",
   "email_sends",
+  "alert_email_days",
 ];
 
 const args = process.argv.slice(2);

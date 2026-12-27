@@ -172,7 +172,7 @@ declare
     'data_exports', 'usage_events', 'usage_alerts', 'egress_events',
     'company_ai_usage', 'call_records', 'provider_costs', 'billing_disputes',
     -- §6 no personal data
-    'app_release_policy', 'company_modules', 'conversation_reads',
+    'alert_email_days', 'app_release_policy', 'company_modules', 'conversation_reads',
     'conversation_tags', 'feature_flags', 'feature_flag_overrides',
     'grace_notices', 'high_priority_push_budget', 'high_priority_push_days',
     'inbound_notification_days', 'message_mentions',

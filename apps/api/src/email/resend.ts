@@ -76,9 +76,9 @@ export interface SendEmailInput {
 export interface SentEmail {
   /**
    * Resend's or Amazon's id (the first one, for several recipients), or null when
-   * every recipient was suppressed and no request was made. Null is a real
-   * outcome rather than a failure: there is nothing wrong and nothing to retry
-   * (#386).
+   * no request was made: every recipient was suppressed, or the day's alerts are
+   * used up. Null is a real outcome rather than a failure: there is nothing wrong
+   * and nothing to retry (#386).
    */
   id: string | null;
 }
@@ -178,10 +178,9 @@ export async function sendEmail(
     reply_to: replyTo,
     ...(input.headers === undefined ? {} : { headers: input.headers }),
   }));
-  const id = amazonConfigured(env)
-    ? await sendEachThroughAmazon(env, messages, input)
-    : await sendThroughResend(env, messages, input.idempotencyKey);
-  return { id };
+  if (!amazonConfigured(env)) return { id: await sendThroughResend(env, messages, input.idempotencyKey) };
+  if (input.pushCarriesIt === true && !(await alertsLeftToday(env, messages.length))) return { id: null };
+  return { id: await sendEachThroughAmazon(env, messages, input) };
 }
 
 /** One message per address, so a bounce or a spam report is about one person. */
@@ -218,6 +217,27 @@ async function sendEachThroughAmazon(
   if (failed.length > 0 && (sent.length === 0 || idempotencyKey !== undefined)) throw failed[0].reason;
   for (const { reason } of failed) void reportHandledFailure(env, "email-amazon-partial", reason);
   return sent[0]?.value ?? null;
+}
+
+/**
+ * D266: alerts share an Amazon account with sign-in codes and bills, and its
+ * spend limit pauses all of them together. At $0.10 for 1,000 this many a day
+ * is about $15 a month, which leaves the rest of the $20 to the others.
+ */
+const ALERT_EMAILS_PER_DAY = 5000;
+
+/** Counts these alerts, and says whether they still fit in the day. */
+async function alertsLeftToday(env: Env, count: number): Promise<boolean> {
+  const { data, error } = await getDb(env).rpc("api_count_alert_emails", { p_count: count });
+  if (error) {
+    void reportHandledFailure(env, "email-alert-count", new Error(error.message));
+    return true;
+  }
+  // Said once a day, by the alert that crosses the line.
+  if (data > ALERT_EMAILS_PER_DAY && data - count <= ALERT_EMAILS_PER_DAY) {
+    void reportHandledFailure(env, "email-alerts-used-up", new Error(`${ALERT_EMAILS_PER_DAY} alerts were emailed today. The rest go out as a push only.`));
+  }
+  return data <= ALERT_EMAILS_PER_DAY;
 }
 
 /** Through Amazon, and through Resend when Amazon answers that it won't take it. */

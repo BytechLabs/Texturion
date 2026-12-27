@@ -39,8 +39,9 @@ function recipient(call: { json: () => unknown }): string {
 }
 
 /** Holds the claims as the database does (supabase/tests/email_sends.test.sql). */
-function world(answers: { amazon?: Answer; resend?: Answer; claim?: Answer } = {}) {
+function world(answers: { amazon?: Answer; resend?: Answer; claim?: Answer; alertsToday?: number } = {}) {
   const claims = new Map<string, string>();
+  let alerts = answers.alertsToday ?? 0;
   const harness = makeHarness([
     endpoint("POST", CLAIM, answers.claim ?? ((call) => {
       const { p_key: key } = call.json() as { p_key: string };
@@ -48,6 +49,10 @@ function world(answers: { amazon?: Answer; resend?: Answer; claim?: Answer } = {
       if (known === undefined) claims.set(key, "");
       return Response.json(known ?? null);
     })),
+    endpoint("POST", /\/rpc\/api_count_alert_emails$/, (call) => {
+      alerts += (call.json() as { p_count: number }).p_count;
+      return Response.json(alerts);
+    }),
     endpoint("POST", /\/rpc\/api_finish_email_send$/, (call) => {
       const { p_key: key, p_message_id: id } = call.json() as { p_key: string; p_message_id: string | null };
       if (id === null) claims.delete(key);
@@ -130,6 +135,20 @@ describe("every email", () => {
     const w = world({ amazon: refusal(429) });
     await expect(sendEmail(env, { ...message, pushCarriesIt: true })).rejects.toThrow("HTTP 429");
     expect(w.resend()).toHaveLength(0);
+  });
+
+  it("stops alerts at 5,000 a day, and says so once", async () => {
+    const logged = vi.spyOn(console, "error").mockReturnValue();
+    const w = world({ alertsToday: 4999 });
+    const alert = { ...message, pushCarriesIt: true };
+    await expect(sendEmail(env, alert)).resolves.toEqual({ id: "amazon:dana@example.com" });
+    await expect(sendEmail(env, alert)).resolves.toEqual({ id: null });
+    await expect(sendEmail(env, alert)).resolves.toEqual({ id: null });
+    expect(w.amazon()).toHaveLength(1);
+    expect(w.resend()).toHaveLength(0);
+    expect(logged.mock.calls.filter(([key]) => key === "email-alerts-used-up:")).toHaveLength(1);
+
+    await expect(sendEmail(env, message)).resolves.toEqual({ id: "amazon:dana@example.com" });
   });
 
   it("does not fail when one person got it, or a retry would write to them twice", async () => {

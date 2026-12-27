@@ -1,6 +1,7 @@
 {
   "generated": "by scripts/api-schema-snapshot.mjs from the local database built from supabase/migrations; do not edit, run --write (#750)",
   "tables": {
+    "alert_email_days": {"kind":"table","columns":["day","emails"],"computed":[]},
     "alert_escalations": {"kind":"table","columns":["acknowledged_at","acknowledged_by","call_session_id","company_id","conversation_id","created_at","escalate_at","escalated_at","id","kind","on_call_user_id","rearm_count"],"computed":[]},
     "api_keys": {"kind":"table","columns":["company_id","created_at","created_by","expires_at","id","last_used_at","name","revoked_at","revoked_by","scopes","token_hash","token_prefix"],"computed":[]},
     "app_release_policy": {"kind":"table","columns":["message","minimum_version","platform","recommended_version","update_url","updated_at","updated_by"],"computed":[]},
@@ -527,6 +528,7 @@
     "api_contact_number_owners": [[{"name":"p_company_id","hasDefault":false},{"name":"p_numbers","hasDefault":false}]],
     "api_contact_timeline": [[{"name":"p_company_id","hasDefault":false},{"name":"p_contact_id","hasDefault":false},{"name":"p_limit","hasDefault":true},{"name":"p_before_ts","hasDefault":true},{"name":"p_before_id","hasDefault":true},{"name":"p_hidden_number_ids","hasDefault":true}]],
     "api_conversation_files": [[{"name":"p_company_id","hasDefault":false},{"name":"p_conversation_id","hasDefault":false},{"name":"p_limit","hasDefault":false},{"name":"p_before_ts","hasDefault":true},{"name":"p_before_id","hasDefault":true}]],
+    "api_count_alert_emails": [[{"name":"p_count","hasDefault":false}]],
     "api_create_calendar_oauth_state": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":false},{"name":"p_provider","hasDefault":false},{"name":"p_state_hash","hasDefault":false},{"name":"p_verifier_ciphertext","hasDefault":false},{"name":"p_verifier_iv","hasDefault":false},{"name":"p_verifier_key_version","hasDefault":false},{"name":"p_redirect_uri","hasDefault":false},{"name":"p_return_to","hasDefault":false},{"name":"p_expires_at","hasDefault":false}]],
     "api_create_company": [[{"name":"p_owner_user_id","hasDefault":false},{"name":"p_name","hasDefault":false},{"name":"p_country","hasDefault":false},{"name":"p_requested_area_code","hasDefault":false},{"name":"p_us_texting_enabled","hasDefault":false},{"name":"p_timezone","hasDefault":true}]],
     "api_create_invite": [[{"name":"p_company_id","hasDefault":false},{"name":"p_invited_by","hasDefault":false},{"name":"p_email","hasDefault":false},{"name":"p_role","hasDefault":false},{"name":"p_note","hasDefault":false},{"name":"p_plan","hasDefault":false},{"name":"p_seats","hasDefault":false},{"name":"p_resend_invite_id","hasDefault":true},{"name":"p_token_hash","hasDefault":true},{"name":"p_name","hasDefault":true}]],
@@ -1024,6 +1026,7 @@
     "workspace_state": [[{"name":"p_paused_at","hasDefault":false},{"name":"p_deleted_at","hasDefault":false},{"name":"p_purged_at","hasDefault":false}]]
   },
   "uniqueKeys": {
+    "alert_email_days": [["day"]],
     "alert_escalations": [["id"]],
     "api_keys": [["id"],["token_hash"]],
     "app_release_policy": [["platform"]],
