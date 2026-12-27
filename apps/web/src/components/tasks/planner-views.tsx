@@ -351,7 +351,7 @@ function DayHeading({ date, today, onMove }: { date: string; today: string; onMo
   const number = Number(date.slice(-2));
   const shown = (
     <span aria-hidden className={cn("inline-flex items-center gap-1.5", date !== today && "text-app-muted")}>
-      {weekday}
+      {weekday}{" "}
       <span className={cn("tabular-nums", date === today && "grid size-6 place-items-center rounded-full text-xs ring-[1.5px] ring-current")}>
         {number}
       </span>
