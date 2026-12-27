@@ -185,6 +185,8 @@ declare
   v_early   integer := public.app_limit_first_14_days(p_limit_id);
   v_plan    public.plan_id;
   v_row     integer;
+  v_for     text := public.app_limit_counted_for(p_limit_id);
+  v_theirs  uuid[];
 begin
   if v_value is null then
     raise exception '% is not a limit', p_limit_id using errcode = 'check_violation';
@@ -193,8 +195,25 @@ begin
     raise exception 'a limit is read for a workspace' using errcode = 'check_violation';
   end if;
 
+  -- Which rows for one connection speak here. A limit counted for an app we
+  -- registered is one count for all of that app's connections in the
+  -- workspace, also those that ended, so a row for any of them is a row for the
+  -- app: ending a connection and allowing the app again loses no row, and one
+  -- person's connection cannot be given more of a count that is everybody's. A
+  -- limit counted for a person or for the workspace takes no row for one
+  -- connection at all.
+  if p_connection_id is not null and v_for is distinct from 'person' and v_for is distinct from 'company' then
+    select array_agg(same.id) into v_theirs
+      from public.app_connections c
+      join public.app_connections same
+        on same.company_id = c.company_id
+       and (same.id = c.id or (v_for = 'app' and same.registered_app = c.registered_app))
+     where c.id = p_connection_id and c.company_id = p_company_id;
+  end if;
+
   -- A row of ours, the closest one: for this app, this workspace, its plan,
-  -- everyone. Only a limit with a highest value takes a row at all.
+  -- everyone. Of two for one app, the lower. Only a limit with a highest value
+  -- takes a row at all.
   if v_highest is not null then
     select w.plan into v_plan from public.companies w where w.id = p_company_id;
     select r.value into v_row
@@ -202,11 +221,12 @@ begin
      where r.limit_id = p_limit_id
        and not r.set_by_owner
        and r.ended_at is null
-       and (   (r.applies_to = 'connection' and r.company_id = p_company_id and r.connection_id = p_connection_id)
+       and (   (r.applies_to = 'connection' and r.company_id = p_company_id and r.connection_id = any (v_theirs))
             or (r.applies_to = 'company' and r.company_id = p_company_id)
             or (r.applies_to = 'plan' and r.plan = v_plan)
             or  r.applies_to = 'everyone')
-     order by case r.applies_to when 'connection' then 1 when 'company' then 2 when 'plan' then 3 else 4 end
+     order by case r.applies_to when 'connection' then 1 when 'company' then 2 when 'plan' then 3 else 4 end,
+              r.value
      limit 1;
     if v_row is not null then
       v_value := least(v_row, v_highest);
@@ -226,7 +246,7 @@ begin
        and r.ended_at is null
        and r.company_id = p_company_id
        and (r.applies_to = 'company'
-            or (r.applies_to = 'connection' and r.connection_id = p_connection_id));
+            or (r.applies_to = 'connection' and r.connection_id = any (v_theirs)));
     if v_row is not null then
       v_value := least(v_value, v_row);
     end if;
@@ -239,6 +259,24 @@ begin
 end $$;
 revoke execute on function public.app_limit_in_force(text, uuid, uuid) from public, anon, authenticated;
 grant execute on function public.app_limit_in_force(text, uuid, uuid) to service_role;
+
+-- A row for one connection on a limit that is counted for a person or for the
+-- whole workspace would say nothing, so it is not taken.
+create or replace function public.app_limit_rows_for_whom()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.applies_to = 'connection' and public.app_limit_counted_for(new.limit_id) in ('person', 'company') then
+    raise exception '% is not counted for one connection', new.limit_id using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.app_limit_rows_for_whom() from public, anon, authenticated;
+create trigger app_limit_rows_for_whom
+  before insert on public.app_limit_rows
+  for each row execute function public.app_limit_rows_for_whom();
 
 -- ---------------------------------------------------------------------------
 -- 4. The counts. One row for one limit, one holder and one stretch of time.
@@ -273,8 +311,9 @@ revoke all on table public.app_counts from public, anon, authenticated, service_
 --    the count, whatever the time zone has become since. When none is running,
 --    the day now worked out carries on from the last row if it began before
 --    that row ended, which is what a change of time zone gives. So another zone
---    brings nothing until one of its days begins after the last one ended. A
---    zone the database does not know is counted as UTC.
+--    brings nothing until one of its days begins after the last one ended:
+--    changing zone can cost a workspace some hours of a new count, and never
+--    gains it one. A zone the database cannot read is counted as UTC.
 -- ---------------------------------------------------------------------------
 
 create or replace function public.app_count_standing(
@@ -309,12 +348,14 @@ begin
   end if;
 
   if v_per = 'day' then
-    select w.timezone into v_zone from public.companies w where w.id = p_company_id;
-    if v_zone is null or not exists (select 1 from pg_catalog.pg_timezone_names z where z.name = v_zone) then
-      v_zone := 'UTC';
-    end if;
-    period_start := date_trunc('day', p_now at time zone v_zone) at time zone v_zone;
-    period_end   := (date_trunc('day', p_now at time zone v_zone) + interval '1 day') at time zone v_zone;
+    select coalesce(w.timezone, 'UTC') into v_zone from public.companies w where w.id = p_company_id;
+    begin
+      period_start := date_trunc('day', p_now at time zone v_zone) at time zone v_zone;
+      period_end   := (date_trunc('day', p_now at time zone v_zone) + interval '1 day') at time zone v_zone;
+    exception when invalid_parameter_value then
+      period_start := date_trunc('day', p_now, 'UTC');
+      period_end   := period_start + interval '1 day';
+    end;
   elsif v_per = 'hour' then
     period_start := date_trunc('hour', p_now, 'UTC');
     period_end   := period_start + interval '1 hour';
@@ -332,18 +373,22 @@ revoke execute on function public.app_count_standing(uuid, text, text, timestamp
 --
 --    take:  all of the limits named, or none. When one has no room, nothing is
 --           counted and every row says where it stands.
---    count: what already happened is counted, also past a limit. A lookup takes
---           one row before it runs and counts the rest after, so a count is
---           never more than one lookup over.
---    read:  where the counts stand. Nothing is counted and nothing waits.
+--    count: what already happened is counted, also past a limit, and also for
+--           a connection that was paused or ended meanwhile. A lookup takes
+--           one row before it runs and counts the rest after, so a count goes
+--           over by less than one lookup for each lookup running at that
+--           moment, and those are held by the places at one moment.
+--    read:  where the counts stand, also for a connection that is paused or
+--           over. Nothing is counted and nothing waits.
 --
 --    Nothing gives a count back: a text that was counted and then refused
 --    further on stays counted.
 --
 --    A take is its own short transaction, before the work and never inside it,
 --    and names all its limits in one call. A caller that would wait more than
---    two seconds for another's count gets an error instead (55P03), which the
---    server answers as 503.
+--    two seconds for another's count gets an error instead (55P03). Waits add
+--    up over the limits named, so the statement's own time limit (57014) can
+--    come first. The server answers both as 503.
 -- ---------------------------------------------------------------------------
 
 create or replace function public.app_count_do(
@@ -393,8 +438,9 @@ begin
   end if;
 
   select * into v_connection from public.app_connections c where c.id = p_connection_id;
-  if v_connection.id is null or v_connection.paused_at is not null
-     or not public.app_connection_stands(p_connection_id) then
+  if v_connection.id is null
+     or (p_what = 'take' and (v_connection.paused_at is not null
+                              or not public.app_connection_stands(p_connection_id))) then
     raise exception 'this connection is not at work' using errcode = 'check_violation';
   end if;
 
@@ -423,7 +469,7 @@ begin
       from public.app_count_standing(v_connection.company_id, v_limit, v_key, v_now);
     v_allowed := public.app_limit_in_force(v_limit, v_connection.company_id, v_connection.id);
 
-    if p_what = 'take' and v_stands.used + p_amount > v_allowed then
+    if p_what = 'take' and v_stands.used::bigint + p_amount > v_allowed then
       v_refused := true;
     end if;
     v_limits   := v_limits || v_limit;
@@ -441,16 +487,16 @@ begin
       -- from a row with the same start moves that row's end.
       insert into public.app_counts as n (company_id, limit_id, counted_for, period_start, period_end, used)
       values (v_connection.company_id, v_limits[v_n], v_keys[v_n], v_starts[v_n], v_ends[v_n],
-              v_useds[v_n] + p_amount)
+              least(v_useds[v_n]::bigint + p_amount, 2147483647)::integer)
       on conflict on constraint app_counts_pkey
       do update set used = excluded.used, period_end = excluded.period_end;
     end if;
     limit_id  := v_limits[v_n];
     allowed   := v_alloweds[v_n];
-    used      := v_useds[v_n] + case when v_counts then p_amount else 0 end;
+    used      := least(v_useds[v_n]::bigint + case when v_counts then p_amount else 0 end, 2147483647)::integer;
     resets_at := v_ends[v_n];
     refused   := case p_what
-                   when 'take' then v_useds[v_n] + p_amount > v_alloweds[v_n]
+                   when 'take' then v_useds[v_n]::bigint + p_amount > v_alloweds[v_n]
                    else used >= allowed
                  end;
     return next;

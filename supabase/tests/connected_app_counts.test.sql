@@ -11,7 +11,8 @@ begin;
 insert into auth.users (id, email) values
   ('c0ae0000-0000-4000-8000-000000000001', 'counts-owner@example.com'),
   ('c0ae0000-0000-4000-8000-000000000002', 'counts-crew@example.com'),
-  ('c0ae0000-0000-4000-8000-000000000004', 'counts-other-owner@example.com');
+  ('c0ae0000-0000-4000-8000-000000000004', 'counts-other-owner@example.com'),
+  ('c0ae0000-0000-4000-8000-000000000005', 'counts-admin@example.com');
 -- The first workspace has paid; the second signed up today and has not.
 insert into public.companies (id, name, owner_user_id, country, requested_area_code, aup_accepted_at,
                               timezone, subscription_status, subscription_started_at) values
@@ -24,6 +25,7 @@ insert into public.companies (id, name, owner_user_id, country, requested_area_c
 insert into public.company_members (company_id, user_id, role) values
   ('c0ae0000-0000-4000-8000-0000000000c1', 'c0ae0000-0000-4000-8000-000000000001', 'owner'),
   ('c0ae0000-0000-4000-8000-0000000000c1', 'c0ae0000-0000-4000-8000-000000000002', 'member'),
+  ('c0ae0000-0000-4000-8000-0000000000c1', 'c0ae0000-0000-4000-8000-000000000005', 'admin'),
   ('c0ae0000-0000-4000-8000-0000000000c2', 'c0ae0000-0000-4000-8000-000000000004', 'owner');
 
 create function pg_temp.refused(p_sql text) returns boolean
@@ -113,7 +115,7 @@ language sql as $$
 $$;
 
 -- An app for one person.
-create function pg_temp.ai(p_company uuid, p_person uuid, p_app text) returns uuid
+create function pg_temp.ai(p_company uuid, p_person uuid, p_app text, p_word text default '') returns uuid
 language plpgsql as $$
 declare
   v_connection uuid;
@@ -121,7 +123,7 @@ begin
   perform public.app_allow(
     public.app_allow_open(p_app, 'https://' || p_app || '.example/client.json', 'https://' || p_app || '.example/callback',
       array['contacts:read'], repeat('a', 43), 'mcp', null, true, p_person),
-    p_person, p_company, true, null, pg_temp.hash_of('counts code ' || p_app || p_person::text));
+    p_person, p_company, true, null, pg_temp.hash_of('counts code ' || p_app || p_person::text || p_word));
   select c.id into v_connection from public.app_connections c
    where c.company_id = p_company and c.person_id = p_person and c.registered_app = p_app and c.disconnected_at is null;
   return v_connection;
@@ -195,6 +197,10 @@ begin
     and not has_function_privilege('anon', 'public.app_counts_sweep()', 'execute')
     and not has_function_privilege('authenticated', 'public.app_company_established(uuid)', 'execute')
     and not has_function_privilege('anon', 'public.app_company_established(uuid)', 'execute'));
+  perform pg_temp.must('CN-1 taking and counting wait two seconds for another''s count and no longer',
+    (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname in ('app_count_take', 'app_count_count')
+        and p.proconfig @> array['lock_timeout=2s']) = 2);
   raise notice 'CN-1 PASSED: the server asks, and holds nothing on the counts';
 end $$;
 
@@ -319,6 +325,13 @@ begin
   -- Back to ours for the workspace, 250, for what follows.
   update public.app_limit_rows set ended_at = now(), ended_by = v_owner
    where limit_id = 'app_texts' and set_by_owner and company_id = v_c1 and ended_at is null;
+  -- A limit counted for a person or for the workspace takes no row for one connection.
+  perform pg_temp.must_refuse('CN-2 the workspace''s count lowered for one connection', format(
+    $q$insert into public.app_limit_rows (limit_id, applies_to, company_id, connection_id, value, set_by_owner, set_by)
+       values ('company_app_texts', 'connection', %L, %L, 10, true, %L)$q$, v_c1, v_bot, v_owner));
+  perform pg_temp.must('CN-2 a person''s count set for one connection, by us', pg_temp.owner_is_refused(format(
+    $q$insert into public.app_limit_rows (limit_id, applies_to, company_id, connection_id, value, reason)
+       values ('ai_drafts', 'connection', %L, %L, 200, 'sample')$q$, v_c1, v_bot)));
   raise notice 'CN-2 PASSED: a limit is its starting value, the closest row of ours, the first 14 days and the workspace''s own lower row';
 end $$;
 
@@ -418,8 +431,21 @@ begin
   v_stopped := pg_temp.bot(v_c1, v_owner, 'Paused app');
   update public.app_connections set paused_at = now(), paused_by = v_owner where id = v_stopped;
   perform pg_temp.must_refuse('CN-3 a paused connection takes', format($q$select * from public.app_count_take(%L, array['app_record_changes'], 1)$q$, v_stopped));
-  perform pg_temp.must_refuse('CN-3 a paused connection counts', format($q$select * from public.app_count_count(%L, array['app_record_changes'], 1)$q$, v_stopped));
-  perform pg_temp.must_refuse('CN-3 a paused connection reads', format($q$select * from public.app_count_read(%L, array['app_record_changes'])$q$, v_stopped));
+  -- What it did before the pause is still counted, and its page can still say where it stands.
+  perform public.app_count_count(v_stopped, array['app_record_changes'], 3);
+  select * into v_row from public.app_count_read(v_stopped, array['app_record_changes']);
+  perform pg_temp.must('CN-3 a paused connection is counted and read, and takes nothing', v_row.used = 3 and not v_row.refused);
+  perform pg_temp.must_refuse('CN-3 a connection nobody made counts', $q$select * from public.app_count_count('c0ae0000-0000-4000-8000-0000000000ee', array['app_texts'], 1)$q$);
+  perform pg_temp.must_refuse('CN-3 a connection nobody made reads', $q$select * from public.app_count_read('c0ae0000-0000-4000-8000-0000000000ee', array['app_texts'])$q$);
+
+
+  -- A count never runs past what a number can hold: it stays at the top, refused.
+  v_stopped := pg_temp.bot(v_c1, v_owner, 'Busy app');
+  perform public.app_count_count(v_stopped, array['app_record_changes'], 1);
+  perform pg_temp.owner_does(format($q$update public.app_counts set used = 2147483600 where limit_id = 'app_record_changes' and counted_for = 'connection:%s'$q$, v_stopped));
+  select * into v_row from public.app_count_count(v_stopped, array['app_record_changes'], 100000);
+  perform pg_temp.must('CN-3 a count at the top of what a number holds stays there', v_row.used = 2147483647 and v_row.refused);
+  perform pg_temp.must('CN-3 and a take there is refused, not an error', pg_temp.take_is_refused(v_stopped, 'app_record_changes', 100000));
 
   v_stopped := pg_temp.bot(v_c1, v_owner, 'Removed app');
   update public.company_apps set removed_at = now(), removed_by = v_owner
@@ -452,6 +478,7 @@ do $$
 declare
   v_owner constant uuid := 'c0ae0000-0000-4000-8000-000000000001';
   v_crew  constant uuid := 'c0ae0000-0000-4000-8000-000000000002';
+  v_admin constant uuid := 'c0ae0000-0000-4000-8000-000000000005';
   v_other constant uuid := 'c0ae0000-0000-4000-8000-000000000004';
   v_c1    constant uuid := 'c0ae0000-0000-4000-8000-0000000000c1';
   v_c2    constant uuid := 'c0ae0000-0000-4000-8000-0000000000c2';
@@ -461,6 +488,7 @@ declare
   v_new_bot uuid;
   v_registered uuid;
   v_again uuid;
+  v_ai_crew uuid;
 begin
   v_ai := pg_temp.ai(v_c1, v_owner, 'sample_ai');
   v_ai_two := pg_temp.ai(v_c1, v_owner, 'sample_ai_two');
@@ -504,6 +532,35 @@ begin
   perform pg_temp.must('CN-4 the same app in another workspace has that workspace''s count',
     not pg_temp.take_is_refused(pg_temp.registered_bot(v_c2, v_other, 'sample_bot', 'three'), 'app_record_changes', 400));
 
+  -- A row for one of a registered app's connections is a row for the app in that
+  -- workspace: for everybody's connection to it, and after it is allowed again.
+  v_ai_crew := pg_temp.ai(v_c1, v_admin, 'sample_ai');
+  insert into public.app_limit_rows (limit_id, applies_to, company_id, connection_id, value, set_by_owner, set_by)
+  values ('app_texts', 'connection', v_c1, v_ai, 100, true, v_owner);
+  perform pg_temp.must('CN-4 a workspace''s lower number for an app holds for each person''s connection to it',
+    public.app_limit_in_force('app_texts', v_c1, v_ai) = 100
+    and public.app_limit_in_force('app_texts', v_c1, v_ai_crew) = 100
+    and public.app_limit_in_force('app_texts', v_c1, v_ai_two) = 250);
+  perform pg_temp.owner_does(format($q$insert into public.app_limit_rows (limit_id, applies_to, company_id, connection_id, value, reason)
+    values ('app_record_changes', 'connection', %L, %L, 9000, 'sample')$q$, v_c1, v_ai));
+  perform pg_temp.owner_does(format($q$insert into public.app_limit_rows (limit_id, applies_to, company_id, connection_id, value, reason)
+    values ('app_record_changes', 'connection', %L, %L, 6000, 'sample')$q$, v_c1, v_ai_crew));
+  perform pg_temp.must('CN-4 of two rows of ours for one app, the lower, for both',
+    public.app_limit_in_force('app_record_changes', v_c1, v_ai) = 6000
+    and public.app_limit_in_force('app_record_changes', v_c1, v_ai_crew) = 6000);
+  update public.app_connections set disconnected_at = now(), disconnected_by = v_owner where id = v_ai;
+  perform pg_temp.owner_does(format($q$alter table public.app_connections disable trigger user;
+    update public.app_connections set disconnected_at = clock_timestamp() - interval '1 minute' where id = %L;
+    alter table public.app_connections enable trigger user$q$, v_ai));
+  v_ai := pg_temp.ai(v_c1, v_owner, 'sample_ai', 'again');
+  perform pg_temp.must('CN-4 allowed again, the app keeps the number the workspace gave it',
+    public.app_limit_in_force('app_texts', v_c1, v_ai) = 100);
+  -- The second workspace's own number for all its apps is 7, set above.
+  perform pg_temp.must('CN-4 the same app in another workspace is told nothing by it',
+    public.app_limit_in_force('app_texts', v_c2, v_theirs) = 7);
+  perform pg_temp.must('CN-4 a connection of another workspace brings no row with it',
+    public.app_limit_in_force('app_texts', v_c2, v_ai) = 7);
+
   -- A closed workspace counts nothing.
   perform pg_temp.owner_does(format($q$update public.companies set deleted_at = now() where id = %L$q$, v_c2));
   perform pg_temp.must_refuse('CN-4 an app of a closed workspace', format($q$select * from public.app_count_take(%L, array['app_record_changes'], 1)$q$, v_new_bot));
@@ -523,6 +580,8 @@ declare
   v_row record;
   v_day_start timestamptz;
   v_day_end timestamptz;
+  v_locks bigint;
+  v_quiet uuid;
 begin
   select c.id into v_bot from public.app_connections c join public.company_apps a on a.id = c.company_app_id
    where a.company_id = v_c1 and a.name = 'Dispatch';
@@ -587,6 +646,50 @@ begin
   perform pg_temp.must('CN-5 the hour does not follow the session''s zone',
     v_row.resets_at = date_trunc('hour', clock_timestamp(), 'UTC') + interval '1 hour');
   set local time zone 'UTC';
+
+  -- Of yesterday's row and today's, today's is the count.
+  perform pg_temp.owner_does($q$delete from public.app_counts where limit_id = 'ai_drafts'$q$);
+  perform pg_temp.owner_does(format($q$insert into public.app_counts values
+    (%L, 'ai_drafts', 'person:c0ae0000-0000-4000-8000-000000000001', clock_timestamp() - interval '30 hours', clock_timestamp() - interval '6 hours', 50),
+    (%L, 'ai_drafts', 'person:c0ae0000-0000-4000-8000-000000000001', clock_timestamp() - interval '6 hours', clock_timestamp() + interval '18 hours', 7)$q$, v_c1, v_c1));
+  perform pg_temp.must('CN-5 with two rows for one count, the later one is read',
+    pg_temp.owner_counts(format($q$select used from public.app_count_standing(%L, 'ai_drafts', 'person:c0ae0000-0000-4000-8000-000000000001', clock_timestamp())$q$, v_c1)) = 7);
+
+  -- At fixed moments. Toronto's 14 March 2027 is 23 hours long.
+  perform pg_temp.owner_does($q$delete from public.app_counts where limit_id = 'company_app_texts'$q$);
+  perform pg_temp.must('CN-5 a day that is 23 hours long ends after 23 hours',
+    pg_temp.owner_counts(format($q$select count(*) from public.app_count_standing(%L, 'company_app_texts', 'company', '2027-03-14 12:00+00')
+      where period_start = '2027-03-14 05:00+00' and period_end = '2027-03-15 04:00+00' and used = 0$q$, v_c1)) = 1);
+  -- That day used up, then the workspace moves to Panama, whose day has the same
+  -- start and ends an hour later: the same day goes on, and a new one comes after it.
+  perform pg_temp.owner_does(format($q$insert into public.app_counts values (%L, 'company_app_texts', 'company', '2027-03-14 05:00+00', '2027-03-15 04:00+00', 500);
+    update public.companies set timezone = 'America/Panama' where id = %L$q$, v_c1, v_c1));
+  perform pg_temp.must('CN-5 the hour between the two ends of that day belongs to it',
+    pg_temp.owner_counts(format($q$select count(*) from public.app_count_standing(%L, 'company_app_texts', 'company', '2027-03-15 04:30+00')
+      where period_start = '2027-03-14 05:00+00' and period_end = '2027-03-15 05:00+00' and used = 500$q$, v_c1)) = 1
+    and pg_temp.owner_counts(format($q$select count(*) from public.app_count_standing(%L, 'company_app_texts', 'company', '2027-03-15 05:00+00')
+      where period_start = '2027-03-15 05:00+00' and used = 0$q$, v_c1)) = 1);
+  -- A move east: London's day began before Toronto's ended, so it carries the
+  -- count, and the first new count is London's next day.
+  perform pg_temp.owner_does(format($q$update public.companies set timezone = 'Europe/London' where id = %L$q$, v_c1));
+  perform pg_temp.must('CN-5 a move east gains nothing',
+    pg_temp.owner_counts(format($q$select count(*) from public.app_count_standing(%L, 'company_app_texts', 'company', '2027-03-15 04:30+00')
+      where period_start = '2027-03-15 00:00+00' and period_end = '2027-03-16 00:00+00' and used = 500$q$, v_c1)) = 1
+    and pg_temp.owner_counts(format($q$select count(*) from public.app_count_standing(%L, 'company_app_texts', 'company', '2027-03-16 00:00+00')
+      where period_start = '2027-03-16 00:00+00' and used = 0$q$, v_c1)) = 1);
+  perform pg_temp.owner_does(format($q$delete from public.app_counts where limit_id = 'company_app_texts';
+    update public.companies set timezone = 'America/Toronto' where id = %L$q$, v_c1));
+
+  -- Reading waits for nobody: it takes no lock of its own. Tried on an app
+  -- nothing in this transaction has counted for yet.
+  v_quiet := pg_temp.bot(v_c1, 'c0ae0000-0000-4000-8000-000000000001', 'Quiet app');
+  select count(*) into v_locks from pg_locks where locktype = 'advisory' and pid = pg_backend_pid();
+  perform public.app_count_read(v_quiet, array['app_record_changes']);
+  perform pg_temp.must('CN-5 a read takes no lock',
+    (select count(*) from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()) = v_locks);
+  perform public.app_count_take(v_quiet, array['app_record_changes'], 1);
+  perform pg_temp.must('CN-5 a take does',
+    (select count(*) from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()) = v_locks + 1);
 
   -- Counts that are over go two days after their end, and no sooner: until then
   -- the last row says where the next day carries on from.
