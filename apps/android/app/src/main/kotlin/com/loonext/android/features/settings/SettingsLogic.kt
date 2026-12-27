@@ -1960,10 +1960,7 @@ fun awayEmergencyNotice(
             AppStrings.translate(
                 locale,
                 "settings.awayEmergencyUnknownWord",
-                mapOf(
-                    "word" to unknown,
-                    "words" to emergencyWordList(keywords, locale),
-                ),
+                mapOf("word" to unknown),
             ),
         )
     }
@@ -1993,21 +1990,6 @@ fun awayEmergencyNotice(
  */
 val CompanyView.effectiveEmergencyWords: List<String>
     get() = emergency_effective_keywords.ifEmpty { EMERGENCY_KEYWORDS }
-
-/**
- * "URGENT, EMERGENCY, 911 or SOS" — an owner reads a list, not an array.
- * Mirror of `emergencyWordList` in shared; keep the joining identical or the
- * same switch reads differently on three phones.
- */
-fun emergencyWordList(words: List<String>, locale: String? = null): String = when {
-    words.isEmpty() -> AppStrings.translate(locale, "settings.wordListNothing")
-    words.size == 1 -> words[0]
-    // The conjunction is a key rather than " or ": French joins the last pair
-    // with "ou", and the spaces around it belong to the word.
-    else -> words.dropLast(1).joinToString(", ") +
-        AppStrings.translate(locale, "settings.wordListOr") +
-        words.last()
-}
 
 /**
  * #460 — why a keyword was refused, in the owner's terms, or null when it is

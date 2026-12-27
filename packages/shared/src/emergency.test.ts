@@ -315,7 +315,7 @@ describe("#460 — the workspace's own words", () => {
     expect(emergencyKeywordError("lockedout", sayEn)).toBeNull();
   });
 
-  it("names the workspace's own words when it warns", () => {
+  it("suggests no word of ours when it warns", () => {
     const notice = awayEmergencyNotice({
       say: sayEn,
       emergencyEnabled: true,
@@ -324,7 +324,7 @@ describe("#460 — the workspace's own words", () => {
     });
     // Telling an owner who uses LOCKEDOUT to "use URGENT instead" would be the
     // product arguing with a setting it offers.
-    expect(notice?.text).toContain("LOCKEDOUT");
+    expect(notice?.text).toContain("NOW");
     expect(notice?.text).not.toContain("URGENT");
   });
 });
@@ -380,7 +380,7 @@ describe("#228 the emergency screen in French", () => {
     );
   });
 
-  it("names the unrecognised word and the list, in French, with no leftovers", () => {
+  it("names the unrecognised word in French, with no leftovers", () => {
     const notice = awayEmergencyNotice({
       say: sayFr,
       emergencyEnabled: true,
@@ -389,22 +389,6 @@ describe("#228 the emergency screen in French", () => {
     });
     expect(notice?.tone).toBe("warn");
     expect(notice?.text).toContain("ASAP");
-    // Both occurrences of {word}, and the {words} list with a French "ou".
     expect(notice?.text, "a variable survived the fill").not.toMatch(/\{word/);
-    expect(notice?.text).toContain("URGENT");
-    expect(notice?.text).toContain("SOS");
-  });
-
-  it("joins the word list with the reader's conjunction", () => {
-    const askingForAsap = (say: typeof sayEn, keywords: string[]) =>
-      awayEmergencyNotice({
-        say,
-        emergencyEnabled: true,
-        awayMessage: "Pour une urgence, répondez ASAP et nous vous appellerons.",
-        keywords,
-      })?.text;
-    expect(askingForAsap(sayEn, ["URGENT", "SOS"])).toContain("URGENT or SOS");
-    expect(askingForAsap(sayFr, ["URGENT", "SOS"])).toContain("URGENT ou SOS");
-    expect(askingForAsap(sayFr, ["URGENT"])).toContain("Utilisez plutôt URGENT,");
   });
 });
