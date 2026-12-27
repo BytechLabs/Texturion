@@ -565,24 +565,23 @@ export function ScopeDialog({
   const del = mode === "delete";
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
-      <DialogContent showCloseButton={false} className="sm:max-w-sm">
+      <DialogContent showCloseButton={false} className="sm:max-w-sm" {...(del && { "aria-describedby": undefined })}>
         <DialogHeader>
           <DialogTitle>
             {t(del ? "tasks.deleteScopeTitle" : "tasks.scopeTitle")}
           </DialogTitle>
-          <DialogDescription>{t("tasks.scopeBody")}</DialogDescription>
+          {!del && <DialogDescription>{t("tasks.scopeBody")}</DialogDescription>}
         </DialogHeader>
         <DialogFooter className="gap-2 sm:flex-col sm:space-x-0">
           <Button
             type="button"
-            variant={del ? "destructive" : "default"}
             onClick={() => onChoose("this")}
           >
             {t(del ? "tasks.deleteScopeThis" : "tasks.scopeThis")}
           </Button>
           <Button
             type="button"
-            variant={del ? "destructive" : "outline"}
+            variant="outline"
             onClick={() => onChoose("future")}
           >
             {t(del ? "tasks.deleteScopeFuture" : "tasks.scopeFuture")}

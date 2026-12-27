@@ -10,8 +10,12 @@ import { TaskBulkBar } from "./task-bulk-bar";
 
 const state = vi.hoisted(() => ({ canDelete: true, people: 2 }));
 const mutate = vi.hoisted(() => vi.fn());
+const announceDeleted = vi.hoisted(() => vi.fn());
 
-vi.mock("@/lib/hooks/use-records-delete", () => ({ useCanDeleteRecords: () => state.canDelete }));
+vi.mock("@/lib/hooks/use-records-delete", () => ({
+  useCanDeleteRecords: () => state.canDelete,
+  useDeletedToast: () => announceDeleted,
+}));
 vi.mock("@/components/inbox/member-avatar", () => ({
   MemberAvatar: () => null,
   useMemberNames: () => new Map([["u1", "Ana"], ["u2", "Ben"]]),
@@ -27,6 +31,7 @@ const tasks = [{ id: "a", labels: [] }, { id: "b", labels: [] }] as unknown as T
 beforeEach(() => {
   Object.assign(state, { canDelete: true, people: 2 });
   mutate.mockReset();
+  announceDeleted.mockReset();
 });
 afterEach(cleanup);
 
@@ -108,6 +113,9 @@ it("offers Delete only to someone who may delete records", () => {
   openMore();
   fireEvent.click(screen.getByText("Delete"));
   expect(mutate.mock.calls[0][0]).toEqual({ action: "delete", ids: ["a"] });
+  // Undo brings back what was deleted, which isn't always all that was picked.
+  mutate.mock.calls[0][1].onSuccess({ applied: [{ id: "a", previous: {} }], skipped: [{ id: "b", reason: "gone" }] });
+  expect(announceDeleted.mock.calls[0][1]).toEqual([{ kind: "task", id: "a" }]);
   cleanup();
   state.canDelete = false;
   renderBar();

@@ -54,6 +54,9 @@ export function kindLabel(row: TrashRow, t: Translate): string {
     case "file": {
       return t(isPhoto(row) ? "trash.kindPhoto" : "trash.kindFile");
     }
+    case "task": {
+      return t("trash.kindTask");
+    }
   }
 }
 
@@ -81,6 +84,9 @@ export function detailsOf(row: TrashRow) {
     case "file": {
       return row.file;
     }
+    case "task": {
+      return row.task;
+    }
   }
 }
 
@@ -94,8 +100,9 @@ function fileName(row: TrashRow): string | null {
   return (row.kind === "file" && row.file.file_name?.trim()) || null;
 }
 
-/** Whose it is. A file on a task without a customer goes by its own name. */
+/** Whose it is. A task, and a file on a task without a customer, goes by its own name. */
 export function whoLabel(row: TrashRow, t: Translate): string {
+  if (row.kind === "task") return row.task.title;
   return (
     customerLabel(row) ??
     fileName(row) ??
@@ -105,6 +112,7 @@ export function whoLabel(row: TrashRow, t: Translate): string {
 
 /** The one sentence before something is erased for good. */
 export function purgeLabel(row: TrashRow, t: Translate): string {
+  if (row.kind === "task") return t("trash.purgeTask", { title: row.task.title });
   if (isPhoto(row)) return t("trash.purgePhoto");
   const name = fileName(row);
   if (name) return t("trash.purgeFile", { name });
@@ -175,6 +183,9 @@ export function detailLabel(row: TrashRow, t: Translate): string {
       // Under the customer: what it is, by name only when the name says more than "Photo".
       if (customerLabel(row)) return (!isPhoto(row) && fileName(row)) || kindLabel(row, t);
       return isPhoto(row) && fileName(row) ? kindLabel(row, t) : "";
+    }
+    case "task": {
+      return customerLabel(row) ?? "";
     }
   }
 }

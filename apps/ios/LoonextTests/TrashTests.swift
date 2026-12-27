@@ -75,6 +75,20 @@ final class TrashTests: XCTestCase {
           "id": "44444444-4444-4444-4444-444444444444",
           "deleted_at": "2026-11-09T15:00:00Z",
           "deleted_by_user_id": null,
+          "purge_after": "2026-12-09T15:00:00Z",
+          "task": {
+            "contact_name": "Marta Reyes",
+            "contact_phone": null,
+            "number": 12,
+            "title": "Replace the tap",
+            "later": 2
+          }
+        },
+        {
+          "kind": "estimate",
+          "id": "66666666-6666-6666-6666-666666666666",
+          "deleted_at": "2026-11-09T15:00:00Z",
+          "deleted_by_user_id": null,
           "purge_after": "2026-12-09T15:00:00Z"
         }
       ],
@@ -88,7 +102,7 @@ final class TrashTests: XCTestCase {
 
     func testTheListDecodesEveryKindAndTheCursor() throws {
         let page = try decode()
-        XCTAssertEqual(page.data.count, 6)
+        XCTAssertEqual(page.data.count, 7)
         XCTAssertEqual(page.next_cursor, "abc")
         XCTAssertEqual(page.data[0].kind, "conversation")
         XCTAssertEqual(page.data[0].details?.message_count, 12)
@@ -108,8 +122,8 @@ final class TrashTests: XCTestCase {
     func testAKindThisBuildCannotRestoreIsHidden() throws {
         let page = try decode()
         let kept = TrashText.usable(page.data)
-        XCTAssertEqual(kept.count, 5)
-        XCTAssertFalse(kept.contains { $0.kind == "task" })
+        XCTAssertEqual(kept.count, 6)
+        XCTAssertFalse(kept.contains { $0.kind == "estimate" })
     }
 
     func testDaysLeftRoundsUpAndNeverSaysOneDayForAnHour() {
@@ -198,17 +212,49 @@ final class TrashTests: XCTestCase {
         XCTAssertEqual(TrashText.taskLabel(old, locale: en), "Linked task #7")
     }
 
+    func testADeletedTaskIsItselfWithItsCustomerAndTheLaterOnesUnderIt() throws {
+        let en = MessageLocale.en
+        var row = try decode().data[5]
+        XCTAssertEqual(TrashText.kindLabel(row, locale: en), "Task")
+        XCTAssertEqual(TrashText.whoLabel(row, locale: en), "Replace the tap")
+        XCTAssertEqual(TrashText.detailLabel(row, locale: en), "Marta Reyes")
+        XCTAssertEqual(TrashText.laterLine(row, locale: en), "Includes the 2 after it")
+        row.task?.later = 1
+        XCTAssertEqual(TrashText.laterLine(row, locale: en), "Includes the one after it")
+        row.task = TrashDetails(title: "Replace the tap", later: 0)
+        XCTAssertEqual(TrashText.detailLabel(row, locale: en), "")
+        XCTAssertNil(TrashText.laterLine(row, locale: en))
+    }
+
+    func testTwoDeletedTasksOfOneNameAreToldApartByTheirTime() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let clock = TaskClock(now: try XCTUnwrap(parseWireTimestamp("2026-12-22T15:00:00Z")), in: zone)
+        var row = try decode().data[5]
+        func line(_ task: TrashDetails) -> String? {
+            row.task = task
+            let said = TrashText.timeLine(row, clock: clock, locale: MessageLocale.en)
+            return said?.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+                .replacingOccurrences(of: " EST", with: "")
+        }
+        XCTAssertEqual(line(TrashDetails(scheduled_at: "2026-12-26T15:00:00Z")), "Booked Sat 10 AM")
+        XCTAssertEqual(line(TrashDetails(scheduled_at: "2026-12-19T15:00:00Z")), "Was booked Dec 19, 10 AM")
+        XCTAssertEqual(line(TrashDetails(due_on: "2026-12-23")), "Due tomorrow")
+        XCTAssertEqual(line(TrashDetails(due_on: "2026-12-19")), "Was due Dec 19")
+        XCTAssertNil(line(TrashDetails(title: "Replace the tap")))
+    }
+
     func testDeleteForeverSaysOnlyWhatIsTrueOfWhatIsErased() throws {
         let rows = try decode().data
         let en = MessageLocale.en
         XCTAssertEqual(
-            rows.prefix(5).map { TrashText.purgeLabel($0, locale: en) },
+            rows.prefix(6).map { TrashText.purgeLabel($0, locale: en) },
             [
                 "This conversation with Dana Whitcomb can't be brought back.",
                 "This note about (415) 555-0188 can't be brought back.",
                 "This call with Marta Reyes can't be brought back.",
                 "This can't be brought back.",
                 "The file \u{201C}quote.pdf\u{201D} can't be brought back.",
+                "The task \u{201C}Replace the tap\u{201D} can't be brought back.",
             ]
         )
         let photo = file(name: "IMG_4021.jpg", contact: "Dana Whitcomb")

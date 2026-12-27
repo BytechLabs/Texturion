@@ -288,7 +288,9 @@ const SUITES = [
   "email_sends",
   "alert_email_days",
   "waiting_emails",
+  "links_stay_in_their_workspace",
   "quote_reminders",
+  "deleted_tasks_come_back",
 ];
 
 const args = process.argv.slice(2);

@@ -2,10 +2,13 @@ package com.loonext.android.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Snackbar
@@ -29,9 +32,9 @@ import com.loonext.android.core.i18n.t
 val LocalOpenTrash = staticCompositionLocalOf<() -> Unit> { {} }
 
 /**
- * A delete notice: the Undo, plus a second "View Trash" action. Material's
- * snackbar carries one action, so [AppSnackbarHost] draws both side by side
- * whenever the visuals are this type.
+ * A delete notice: "View Trash", then the Undo as the main button in the corner.
+ * Material's snackbar carries one action, so [AppSnackbarHost] draws both side by
+ * side whenever the visuals are this type.
  */
 class TrashSnackbarVisuals(
     override val message: String,
@@ -44,8 +47,8 @@ class TrashSnackbarVisuals(
 
 /** The labels of the actions a snackbar shows, in order. Pure, for tests. */
 fun snackbarActionLabels(visuals: SnackbarVisuals): List<String> = listOfNotNull(
-    visuals.actionLabel,
     (visuals as? TrashSnackbarVisuals)?.trashLabel,
+    visuals.actionLabel,
 )
 
 /** The app's snackbar: its actions look like buttons, and a delete notice also offers the Trash. */
@@ -60,12 +63,14 @@ fun AppSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
             action = visuals.actionLabel?.let { label ->
                 {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SnackbarButton(label, data::performAction)
                         if (visuals is TrashSnackbarVisuals) {
                             SnackbarButton(visuals.trashLabel) {
                                 data.dismiss()
                                 openTrash()
                             }
+                            MainSnackbarButton(label, data::performAction)
+                        } else {
+                            SnackbarButton(label, data::performAction)
                         }
                     }
                 }
@@ -90,4 +95,17 @@ fun AppSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
 @Composable
 private fun SnackbarButton(label: String, onClick: () -> Unit) {
     SecondaryButton(onClick = onClick, color = SnackbarDefaults.actionColor, compact = true) { Text(label) }
+}
+
+@Composable
+private fun MainSnackbarButton(label: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.touchTarget().defaultMinSize(minWidth = COMPACT_HEIGHT, minHeight = COMPACT_HEIGHT),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = SnackbarDefaults.actionColor,
+            contentColor = SnackbarDefaults.color,
+        ),
+        contentPadding = COMPACT_PADDING,
+    ) { Text(label) }
 }

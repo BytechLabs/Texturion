@@ -1,14 +1,10 @@
 package com.loonext.android.features.tasks
 
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.loonext.android.core.auth.SessionPreferencesRule
@@ -16,8 +12,6 @@ import com.loonext.android.core.model.Task
 import com.loonext.android.ui.theme.LoonextTheme
 import java.time.LocalDate
 import java.time.OffsetDateTime
-import java.util.concurrent.TimeUnit
-import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -40,15 +34,13 @@ class TaskRecordMenuTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private var assigned: String? = null
-    private val said = mutableListOf<String>()
-    private var changes = 0
-    private var gone by mutableStateOf(false)
+    private var deleted: String? = null
 
     private fun show(dueOn: String? = null, scheduledAt: String? = null) {
         server.task = TaskTestServer.task("Fix the sink")
         compose.setContent {
             LoonextTheme {
-                if (!gone) TaskRecordMenu(
+                TaskRecordMenu(
                     task = Task(
                         id = "t1", company_id = "co_1", title = "Fix the sink", due_on = dueOn, scheduled_at = scheduledAt,
                         created_by_user_id = "usr_1", created_at = "2026-01-01T00:00:00Z", updated_at = "2026-01-01T00:00:00Z",
@@ -61,8 +53,9 @@ class TaskRecordMenuTest {
                     onToggleDone = { _, _ -> },
                     onAssign = { assigned = it.id },
                     onOpen = {},
-                    onChanged = { changes++ },
-                    onMessage = { said += it },
+                    onDelete = { deleted = it.id },
+                    onChanged = {},
+                    onMessage = {},
                 )
             }
         }
@@ -98,18 +91,11 @@ class TaskRecordMenuTest {
     }
 
     @Test
-    fun `a deleted task that has left the list before the answer came is no problem to report`() {
-        server.answers["DELETE /v1/tasks/t1"] = MockResponse.Builder().headersDelay(500, TimeUnit.MILLISECONDS).body("{}").build()
+    fun `deleting asks nothing here, the list does it`() {
         show()
         compose.onNodeWithText("Delete task").performClick()
-        compose.onAllNodesWithText("Delete task").onLast().performClick()
-        compose.waitUntil(10_000) { server.sent.isNotEmpty() }
-        gone = true
-        compose.waitUntil(10_000) {
-            ShadowLooper.idleMainLooper()
-            changes > 0 || said.isNotEmpty()
-        }
-        assertEquals(emptyList<String>(), said)
+        assertEquals("t1", deleted)
+        assertEquals(emptyList<String>(), server.sent)
     }
 
     @Test
