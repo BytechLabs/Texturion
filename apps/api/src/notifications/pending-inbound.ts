@@ -17,6 +17,7 @@ export interface CrewNotifyVerdict {
   notify_reason: string;
   emergency: boolean;
   emergency_claimed?: boolean;
+  emergency_email?: boolean;
   media_count: number;
   reply_user_ids?: string[] | null;
 }
@@ -69,6 +70,7 @@ export async function deliverSavedInboundAlert(
     allowPush: verdict.allow_push,
     emergency: verdict.emergency,
     emergencyClaimed: verdict.emergency_claimed,
+    emergencyEmail: verdict.emergency_email,
     optOutHint: verdict.notify_reason === "opt_out_hint",
     lead: verdict.notify_reason === "new" || verdict.notify_reason === "reopened",
     replyUsers: verdict.reply_user_ids ?? undefined,

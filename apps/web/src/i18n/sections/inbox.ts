@@ -150,8 +150,6 @@ export const inboxEn = {
   segmentAll: "All",
   segmentClosed: "Closed",
   statusTablistAria: "Conversation status",
-  openCountAria: "{count} open",
-  openCountOverAria: "over {cap} open",
   searchPausesFilters:
     "Search looks through every conversation, so these filters are paused.",
   searchPlaceholder: "Search name, number or address",
@@ -262,12 +260,9 @@ export const inboxEn = {
   composeFileReadFailed: "Couldn't read that file. Try attaching it again.",
   composeSendFailed: "That didn't send. Check your connection and try again.",
 
-  // --- Saved views (saved-views-bar.tsx) ------------------------------------
+  // --- Saved views (list-shown-picker.tsx) ----------------------------------
   viewsAria: "Saved views",
-  /** #711: the Views menu, its icon button's name, and its two actions. */
-  viewsMenu: "Views",
-  viewsMenuAria: "Views: {current}",
-  viewsSaveCurrent: "Save these filters as a view…",
+  viewsSaveCurrent: "Save these filters",
   viewsManage: "Manage views",
   viewRenameAria: "Rename {name}",
   viewDeleteAria: "Delete {name}",
@@ -622,8 +617,6 @@ export const inboxFr: Translated<typeof inboxEn> = {
   segmentAll: "Toutes",
   segmentClosed: "Fermées",
   statusTablistAria: "Statut des conversations",
-  openCountAria: "{count} ouvertes",
-  openCountOverAria: "plus de {cap} ouvertes",
   searchPausesFilters:
     "La recherche parcourt toutes les conversations, alors ces filtres sont " +
     "en pause.",
@@ -734,9 +727,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
 
   // --- Saved views -----------------------------------------------------------
   viewsAria: "Vues enregistrées",
-  viewsMenu: "Vues",
-  viewsMenuAria: "Vues : {current}",
-  viewsSaveCurrent: "Enregistrer ces filtres comme vue…",
+  viewsSaveCurrent: "Enregistrer ces filtres",
   viewsManage: "Gérer les vues",
   viewRenameAria: "Renommer {name}",
   viewDeleteAria: "Supprimer {name}",

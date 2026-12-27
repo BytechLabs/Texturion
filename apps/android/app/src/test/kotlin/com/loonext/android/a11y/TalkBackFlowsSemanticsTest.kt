@@ -38,10 +38,11 @@ import com.loonext.android.features.tasks.DoneCircle
 import com.loonext.android.features.tasks.FieldButton
 import com.loonext.android.features.tasks.FieldText
 import com.loonext.android.ui.common.ActionGroup
-import com.loonext.android.ui.common.ListViewsMenu
+import com.loonext.android.ui.common.ListPicker
 import com.loonext.android.ui.common.ListViews
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenuItems
+import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.ViewsMenuEntry
 import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.common.cappedAtLargeText
@@ -179,27 +180,40 @@ class TalkBackFlowsSemanticsTest {
         }
     }
 
-    // The views button and the checklist
+    // The list picker and the checklist
 
-    @Test fun `the views button does not repeat its own name`() {
-        val views = ListViews(
-            entries = emptyList(), activeId = null, canSaveCurrent = false, canShare = false,
-            onApply = {}, onSaveCurrent = {}, onDefault = {}, onRename = { _, _ -> },
-            onShare = { _, _ -> }, onDelete = {},
-        )
-        show { ListViewsMenu(views) }
-        val name = AppStrings.translate("en", "inbox.viewsMenu")
-        compose.onNode(hasClickAction()).assert(hasContentDescription(name))
+    private val listViews = ListViews(
+        entries = listOf(ViewsMenuEntry("v1", "Mine")), activeId = null, canSaveCurrent = false,
+        canShare = false, onApply = {}, onSaveCurrent = {}, onDefault = {},
+        onRename = { _, _ -> }, onShare = { _, _ -> }, onDelete = {},
+    )
+
+    private fun picker(views: ListViews?) = show {
+        ListPicker("Inbox", listOf(SelectOption(1, "Open"), SelectOption(2, "All")), selected = 1, onSelect = {}, views = views)
     }
 
-    @Test fun `the views button names the saved view that is on`() {
-        val views = ListViews(
-            entries = listOf(ViewsMenuEntry("v1", "Mine")), activeId = "v1", canSaveCurrent = false,
-            canShare = false, onApply = {}, onSaveCurrent = {}, onDefault = {},
-            onRename = { _, _ -> }, onShare = { _, _ -> }, onDelete = {},
-        )
-        show { ListViewsMenu(views) }
-        compose.onNode(hasClickAction()).assert(hasContentDescription("Views: Mine"))
+    @Test fun `the list picker is the heading, and says what is listed`() {
+        picker(listViews)
+        compose.onNode(isHeading and hasClickAction()).assert(hasContentDescription("Inbox: Open"))
+    }
+
+    @Test fun `the list picker names the saved view that is on`() {
+        picker(ListViews(
+            entries = listViews.entries, activeId = "v1", canSaveCurrent = false, canShare = false, onApply = {}, onSaveCurrent = {},
+            onDefault = {}, onRename = { _, _ -> }, onShare = { _, _ -> }, onDelete = {},
+        ))
+        compose.onNode(hasClickAction()).assert(hasContentDescription("Inbox: Mine"))
+    }
+
+    @Test fun `with no saved views the list picker offers nothing about them`() {
+        picker(ListViews(
+            entries = emptyList(), activeId = null, canSaveCurrent = false, canShare = false, onApply = {}, onSaveCurrent = {},
+            onDefault = {}, onRename = { _, _ -> }, onShare = { _, _ -> }, onDelete = {},
+        ))
+        compose.onNode(hasClickAction()).performClick()
+        compose.onNode(hasText("All")).assertExists()
+        compose.onNode(hasText("Save these filters")).assertDoesNotExist()
+        compose.onNode(hasText("Manage views")).assertDoesNotExist()
     }
 
     @Test fun `the getting started card is one line that opens the list`() {

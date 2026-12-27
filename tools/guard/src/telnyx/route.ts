@@ -38,6 +38,7 @@ const ACCOUNT_WIDE: readonly { prefix: string; rule: RuleName }[] = [
   { prefix: "/v2/oauth_grants", rule: "refused.api_keys" },
   { prefix: "/v2/managed_accounts", rule: "refused.managed_accounts" },
   { prefix: "/v2/payment", rule: "refused.auto_recharge" },
+  { prefix: "/v2/ai", rule: "refused.ai" },
 ];
 
 /** Partition resources only the setup routine may write. */

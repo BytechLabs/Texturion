@@ -71,6 +71,7 @@ const VENDORS: { token: string; why: string }[] = [
   { token: "Supabase", why: "database, auth, file storage" },
   { token: "Cloudflare", why: "hosting, the Worker runtime, and Workers AI" },
   { token: "Stripe", why: "payments" },
+  { token: "Amazon Web Services", why: "transactional email" },
   { token: "Resend", why: "transactional email" },
   { token: "Google", why: "push to Android" },
   { token: "PostHog", why: "product analytics and error monitoring, every client" },

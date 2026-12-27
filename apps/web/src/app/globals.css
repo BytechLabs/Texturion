@@ -604,7 +604,7 @@
 
   /* Semantic accents in the calm palette. */
   --success: #1a1a1a;
-  --warning: #8a6d2f; /* calm amber ink (waiting chip) */
+  --warning: #7f642a; /* reads on a row under the pointer too */
   --info: #1a1a1a;
 
   --chart-1: #3f3f3f;

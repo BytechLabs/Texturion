@@ -240,6 +240,7 @@ struct MessageBubble: View {
                 BrandColor.destructive.opacity(0.6),
                 style: StrokeStyle(lineWidth: 2, dash: [6, 4])
             )
+            .allowsHitTesting(false)
     }
 
     private var card: some View {

@@ -1,12 +1,13 @@
 /**
  * @vitest-environment happy-dom
  *
- * #711: one Views menu for every list. Saving is offered only when the filters
- * on screen match no saved view and something is filtered.
+ * What a list shows, as its title: its queues, then the saved views. Saving is
+ * offered only when the filters on screen match no saved view and something is
+ * filtered.
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SavedViewsMenu } from "./saved-views-menu";
+import { ListShownPicker } from "./list-shown-picker";
 
 const { rows, useSavedViewCounts } = vi.hoisted(() => ({
   rows: { current: [] as { id: string; name: string; shared: boolean; filters: object }[] },
@@ -36,10 +37,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function mountMenu(props: { current?: string; hasFilters?: boolean; onApply?: () => void } = {}) {
+function mountMenu(props: { current?: string; hasFilters?: boolean; onApply?: () => void; onQueue?: () => void } = {}) {
   render(
-    <SavedViewsMenu
+    <ListShownPicker
       surface="conversations"
+      name="Conversation status"
+      queues={[{ id: "open", label: "Open" }, { id: "all", label: "All" }]}
+      queue="open"
+      onQueue={props.onQueue ?? (() => {})}
       isCurrent={(filters) => (filters as { id?: string }).id === props.current}
       onApply={props.onApply ?? (() => {})}
       currentFilters={() => ({})}
@@ -59,15 +64,15 @@ function open(props: Parameters<typeof mountMenu>[0] = {}) {
 /** Whether the latest render asked for the badges. */
 const countsWanted = () => useSavedViewCounts.mock.lastCall?.[2];
 
-describe("#711 SavedViewsMenu", () => {
+describe(ListShownPicker, () => {
   it("SV-1: filters that match no view can be saved", () => {
     open();
-    expect(screen.getByRole("menuitem", { name: "Save these filters as a view…" })).toBeInstanceOf(Element);
+    expect(screen.getByRole("menuitem", { name: "Save these filters" })).toBeInstanceOf(Element);
   });
 
   it("associates the share checkbox with its label and note", async () => {
     open();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Save these filters as a view…" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Save these filters" }));
     const checkbox = await screen.findByRole("checkbox", {
       name: "Share it with the crew",
       description: "Everyone on the crew can apply this view.",
@@ -83,21 +88,33 @@ describe("#711 SavedViewsMenu", () => {
   it("SV-2: filters that are already a view are not saved twice", () => {
     rows.current = [{ id: "v1", name: "Quote sent", shared: false, filters: { id: "v1" } }];
     open({ current: "v1" });
-    expect(screen.queryByRole("menuitem", { name: "Save these filters as a view…" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Save these filters" })).toBeNull();
     expect(screen.getByRole("menuitem", { name: "Manage views" })).toBeInstanceOf(Element);
   });
 
   it("SV-3: nothing filtered means nothing to save", () => {
     open({ hasFilters: false });
-    expect(screen.queryByRole("menuitem", { name: "Save these filters as a view…" })).toBeNull();
-    expect(screen.getByRole("menuitem").getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByRole("menuitem", { name: "Save these filters" })).toBeNull();
+    expect(screen.queryByRole("menuitem")).toBeNull();
+    expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Open", "All"]);
+  });
+
+  it("is titled by the view that is on, and says so when a queue takes its place", () => {
+    rows.current = [{ id: "v1", name: "Quote sent", shared: false, filters: { id: "v1" } }];
+    const onQueue = vi.fn();
+    open({ current: "v1", onQueue });
+    expect(screen.getByText("Quote sent", { selector: "button *" })).toBeInstanceOf(Element);
+    expect(screen.getByRole("menuitemradio", { name: "Quote sent" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("menuitemradio", { name: "Open" }).getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "All" }));
+    expect(onQueue).toHaveBeenCalledWith("all", true);
   });
 
   it("SV-4: one click applies a view", () => {
     rows.current = [{ id: "v1", name: "Quote sent", shared: false, filters: { id: "v1" } }];
     const onApply = vi.fn();
     open({ onApply });
-    fireEvent.click(screen.getByRole("menuitem", { name: /Quote sent/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /Quote sent/ }));
     expect(onApply).toHaveBeenCalledWith({ id: "v1" });
   });
 
@@ -130,7 +147,7 @@ describe("#711 SavedViewsMenu", () => {
   it("SV-8: an open menu asks for the badges", () => {
     rows.current = [{ id: "v1", name: "Quote sent", shared: false, filters: { id: "v1" } }];
     open();
-    expect(screen.getByRole("menuitem", { name: /Quote sent/ })).toBeInstanceOf(Element);
+    expect(screen.getByRole("menuitemradio", { name: /Quote sent/ })).toBeInstanceOf(Element);
     expect(countsWanted()).toBe(true);
   });
 });

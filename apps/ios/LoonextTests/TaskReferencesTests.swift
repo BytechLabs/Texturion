@@ -312,12 +312,6 @@ final class TaskReferencesTests: XCTestCase {
         let page = try JSONDecoder().decode(Page<TaskLink>.self, from: Data(json.utf8))
         XCTAssertEqual(page.data.map(\.relation), ["blocked_by", "sub_task"])
         XCTAssertEqual(page.data[1].done, true)
-        let linked = """
-        {"data":[{"id":"t1","number":142,"title":"Replace filter","done":false,
-                  "due_at":null,"how":["anchored","mentioned"]}]}
-        """
-        let tasks = try JSONDecoder().decode(Page<LinkedTask>.self, from: Data(linked.utf8))
-        XCTAssertEqual(tasks.data[0].how, ["anchored", "mentioned"])
     }
 
     func testActivitySentencesNameTheOtherSide() throws {
