@@ -217,6 +217,8 @@ final class SendLaterTests: XCTestCase {
 
     func testAWaitingTextSaysWhenItGoesOutOrWhyItHasNot() {
         XCTAssertTrue(scheduledWords(waiting("a"), locale: "en").hasPrefix("Goes out "))
+        // The hour and its AM never part at the end of a line.
+        XCTAssertFalse(scheduledWords(waiting("a"), locale: "en").contains("11 AM"))
         XCTAssertEqual(scheduledWords(waiting("a", at: "2020-01-05T16:00:00Z"), locale: "en"), "Going out now")
         XCTAssertEqual(scheduledWords(waiting("a", at: "not a time"), locale: "en"), "Waiting")
         XCTAssertEqual(scheduledWords(waiting("a", status: "held"), locale: "fr-CA"), "En attente")
