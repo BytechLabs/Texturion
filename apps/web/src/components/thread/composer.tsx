@@ -33,6 +33,7 @@ import {
 import { scheduledQuietHour, useScheduleMessage } from "@/lib/api/scheduled-messages";
 import type { QuietHoursConfirmation } from "@/lib/api/scheduled-messages";
 import { StagedFileChips } from "@/components/attachments/staged-file-chips";
+import type { StagedFile } from "@/components/attachments/staged-file-chips";
 import { DropOverlay, useFileDrop } from "@/components/attachments/use-file-drop";
 import { useStagedFiles } from "@/components/attachments/use-staged-files";
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,7 @@ import {
   saveDraft,
   saveDraftMentions,
 } from "@/lib/messaging/composer-drafts";
+import type { StoredMention } from "@/lib/messaging/composer-drafts";
 import {
   cacheSuggestions,
   readCachedSuggestions,
@@ -92,7 +94,8 @@ import {
 import { AiOrb } from "@/components/ui/ai-orb";
 
 import { ApiError } from "@/lib/api/error";
-import { attachmentSignature } from '@/lib/api/idempotency';
+import { attachmentSignature, idempotencyKeyFor } from '@/lib/api/idempotency';
+import type { FailedAttempt } from '@/lib/api/idempotency';
 import { useMessages, useSendMessage } from '@/lib/api/messages';
 import type { OutboundMedia } from '@/lib/api/messages';
 import { useMe } from "@/lib/api/me";
@@ -132,6 +135,14 @@ export interface DraftAttachment {
   contentType: MmsMediaType;
   /** Local object URL for image previews; null for non-image files. */
   previewUrl: string | null;
+}
+
+/** A note on its way, with everything it takes to put it back or save it again. */
+interface NoteDraft {
+  body: string;
+  mentions: readonly StoredMention[];
+  files: StagedFile[];
+  phase: WorkPhase | null;
 }
 
 /** Matches the server's cap so the composer refuses before the note bounces. */
@@ -960,76 +971,82 @@ export function Composer({
   const schedule = useScheduleMessage();
   const scheduleAttempt = useRef<{ conversationId: string; content: string; sendAt: string; key: string } | null>(null);
 
+  /** The last note saved from here that may not have arrived. Saved again unchanged, it keeps its key. */
+  const failedNote = useRef<FailedAttempt | null>(null);
+
+  const saveNote = useCallback(async (draft: NoteDraft, key: string) => {
+    const { body, mentions, files, phase } = draft;
+    let note: Awaited<ReturnType<typeof createNote.mutateAsync>>;
+    try {
+      // `mutateAsync` answers even when the composer is gone by then, so the
+      // files below still go up (D28).
+      note = await createNote.mutateAsync({
+        body,
+        idempotencyKey: key,
+        mentionUserIds: resolveMentions(body, mentions),
+        workPhase: phase,
+      });
+    } catch (error) {
+      const message = error instanceof ApiError ? mentionAwareMessage(error, t) : t("thread.noteSaveFailed");
+      if (restoreComposerDraft(conversationId, body, "note", mentions)) {
+        noteStage.restore(files);
+        setWorkPhase(phase);
+        toast.error(message);
+        return;
+      }
+      // Something else is being written there by now, so the notice keeps the note.
+      toast.error(message, {
+        description: body,
+        classNames: { description: "line-clamp-3 whitespace-pre-line" },
+        duration: Infinity,
+        closeButton: true,
+        action: { label: t("common.retry"), onClick: () => void saveNote(draft, key) },
+      });
+      return;
+    }
+    if (failedNote.current?.key === key) failedNote.current = null;
+
+    // #431: only on success, and only once. A note that failed to save says
+    // nothing about whether the words Lou wrote down were any good.
+    const dictated = wrapUpOutcome(wrapUpInsert.current, body);
+    wrapUpInsert.current = null;
+    if (dictated) reportAiOutcome(companyId, "call_wrapup", dictated);
+
+    // Safe to skip once the composer is gone (the ref is null then).
+    if (textareaRef.current) onSent?.();
+    textareaRef.current?.focus();
+
+    if (files.length === 0) return;
+    const { failed } = await uploadNoteFiles.mutateAsync({
+      noteId: note.id,
+      files: files.map((staged) => staged.file),
+    });
+    if (failed.length === 0) return;
+    // The note is saved, and its menu is where files are added again.
+    toast.error(
+      failed.length === files.length
+        ? t("thread.noteFilesAllFailed")
+        : t("thread.noteFilesSomeFailed", { failed: failed.length, total: files.length }),
+    );
+  }, [companyId, conversationId, createNote, noteStage, onSent, t, textareaRef, uploadNoteFiles]);
+
   const doSend = useCallback(async () => {
     if (!canSend || preparingSend.current) return;
     const draftText = text;
     const draftAttachments = attachments;
 
     if (isNote) {
-      // Clear immediately (fast by feel, G1); restore text + staged files on
-      // failure. D28 staged-note-upload chain: the note is created first, then
-      // each staged file POSTs with the returned note id.
-      const draftFiles = noteStage.files;
-      const draftPicked = picked;
-      const draftPhase = workPhase;
+      const note = { body: draftText, mentions: picked, files: noteStage.files, phase: workPhase };
+      const signature = JSON.stringify([conversationId, draftText, resolveMentions(draftText, picked), workPhase]);
+      const key = idempotencyKeyFor(failedNote.current, signature);
+      failedNote.current = { signature, key };
+      // Cleared at once (fast by feel, G1), and back in the box when it fails.
       setText("");
       noteStage.clear();
       setPicked([]);
       setWorkPhase(null);
       clearDraftMentions(conversationId);
-
-      let note: Awaited<ReturnType<typeof createNote.mutateAsync>>;
-      try {
-        // mutateAsync resolves from the MutationCache even if the composer
-        // unmounts before the response, so the upload chain below still runs
-        // and staged files aren't silently dropped (D28 / finding #6).
-        note = await createNote.mutateAsync({
-          body: draftText,
-          mentionUserIds: resolveMentions(draftText, draftPicked),
-          workPhase: draftPhase,
-        });
-      } catch (error) {
-        restoreComposerDraft(conversationId, draftText, "note", draftPicked);
-        noteStage.restore(draftFiles);
-        setPicked(draftPicked);
-        setWorkPhase(draftPhase);
-        toast.error(
-          error instanceof ApiError
-            ? mentionAwareMessage(error, t)
-            : t("thread.noteSaveFailed"),
-        );
-        return;
-      }
-
-      // #431: only on success, and only once — same rule as the reply drafts
-      // above. A note that failed to save says nothing about whether the words
-      // Lou wrote down were any good, and counting it either way would put
-      // network trouble into a quality measurement.
-      const dictated = wrapUpOutcome(wrapUpInsert.current, draftText);
-      wrapUpInsert.current = null;
-      if (dictated) reportAiOutcome(companyId, "call_wrapup", dictated);
-
-      // Pure-UI bits — safe to skip after unmount (ref is null then).
-      if (textareaRef.current) onSent?.();
-      textareaRef.current?.focus();
-
-      if (draftFiles.length === 0) return;
-      const { failed } = await uploadNoteFiles.mutateAsync({
-        noteId: note.id,
-        files: draftFiles.map((staged) => staged.file),
-      });
-      if (failed.length === 0) return;
-      // Partial failure: the note saved, and its menu is where files are added
-      // again, so keep it plain. The global sonner toaster fires this even if
-      // the composer already unmounted.
-      toast.error(
-        failed.length === draftFiles.length
-          ? t("thread.noteFilesAllFailed")
-          : t("thread.noteFilesSomeFailed", {
-              failed: failed.length,
-              total: draftFiles.length,
-            }),
-      );
+      await saveNote(note, key);
       return;
     }
     preparingSend.current = true;
@@ -1087,15 +1104,12 @@ export function Composer({
     send,
     textareaRef,
     isNote,
-    createNote,
+    saveNote,
     noteStage,
-    uploadNoteFiles,
     reportSuggestionOutcome,
     onSent,
     t,
     userId,
-    // #507: the wrap-up outcome is reported against this company.
-    companyId,
     // #294: NOT optional. Choosing a phase is often the LAST thing somebody does
     // before sending, and nothing else in this list changes when they do — so a
     // callback that did not depend on it would send the label they had before,

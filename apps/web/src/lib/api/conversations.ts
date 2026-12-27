@@ -8,6 +8,7 @@ import { useActiveCompany, useCompanyId } from "@/lib/company/provider";
 
 import { changesSomething, findListRow, listApplyConversation, listPatchConversation, listSetUnread, pinMutationPatch, snippetFromMessage, threadMergePage, threadUpsertMessages } from './cache';
 import type { ConversationListData, ThreadData } from './cache';
+import { isNetworkError } from "@/lib/observability/errors";
 import { apiFetch } from "./client";
 import { conversationMatchesFilters, normalizeFilters } from './filters';
 import type { ConversationFilters } from './filters';
@@ -972,20 +973,18 @@ export function useCreateNote(conversationId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (
-      input:
-        | string
-        | {
-            body: string;
-            mentionUserIds?: string[];
-            /** #294: before or after, for the photos arriving on this note. */
-            workPhase?: WorkPhase | null;
-          },
-    ) => {
-      const draft = typeof input === "string" ? { body: input } : input;
-      return apiFetch<Message>(`/v1/conversations/${conversationId}/notes`, {
+    mutationFn: (draft: {
+      body: string;
+      /** The same one each time this note is tried, so it is never saved twice. */
+      idempotencyKey: string;
+      mentionUserIds?: string[];
+      /** #294: before or after, for the photos arriving on this note. */
+      workPhase?: WorkPhase | null;
+    }) =>
+      apiFetch<Message>(`/v1/conversations/${conversationId}/notes`, {
         method: "POST",
         companyId,
+        idempotencyKey: draft.idempotencyKey,
         body: {
           body: draft.body,
           // Omitted rather than sent empty: the server treats an absent list
@@ -996,8 +995,9 @@ export function useCreateNote(conversationId: string) {
           // Same rule: absent means "neither", which is most notes.
           ...(draft.workPhase ? { work_phase: draft.workPhase } : {}),
         },
-      });
-    },
+      }),
+    // As a text does: a dropped connection often loses only the answer.
+    retry: (failures, error) => failures === 0 && isNetworkError(error),
     onSuccess: (note) => {
       queryClient.setQueryData<ThreadData>(
         keys.thread(companyId, conversationId),

@@ -123,6 +123,16 @@ it("keeps a text that failed in the conversation while the next one is written a
   expect(sent()[1].key).not.toBe(sent()[0].key);
 });
 
+it("tries once more by itself when the connection drops, with the same key", async () => {
+  openThread();
+  await failWhileTypingTheNext(new TypeError("Failed to fetch"));
+  expect(conversation().getByRole("status").textContent).toBe("Sending…");
+  await waitFor(() => expect(sent()).toHaveLength(2), { timeout: 3000 });
+  expect(sent()[1]).toEqual(sent()[0]);
+  await fail(1, new TypeError("Failed to fetch"));
+  expect(conversation().getByRole("alert").textContent).toBe("Not sent");
+});
+
 it("sends it again with the key it had, so the customer never gets two", async () => {
   openThread();
   await failWhileTypingTheNext();

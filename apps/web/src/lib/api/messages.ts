@@ -19,6 +19,7 @@ import { detailInversePatch, detailPatchMessage, doneMutationPatch, listApplyCon
 import type { ThreadData } from './cache';
 import { toast } from "sonner";
 
+import { isNetworkError } from "@/lib/observability/errors";
 import { apiFetch } from "./client";
 import { ApiError } from "./error";
 import { patchConversationLists } from "./conversations";
@@ -262,14 +263,8 @@ export function useSendMessage(conversationId: string) {
     mutationFn: (input: {
       body: string;
       media?: OutboundMedia[];
-      /**
-       * Supplied by the caller so a RETRY of the same text can reuse it. Minting
-       * it here meant every attempt carried a fresh key, so a send whose response
-       * was lost (flaky signal, tab closed mid-request) sent the customer a
-       * SECOND copy on retry — and billed for it. Optional: callers with no
-       * retry affordance keep the old behaviour.
-       */
-      idempotencyKey?: string;
+      /** The same one each time this text is tried, so the customer never gets it twice. */
+      idempotencyKey: string;
       /**
        * #475: the saved reply this message was built from, if any.
        *
@@ -284,7 +279,7 @@ export function useSendMessage(conversationId: string) {
       apiFetch<Message>("/v1/messages/send", {
         method: "POST",
         companyId,
-        idempotencyKey: input.idempotencyKey ?? crypto.randomUUID(),
+        idempotencyKey: input.idempotencyKey,
         body: {
           conversation_id: conversationId,
           body: input.body,
@@ -299,9 +294,9 @@ export function useSendMessage(conversationId: string) {
             : {}),
         },
       }),
+    // A dropped connection often loses only the answer. With its key it is safe to send it once more.
+    retry: (failures, error) => failures === 0 && isNetworkError(error),
     onError: (error, input) => {
-      // Without a key the caller says it itself.
-      if (!input.idempotencyKey) return;
       const reason = error instanceof ApiError ? error.message : undefined;
       if (markTextFailed(userId, conversationId, input.idempotencyKey, reason)) return;
       toast.error(
@@ -315,7 +310,7 @@ export function useSendMessage(conversationId: string) {
       );
     },
     onSuccess: (message, input) => {
-      if (input.idempotencyKey) removeUnansweredText(userId, conversationId, input.idempotencyKey);
+      removeUnansweredText(userId, conversationId, input.idempotencyKey);
       queryClient.setQueryData<ThreadData>(
         keys.thread(companyId, conversationId),
         (thread) =>

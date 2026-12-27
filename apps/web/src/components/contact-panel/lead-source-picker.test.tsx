@@ -22,7 +22,7 @@ const { updateMutate, createSource, sourceRows, companyRole } = vi.hoisted(() =>
 }));
 
 vi.mock("@/lib/api/conversations", () => ({
-  useUpdateConversation: () => ({ isPending: false, mutate: updateMutate }),
+  useUpdateConversation: () => ({ isPending: false, mutateAsync: updateMutate }),
 }));
 vi.mock("@/lib/api/lead-sources", async () => {
   const actual =
@@ -45,7 +45,7 @@ const TRUCK = "s-truck";
 const NEIGHBOUR = "s-neighbour";
 
 beforeEach(() => {
-  updateMutate.mockReset();
+  updateMutate.mockReset().mockResolvedValue({});
   sourceRows.current = [
     { id: TRUCK, name: "Truck", archived_at: null },
     { id: NEIGHBOUR, name: "Neighbour", archived_at: null },
@@ -105,10 +105,7 @@ describe("#301 how did you hear about us", () => {
   it("LP-4: one tap sends the source, and never anything else", () => {
     render(<LeadSourcePicker conversation={conversation()} />);
     fireEvent.click(screen.getByRole("button", { name: "Neighbour" }));
-    expect(updateMutate).toHaveBeenCalledWith(
-      { lead_source_id: NEIGHBOUR },
-      expect.anything(),
-    );
+    expect(updateMutate).toHaveBeenCalledWith({ lead_source_id: NEIGHBOUR });
   });
 
   it("LP-5: there is always a way back to not knowing", () => {
@@ -124,10 +121,7 @@ describe("#301 how did you hear about us", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: /don't know/i }));
-    expect(updateMutate).toHaveBeenCalledWith(
-      { lead_source_id: null },
-      expect.anything(),
-    );
+    expect(updateMutate).toHaveBeenCalledWith({ lead_source_id: null });
   });
 
   it("LP-5b: re-tapping the chosen chip clears it too", () => {
@@ -141,10 +135,7 @@ describe("#301 how did you hear about us", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Truck" }));
-    expect(updateMutate).toHaveBeenCalledWith(
-      { lead_source_id: null },
-      expect.anything(),
-    );
+    expect(updateMutate).toHaveBeenCalledWith({ lead_source_id: null });
   });
 
   it("LP-6: no vocabulary means no prompt at all", () => {
@@ -203,7 +194,6 @@ describe("#301 how did you hear about us", () => {
     await waitFor(() =>
       expect(updateMutate).toHaveBeenCalledWith(
         expect.objectContaining({ lead_source_id: "s-sign" }),
-        expect.anything(),
       ),
     );
     companyRole.current = "member";
