@@ -123,7 +123,7 @@ describe("the select Lou's query tool writes", () => {
     expect(louQuerySql({ table: "tasks", columns: ["[title", "number]"] }).query.text).toBe('select "title", "number" from "tasks" limit $1');
     expect(louQuerySql({ table: "tasks", columns: [" title ", "[ number ]"] }).query.text).toBe('select "title", "number" from "tasks" limit $1');
     expect(louQuerySql({ table: "tasks", columns: ["[title", "title]"] }).query.text).toBe('select "title" from "tasks" limit $1');
-    const noColumn = /^There is no such column\./;
+    const noColumn = /^(?:There is no such column\.|A column is named by its name alone, in quotation marks, as in "id"\.)/;
     for (const column of ['[title", (select 1)]', "[title]; drop table tasks", "title, number", "[[deleted_at]]", "[]", '"title"', "'title'", 7, null]) {
       expect(refusal({ table: "tasks", columns: [column] })).toMatch(noColumn);
     }
@@ -199,7 +199,7 @@ describe("the select Lou's query tool writes", () => {
     ["tasks", 7],
     ["tasks", null],
   ])("refuses the column %s.%j, to select, filter, sort or count by", (table, column) => {
-    const noColumn = /^There is no such column\. This table has: id, /;
+    const noColumn = /^(?:There is no such column\.|A column is named by its name alone, in quotation marks, as in "id"\.) This table has: id, /;
     expect(refusal({ table, columns: ["id", column] })).toMatch(noColumn);
     expect(refusal({ table, columns: ["id"], where: [{ column, op: "=", value: "x" }] })).toMatch(noColumn);
     expect(refusal({ table, columns: ["id"], order: [{ column }] })).toMatch(noColumn);
@@ -599,8 +599,12 @@ describe("a request the query tool does not understand whole", () => {
 
   it("reads a column named the way a condition names one", () => {
     expect(louQuerySql({ table: "tasks", columns: [{ column: "title" }, { column: "contact_id.name" }] }).names).toEqual({ followed_2: "contact_id.name" });
-    expect(refusal({ table: "tasks", columns: [{ column: "title", as: "x" }] })).toMatch(/^There is no such column\./);
-    expect(refusal({ table: "tasks", columns: [{ name: "title" }] })).toMatch(/^There is no such column\./);
+    expect(refusal({ table: "tasks", columns: [{ column: "title", as: "x" }] })).toMatch(/^A column is named by its name alone/);
+    // Or as its name, which is as plain. Whatever is inside is still a name on the list, and one name only.
+    expect(louQuerySql({ table: "tasks", columns: [{ name: "title" }] }).query.text).toBe('select "title" from "tasks" limit $1');
+    expect(refusal({ table: "tasks", columns: [{ name: "deleted_at" }] })).toMatch(/^There is no such column\./);
+    expect(refusal({ table: "tasks", columns: [{ name: ["title"] }] })).toMatch(/^A column is named by its name alone/);
+    expect(refusal({ table: "tasks", columns: [{ title: "title" }] })).toMatch(/^A column is named by its name alone/);
   });
 });
 

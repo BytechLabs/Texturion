@@ -167,14 +167,17 @@ function tableOf(table: unknown): string {
  * either end. What is left still has to be a name on the list.
  */
 function tidy(column: unknown): unknown {
-  // Written the way a condition names its column: {"column": "title"}.
-  const name =
-    typeof column === "object" && column !== null && Object.keys(column).length === 1 && "column" in column ? column.column : column;
+  // Written the way a condition names its column, {"column": "title"}, or as {"name": "title"}: one name and nothing else.
+  const [inside] = typeof column === "object" && column !== null && !Array.isArray(column) && Object.keys(column).length === 1 ? Object.entries(column) : [];
+  const name = inside !== undefined && (inside[0] === "column" || inside[0] === "name") ? inside[1] : column;
   return typeof name === "string" ? name.replaceAll(/^[\s[]+|[\s\]]+$/g, "") : name;
 }
 
 function known(table: string, column: unknown): string {
-  if (typeof column !== "string" || own(own(LOU_READABLE, table), column) === undefined) {
+  if (typeof column !== "string") {
+    return refuse(`A column is named by its name alone, in quotation marks, as in "${offered(table)[0] ?? "id"}". This table has: ${offered(table).join(", ")}.`);
+  }
+  if (own(own(LOU_READABLE, table), column) === undefined) {
     return refuse(`There is no such column. This table has: ${offered(table).join(", ")}.`);
   }
   return column;
