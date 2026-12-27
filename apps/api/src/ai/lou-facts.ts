@@ -430,13 +430,14 @@ function tidied(text: string): string {
  * It is one value like any other: shown to the same length, and said to be cut where it is.
  * It stops reading once it holds more than is ever read of a value.
  */
-function listed(value: unknown, showing: LouShowing, room = { left: LOU_VALUE_READ + 1 }): string {
+function spelled(value: unknown, showing: LouShowing, has?: { left: number }): string {
+  const room = has ?? { left: LOU_VALUE_READ + 1 };
   if (room.left <= 0) return "";
   if (Array.isArray(value)) {
     const items: string[] = [];
     for (const one of value) {
       if (room.left <= 0) break;
-      const item = listed(one, showing, room);
+      const item = spelled(one, showing, room);
       if (item !== "") items.push(item);
     }
     return items.join(value.some((one) => typeof one === "object" && one !== null) ? "; " : ", ");
@@ -447,7 +448,7 @@ function listed(value: unknown, showing: LouShowing, room = { left: LOU_VALUE_RE
       if (room.left <= 0) break;
       // No id of a field is shown. In a list, a record that is only pointed at still counts as one of them.
       if (isId(key) || (typeof held === "string" && UUID.test(held))) continue;
-      const item = listed(held, showing, room);
+      const item = spelled(held, showing, room);
       if (item !== "") fields.push(`${said(key)}: ${item}`);
     }
     return fields.join(", ");
@@ -515,7 +516,7 @@ export function louShown(value: unknown, showing: LouShowing, column = "", row: 
     return new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
   }
   if (Array.isArray(value) || isRecord(value)) {
-    const all = folded(listed(value, showing));
+    const all = folded(spelled(value, showing));
     return all === "" ? words.nothing : all;
   }
   if (typeof value === "boolean") return value ? words.yes : words.no;
@@ -879,7 +880,7 @@ function hidden(lookup: LouLookup, column: string): boolean {
 function isCut(lookup: LouLookup, row: Row, column: string, showing: LouShowing): boolean {
   const held = row[column];
   // A checklist of twenty-five lines is one value, and its last line can be the one that matters.
-  const value = Array.isArray(held) || isRecord(held) ? listed(held, showing) : held;
+  const value = Array.isArray(held) || isRecord(held) ? spelled(held, showing) : held;
   if (!isWords(value)) return false;
   if (lookup.tool === "search" && column === "words" && louSearchWordsCut(value)) return true;
   return value.length > LOU_VALUE_READ || tidied(value).length > LOU_VALUE_CHARS;
