@@ -55,6 +55,8 @@ fun snackbarActionLabels(visuals: SnackbarVisuals): List<String> = listOfNotNull
 @Composable
 fun AppSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
     val openTrash = LocalOpenTrash.current
+    // A button drawn larger than its touch area would reach the notice's edge.
+    val room = if (isLargeText()) 6.dp else 0.dp
     SnackbarHost(state, modifier) { data ->
         val visuals = data.visuals
         Snackbar(
@@ -62,7 +64,7 @@ fun AppSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
             actionOnNewLine = visuals is TrashSnackbarVisuals,
             action = visuals.actionLabel?.let { label ->
                 {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.padding(vertical = room), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (visuals is TrashSnackbarVisuals) {
                             SnackbarButton(visuals.trashLabel) {
                                 data.dismiss()
