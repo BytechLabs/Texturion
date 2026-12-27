@@ -3,7 +3,7 @@
  * What Lou's database role can read, as a file the server can ship.
  *
  * The database decides this: `lou_reader` is granted tables and columns by
- * migrations (20261231100000 onwards). Lou's query tool needs the same list
+ * migrations (20270101100000 onwards). Lou's query tool needs the same list
  * without asking the database, to tell the model what exists and to refuse a
  * name that is not on it before a query is written. So the list is generated
  * here from the real local database and kept in

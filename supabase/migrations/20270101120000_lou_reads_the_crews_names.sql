@@ -3,7 +3,7 @@
 -- Tasks, conversations and the planner name people by id, and the name behind
 -- an id is in public.profiles, which belongs to no workspace: one person can be
 -- on two crews. So this one table cannot be fenced by company_id like the rest
--- of what lou_reader reads (20261231100000).
+-- of what lou_reader reads (20270101100000).
 --
 -- It is fenced through the crew instead. A profile is shown only when its
 -- person is on the crew list Lou can see, and that list is already held to the
