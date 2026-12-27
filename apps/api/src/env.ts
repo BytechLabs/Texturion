@@ -1,3 +1,4 @@
+import type { LiveRoomDO } from "./live/room";
 import { isTollFreeDestination, trimTrailingCharacters } from "@loonext/shared";
 import { z } from "zod";
 
@@ -13,8 +14,7 @@ export interface RateLimiter {
 }
 
 const rateLimiterSchema = z.custom<RateLimiter>(
-  (value) =>
-    typeof (value as RateLimiter | null | undefined)?.limit === "function",
+  (value) => typeof (value as RateLimiter | null | undefined)?.limit === "function",
 );
 
 /**
@@ -26,9 +26,7 @@ const rateLimiterSchema = z.custom<RateLimiter>(
  * guard at runtime and fail loudly (an exception) if it is absent in production.
  */
 const callSessionsSchema = z.custom<DurableObjectNamespace>(
-  (value) =>
-    typeof (value as DurableObjectNamespace | null | undefined)?.idFromName ===
-    "function",
+  (value) => typeof (value as DurableObjectNamespace | null | undefined)?.idFromName === "function",
 );
 
 /**
@@ -46,14 +44,18 @@ export interface WorkersAi {
   ): Promise<unknown>;
 }
 
+/** The rooms live updates go out from, one Durable Object for each workspace. */
+const liveRoomsSchema = z.custom<DurableObjectNamespace<LiveRoomDO>>(
+  (value) => typeof (value as DurableObjectNamespace | null | undefined)?.idFromName === "function",
+);
+
 /** A Hyperdrive binding: a pooled way to one Postgres sign-in. */
 export interface HyperdriveBinding {
   connectionString: string;
 }
 
 const hyperdriveSchema = z.custom<HyperdriveBinding>(
-  (value) =>
-    typeof (value as HyperdriveBinding | null | undefined)?.connectionString === "string",
+  (value) => typeof (value as HyperdriveBinding | null | undefined)?.connectionString === "string",
 );
 
 const filesSchema = z.custom<R2Bucket>(
@@ -233,7 +235,10 @@ const envSchema = z.object({
    * A Turnstile widget used only by the website "Text us" button. Both or
    * neither: with one missing the button shares the sign-in captcha.
    */
-  TURNSTILE_WIDGET_SITE_KEY: z.string().regex(/^[A-Za-z0-9_-]+$/).optional(),
+  TURNSTILE_WIDGET_SITE_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .optional(),
   TURNSTILE_WIDGET_SECRET_KEY: z.string().min(1).optional(),
   /**
    * Web Push VAPID key pair as Worker secrets (SPEC §8). Standard encoding
@@ -490,6 +495,11 @@ const envSchema = z.object({
    */
   CALL_SESSIONS: callSessionsSchema.optional(),
   /**
+   * Live updates (live/room.ts). Needs `DB`, where they wait to go out. Unset,
+   * the apps get them from SUPABASE_URL instead.
+   */
+  LIVE_ROOMS: liveRoomsSchema.optional(),
+  /**
    * #214 task enrichment: the Cloudflare Workers AI binding (wrangler.jsonc
    * `"ai": { "binding": "AI" }`). OPTIONAL so every existing test fixture and
    * local dev boot without it — the enrichment endpoint degrades to "no
@@ -634,9 +644,7 @@ export function getEnv(bindings: Bindings): Env {
 
   const result = envSchema.safeParse(bindings);
   if (!result.success) {
-    const keys = [
-      ...new Set(result.error.issues.map((issue) => issue.path.join("."))),
-    ];
+    const keys = [...new Set(result.error.issues.map((issue) => issue.path.join(".")))];
     throw new Error(
       `Environment validation failed. Missing or invalid bindings: ${keys.join(", ")}`,
     );

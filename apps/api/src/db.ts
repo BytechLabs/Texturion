@@ -1,5 +1,5 @@
-import { createClient } from '@supabase/supabase-js';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { createClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
   databaseOverloaded,
@@ -9,9 +9,10 @@ import {
   markDatabaseUnreachable,
 } from "./db-pressure";
 import { runner } from "./db/connections";
-import { answerFromDatabase, isRestRequest } from "./db/rest";
+import { answerFromDatabase, isRestRequest, maySave } from "./db/rest";
 import type { Env } from "./env";
 import { deadline, fetchWithDeadline } from "./http/deadline";
+import { announceSaved } from "./live/outbox";
 import { answerFromFiles, isFileRequest } from "./storage/files";
 
 /**
@@ -91,9 +92,12 @@ async function ask(env: Env, input: RequestInfo | URL, init?: RequestInit): Prom
   const limit = deadline(DB_TIMEOUT_MS, init?.signal);
   const run = runner(env.DB.connectionString, limit.signal);
   try {
-    return files === undefined
-      ? await answerFromDatabase(url, init ?? {}, run)
-      : await answerFromFiles(env, files, { url, init: init ?? {} }, run);
+    if (files !== undefined) {
+      return await answerFromFiles(env, files, { url, init: init ?? {} }, run);
+    }
+    const response = await answerFromDatabase(url, init ?? {}, run);
+    if (response.ok && maySave(url, init ?? {})) await announceSaved(env);
+    return response;
   } finally {
     limit.clear();
   }

@@ -63,6 +63,7 @@ with keys as (
                       a.ord > p.pronargs - p.pronargdefaults) order by a.ord), '[]')
                       from unnest(p.proargtypes::oid[]) with ordinality a(type, ord)),
            'set', p.proretset,
+           'saves', p.provolatile = 'v',
            'returns', case
               when p.prorettype = 'void'::regtype then 'void'
               when t.typtype = 'c' or p.proargmodes && '{t,b,o}'::"char"[] then 'row'

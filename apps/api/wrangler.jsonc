@@ -420,9 +420,15 @@
   // provisioned). The class is resolved from src/index.ts's NAMED export
   // (wrangler reads DO classes from `main`'s named exports).
   "durable_objects": {
-    "bindings": [{ "name": "CALL_SESSIONS", "class_name": "CallSessionDO" }]
+    "bindings": [
+      { "name": "CALL_SESSIONS", "class_name": "CallSessionDO" },
+      { "name": "LIVE_ROOMS", "class_name": "LiveRoomDO" }
+    ]
   },
-  "migrations": [{ "tag": "calls-v3-1", "new_sqlite_classes": ["CallSessionDO"] }],
+  "migrations": [
+    { "tag": "calls-v3-1", "new_sqlite_classes": ["CallSessionDO"] },
+    { "tag": "live-1", "new_sqlite_classes": ["LiveRoomDO"] }
+  ],
   // Only non-secret plain-text configuration belongs in "vars". Every credential
   // this Worker needs (SPEC §10) is a Worker encrypted secret — `wrangler secret put`
   // in production, `.dev.vars` locally. See .dev.vars.example for the full list,

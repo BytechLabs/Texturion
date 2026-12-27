@@ -8,7 +8,15 @@ import {
   RestError,
 } from "./grammar";
 import type { EmbedItem, SelectItem } from "./grammar";
-import { Builder, chooseFunction, embeddedTable, MAX_ROWS, name, primaryKey } from "./statement";
+import {
+  Builder,
+  chooseFunction,
+  embeddedTable,
+  MAX_ROWS,
+  mayFunctionSave,
+  name,
+  primaryKey,
+} from "./statement";
 import type { FunctionShape, Read } from "./statement";
 
 /**
@@ -59,7 +67,13 @@ function readRequest(url: URL, init: RequestInit): Request {
   };
 }
 
-function plan(builder: Builder, table: string | null, source: string, items: SelectItem[], as: string): Read {
+function plan(
+  builder: Builder,
+  table: string | null,
+  source: string,
+  items: SelectItem[],
+  as: string,
+): Read {
   const embeds = new Map<EmbedItem, Read>();
   for (const item of items) {
     if (item.kind === "embed") {
@@ -181,7 +195,13 @@ const PAGE = `SELECT coalesce(json_agg(answer), '[]')::text AS body, count(*)::t
 
 function tableStatement(builder: Builder, request: Request): string {
   const items = parseSelect(request.params.find(([key]) => key === "select")?.[1] ?? "*");
-  const read = plan(builder, request.target, `public.${name(request.target)}`, items, request.target);
+  const read = plan(
+    builder,
+    request.target,
+    `public.${name(request.target)}`,
+    items,
+    request.target,
+  );
   place(read, request.params);
   if (request.method === "GET" || request.method === "HEAD") {
     capRows(read);
@@ -212,7 +232,10 @@ function needsEmbed(read: Read): (condition: Read["where"][number]) => boolean {
     condition.kind === "compare" && embedNamed(read, condition.field.column) !== undefined;
 }
 
-function functionStatement(builder: Builder, request: Request): { text: string; found: FunctionShape } {
+function functionStatement(
+  builder: Builder,
+  request: Request,
+): { text: string; found: FunctionShape } {
   if (request.method !== "POST") {
     throw new RestError(405, "PGRST101", "Functions are only called with POST");
   }
@@ -237,7 +260,10 @@ function functionStatement(builder: Builder, request: Request): { text: string; 
     const rows = `SELECT value FROM ${lateral}${call} AS result(value)`;
     const body = found.set ? "coalesce(json_agg(value), '[]')" : "(json_agg(value) -> 0)";
     const page = found.set ? ` LIMIT ${MAX_ROWS}` : "";
-    return { found, text: `SELECT ${body}::text AS body, count(*)::text AS page FROM (${rows}${page}) AS answer` };
+    return {
+      found,
+      text: `SELECT ${body}::text AS body, count(*)::text AS page FROM (${rows}${page}) AS answer`,
+    };
   }
   const items = parseSelect(request.params.find(([key]) => key === "select")?.[1] ?? "*");
   const read = plan(builder, found.table, "result", items, called);
@@ -250,7 +276,11 @@ function functionStatement(builder: Builder, request: Request): { text: string; 
   return { found, text: `${result} ${PAGE}${total} FROM (${builder.select(read)}) AS answer` };
 }
 
-function answer(status: number, body: string | null, headers: Record<string, string> = {}): Response {
+function answer(
+  status: number,
+  body: string | null,
+  headers: Record<string, string> = {},
+): Response {
   return new Response(body, {
     status,
     headers: { "content-type": "application/json; charset=utf-8", ...headers },
@@ -294,7 +324,11 @@ function partial(page: number, total: string | null | undefined): boolean {
   return total !== null && total !== undefined && page < Number(total);
 }
 
-function answerFunction(request: Request, found: FunctionShape, row: Record<string, string | null>): Response {
+function answerFunction(
+  request: Request,
+  found: FunctionShape,
+  row: Record<string, string | null>,
+): Response {
   if (found.returns === "void") return answer(204, null);
   const body = row.body ?? "null";
   const page = Number(row.page ?? 0);
@@ -380,6 +414,13 @@ function refuse(error: unknown): Response {
 
 export function isRestRequest(url: URL): boolean {
   return url.pathname.startsWith(PREFIX);
+}
+
+/** Whether a request can change what is stored. */
+export function maySave(url: URL, init: RequestInit): boolean {
+  if (["GET", "HEAD"].includes(init.method ?? "GET")) return false;
+  const target = decodeURIComponent(url.pathname.slice(PREFIX.length));
+  return !target.startsWith("rpc/") || mayFunctionSave(target.slice("rpc/".length));
 }
 
 /** Answer one request. Anything but a refusal from the database is thrown. */

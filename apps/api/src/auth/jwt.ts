@@ -3,8 +3,8 @@ import { defineMiddleware } from "hono/handler";
 import { createRemoteJWKSet, errors, jwtVerify } from "jose";
 
 import type { AppEnv, AssuranceLevel, LinkedAccount } from "../context";
-import { getEnv } from '../env';
-import type { Env } from '../env';
+import { getEnv } from "../env";
+import type { Env } from "../env";
 import { errorResponse, OVERLOADED_MESSAGE } from "../http/errors";
 import { reportHandledFailure } from "../observability/capture";
 
@@ -108,6 +108,8 @@ export async function verifyAccessToken(
   factorProvedAt: number | null;
   signedInAt: number | null;
   linkedAccounts: LinkedAccount[];
+  /** When the token ends, in seconds. */
+  expiresAt: number;
 }> {
   const { payload } = await jwtVerify(token, remoteJwks(env.SUPABASE_JWKS_URL), {
     algorithms: ["ES256"],
@@ -140,6 +142,7 @@ export async function verifyAccessToken(
     factorProvedAt: factorProvedAt(payload.amr),
     signedInAt: signedInAt(payload.amr),
     linkedAccounts: linkedAccounts(payload.app_metadata),
+    expiresAt: payload.exp ?? 0,
   };
 }
 
@@ -169,8 +172,7 @@ export function keySetUnavailable(error: unknown): boolean {
   return true;
 }
 
-const SESSION_ID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * JWT middleware for /v1/* (SPEC §7, §10). On success attaches `userId`

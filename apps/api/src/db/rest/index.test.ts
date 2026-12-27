@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { answerFromDatabase } from ".";
+import { answerFromDatabase, maySave } from ".";
 
 const HOST = "https://database.test";
 
@@ -73,7 +73,10 @@ describe("a request as a statement", () => {
 
   it("joins an embed by its foreign key, and drops rows an inner one misses", async () => {
     const { text } = await ask(
-      address("messages", { select: "id,conversations!inner(status)", "conversations.status": "eq.open" }),
+      address("messages", {
+        select: "id,conversations!inner(status)",
+        "conversations.status": "eq.open",
+      }),
     );
     expect(text).toContain(
       `INNER JOIN LATERAL (SELECT "conversations_1"."status" FROM public."conversations" AS "conversations_1"` +
@@ -89,7 +92,10 @@ describe("a request as a statement", () => {
   });
 
   it("changes only the rows its filters choose", async () => {
-    const { text } = await ask(address("tasks", { id: "eq.7" }), { method: "PATCH", body: '{"title":"New"}' });
+    const { text } = await ask(address("tasks", { id: "eq.7" }), {
+      method: "PATCH",
+      body: '{"title":"New"}',
+    });
     expect(text).toMatch(/UPDATE public\."tasks" .* WHERE "tasks"\."id" = \$2 RETURNING/u);
   });
 
@@ -106,10 +112,28 @@ describe("a request as a statement", () => {
 
 describe("what it refuses", () => {
   it.each([
-    ["an unknown function", "/rest/v1/rpc/no_such_function", { method: "POST", body: "{}" }, "PGRST202", 404],
+    [
+      "an unknown function",
+      "/rest/v1/rpc/no_such_function",
+      { method: "POST", body: "{}" },
+      "PGRST202",
+      404,
+    ],
     ["an unknown embed", address("contacts", { select: "id,nothing(id)" }), {}, "PGRST200", 400],
-    ["an unknown operator", address("contacts", { select: "id", name: "near.5" }), {}, "PGRST100", 400],
-    ["a limit that is not a number", address("contacts", { select: "id", limit: "5;" }), {}, "PGRST100", 400],
+    [
+      "an unknown operator",
+      address("contacts", { select: "id", name: "near.5" }),
+      {},
+      "PGRST100",
+      400,
+    ],
+    [
+      "a limit that is not a number",
+      address("contacts", { select: "id", limit: "5;" }),
+      {},
+      "PGRST100",
+      400,
+    ],
   ])("answers %s without asking the database", async (_what, path, init, code, status) => {
     const { response, text } = await ask(path, init);
     expect(text).toBe("");
@@ -118,7 +142,10 @@ describe("what it refuses", () => {
   });
 
   it("gives a Postgres error its own code and the status that goes with it", async () => {
-    const refusal = Object.assign(new Error("duplicate key"), { code: "23505", detail: "Key exists" });
+    const refusal = Object.assign(new Error("duplicate key"), {
+      code: "23505",
+      detail: "Key exists",
+    });
     const response = await answerFromDatabase(
       new URL("/rest/v1/contacts", HOST),
       { method: "POST", body: '{"name":"A"}' },
@@ -135,7 +162,9 @@ describe("what it refuses", () => {
 
   it("throws anything that is not a refusal, so the caller sees the connection fail", async () => {
     await expect(
-      answerFromDatabase(new URL("/rest/v1/contacts", HOST), {}, () => Promise.reject(new Error("gone"))),
+      answerFromDatabase(new URL("/rest/v1/contacts", HOST), {}, () =>
+        Promise.reject(new Error("gone")),
+      ),
     ).rejects.toThrow("gone");
   });
 
@@ -148,5 +177,19 @@ describe("what it refuses", () => {
       code: "PGRST116",
       details: "The result contains 0 rows",
     });
+  });
+});
+
+describe("a request that may save something", () => {
+  it.each([
+    ["GET", "contacts", false],
+    ["HEAD", "contacts", false],
+    ["POST", "contacts", true],
+    ["PATCH", "contacts", true],
+    ["DELETE", "contacts", true],
+    ["POST", "rpc/take_live_updates", true],
+    ["POST", "rpc/is_company_topic_member", false],
+  ])("%s %s: %s", (method, target, expected) => {
+    expect(maySave(new URL(`/rest/v1/${target}`, HOST), { method })).toBe(expected);
   });
 });

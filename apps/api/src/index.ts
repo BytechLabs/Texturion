@@ -94,6 +94,8 @@ import { marketingRoutes } from "./routes/marketing";
 import { widgetRoutes } from "./routes/widget";
 import { contactsRoutes } from "./routes/contacts";
 import { conversationsRoutes } from "./routes/conversations";
+import { connectLive, LIVE_PATH } from "./live/connect";
+import { sweepLiveUpdates, withLiveUpdates } from "./live/outbox";
 import { settleStoredFilesTotal } from "./storage/ceiling";
 import { trashRoutes } from "./routes/trash";
 import { purgeTrash } from "./trash/purge";
@@ -240,6 +242,12 @@ function reportUnexpected(
 
 /** Outermost, so every request runs in its own database-pressure scope. */
 app.use("*", databasePressure(allowedOriginsOf));
+
+/** What a request saves reaches the people looking without holding up its answer. */
+app.use("*", async (c, next) => {
+  const waitUntil = waitUntilOf(c);
+  await (waitUntil === undefined ? next() : withLiveUpdates(waitUntil, next));
+});
 
 /**
  * #586 — security headers on EVERY response, before anything else is mounted.
@@ -662,6 +670,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
   // The scan is a partial index over live clocks only, so a quiet minute costs
   // one indexed lookup returning nothing.
   "* * * * *": [
+    job("job:live-updates", sweepLiveUpdates),
     job("job:lead-chase", runLeadChaseJob),
     // #233: send later. Every minute for the same reason as the ladder above —
     // a coarser cadence would make "8:00am" mean "some time between 8:00 and
@@ -884,6 +893,13 @@ export const handler = {
     try {
       const unready = await rigUnreadyResponse(env);
       if (unready !== null) return unready;
+      if (new URL(request.url).pathname === LIVE_PATH) {
+        const validated = getEnv(env);
+        if (validated.DB === undefined || validated.LIVE_ROOMS === undefined) {
+          return new Response(null, { status: 404 });
+        }
+        return connectLive(request, validated, validated.LIVE_ROOMS);
+      }
       return await appFor(request, env).fetch(request, env, ctx);
     } catch (error) {
       const rayId = request.headers.get("cf-ray") ?? undefined;
@@ -968,7 +984,9 @@ export const handler = {
     const rigRefusal = await rigDatabaseRefusal(validated);
     if (rigRefusal !== null) throw new Error(`rig cron not run: ${rigRefusal}`);
 
-    await runScheduledJobs(validated, cron, CRON_JOBS[cron], now, waitUntil);
+    await withLiveUpdates(waitUntil, () =>
+      runScheduledJobs(validated, cron, CRON_JOBS[cron], now, waitUntil),
+    );
   },
 } satisfies ExportedHandler<Bindings>;
 
@@ -1027,3 +1045,4 @@ export default handler;
  * wrapper (D146).
  */
 export { CallSessionDO } from "./calls/session-do";
+export { LiveRoomDO } from "./live/room";

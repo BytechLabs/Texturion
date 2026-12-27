@@ -17,13 +17,21 @@ interface ForeignKey {
 export interface FunctionShape {
   args: [name: string, type: string, optional: boolean][];
   set: boolean;
+  /** False for one Postgres knows only reads. */
+  saves: boolean;
   returns: "void" | "value" | "row";
   table: string | null;
 }
 
 const foreignKeys: ForeignKey[] = shape.foreignKeys;
 const primaryKeys = new Map<string, string[]>(Object.entries(shape.primaryKeys));
-const functions = new Map(Object.entries(shape.functions as unknown as Record<string, FunctionShape[]>));
+const functions = new Map(
+  Object.entries(shape.functions as unknown as Record<string, FunctionShape[]>),
+);
+
+export function mayFunctionSave(called: string): boolean {
+  return functions.get(called)?.some(({ saves }) => saves) ?? false;
+}
 
 /** Every name goes through here, so none can be read as anything but a name. */
 export function name(text: string): string {
@@ -121,7 +129,12 @@ export class Builder {
   private compare(read: Read, condition: Comparison): string {
     const { field, negated, operator, value } = condition;
     const embed = foundBy(read, field);
-    const text = this.comparison(embed ?? this.field(read.as, field), operator, value, embed !== undefined);
+    const text = this.comparison(
+      embed ?? this.field(read.as, field),
+      operator,
+      value,
+      embed !== undefined,
+    );
     return negated ? `NOT ${text}` : text;
   }
 
@@ -187,7 +200,8 @@ export class Builder {
       } else {
         const text = this.field(read.as, item.field);
         const last = item.field.path.findLast(({ key }) => !/^-?\d+$/u.test(key))?.key;
-        const label = item.alias ?? (item.field.path.length > 0 ? (last ?? item.field.column) : null);
+        const label =
+          item.alias ?? (item.field.path.length > 0 ? (last ?? item.field.column) : null);
         const cast = item.cast === null ? text : `CAST(${text} AS ${name(item.cast)})`;
         const shown = label ?? (item.cast === null ? null : item.field.column);
         columns.push(shown === null ? cast : `${cast} AS ${name(shown)}`);
