@@ -4,7 +4,7 @@ import XCTest
 /// #522 — the one card in this app whose every reader is definitionally
 /// Canadian, and which quoted them a US price.
 ///
-/// `RegistrationBlock` renders `EnableUsCard` only while `country == "CA"` and
+/// `NumbersSectionView` renders `EnableUsCard` only while `country == "CA"` and
 /// `us_texting_enabled` is false. `api_create_company` writes
 /// `billing_currency = 'cad'` for every CA workspace and the column is
 /// `not null default 'usd'`, so there is no null row and no "pre-#328
@@ -213,8 +213,8 @@ final class RegistrationFeeCurrencyTests: XCTestCase {
     /// describes, and reads as correct at every point except this one line.
     func testTheCallSitePassesTheWorkspacesOwnCurrency() throws {
         let block = try topLevelDeclaration(
-            try registrationCardSource(),
-            "struct RegistrationBlock: View {"
+            try settingsSource("NumbersSection.swift"),
+            "struct NumbersSectionView: View {"
         )
         XCTAssertTrue(
             block.contains("currency: company.billedIn"),
@@ -358,7 +358,7 @@ final class RegistrationFeeCurrencyTests: XCTestCase {
     private func enableUsCardSource() throws -> String {
         try topLevelDeclaration(
             try registrationCardSource(),
-            "private struct EnableUsCard: View {"
+            "struct EnableUsCard: View {"
         )
     }
 

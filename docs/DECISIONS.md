@@ -11581,6 +11581,14 @@ Both pages explained themselves at length, and what mattered most came last or h
 - Nothing is priced that can't be bought, and nobody is criticised for a price we charge too.
 - The timeline of the first week is for US readers only, and closing lines follow the reader's country.
 
+## D255 - Numbers, Templates and Workspace are rows (amends D211)
+
+- **What is done once a year is a row that opens**: the button for a website, where customers come from, exporting, closing, business identification.
+- **A US registration shows only what it waits on.** Waiting for a code, the code box comes first and nothing else can be pressed but a new code. In review it is one line, with nothing to edit until the carriers answer. Approved it is one line at the foot.
+- Contact fields save one at a time, each in its own window.
+- Templates show [first name] in place of codes. Those without a category have a card of their own.
+- **The phones' settings list starts with plain rows**: who you are, your number, which copies, and handing the phone over. Its groups have the website's names and order.
+
 ## D256 - setting up asks one thing per screen (amends D178, D208)
 
 - **One question per screen, with Back.** The phones ask for the name and the number on two screens, as the website does. Business details for US texting are three short screens in place of one with eleven fields, and what is typed stays when going back.
@@ -11775,3 +11783,11 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **A new task is started from the plus beside Tasks**, not from a second place in the menu.
 - **A task's page follows the same rule.** The crew's notes stand on their own, oldest first and before the text it came from and the photos, because a gate code is what somebody at the gate opens it for. From six, the older ones fold. What happened is one closed line at the end, newest first, and it says how each thing stands, not every turn it took. "Done" is the circle beside the name, not a second time in the menu. What is out of the ordinary stands first, right under its name: "Urgent", with the sign it has over a conversation, and "Blocked by" with the task it waits on, until that is done. An urgent task says so in the customer's list too, unless it waits for another: then it names that one, since nobody can start it yet. A visit the customer said yes to says "Confirmed", and somebody who follows a task that isn't theirs, or muted one that is, sees that under its name. Its customer is taken off from the menu, with Undo, never from a cross beside the button that opens their conversation. A file opens when it is pressed, and pressing and holding saves or deletes it.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
+## D263 - an Android update installs itself once somebody leaves the app (amends D71)
+
+- **Nobody is asked to restart.** A new version downloads through Google Play while people work, and is installed ten minutes after they left the app. The camera, a file picker and the payment page leave it too, which is why it waits. It never installs during a call.
+- **Google asks for one yes before it downloads**, and an app can't skip that. So only a phone that hasn't updated by itself for a week is asked. A no keeps it quiet for a week.
+- **A version we recommend is offered the same day.** Below the floor of D71 the same button installs it on the spot, without a trip to the store.
+- An app that didn't come from Google Play still gets the link to the store.
+- **It is one line above the tab, where the other notices stand.** It covers nothing, never shows inside a conversation, and waits while the business itself needs something. After the yes the same line says when the new version installs.
+- The iPhone has no such way. The App Store updates apps overnight, and its card keeps the link.

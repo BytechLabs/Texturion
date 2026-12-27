@@ -23,8 +23,7 @@ import { useCompany, useUpdateCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 import { useMergeTags, useTagUsage, useUpdateTag } from '@/lib/api/tags';
 import type { TagUsage } from '@/lib/api/tags';
-import { Input } from "@/components/ui/input";
-import { formatTimestamp } from "@/lib/format/time";
+import { Textarea } from "@/components/ui/textarea";
 
 /**
  * #298 — the tag list, with how much each one is actually used, and a way to
@@ -65,9 +64,8 @@ export function TagManagementCard({ canManage }: { canManage: boolean }) {
     <>
       <SettingsCard id="tags"
         title={t("settingsMore.tagsTitle")}
-        description={t("settingsMore.tagsDescription")}
       >
-        <div className="divide-y divide-border-subtle">
+        <div className="-mt-3 divide-y divide-border-subtle">
           {rows.map((row) => (
             <ItemRow
               key={row.tag_id}
@@ -110,13 +108,6 @@ function TagDetail({ row }: { row: TagUsage }) {
           : (row.uses === 1
             ? t("settingsMore.tagUsesOne", { count: row.uses })
             : t("settingsMore.tagUsesMany", { count: row.uses }))}
-        {/* Last used, beside the count: a tag with forty uses and nothing
-            since March is a category the crew has stopped believing in, and
-            the count alone cannot say that. */}
-        {row.last_used !== null &&
-          t("settingsMore.tagLastUsed", {
-            when: formatTimestamp(row.last_used, { style: "long", t }),
-          })}
       </span>
       {row.description && <span className="block">{row.description}</span>}
     </>
@@ -179,7 +170,7 @@ function TagDialog({
         >
           <div className="space-y-2">
             <Label htmlFor="tag-description">{t("settingsMore.tagDescriptionLabel")}</Label>
-            <Input
+            <Textarea
               id="tag-description"
               value={draft}
               maxLength={200}
@@ -194,7 +185,7 @@ function TagDialog({
           <DialogFooter>
             {canMerge && (
               <Button type="button" variant="outline" className="sm:mr-auto" onClick={onMerge}>
-                {t("settingsMore.tagMerge")}
+                {t("settingsMore.tagMergeInto")}
               </Button>
             )}
             <Button type="button" variant="outline" onClick={onClose}>

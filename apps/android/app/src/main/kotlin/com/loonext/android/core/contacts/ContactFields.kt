@@ -35,13 +35,13 @@ object ContactFields {
      */
     val KINDS = listOf("text", "number", "date", "select", "checkbox")
 
-    /** What each type is called on screen. */
-    fun kindLabel(kind: String): String = when (kind) {
-        "number" -> "Number"
-        "date" -> "Date"
-        "select" -> "Dropdown"
-        "checkbox" -> "Yes / no"
-        else -> "Text"
+    /** The catalogue key for what each type is called on screen. */
+    fun kindKey(kind: String): String = when (kind) {
+        "number" -> "settings.contactFieldKindNumber"
+        "date" -> "settings.contactFieldKindDate"
+        "select" -> "settings.contactFieldKindSelect"
+        "checkbox" -> "settings.contactFieldKindCheckbox"
+        else -> "settings.contactFieldKindText"
     }
 
     /**

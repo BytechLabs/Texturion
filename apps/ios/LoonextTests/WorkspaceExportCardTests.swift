@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class WorkspaceExportCardTests: XCTestCase {
-    func testTheCardInBothThemes() async throws {
+    func testTheRowInBothThemes() async throws {
         try await picture("workspace export", rows: "")
         try await picture("workspace export being made", rows: row(status: "running"))
         try await picture(
@@ -15,16 +15,7 @@ final class WorkspaceExportCardTests: XCTestCase {
                 files: #"{"name":"Harbour Painting 2026-12-03.zip","url":"https://files.test/1","size_bytes":48000000}"#
             )
         )
-        try await picture(
-            "workspace export in two parts",
-            rows: row(
-                status: "ready",
-                files: """
-                {"name":"Harbour Painting 2026-12-03 (1).zip","url":"https://files.test/1","size_bytes":990000000},
-                {"name":"Harbour Painting 2026-12-03 (2).zip","url":"https://files.test/2","size_bytes":870000000}
-                """
-            )
-        )
+        try await picture("workspace export failed", rows: row(status: "failed"))
     }
 
     func testAsksForTheWorkspaceExportsOnly() async throws {
@@ -61,7 +52,7 @@ final class WorkspaceExportCardTests: XCTestCase {
     private func picture(_ name: String, rows: String) async throws {
         let me = Me(user_id: "u1", display_name: "Sam Rivera", memberships: [], email_state: nil, company: nil)
         let answers = ["GET /v1/exports": #"{"data":[\#(rows)],"next_cursor":null}"#]
-        try await keepPictures(name, height: 420, answers: answers, until: "GET /v1/exports") { server in
+        try await keepPictures(name, height: 140, answers: answers, until: "GET /v1/exports") { server in
             let store = signedInStore()
             let graph = AppGraph(sessionStore: store, transport: server)
             let scope = SettingsScope(
@@ -73,7 +64,7 @@ final class WorkspaceExportCardTests: XCTestCase {
                 showMessage: { _ in }
             )
             VStack {
-                WorkspaceExportCard(scope: scope)
+                RowsCard(AnyView(WorkspaceExportRow(scope: scope)))
                 Spacer()
             }
             .padding(16)
