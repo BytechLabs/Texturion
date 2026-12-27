@@ -167,8 +167,8 @@ const EN: DigestCopy = {
     voicemails: ["voicemail", "voicemails"],
     other: ["other update", "other updates"],
   },
-  onePersonWaiting: "1 person is waiting on you",
-  manyPeopleWaiting: (waiting) => `${waiting} people are waiting on you`,
+  onePersonWaiting: "1 person is waiting for an answer",
+  manyPeopleWaiting: (waiting) => `${waiting} people are waiting for an answer`,
   oneTaskDue: "1 task is due",
   manyTasksDue: (tasks) => `${tasks} tasks are due`,
   nothingWaiting: "Nothing is waiting. Nice day.",
@@ -193,8 +193,8 @@ const FR_CA: DigestCopy = {
     voicemails: ["message vocal", "messages vocaux"],
     other: ["autre mise à jour", "autres mises à jour"],
   },
-  onePersonWaiting: "1 personne attend après vous",
-  manyPeopleWaiting: (waiting) => `${waiting} personnes attendent après vous`,
+  onePersonWaiting: "1 personne attend une réponse",
+  manyPeopleWaiting: (waiting) => `${waiting} personnes attendent une réponse`,
   // "Échéance" is the settled house term for a due date (tasks, For You, the
   // contact timeline), which is why this is not "1 tâche est due" — an
   // anglicism — and why it reads as a noun phrase: it sits after a " · ".
@@ -280,7 +280,7 @@ export const CATEGORY_LABELS: Record<NotificationCategory, string> = {
  * unanswered, what is due tomorrow."
  *
  * IT LEADS WITH WHAT IS OWED, not with what happened. "12 texts came in" is a
- * statistic; "3 people are still waiting on you" is a to-do list, and the
+ * statistic; "3 people are waiting for an answer" is a to-do list, and the
  * second is the one worth opening the app for. A summary that led with volume
  * would be a report about a busy day rather than a prompt to finish it.
  */
