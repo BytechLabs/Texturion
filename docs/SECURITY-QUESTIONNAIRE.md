@@ -94,7 +94,7 @@ Reconciling Stripe and Telnyx afterwards wasn't.
 | Question | Answer | Source |
 |---|---|---|
 | Can a customer delete their data? | Yes, with a 30-day grace period before it becomes irreversible. | `packages/shared/src/deletion-promises.ts` (`DELETION_GRACE_DAYS`) |
-| Is deletion complete? | Not in every store, and the exceptions are enumerated rather than implied. Backup copies can hold deleted data for about three months. | `packages/shared/src/deletion-promises.ts` (`DELETION_GAPS`) |
+| Is deletion complete? | Not in every store, and the exceptions are enumerated rather than implied. Backup copies of the database and of deleted files can hold deleted data for about three months. | `packages/shared/src/deletion-promises.ts` (`DELETION_GAPS`) |
 | Can a customer export their data? | Contacts export exists; broader export is a known gap (#304). | `docs/DELETION.md`, issue #304 |
 
 ## 7. Subprocessors and AI

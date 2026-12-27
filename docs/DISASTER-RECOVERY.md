@@ -112,8 +112,12 @@ table that is wrong:
   workspace**, so look at the `exports` folder yourself and don't wait the 30 days.
 
 When most of them differ it changes nothing and reports that, because then the server has the
-wrong bucket or the wrong database. Deleted files can't be brought back: R2 keeps no old
-versions.
+wrong bucket or the wrong database.
+
+**A deleted file can be brought back for 90 days** (D307). Its copy is in the R2 bucket
+`loonext-deleted-files`, named after the file's key and version (`<key>@<version>`), with the
+time it was deleted in its `removed` metadata. Copy it to `<key>` in `loonext-files`, then add its
+row to `storage.objects` again. Data exports have no copy.
 
 ### Durable Objects — live call state
 

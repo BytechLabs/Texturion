@@ -180,6 +180,19 @@ jobs:
       - name: Build api Worker
         run: pnpm --filter @loonext/api exec wrangler deploy --dry-run --outdir=dist
 
+      - name: Verify the copies of deleted files are locked
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ops/verify-locked-files.mjs
+
+      # Before the api Worker, which hands it every file to delete (D307).
+      - name: Deploy keeper Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @loonext/api exec wrangler deploy --config wrangler.keeper.jsonc
+
       # The ids are written by this repository's own script, and the maps go to a
       # copy PostHog's CLI reads in a job of its own after the deploy. Neither
       # step may hold back a release whose migrations have already run: a bundle

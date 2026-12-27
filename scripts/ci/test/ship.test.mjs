@@ -55,7 +55,7 @@ test("only the steps that deploy, purge or read Cloudflare hold its token", () =
   const holding = steps.filter((step) => step.includes("secrets.CLOUDFLARE_API_TOKEN"));
   assert.deepEqual(
     holding.map((step) => /name: (.*)/.exec(step)[1]),
-    ["Verify the database is asked without a cache", "Deploy api Worker", "Deploy web Worker", "Purge Cloudflare cache", "Verify the TLS floor has not been lowered"],
+    ["Verify the database is asked without a cache", "Verify the copies of deleted files are locked", "Deploy keeper Worker", "Deploy api Worker", "Deploy web Worker", "Purge Cloudflare cache", "Verify the TLS floor has not been lowered"],
   );
   for (const step of steps) assert.doesNotMatch(step, /posthog-cli /);
   assert.equal(ship.split("secrets.CLOUDFLARE_API_TOKEN").length - 1, holding.length);

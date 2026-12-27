@@ -22,8 +22,7 @@ import { emailLayout } from "../email/html";
 import { sendEmail } from "../email/resend";
 import type { Env } from "../env";
 import { captureException } from "../observability/capture";
-
-export const EXPORTS_BUCKET = "exports";
+import { EXPORTS_BUCKET } from "../storage/buckets";
 
 /** #378: how many expired exports one daily run reclaims. */
 const REAP_BATCH = 200;

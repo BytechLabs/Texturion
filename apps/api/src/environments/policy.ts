@@ -185,6 +185,11 @@ export function requiresRequestCounters(env: Env): boolean {
   return deployEnv(env) === "production";
 }
 
+/** Production deletes a file only through the keeper Worker, which keeps a copy (D307). */
+export function keepsDeletedFiles(env: Env): boolean {
+  return deployEnv(env) === "production";
+}
+
 export function rigResendBudgetRefused(env: Env, response: Response): boolean {
   return deployEnv(env) === "rig" && env.RESEND_API_BASE !== undefined &&
     response.status === 429 && response.headers.get("x-rig-refused-by") === "budget.resend_day";

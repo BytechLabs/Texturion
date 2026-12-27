@@ -11915,3 +11915,11 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **The legal pages say it**: deleted data can be in a backup copy for about three months, and the copies are only used to recover the database or a customer's account.
 - **The daily check notices a missing copy**, not only a missing setting.
 - Stored files have no older versions. A deleted file is gone.
+
+## D307 - a deleted file is kept for 90 days, locked (amends D305)
+
+- **Every deleted photo, voicemail and file is copied first**, into a second R2 bucket. Cloudflare's own rules on it refuse to change or delete a copy for 90 days, and then delete it.
+- **Only `loonext-keeper` can reach the copies.** The API hands it the files to delete through a queue. It has no address, and the API has no binding to the bucket. So nobody can delete a copy from an account.
+- **A file isn't deleted before its copy is checked**, and before Cloudflare has refused to delete that copy. If either fails, the file stays and is tried again.
+- **Erasing for good ends there too**: after 90 days, like the backups. The legal pages say so.
+- **Data exports get no copy.** They are copies themselves.

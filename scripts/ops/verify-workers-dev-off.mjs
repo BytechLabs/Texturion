@@ -20,7 +20,7 @@
  * `/health` at its workers.dev name, and the web Worker served `/` and `/login`
  * at 200 on its own. Run this after the next release and both should refuse.
  *
- * Read-only. Two GETs, no credentials, no customer data.
+ * Read-only. A few GETs, no credentials, no customer data.
  */
 
 const SUBDOMAIN = process.env.WORKERS_DEV_SUBDOMAIN ?? "hayaturehmanahmadzai";
@@ -28,6 +28,7 @@ const SUBDOMAIN = process.env.WORKERS_DEV_SUBDOMAIN ?? "hayaturehmanahmadzai";
 const TARGETS = [
   { worker: "loonext-api", path: "/health" },
   { worker: "loonext-web", path: "/login" },
+  { worker: "loonext-keeper", path: "/" },
 ];
 
 /**
@@ -36,7 +37,7 @@ const TARGETS = [
  * `workers_dev: false` makes Cloudflare answer the subdomain with its own
  * "there is nothing here" page rather than routing to the Worker — which is the
  * same thing a typo produces. Without this, a wrong subdomain in the env var
- * would read as a clean pass on both Workers, and the script would report the
+ * would read as a clean pass on every Worker, and the script would report the
  * door shut because it knocked on a wall.
  */
 const CANARY = "loonext-no-such-worker-578";
@@ -90,7 +91,7 @@ if (open.length > 0) {
       "",
       "That is a second origin with different rules — no host redirect, and the",
       "cache rule anchored to a known host does not apply. `workers_dev: false`",
-      "is set in both wrangler.jsonc files; if this is failing, either the",
+      "is set in every Worker's config; if this is failing, either the",
       "release carrying it has not shipped yet (production deploys on a release,",
       "not on a merge) or something is deploying from a different config.",
       "",
@@ -99,4 +100,4 @@ if (open.length > 0) {
   process.exit(1);
 }
 
-console.log("\nOK: neither Worker answers on workers.dev.");
+console.log("\nOK: no Worker answers on workers.dev.");
