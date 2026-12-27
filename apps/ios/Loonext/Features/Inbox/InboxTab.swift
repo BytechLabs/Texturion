@@ -2450,8 +2450,7 @@ private struct SearchResultsPane: View {
                         SectionHeader(
                             label: AppStrings.translate(
                                 appLocale, "inbox.searchHeadingConversations"
-                            ),
-                            count: result.conversations.count
+                            )
                         )
                     }
                 }
@@ -2466,8 +2465,7 @@ private struct SearchResultsPane: View {
                         SectionHeader(
                             label: AppStrings.translate(
                                 appLocale, "inbox.searchHeadingContacts"
-                            ),
-                            count: result.contacts.count
+                            )
                         )
                     }
                 }
@@ -2503,8 +2501,7 @@ private struct SearchResultsPane: View {
                         SectionHeader(
                             label: AppStrings.translate(
                                 appLocale, "inbox.searchHeadingTasks"
-                            ),
-                            count: result.tasks.count
+                            )
                         )
                     }
                 }
@@ -2519,8 +2516,7 @@ private struct SearchResultsPane: View {
                         SectionHeader(
                             label: AppStrings.translate(
                                 appLocale, "inbox.searchHeadingAttachments"
-                            ),
-                            count: result.attachments.count
+                            )
                         )
                     }
                 }
@@ -2560,8 +2556,7 @@ private struct SearchResultsPane: View {
                         SectionHeader(
                             label: AppStrings.translate(
                                 appLocale, "inbox.searchHeadingVoicemails"
-                            ),
-                            count: result.voicemails.count
+                            )
                         )
                     }
                 }
@@ -2584,8 +2579,7 @@ private struct SearchResultsPane: View {
                         SectionHeader(
                             label: AppStrings.translate(
                                 appLocale, "inbox.searchHeadingTemplates"
-                            ),
-                            count: result.templates.count
+                            )
                         )
                     }
                 }

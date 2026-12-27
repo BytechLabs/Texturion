@@ -567,7 +567,6 @@ fun CallsScreen(
                                         Modifier
                                             .animateItem()
                                             .padding(top = 10.dp),
-                                        count = calls.size,
                                     )
                                 }
                                 item(key = "card-$label") {
@@ -832,7 +831,7 @@ private fun OngoingCallsCard(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        SectionHeader(t("contactsTasks.ongoing"), count = calls.size.takeIf { it > 1 })
+        SectionHeader(t("contactsTasks.ongoing"))
         PaperCard(Modifier.fillMaxWidth()) {
             calls.forEachIndexed { index, call ->
                 key(call.id) {
