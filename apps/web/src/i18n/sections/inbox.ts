@@ -198,7 +198,7 @@ export const inboxEn = {
     "Open a conversation and reply. It goes out from the business number, and the whole crew can see it.",
   startedMemberNoteLabel: "Leave a note for the crew",
   startedMemberNoteHint:
-    "Switch the composer to Note. Notes stay inside the app. The customer never sees them.",
+    "Switch the message box to Note. Notes stay inside the app. The customer never sees them.",
   startedMemberDoneLabel: "Mark something done",
   startedMemberDoneHint:
     "Tick a message off when it is handled, so the rest of the crew knows nobody needs to chase it.",

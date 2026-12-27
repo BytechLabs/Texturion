@@ -344,7 +344,7 @@ export const threadEn = {
   savedRepliesLoadFailed: "Couldn't load saved replies.",
   noSavedRepliesYet: "No saved replies yet.",
   ownerCanAddTemplates: "An owner or admin can add them in Settings.",
-  createOneInSettings: "Create one in Settings › Templates",
+  createOneInSettings: "Create one in Settings › Saved replies and tags",
   noSavedRepliesMatch: "No saved replies match.",
   savedReplies: "Saved replies",
   pickASavedReply: "Pick a saved reply to insert into your message.",
@@ -1147,7 +1147,7 @@ export const threadFr: Translated<typeof threadEn> = {
   noSavedRepliesYet: "Aucune réponse enregistrée pour l'instant.",
   ownerCanAddTemplates:
     "Un propriétaire ou un administrateur peut en ajouter dans les paramètres.",
-  createOneInSettings: "Créez-en une dans Paramètres › Modèles",
+  createOneInSettings: "Créez-en une dans Paramètres › Réponses enregistrées et étiquettes",
   noSavedRepliesMatch: "Aucune réponse enregistrée ne correspond.",
   savedReplies: "Réponses enregistrées",
   pickASavedReply:

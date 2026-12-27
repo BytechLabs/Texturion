@@ -482,10 +482,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.savedReplies" to "Saved replies",
         "thread.noTemplates" to "No saved replies yet. Add them in Settings.",
         "thread.nothingMatches" to "Nothing matches.",
-        "thread.templateHint" to
-            "Type / in the composer to open these inline. They are shared with the crew.",
         "thread.searchTemplates" to "Search saved replies…",
-        "thread.insert" to "Insert",
 
         // --- Send later (#233 / #539) ---------------------------------------------------
         "thread.scheduledConfirm" to "Sending {when}.",
@@ -1312,11 +1309,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.savedReplies" to "Réponses enregistrées",
         "thread.noTemplates" to "Aucune réponse enregistrée. Ajoutez-en dans les paramètres.",
         "thread.nothingMatches" to "Aucun résultat.",
-        "thread.templateHint" to
-            "Tapez / dans la zone de rédaction pour les ouvrir. Ils sont partagés avec " +
-            "l'équipe",
         "thread.searchTemplates" to "Rechercher dans les réponses enregistrées…",
-        "thread.insert" to "Insérer",
 
         // --- Send later (#233 / #539) ---------------------------------------------------
         "thread.scheduledConfirm" to "Envoi {when}.",
