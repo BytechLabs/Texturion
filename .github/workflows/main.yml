@@ -182,7 +182,7 @@ jobs:
     # #532: the serialisation the run-level `main` group was really protecting,
     # moved to the job that needs it.
     #
-    # Two ships must never interleave — `supabase db push` and two
+    # Two ships must never interleave — a database migration and two
     # `wrangler deploy`s against production is the one place in this pipeline
     # where overlap corrupts rather than merely wastes. The run-level group used
     # to provide that as a side effect of serialising EVERYTHING, which is what
