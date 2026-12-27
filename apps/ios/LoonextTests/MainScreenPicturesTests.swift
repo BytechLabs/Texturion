@@ -102,4 +102,31 @@ final class MainScreenPicturesTests: XCTestCase {
             }
         }
     }
+
+    func testTheOfferToTextMissedCallersBack() async throws {
+        let company = try XCTUnwrap(A11yFixtureData.me().company)
+        for phone in phones {
+            try await keepPictures(
+                "calls text back\(phone.name)", width: phone.width, height: 800, locale: phone.locale
+            ) { _ in
+                callLogFixture(showsTextBackOffer: true)
+            }
+            try await keepPictures(
+                "calls text back sheet\(phone.name)", width: phone.width, height: 440, locale: phone.locale
+            ) { server in
+                let store = signedInStore()
+                TextBackSheet(
+                    repo: SettingsRepository(
+                        api: AppGraph(sessionStore: store, transport: server).api, sessionStore: store
+                    ),
+                    company: company, onTurnedOn: {}, onDismiss: {}
+                )
+            }
+        }
+        try await keepPictures(
+            "calls text back large text french", width: 360, height: 800, locale: MessageLocale.frCA
+        ) { _ in
+            callLogFixture(showsTextBackOffer: true).environment(\.dynamicTypeSize, .accessibility3)
+        }
+    }
 }

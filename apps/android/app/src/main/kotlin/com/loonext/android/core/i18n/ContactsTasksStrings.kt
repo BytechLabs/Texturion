@@ -568,8 +568,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.noVoicemails" to "No voicemails.",
         "contactsTasks.noCallsYetLog" to
             "No calls yet. When customers call your number, they land here.",
-        "contactsTasks.missedCallAutoText" to
-            "Missed calls text the customer back automatically",
         "contactsTasks.dialANumber" to "Dial a number",
         "contactsTasks.readyToRing" to "Ready to ring",
         "contactsTasks.offlineRetry" to "Offline. Tap to retry.",
@@ -1412,8 +1410,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.noCallsYetLog" to
             "Aucun appel pour l'instant. Quand des clients appellent votre numéro, " +
             "les appels arrivent ici.",
-        "contactsTasks.missedCallAutoText" to
-            "Les appels manqués renvoient un texto au client automatiquement",
         "contactsTasks.dialANumber" to "Composer un numéro",
         "contactsTasks.readyToRing" to "Prêt à sonner",
         "contactsTasks.offlineRetry" to "Hors ligne. Touchez pour réessayer.",

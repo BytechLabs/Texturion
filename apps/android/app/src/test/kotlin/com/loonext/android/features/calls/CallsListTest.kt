@@ -5,26 +5,40 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.Me
 import com.loonext.android.features.contacts.ContactDetailScreen
 import com.loonext.android.features.contacts.ContactMutations
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.telephony.SoftphoneManager
 import com.loonext.android.ui.common.pictureOfAllWindows
+import com.loonext.android.ui.common.previewCompany
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.serialization.json.Json
+import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -36,6 +50,8 @@ import org.robolectric.annotation.GraphicsMode
 
 private const val PRIYA_SAID = "Hi, it's Priya. The kitchen tap is dripping again and the cupboard under it is wet. Could somebody come by on Tuesday?"
 private const val HEARD_WORDS = "Hello, I found you online. I would like a price for painting two bedrooms and a hallway before the end of the month."
+
+private const val OFFER = "Text back missed calls"
 
 /** The calls list with a busy day on it. */
 @RunWith(RobolectricTestRunner::class)
@@ -53,6 +69,10 @@ class CallsListTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val opened = mutableListOf<String>()
+    private var visit by mutableIntStateOf(0)
+
+    /** One that can text back a caller, and hasn't been asked. */
+    private val canTextBack = previewMe().copy(company = previewCompany().copy(country = "CA"))
 
     /** The phone is made once per app, and an earlier test's talks to a server that has gone. */
     @Before
@@ -69,7 +89,7 @@ class CallsListTest {
     private val maria = """"direction":"inbound","outcome":"missed","contact_id":"p1","contact_name":"Maria Alvarez","caller_e164":"+14155550101""""
     private val jake = """"direction":"outbound","outcome":"missed","contact_id":"p3","contact_name":"Jake Turner","caller_e164":"+14155550103""""
 
-    private fun show(locale: String = "en", waitFor: String = "Maria Alvarez") {
+    private fun show(locale: String = "en", waitFor: String = "Maria Alvarez", me: Me = previewMe()) {
         val rows = listOf(
             call("maria-3", "16:42", maria),
             call("maria-2", "16:40", maria),
@@ -98,7 +118,7 @@ class CallsListTest {
             LoonextTheme {
                 CompositionLocalProvider(LocalAppLocale provides locale) {
                     Surface(color = MaterialTheme.colorScheme.background) {
-                        CallsScreen(server.graph, "co_1", previewMe(), onOpenCall = { opened += it })
+                        key(visit) { CallsScreen(server.graph, "co_1", me, onOpenCall = { opened += it }) }
                     }
                 }
             }
@@ -135,6 +155,64 @@ class CallsListTest {
         compose.waitUntil(30_000) { compose.onAllNodesWithText("New voicemail").fetchSemanticsNodes().isEmpty() }
         players().assertCountEquals(1)
         compose.onNodeWithText(PRIYA_SAID).assertExists()
+    }
+
+    private fun shown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    /** The phone asks for its own token too. */
+    private fun companyChanges() = server.sent.filter { "/v1/company" in it }
+
+    @Test
+    fun `turning on the text back shows its words first, and the offer goes once it is on`() {
+        show(me = canTextBack)
+        compose.onNodeWithText(OFFER).assertTouchHeightIsEqualTo(48.dp).performClick()
+        compose.onNodeWithText("When nobody answers, the caller gets this text.").assertExists()
+        compose.onNodeWithText("This is Northside Plumbing.", substring = true).assertExists()
+        assertEquals(emptyList<String>(), companyChanges())
+
+        server.refusal = MockResponse(code = 500, body = "{}")
+        compose.onNodeWithText("Turn on").performClick()
+        compose.waitUntil(30_000) { shown("Turn on") && companyChanges().size == 1 }
+        compose.onNodeWithText("When nobody answers, the caller gets this text.").assertExists()
+        picture("text-back-failed")
+
+        server.refusal = null
+        val on = previewCompany().copy(country = "CA", mctb_enabled = true, numbers = emptyList())
+        server.answer("PATCH /v1/company", Json.encodeToString(on))
+        compose.onNodeWithText("Turn on").performClick()
+        compose.waitUntil(30_000) { shown("Missed calls get a text now") }
+        assertEquals(List(2) { """PATCH /v1/company {"mctb_enabled":true}""" }, companyChanges())
+        picture("text-back-on")
+        compose.onNodeWithText("When nobody answers, the caller gets this text.").assertDoesNotExist()
+        compose.onNodeWithText(OFFER).assertDoesNotExist()
+        // The answer leaves the numbers out, and Settings reads the same copy.
+        val kept = server.graph.storeCache.flowOf<CompanyView>(CacheKeys.settingsHome("co_1")).value
+        assertEquals(previewCompany().numbers, kept?.numbers)
+    }
+
+    @Test
+    fun `put away, the offer stays away`() {
+        show(me = canTextBack)
+        compose.onNodeWithContentDescription("Not now").assertTouchWidthIsEqualTo(48.dp).performClick()
+        compose.onNodeWithText(OFFER).assertDoesNotExist()
+        visit++
+        compose.waitForIdle()
+        compose.waitUntil(30_000) { shown("Maria Alvarez") }
+        compose.onNodeWithText(OFFER).assertDoesNotExist()
+    }
+
+    @Test
+    fun `picture of the offer to text back`() {
+        show(me = canTextBack)
+        picture("text-back-offer")
+        compose.onNodeWithText(OFFER).performClick()
+        picture("text-back-words")
+    }
+
+    @Test
+    fun `picture of the offer to text back in French`() {
+        show(locale = "fr-CA", waitFor = "Nouveau message vocal", me = canTextBack)
+        picture("text-back-offer-fr")
     }
 
     @Test

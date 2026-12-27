@@ -5,7 +5,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 
 /** Sent with no contact name, because most of these callers are new. */
-private val MISSED_CALL_TOKENS = listOf("business_name")
+internal val MISSED_CALL_TOKENS = listOf("business_name")
 
 /** Whether a caller nobody answered gets a text, and what it says. */
 @Composable

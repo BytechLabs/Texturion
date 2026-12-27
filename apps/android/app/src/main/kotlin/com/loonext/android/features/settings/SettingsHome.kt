@@ -236,6 +236,14 @@ class SettingsScope(
     val showMessage: (String) -> Unit,
 )
 
+/** PATCH /v1/company answers with plain columns only, so the rest is kept from the last read. */
+internal fun CompanyView.withPartsOf(last: CompanyView): CompanyView = copy(
+    numbers = last.numbers,
+    enabled_modules = last.enabled_modules,
+    registration = last.registration,
+    needs_you = last.needs_you,
+)
+
 /**
  * Settings entry (#157): the workspace hub (screen 28) and its sections.
  * The company view loads once here and refreshes on `number.updated` /
@@ -319,18 +327,8 @@ fun SettingsHome(
             is LoadState.Ready -> {
                 val company = current.value
                 val onCompanyUpdated: (CompanyView) -> Unit = { patched ->
-                    // PATCH /v1/company returns scalar columns only — keep the
-                    // embedded numbers/registration/modules from the last GET.
                     // Written straight into the cache so every visit sees it.
-                    graph.storeCache.put(
-                        CacheKeys.settingsHome(companyId),
-                        patched.copy(
-                            numbers = company.numbers,
-                            enabled_modules = company.enabled_modules,
-                            registration = company.registration,
-                            needs_you = company.needs_you,
-                        ),
-                    )
+                    graph.storeCache.put(CacheKeys.settingsHome(companyId), patched.withPartsOf(company))
                 }
                 val openHours = { onOpenSetting(SettingsSection.Hours, "business-hours") }
                 when (val active = section) {
