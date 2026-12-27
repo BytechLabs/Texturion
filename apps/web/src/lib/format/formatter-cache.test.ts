@@ -86,9 +86,9 @@ describe("date formatters are built once", () => {
     expect(getFormatter("en", TORONTO, { hour: "numeric", minute: "2-digit" })).toBe(toronto);
     expect(toronto.format(at)).toBe("4:00 PM");
     expect(getFormatter("en", VANCOUVER, clock).format(at)).toBe("1:00 PM");
-    expect(getFormatter("fr-CA", TORONTO, clock).format(at)).toBe(
-      new Intl.DateTimeFormat("fr-CA", { ...clock, timeZone: TORONTO }).format(at),
-    );
+    // One time, on one line.
+    expect(getFormatter("fr-CA", TORONTO, clock).format(at)).toBe("16\u{A0}h\u{A0}00");
+    expect(getFormatter("fr-CA", TORONTO, clock).formatRange(at, new Date("2026-07-10T21:30:00Z"))).toMatch(/^16\u{A0}h\u{A0}00\s–\s17\u{A0}h\u{A0}30$/u);
     expect(getFormatter("fr-CA", TORONTO, clock)).not.toBe(toronto);
     expect(getFormatter("en", TORONTO, { hour: "numeric" }).format(at)).toBe("4 PM");
     expect(getFormatter("en", undefined, clock).resolvedOptions().timeZone).toBe(

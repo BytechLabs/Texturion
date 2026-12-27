@@ -56,3 +56,16 @@ it.each([["a panel", panel], ["a dialog", dialog]])("undoes over %s and leaves i
   expect(onUndo).toHaveBeenCalledOnce();
   expect(onOpenChange).not.toHaveBeenCalled();
 });
+
+it.each([["a panel", panel], ["a dialog", dialog]])("lets the keyboard go to a notice over %s, and Escape comes back", async (_, open) => {
+  const { undo, onOpenChange } = await undoOver(open);
+  const inside = document.activeElement;
+  expect(screen.getByRole("dialog").contains(inside)).toBe(true);
+
+  act(() => { undo.focus(); });
+  expect(document.activeElement).toBe(undo);
+
+  fireEvent.keyDown(undo, { key: "Escape", code: "Escape" });
+  expect(document.activeElement).toBe(inside);
+  expect(onOpenChange).not.toHaveBeenCalled();
+});

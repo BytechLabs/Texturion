@@ -12034,3 +12034,9 @@ A furnace is serviced once a year and gutters are cleaned twice, and for a small
 - **Work for months ahead waits out of sight.** A task that repeats joins the Planner in the weeks its day falls in, and For you two weeks before. It used to wait among the tasks to book from the day it was made, where "Book all" would have booked next year's service this week.
 - **There is no list of customers from a year ago.** It was the first idea. We can't tell which finished work comes back, so such a list would be mostly wrong, and it would be empty for every business in its first year. The crew knows it on the day, and says it in two presses.
 - Undo in the notice takes the next one away again.
+
+## D297 - a reminder names the right day, and a yes lets the next one go (amends D158)
+
+- **A reminder that falls in the customer's night goes at the first allowed hour of the same day**, when that is still an hour before the visit. "The day before" then stays the day before. Only when it can't does it go the evening before, as D158 says.
+- **When the night moves a text to another day, "today" and "tomorrow" in it become the visit's day**, in the owner's own words too. A text at 7 PM that says "today" about 8 AM the next morning sends a customer home for nothing.
+- **"C" to one reminder doesn't hold the next.** A reminder waits when the customer wrote after it was planned, so it can't talk over them. The yes it asked for is no such thing. Anything they write after that still holds it.

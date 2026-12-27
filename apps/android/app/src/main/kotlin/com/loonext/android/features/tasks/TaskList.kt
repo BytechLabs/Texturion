@@ -55,6 +55,7 @@ import com.loonext.android.ui.common.TimedText
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.pickedRowColor
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberListFromTop
 import com.loonext.android.ui.common.spokenAs
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -101,7 +102,11 @@ internal fun TaskList(
     val groups = remember(tasks, now) { groupTasks(tasks, now) }
     var opened by remember { mutableStateOf(emptySet<TaskGroup>()) }
 
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = maxOf(96.dp, barHeight))) {
+    LazyColumn(
+        modifier.fillMaxSize(),
+        state = rememberListFromTop(groups.firstOrNull()?.group),
+        contentPadding = PaddingValues(bottom = maxOf(96.dp, barHeight)),
+    ) {
         if (tasks.isEmpty()) item(key = "empty") { EmptyTasks(onShowAll) }
         for ((group, rows) in groups) {
             val shown = if (group in opened) rows else rows.take(GROUP_PREVIEW)

@@ -93,6 +93,65 @@ describe(syncTaskReminders, () => {
     expect(reminder).not.toMatch(/[\u00A0\u202F]/);
   });
 
+  /** What is queued for a visit in Toronto, asked for on Saturday 28 November. */
+  async function queued(
+    visit: { at?: string; on?: string },
+    rules: { offset_minutes: number; body: string }[],
+  ) {
+    const env = completeEnv();
+    const sb = supabaseStub(env);
+    const dates = { appointment_at: visit.at ?? null, appointment_on: visit.on ?? null };
+    sb.on("GET", "/rest/v1/tasks", () => [{
+      ...dates,
+      reminders_off: false,
+      conversation_id: "0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a",
+      companies: { name: "Acme", locale: "en" },
+      conversations: { contact_phone_e164: "+14165550100", contacts: { name: "Jo", timezone: "America/Toronto", locale: null } },
+    }]);
+    sb.on("GET", "/rest/v1/companies", () => []);
+    sb.on("GET", "/rest/v1/appointment_reminder_rules", () => rules.map((rule) => ({ ...rule, enabled: true })));
+    sb.on("POST", "/rest/v1/rpc/api_sync_task_reminders", () => ({ outcome: "synced" }));
+    stubFetch(sb.route);
+    await syncTaskReminders(getDb(env), {
+      companyId: "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d",
+      taskId: "5e3f1a2b-7c4d-4e6f-8a9b-0c1d2e3f4a5b",
+      userId: "eedcc567-40cc-43a0-93fd-92914be593ec",
+      now: new Date("2026-11-28T14:00:00Z"),
+    });
+    const { p_reminders } = sb.find("POST", "/rest/v1/rpc/api_sync_task_reminders")[0].body as {
+      p_reminders: { send_at: string; body: string }[];
+    };
+    return p_reminders.map(({ send_at, body }) => [send_at, body]);
+  }
+
+  const [dayBefore, hoursBefore] = copyFor("en").appointmentReminders;
+
+  // Toronto is UTC minus five in December. The 1st is a Tuesday.
+  it.each([
+    ["8 AM", "2026-12-01T13:00:00Z", "2026-12-01T00:00:00.000Z", "on track for 8:00 AM Tuesday."],
+    ["9:30 AM", "2026-12-01T14:30:00Z", "2026-12-01T13:00:00.000Z", "on track for 9:30 AM today."],
+    ["10 AM", "2026-12-01T15:00:00Z", "2026-12-01T13:00:00.000Z", "on track for 10:00 AM today."],
+  ])("names the right day two hours before a visit at %s", async (_when, at, sendAt, words) => {
+    const [[sent, body]] = await queued({ at }, [hoursBefore]);
+    expect(sent).toBe(sendAt);
+    expect(body).toContain(words);
+  });
+
+  it("keeps an owner's own today and tomorrow true", async () => {
+    await expect(queued({ at: "2026-12-01T12:00:00Z" }, [
+      { offset_minutes: 120, body: "See you today at {job_time}!" },
+      { offset_minutes: 60, body: "À aujourd’hui" },
+    ])).resolves.toEqual([
+      ["2026-12-01T00:00:00.000Z", "See you Tuesday at 7:00 AM!"],
+      ["2026-12-01T00:00:00.000Z", "À Tuesday"],
+    ]);
+  });
+
+  it("sends the day before on the day before when a visit has no time", async () => {
+    const [[sent]] = await queued({ on: "2026-12-01" }, [dayBefore]);
+    expect(sent).toBe("2026-11-30T13:00:00.000Z");
+  });
+
   it.each([
     ["en" as const, "2026-12-08T19:00:00.000Z", "Tuesday, December 8 at 7:00 PM."],
     ["fr-CA" as const, "2027-08-17T19:00:00.000Z", "mardi 17 aout at 19 h."],
