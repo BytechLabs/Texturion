@@ -799,7 +799,7 @@ private let settingsBillingEn: [String: String] = [
     "settings.changePlanUpgradeAction": "Upgrade now",
     "settings.changePlanDowngradeTitle": "Switch to Starter?",
     "settings.changePlanDowngradeBody":
-        "Starter is smaller, so your workspace has to fit it first.",
+        "Starter has less texting, and your workspace has to fit it first.",
     "settings.changePlanDowngradeAction": "Schedule the switch",
     "settings.downgradeNumbersOkOne": "✓ 1 phone number. You're set.",
     "settings.downgradeNumbersOk": "✓ {numbers} phone numbers. You're set.",
@@ -929,7 +929,7 @@ private let settingsBillingFr: [String: String] = [
     "settings.changePlanUpgradeAction": "Passer à Pro maintenant",
     "settings.changePlanDowngradeTitle": "Passer à Starter ?",
     "settings.changePlanDowngradeBody":
-        "Starter est plus petit : votre espace de travail doit d'abord y entrer.",
+        "Starter a moins de textos, et votre espace de travail doit d'abord y entrer.",
     "settings.changePlanDowngradeAction": "Planifier le changement",
     "settings.downgradeNumbersOkOne": "✓ 1 numéro de téléphone. Tout est bon.",
     "settings.downgradeNumbersOk": "✓ {numbers} numéros de téléphone. Tout est bon.",

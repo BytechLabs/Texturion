@@ -1022,7 +1022,7 @@ private val BILLING_EN = mapOf(
     "settings.changePlanUpgradeAction" to "Upgrade now",
     "settings.changePlanDowngradeTitle" to "Switch to Starter?",
     "settings.changePlanDowngradeBody" to
-        "Starter is smaller, so your workspace has to fit it first.",
+        "Starter has less texting, and your workspace has to fit it first.",
     "settings.changePlanDowngradeAction" to "Schedule the switch",
     "settings.downgradeNumbersOkOne" to "✓ 1 phone number. You're set.",
     "settings.downgradeNumbersOk" to "✓ {numbers} phone numbers. You're set.",
@@ -1314,7 +1314,7 @@ private val BILLING_FR = mapOf(
     "settings.changePlanUpgradeAction" to "Passer à Pro maintenant",
     "settings.changePlanDowngradeTitle" to "Passer à Starter ?",
     "settings.changePlanDowngradeBody" to
-        "Starter est plus petit : votre espace de travail doit d'abord y entrer.",
+        "Starter a moins de textos, et votre espace de travail doit d'abord y entrer.",
     "settings.changePlanDowngradeAction" to "Planifier le changement",
     "settings.downgradeNumbersOkOne" to "✓ 1 numéro de téléphone. Tout est bon.",
     "settings.downgradeNumbersOk" to "✓ {numbers} numéros de téléphone. Tout est bon.",

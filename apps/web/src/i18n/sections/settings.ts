@@ -520,9 +520,9 @@ export const settingsEn = {
   planUpgradeTitle: "Upgrade to Pro?",
   planSwitchTitle: "Switch to Starter?",
   planUpgradeBody:
-    "Pro is {price}/mo, with more texting, {seats} seats and a second phone " +
+    "Pro is {price}/mo, with more texting, {seats} members and a second phone " +
     "number. Today you pay the difference for the rest of this billing period.",
-  planSwitchBody: "Starter is {price}/mo.",
+  planSwitchBody: "Starter is {price}/mo, with less texting than Pro.",
   planNumbersOk: "1 phone number. You're set.",
   planNumbersOver: "Starter includes 1 phone number; you have {count}.",
   planReleaseOne: "one",
@@ -1045,9 +1045,9 @@ export const settingsFr: Translated<typeof settingsEn> = {
   planUpgradeTitle: "Passer à Pro ?",
   planSwitchTitle: "Passer à Starter ?",
   planUpgradeBody:
-    "Pro coûte {price}/mois, avec plus de textos, {seats} sièges et un " +
+    "Pro coûte {price}/mois, avec plus de textos, {seats} membres et un " +
     "deuxième numéro. Aujourd'hui, vous payez la différence pour le reste de cette période de facturation.",
-  planSwitchBody: "Starter coûte {price}/mois.",
+  planSwitchBody: "Starter coûte {price}/mois, avec moins de textos que Pro.",
   planNumbersOk: "1 numéro de téléphone. Tout est en règle.",
   planNumbersOver:
     "Starter inclut 1 numéro de téléphone ; vous en avez {count}.",
