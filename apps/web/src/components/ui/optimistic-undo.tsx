@@ -3,6 +3,8 @@
 import { useCallback, useRef } from "react";
 import { toast } from "sonner";
 
+import { cn } from "@/lib/utils";
+
 /**
  * Optimistic action + 5s undo (APP-UI-ELEVATION.md §4, §5) — the single biggest
  * "feels effortless" lever. Routine, reversible actions (close, reopen, assign,
@@ -27,6 +29,9 @@ import { toast } from "sonner";
  */
 
 export const UNDO_DURATION_MS = 5000;
+
+/** About two lines of text beside one button, and beside two. A longer message gets the full width, over its buttons. */
+const FITS_BESIDE = { one: 64, two: 40 };
 
 export interface UndoableToastOptions {
   /** Past-tense, one clause: "Conversation closed", "Marked as spam". */
@@ -59,6 +64,10 @@ export function undoableToast({
   let undone = false;
   return toast(message, {
     duration: UNDO_DURATION_MS,
+    className: cn(
+      message.length > (secondary ? FITS_BESIDE.two : FITS_BESIDE.one) &&
+        "flex-wrap *:data-content:basis-full",
+    ),
     action: {
       label: undoLabel,
       onClick: () => {
