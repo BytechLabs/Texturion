@@ -30,6 +30,7 @@ import { MoveDayForm } from "./move-day-form";
 import { bookedMessage, changeFor, usePlannerWeek, useSaveBookings, useSaveHours, useTimeOff, usualTimes, visitOf } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerPerson, PlannerWeek, TimeOff } from "./planner-data";
 import { DayList, ToBookLine, WeekGrid, WeekNav } from "./planner-views";
+import { useZoneElsewhere } from "./task-clock";
 import { NO_CONVERSATION } from "./task-format";
 import { TimeOffForm } from "./time-off-form";
 import { useTaskDrawer } from "./use-task-drawer";
@@ -46,7 +47,10 @@ export function Planner() {
   const { openTask } = useTaskDrawer();
   const canBook = roleHasCapability(role, "conversations.note");
   const canSetHours = roleHasCapability(role, "settings.manage");
-  const today = dayKey(todayInZone(new Date(), company.data?.timezone ?? browserTimezone() ?? "UTC"));
+  const timeZone = company.data?.timezone;
+  const zone = useZoneElsewhere();
+  const now = new Date();
+  const today = dayKey(todayInZone(now, timeZone ?? browserTimezone() ?? "UTC"));
   const asked = search.get("day");
   const askedDay = asked && DATE.test(asked) ? asked : null;
   const askedTask = search.get("book") ?? undefined;
@@ -147,6 +151,7 @@ export function Planner() {
   return (
     <PageFrame className="space-y-5">
       <PageHeader title={t("tasks.planner")}
+        description={zone}
         views={<WeekNav date={date} today={today} isWholeWeek onDate={goTo} className="hidden lg:flex" />}
         primary={canBook && <Button size="sm" disabled={!week} onClick={() => setForm({ from: date < today ? today : date })}>
           <Plus strokeWidth={1.75} aria-hidden />{t("tasks.planBookTask")}

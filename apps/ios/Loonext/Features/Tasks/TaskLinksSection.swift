@@ -181,6 +181,7 @@ struct LinkedTasksSection: View {
     @State private var failed = false
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -241,7 +242,7 @@ struct LinkedTasksSection: View {
 
     private func subtitle(_ task: LinkedTask) -> TimedText? {
         var hasParts = false
-        let line = timedDue(locale: appLocale) { due in
+        let line = timedDue(locale: appLocale, calendar: TaskClock(in: workspaceZone).calendar) { due in
             var parts: [String] = []
             if let dueAt = task.due_at, !task.done {
                 parts.append(

@@ -4,6 +4,8 @@ import { makeTranslate } from '@/i18n/translate';
 import type { Translate } from '@/i18n/translate';
 import { formatTimestamp } from "@/lib/format/time";
 
+import { zoneSign } from "./task-when";
+
 /** English, for a caller that has not been extracted yet. See `formatDue`. */
 const EN = makeTranslate(DEFAULT_LOCALE);
 
@@ -42,6 +44,7 @@ export function taskEventSentence(
   by: string,
   memberName: (userId: string | null) => string | null,
   t: Translate = EN,
+  timeZone?: string,
 ): string | null {
   switch (event.type) {
     case "task_created": {
@@ -62,7 +65,7 @@ export function taskEventSentence(
       const due =
         typeof event.payload.due_at === "string" ? event.payload.due_at : null;
       if (!due) return t("tasks.eventDueCleared", { by });
-      return t("tasks.eventDueSet", { by, due: formatDue(due, t) });
+      return t("tasks.eventDueSet", { by, due: formatDue(due, t, timeZone) });
     }
     case "task_deleted": {
       return t("tasks.eventDeleted", { by });
@@ -91,7 +94,7 @@ export function isTaskEventType(type: string): boolean {
   );
 }
 
-/** "3:00 PM" / "Jul 8, 9:00 AM" for a due-set line. */
-function formatDue(iso: string, t: Translate): string {
-  return formatTimestamp(iso, { style: "long", t });
+/** "3:00 PM" / "Jul 8, 9:00 AM" for a due-set line, on the business's clock. */
+function formatDue(iso: string, t: Translate, timeZone?: string): string {
+  return [formatTimestamp(iso, { style: "long", t, timeZone }), zoneSign(new Date(iso), t.locale, timeZone)].filter(Boolean).join(" ");
 }

@@ -3,7 +3,8 @@ import type { Task, TaskSourceCall, TaskSourceMessage } from "@/lib/api/types";
 import { threadHref } from "@/lib/inbox/thread-href";
 import { formatPhone } from "@/lib/format/phone";
 
-import { dayKey } from "./day-keys";
+import { dayInZone } from "./day-keys";
+import type { TaskClock } from "./task-clock";
 
 /**
  * Shared task display helpers. A task is quiet chrome (stone) except its title;
@@ -13,9 +14,9 @@ import { dayKey } from "./day-keys";
  */
 
 /** A not-done task whose due date is in the past. */
-export function isOverdue(task: Task, now: Date = new Date()): boolean {
+export function isOverdue(task: Task, { now, timeZone }: TaskClock): boolean {
   if (task.done) return false;
-  if (task.due_on) return task.due_on < dayKey(now);
+  if (task.due_on) return task.due_on < dayInZone(now, timeZone);
   return task.due_at !== null && new Date(task.due_at).getTime() < now.getTime();
 }
 

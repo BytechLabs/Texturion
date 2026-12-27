@@ -21,11 +21,13 @@ import { useTags } from "@/lib/api/tags";
 import { useAddTaskLabel, useCreateTask, useSourceTasks } from "@/lib/api/tasks";
 import { useActiveMembers } from "@/lib/api/team";
 import type { Contact, Message, TaskPriority } from "@/lib/api/types";
+import { browserTimezone } from "@/lib/format/time";
 import { useCompanyId } from "@/lib/company/provider";
 import { formatPhone } from "@/lib/format/phone";
 
 import { findConversation } from "./find-conversation";
 import { ADDRESS_SOURCES, readAddress } from "./task-address";
+import { useTaskClock } from "./task-clock";
 import { dueFromInstant, dueRequest, dueText } from "./task-due";
 import type { TaskDue } from "./task-due";
 import { TaskFields } from "./task-fields";
@@ -148,17 +150,18 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
   const addLabel = useAddTaskLabel();
 
   const [title, setTitle] = useState(context.title ?? "");
+  const clock = useTaskClock();
   // #689: a date, a person or a tag in the title fills in its field. Words a customer wrote are left alone.
   const parsed = useMemo(
     () =>
       parseQuickAdd(fromSource ? "" : title, {
         now: new Date(),
-        timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+        timeZone: clock.timeZone ?? browserTimezone() ?? "UTC",
         selfUserId: me.data?.user_id ?? "",
         members: people.map((person) => ({ userId: person.user_id, name: person.display_name })),
         labels: (tags ?? []).map((tag) => ({ id: tag.id, name: tag.name })),
       }),
-    [fromSource, title, me.data?.user_id, people, tags],
+    [clock.timeZone, fromSource, title, me.data?.user_id, people, tags],
   );
 
   // Undefined until it's picked, so the title can still fill it in.
@@ -172,7 +175,7 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
   const [removedLabels, setRemovedLabels] = useState<string[]>([]);
   const [repeat, setRepeat] = useState<RepeatDraft | null>(null);
 
-  const parsedDue = parsed.dueOn ? { day: parsed.dueOn, time: null } : (parsed.dueAt ? dueFromInstant(parsed.dueAt) : null);
+  const parsedDue = parsed.dueOn ? { day: parsed.dueOn, time: null } : (parsed.dueAt ? dueFromInstant(parsed.dueAt, clock.timeZone) : null);
   const due = pickedDue === undefined ? (parsedDue ?? suggested?.due ?? null) : pickedDue;
   const mine = me.data ? [me.data.user_id] : [];
   const parsedPeople = parsed.assignees.map((person) => person.userId);
@@ -237,7 +240,7 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
         title: name,
         // Left out until we know who this is, so the API assigns whoever made it.
         ...((pickedPeople !== undefined || assigneeIds.length > 0) && { assignee_ids: assigneeIds }),
-        ...(due && dueRequest(due)),
+        ...(due && dueRequest(due, clock)),
         ...(notes.trim() !== "" && { description: notes.trim() }),
         ...(parts && { address: { ...parts, provenance: addressSource ?? "manual" } }),
         ...(priority !== "normal" && { priority }),

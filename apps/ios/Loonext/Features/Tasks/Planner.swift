@@ -81,13 +81,16 @@ struct Planner: View {
     private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                HStack {
-                    ScreenTitle(text: text("contactsTasks.planner"))
-                    Spacer()
-                    Button(text("common.close")) { dismiss() }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                        .frame(minHeight: 44)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        ScreenTitle(text: text("contactsTasks.planner"))
+                        Spacer()
+                        Button(text("common.close")) { dismiss() }
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
+                            .frame(minHeight: 44)
+                    }
+                    ZoneLine(zone: workspaceCalendar(timeZoneId: me.company?.timezone).timeZone)
                 }
                 VStack(spacing: 8) {
                     if let shown {

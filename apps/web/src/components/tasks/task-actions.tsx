@@ -12,6 +12,8 @@ import type { Task, TaskRelation } from "@/lib/api/types";
 import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import type { RecordAction } from "@/lib/record-actions/types";
 
+import { useTaskClock } from "./task-clock";
+import type { TaskClock } from "./task-clock";
 import { taskActionAllowed, taskThreadId } from "./task-format";
 import { showBookingCorrection } from "./task-correction-toast";
 import { dueOnDay, dueRequest, quickDueDays, taskDue } from "./task-due";
@@ -40,7 +42,7 @@ export interface TaskActionsInput {
   openHref?: string;
   /** Whether a shareable link can be built here. */
   canCopyLink: boolean;
-  now: Date;
+  clock: TaskClock;
   run: {
     open: () => void;
     copyLink: () => void | Promise<void>;
@@ -68,7 +70,7 @@ interface Toggle {
 
 export function buildTaskActions(input: TaskActionsInput): RecordAction[] {
   const { t, run } = input;
-  const due = taskDue(input.task);
+  const due = taskDue(input.task, input.clock);
   return [
     {
       id: "open",
@@ -107,10 +109,10 @@ export function buildTaskActions(input: TaskActionsInput): RecordAction[] {
       group: "state",
       allowed: input.hasAccess && run.setDue !== undefined,
       submenu: [
-        ...quickDueDays(input.now).map(({ label, day }) => ({
+        ...quickDueDays(input.clock).map(({ label, day }) => ({
           id: label,
           label: t(label),
-          onSelect: () => run.setDue?.(dueOnDay(day, due?.time ?? null, input.now)),
+          onSelect: () => run.setDue?.(dueOnDay(day, due?.time ?? null, input.clock)),
         })),
         ...(due
           ? [{ id: "none", label: t("tasks.removeDate"), onSelect: () => run.setDue?.(null) }]
@@ -194,7 +196,7 @@ export function useTaskRowActions(task: Task) {
   const del = useDeleteTask(taskThreadId(task));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const href = hrefForTask(task.id);
-  const now = new Date();
+  const clock = useTaskClock();
 
   const actions = buildTaskActions({
     t,
@@ -206,7 +208,7 @@ export function useTaskRowActions(task: Task) {
     deleting: del.isPending,
     openHref: href,
     canCopyLink: true,
-    now,
+    clock,
     run: {
       open: () => openTask(task.id),
       copyLink: async () => {
@@ -220,13 +222,13 @@ export function useTaskRowActions(task: Task) {
         }
       },
       toggleDone: () => tick(task),
-      setDue: hasVisitAhead(task, now)
+      setDue: hasVisitAhead(task, clock)
         ? undefined
         : (due) =>
             reschedule.mutate({
               taskId: task.id,
               conversationId: taskThreadId(task),
-              ...dueRequest(due),
+              ...dueRequest(due, clock),
             }),
       requestDelete: () => setConfirmDelete(true),
     },

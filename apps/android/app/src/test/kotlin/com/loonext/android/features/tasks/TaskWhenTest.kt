@@ -2,6 +2,7 @@ package com.loonext.android.features.tasks
 
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.Task
+import com.loonext.android.core.time.workspaceZone
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -26,7 +27,7 @@ class TaskWhenTest {
     private fun dayOf(task: Task) = taskWhen(task, now)?.let { it.day.toString() to it.booked }
 
     private fun said(task: Task, underHeading: Boolean = false, locale: String = MessageLocale.EN) =
-        formatWhen(taskWhen(task, now)!!, now, locale, underHeading)
+        formatWhen(taskWhen(task, now)!!, now, locale, underHeading, phone = now.zone)
 
     @Test
     fun `a booking still to come wins, then the due date, then a visit that has passed`() {
@@ -82,6 +83,15 @@ class TaskWhenTest {
         assertEquals("Jan 20", said(task("a", dueOn = "2027-01-20")))
         assertEquals("Sep 1, 2027", said(task("a", dueOn = "2027-09-01")))
         assertEquals("Nov 20", said(task("a", dueOn = "2026-11-20")))
+    }
+
+    @Test
+    fun `a phone on another clock is told whose time it is`() {
+        val visit = taskWhen(task("a", scheduledAt = at(24, 9)), now)!!
+        val vancouver = ZoneId.of("America/Vancouver")
+        assertEquals("tomorrow 9 AM EST", formatWhen(visit, now, MessageLocale.EN, phone = vancouver))
+        assertEquals("demain 9 h HNE", formatWhen(visit, now, MessageLocale.FR_CA, phone = vancouver))
+        assertEquals("tomorrow 9 AM", formatWhen(visit, now, MessageLocale.EN, phone = ZoneId.of("America/New_York")))
     }
 
     @Test

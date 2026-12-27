@@ -27,12 +27,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.time.LocalWorkspaceZone
+import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.isElsewhere
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.touchTarget
 import com.loonext.android.ui.theme.BrandColor
+import java.time.ZoneId
 
 /**
  * What the list, Planner and the task's own screen share: the done circle, the
@@ -138,3 +143,18 @@ internal fun TaskAvatar(
 @Composable
 internal fun warningInk(): Color =
     if (MaterialTheme.colorScheme.background.luminance() < 0.5f) BrandColor.DarkAmber else BrandColor.Amber
+
+/**
+ * "Pacific Time", where this phone's own clock says something else. It stands
+ * where times are picked and planned (D266).
+ */
+@Composable
+internal fun ZoneLine(modifier: Modifier = Modifier, zone: ZoneId = LocalWorkspaceZone.current) {
+    if (!isElsewhere(zone)) return
+    Text(
+        TimestampFormat.timezoneTitle(zone.id, LocalAppLocale.current),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
+}

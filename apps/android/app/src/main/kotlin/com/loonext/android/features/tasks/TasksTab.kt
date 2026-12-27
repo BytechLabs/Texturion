@@ -43,6 +43,7 @@ import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.features.shell.LocalShellPageActive
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.DropdownMenu
@@ -228,6 +229,7 @@ fun TasksTab(
         }
     }
 
+    val zone = LocalWorkspaceZone.current
     val csv = rememberCsvSave(load = { mutations.exportCsv(companyId, filters, showDone, locale) }) { cause ->
         say(
             when (cause) {
@@ -291,7 +293,7 @@ fun TasksTab(
                     openTasks == null -> TaskListSkeleton()
                     else -> TaskList(
                         tasks = openTasks,
-                        now = remember(openTasks, refreshKey) { ZonedDateTime.now() },
+                        now = remember(openTasks, refreshKey, zone) { ZonedDateTime.now(zone) },
                         selection = selection,
                         barHeight = barHeight,
                         directions = !showPeople || filters.isOnePerson,

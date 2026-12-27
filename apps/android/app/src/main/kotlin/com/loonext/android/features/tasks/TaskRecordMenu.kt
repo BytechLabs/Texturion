@@ -15,6 +15,7 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Task
+import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.TaskActionId
 import com.loonext.android.ui.common.TaskActionsInput
@@ -22,7 +23,6 @@ import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.taskActions
 import com.loonext.android.ui.common.userMessage
 import java.time.LocalDateTime
-import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.launch
 
@@ -54,7 +54,7 @@ internal fun TaskRecordMenu(
     val clipboard = LocalClipboardManager.current
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
-    val zone = ZoneId.systemDefault()
+    val zone = LocalWorkspaceZone.current
     val due = taskDue(task, zone)
     var confirmDelete by remember { mutableStateOf(false) }
 

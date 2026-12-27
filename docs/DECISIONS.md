@@ -11864,3 +11864,11 @@ The first 30 days can be refunded in full, and we say so when somebody picks a p
 - Afterwards the plan itself says when it was asked for and how long banks take, in the place of the next bill. The buttons that change, extend or cancel the plan go, since the plan is ending. Once it is over, the sentence has a card of its own.
 - Only the owner sees it, because it ends the plan.
 - The days count from the first paid subscription and don't start again.
+
+## D266 - a task's time is on the business's clock (amends D15)
+
+A visit was booked on the business's clock in Planner, but every list, page and date field read it on the clock of whatever phone was looking. Somebody away in another time zone, or whose phone was set to one, saw a different hour than the rest of the crew, and a due time they set landed at the wrong hour for everybody else.
+
+- **When a visit is, when a task is due, and which day it is listed under are read and set on the business's clock**, on the website and both phones, wherever the reader is.
+- **A phone or computer whose own clock says something else is told whose time it is**: "Fri 9 AM EST", or "HNE" in French. Planner names the time zone once, under its title, and so does every form where a time is picked. Everybody else sees only the time.
+- Times of what already happened, such as a text or a call, stay on the reader's clock. A text waiting to go out to a customer elsewhere still says both clocks.

@@ -52,6 +52,7 @@ import { ADDRESS_SOURCES, readAddress, taskAddressLine } from "./task-address";
 import { alertSign, taskAssigneeIds } from "./task-assignees";
 import { TaskCalendarHold, TaskConfirmation, TaskDoneCheckbox, TaskNumber, TaskSign } from "./task-atoms";
 import { TaskChecklist } from "./task-checklist";
+import { useTaskClock } from "./task-clock";
 import { TaskCommentComposer, TaskNoteComposer } from "./task-composer";
 import { showBookingCorrection } from "./task-correction-toast";
 import { taskDeleteContent, taskDeleteSummary } from "./task-delete";
@@ -277,10 +278,11 @@ function TaskDetailLoaded({
   const alerts = noAccess ? null : alertSign(task, me.data?.user_id);
 
   const taskFileIds = useMemo(() => task.attachments.map((file) => file.id), [task.attachments]);
-  const due = taskDue(task);
-  const booked = task.scheduled_at ? taskWhen({ ...task, due_at: null, due_on: null }, new Date()) : null;
+  const clock = useTaskClock();
+  const due = taskDue(task, clock);
+  const booked = task.scheduled_at ? taskWhen({ ...task, due_at: null, due_on: null }, clock) : null;
   /** It was visited, and is still not done. */
-  const isVisitOver = booked !== null && !task.done && !hasVisitAhead(task, new Date());
+  const isVisitOver = booked !== null && !task.done && !hasVisitAhead(task, clock);
   const marks = (
     <span className="flex items-center gap-1.5">
       <TaskCalendarHold task={task} />
@@ -296,7 +298,7 @@ function TaskDetailLoaded({
     canDelete,
     deleting: del.isPending,
     canCopyLink: false,
-    now: new Date(),
+    clock,
     run: {
       open: () => {},
       copyLink: () => {},
@@ -411,15 +413,15 @@ function TaskDetailLoaded({
                 ) : marks}
               >
                 <FieldLink href={`/tasks/planner?day=${booked.day}`}>
-                  {t(isVisitOver ? "thread.leadWasBooked" : "tasks.bookedWhen", { when: formatWhen(booked, new Date(), t) })}
+                  {t(isVisitOver ? "thread.leadWasBooked" : "tasks.bookedWhen", { when: formatWhen(booked, clock, t) })}
                 </FieldLink>
               </FieldRow>
             )}
             bookedDay={booked?.day}
             dueMarks={!booked && marks}
             due={due}
-            overdue={isOverdue(task)}
-            onDue={(next) => save(dueRequest(next), "tasks.dueChangeFailed")}
+            overdue={isOverdue(task, clock)}
+            onDue={(next) => save(dueRequest(next, clock), "tasks.dueChangeFailed")}
             assigneeIds={taskAssigneeIds(task)}
             onAssignees={(ids) => save({ assignee_ids: ids }, "tasks.reassignFailed")}
             customer={taskCustomer(task, t)}
@@ -449,7 +451,7 @@ function TaskDetailLoaded({
               update.mutate(
                 {
                   taskId: task.id,
-                  ...(firstDue && dueRequest(firstDue)),
+                  ...(firstDue && dueRequest(firstDue, clock)),
                   repeat: repeat && draftToRequest(repeat, from && dueText(from)),
                 },
                 { onError: failed("tasks.repeatSaveFailed") },
@@ -553,8 +555,8 @@ function CustomerReminder({ task, conversationId }: { task: TaskDetail; conversa
   const t = useT();
   const setReminders = useSetTaskReminders();
   const state = task.reminders?.state;
-  const now = new Date();
-  const group = taskGroup(task, taskWhen(task, now), now);
+  const clock = useTaskClock();
+  const group = taskGroup(task, taskWhen(task, clock), clock);
   const canRemind = task.viewer_level !== "none" && !task.done && !task.calendar_hold && task.conversation_id !== null &&
     group !== "noDate" && group !== "overdue" && state !== "no_customer_thread" && state !== "none_configured";
   if (!canRemind) return null;

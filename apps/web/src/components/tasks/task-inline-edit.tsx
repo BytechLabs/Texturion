@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { AssigneeField } from "./assignee-field";
 import { DueField } from "./due-field";
 import { taskAssigneeIds } from "./task-assignees";
+import type { TaskClock } from "./task-clock";
 import { dueRequest, dueWhen, taskDue } from "./task-due";
 import { isOverdue } from "./task-format";
 import { formatWhen, taskWhen } from "./task-when";
@@ -42,38 +43,37 @@ export function InlineAssignee({ task }: { task: Task }) {
 
 interface WhenProps {
   task: Task;
-  now?: Date;
+  clock: TaskClock;
   /** The list says "Today" or "Tomorrow" above this row. */
   underHeading?: boolean;
 }
 
 /** When the task happens, and the way to change it: a booking opens its day in Planner. */
-export function InlineWhen({ task, now: listedAt, underHeading }: WhenProps) {
+export function InlineWhen({ task, clock, underHeading }: WhenProps) {
   const t = useT();
-  const now = listedAt ?? new Date();
-  const when = taskWhen(task, now);
-  if (!when?.booked) return <InlineDue task={task} now={now} underHeading={underHeading} />;
-  const full = formatWhen(when, now, t);
+  const when = taskWhen(task, clock);
+  if (!when?.booked) return <InlineDue task={task} clock={clock} underHeading={underHeading} />;
+  const full = formatWhen(when, clock, t);
   return (
     <Link href={`/tasks/planner?day=${when.day}`} className={WHEN_CLASS} aria-label={t("tasks.openInPlanner", { when: full })}>
-      {underHeading ? formatWhen(when, now, t, { underHeading }) : t("tasks.bookedWhen", { when: full })}
+      {underHeading ? formatWhen(when, clock, t, { underHeading }) : t("tasks.bookedWhen", { when: full })}
     </Link>
   );
 }
 
-function InlineDue({ task, now, underHeading }: WhenProps & { now: Date }) {
+function InlineDue({ task, clock, underHeading }: WhenProps) {
   const t = useT();
   const update = useUpdateTask();
-  const overdue = isOverdue(task, now);
-  const due = taskDue(task);
-  const shown = due && formatWhen(dueWhen(due), now, t, { underHeading });
-  const label = due ? t("tasks.dueWhen", { when: formatWhen(dueWhen(due), now, t) }) : t("tasks.addDueDate");
+  const overdue = isOverdue(task, clock);
+  const due = taskDue(task, clock);
+  const shown = due && formatWhen(dueWhen(due, clock), clock, t, { underHeading });
+  const label = due ? t("tasks.dueWhen", { when: formatWhen(dueWhen(due, clock), clock, t) }) : t("tasks.addDueDate");
 
   return (
     <DueField
       value={due}
       onCommit={(next) => update.mutate(
-        { taskId: task.id, ...dueRequest(next) },
+        { taskId: task.id, ...dueRequest(next, clock) },
         { onError: () => toast.error(t("tasks.dueChangeFailed")) },
       )}
     >

@@ -20,7 +20,7 @@ enum TaskDayGroup: CaseIterable, Sendable {
     var namesDay: Bool { self == .today || self == .tomorrow }
 }
 
-/// The one day a task is listed under, on the phone's clock.
+/// The one day a task is listed under, on the business's clock.
 struct TaskWhen: Equatable, Sendable {
     /// "2026-12-24"
     let day: String
@@ -36,10 +36,10 @@ struct DatedTask: Identifiable, Sendable {
 
     var id: String { task.id }
 
-    init(_ task: TaskItem, now: Date) {
+    init(_ task: TaskItem, clock: TaskClock) {
         self.task = task
-        when = taskWhen(task, now: now)
-        overdue = isOverdue(task, now: now)
+        when = taskWhen(task, clock: clock)
+        overdue = isOverdue(task, clock: clock)
     }
 }
 
@@ -50,34 +50,34 @@ struct GroupedTasks: Identifiable, Sendable {
     var id: TaskDayGroup { group }
 }
 
-func visitWhen(_ startsAt: String?) -> TaskWhen? {
-    parseWireTimestamp(startsAt).map { TaskWhen(day: taskDateKey($0), at: $0, booked: true) }
+func visitWhen(_ startsAt: String?, clock: TaskClock) -> TaskWhen? {
+    parseWireTimestamp(startsAt).map { TaskWhen(day: clock.day(of: $0), at: $0, booked: true) }
 }
 
 /// While a visit is still to come, it is the task's date.
-func hasVisitAhead(_ task: TaskItem, now: Date) -> Bool {
-    guard let visit = visitWhen(task.scheduled_at) else { return false }
-    return visit.day >= taskDateKey(now)
+func hasVisitAhead(_ task: TaskItem, clock: TaskClock) -> Bool {
+    guard let visit = visitWhen(task.scheduled_at, clock: clock) else { return false }
+    return visit.day >= clock.today
 }
 
 /// A booking still to come wins over the due date, which wins over a visit that has passed.
-func taskWhen(scheduledAt: String?, dueOn: String?, dueAt: String?, now: Date) -> TaskWhen? {
-    let booking = visitWhen(scheduledAt)
-    if let booking, booking.day >= taskDateKey(now) { return booking }
+func taskWhen(scheduledAt: String?, dueOn: String?, dueAt: String?, clock: TaskClock) -> TaskWhen? {
+    let booking = visitWhen(scheduledAt, clock: clock)
+    if let booking, booking.day >= clock.today { return booking }
     if let dueOn { return TaskWhen(day: dueOn, at: nil, booked: false) }
     if let due = parseWireTimestamp(dueAt) {
-        return TaskWhen(day: taskDateKey(due), at: due, booked: false)
+        return TaskWhen(day: clock.day(of: due), at: due, booked: false)
     }
     return booking
 }
 
-func taskWhen(_ task: TaskItem, now: Date) -> TaskWhen? {
-    taskWhen(scheduledAt: task.scheduled_at, dueOn: task.due_on, dueAt: task.due_at, now: now)
+func taskWhen(_ task: TaskItem, clock: TaskClock) -> TaskWhen? {
+    taskWhen(scheduledAt: task.scheduled_at, dueOn: task.due_on, dueAt: task.due_at, clock: clock)
 }
 
-func taskGroup(_ row: DatedTask, now: Date) -> TaskDayGroup {
+func taskGroup(_ row: DatedTask, clock: TaskClock) -> TaskDayGroup {
     guard let when = row.when else { return .noDate }
-    let today = taskDateKey(now)
+    let today = clock.today
     if when.day < today || (row.overdue && !when.booked) { return .overdue }
     if when.day == today { return .today }
     if when.day == PlannerClock.shift(today, by: 1) { return .tomorrow }
@@ -87,9 +87,9 @@ func taskGroup(_ row: DatedTask, now: Date) -> TaskDayGroup {
 }
 
 /// Soonest first. A task with no time follows the timed ones on its day.
-func groupTasks(_ tasks: [TaskItem], now: Date) -> [GroupedTasks] {
-    let rows = tasks.map { DatedTask($0, now: now) }
-    let groups = Dictionary(grouping: rows) { taskGroup($0, now: now) }
+func groupTasks(_ tasks: [TaskItem], clock: TaskClock) -> [GroupedTasks] {
+    let rows = tasks.map { DatedTask($0, clock: clock) }
+    let groups = Dictionary(grouping: rows) { taskGroup($0, clock: clock) }
     return TaskDayGroup.allCases.compactMap { group in
         groups[group].map { GroupedTasks(group: group, rows: soonestFirst($0)) }
     }
@@ -104,15 +104,21 @@ private func soonestFirst(_ rows: [DatedTask]) -> [DatedTask] {
     return rows.indices.sorted { order($0) < order($1) }.map { rows[$0] }
 }
 
+/// "9 AM", or "9 AM EST" when `phone`'s own clock says something else.
+func taskTime(_ at: Date, clock: TaskClock, locale: String?, phone: TimeZone = .current) -> String {
+    let time = TimestampFormat.briefClock(at, locale: locale, timeZone: clock.timeZone)
+    guard TaskClock(now: at, in: clock.timeZone).isElsewhere(from: phone) else { return time }
+    return time + " " + TimestampFormat.zoneSign(at, locale: locale, timeZone: clock.timeZone)
+}
+
 /// "9 AM", "Fri 9 AM" or "Jan 8, 9 AM", worded to follow "Due". `underHeading` leaves out a day the heading already says.
-/// `timeZone` is the clock `when.day` is on, when it isn't this device's.
 func formatWhen(
-    _ when: TaskWhen, now: Date, underHeading: Bool, locale: String?, timeZone: TimeZone = .current
+    _ when: TaskWhen, clock: TaskClock, underHeading: Bool, locale: String?, phone: TimeZone = .current
 ) -> String {
-    let time = when.at.map { TimestampFormat.briefClock($0, locale: locale, timeZone: timeZone) }
+    let time = when.at.map { taskTime($0, clock: clock, locale: locale, phone: phone) }
     if underHeading { return time ?? "" }
 
-    let today = dayKey(now, in: timeZone)
+    let today = clock.today
     let day = PlannerClock.day(when.day)
     let nearby = when.day > today
         && when.day < PlannerClock.shift(PlannerClock.monday(of: today), by: 2 * plannerWeekDays)
@@ -127,16 +133,9 @@ func formatWhen(
     } else {
         let halfYear: TimeInterval = 183 * 86_400
         named = TimestampFormat.shortDate(
-            day, includeYear: abs(day.timeIntervalSince(now)) > halfYear, locale: locale, timeZone: .gmt
+            day, includeYear: abs(day.timeIntervalSince(clock.now)) > halfYear, locale: locale, timeZone: .gmt
         )
         between = ", "
     }
     return time.map { named + between + $0 } ?? named
-}
-
-/// The calendar day an instant falls on, on that clock.
-func dayKey(_ date: Date, in timeZone: TimeZone) -> String {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = timeZone
-    return taskDateKey(date, calendar: calendar)
 }

@@ -335,7 +335,7 @@ describe("#712 task", () => {
     t,
     task: { done: false, due_on: null, due_at: null },
     deleting: false,
-    now: new Date("2026-11-10T12:00:00Z"),
+    clock: { now: new Date("2026-11-10T12:00:00Z") },
     run: noopRun() as Parameters<typeof buildTaskActions>[0]["run"],
   };
   const row = { ...base, openHref: "/tasks?task=t-1", canCopyLink: true };
@@ -379,7 +379,7 @@ describe("#712 task: due date without dragging (WCAG 2.5.7)", () => {
       canDelete: false,
       deleting: false,
       canCopyLink: false,
-      now,
+      clock: { now },
       run: { open: vi.fn(), copyLink: vi.fn(), toggleDone: vi.fn(), requestDelete: vi.fn(), setDue },
     });
     const due = list.find((action) => action.id === "due");

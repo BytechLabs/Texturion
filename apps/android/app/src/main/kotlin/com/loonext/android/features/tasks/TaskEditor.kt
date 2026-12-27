@@ -42,9 +42,10 @@ internal class TaskEditor(
     private val companyId: String,
     private val taskId: String,
     var locale: String,
+    /** The business's: what is typed as a time is on its clock. */
+    var zone: ZoneId,
 ) {
     private val task = graph.storeCache.flowOf<TaskDetail>(CacheKeys.task(companyId, taskId))
-    private val zone = ZoneId.systemDefault()
 
     /** One change at a time, so an older answer never replaces a newer one. */
     private val turn = Mutex()

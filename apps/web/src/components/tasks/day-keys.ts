@@ -13,6 +13,11 @@ export function dayFromKey(key: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/** The calendar day an instant falls on, on that clock or the device's. */
+export function dayInZone(at: Date, timeZone?: string): string {
+  return (timeZone && zonedWallClock(at.toISOString(), timeZone)?.date) || dayKey(at);
+}
+
 /** Today's date on the workspace's clock. */
 export function todayInZone(now: Date, timeZone: string): Date {
   const wall = zonedWallClock(now.toISOString(), timeZone);
