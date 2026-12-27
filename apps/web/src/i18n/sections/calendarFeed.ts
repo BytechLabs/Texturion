@@ -76,78 +76,36 @@ export const calendarFeedEn = {
     "Loonext disconnected this calendar but could not confirm removal of old Loonext data at the provider. Review that calendar and its access.",
   connectionDisconnecting: "Disconnecting. You can connect again once this is done.",
 
-  attentionTitle: "Schedule decisions",
-  attentionDescription:
-    "Loonext paused these tasks instead of guessing which schedule is right.",
-  attentionLoading: "Loading schedule decisions…",
-  attentionLoadFailed: "Your schedule decisions could not be loaded.",
-  attentionRetry: "Try again",
-  conflictTitle: "This task moved in two places",
-  conflictDescription:
-    "Choose the schedule to keep. Loonext will update the other copy.",
-  conflictProviderRemoved:
-    "The conflict still needs your decision, but the calendar event has since been removed. Keep the Loonext schedule to recreate it, or leave this flagged.",
-  conflictProviderRefused:
-    "The conflict still needs your decision, but the calendar event no longer has a usable schedule. Keep the Loonext schedule to repair it, or leave this flagged.",
-  removedTitle: "This event was removed from your calendar",
-  removedDescription:
-    "Tell Loonext whether the task was cancelled or moved. Its reminders stay paused until you decide.",
-  refusedAllDayTitle: "This task became an all-day event",
-  refusedAllDayDescription:
-    "Loonext needs a real start time before it can schedule the task or send a reminder. Add a time in your calendar; it will sync on the next check.",
-  refusedTimeTitle: "This calendar event has an invalid time",
-  refusedTimeDescription:
-    "Choose a valid start and a later end time in your calendar; it will sync on the next check.",
-  refusedZoneTitle: "This calendar time zone is not supported",
-  refusedZoneDescription:
-    "Choose a standard time zone for the event in your calendar; it will sync on the next check.",
-  refusedTitleTitle: "This calendar event needs a valid task title",
-  refusedTitleDescription:
-    "Add a title of 500 characters or fewer in your calendar; it will sync on the next check.",
-  refusedDescriptionTitle: "This calendar event has too much task detail",
-  refusedDescriptionDescription:
-    "Shorten the event description to 5,000 characters or fewer; Loonext will never cut or import it silently.",
-  refusedWindowTitle: "This event moved outside the sync window",
-  refusedWindowDescription:
-    "Move it to a date from 90 days ago through 365 days ahead, or manage this task manually.",
-  refusedMeetingTitle: "This event now has guests or an online meeting",
-  refusedMeetingDescription:
-    "Loonext paused automatic changes so it cannot notify guests or damage meeting details. Remove the guests or meeting before syncing it again.",
-  refusedRecurrenceTitle: "This task became a recurring event",
-  refusedRecurrenceDescription:
-    "Change it back to one event before syncing. Loonext will not guess which occurrence is the task.",
-  refusedUnknownTitle: "This calendar event needs review",
-  refusedUnknownDescription:
-    "Loonext paused this event because it could not handle the provider change safely. Review the event before trying again.",
-  loonextSchedule: "Loonext schedule",
-  providerSchedule: "{provider} schedule",
-  differencesTitle: "What differs",
-  startDifference: "Different start time",
-  endDifference: "Different end time",
-  timeZoneDifference: "Different time zone",
-  titleDifference: "Different task title",
-  descriptionChanged:
-    "The task notes differ too. Your choice also keeps that copy's notes.",
-  scheduleStart: "Starts",
-  scheduleEnd: "Ends",
-  scheduleTimeZone: "Time zone",
-  scheduleTitle: "Task title",
-  loonextChangedByAt: "{name} changed the Loonext schedule on {when}.",
-  loonextChangedAt: "The Loonext schedule changed on {when}.",
-  providerObservedAt: "Loonext observed the {provider} schedule on {when}.",
-  conflictDetectedAt: "Conflict detected on {when}.",
-  openTask: "Open task",
-  useLoonext: "Keep Loonext schedule",
-  useCalendar: "Keep calendar schedule",
-  cancelJob: "The task was cancelled",
-  movedJob: "The task was moved",
+  attentionTitle: "Changed in your calendar",
+  remindersWait: "No reminders go out for these until they're settled.",
+  remindersStopped: "Reminders stopped",
+  attentionLoadFailed: "We couldn't load what changed in your calendar.",
+  conflictAsk: "Different in {provider}. Which one is right?",
+  conflictNotes: "The notes differ too. Only the ones with the time you pick are kept.",
+  conflictGone: "Changed in Loonext, but removed from {provider}.",
+  conflictUnusable: "Changed in Loonext, and in {provider} in a way we can't follow.",
+  putBack: "Put it back in {provider}",
+  timeRange: "{start} to {end}",
+  inLoonext: "In Loonext",
+  inProvider: "In {provider}",
+  removed: "Removed from {provider}.",
+  removedFrom: "Removed from {provider}. It was {time}.",
+  refusedAllDay: "It's an all-day event in {provider} now. Give it a start time there.",
+  refusedTime: "Its times in {provider} don't work. Check the start and end there.",
+  refusedZone: "We don't know its time zone in {provider}. Pick another one there.",
+  refusedTitle: "Its title in {provider} is empty or over 500 characters. Fix it there.",
+  refusedNotes: "Its notes in {provider} are over 5,000 characters. Shorten them there.",
+  refusedDate: "Its date in {provider} is too far off. Pick one within a year there.",
+  refusedMeeting: "It has guests or an online meeting in {provider} now, so we leave it alone. Take those off to link it again.",
+  refusedRepeats: "It repeats in {provider} now. Make it a single event there.",
+  refusedUnknown: "It changed in {provider} in a way we can't follow. Check it there.",
+  cancelJob: "It's cancelled",
+  jobCancelled: "Cancelled, and marked done.",
+  movedJob: "It moved",
   newDateLabel: "New date and time",
   newDateTimeZone: "This time is in {zone}.",
   saveMovedDate: "Save new time",
-  notSure: "Not sure yet",
-  resolving: "Saving decision…",
-  resolutionSaved: "Schedule decision saved.",
-  resolutionFailed: "That decision could not be saved. Try again.",
+  resolutionFailed: "That didn't save. Try again.",
   movedDateRequired: "Choose the new date and time first.",
   movedDateAmbiguous:
     "That clock time happens twice because daylight saving time ends. Choose a different time.",
@@ -225,84 +183,36 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   connectionDisconnecting:
     "Déconnexion en cours. Vous pourrez connecter un calendrier de nouveau ensuite.",
 
-  attentionTitle: "Décisions d'horaire",
-  attentionDescription:
-    "Loonext a mis ces tâches en pause au lieu de deviner quel horaire est le bon.",
-  attentionLoading: "Chargement des décisions d'horaire…",
-  attentionLoadFailed: "Vos décisions d'horaire n'ont pas pu être chargées.",
-  attentionRetry: "Réessayer",
-  conflictTitle: "Cette tâche a été déplacée à deux endroits",
-  conflictDescription:
-    "Choisissez l'horaire à conserver. Loonext mettra l'autre copie à jour.",
-  conflictProviderRemoved:
-    "Le conflit attend toujours votre décision, mais l'événement du calendrier a depuis été supprimé. Conservez l'horaire Loonext pour le recréer, ou laissez ce conflit signalé.",
-  conflictProviderRefused:
-    "Le conflit attend toujours votre décision, mais l'événement du calendrier n'a plus d'horaire utilisable. Conservez l'horaire Loonext pour le réparer, ou laissez ce conflit signalé.",
-  removedTitle: "Cet événement a été retiré de votre calendrier",
-  removedDescription:
-    "Indiquez à Loonext si la tâche a été annulée ou déplacée. Ses rappels restent en pause jusqu'à votre décision.",
-  refusedAllDayTitle: "Cette tâche est devenue un événement d'une journée entière",
-  refusedAllDayDescription:
-    "Loonext a besoin d'une heure de début réelle avant de planifier la tâche ou d'envoyer un rappel. Ajoutez une heure dans votre calendrier; elle sera synchronisée à la prochaine vérification.",
-  refusedTimeTitle: "Cet événement de calendrier a une heure invalide",
-  refusedTimeDescription:
-    "Choisissez une heure de début valide et une heure de fin plus tardive dans votre calendrier; il sera synchronisé à la prochaine vérification.",
-  refusedZoneTitle: "Ce fuseau horaire du calendrier n'est pas pris en charge",
-  refusedZoneDescription:
-    "Choisissez un fuseau horaire standard pour l'événement dans votre calendrier; il sera synchronisé à la prochaine vérification.",
-  refusedTitleTitle:
-    "Cet événement de calendrier a besoin d'un titre de tâche valide",
-  refusedTitleDescription:
-    "Ajoutez dans votre calendrier un titre de 500 caractères ou moins; il sera synchronisé à la prochaine vérification.",
-  refusedDescriptionTitle:
-    "Cet événement de calendrier contient trop de détails sur la tâche",
-  refusedDescriptionDescription:
-    "Raccourcissez la description à 5 000 caractères ou moins; Loonext ne la coupera ni ne l'importera jamais en silence.",
-  refusedWindowTitle:
-    "Cet événement a été déplacé hors de la période de synchronisation",
-  refusedWindowDescription:
-    "Déplacez-le à une date allant de 90 jours dans le passé à 365 jours dans le futur, ou gérez cette tâche manuellement.",
-  refusedMeetingTitle:
-    "Cet événement a maintenant des invités ou une réunion en ligne",
-  refusedMeetingDescription:
-    "Loonext a suspendu les changements automatiques pour ne pas avertir les invités ni endommager la réunion. Retirez les invités ou la réunion avant de reprendre la synchronisation.",
-  refusedRecurrenceTitle:
-    "Cette tâche est devenue un événement récurrent",
-  refusedRecurrenceDescription:
-    "Rétablissez un seul événement avant de reprendre la synchronisation. Loonext ne devinera pas quelle occurrence correspond à la tâche.",
-  refusedUnknownTitle: "Cet événement de calendrier doit être vérifié",
-  refusedUnknownDescription:
-    "Loonext a suspendu cet événement parce que le changement du fournisseur ne pouvait pas être traité de façon sûre. Vérifiez l'événement avant de réessayer.",
-  loonextSchedule: "Horaire Loonext",
-  providerSchedule: "Horaire {provider}",
-  differencesTitle: "Ce qui diffère",
-  startDifference: "Heure de début différente",
-  endDifference: "Heure de fin différente",
-  timeZoneDifference: "Fuseau horaire différent",
-  titleDifference: "Titre de la tâche différent",
-  descriptionChanged:
-    "Les notes de la tâche diffèrent aussi. Votre choix conserve également les notes de cette copie.",
-  scheduleStart: "Début",
-  scheduleEnd: "Fin",
-  scheduleTimeZone: "Fuseau horaire",
-  scheduleTitle: "Titre de la tâche",
-  loonextChangedByAt: "{name} a modifié l'horaire Loonext le {when}.",
-  loonextChangedAt: "L'horaire Loonext a été modifié le {when}.",
-  providerObservedAt: "Loonext a observé l'horaire {provider} le {when}.",
-  conflictDetectedAt: "Conflit détecté le {when}.",
-  openTask: "Ouvrir la tâche",
-  useLoonext: "Garder l'horaire Loonext",
-  useCalendar: "Garder l'horaire du calendrier",
-  cancelJob: "La tâche a été annulée",
-  movedJob: "La tâche a été déplacée",
+  attentionTitle: "Modifié dans votre calendrier",
+  remindersWait: "Aucun rappel ne part pour ces tâches tant que ce n'est pas réglé.",
+  remindersStopped: "Rappels arrêtés",
+  attentionLoadFailed: "Impossible de charger ce qui a changé dans votre calendrier.",
+  conflictAsk: "Différente dans {provider}. Laquelle est la bonne ?",
+  conflictNotes: "Les notes diffèrent aussi. Seules celles de l'heure choisie sont gardées.",
+  conflictGone: "Modifiée dans Loonext, mais retirée de {provider}.",
+  conflictUnusable: "Modifiée dans Loonext, et dans {provider} d'une façon que nous ne pouvons pas suivre.",
+  putBack: "Le remettre dans {provider}",
+  timeRange: "{start} à {end}",
+  inLoonext: "Dans Loonext",
+  inProvider: "Dans {provider}",
+  removed: "Retirée de {provider}.",
+  removedFrom: "Retirée de {provider}. Elle était prévue {time}.",
+  refusedAllDay: "C'est maintenant un événement d'une journée entière dans {provider}. Donnez-lui une heure de début là-bas.",
+  refusedTime: "Ses heures dans {provider} ne fonctionnent pas. Vérifiez le début et la fin là-bas.",
+  refusedZone: "Nous ne connaissons pas son fuseau horaire dans {provider}. Choisissez-en un autre là-bas.",
+  refusedTitle: "Son titre dans {provider} est vide ou dépasse 500 caractères. Corrigez-le là-bas.",
+  refusedNotes: "Ses notes dans {provider} dépassent 5 000 caractères. Raccourcissez-les là-bas.",
+  refusedDate: "Sa date dans {provider} est trop loin. Choisissez-en une à moins d'un an là-bas.",
+  refusedMeeting: "Il a maintenant des invités ou une réunion en ligne dans {provider}, alors nous n'y touchons pas. Retirez-les pour le relier de nouveau.",
+  refusedRepeats: "Il se répète maintenant dans {provider}. Faites-en un seul événement là-bas.",
+  refusedUnknown: "Il a changé dans {provider} d'une façon que nous ne pouvons pas suivre. Vérifiez-le là-bas.",
+  cancelJob: "Elle est annulée",
+  jobCancelled: "Annulée, et marquée comme terminée.",
+  movedJob: "Elle est déplacée",
   newDateLabel: "Nouvelle date et heure",
   newDateTimeZone: "Cette heure est dans le fuseau {zone}.",
   saveMovedDate: "Enregistrer la nouvelle heure",
-  notSure: "Pas certain pour l'instant",
-  resolving: "Enregistrement de la décision…",
-  resolutionSaved: "Décision d'horaire enregistrée.",
-  resolutionFailed:
-    "Cette décision n'a pas pu être enregistrée. Réessayez.",
+  resolutionFailed: "Ça n'a pas été enregistré. Réessayez.",
   movedDateRequired: "Choisissez d'abord la nouvelle date et l'heure.",
   movedDateAmbiguous:
     "Cette heure se produit deux fois à la fin de l'heure avancée. Choisissez une autre heure.",

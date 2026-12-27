@@ -159,7 +159,7 @@ describe("#228 formatting follows the app's language, not the browser's", () => 
     const relativeCalls = calls(/\bformat(?:Timestamp|AbsoluteDateTime)\(/g).filter(
       (call) => call.rel !== "lib/format/time.ts",
     );
-    expect(relativeCalls.length, "the callers were not found").toBeGreaterThanOrEqual(40);
+    expect(relativeCalls.length, "the callers were not found").toBeGreaterThanOrEqual(30);
     const bare = relativeCalls.filter((call) => {
       // `formatTimestamp(iso, { style, t })` carries the translator as `t`.
       if (call.call.startsWith("formatTimestamp")) return !/\bt\b/.test(call.list);

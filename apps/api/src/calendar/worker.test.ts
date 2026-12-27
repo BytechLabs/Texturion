@@ -280,7 +280,7 @@ describe("calendar sync worker", () => {
     }));
     const payload = vi.mocked(deliverPush).mock.calls[0][2].web;
     expect(payload("fr-CA")).toMatchObject({
-      title: "Décision d'horaire requise",
+      title: "Modifié dans votre calendrier",
       url: `${APP_ORIGIN}/for-you#schedule-decisions`,
     });
   });

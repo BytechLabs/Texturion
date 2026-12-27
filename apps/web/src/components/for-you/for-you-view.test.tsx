@@ -578,9 +578,10 @@ describe("visits a calendar changed", () => {
   it("are a line that opens to the choices", () => {
     show();
     expect(screen.queryByText("Fit the new pump")).toBeNull();
-    fireEvent.click(line(/^Schedule decisions/));
+    expect(line(/^Changed in your calendar/).textContent).toContain("Reminders stopped");
+    fireEvent.click(line(/^Changed in your calendar/));
     expect(screen.getByText("Fit the new pump")).toBeInstanceOf(Element);
-    expect(line(/The task was moved/)).toBeInstanceOf(Element);
+    expect(line(/^It moved$/)).toBeInstanceOf(Element);
   });
 
   it("are open when their notification brought somebody here", () => {

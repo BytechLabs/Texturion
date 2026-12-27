@@ -2600,10 +2600,10 @@ export async function sendCalendarAttentionNotices(env: Env, db: SupabaseClient)
         collapseKey: `calendar-attention:${notice.link_id}`,
         failures,
         web: (locale) => ({
-          title: locale === "fr-CA" ? "Décision d'horaire requise" : "Schedule decision needed",
+          title: locale === "fr-CA" ? "Modifié dans votre calendrier" : "Changed in your calendar",
           body: locale === "fr-CA"
-            ? "Un événement de votre calendrier a changé. Ouvrez Pour vous pour décider de la suite."
-            : "An event changed in your connected calendar. Open For You to review it.",
+            ? "Une tâche a changé dans votre calendrier. Ses rappels attendent votre réponse."
+            : "A task changed in your calendar. Its reminders wait until you answer.",
           url: `${env.APP_ORIGIN}/for-you#schedule-decisions`,
         }),
       });

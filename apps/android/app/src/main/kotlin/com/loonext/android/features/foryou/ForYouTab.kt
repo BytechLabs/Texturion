@@ -123,8 +123,6 @@ fun ForYouTab(
         key = CacheKeys.scheduleDecisions(companyId),
         refreshKey = refreshKey,
     ) { graph.forYouRepo.scheduleDecisions(companyId).attention }
-    /** Decisions they weren't sure about, out of the way until they come back to the app. */
-    var putOff by remember(companyId) { mutableStateOf(emptySet<String>()) }
 
     val invites = rememberCacheFirst(
         cache = graph.storeCache,
@@ -385,6 +383,13 @@ fun ForYouTab(
         }
     }
 
+    fun offerUndo(said: String, undo: () -> Unit) {
+        coroutines.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showUndo(AppStrings.translate(locale, said), AppStrings.translate(locale, "thread.undo"), onUndo = undo)
+        }
+    }
+
     /** Ticks a row off, so it goes on the tap, or puts it back. [undo] is null when putting it back. */
     fun tick(without: (ForYou) -> ForYou, said: String, undo: (() -> Unit)?, save: suspend () -> Unit) {
         val before = graph.storeCache.flowOf<ForYou>(queueKey).value
@@ -397,11 +402,13 @@ fun ForYouTab(
             val failure = withContext(NonCancellable) { runCatching { save() }.exceptionOrNull() }
             if (failure != null) before?.let { graph.storeCache.put(queueKey, it) }
             refreshKey++
-            snackbar.currentSnackbarData?.dismiss()
             if (failure != null) {
+                snackbar.currentSnackbarData?.dismiss()
                 snackbar.showSnackbar(failure.userMessage(locale))
             } else if (undo != null) {
-                snackbar.showUndo(AppStrings.translate(locale, said), AppStrings.translate(locale, "thread.undo"), onUndo = undo)
+                offerUndo(said, undo)
+            } else {
+                snackbar.currentSnackbarData?.dismiss()
             }
         }
     }
@@ -411,6 +418,11 @@ fun ForYouTab(
         tick({ it.withoutMyTask(task.task_id) }, "contactsTasks.markedDone", undo) {
             graph.outbox.setTaskDone(companyId, task.task_id, task.message_id, done)
         }
+    }
+
+    /** A cancelled job was marked done with its answer, so only the way back is here. */
+    fun reopen(taskId: String) = tick({ it }, "contactsTasks.markedDone", undo = null) {
+        graph.outbox.setTaskDone(companyId, taskId, messageId = null, done = false)
     }
 
     fun finishReminder(reminder: ForYouFollowUp, done: Boolean) {
@@ -473,7 +485,7 @@ fun ForYouTab(
         pickReportDays = { pickedDays = it },
         payments = payments,
     )
-    val decisions = scheduleDecisions.valueOrNull().orEmpty().filterNot { it.id in putOff }
+    val decisions = scheduleDecisions.valueOrNull().orEmpty()
     val waitingInvites = invites.valueOrNull().orEmpty()
     RefreshBox(
         isRefreshing = pullRefreshing,
@@ -525,10 +537,10 @@ fun ForYouTab(
                 scheduleDecisions = if (decisions.isEmpty()) null else ({
                     ScheduleDecisionsCard(
                         rows = decisions,
-                        onResolve = { id, request ->
-                            graph.forYouRepo.resolveScheduleDecision(companyId, id, request)
-                            if (request.action == "not_sure") putOff = putOff + id
+                        onResolve = { row, request ->
+                            graph.forYouRepo.resolveScheduleDecision(companyId, row.id, request)
                             refreshKey++
+                            if (request.action == "cancelled") offerUndo("calendarFeed.jobCancelled") { reopen(row.task.id) }
                         },
                         onOpenTask = actions.openTask,
                     )
