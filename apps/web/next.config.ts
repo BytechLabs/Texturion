@@ -60,6 +60,7 @@ const nextConfig: NextConfig = {
     // The update check compares this with /app-version.json.
     NEXT_PUBLIC_WEB_BUILD_ID: process.env.WEB_BUILD_ID || "",
   },
+  poweredByHeader: false,
   // ship.yml hashes what the web build reads, so an unchanged bundle keeps its id and open tabs navigate in place.
   generateBuildId: async () => process.env.WEB_BUILD_ID || null,
   // D146: maps for PostHog to unminify browser errors with. Only the deploy
