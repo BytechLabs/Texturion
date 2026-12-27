@@ -268,6 +268,9 @@ begin
   if not (due @> '[{"conversation_id":"38800000-0000-4000-8000-000000000041"}]'::jsonb) then
     raise exception 'LC-5 FAILED: an 8-minute-old unanswered lead was not due: %', due;
   end if;
+  if not (due -> 0 ? 'business_hours_exceptions') then
+    raise exception 'LC-5 FAILED: the server can not see the closed dates: %', due -> 0;
+  end if;
 
   -- Not yet due before the five-minute mark.
   update public.conversations set awaiting_reply_since = now() - interval '1 minute'

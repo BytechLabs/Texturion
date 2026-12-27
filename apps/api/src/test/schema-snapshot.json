@@ -864,6 +864,7 @@
     "dispatch_assign_booked": [[{"name":"p_company_id","hasDefault":false},{"name":"p_actor_id","hasDefault":false},{"name":"p_blocks","hasDefault":false}]],
     "dispatch_crews": [[{"name":"p_company_id","hasDefault":false},{"name":"p_blocks","hasDefault":false}]],
     "dispatch_day_closed": [[{"name":"p_company","hasDefault":false},{"name":"p_day","hasDefault":false}]],
+    "dispatch_day_exception": [[{"name":"p_exceptions","hasDefault":false},{"name":"p_day","hasDefault":false}]],
     "dispatch_fits_worker_shift": [[{"name":"p_company","hasDefault":false},{"name":"p_worker","hasDefault":false},{"name":"p_start","hasDefault":false},{"name":"p_end","hasDefault":false}]],
     "dispatch_worker_availability": [[{"name":"p_company","hasDefault":false},{"name":"p_worker","hasDefault":false},{"name":"p_day","hasDefault":false}]],
     "effective_retention_days": [[{"name":"p_company_id","hasDefault":false}]],
