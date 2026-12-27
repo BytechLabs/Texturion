@@ -354,11 +354,11 @@ it("goes back into the box to be changed, unless something is written there", as
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
   };
   await edit();
-  expect(toast.info).toHaveBeenCalledOnce();
+  await waitFor(() => expect(toast.info).toHaveBeenCalledOnce());
   expect(box().value).toBe("Do you have a dog?");
   type("");
   await edit();
-  expect(box().value).toBe("On my way.");
+  await waitFor(() => expect(box().value).toBe("On my way."));
   expect(conversation().queryByText("On my way.")).toBeNull();
   await pressSend(2);
   expect(sent()[1].key).not.toBe(sent()[0].key);

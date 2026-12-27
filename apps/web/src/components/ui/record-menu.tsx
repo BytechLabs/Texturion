@@ -219,6 +219,27 @@ function Choices({ action, variant }: { action: RecordAction; variant: Variant }
 }
 
 /**
+ * A menu holds the focus until it is gone and then gives it back, so an action that
+ * puts the cursor somewhere (`afterClose`) runs at that moment, in place of giving it back.
+ */
+function useActionsAfterClose(actions: readonly RecordAction[]) {
+  const waiting = useRef<RecordAction["onSelect"]>(undefined);
+  return {
+    actions: actions.map((action) =>
+      action.afterClose ? { ...action, onSelect: () => { waiting.current = action.onSelect; } } : action),
+    /** True when an action ran, and the focus is its own. */
+    closed(event: Event) {
+      const run = waiting.current;
+      waiting.current = undefined;
+      if (!run) return false;
+      event.preventDefault();
+      void run();
+      return true;
+    },
+  };
+}
+
+/**
  * The ⋯ menu for a record. Renders NOTHING when no action is allowed (#713: no
  * button that opens an empty menu).
  */
@@ -245,6 +266,7 @@ export function RecordOverflowMenu({
   /** The menu is gone and about to give focus back. Prevent it to open something that takes focus instead. */
   onCloseAutoFocus?: (event: Event) => void;
 }) {
+  const menu = useActionsAfterClose(actions);
   if (visibleActions(actions).length === 0) return null;
   return (
     <DropdownMenu>
@@ -262,8 +284,12 @@ export function RecordOverflowMenu({
           </button>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align={align} className={contentClassName} onCloseAutoFocus={onCloseAutoFocus}>
-        <RecordMenuItems actions={actions} variant="dropdown" before={before} />
+      <DropdownMenuContent
+        align={align}
+        className={contentClassName}
+        onCloseAutoFocus={(event) => { if (!menu.closed(event)) onCloseAutoFocus?.(event); }}
+      >
+        <RecordMenuItems actions={menu.actions} variant="dropdown" before={before} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -289,6 +315,7 @@ export function RecordContextMenu({
   children: ReactElement;
 }) {
   const restoreTo = useRef<HTMLElement | null>(null);
+  const menu = useActionsAfterClose(actions);
   if (visibleActions(actions).length === 0) return children;
   return (
     <ContextMenu>
@@ -311,11 +338,12 @@ export function RecordContextMenu({
       </ContextMenuTrigger>
       <ContextMenuContent
         onCloseAutoFocus={(event) => {
+          if (menu.closed(event)) return;
           event.preventDefault();
           restoreTo.current?.focus();
         }}
       >
-        <RecordMenuItems actions={actions} variant="context" />
+        <RecordMenuItems actions={menu.actions} variant="context" />
       </ContextMenuContent>
     </ContextMenu>
   );

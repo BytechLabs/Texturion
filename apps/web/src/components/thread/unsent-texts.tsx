@@ -203,6 +203,7 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
       group: "primary",
       // A text's photos can't go back into the box, so it is sent again or deleted.
       allowed: text.note !== undefined || (canSend && text.media.length === 0),
+      afterClose: true,
       onSelect: () => edit(text),
     },
     {
