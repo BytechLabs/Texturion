@@ -96,7 +96,6 @@ internal fun ConversationSheet(
     controller: ThreadController,
     detail: ConversationDetail,
     meUserId: String,
-    hasMembers: Boolean,
     /** #716: null when the thread does not offer a catch-up. */
     onCatchUp: (() -> Unit)?,
     onFind: () -> Unit,
@@ -135,7 +134,6 @@ internal fun ConversationSheet(
             },
             viewer = RecordViewer(canWrite = canWrite, canDelete = onDeleteConversation != null),
             allowedActions = detail.allowed_actions,
-            hasMembers = hasMembers,
             surface = ConversationSurface(
                 canOpen = false,
                 hasCatchUp = onCatchUp != null,
