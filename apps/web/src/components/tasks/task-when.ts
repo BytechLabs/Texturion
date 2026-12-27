@@ -95,7 +95,9 @@ export function formatClock(at: Date, t: Translate, timeZone?: string): string {
   const minutes = timeZone ? zonedWallClock(at.toISOString(), timeZone)?.minute : at.getMinutes();
   return getFormatter(t.locale, timeZone, { hour: "numeric", ...(minutes && { minute: "2-digit" }) })
     .format(at)
-    .replace(/^0(?=\d)/, "");
+    .replace(/^0(?=\d)/, "")
+    // "13 h" and "17 h 30" stay on one line.
+    .replace(/\sh(\s|$)/, (hour) => hour.replaceAll(/\s/g, "\u00A0"));
 }
 
 /** "EST", when that clock says something else than the device's at that moment. */

@@ -275,7 +275,7 @@ function TaskRow({
           {task.title}
           {/* With a button at the end of the row, the arrow is beside the words, as on the line. The joiner keeps it with the last one. */}
           {step && (
-            <span aria-hidden>
+            <span className="whitespace-nowrap" aria-hidden>
               &#8288;
               <ChevronRight className="ml-0.5 inline size-4 align-[-3px] opacity-70" strokeWidth={1.75} />
             </span>
