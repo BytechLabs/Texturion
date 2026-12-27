@@ -124,7 +124,7 @@ class InboxSnackbarLayoutTest {
                     compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
                 }
                 compose.onNodeWithText(text).performTouchInput { longClick() }
-                compose.onNodeWithText("Cancel scheduled text").performClick()
+                compose.onNodeWithText("Don't send").performClick()
 
                 val confirmation = "Cancelled. That text will not go out."
                 compose.waitUntil(timeoutMillis = 5000) {

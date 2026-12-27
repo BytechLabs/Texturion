@@ -133,7 +133,7 @@ class ScheduledInboxTest {
                 assertEquals(List(readsBeforeOpen + 1) { "line-a" }, requestedLines.toList())
 
                 compose.onNodeWithText(body).performTouchInput { longClick() }
-                compose.onNodeWithText("Annuler le texto planifié").performClick()
+                compose.onNodeWithText("Ne pas envoyer").performClick()
                 compose.waitUntil(timeoutMillis = 5000) {
                     compose.onAllNodesWithText(
                         "Rien n'est en attente d'envoi. Tout ce que vous programmez apparaît ici.",

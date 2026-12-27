@@ -178,7 +178,7 @@ export function buildScheduledActions(input: {
     },
     {
       id: "cancel",
-      label: t("recordMenu.cancelScheduled"),
+      label: t("thread.scheduledDontSend"),
       icon: X,
       group: "danger",
       allowed: input.canCancel ?? true,
