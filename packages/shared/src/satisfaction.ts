@@ -107,8 +107,6 @@ export const SATISFACTION_COPY = {
   too_few: "inbox.satisfactionMemberTooFew",
   /** Nothing asked at all in the window. */
   none_asked: "inbox.satisfactionGapNoneAsked",
-  /** Per-member is off, which is a choice rather than an omission. */
-  per_member_off: "inbox.satisfactionByMemberOff",
 } as const;
 
 /** Every key this module names. */

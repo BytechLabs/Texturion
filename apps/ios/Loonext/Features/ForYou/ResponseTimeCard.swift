@@ -9,9 +9,8 @@ import SwiftUI
 /// it knows.
 ///
 /// Applying: Meaningful Highlights & Context — never just show the stat; package
-/// it into a highlight the owner feels. Chunking — four things at most, with the
-/// hours split and p90 behind disclosure. Loss Aversion — the unanswered leads are
-/// named as leads nobody answered, because a metric that only congratulates is one
+/// it into a highlight the owner feels. Loss Aversion — the unanswered leads are
+/// named as new customers nobody answered, because a metric that only congratulates is one
 /// nobody acts on.
 ///
 /// PARITY. Word-for-word identical copy to web's `response-time-card.tsx` and
@@ -31,34 +30,20 @@ func responseArcSentence(
     guard let direction = ResponseTimeFormat.arcDirection(report.improved_by_seconds),
           let then = report.baseline?.median_seconds
     else { return nil }
-    let label = ResponseTimeFormat.format(then)
+    let label = ResponseTimeFormat.format(then, locale: locale)
     return direction == "faster"
         ? AppStrings.translate(locale, "inbox.responseArcDown", ["previous": label])
         : AppStrings.translate(locale, "inbox.responseArcUp", ["previous": label])
 }
 
-/// Why there is no arc yet, said plainly rather than left blank.
-func responseNoArcReason(_ report: ResponseTimeReport, _ locale: String? = nil) -> String {
-    switch report.baseline_unavailable {
-    case "collecting":
-        if let progress = report.baseline_progress {
-            return AppStrings.translate(locale, "inbox.responseBaselineCollecting", [
-                "answered": String(progress.answered), "required": String(progress.required),
-            ])
-        }
-        return AppStrings.translate(locale, "inbox.responseNoArcTooNew")
-    case "too_new":
-        return AppStrings.translate(locale, "inbox.responseNoArcTooNew")
-    case "no_answered_leads":
-        return AppStrings.translate(locale, "inbox.responseNoArcNoLeads")
-    default:
-        // A baseline exists and the change is under a minute: the same
-        // performance measured twice, which is not a story.
-        return AppStrings.translate(locale, "inbox.responseNoArcSame")
-    }
+/// The arc, or that nothing much changed. Nil while there is nothing to compare to (D284).
+func responseComparison(_ report: ResponseTimeReport, _ locale: String? = nil) -> String? {
+    if let arc = responseArcSentence(report, locale) { return arc }
+    guard report.baseline?.median_seconds != nil, report.median_seconds != nil else { return nil }
+    return AppStrings.translate(locale, "inbox.responseNoArcSame")
 }
 
-/// "2 leads nobody answered" — singular when it is one, because it often is.
+/// "2 new customers nobody answered" — singular when it is one, because it often is.
 func responseUnansweredLine(_ count: Int, _ locale: String? = nil) -> String {
     count == 1
         ? AppStrings.translate(locale, "inbox.responseUnansweredOne")
@@ -69,7 +54,7 @@ func responseUnansweredLine(_ count: Int, _ locale: String? = nil) -> String {
 
 extension ResponseTimeReport {
     /// Nobody new got in touch: nothing to say, so no panel.
-    var hasLeads: Bool { leads > 0 || (missed_callers?.total ?? 0) > 0 }
+    var hasLeads: Bool { leads > 0 }
 }
 
 struct ReportWindowControl: View {
@@ -108,7 +93,6 @@ struct ResponseTimeCard: View {
     /// same sentence, and a default is what lets that ship (#503).
     let onOpenUnanswered: () -> Void
 
-    @State private var open = false
     /// #228. Every sentence on this card now comes from the catalogue.
     /// `response-time-parity.test.ts` reads the Swift card AND
     /// `Core/I18n/InboxStrings.swift` for iOS, so the wording is still held word
@@ -120,7 +104,7 @@ struct ResponseTimeCard: View {
     var body: some View {
         PanelSection(
             AppStrings.translate(appLocale, "inbox.responseTimeTitle"),
-            glance: report?.median_seconds.map { plainText(ResponseTimeFormat.format($0)) },
+            glance: report?.median_seconds.map { plainText(ResponseTimeFormat.format($0, locale: appLocale)) },
             action: { ReportWindowControl(days: days, onSelect: onWindow) }
         ) {
             if let report {
@@ -139,168 +123,83 @@ struct ResponseTimeCard: View {
     }
 
     private func noLeadHeadline(_ report: ResponseTimeReport) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(AppStrings.translate(appLocale, "inbox.responseNoLeads", ["days": String(report.window.days)]))
-            if report.baseline_progress != nil {
-                Text(responseNoArcReason(report, appLocale))
-            }
-        }
-        .font(.golos(13))
-        .foregroundStyle(BrandColor.muted600)
-        .padding(14)
+        Text(AppStrings.translate(appLocale, "inbox.responseNoLeads", ["days": String(report.window.days)]))
+            .font(.golos(13))
+            .foregroundStyle(BrandColor.muted600)
+            .padding(14)
     }
 
     @ViewBuilder
     private func content(for report: ResponseTimeReport) -> some View {
-        if report.leads == 0 {
-            noLeadHeadline(report)
-        } else {
-            VStack(alignment: .leading, spacing: 3) {
-                let headline = textSize.isAccessibilitySize
-                    ? AnyLayout(WrappingRows(spacing: 6))
-                    : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 6))
-                headline {
-                    Text(ResponseTimeFormat.format(report.median_seconds))
-                        .font(.golos(24, weight: .semibold))
-                        .monospacedDigit()
-                    Text(AppStrings.translate(appLocale, "inbox.responseToAnswer"))
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.muted600)
-                }
+        VStack(alignment: .leading, spacing: 3) {
+            let headline = textSize.isAccessibilitySize
+                ? AnyLayout(WrappingRows(spacing: 6))
+                : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 6))
+            headline {
+                Text(ResponseTimeFormat.format(report.median_seconds, locale: appLocale))
+                    .font(.golos(24, weight: .semibold))
+                    .monospacedDigit()
+                Text(AppStrings.translate(appLocale, "inbox.responseToAnswer"))
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.muted600)
+            }
 
-                if let arc = responseArcSentence(report, appLocale) {
-                    let direction = ResponseTimeFormat.arcDirection(report.improved_by_seconds)
-                    HStack(spacing: 5) {
-                        Image(
-                            systemName: direction == "faster"
-                                ? "arrow.down.right" : "arrow.up.right"
-                        )
-                        .font(.scaled(11, weight: .bold))
-                        Text(arc)
-                            .font(.golos(13, weight: .medium))
-                    }
+            if let said = responseComparison(report, appLocale) {
+                let direction = ResponseTimeFormat.arcDirection(report.improved_by_seconds)
+                Text(said)
+                    .font(.golos(13, weight: direction == nil ? .regular : .medium))
                     // Olive for the good direction, coral for the wrong one. A
                     // workspace that got slower is TOLD — a metric that only reports
                     // improvement is one nobody believes.
-                    .foregroundStyle(direction == "faster" ? BrandColor.olive : BrandColor.coral)
-                } else {
-                    Text(responseNoArcReason(report, appLocale))
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.muted600)
-                }
+                    .foregroundStyle(
+                        direction == nil ? BrandColor.muted600 : direction == "faster" ? BrandColor.olive : BrandColor.coral
+                    )
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 13)
-            .padding(.bottom, 10)
         }
+        .padding(.horizontal, 14)
+        .padding(.top, 13)
+        .padding(.bottom, 10)
+        rows(for: report)
+    }
 
-        Divider().overlay(BrandColor.muted250)
-        Button {
-            open.toggle()
-        } label: {
-            // #540: a chevron, so the one control on this card that expands
-            // does not look like the copy above it — and the label comes
-            // from the catalogue, because this read "Details" in English to
-            // a French crew while Android and web both translated it.
-            HStack(spacing: 0) {
-                // Two literal calls rather than a ternary INSIDE translate:
-                // check-ios-catalogue-keys reads the literal argument, so a
-                // key chosen at runtime is invisible to it — the guard would
-                // never notice these going missing.
-                Text(open
-                    ? AppStrings.translate(appLocale, "inbox.responseHideDetails")
-                    : AppStrings.translate(appLocale, "inbox.responseDetails"))
-                    .font(.golos(11.5, weight: .medium))
-                    .foregroundStyle(BrandColor.muted600)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.down")
-                    .font(.scaled(IconSize.small, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted600)
-                    // Points down when closed and up when open, so the glyph
-                    // says which way the control goes.
-                    .rotationEffect(.degrees(open ? 180 : 0))
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-        }
-        .buttonStyle(.plain)
-
-        if open {
+    /// What to do something about, then where the time goes.
+    @ViewBuilder
+    private func rows(for report: ResponseTimeReport) -> some View {
+        // Half of a split says what the figure above already does.
+        let hasBothHalves = report.business_hours.leads > 0 && report.after_hours.leads > 0
+        let numbers = report.by_number ?? []
+        let members = report.by_member ?? []
+        if report.unanswered > 0 || hasBothHalves || !numbers.isEmpty || !members.isEmpty {
             Divider().overlay(BrandColor.muted250)
             VStack(alignment: .leading, spacing: 0) {
                 if report.unanswered > 0 {
                     inboxRow(responseUnansweredLine(report.unanswered, appLocale))
                 }
-                if let missed = report.missed_callers, missed.total > 0 {
-                    inboxRow(AppStrings.translate(appLocale, "inbox.responseMissedCallers", [
-                        "total": String(missed.total), "reached": String(missed.reached),
-                        "unreached": String(missed.unreached),
-                    ]))
+                if hasBothHalves {
+                    detailRow(
+                        AppStrings.translate(appLocale, "inbox.responseDuringHours"),
+                        ResponseTimeFormat.format(report.business_hours.median_seconds, locale: appLocale)
+                    )
+                    detailRow(
+                        AppStrings.translate(appLocale, "inbox.responseAfterHours"),
+                        ResponseTimeFormat.format(report.after_hours.median_seconds, locale: appLocale)
+                    )
                 }
-                detailRow(
-                    AppStrings.translate(appLocale, "inbox.responseSlowest"),
-                    ResponseTimeFormat.format(report.p90_seconds)
-                )
-                detailRow(
-                    AppStrings.translate(
-                        appLocale,
-                        "inbox.responseDuringHours",
-                        ["count": String(report.business_hours.leads)]
-                    ),
-                    ResponseTimeFormat.format(report.business_hours.median_seconds)
-                )
-                detailRow(
-                    AppStrings.translate(
-                        appLocale,
-                        "inbox.responseAfterHours",
-                        ["count": String(report.after_hours.leads)]
-                    ),
-                    ResponseTimeFormat.format(report.after_hours.median_seconds)
-                )
                 // #482: which line is letting people down. Slowest first, and
                 // present only when there is more than one to compare.
-                ForEach(report.by_number ?? []) { number in
+                ForEach(numbers) { number in
+                    detailRow(formatPhone(number.number_e164), ResponseTimeFormat.format(number.median_seconds, locale: appLocale))
+                }
+                ForEach(members) { member in
                     detailRow(
-                        AppStrings.translate(
-                            appLocale,
-                            "inbox.responseByNumber",
-                            [
-                                "number": formatPhone(number.number_e164),
-                                "count": String(number.leads - number.answered),
-                            ]
-                        ),
-                        ResponseTimeFormat.format(number.median_seconds),
-                        phoneNumber: number.number_e164
+                        member.name ?? AppStrings.translate(appLocale, "inbox.responseMemberFallback"),
+                        ResponseTimeFormat.format(member.median_seconds, locale: appLocale)
                     )
                 }
-                if let members = report.by_member {
-                    ForEach(members) { member in
-                        detailRow(
-                            AppStrings.translate(
-                                appLocale,
-                                "inbox.responseByMember",
-                                [
-                                    "name": member.name ?? AppStrings.translate(appLocale, "inbox.responseMemberFallback"),
-                                    "count": String(member.answered)
-                                ]
-                            ),
-                            ResponseTimeFormat.format(member.median_seconds)
-                        )
-                    }
-                }
-                if report.split_truncated {
-                    // Said out loud. A cap that reports nothing reads as "we
-                    // looked at everything".
-                    Text(
-                        AppStrings.translate(
-                            appLocale,
-                            "inbox.responseSplitTruncated",
-                            [
-                                "limit": String(report.split_row_limit),
-                                "total": String(report.leads),
-                            ]
-                        )
-                    )
+                if hasBothHalves, report.split_truncated {
+                    Text(AppStrings.translate(
+                        appLocale, "inbox.responseSplitTruncated", ["limit": String(report.split_row_limit)]
+                    ))
                     .font(.golos(10.5))
                     .foregroundStyle(BrandColor.muted500)
                     .padding(.top, 4)
@@ -327,10 +226,9 @@ struct ResponseTimeCard: View {
         .accessibilityHint(AppStrings.translate(appLocale, "inbox.responseUnansweredHint"))
     }
 
-    @ViewBuilder
-    private func detailRow(_ label: String, _ value: String, phoneNumber: String? = nil) -> some View {
+    private func detailRow(_ label: String, _ value: String) -> some View {
         HStack(alignment: .lastTextBaseline) {
-            CopyablePhoneNumber(number: phoneNumber, label: label)
+            Text(label)
                 .font(.golos(13))
                 .foregroundStyle(BrandColor.muted600)
             Spacer(minLength: 12)

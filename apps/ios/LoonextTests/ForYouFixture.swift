@@ -138,11 +138,15 @@ struct ForYouFixture {
     private func responseTime() throws -> ResponseTimeReport {
         try decode(
             """
-            {"window":{"days":30},"leads":4,"answered":3,"unanswered":1,"median_seconds":372,"p90_seconds":1840,
-             "business_hours":{"leads":3,"answered":3,"median_seconds":240},
-             "after_hours":{"leads":1,"answered":0,"median_seconds":null},
-             "by_member":null,"by_number":[],"per_member_enabled":false,
-             "baseline":null,"baseline_unavailable":null,"improved_by_seconds":null,
+            {"window":{"days":30},"leads":14,"answered":12,"unanswered":2,"median_seconds":372,"p90_seconds":1840,
+             "business_hours":{"leads":10,"answered":10,"median_seconds":240},
+             "after_hours":{"leads":4,"answered":2,"median_seconds":5400},
+             "by_number":[
+              {"phone_number_id":"n2","number_e164":"+14155560177","leads":5,"answered":4,"median_seconds":660},
+              {"phone_number_id":"n1","number_e164":"+14155560100","leads":9,"answered":8,"median_seconds":300}],
+             "by_member":null,"per_member_enabled":false,
+             "baseline":{"leads":5,"answered":5,"median_seconds":10800},"baseline_unavailable":null,
+             "improved_by_seconds":10428,
              "split_truncated":false,"split_row_limit":0}
             """
         )
@@ -151,9 +155,11 @@ struct ForYouFixture {
     private func satisfaction() throws -> SatisfactionReport {
         try decode(
             """
-            {"window":{"days":30},"asked":8,"answered":5,"average":4.6,"sample_too_small":false,"minimum_sample":3,
-             "distribution":{"5":3,"4":2},"poor":0,"by_member":null,"per_member_enabled":false,"baseline":null,
-             "improved_by":null,"truncated":false,"row_limit":0}
+            {"window":{"days":30},"asked":20,"answered":12,"average":4.6,"sample_too_small":false,"minimum_sample":5,
+             "distribution":{"5":9,"4":2,"2":1},"poor":1,
+             "poor_jobs":[{"task_id":"t9","score":2,"title":"Fix the kitchen tap"}],
+             "by_member":null,"per_member_enabled":false,
+             "baseline":{"since":"","until":"","answered":9,"average":4.1},"improved_by":0.5,"truncated":false,"row_limit":0}
             """
         )
     }

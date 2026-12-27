@@ -18,7 +18,12 @@ import com.loonext.android.core.model.LeadSourceCount
 import com.loonext.android.core.model.LeadSourceReport
 import com.loonext.android.core.model.PipelineReport
 import com.loonext.android.core.model.PipelineReportResponse
+import com.loonext.android.core.model.PoorRatedJob
+import com.loonext.android.core.model.ResponseTimeBaseline
+import com.loonext.android.core.model.ResponseTimeNumber
 import com.loonext.android.core.model.ResponseTimeReport
+import com.loonext.android.core.model.ResponseTimeSide
+import com.loonext.android.core.model.SatisfactionBaseline
 import com.loonext.android.core.model.SatisfactionReport
 import com.loonext.android.core.model.ScheduleDecision
 import com.loonext.android.core.model.ScheduleDecisionConnection
@@ -127,9 +132,21 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
                 outcome = CallOutcome.VOICEMAIL, direction = "inbound", started_at = ago(1500), voicemail_heard = false,
             ),
         ),
-        responseTime = ResponseTimeReport(leads = 4, answered = 3, unanswered = 1, median_seconds = 372.0, p90_seconds = 1840.0),
+        responseTime = ResponseTimeReport(
+            leads = 14, answered = 12, unanswered = 2, median_seconds = 372.0,
+            business_hours = ResponseTimeSide(leads = 10, answered = 10, median_seconds = 240.0),
+            after_hours = ResponseTimeSide(leads = 4, answered = 2, median_seconds = 5_400.0),
+            by_number = listOf(
+                ResponseTimeNumber("n2", "+14155560177", leads = 5, answered = 4, median_seconds = 660.0),
+                ResponseTimeNumber("n1", "+14155560100", leads = 9, answered = 8, median_seconds = 300.0),
+            ),
+            baseline = ResponseTimeBaseline(leads = 5, answered = 5, median_seconds = 10_800.0),
+            improved_by_seconds = 10_428.0,
+        ),
         satisfaction = SatisfactionReport(
-            asked = 8, answered = 5, average = 4.6, distribution = mapOf("5" to 3, "4" to 2), minimum_sample = 3,
+            asked = 20, answered = 12, average = 4.6, distribution = mapOf("5" to 9, "4" to 2, "2" to 1), minimum_sample = 5,
+            poor = 1, poor_jobs = listOf(PoorRatedJob("t9", 2, "Fix the kitchen tap")),
+            baseline = SatisfactionBaseline(answered = 9, average = 4.1), improved_by = 0.5,
         ),
         pipeline = PipelineReportResponse(days = 30, current = PipelineReport(quoted = 5, won = 1, lost = 0, open = 4)),
         leadSources = LeadSourceReport(
