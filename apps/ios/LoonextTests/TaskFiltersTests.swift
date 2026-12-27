@@ -67,6 +67,15 @@ final class TaskFiltersTests: XCTestCase {
         )
     }
 
+    func testOneCustomersTasksAreAskedForWhoeverHasThem() {
+        var filters = TaskListFilters(status: TaskStatusFilter.open, assignedUserId: assigneeAll)
+        filters.contactId = "contact-1"
+        XCTAssertEqual(
+            sent(filters),
+            ["status": "open", "assigned_user_id": "all", "contact_id": "contact-1", "limit": "25"]
+        )
+    }
+
     // MARK: TaskNarrowing
 
     private func asked(_ narrowing: TaskNarrowing) -> [String: String] {

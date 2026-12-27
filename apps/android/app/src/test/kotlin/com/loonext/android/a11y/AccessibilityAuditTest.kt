@@ -162,11 +162,11 @@ class AccessibilityAuditTest(private val fontScale: Float) {
         report("compact-inbox")
     }
 
-    @Test fun `the status filter says which one is on`() {
+    @Test fun `the list picker says what is listed`() {
         show {
             LoonextTheme { InboxAuditBody(listOf(conversation("c1", "Dana Whitcomb", true, "Hi"))) }
         }
-        val status = compose.onNode(hasContentDescription("Status: Open") and hasClickAction())
+        val status = compose.onNode(hasContentDescription("Inbox: Open") and hasClickAction())
         status.performClick()
         compose.onNode(hasText("Closed") and hasClickAction()).assertExists()
     }

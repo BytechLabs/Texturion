@@ -10,7 +10,7 @@ SUPABASE_SECRET_KEY=
 SUPABASE_JWKS_URL=
 TELNYX_API_KEY=
 TELNYX_PUBLIC_KEY=
-# Optional: a second Telnyx key, used only for Lou's model (D264).
+# Optional: a second Telnyx key, used only for Lou's model (D267).
 # TELNYX_AI_API_KEY=
 # The Telnyx Call-Control application id (voice "connection") per-company numbers
 # bind to for inbound voice — the target of the missed-call text-back webhooks.

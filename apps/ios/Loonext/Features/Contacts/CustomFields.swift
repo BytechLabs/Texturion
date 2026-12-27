@@ -1,140 +1,153 @@
 import SwiftUI
 
-/// #291 — what this workspace needs to know about a customer.
+/// The questions this workspace asks about its customers, in the Edit form.
 ///
-/// Design notes, and the principles behind them:
-///
-/// - **Absent until the workspace defines something.** A crew that has not set
-///   up any fields sees nothing here rather than an empty heading on every
-///   contact forever. *Applying: Zen of Clarity.*
-/// - **Every defined field shows, answered or not.** The unanswered ones are
-///   the point: an empty gate code on a job sheet is the prompt to ask. Hiding
-///   them until filled would make the feature invisible exactly when it helps.
-/// - **A value commits when the field loses focus, like the rows above it.**
-///   These are one-line facts a crew corrects from a van; a Save button under
-///   ten inputs is a step between knowing something and recording it, and a
-///   different gesture from the one the same crew makes on the laptop.
-/// - **A refused value keeps what was typed.** The field holds the text and
-///   says why, rather than reverting and losing the correction just made.
-///
-/// Mirrors the web and Android lists; `ContactFieldsCopyTests` keeps the words
-/// the same.
+/// Every one shows, answered or not. An answer saves when its field loses focus, and one that
+/// can't be saved stays in the field with the reason under it.
 struct CustomFields: View {
     let defs: [ContactFieldDef]
     let values: [String: String]
-    /// Called with the WHOLE set — the API stores what it is given.
-    let onCommit: ([String: String]) -> Void
+    /// Takes every answer, because the server keeps only what it is given.
+    let onCommit: ([String: String]) async throws -> Void
 
-    @State private var drafts: [String: String] = [:]
+    @State private var drafts: [String: String]
     @State private var errors: [String: String] = [:]
+    @State private var failure: String?
     @FocusState private var focused: String?
 
+    @Environment(\.appLocale) private var appLocale
+
+    init(
+        defs: [ContactFieldDef],
+        values: [String: String],
+        onCommit: @escaping ([String: String]) async throws -> Void
+    ) {
+        self.defs = defs
+        self.values = values
+        self.onCommit = onCommit
+        _drafts = State(initialValue: values)
+    }
+
     var body: some View {
-        if defs.isEmpty {
-            EmptyView()
-        } else {
-            VStack(alignment: .leading, spacing: 10) {
-                // Keyed on the field's key, not on its position: a ForEach over
-                // rows identified by index reuses the wrong text field the
-                // moment the list is reordered.
-                ForEach(defs) { def in
-                    field(def)
-                }
-            }
-            .onAppear { drafts = values }
-            .onChange(of: values) { _, next in drafts = next }
+        VStack(alignment: .leading, spacing: contactFormSpacing) {
+            ForEach(defs) { def in field(def) }
+            if let failure { ContactFormError(text: failure) }
         }
+        .onChange(of: values) { before, latest in take(latest, over: before) }
+        .onChange(of: focused) { previous, _ in
+            if let left = defs.first(where: { $0.key == previous }) { commit(left) }
+        }
+        .onDisappear { defs.filter { isChanged($0) }.forEach(commit) }
     }
 
     @ViewBuilder
     private func field(_ def: ContactFieldDef) -> some View {
-        let value = drafts[def.key] ?? ""
-        VStack(alignment: .leading, spacing: 4) {
-            switch def.kind {
-            case "checkbox":
-                Toggle(isOn: Binding(
-                    get: { value == "yes" },
-                    set: { on in commit(def, on ? "yes" : "no") }
-                )) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(def.label).font(.golos(14))
-                        // "Not asked" is a THIRD state, and a real one: it is
-                        // not the same as an answered no.
-                        Text(
-                            value == "yes" ? "Yes"
-                                : value == "no" ? "No" : customFieldUnanswered
-                        )
-                        .font(.golos(12))
-                        .foregroundStyle(BrandColor.muted600)
-                    }
-                }
-                .tint(BrandColor.accentMark)
-                .accessibilityLabel(def.label)
-
-            case "select":
-                Text(def.label)
-                    .font(.golos(12))
-                    .foregroundStyle(BrandColor.muted600)
-                // Empty is an ANSWER and has to stay reachable: "we asked, there is no gate
-                // code" is a fact, and a dropdown of only real values traps the first mis-tap
-                // forever.
+        switch def.kind {
+        case "checkbox":
+            yesOrNo(def)
+        case "select":
+            ContactFormField(label: def.label) {
+                // No answer stays on the list, so one picked by mistake can be taken back.
                 SelectField(
-                    options: [SelectOption("", title: customFieldUnset)]
+                    options: [SelectOption("", title: text("contactsTasks.notSet"))]
                         + (def.options ?? []).map { SelectOption($0, title: $0) },
-                    selected: value,
+                    selected: answer(def),
                     label: def.label,
-                    onSelect: { next in commit(def, next) }
-                )
-            default:
-                Text(def.label)
-                    .font(.golos(12))
-                    .foregroundStyle(BrandColor.muted600)
-                TextField("", text: Binding(
-                    get: { drafts[def.key] ?? "" },
-                    set: { drafts[def.key] = $0 }
-                ))
-                .font(.golos(14))
-                .textFieldStyle(.roundedBorder)
-                .keyboardType(def.kind == "number" ? .decimalPad : .default)
-                .focused($focused, equals: def.key)
-                // Losing focus IS the save, which is what the web does on
-                // blur. A Save button under ten inputs would be a step between
-                // knowing something and recording it.
-                .onChange(of: focused) { previous, _ in
-                    if previous == def.key {
-                        commit(def, drafts[def.key] ?? "")
-                    }
-                }
-                .accessibilityLabel(def.label)
+                    fillsWidth: true
+                ) { set(def, to: $0) }
+                reason(def)
             }
-
-            if let reason = errors[def.key] {
-                Text(reason)
-                    .font(.golos(12))
-                    .foregroundStyle(BrandColor.destructive)
+        default:
+            ContactFormField(label: def.label) {
+                TextField("", text: Binding(get: { answer(def) }, set: { drafts[def.key] = $0 }))
+                    .contactFormInput()
+                    .keyboardType(def.kind == "number" ? .decimalPad : .default)
+                    .focused($focused, equals: def.key)
+                    .accessibilityLabel(def.label)
+                reason(def)
             }
         }
     }
 
-    private func commit(_ def: ContactFieldDef, _ next: String) {
+    private func yesOrNo(_ def: ContactFieldDef) -> some View {
+        let value = answer(def)
+        return Toggle(isOn: Binding(get: { value == "yes" }, set: { set(def, to: $0 ? "yes" : "no") })) {
+            VStack(alignment: .leading, spacing: 2) {
+                FieldLabel(def.label)
+                // Never asked is not the same as an answered no.
+                Text(
+                    value.isEmpty
+                        ? text("contactsTasks.notAsked") : customFieldAnswer(def, value, locale: appLocale)
+                )
+                .font(.golos(13))
+                .foregroundStyle(BrandColor.muted500)
+            }
+        }
+        .tint(BrandColor.accentMark)
+        .accessibilityLabel(def.label)
+    }
+
+    @ViewBuilder
+    private func reason(_ def: ContactFieldDef) -> some View {
+        if let reason = errors[def.key] { ContactFormError(text: reason) }
+    }
+
+    private func text(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
+
+    private func answer(_ def: ContactFieldDef) -> String {
+        drafts[def.key] ?? ""
+    }
+
+    private func set(_ def: ContactFieldDef, to next: String) {
         drafts[def.key] = next
-        if next == (values[def.key] ?? "") { return }
-        if let reason = ContactFields.valueError(
-            kind: def.kind,
-            options: def.options,
-            label: def.label,
-            value: next
-        ) {
-            errors[def.key] = reason
+        commit(def)
+    }
+
+    private func isChanged(_ def: ContactFieldDef) -> Bool {
+        answer(def) != (values[def.key] ?? "")
+    }
+
+    /// What was saved elsewhere, without touching an answer that is being typed.
+    private func take(_ latest: [String: String], over before: [String: String]) {
+        for def in defs where answer(def) == (before[def.key] ?? "") {
+            drafts[def.key] = latest[def.key]
+        }
+    }
+
+    private func commit(_ def: ContactFieldDef) {
+        guard isChanged(def) else {
+            errors[def.key] = nil
             return
         }
-        errors[def.key] = nil
+        errors[def.key] = ContactFields.valueError(
+            kind: def.kind, options: def.options, label: def.label, value: answer(def), locale: appLocale
+        )
+        guard errors[def.key] == nil else { return }
         var whole = drafts
-        whole[def.key] = next
-        onCommit(whole)
+        for refused in errors.keys { whole[refused] = values[refused] }
+        failure = nil
+        Task {
+            do {
+                try await onCommit(whole)
+            } catch {
+                failure = error.userMessage
+            }
+        }
     }
 }
 
-/// The two words this surface owns, kept where the parity test can read them.
-let customFieldUnanswered = "Not asked"
-let customFieldUnset = "Not set"
+/// An answer as it is read: a yes/no field stores "yes" and "no".
+func customFieldAnswer(_ def: ContactFieldDef, _ value: String, locale: String?) -> String {
+    if def.kind == "date" {
+        // The day is the day wherever it is read.
+        return TimestampFormat.longDate("\(value)T12:00:00Z", locale: locale, timeZone: .gmt) ?? value
+    }
+    guard def.kind == "checkbox" else { return value }
+    switch value {
+    case "yes": return AppStrings.translate(locale, "contactsTasks.yes")
+    case "no": return AppStrings.translate(locale, "contactsTasks.no")
+    default: return value
+    }
+}

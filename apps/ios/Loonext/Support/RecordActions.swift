@@ -505,6 +505,7 @@ enum TaskActionId {
     static let open = "open"
     static let copyLink = "copy-link"
     static let done = "done"
+    static let assign = "assign"
     static let due = "due"
     static let confirmed = "confirmed"
     static let link = "link"
@@ -541,6 +542,8 @@ struct TaskActionsInput: Sendable {
     /// visit is the date.
     var movesDue = true
     var hasDue = false
+    /// False where nobody else could have it, and on the task's own screen.
+    var canAssign = false
     /// Whether the customer said they'll be there. Nil leaves it out, as a list row does.
     var isConfirmed: Bool? = nil
     /// Whether the viewer hears about changes. Nil leaves it out, as a list row does.
@@ -567,6 +570,10 @@ func taskActions(_ input: TaskActionsInput) -> [RecordAction] {
             group: .state,
             allowed: input.hasAccess && input.allowedActions.allows(input.done ? "reopen" : "complete"),
             checked: input.done
+        ),
+        RecordAction(
+            id: TaskActionId.assign, labelKey: "contactsTasks.assign",
+            group: .state, allowed: input.canAssign
         ),
         RecordAction(
             id: TaskActionId.due, labelKey: "contactsTasks.dueDate",

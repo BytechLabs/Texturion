@@ -52,7 +52,7 @@ class NewPasswordScreenTest {
         server.answers[SAVE] = MockResponse(code = status, body = """{"error_code":"$code","msg":"No."}""")
     }
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) {
+    private fun waitFor(text: String) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }

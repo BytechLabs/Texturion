@@ -124,7 +124,7 @@ describe("#291 the other-numbers list reads the same everywhere", () => {
       "{number}",
     );
     expect(code(SOURCES.web), "web: remove names the number").toMatch(
-      /contacts\.phoneRemove"[\s,{]*number:\s*entry\.phone_e164/,
+      /contacts\.phoneRemove"[\s,{]*number:\s*formatPhone\(entry\.phone_e164\)/,
     );
     // #228: iOS moved to the same shape web uses, so it takes both halves for
     // the same reason — the catalogue sentence has the slot, and the screen

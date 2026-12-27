@@ -6,17 +6,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FilterBar } from "./filter-bar";
 import type { InboxUrlFilters } from "./filter-url";
+import { urlFiltersToView } from "./saved-view-filters";
 
 afterEach(cleanup);
 
+const views = vi.hoisted(() => ({ saved: [] as object[] }));
 vi.mock("@/lib/api/companies", () => ({
   useCompany: () => ({ data: { numbers: [] } }),
-}));
-vi.mock("@/lib/api/conversations", () => ({
-  useConversations: () => ({
-    data: { pages: [{ data: [{ id: "c1" }, { id: "c2" }] }] },
-    hasNextPage: false,
-  }),
 }));
 vi.mock("@/lib/api/tags", () => ({
   useTags: () => ({ data: { data: [{ id: "t1", name: "Quote sent" }] } }),
@@ -33,7 +29,7 @@ vi.mock("@/lib/api/team", () => ({
 }));
 vi.mock("@/lib/api/saved-views", () => ({
   useSavedViews: () => ({
-    data: { data: [], defaults: { conversations: null, tasks: null } },
+    data: { data: views.saved, defaults: { conversations: null, tasks: null } },
   }),
   useSavedViewCounts: () => ({ data: undefined }),
   useCreateSavedView: () => ({ isPending: false, mutateAsync: vi.fn() }),
@@ -68,15 +64,11 @@ function mountBar(
 }
 
 describe("FilterBar (#1264 compact top section)", () => {
-  it("renders one compact control row with status select, views, and unified filter by default", () => {
+  it("says what the list shows as its title, with one filter beside it", () => {
     mountBar({ status: "open" });
 
-    const status = screen.getByRole("combobox", { name: "Conversation status" });
-    expect(status.dataset.value).toBe("open");
-    expect(status.textContent).toContain("Open");
-    expect(status.textContent).toContain("2");
-
-    expect(screen.getByRole("button", { name: "Views" })).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "Conversation status: Open" }).textContent).toBe("Open");
+    expect(screen.getByRole("heading", { level: 1, name: "Inbox" })).toBeInstanceOf(Element);
     expect(screen.getByRole("button", { name: "Filter" })).toBeInstanceOf(Element);
 
     expect(screen.queryByRole("button", { name: "Assignee" })).toBeNull();
@@ -111,6 +103,16 @@ describe("FilterBar (#1264 compact top section)", () => {
     expect(onChange).toHaveBeenCalledWith({});
   });
 
+  it("lets a saved view's name say what is filtered", () => {
+    views.saved = [{ id: "v1", name: "Quotes", shared: false, filters: urlFiltersToView({ status: "open", tag: "t1" }) }];
+    mountBar({ status: "open", tag: "t1" });
+    views.saved = [];
+
+    expect(screen.getByRole("button", { name: "Conversation status: Quotes" }).textContent).toBe("Quotes");
+    expect(screen.getByRole("button", { name: "Filter" })).toBeInstanceOf(Element);
+    expect(screen.queryByRole("button", { name: "Clear all" })).toBeNull();
+  });
+
   it("omits Mine from the status selector and shows assignee=me as an assignee filter", () => {
     const { onChange } = mountBar({ status: "open", assignee: "me" });
 
@@ -119,13 +121,10 @@ describe("FilterBar (#1264 compact top section)", () => {
     fireEvent.click(removeChip);
     expect(onChange).toHaveBeenCalledWith({ status: "open" });
 
-    const status = screen.getByRole("combobox", { name: "Conversation status" });
-    expect(status.dataset.value).toBe("open");
-    fireEvent.click(status);
-    expect(screen.getByRole("option", { name: /Open/ })).toBeInstanceOf(Element);
-    expect(screen.getByRole("option", { name: "All" })).toBeInstanceOf(Element);
-    expect(screen.getByRole("option", { name: "Closed" })).toBeInstanceOf(Element);
-    expect(screen.queryByRole("option", { name: "Mine" })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Conversation status: Open" }), { key: "Enter" });
+    expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Open", "All", "Closed"]);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Closed" }));
+    expect(onChange).toHaveBeenLastCalledWith({ status: "closed", assignee: "me" });
   });
 
   it("shows and focuses search when opened, closes on Escape, and pauses filters during active search", () => {
@@ -141,7 +140,7 @@ describe("FilterBar (#1264 compact top section)", () => {
     cleanup();
     mountBar({ status: "open", q: "heater" });
     expect(screen.getByRole("searchbox")).toHaveProperty("value", "heater");
-    expect(screen.getByRole("combobox", { name: "Conversation status" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Conversation status: Open" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Filter" }).hasAttribute("disabled")).toBe(true);
     expect(
       screen.getByText("Search looks through every conversation, so these filters are paused."),

@@ -110,7 +110,7 @@ export function ActivityTimeline({
   const entries = useMemo(() => {
     const newestFirst = flattenPages(activity.data).toSorted((a, b) =>
       b.occurred_at.localeCompare(a.occurred_at) || Number(a.kind === "created") - Number(b.kind === "created"));
-    return recordType === "task" ? latestOfEach(newestFirst) : newestFirst;
+    return recordType === "task" || recordType === "contact" ? latestOfEach(newestFirst, recordType) : newestFirst;
   }, [activity.data, recordType]);
 
   const isLong = filter !== "all" || activity.hasNextPage || entries.length > LONG_LIST_ROWS;

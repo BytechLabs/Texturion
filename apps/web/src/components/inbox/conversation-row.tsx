@@ -229,7 +229,7 @@ function ConversationRowView({
         compact ? "py-2" : "py-3",
         active
           ? "border-app-tint-line bg-app-tint"
-          : "border-transparent hover:border-app-line-soft hover:bg-app-hover",
+          : "border-transparent hover:border-app-line-soft hover:bg-app-hover data-[state=open]:border-app-line-soft data-[state=open]:bg-app-hover",
         picked && !active && PICKED_ROW_CLASS,
         cursor && "ring-2 ring-ring",
       )}

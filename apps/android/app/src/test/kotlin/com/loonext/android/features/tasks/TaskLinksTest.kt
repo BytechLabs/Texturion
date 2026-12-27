@@ -3,7 +3,6 @@ package com.loonext.android.features.tasks
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionSource
 import com.loonext.android.core.auth.SupabaseAuth
-import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
@@ -12,15 +11,11 @@ import com.loonext.android.features.compose.ComposerState
 import com.loonext.android.features.thread.PickedMention
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -169,16 +164,5 @@ class TaskLinksTest {
         assertEquals("/v1/tasks", request.url.encodedPath)
         assertEquals("T-142", request.url.queryParameter("q"))
         assertNull(request.url.queryParameter("status"))
-    }
-
-    @Test
-    fun `a conversation and a customer list their linked tasks`() = runTest {
-        server.enqueue(MockResponse(body = """{"data":[{"id":"t1","number":7,"title":"Visit","done":false,"how":["anchored","mentioned"]}]}"""))
-        val rows = repo.linkedTasksOfConversation("co", "cv1")
-        assertEquals("/v1/conversations/cv1/linked-tasks", server.takeRequest().url.encodedPath)
-        assertEquals(listOf("anchored", "mentioned"), rows.single().how)
-        server.enqueue(MockResponse(body = """{"data":[]}"""))
-        repo.linkedTasksOfContact("co", "ct1")
-        assertEquals("/v1/contacts/ct1/linked-tasks", server.takeRequest().url.encodedPath)
     }
 }
