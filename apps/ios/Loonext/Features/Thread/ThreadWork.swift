@@ -11,6 +11,8 @@ struct LeadLine: Identifiable {
     var isQuiet = false
     /// Somebody is expected at the customer's, rather than having something to finish.
     var isVisit = false
+    /// The detail is a reason to look before pressing.
+    var warns = false
     let tone: LeadTone
     let title: String
     let detail: String
@@ -26,6 +28,8 @@ struct WorkTask: Identifiable {
     let isLate: Bool
     /// "Booked Thu 9 AM, Sam"
     let line: String
+    /// Somebody who would go isn't free at the time their customer picked.
+    var clash = false
 
     var id: String { task.id }
 }
@@ -253,7 +257,9 @@ private struct LeadWords {
     /// times to pick from, where that stands.
     func task(_ task: TaskItem, when: TaskWhen?, isLate: Bool) -> WorkTask {
         if let offer = offers[task.id] {
-            return WorkTask(task: task, when: when, isLate: isLate, line: offer.line(clock: clock, locale: locale))
+            return WorkTask(
+                task: task, when: when, isLate: isLate, line: offer.line(clock: clock, locale: locale), clash: offer.clash
+            )
         }
         let booked = isLate ? "thread.leadWasBooked" : "contactsTasks.bookedWhen"
         let due = isLate ? "thread.leadWasDue" : "contactsTasks.dueWhen"
@@ -400,9 +406,10 @@ private struct LeadWords {
         let book = LineAction(id: "book", label: label) { controller.bookPicked(offer) }
         return LeadLine(
             id: row.id,
+            warns: row.clash,
             tone: .good,
             title: row.line,
-            detail: row.task.title,
+            detail: row.clash ? t("contactsTasks.offerBusy") : row.task.title,
             step: viewer.canWrite && viewer.canText
                 ? NextStep(label: label, actions: [book], isBusy: controller.isBookingPicked) : nil
         )

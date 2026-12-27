@@ -126,7 +126,8 @@ final class MainScreenPicturesTests: XCTestCase {
         )
     }
 
-    private func offered(_ locale: String) -> [String: String] {
+    /// Suggested times are always free, so only one that was changed can be taken.
+    private func offered(_ locale: String, secondIsBusy: Bool) -> [String: String] {
         let isFrench = locale == MessageLocale.frCA
         let lines = isFrench
             ? "Brightside Plumbing : quand pouvons-nous passer? Répondez avec le numéro de votre choix."
@@ -137,7 +138,7 @@ final class MainScreenPicturesTests: XCTestCase {
             "POST /v1/visit-offers/preview": """
             {"assignee_ids":["Sam Rivera"],"text":"\(lines)","times":[
              {"date":"2027-01-05","start":"08:00","end":"10:00","busy":false},
-             {"date":"2027-01-06","start":"13:00","end":"15:00","busy":true},
+             {"date":"2027-01-06","start":"13:00","end":"15:00","busy":\(secondIsBusy)},
              {"date":"2027-01-07","start":"08:00","end":"10:00","busy":false}]}
             """,
         ]
@@ -168,7 +169,7 @@ final class MainScreenPicturesTests: XCTestCase {
         let week = week
         let task = try XCTUnwrap(week.tasks.first)
         try await keepPictures(
-            name, width: width, height: 800, locale: locale, answers: offered(locale),
+            name, width: width, height: 800, locale: locale, answers: offered(locale, secondIsBusy: opens != nil),
             until: "POST /v1/visit-offers/preview"
         ) { server in
             OpenedOffer(
@@ -198,7 +199,7 @@ final class MainScreenPicturesTests: XCTestCase {
         return ISO8601DateFormatter().string(from: day.addingTimeInterval(Double(hour) * 3600))
     }
 
-    private func keepTask(_ name: String, picked: Int?) async throws {
+    private func keepTask(_ name: String, picked: Int?, clash: Bool = false) async throws {
         let task = """
         {"id":"t1","company_id":"\(A11yFixtureData.companyId)","number":12,"conversation_id":"c1",
          "title":"Replace the water heater","description":"","done":false,"status":"open","created_by_user_id":"u1",
@@ -210,7 +211,7 @@ final class MainScreenPicturesTests: XCTestCase {
             #"{"starts_at":"\#(at(day, hour))","ends_at":"\#(at(day, hour + 2))"}"#
         }
         let offer = """
-        {"offers":[{"id":"o1","task_id":"t1","conversation_id":"c1","picked":\(picked.map(String.init) ?? "null"),
+        {"offers":[{"id":"o1","task_id":"t1","conversation_id":"c1","picked":\(picked.map(String.init) ?? "null"),"clash":\(clash),
          "times":[\(times.joined(separator: ","))]}]}
         """
         let answers = [
@@ -239,6 +240,7 @@ final class MainScreenPicturesTests: XCTestCase {
     func testATaskWhoseCustomerPicksATime() async throws {
         try await keepTask("task offered times", picked: nil)
         try await keepTask("task picked time", picked: 2)
+        try await keepTask("task picked time taken", picked: 2, clash: true)
     }
 }
 

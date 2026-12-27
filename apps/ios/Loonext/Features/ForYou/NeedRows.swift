@@ -47,6 +47,14 @@ struct WaitingCustomer {
     let missed: ForYouMissedCall?
     /// Nobody has this customer yet, and there is a crew to take them.
     var isUntaken = false
+
+    /// The call nobody took, the time they picked for a visit, or the last thing they wrote.
+    func why(picked: VisitOffer?, clock: TaskClock, locale: String?) -> String {
+        if let missed {
+            return AppStrings.translate(locale, missed.voicemail ? "thread.sysLeftVoicemail" : "thread.sysMissedCall")
+        }
+        return picked?.line(clock: clock, locale: locale) ?? messagePreview(said, locale: locale)
+    }
 }
 
 extension ForYouTask {

@@ -57,7 +57,9 @@ struct WorkBar: View {
                     .font(.golos(15, weight: lead.isQuiet ? .regular : .semibold))
                     .foregroundStyle(lead.tone.ink)
                     .lineLimit(2)
-                if !lead.detail.isEmpty {
+                if lead.warns {
+                    PlannerWarningRow(text: lead.detail).foregroundStyle(lead.tone.ink)
+                } else if !lead.detail.isEmpty {
                     LineUnder(text: lead.detail, isVisit: false, color: lead.tone.ink.opacity(underOpacity))
                 }
             }

@@ -281,9 +281,9 @@ final class VisitOfferTests: XCTestCase {
         TaskClock(now: parseWireTimestamp("2027-01-04T12:00:00Z") ?? Date(), in: utc)
     }
 
-    private func offer(_ id: String = "o1", picked: Int? = nil) -> VisitOffer {
+    private func offer(_ id: String = "o1", picked: Int? = nil, in conversationId: String = "c1") -> VisitOffer {
         VisitOffer(
-            id: id, task_id: "t1", conversation_id: "c1",
+            id: id, task_id: "t1", conversation_id: conversationId,
             times: [
                 VisitOffer.Time(starts_at: "2027-01-06T08:00:00Z", ends_at: "2027-01-06T10:00:00Z"),
                 VisitOffer.Time(starts_at: "2027-01-07T13:00:00Z", ends_at: "2027-01-07T15:00:00Z"),
@@ -308,6 +308,53 @@ final class VisitOfferTests: XCTestCase {
 
     func testAnAnswerStaysOverNewerTimesForTheSameTask() {
         XCTAssertEqual([offer("answered", picked: 1), offer("newer")].byTask["t1"]?.id, "answered")
+    }
+
+    func testAnHourInFrenchStaysInOnePiece() {
+        XCTAssertEqual(
+            "1: mar. 5 janv. à 8 h 00".withWholeHours, "1: mar. 5 janv. à 8\u{00A0}h\u{00A0}00"
+        )
+        XCTAssertEqual("9 h – 11 h, 3 heures".withWholeHours, "9\u{00A0}h – 11\u{00A0}h, 3 heures")
+        XCTAssertEqual("Tue, Jan 5 at 8:00 AM".withWholeHours, "Tue, Jan 5 at 8:00 AM")
+        XCTAssertEqual(
+            offer(picked: 2).line(clock: clock, locale: "fr-CA", phone: utc), "Heure choisie : jeu. 13\u{00A0}h"
+        )
+        XCTAssertEqual(offer().timesLine(clock: clock, locale: "fr-CA", phone: utc), "Mer. 8\u{00A0}h, jeu. 13\u{00A0}h")
+    }
+
+    // MARK: - For you
+
+    func testARowSaysTheTimeACustomerPicked() {
+        func why(missed: ForYouMissedCall? = nil, _ offers: [VisitOffer]) -> String {
+            WaitingCustomer(
+                conversationId: "c1", at: "2027-01-04T11:00:00Z", isNew: false, contact: nil, said: nil, missed: missed
+            )
+            .why(picked: offers.pickedByConversation["c1"], clock: clock, locale: "en")
+        }
+        let zone = TimeZone.current
+        let picked = offer(picked: 2).line(clock: clock, locale: "en", phone: zone)
+        XCTAssertEqual(why([offer("other", picked: 1, in: "c2"), offer(picked: 2)]), picked)
+        // Still waiting for them, or an answer that isn't one of the times.
+        let nothing = why([])
+        XCTAssertNotEqual(nothing, picked)
+        XCTAssertEqual(why([offer()]), nothing)
+        XCTAssertEqual(why([offer(picked: 3)]), nothing)
+        XCTAssertEqual(
+            why(missed: ForYouMissedCall(at: "2027-01-04T11:30:00Z", voicemail: false), [offer(picked: 2)]),
+            AppStrings.translate("en", "thread.sysMissedCall")
+        )
+    }
+
+    func testEverybodysOffersComeInOneRequest() async throws {
+        let server = AnsweringServer(["GET /v1/visit-offers": #"""
+        {"offers":[{"id":"o1","task_id":"t1","conversation_id":"c1","picked":1,"clash":true,"times":[]},
+                   {"id":"o2","task_id":"t2","conversation_id":"c2","picked":null,"times":[]}]}
+        """#])
+        let api = VisitOffersApi(api: AppGraph(sessionStore: signedInStore(), transport: server).api, companyId: "co1")
+        let found = try await api.offers()
+        XCTAssertEqual(found.map(\.clash), [true, false])
+        let asked = await server.sent.map(\.route)
+        XCTAssertEqual(asked, ["GET /v1/visit-offers"])
     }
 
     func testBookingItSaysWhetherTheyHearAboutIt() throws {
@@ -375,7 +422,7 @@ final class VisitOfferTests: XCTestCase {
 
     // MARK: - The conversation
 
-    private func work(picked: Int?) async throws -> (AnsweringServer, ThreadController, ThreadWork) {
+    private func work(picked: Int?, clash: Bool = false) async throws -> (AnsweringServer, ThreadController, ThreadWork) {
         let soon = Date().addingTimeInterval(3 * 86_400)
         let answer = picked.map(String.init) ?? "null"
         let server = AnsweringServer([
@@ -390,7 +437,7 @@ final class VisitOfferTests: XCTestCase {
              "updated_at":"2027-01-01T00:00:00Z"}]}
             """#,
             "GET /v1/visit-offers": """
-            {"offers":[{"id":"o1","task_id":"t1","conversation_id":"c1","picked":\(answer),
+            {"offers":[{"id":"o1","task_id":"t1","conversation_id":"c1","picked":\(answer),"clash":\(clash),
              "times":[{"starts_at":"\(encodeDueAt(soon))","ends_at":"\(encodeDueAt(soon.addingTimeInterval(7200)))"},
                       {"starts_at":"\(encodeDueAt(soon.addingTimeInterval(86_400)))","ends_at":"\(encodeDueAt(soon.addingTimeInterval(90_000)))"}]}]}
             """,
@@ -425,6 +472,18 @@ final class VisitOfferTests: XCTestCase {
         XCTAssertEqual(lead.detail, "Waiting for them to pick")
         XCTAssertNil(lead.step)
         XCTAssertEqual(work.tasks.first?.line, "Waiting for them to pick")
+    }
+
+    func testATimeThatIsTakenByNowIsSaidWhereItWouldBeBooked() async throws {
+        let (_, _, free) = try await work(picked: 2)
+        XCTAssertEqual(free.lead?.warns, false)
+        XCTAssertEqual(free.tasks.first?.clash, false)
+        let (_, _, taken) = try await work(picked: 2, clash: true)
+        let lead = try XCTUnwrap(taken.lead)
+        XCTAssertTrue(lead.warns)
+        XCTAssertEqual(lead.detail, "Not free then")
+        XCTAssertEqual(lead.step?.label, "Book it")
+        XCTAssertEqual(taken.tasks.first?.clash, true)
     }
 
     func testATimeTheyPickedIsBookedFromTheLine() async throws {

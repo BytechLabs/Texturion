@@ -154,7 +154,7 @@ private struct OfferedTimeRow: View {
     private var line: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(words).monospacedDigit()
+                Text(words.withWholeHours).monospacedDigit()
                 if row.isBusy { PlannerWarningRow(text: text("contactsTasks.offerBusy")) }
             }
             .multilineTextAlignment(.leading)
@@ -203,10 +203,12 @@ private struct OfferedTimeRow: View {
             // The muted grey is too faint on the text's own colour in dark.
             ZoneLine(zone: workspaceZone, color: BrandColor.ink)
             if model.canRemove {
-                Button(text("contactsTasks.offerRemove")) { model.remove(row.id) }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .frame(minHeight: 44)
+                Button { model.remove(row.id) } label: {
+                    TaskAddLabel(title: text("contactsTasks.offerRemove"), icon: "xmark")
+                }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .frame(minHeight: 44)
             }
         }
         .padding(.horizontal, 14)

@@ -4,12 +4,15 @@ import SwiftUI
 /// of the page says is in view without scrolling.
 struct NeedsYouList: View {
     let needs: [NeedRow]
+    /// The time a customer picked that nobody has booked, by their conversation.
+    let picked: [String: VisitOffer]
     /// Customers waiting beyond the ones the server sent.
     let notSent: Int
     let emptyTitle: String
     let actions: ForYouActions
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
     @State private var showsAll = false
 
     private var shown: [NeedRow] { showsAll ? needs : NeedsYou.first(needs) }
@@ -94,7 +97,9 @@ struct NeedsYouList: View {
         return PersonRow(
             name: customer.contact?.name,
             phone: customer.contact?.phone_e164,
-            detail: plainText(whyTheyWait(customer)),
+            detail: plainText(customer.why(
+                picked: picked[customer.conversationId], clock: TaskClock(in: workspaceZone), locale: appLocale
+            )),
             detailColor: missed == nil ? BrandColor.muted600 : BrandColor.destructive,
             at: customer.at,
             chip: chip(customer),
@@ -107,11 +112,6 @@ struct NeedsYouList: View {
         if customer.isNew { return DsChip(text: text("inbox.forYouNewLead")) }
         guard customer.isUntaken else { return nil }
         return DsChip(text: text("thread.unassigned"), container: BrandColor.inset, content: BrandColor.muted700)
-    }
-
-    private func whyTheyWait(_ customer: WaitingCustomer) -> String {
-        guard let missed = customer.missed else { return messagePreview(customer.said, locale: appLocale) }
-        return missed.voicemail ? text("thread.sysLeftVoicemail") : text("thread.sysMissedCall")
     }
 }
 

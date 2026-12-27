@@ -256,6 +256,9 @@ private struct TaskLine: View {
                     }
                     if let blocker { blocked(blocker) }
                     if !done { under }
+                    if !done, row.clash {
+                        PlannerWarningRow(text: t("contactsTasks.offerBusy")).foregroundStyle(ink)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if step == nil { arrow }

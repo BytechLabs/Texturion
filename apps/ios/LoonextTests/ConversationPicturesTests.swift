@@ -328,16 +328,18 @@ final class ConversationPicturesTests: XCTestCase {
             "Lee Plumbing: when can we come by? Reply with the number that suits you." + lines.joined()
         )
         let times = starts.map { #"{"starts_at":"\#($0)","ends_at":"\#($0)"}"# }
-        for (name, picked, said) in [
-            ("conversation offered times", "null", [asked]),
-            ("conversation picked time", "2", [self.said("m10", at(0, 9, 30), "inbound", "2"), asked]),
+        let answered = [said("m10", at(0, 9, 30), "inbound", "2"), asked]
+        for (name, picked, clash, said) in [
+            ("conversation offered times", "null", false, [asked]),
+            ("conversation picked time", "2", false, answered),
+            ("conversation picked time taken", "2", true, answered),
         ] {
             var answers = customer(
                 texts: said + texts, tasks: [task("t9", "Replace the water heater"), task("t2", "Order the filters")],
                 owesMoney: false, quotes: [yes]
             )
             answers["GET /v1/visit-offers"] = """
-            {"offers":[{"id":"o1","task_id":"t9","conversation_id":"c1","picked":\(picked),
+            {"offers":[{"id":"o1","task_id":"t9","conversation_id":"c1","picked":\(picked),"clash":\(clash),
              "times":[\(times.joined(separator: ","))]}]}
             """
             try await keepConversation(name, answers)

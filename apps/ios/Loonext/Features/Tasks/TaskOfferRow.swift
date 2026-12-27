@@ -22,7 +22,9 @@ struct TaskOfferRow: View {
             TaskRow(icon: "calendar.badge.clock") {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(offer.line(clock: clock, locale: appLocale))
-                    if !isPicked {
+                    if isPicked {
+                        if offer.clash { PlannerWarningRow(text: text("contactsTasks.offerBusy")) }
+                    } else {
                         Text(offer.timesLine(clock: clock, locale: appLocale))
                             .font(.golos(13))
                             .foregroundStyle(BrandColor.muted600)
