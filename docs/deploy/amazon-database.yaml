@@ -207,14 +207,6 @@ Resources:
               - Effect: Allow
                 Action: [s3:PutObject, s3:GetObject]
                 Resource: !Sub "${Backups.Arn}/*"
-              # What the copy from Supabase needs (issue 1501). Goes once it is done.
-              - Effect: Allow
-                Action: ssm:GetParameters
-                Resource:
-                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/loonext/old-database"
-                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/loonext/api-server-password"
-                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/loonext/auth-server-password"
-                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/loonext/sign-in-secret"
 
   MigrateLogs:
     Type: AWS::Logs::LogGroup

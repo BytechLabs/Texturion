@@ -1,8 +1,10 @@
 name: Main
 
-# THE ONLY PIPELINE FOR `main`. Four jobs, in order, and each one's name says
+# THE ONLY PIPELINE FOR `main`. Five jobs, in order, and each one's name says
 # what it is for:
 #
+#   Is this one checked — the newest commit, or one that carries a release? An
+#                       older one stops here, green, having shipped nothing.
 #   Gate              — does this commit pass everything? (calls checks.yml, the
 #                       same gate a pull request runs, so a PR and a merge
 #                       cannot be checked differently)
@@ -64,7 +66,9 @@ on:
 # different door.
 #
 # So the group is now PER COMMIT: nothing ever queues, so nothing can be
-# cancelled while waiting, and every commit on main is gated.
+# cancelled while waiting. A commit that is no longer the newest when its turn comes
+# is not gated, because the newest holds everything it did. One that carries a
+# release always is.
 concurrency:
   group: main-${{ github.sha }}
   cancel-in-progress: false
@@ -81,10 +85,43 @@ permissions:
 
 jobs:
   # ---------------------------------------------------------------------------
+  # Asked when a machine is free, not when the commit lands: with a long queue, a
+  # newer commit is usually there by then, and its run checks this one's work too.
+  # Nothing after this runs without a green gate, so a commit that stops here can
+  # neither version nor ship.
+  # ---------------------------------------------------------------------------
+  asked:
+    name: Is this one checked
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      gate: ${{ github.event_name == 'workflow_dispatch' || steps.release.outputs.waiting == 'true' || steps.newer.outputs.exists == 'false' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - id: release
+        run: node scripts/ci/release-waiting.mjs
+
+      # "ahead" is main having this commit and more on top of it.
+      - id: newer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...main" --jq .status)
+          echo "main is $status"
+          [ "$status" = ahead ] && exists=true || exists=false
+          echo "exists=$exists" >> "$GITHUB_OUTPUT"
+
+  # ---------------------------------------------------------------------------
   # The same checks a pull request gets. Not a copy of them — the same file.
   # ---------------------------------------------------------------------------
   gate:
     name: Gate
+    needs: asked
+    if: needs.asked.outputs.gate == 'true'
     uses: ./.github/workflows/checks.yml
 
   # ---------------------------------------------------------------------------
@@ -99,11 +136,20 @@ jobs:
   release:
     name: Version & changelog
     needs: gate
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && needs.gate.result == 'success'
     runs-on: ubuntu-latest
     outputs:
       released: ${{ steps.please.outputs.releases_created }}
     steps:
+      # release-please cuts from main as it is now, whichever run asks. Only a run whose own
+      # commit carries the release may cut it, since only that one checked it.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - id: carries
+        run: node scripts/ci/release-waiting.mjs
+
       # #581/D93: PINNED, because THIS job is the one with a write token.
       #
       # The permissions block above grants `contents: write`, `pull-requests:
@@ -130,6 +176,7 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          skip-github-release: ${{ steps.carries.outputs.waiting != 'true' }}
 
       # #493: answer "did this ship?" on the run itself, so nobody has to infer
       # it from a job name or go opening other runs. Two outcomes, said plainly.
@@ -157,7 +204,7 @@ jobs:
   # release artifacts and attached to the GitHub Release.
   #
   # `always()` so a manual dispatch (which skips Version & changelog) still
-  # reaches this job. It also lets the job start after a failed one, so the gate's
+  # reaches this job. It also lets the job start after a failed or skipped one, so the gate's
   # results are named here rather than left to `needs`.
   # ---------------------------------------------------------------------------
   ship:
@@ -172,7 +219,7 @@ jobs:
     # #532: the serialisation the run-level `main` group was really protecting,
     # moved to the job that needs it.
     #
-    # Two ships must never interleave — `supabase db push` and two
+    # Two ships must never interleave — a database migration and two
     # `wrangler deploy`s against production is the one place in this pipeline
     # where overlap corrupts rather than merely wastes. The run-level group used
     # to provide that as a side effect of serialising EVERYTHING, which is what
