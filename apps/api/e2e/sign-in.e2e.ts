@@ -151,18 +151,25 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       await expect(signIn(address)).resolves.toMatchObject({ error: null });
     });
 
-    it("gives up on a code after five wrong ones, and takes a new one", async () => {
+    it("stops guesses at a code, and a stranger's don't use up the one who has it", async () => {
       const address = newAddress();
-      const app = device();
-      await app.auth.signUp({ email: address, password: PASSWORD });
-      for (let guess = 0; guess < 5; guess += 1) {
-        await app.auth.verifyOtp({ email: address, token: "00000000", type: "signup" });
-      }
-      const right = await app.auth.verifyOtp({ email: address, token: codeSentTo(address), type: "signup" });
-      expect(right.error).toMatchObject({ code: "otp_expired" });
+      const type = async (token: string, place: string) =>
+        (await post("/verify", { type: "signup", email: address, token }, undefined, place)).status;
+      const ask = async () => (await post("/resend", { type: "signup", email: address })).status;
+      const wrongFrom = async (network: number) => {
+        const answers: number[] = [];
+        for (let guess = 0; guess < 7; guess += 1) answers.push(await type("00000000", `192.0.${network}.1`));
+        return answers;
+      };
+      await device().auth.signUp({ email: address, password: PASSWORD });
+      await expect(wrongFrom(1)).resolves.toEqual([403, 403, 403, 403, 403, 403, 429]);
+      for (const network of [2, 3, 4]) await wrongFrom(network);
+      await expect(type(codeSentTo(address), "198.51.100.7")).resolves.toBe(403);
+
       waitForNextEmail();
-      expect((await app.auth.resend({ email: address, type: "signup" })).error).toBeNull();
-      expect((await app.auth.verifyOtp({ email: address, token: codeSentTo(address), type: "signup" })).error).toBeNull();
+      await expect(ask()).resolves.toBe(200);
+      await wrongFrom(5);
+      await expect(type(codeSentTo(address), "198.51.100.7")).resolves.toBe(200);
       await expect(signIn(address)).resolves.toMatchObject({ error: null });
     });
 

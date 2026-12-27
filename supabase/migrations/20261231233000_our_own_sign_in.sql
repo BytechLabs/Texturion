@@ -473,8 +473,8 @@ begin
     return jsonb_build_object('outcome', 'expired');
   end if;
   if p_token is null and (c.code_hash is null or c.code_hash is distinct from p_code) then
-    -- A few wrong ones and the code is over. The link in the same email still works:
-    -- anybody can type wrong codes, and nobody can guess a link.
+    -- Enough wrong ones and the code is over. A link sent with it still works: anybody
+    -- can type wrong codes, and nobody can guess a link.
     update sign_in.codes set
       tries = tries + 1, code_hash = case when tries + 1 < p_most_tries then code_hash end
     where user_id = c.user_id and kind = c.kind;

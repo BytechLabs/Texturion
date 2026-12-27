@@ -93,7 +93,11 @@ const LIMITS = {
   "password-here": [10, 900],
   "password-account": [100, 3600],
   "password-place": [100, 900],
-  /** Codes typed from one place. A code has a limit of its own as well. */
+  /**
+   * Codes typed for one address from one place, and from one place altogether. A code
+   * has a limit of its own as well, which it takes several places to use up.
+   */
+  "code-here": [6, 600],
   "code-place": [30, 300],
   /** Codes from an authenticator, in the same way. */
   "factor-here": [10, 900],

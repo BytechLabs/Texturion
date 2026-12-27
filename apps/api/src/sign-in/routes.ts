@@ -46,7 +46,7 @@ import { publicKeys, readRefreshToken, sessionAnswer } from "./tokens";
 export const signInRoutes = new Hono<AppEnv>().basePath("/auth/v1");
 
 /** A code that was wrong this many times is over. */
-const MOST_CODE_TRIES = 5;
+const MOST_CODE_TRIES = 20;
 /** A session nobody used for a month ends, and so does one whose old token comes back. */
 const IDLE = 720 * 3600;
 const OVERLAP = 10;
@@ -277,9 +277,13 @@ async function spendCode(
   }
   if (!given.token || !given.email) throw invalid("Verify requires either a token or a token hash");
   const email = readEmail(given.email);
+  const here = `${email}|${placeOf(c)}`;
+  await countTry(signIn, "code-here", here);
   const code = await hashCode(signIn, kind, email, given.token.trim());
   const place = await placeKey(c, signIn, email);
-  return askSignIn(signIn, "use_code", { kind, email, code, token: null, place, ...how });
+  const spent = await askSignIn(signIn, "use_code", { kind, email, code, token: null, place, ...how });
+  if (spent.outcome === "ok") await forgetTries(signIn, "code-here", here);
+  return spent;
 }
 
 /**

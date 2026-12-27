@@ -102,8 +102,11 @@ function uploadOf(headers: Headers, body: unknown): Upload {
   };
 }
 
-/** What customers send in. It keeps coming when a workspace's own uploads have to stop. */
-const INCOMING = "array['mms-media', 'voicemails']";
+/** What customers send in keeps coming for a while when other uploads have to stop. */
+const ROOM = "case when $1 in ('mms-media', 'voicemails') then 1.25 else 1 end";
+/** Asked before anything is counted, and again as it is. */
+const HAS_ROOM = `stored_bytes + $4::bigint <= most_bytes * ${ROOM}
+    and (uploads < most_uploads * ${ROOM} or month <> date_trunc('month', now())::date)`;
 
 /**
  * Lists one file and counts it towards the ceilings, or does neither
@@ -118,6 +121,7 @@ with bucket as (
 ), fine as (
   select from bucket
   where (most is null or $4::bigint <= most) and (types is null or $5 = any (types)) and ${counts}
+    and exists (select from public.stored_files_total where ${HAS_ROOM})
 ), share as (
   insert into public.stored_files_month as own (folder, month, uploads, stored_bytes)
   select split_part($2, '/', 1), date_trunc('month', now())::date, 1, $4::bigint from fine
@@ -125,8 +129,8 @@ with bucket as (
   set uploads = own.uploads + 1, stored_bytes = own.stored_bytes + excluded.stored_bytes
   where exists (
     select from public.stored_files_total as every
-    where own.uploads < every.most_uploads_each
-      and own.stored_bytes + excluded.stored_bytes <= every.most_bytes_each
+    where own.uploads < every.most_uploads_each * ${ROOM}
+      and own.stored_bytes + excluded.stored_bytes <= every.most_bytes_each * ${ROOM}
   )
   returning true
 ), counted as (
@@ -134,9 +138,7 @@ with bucket as (
     stored_bytes = stored_bytes + $4::bigint - coalesce((select size from before), 0),
     uploads = case when month = date_trunc('month', now())::date then uploads + 1 else 1 end,
     month = date_trunc('month', now())::date
-  where stored_bytes + $4::bigint <= most_bytes * case when $1 = any (${INCOMING}) then 1.25 else 1 end
-    and (uploads < most_uploads or month <> date_trunc('month', now())::date)
-    and exists (select from share)
+  where ${HAS_ROOM} and exists (select from share)
   returning true
 ), saved as (
   insert into storage.objects (bucket_id, name, metadata, version)

@@ -95,7 +95,9 @@ describe("stored files", () => {
     const path = `${folder}/one too many.txt`;
     const total = () =>
       Number(h.sql("select stored_bytes from public.stored_files_total").trim());
+    const share = () => h.sql(`select uploads from public.stored_files_month where folder = '${h.runId}'`);
     const before = total();
+    const shared = share();
     const save = () =>
       attachments().upload(path, bytes("12345"), { contentType: "text/plain", upsert: true });
 
@@ -103,6 +105,8 @@ describe("stored files", () => {
     try {
       expect((await save()).error?.message).toContain("No more files are taken");
       expect((await attachments().list(folder, { search: "one too many" })).data).toEqual([]);
+      // A refused one takes nothing from the workspace's own share.
+      expect(share()).toBe(shared);
       // What a customer sends in still arrives.
       const incoming = getDb(getEnv(h.env)).storage.from("mms-media");
       h.sql(`update public.stored_files_total set most_bytes = ${before + 1000}, stored_bytes = ${before + 1000}`);
