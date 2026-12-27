@@ -295,6 +295,7 @@ async function legAlive(env: Env, ccid: string): Promise<boolean> {
     const response = await telnyxRequest<{ data?: { is_alive?: boolean } }>(env, {
       method: "GET",
       path: `/v2/calls/${ccid}`,
+      once: true,
     });
     return response.data?.is_alive === true;
   } catch (error) {
