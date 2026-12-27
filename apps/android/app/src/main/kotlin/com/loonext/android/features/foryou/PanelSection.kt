@@ -200,10 +200,10 @@ private fun LineHeading(label: String, figure: TimedText?, alert: String?, isOpe
     ) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            if (figureUnderneath) said()
             if (alert != null) {
                 Text(alert, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = warningInk())
             }
-            if (figureUnderneath) said()
         }
         if (!figureUnderneath) said()
         Icon(

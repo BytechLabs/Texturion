@@ -127,8 +127,11 @@ struct ForYouFixture {
              {"id":"k3","call_session_id":"s3","caller_e164":"+14155560145","contact_name":"Sam Ortiz",
               "conversation_id":"c8","outcome":"missed","direction":"outbound","forward_seconds":0,
               "started_at":"\(ago(240))"},
+             {"id":"k3b","call_session_id":"s3b","caller_e164":"+14155560145","contact_name":"Sam Ortiz",
+              "conversation_id":"c8","outcome":"missed","direction":"outbound","forward_seconds":0,
+              "started_at":"\(ago(241))"},
              {"id":"k4","call_session_id":"s4","caller_e164":"+14155560122","contact_name":"Priya Natarajan",
-              "conversation_id":"c2","outcome":"voicemail","direction":"inbound","forward_seconds":0,
+              "conversation_id":"c2","outcome":"voicemail","voicemail_heard":false,"direction":"inbound","forward_seconds":0,
               "started_at":"\(ago(1500))"}]
             """
         )

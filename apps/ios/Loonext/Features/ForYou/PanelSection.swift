@@ -148,12 +148,12 @@ struct PanelSection<Action: View, Content: View>: View {
                     Text(label)
                         .font(.golos(13.5, weight: .medium))
                         .foregroundStyle(BrandColor.ink)
+                    if textSize.isAccessibilitySize { lineFigure }
                     if let alert, !isOpen {
                         Text(alert)
                             .font(.golos(12, weight: .semibold))
                             .foregroundStyle(BrandColor.overdueAmber)
                     }
-                    if textSize.isAccessibilitySize { lineFigure }
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -41,6 +41,7 @@ import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.tasks.DoneCircle
 import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.ui.common.ActionMenu
+import com.loonext.android.ui.common.AttentionDot
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
 import com.loonext.android.ui.common.DsChip
 import com.loonext.android.ui.common.IconSize
@@ -65,6 +66,8 @@ internal fun PersonRow(
     onOpen: () -> Unit,
     detailColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     at: String? = null,
+    /** The dot of something nobody has opened yet, by the time. */
+    isNew: Boolean = false,
     chip: (@Composable () -> Unit)? = null,
     /** Stands where the face would, for a row that is about something else. */
     sign: (@Composable () -> Unit)? = null,
@@ -74,7 +77,12 @@ internal fun PersonRow(
     val known = name?.takeIf { it.isNotBlank() }
     val shownName = known ?: phone?.let(::formatPhone) ?: t("inbox.forYouUnknownCaller")
     val time: (@Composable () -> Unit)? = at?.let {
-        { Timestamp(it, textStyle = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (isNew) AttentionDot()
+                Timestamp(it, textStyle = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
     Row(
         Modifier
@@ -121,6 +129,8 @@ internal fun PersonRow(
                     detail.visible,
                     style = MaterialTheme.typography.bodySmall,
                     color = detailColor,
+                    // What stands out doesn't rest on its colour alone.
+                    fontWeight = if (detailColor == MaterialTheme.colorScheme.onSurfaceVariant) null else FontWeight.SemiBold,
                     maxLines = if (largeText) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.spokenAs(detail),

@@ -244,10 +244,11 @@ private func isSpamWithoutWords(_ call: Call) -> Bool {
         && callLooksSpam(call.screening_result, callerName: call.caller_name)
 }
 
-/// D262: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing.
+/// D262: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing. Not
+/// somebody we blocked or may not contact.
 func isActionableMiss(_ call: Call) -> Bool {
     call.outcome == CallOutcome.missed && call.direction != "outbound" && call.returned != true
-        && call.opted_out != true && !isSpamWithoutWords(call)
+        && call.opted_out != true && call.routing != "blocked" && !isSpamWithoutWords(call)
 }
 
 /// The calls in a list, newest first, that somebody still has to return: one for each caller, their

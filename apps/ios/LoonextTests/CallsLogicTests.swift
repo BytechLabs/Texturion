@@ -188,6 +188,9 @@ final class CallsLogicTests: XCTestCase {
         var optedOut = call(outcome: "missed")
         optedOut.opted_out = true
         XCTAssertFalse(isActionableMiss(optedOut))
+        var blocked = call(outcome: "missed")
+        blocked.routing = "blocked"
+        XCTAssertFalse(isActionableMiss(blocked))
     }
 
     func testNobodyRingsAStrangersLikelySpamBack() {

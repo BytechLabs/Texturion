@@ -189,6 +189,7 @@ describe(isStillMissed, () => {
     expect(isStillMissed({ ...missed, returned: true })).toBe(false);
     expect(isStillMissed({ ...missed, direction: "outbound" })).toBe(false);
     expect(isStillMissed({ ...missed, outcome: "answered" })).toBe(false);
+    expect(isStillMissed({ ...missed, routing: "blocked" })).toBe(false);
   });
 });
 
