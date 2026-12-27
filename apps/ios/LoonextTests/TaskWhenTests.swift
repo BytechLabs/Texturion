@@ -164,6 +164,16 @@ final class TaskWhenTests: XCTestCase {
         XCTAssertEqual(words(task("a", booked: at(24, 9)), locale: MessageLocale.frCA), "demain 9 h")
     }
 
+    func testAtACustomerAVisitSaysThatItIsBooked() {
+        func words(_ task: TaskItem) -> String? {
+            DatedTask(task, clock: clock).namedWhenWords(clock: clock, locale: MessageLocale.en)
+        }
+        XCTAssertEqual(words(task("a", booked: at(24, 9))), "Booked tomorrow 9 AM")
+        XCTAssertEqual(words(task("a", booked: at(21, 9))), "Was booked Dec 21, 9 AM")
+        XCTAssertEqual(words(task("a", due: at(25, 15))), "Due Fri 3 PM")
+        XCTAssertNil(words(task("a")))
+    }
+
     func testOnlyADueDateThatHasPassedIsLate() {
         XCTAssertTrue(DatedTask(task("a", on: "2026-12-20"), clock: clock).isLate)
         XCTAssertFalse(DatedTask(task("a", booked: at(21, 9)), clock: clock).isLate)
