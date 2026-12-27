@@ -205,6 +205,20 @@ describe("booking a task", () => {
     expect(onOpenTask).toHaveBeenCalledWith("paint");
   });
 
+  it("leads to the task from its name", () => {
+    const { onOpenTask } = open({ booking: week.bookings[0] });
+    press(week.tasks[0].title);
+    expect(onOpenTask).toHaveBeenCalledWith("paint");
+    // Not while there is something to save, which would be lost.
+    const from = screen.getByLabelText("From");
+    const { value } = from as HTMLInputElement;
+    fireEvent.change(from, { target: { value: "15:00" } });
+    expect(screen.queryByRole("button", { name: week.tasks[0].title })).toBeNull();
+    expect(screen.getByRole("heading", { name: week.tasks[0].title }).textContent).toBe(week.tasks[0].title);
+    fireEvent.change(from, { target: { value } });
+    expect(screen.queryByRole("button", { name: week.tasks[0].title })).not.toBeNull();
+  });
+
   it("changes the visits after this one only when asked, and only for a task that repeats", () => {
     open({ booking: week.bookings[0] });
     expect(screen.queryByRole("checkbox")).toBeNull();

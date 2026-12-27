@@ -21,6 +21,9 @@ export interface DispatchTask {
   assignee_ids?: string[];
   conversation_id?: string | null;
   address: string | null;
+  street?: string | null;
+  /** The customer's name, when they have one. */
+  customer?: string | null;
   lat: number | null;
   lng: number | null;
   updated_at: string;

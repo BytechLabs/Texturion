@@ -67,6 +67,15 @@ describe(fillWeek, () => {
       .toContain(`quote ${MONDAY} 08:00 10:00 sam`);
   });
 
+  it("keeps weekends free until somebody sets hours", () => {
+    const [saturday, nextMonday] = [DATES[5], DATES[7]];
+    const stored = plan({ one: sam, two: { ...sam, dispatch_estimate: 480 } }, DATES.slice(0, 5).map((date) => visit("job", "sam", date, 8, 15)), null);
+    const never = { ...stored, days: stored.days.map((day) => ({ ...day, closed: false })) };
+    expect(filled(never)).toEqual([`one ${MONDAY} 15:00 17:00 sam`, `two ${nextMonday} 08:00 16:00 sam`]);
+    const works = { [saturday]: { start: at(saturday, 8), end: at(saturday, 17), breaks: [] } };
+    expect(filled({ ...never, members: [{ id: "sam", name: "Sam", availability: works }] })).toContain(`two ${saturday} 08:00 16:00 sam`);
+  });
+
   it("finds a time when the whole crew is free", () => {
     expect(filled(plan(
       { crew: { assignee_ids: ["mia", "sam"] }, a: {}, b: {} },

@@ -40,6 +40,13 @@ describe("the Planner week", () => {
     });
   });
 
+  it("says whose a task is and where, with whatever is known", () => {
+    const { tasks } = plannerWeek(plan([
+      task("a", { customer: "Maria Alvarez", street: "1214 Cypress Ave" }), task("b", { street: "5 Larkspur Landing" }), task("c"),
+    ]), MORNING);
+    expect(tasks.map(({ place }) => place)).toEqual([["Maria Alvarez", "1214 Cypress Ave"], ["5 Larkspur Landing"], []]);
+  });
+
   it("says how a task repeats", () => {
     const series = {
       id: "s", kind: "schedule" as const, unit: "week" as const, every: 2, weekdays: [2], month_day: null, nth: null, nth_weekday: null,
@@ -67,6 +74,34 @@ describe("the Planner week", () => {
     ]), MORNING);
     // At 6:00 AM a text waits until 8:00.
     expect(tasks.map(({ customer_text }) => customer_text)).toEqual([{ customer: "Ana", on: true, from: "2026-12-21T09:00" }, null]);
+  });
+
+  it("opens on the next day with work in it, once today has none left", () => {
+    const opensOn = (now: string, blocks: DispatchBlock[] = [], members?: DispatchPlan["members"]) =>
+      plannerWeek(plan([task("a")], blocks, members), Date.parse(now)).opens_on;
+    // Sam works until 5:00 PM, which is 01:00 UTC.
+    expect(opensOn("2026-12-21T14:00:00Z")).toBe("2026-12-21");
+    expect(opensOn("2026-12-22T00:59:00Z")).toBe("2026-12-21");
+    expect(opensOn("2026-12-22T01:00:00Z")).toBe("2026-12-22");
+    // An evening visit keeps it on today until it ends.
+    const evening = [block("b", "a", "2026-12-22T02:00:00Z", "2026-12-22T04:00:00Z")];
+    expect(opensOn("2026-12-22T03:00:00Z", evening)).toBe("2026-12-21");
+    expect(opensOn("2026-12-22T04:00:00Z", evening)).toBe("2026-12-22");
+    // Nobody works on the 26th, and somebody else being off changes nothing for the rest.
+    expect(opensOn("2026-12-23T02:00:00Z")).toBe("2026-12-22");
+    const off = { "2026-12-22": { start: null, end: null, breaks: [] } };
+    expect(opensOn("2026-12-22T02:00:00Z", [], [{ id: "sam", name: "Sam", availability: off }])).toBe("2026-12-21");
+    expect(opensOn("2026-12-22T02:00:00Z", [], [{ id: "sam", name: "Sam", availability: off }, { id: "ana", name: "Ana" }])).toBe("2026-12-22");
+  });
+
+  it("opens on Monday from a weekend, also before anybody set hours", () => {
+    const never = (date: string, next: string) => ({ ...day(date, next), opens_at: null, closes_at: null });
+    const days = [never("2026-12-25", "2026-12-26"), never("2026-12-26", "2026-12-27"), never("2026-12-27", "2026-12-28"), never("2026-12-28", "2026-12-29")];
+    const opensOn = (now: string, blocks: DispatchBlock[] = []) => plannerWeek({ ...plan([task("a")], blocks), days }, Date.parse(now)).opens_on;
+    expect(opensOn("2026-12-25T20:00:00Z")).toBe("2026-12-25");
+    expect(opensOn("2026-12-26T02:00:00Z")).toBe("2026-12-28");
+    expect(opensOn("2026-12-27T20:00:00Z")).toBe("2026-12-28");
+    expect(opensOn("2026-12-26T02:00:00Z", [block("b", "a", "2026-12-26T18:00:00Z", "2026-12-26T19:00:00Z")])).toBe("2026-12-26");
   });
 
   it("offers the next free time after what's already booked", () => {

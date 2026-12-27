@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -56,10 +59,12 @@ import com.loonext.android.features.settings.isValidDayWindow
 import com.loonext.android.features.settings.toFormState
 import com.loonext.android.features.settings.usualWeek
 import com.loonext.android.ui.common.ActionMenu
-import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.ChoiceChip
+import com.loonext.android.ui.common.FieldLabel
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.PickerOption
@@ -69,7 +74,6 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectTrigger
-import com.loonext.android.ui.common.FieldLabel
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.asToggleButton
 import com.loonext.android.ui.common.userMessage
@@ -113,8 +117,14 @@ internal fun BookingSheet(
     var text by remember { mutableStateOf<Boolean?>(null) }
     var later by remember { mutableStateOf(false) }
     var repeat by remember { mutableStateOf<UsualRepeat?>(null) }
+    val filledIn = listOf(people, dates, typedTimes, text, later, repeat)
+    val opensWith = remember { filledIn }
+    // With something to save, nothing here leads away from it.
+    val changed = filledIn != opensWith
 
     val task = week.task(taskId)
+    // What the sheet was opened for. Its name leads to its own page.
+    val named = task.takeIf { start.taskId != null }
     val (begins, ends) = typedTimes
         ?: week.usualTimes(task, people.firstOrNull(), dates)
     val everyBooking = week.bookings.filter { it.task_id == taskId }
@@ -153,15 +163,16 @@ internal fun BookingSheet(
     }
 
     PlannerSheet(
-        if (start.taskId == null) t("contactsTasks.planBookTask") else task?.title.orEmpty(),
+        named?.title ?: t("contactsTasks.planBookTask"),
         onDismiss,
+        subtitle = named?.placeLine,
+        onTitle = named?.takeIf { !changed }?.let { { onOpenTask(it.id) } },
         menu = {
             if (editing != null && task != null) {
                 VisitMenu(
                     listOfNotNull(
                         LineAction(t(if (week.people.size > 1) "contactsTasks.planAddDayOrPerson" else "contactsTasks.planAddDay")) { adding = true }
                             .takeIf { !adding },
-                        LineAction(t("contactsTasks.planOpenTask")) { onOpenTask(task.id) },
                         LineAction(t("contactsTasks.planRemove")) { onRemove(visit, false) },
                         LineAction(t("contactsTasks.planRemoveLater")) { onRemove(visit, true) }.takeIf { task.repeats },
                         LineAction(t("contactsTasks.planRemoveAll", "count" to everyBooking.size.toString())) { onRemove(everyBooking, false) }
@@ -184,20 +195,13 @@ internal fun BookingSheet(
                 SwitchRow(t("contactsTasks.planLaterToo"), later) { later = it }
             }
             InlineError(error)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (editing == null && task != null) {
-                    SecondaryButton(onClick = { onOpenTask(task.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(t("contactsTasks.planOpenTask"))
-                    }
-                }
-                Button(
-                    onClick = {
-                        onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, customer?.let { text ?: it.on }, later, repeat.takeIf { task?.repeats != true }), week)
-                    },
-                    enabled = ready && !busy,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text(t(if (editing == null) "contactsTasks.planBook" else "common.save")) }
-            }
+            Button(
+                onClick = {
+                    onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, customer?.let { text ?: it.on }, later, repeat.takeIf { task?.repeats != true }), week)
+                },
+                enabled = ready && !busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(t(if (editing == null) "contactsTasks.planBook" else "common.save")) }
         },
     ) {
         if (start.taskId == null) {
@@ -252,7 +256,7 @@ internal fun BookingSheet(
             SelectTrigger(
                 text = task.repeat?.let { repeatSummary(it, locale) } ?: t("contactsTasks.repeats"),
                 label = null,
-                enabled = !busy,
+                enabled = !busy && !changed,
                 fillWidth = true,
                 goesElsewhere = true,
             ) { onOpenTask(task.id) }
@@ -423,6 +427,8 @@ internal fun PlannerSheet(
     onDismiss: () -> Unit,
     /** Under the title. */
     subtitle: String? = null,
+    /** Opens what the title names. */
+    onTitle: (() -> Unit)? = null,
     /** Beside the title. */
     menu: @Composable () -> Unit = {},
     /** What saves it. In view however long the rest is. */
@@ -436,8 +442,21 @@ internal fun PlannerSheet(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
+                    val opens = onTitle?.let {
+                        Modifier.clickable(onClickLabel = t("contactsTasks.planOpenTask"), role = Role.Button, onClick = it).heightIn(min = 48.dp)
+                    }
+                    Column(Modifier.weight(1f).then(opens ?: Modifier), verticalArrangement = Arrangement.Center) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f, fill = false).asHeading())
+                            if (onTitle != null) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(IconSize.Default),
+                                )
+                            }
+                        }
                         if (subtitle != null) {
                             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
