@@ -12,7 +12,7 @@ struct ContactTasksSection: View {
     private struct Loaded {
         let open: [DatedTask]
         let done: [DatedTask]
-        let at: Date
+        let clock: TaskClock
     }
 
     let graph: AppGraph
@@ -29,6 +29,7 @@ struct ContactTasksSection: View {
     @State private var showsDone = false
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
 
     private static let openPages = 10
 
@@ -63,7 +64,7 @@ struct ContactTasksSection: View {
     private func list(_ loaded: Loaded) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(cappedContactRows(loaded.open, showAll: showsAll)) { row in
-                ContactTaskRow(row: row, now: loaded.at)
+                ContactTaskRow(row: row, clock: loaded.clock)
             }
             if !showsAll, loaded.open.count > contactListCap {
                 ContactShowAll(count: loaded.open.count) { showsAll = true }
@@ -80,7 +81,7 @@ struct ContactTasksSection: View {
                 .controlSize(.small)
                 .frame(minHeight: 44)
                 if showsDone {
-                    ForEach(loaded.done) { ContactTaskRow(row: $0, now: loaded.at) }
+                    ForEach(loaded.done) { ContactTaskRow(row: $0, clock: loaded.clock) }
                 }
             }
         }
@@ -95,12 +96,12 @@ struct ContactTasksSection: View {
         do {
             async let open = api.pages(companyId: companyId, filters: filters, count: Self.openPages)
             async let done = api.pages(companyId: companyId, filters: finished, count: 1)
-            let now = Date()
+            let clock = TaskClock(in: workspaceZone)
             let isFirst = loaded == nil
             loaded = Loaded(
-                open: groupTasks(try await open.data, now: now).flatMap(\.rows),
-                done: try await done.data.map { DatedTask($0, now: now) },
-                at: now
+                open: groupTasks(try await open.data, clock: clock).flatMap(\.rows),
+                done: try await done.data.map { DatedTask($0, clock: clock) },
+                clock: clock
             )
             failure = nil
             if isFirst { onReady() }
@@ -113,24 +114,22 @@ struct ContactTasksSection: View {
 
 private struct ContactTaskRow: View {
     let row: DatedTask
-    let now: Date
+    let clock: TaskClock
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
         Button { AppRouter.shared.openTaskId = row.id } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(row.task.title)
-                        .font(.golos(15, weight: .medium))
-                        .foregroundStyle(row.task.done ? BrandColor.muted600 : BrandColor.ink)
-                        .strikethrough(row.task.done)
-                        .lineLimit(2)
-                    if let when = row.whenWords(now: now, locale: appLocale) {
-                        Text(when)
-                            .font(.golos(13))
-                            .foregroundStyle(row.isLate ? BrandColor.overdueAmber : BrandColor.muted600)
-                    }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(row.task.title)
+                    .font(.golos(15, weight: .medium))
+                    .foregroundStyle(row.task.done ? BrandColor.muted600 : BrandColor.ink)
+                    .strikethrough(row.task.done)
+                    .lineLimit(2)
+                if let when = row.whenWords(clock: clock, locale: appLocale) {
+                    Text(when)
+                        .font(.golos(13))
+                        .foregroundStyle(row.isLate ? BrandColor.overdueAmber : BrandColor.muted600)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 RowChevron()

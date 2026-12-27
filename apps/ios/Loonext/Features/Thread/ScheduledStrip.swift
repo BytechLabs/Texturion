@@ -273,13 +273,14 @@ func sendAtOf(_ row: ScheduledMessage, locale: String? = nil, inSentence: Bool =
     let zone = TimeZone(identifier: row.clock_timezone) ?? .current
     func said(_ timeZone: TimeZone) -> String {
         guard inSentence else { return sendAtLabel(at, in: timeZone) }
-        let when = TaskWhen(day: dayKey(at, in: timeZone), at: at, booked: false)
-        return formatWhen(when, now: Date(), underHeading: false, locale: locale, timeZone: timeZone)
+        let clock = TaskClock(in: timeZone)
+        let when = TaskWhen(day: clock.day(of: at), at: at, booked: false)
+        return formatWhen(when, clock: clock, underHeading: false, locale: locale, phone: timeZone)
     }
     let there = said(zone)
     if TwoClocks.sameClock(there, said(.current)) { return there }
     // The day is said once when it is the same day for both.
-    let sameDay = dayKey(at, in: zone) == dayKey(at, in: .current)
+    let sameDay = TaskClock(in: zone).day(of: at) == TaskClock(in: .current).day(of: at)
     let clock = inSentence ? TimestampFormat.briefClock(at, locale: locale) : clockOf(at, in: .current)
     return TwoClocks.bothClocks(there, sameDay ? clock : said(.current), locale: locale)
 }

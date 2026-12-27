@@ -21,6 +21,7 @@ import { BookingDaysGrid } from "./booking-days-grid";
 import { addMinutes, areAllOff, clashOf, customerToText, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
 import { DueLine, WarningLine } from "./planner-views";
+import { useZoneElsewhere } from "./task-clock";
 import { repeatSummary, USUAL_REPEATS } from "./task-planning";
 
 const NEVER = "never";
@@ -57,6 +58,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   onOpenTask: (taskId: string) => void;
 }) {
   const t = useT();
+  const zone = useZoneElsewhere();
   const editing = start.booking;
   const shown = useBookingDays(opened);
   const week = shown.all;
@@ -172,6 +174,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
             <Input id="booking-end" type="time" required value={times.end}
               onChange={(event) => setTypedTimes({ start: times.start, end: event.target.value })} />
           </div>
+          {zone && <p className="-mt-1 text-sm text-app-muted min-[360px]:col-span-2">{zone}</p>}
           <div role="status" className="empty:hidden min-[360px]:col-span-2">{clash && <WarningLine warning={clash} className="mt-0" />}</div>
         </div>
         {task?.repeats

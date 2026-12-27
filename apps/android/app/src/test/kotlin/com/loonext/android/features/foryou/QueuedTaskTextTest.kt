@@ -17,7 +17,7 @@ import org.junit.Test
 /** What a task in the queue says about itself. The website's `for-you-view.test.tsx` covers the same cases. */
 class QueuedTaskTextTest {
     /** Wednesday 23 December 2026, 10 in the morning. */
-    private val now = ZonedDateTime.of(2026, 12, 23, 10, 0, 0, 0, ZoneId.of("America/Toronto"))
+    private val now = ZonedDateTime.of(2026, 12, 23, 10, 0, 0, 0, ZoneId.systemDefault())
 
     private fun at(day: Int, hour: Int) = now.withDayOfMonth(day).withHour(hour).toInstant().toString()
 

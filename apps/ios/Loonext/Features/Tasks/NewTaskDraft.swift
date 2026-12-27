@@ -42,9 +42,9 @@ struct TaskSuggestion {
     let due: TaskDue?
     let address: Address?
 
-    init?(_ found: TaskEnrichment, wanting settings: CompanyAiSettings) {
+    init?(_ found: TaskEnrichment, wanting settings: CompanyAiSettings, clock: TaskClock) {
         guard found.enrichment_disabled != true else { return nil }
-        due = settings.enrich_task_due ? TaskDue(dueOn: nil, dueAt: found.due_at) : nil
+        due = settings.enrich_task_due ? TaskDue(dueOn: nil, dueAt: found.due_at, clock: clock) : nil
         let parts = settings.enrich_task_address ? AddressFieldValues(found.address) : AddressFieldValues()
         address = parts.isEmpty
             ? nil : Address(line: addressLine(parts), parts: parts, provenance: found.address_provenance)
@@ -167,7 +167,7 @@ struct NewTaskDraft {
     /// The words a customer wrote are left alone: only a title typed here is read.
     func filled(in context: QuickAddContext) -> Filled {
         let read = source.isFromSource ? nil : parseQuickAdd(title, context)
-        var due = read?.due ?? suggestion?.due
+        var due = read?.due(TaskClock(now: context.now, in: context.timeZone)) ?? suggestion?.due
         if let pickedDue { due = pickedDue }
 
         var people = pickedPeople
@@ -241,8 +241,8 @@ struct NewTaskDraft {
 }
 
 extension QuickAddResult {
-    var due: TaskDue? {
+    func due(_ clock: TaskClock) -> TaskDue? {
         guard let at = parseWireTimestamp(dueAt) else { return nil }
-        return dueHasTime ? TaskDue(at: at) : TaskDue(day: taskDateKey(at))
+        return dueHasTime ? TaskDue(at: at, clock: clock) : TaskDue(day: clock.day(of: at))
     }
 }

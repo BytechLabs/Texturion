@@ -97,6 +97,7 @@ struct TaskFields: View {
     @State private var sheet: Sheet?
     @State private var typing: Typed?
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -117,8 +118,10 @@ struct TaskFields: View {
         AppStrings.translate(appLocale, key, vars)
     }
 
+    private var clock: TaskClock { TaskClock(in: workspaceZone) }
+
     private func words(_ when: TaskWhen) -> String {
-        formatWhen(when, now: Date(), underHeading: false, locale: appLocale)
+        formatWhen(when, clock: clock, underHeading: false, locale: appLocale)
     }
 
     /// A row that opens something.
@@ -441,7 +444,7 @@ struct TaskFields: View {
 
     /// The day a repeat counts from: the due date, else the day it is booked, else today.
     private var countsFrom: String {
-        values.due?.day ?? max(values.booked?.day ?? "", taskDateKey(Date()))
+        values.due?.day ?? max(values.booked?.day ?? "", clock.today)
     }
 
     private func repeats(_ draft: TaskRepeatDraft) {
@@ -475,7 +478,7 @@ struct TaskFields: View {
     private func sheetContent(_ sheet: Sheet) -> some View {
         switch sheet {
         case .due:
-            TaskDueSheet(initial: values.due, onSave: actions.setDue)
+            TaskDueSheet(initial: values.due, clock: clock, onSave: actions.setDue)
         case .people:
             TaskAssigneesSheet(
                 members: choices.members,

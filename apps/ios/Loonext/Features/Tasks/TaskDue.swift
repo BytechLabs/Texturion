@@ -1,6 +1,6 @@
 import Foundation
 
-/// A due date on the phone's own clock. Without a time it's any time that day.
+/// A due date on the business's clock. Without a time it's any time that day.
 struct TaskDue: Equatable, Sendable {
     /// "2026-12-24"
     let day: String
@@ -12,17 +12,17 @@ struct TaskDue: Equatable, Sendable {
         at = nil
     }
 
-    init(at: Date) {
-        day = taskDateKey(at)
+    init(at: Date, clock: TaskClock) {
+        day = clock.day(of: at)
         self.at = at
     }
 
     /// A day on its own wins over an exact time.
-    init?(dueOn: String?, dueAt: String?) {
+    init?(dueOn: String?, dueAt: String?, clock: TaskClock) {
         if let dueOn {
             self.init(day: dueOn)
         } else if let at = parseWireTimestamp(dueAt) {
-            self.init(at: at)
+            self.init(at: at, clock: clock)
         } else {
             return nil
         }
@@ -30,26 +30,26 @@ struct TaskDue: Equatable, Sendable {
 
     var when: TaskWhen { TaskWhen(day: day, at: at, booked: false) }
 
-    func isPast(now: Date = Date()) -> Bool {
-        if let at { return at < now }
-        return day < taskDateKey(now)
+    func isPast(_ clock: TaskClock) -> Bool {
+        if let at { return at < clock.now }
+        return day < clock.today
     }
 
     /// The same time on another day, or that day with no time.
-    static func on(_ day: String, sameTimeAs time: Date?) -> TaskDue {
-        guard let time, let midnight = taskDay(day) else { return TaskDue(day: day) }
-        let calendar = Calendar(identifier: .gregorian)
-        let clock = calendar.dateComponents([.hour, .minute], from: time)
+    static func on(_ day: String, sameTimeAs time: Date?, clock: TaskClock) -> TaskDue {
+        let calendar = clock.calendar
+        guard let time, let midnight = taskDay(day, calendar: calendar) else { return TaskDue(day: day) }
+        let parts = calendar.dateComponents([.hour, .minute], from: time)
         let at = calendar.date(
-            bySettingHour: clock.hour ?? 0, minute: clock.minute ?? 0, second: 0, of: midnight
+            bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0, second: 0, of: midnight
         )
-        return at.map { TaskDue(at: $0) } ?? TaskDue(day: day)
+        return at.map { TaskDue(at: $0, clock: clock) } ?? TaskDue(day: day)
     }
 
     /// Keeps the time, unless it has already passed on that day.
-    static func on(_ day: String, keeping time: Date?, now: Date = Date()) -> TaskDue {
-        let due = on(day, sameTimeAs: time)
-        return due.isPast(now: now) ? TaskDue(day: day) : due
+    static func on(_ day: String, keeping time: Date?, clock: TaskClock) -> TaskDue {
+        let due = on(day, sameTimeAs: time, clock: clock)
+        return due.isPast(clock) ? TaskDue(day: day) : due
     }
 }
 

@@ -127,11 +127,11 @@ func taskDay(_ key: String, calendar: Calendar = Calendar(identifier: .gregorian
 }
 
 /// A not-done task whose due date is in the past.
-func isOverdue(_ task: TaskItem, now: Date = Date()) -> Bool {
+func isOverdue(_ task: TaskItem, clock: TaskClock) -> Bool {
     guard !task.done else { return false }
-    if let day = task.due_on { return day < taskDateKey(now) }
+    if let day = task.due_on { return day < clock.today }
     guard let due = parseWireTimestamp(task.due_at) else { return false }
-    return due < now
+    return due < clock.now
 }
 
 /// A short human due label for a chip/cell, from the shared timestamp rule: "3:00 PM"
@@ -180,7 +180,8 @@ func csvExportData(_ text: String) -> Data {
 /// `timedText`.
 func timedDue(
     locale: String? = nil,
+    calendar: Calendar = .current,
     _ build: (_ due: (String?) -> String) -> String
 ) -> TimedText {
-    timedText(locale: locale, drawTime: { formatDue($0) }, build)
+    timedText(locale: locale, drawTime: { formatDue($0, calendar: calendar) }, build)
 }
