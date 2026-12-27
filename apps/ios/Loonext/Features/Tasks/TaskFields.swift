@@ -135,7 +135,7 @@ struct TaskFields: View {
             if !values.address.isEmpty || typing == .address { address }
             if !values.notes.isEmpty || typing == .notes { notes }
             extras
-            offers
+            offers.padding(.top, 8)
         }
         .sheet(item: $sheet) { sheetContent($0) }
     }
