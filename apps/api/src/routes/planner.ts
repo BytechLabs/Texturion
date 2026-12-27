@@ -32,7 +32,7 @@ const booking = z.object({
   start: localTime,
   end: localTime,
 });
-const saveRequest = range.extend({
+export const saveRequest = range.extend({
   save: z.array(booking).max(200).default([]),
   remove: z.array(id).max(200).default([]),
   /** Who was on each task before, sent back by Undo. */
@@ -90,7 +90,7 @@ const fillRequest = z.object({
 });
 
 const openHours = z.object({ open: localTime, close: localTime }).nullable().optional();
-const hoursRequest = range.extend({
+export const hoursRequest = range.extend({
   assignee_id: id,
   /** Null goes back to the workspace's hours. */
   hours: z.object({
@@ -98,14 +98,14 @@ const hoursRequest = range.extend({
   }).nullable(),
 });
 
-const timeOffRequest = range.extend({
+export const timeOffRequest = range.extend({
   assignee_id: id,
   from: date,
   to: date,
   /** Undo puts back what nobody has been told about. */
   undo: z.boolean().default(false),
 }).refine(({ from, to }) => from <= to && Date.parse(to) - Date.parse(from) <= 365 * 86_400_000);
-const timeOffGone = range.extend({ undo: z.enum(["true", "false"]).default("false") });
+export const timeOffGone = range.extend({ undo: z.enum(["true", "false"]).default("false") });
 
 type SavedBlock = NonNullable<SavedBookings["later"]>["removed"][number];
 

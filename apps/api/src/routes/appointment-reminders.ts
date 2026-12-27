@@ -55,7 +55,7 @@ const ruleSchema = z.object({
  * a rule it did not intend by failing halfway. Replace-all also makes "turn
  * reminders off entirely" an empty array rather than a separate verb.
  */
-const putSchema = z.object({
+export const putSchema = z.object({
   rules: z.array(ruleSchema).max(REMINDER_RULES_CAP),
 });
 
