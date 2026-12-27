@@ -11,6 +11,7 @@ import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
 import { buildDataExports, pruneExpiredExports } from "./export";
 import { EXPORT_TABLES } from "./export-tables";
+import { EMAIL_URL } from "../test/email-support";
 
 vi.mock(import("../observability/capture"), async () =>
   (await import("../test/capture-mock")).captureModuleMock(),
@@ -116,10 +117,10 @@ function world(options: WorldOptions = {}): {
     }
     return Response.json({ Key: url.pathname });
   };
-  const resendRoute: FetchRoute = (url) =>
-    url.hostname === "api.resend.com" ? Response.json({ id: "email-1" }) : undefined;
+  const emailRoute: FetchRoute = (url) =>
+    url.href === EMAIL_URL ? Response.json({ MessageId: "email-1" }) : undefined;
 
-  return { sb, routes: [storageRoute, resendRoute, sb.route], uploaded };
+  return { sb, routes: [storageRoute, emailRoute, sb.route], uploaded };
 }
 
 describe(buildDataExports, () => {
@@ -381,11 +382,11 @@ describe(buildDataExports, () => {
 
   it("emails the person who asked, and a failed email does not un-finish it", async () => {
     const { sb, routes } = world();
-    // Resend down: the export IS ready and visible in settings.
+    // Email down: the export IS ready and visible in settings.
     const failing: FetchRoute[] = [
       routes[0],
       (url) =>
-        url.hostname === "api.resend.com"
+        url.href === EMAIL_URL
           ? new Response("nope", { status: 500 })
           : undefined,
       sb.route,
@@ -408,7 +409,7 @@ describe(buildDataExports, () => {
     const mails: string[] = [];
     stubFetch(
       (url) => {
-        if (url.hostname === "api.resend.com") mails.push(url.href);
+        if (url.href === EMAIL_URL) mails.push(url.href);
         return undefined;
       },
       ...routes,
@@ -453,7 +454,7 @@ describe(buildDataExports, () => {
     const mails: string[] = [];
     stubFetch(
       (url) => {
-        if (url.hostname === "api.resend.com") mails.push(url.href);
+        if (url.href === EMAIL_URL) mails.push(url.href);
         return undefined;
       },
       ...routes,

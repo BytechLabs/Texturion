@@ -2,7 +2,7 @@ import type { Locale } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 
 interface LedgerSend {

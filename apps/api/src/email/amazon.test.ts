@@ -1,17 +1,16 @@
 /**
- * D266: which service sends an email, and what happens when it won't. The
- * requests are the real ones, over the stubbed fetch edge.
+ * D266: how an email goes to Amazon, and what happens when Amazon won't take
+ * it. The requests are the real ones, over the stubbed fetch edge.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getEnv } from "../env";
 import type { Env } from "../env";
-import { deployPostureRefusals } from "../environments/policy";
 import { endpoint, makeHarness } from "../test/billing-support";
 import { eventsCaptured, resetCaptures } from "../test/capture-mock";
 import { rigEnv } from "../test/rig-env";
 import { completeEnv, stubFetch } from "../test/support";
-import { sendEmail } from "./resend";
+import { sendEmail, sendWaitingEmails } from "./send";
 
 vi.mock(import("../observability/capture"), async () =>
   (await import("../test/capture-mock")).captureModuleMock(),
@@ -25,7 +24,6 @@ const env: Env = {
 };
 
 const AMAZON = /^https:\/\/email\.ca-central-1\.amazonaws\.com\/v2\/email\/outbound-emails$/;
-const RESEND = /^https:\/\/api\.resend\.com\/emails/;
 
 const CLAIM = /\/rpc\/api_claim_email_send$/;
 
@@ -39,7 +37,8 @@ function recipient(call: { json: () => unknown }): string {
 }
 
 /** Holds the claims as the database does (supabase/tests/email_sends.test.sql). */
-function world(answers: { amazon?: Answer; resend?: Answer; claim?: Answer; alertsToday?: number } = {}) {
+function world(answers: { amazon?: Answer; claim?: Answer; alertsToday?: number; suppressed?: string[] } = {}) {
+  const waiting: { id: string; message: unknown }[] = [];
   const claims = new Map<string, string>();
   let alerts = answers.alertsToday ?? 0;
   const harness = makeHarness([
@@ -59,19 +58,38 @@ function world(answers: { amazon?: Answer; resend?: Answer; claim?: Answer; aler
       else claims.set(key, id);
       return new Response(null, { status: 204 });
     }),
-    endpoint("GET", /\/rest\/v1\/email_suppressions/, () => []),
+    endpoint("GET", /\/rest\/v1\/email_suppressions/, () => (answers.suppressed ?? []).map((email) => ({ email }))),
+    endpoint("POST", /\/rest\/v1\/waiting_emails/, (call) => {
+      const { message: kept } = call.json() as { message: unknown };
+      waiting.push({ id: `waiting-${waiting.length + 1}`, message: kept });
+      return new Response(null, { status: 201 });
+    }),
+    endpoint("POST", /\/rpc\/api_claim_waiting_emails$/, () => Response.json(waiting)),
+    endpoint("DELETE", /\/rest\/v1\/waiting_emails/, (call) => {
+      const at = waiting.findIndex(({ id }) => call.url.searchParams.get("id") === `eq.${id}`);
+      waiting.splice(at, 1);
+      return new Response(null, { status: 204 });
+    }),
     endpoint("POST", AMAZON, answers.amazon ?? ((call) => ({ MessageId: `amazon:${recipient(call)}` }))),
-    endpoint("POST", RESEND, answers.resend ?? (() => ({ id: "resend-1" }))),
   ]);
   stubFetch(harness.route);
   return {
     amazon: () => harness.callsTo("POST", AMAZON),
-    resend: () => harness.callsTo("POST", RESEND),
     claims: () => harness.callsTo("POST", CLAIM),
+    waiting,
   };
 }
 
 const refusal = (status: number) => () => new Response("refused", { status });
+
+/** Amazon refuses with this answer the first few times, then takes the email. */
+function busyTimes(times: number, status: number): Answer {
+  let left = times;
+  return () => {
+    left -= 1;
+    return left >= 0 ? new Response("busy", { status }) : { MessageId: "amazon-1" };
+  };
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -89,14 +107,13 @@ describe("every email", () => {
     });
 
     expect(result).toEqual({ id: "amazon:dana@example.com" });
-    expect(w.resend()).toHaveLength(0);
     const calls = w.amazon();
     expect(calls.map(recipient).toSorted()).toEqual(["dana@example.com", "sam@example.com"]);
     expect(calls[0].headers.get("authorization")).toMatch(
       /^AWS4-HMAC-SHA256 Credential=sample-id\/\d{8}\/ca-central-1\/ses\/aws4_request, /,
     );
     expect(calls[0].json()).toMatchObject({
-      FromEmailAddress: env.RESEND_FROM,
+      FromEmailAddress: env.EMAIL_FROM,
       ReplyToAddresses: ["support@loonext.com"],
       ConfigurationSetName: "loonext",
       Content: {
@@ -112,29 +129,33 @@ describe("every email", () => {
 
   it("goes to Amazon when a customer can't afford to miss it too, from the address for those", async () => {
     const w = world();
-    await sendEmail({ ...env, RESEND_FROM_CRITICAL: "Loonext <accounts@example.com>" }, { ...message, critical: true });
+    await sendEmail({ ...env, EMAIL_FROM_CRITICAL: "Loonext <accounts@example.com>" }, { ...message, critical: true });
     expect(w.amazon()[0].json()).toMatchObject({ FromEmailAddress: "Loonext <accounts@example.com>" });
-    expect(w.resend()).toHaveLength(0);
   });
 
-  it("goes through Resend when Amazon refuses it, as a paused account does", async () => {
-    const logged = vi.spyOn(console, "error").mockReturnValue();
-    const w = world({ amazon: refusal(400) });
-    await expect(sendEmail(env, message)).resolves.toEqual({ id: "resend-1" });
-    expect(w.resend()).toHaveLength(1);
-    expect(logged).toHaveBeenCalledWith("email-amazon-refused:", expect.stringContaining("HTTP 400"));
+  it.each([429, 500, 503])("is tried again at once when Amazon answers that it is busy (%s)", async (status) => {
+    const w = world({ amazon: busyTimes(2, status) });
+    await expect(sendEmail(env, message)).resolves.toEqual({ id: "amazon-1" });
+    expect(w.amazon()).toHaveLength(3);
+    expect(eventsCaptured("email_sent")).toHaveLength(1);
   });
 
-  it("is not sent a second way when Amazon may have sent it", async () => {
-    const w = world({ amazon: () => { throw new DOMException("The operation timed out.", "TimeoutError"); } });
-    await expect(sendEmail(env, message)).rejects.toThrow("timed out");
-    expect(w.resend()).toHaveLength(0);
-  });
-
-  it("leaves Resend's allowance alone for news the phone also gets", async () => {
+  it("is the caller's to try later when Amazon stays busy", async () => {
     const w = world({ amazon: refusal(429) });
-    await expect(sendEmail(env, { ...message, pushCarriesIt: true })).rejects.toThrow("HTTP 429");
-    expect(w.resend()).toHaveLength(0);
+    await expect(sendEmail(env, { ...message, orThrow: true })).rejects.toThrow("HTTP 429");
+    expect(w.amazon()).toHaveLength(3);
+  });
+
+  it("is refused once, as by a paused account, and the caller hears why", async () => {
+    const w = world({ amazon: refusal(400) });
+    await expect(sendEmail(env, { ...message, orThrow: true })).rejects.toThrow("HTTP 400 — refused");
+    expect(w.amazon()).toHaveLength(1);
+  });
+
+  it("is not sent again when Amazon may have sent it", async () => {
+    const w = world({ amazon: () => { throw new DOMException("The operation timed out.", "TimeoutError"); } });
+    await expect(sendEmail(env, { ...message, orThrow: true })).rejects.toThrow("timed out");
+    expect(w.amazon()).toHaveLength(1);
   });
 
   it("stops alerts at 5,000 a day, and says so once", async () => {
@@ -145,7 +166,6 @@ describe("every email", () => {
     await expect(sendEmail(env, alert)).resolves.toEqual({ id: null });
     await expect(sendEmail(env, alert)).resolves.toEqual({ id: null });
     expect(w.amazon()).toHaveLength(1);
-    expect(w.resend()).toHaveLength(0);
     expect(logged.mock.calls.filter(([key]) => key === "email-alerts-used-up:")).toHaveLength(1);
 
     await expect(sendEmail(env, message)).resolves.toEqual({ id: "amazon:dana@example.com" });
@@ -187,20 +207,12 @@ describe("email that may be tried again", () => {
       amazon: (call) => (recipient(call) === "sam@example.com" && refuseSam
         ? new Response("", { status: 400 })
         : { MessageId: "amazon-1" }),
-      resend: refusal(429),
     });
-    await expect(sendEmail(env, bill)).rejects.toThrow("Resend send failed: HTTP 429");
+    await expect(sendEmail(env, bill)).rejects.toThrow("HTTP 400");
     refuseSam = false;
     await sendEmail(env, bill);
     expect(w.amazon().map(recipient).filter((to) => to === "dana@example.com")).toHaveLength(1);
     expect(w.amazon().map(recipient).filter((to) => to === "sam@example.com")).toHaveLength(2);
-  });
-
-  it("gives Resend a key too when Amazon refuses it", async () => {
-    vi.spyOn(console, "error").mockReturnValue();
-    const w = world({ amazon: refusal(400) });
-    await sendEmail(env, { ...bill, to: "dana@example.com" });
-    expect(w.resend()[0].headers.get("idempotency-key")).toMatch(/^[\da-f]{64}$/);
   });
 
   it("is not repeated at once after a timeout, because it may have arrived", async () => {
@@ -218,20 +230,70 @@ describe("email that may be tried again", () => {
   });
 });
 
-describe("setting it up", () => {
-  it.each(["SES_REGION", "SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY"] as const)(
-    "sends everything through Resend without %s",
-    async (name) => {
-      const w = world();
-      await sendEmail({ ...env, [name]: undefined }, message);
-      expect(w.amazon()).toHaveLength(0);
-      expect(w.resend()).toHaveLength(1);
-    },
-  );
+describe("an email that nobody else tries again", () => {
+  const notice = { ...message, to: ["dana@example.com", "sam@example.com"] };
 
-  it("refuses to start the rig with it, which has no guard for Amazon", () => {
-    expect(deployPostureRefusals({ ...getEnv(rigEnv()), SES_ACCESS_KEY_ID: "sample-id" })).toEqual([
-      "SES_ACCESS_KEY_ID is set, and the rig's email goes through the guard",
+  it("is kept when Amazon refuses it, for the person who didn't get it, and sent later", async () => {
+    const logged = vi.spyOn(console, "error").mockReturnValue();
+    let refuseSam = true;
+    const w = world({
+      amazon: (call) => (recipient(call) === "sam@example.com" && refuseSam
+        ? new Response("", { status: 400 })
+        : { MessageId: "amazon-1" }),
+    });
+    await expect(sendEmail(env, notice)).resolves.toEqual({ id: "amazon-1" });
+    expect(w.waiting).toEqual([{ id: "waiting-1", message: expect.objectContaining({ to: ["sam@example.com"], subject: "Hello" }) }]);
+    expect(logged).toHaveBeenCalledWith("email-kept-for-later:", expect.stringContaining("HTTP 400"));
+
+    // Still refused: it stays, and the job goes on.
+    await sendWaitingEmails(env);
+    expect(w.waiting).toHaveLength(1);
+
+    refuseSam = false;
+    await sendWaitingEmails(env);
+    expect(w.waiting).toEqual([]);
+    expect(w.amazon().map(recipient)).toEqual(["dana@example.com", "sam@example.com", "sam@example.com", "sam@example.com"]);
+    expect(w.amazon().at(-1)?.json()).toEqual(w.amazon().at(-2)?.json());
+  });
+
+  it("is dropped when the address has bounced since", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const suppressed: string[] = [];
+    const w = world({ amazon: refusal(400), suppressed });
+    await expect(sendEmail(env, message)).resolves.toEqual({ id: null });
+    suppressed.push("dana@example.com");
+    await sendWaitingEmails(env);
+    expect(w.waiting).toEqual([]);
+    expect(w.amazon()).toHaveLength(1);
+  });
+
+  it("is never one with a code, an alert or an advert in it", async () => {
+    const w = world({ amazon: refusal(400) });
+    for (const kind of [
+      { orThrow: true },
+      { idempotencyKey: "receipt:1" },
+      { pushCarriesIt: true },
+      { kind: "commercial" as const },
+    ]) {
+      await expect(sendEmail(env, { ...message, ...kind })).rejects.toThrow("HTTP 400");
+    }
+    expect(w.waiting).toEqual([]);
+  });
+});
+
+describe("on the rig", () => {
+  it("goes to the guard with the rig's token, and carries no key of ours", async () => {
+    const rig = getEnv(rigEnv());
+    const guard: Request[] = [];
+    stubFetch(async (url, request) => {
+      if (url.pathname === "/rest/v1/email_suppressions") return Response.json([]);
+      if (url.href !== `${rig.SES_API_BASE}/v2/email/outbound-emails`) return undefined;
+      guard.push(request);
+      return Response.json({ MessageId: "rig-1" });
+    });
+    await expect(sendEmail(rig, message)).resolves.toEqual({ id: "rig-1" });
+    expect(guard.map((request) => request.headers.get("authorization"))).toEqual([
+      `Bearer ${rig.TELNYX_API_KEY}`,
     ]);
   });
 });

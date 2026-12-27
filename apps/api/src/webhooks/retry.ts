@@ -12,12 +12,12 @@ const SHORT_RETRY_MINUTES = 10;
 export const WEBHOOK_REPLAY_LIMIT = EXTENDED_BACKOFF_MINUTES.length + 1;
 export const WEBHOOK_REPLAY_FAMILIES = [
   `attempts.lte.${SHORT_ATTEMPT_LIMIT}`,
-  "provider.in.(stripe,resend)",
+  "provider.eq.stripe",
   ...EXTENDED_TELNYX_PREFIXES.map((prefix) => `event_type.like.${prefix}*`),
 ].join(",");
 
 interface WebhookLedgerEvent {
-  provider: "telnyx" | "stripe" | "resend";
+  provider: "telnyx" | "stripe";
   eventId: string;
   eventType: string;
 }

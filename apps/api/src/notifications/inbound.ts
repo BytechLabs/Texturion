@@ -14,7 +14,7 @@
  * per notification_prefs: a missing row reads as the §6 defaults (true/true).
  * Spam threads never reach here (the RPC reports notify=false for them).
  *
- * CHANNELS: one Resend email per recipient, written in their language, and one Web
+ * CHANNELS: one email per recipient, written in their language, and one Web
  * Push per stored subscription of every push-enabled recipient (payload:
  * contact display name + 80-char snippet + deep link, §8). 404/410 from a
  * push service deletes the dead subscription row.
@@ -31,9 +31,8 @@ import { canTextConversation, listConversationViewers } from "../auth/conversati
 import { MAX_EMAIL_RECIPIENTS_PER_CLAIM } from "../billing/plans";
 import { getDb } from "../db";
 import { emailLayout, escapeHtml } from "../email/html";
-import { RigResendBudgetError, sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
-import { captureEvent, SYSTEM_DISTINCT_ID } from "../observability/capture";
 import { contactDisplayName } from "./contact-name";
 import {
   loadConversationPrefs,
@@ -335,14 +334,7 @@ export async function notifyInboundMessage(
         });
       }));
       for (const result of sends) {
-        if (result.status !== "rejected") continue;
-        if (result.reason instanceof RigResendBudgetError) {
-          void captureEvent(env, "rig_resend_budget_refused", SYSTEM_DISTINCT_ID, {
-            operation: "inbound-notification",
-          });
-        } else {
-          emailFailures.push(result.reason);
-        }
+        if (result.status === "rejected") emailFailures.push(result.reason);
       }
     } catch (error) {
       emailFailures.push(error);

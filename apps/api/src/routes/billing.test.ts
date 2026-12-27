@@ -14,6 +14,7 @@ import type { Env } from "../env";
 import { ApiError, errorResponse } from "../http/errors";
 import { countResponse, endpoint, makeHarness } from '../test/billing-support';
 import type { Harness, StubEndpoint } from '../test/billing-support';
+import { AMAZON_EMAIL, emailIn } from "../test/email-support";
 import { completeEnv, stubFetch } from "../test/support";
 
 const env = completeEnv();
@@ -1086,8 +1087,8 @@ describe("POST /v1/billing/money-back", () => {
       })),
       endpoint("GET", /auth\/v1\/admin\/users/, () => ({ id: USER_ID, email: "dana@crew.test" })),
       endpoint("PATCH", COMPANIES, () => (options.claimed === false ? [] : [{ id: COMPANY_ID }])),
-      endpoint("POST", /api\.resend\.com/, () =>
-        options.emailFails ? Response.json({ message: "boom" }, { status: 500 }) : { id: "email_1" }),
+      endpoint("POST", AMAZON_EMAIL, () =>
+        options.emailFails ? Response.json({ message: "boom" }, { status: 400 }) : { MessageId: "email_1" }),
       endpoint("POST", /rest\/v1\/audit_log/, () => new Response(null, { status: 201 })),
     ]);
   }
@@ -1101,8 +1102,8 @@ describe("POST /v1/billing/money-back", () => {
     expect(claim.json()).toEqual({ money_back_asked_at: money_back.asked_at });
     expect(claim.url.searchParams.get("id")).toBe(`eq.${COMPANY_ID}`);
     expect(claim.url.searchParams.get("money_back_asked_at")).toBe("is.null");
-    const [mail] = harness.callsTo("POST", /api\.resend\.com/);
-    expect(mail.json()).toMatchObject({
+    const [mail] = harness.callsTo("POST", AMAZON_EMAIL);
+    expect(emailIn(mail.json())).toMatchObject({
       to: ["support@loonext.com"],
       reply_to: "dana@crew.test",
       subject: "Money back: Ace Plumbing",
@@ -1127,16 +1128,16 @@ describe("POST /v1/billing/money-back", () => {
   it("sends one request however often it is pressed", async () => {
     const again = world({ asked: new Date().toISOString() });
     expect((await post("/v1/billing/money-back", undefined, again)).status).toBe(200);
-    expect(again.callsTo("POST", /api\.resend\.com/)).toEqual([]);
+    expect(again.callsTo("POST", AMAZON_EMAIL)).toEqual([]);
 
     const raced = world({ claimed: false });
     expect((await post("/v1/billing/money-back", undefined, raced)).status).toBe(200);
-    expect(raced.callsTo("POST", /api\.resend\.com/)).toEqual([]);
+    expect(raced.callsTo("POST", AMAZON_EMAIL)).toEqual([]);
   });
 
   it("does not look asked for when the email did not go out", async () => {
     const harness = world({ emailFails: true });
-    await expect(post("/v1/billing/money-back", undefined, harness)).rejects.toThrow("Resend");
+    await expect(post("/v1/billing/money-back", undefined, harness)).rejects.toThrow("Amazon");
     const writes = harness.callsTo("PATCH", COMPANIES);
     expect(writes).toHaveLength(2);
     expect(writes[1].json()).toEqual({ money_back_asked_at: null });

@@ -38,22 +38,22 @@ describe("origin normalization (trailing slash)", () => {
   });
 });
 
-describe("RESEND_REPLY_TO (optional)", () => {
+describe("EMAIL_REPLY_TO (optional)", () => {
   it("parses when unset (no Reply-To sent — pre-hardening behavior)", () => {
     const env = getEnv(bindings());
-    expect(env.RESEND_REPLY_TO).toBeUndefined();
+    expect(env.EMAIL_REPLY_TO).toBeUndefined();
   });
 
   it("round-trips a configured value", () => {
     const env = getEnv(
-      bindings({ RESEND_REPLY_TO: "Loonext Support <support@loonext.com>" }),
+      bindings({ EMAIL_REPLY_TO: "Loonext Support <support@loonext.com>" }),
     );
-    expect(env.RESEND_REPLY_TO).toBe("Loonext Support <support@loonext.com>");
+    expect(env.EMAIL_REPLY_TO).toBe("Loonext Support <support@loonext.com>");
   });
 
   it("rejects an empty string, naming the key", () => {
-    expect(() => getEnv(bindings({ RESEND_REPLY_TO: "" }))).toThrow(
-      /RESEND_REPLY_TO/,
+    expect(() => getEnv(bindings({ EMAIL_REPLY_TO: "" }))).toThrow(
+      /EMAIL_REPLY_TO/,
     );
   });
 });

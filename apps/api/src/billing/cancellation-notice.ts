@@ -19,7 +19,7 @@ import type Stripe from "stripe";
 
 import { recordAudit } from "../audit/log";
 import { emailLayout, escapeHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { reportHandledFailure } from "../observability/capture";
 import { pushConsequentialNotice } from "./consequential-push";
 import { SUBSCRIPTION_NOTICE_COPY } from "./subscription-notice-copy";

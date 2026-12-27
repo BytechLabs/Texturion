@@ -4,6 +4,7 @@ import { remindAbandonedCheckout } from "./checkout-recovery";
 import type { Stripe } from "./stripe";
 import { supabaseStub } from "../test/routes-harness";
 import { completeEnv, stubFetch } from "../test/support";
+import { EMAIL_URL, sendKey, sentEmail } from "../test/email-support";
 
 const ADDRESS = "1 Example Street, Toronto ON M5V 1A1";
 const COMPANY_ID = "f7c901a2-4dd2-4fff-9c35-2f781f4c6f26";
@@ -75,16 +76,19 @@ function setup({ consent = true, failFirstSend = false } = {}) {
     return [{ id: COMPANY_ID }];
   });
 
+  const claims = () => sb.find("POST", "/rest/v1/rpc/api_claim_email_send").map((call) => call.body);
+  sb.on("POST", "/rest/v1/rpc/api_claim_email_send", () => null);
+  sb.on("POST", "/rest/v1/rpc/api_finish_email_send", () => null);
   const sent: Request[] = [];
   stubFetch((url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
+    if (url.href !== EMAIL_URL) return undefined;
     sent.push(request.clone());
     if (failFirstSend && sent.length === 1) {
-      return Response.json({ message: `Failed delivery for ${EMAIL}` }, { status: 500 });
+      return Response.json({ message: `Failed delivery for ${EMAIL}` }, { status: 400 });
     }
-    return Response.json({ id: "email_1" });
+    return Response.json({ MessageId: "email_1" });
   }, sb.route);
-  return { env, sb, sent };
+  return { env, sb, sent, claims };
 }
 
 describe("checkout recovery reminder", () => {
@@ -113,21 +117,15 @@ describe("checkout recovery reminder", () => {
   });
 
   it("sends a localized reminder with sender details and one-click unsubscribe once", async () => {
-    const { env, sent } = setup();
+    const { env, sent, claims } = setup();
     const session = expiredSession();
 
     await Promise.all([remindAbandonedCheckout(env, session), remindAbandonedCheckout(env, session)]);
     await remindAbandonedCheckout(env, { ...session, id: "cs_expired_again" });
 
     expect(sent).toHaveLength(1);
-    expect(sent[0].headers.get("Idempotency-Key")).toBe(`checkout-recovery:${COMPANY_ID}:${session.id}`);
-    const mail = await sent[0].json<{
-      to: string[];
-      subject: string;
-      text: string;
-      html: string;
-      headers: Record<string, string>;
-    }>();
+    expect(claims()).toEqual([{ p_key: sendKey(`checkout-recovery:${COMPANY_ID}:${session.id}`, EMAIL) }]);
+    const mail = await sentEmail(sent[0]);
     expect(mail.to).toEqual([EMAIL]);
     expect(mail.subject).toBe("Terminez votre inscription à Loonext");
     for (const part of [mail.text, mail.html]) {
@@ -143,7 +141,7 @@ describe("checkout recovery reminder", () => {
   });
 
   it("releases a failed send for retry without logging provider response details", async () => {
-    const { env, sb, sent } = setup({ failFirstSend: true });
+    const { env, sb, sent, claims } = setup({ failFirstSend: true });
     const session = expiredSession();
 
     await expect(remindAbandonedCheckout(env, session)).rejects.toThrow(
@@ -153,6 +151,7 @@ describe("checkout recovery reminder", () => {
 
     expect(sb.find("PATCH", "/rest/v1/companies")).toHaveLength(3);
     expect(sent).toHaveLength(2);
-    expect(sent[1].headers.get("Idempotency-Key")).toBe(sent[0].headers.get("Idempotency-Key"));
+    const [first, second] = claims();
+    expect(second).toEqual(first);
   });
 });

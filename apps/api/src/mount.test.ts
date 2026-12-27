@@ -66,6 +66,7 @@ import {
   sweepStaleCalls,
   sweepWebhookEvents,
 } from "./messaging/crons";
+import { sendWaitingEmails } from "./email/send";
 import { runWebhookDisableEmails } from "./webhooks/disable-notice";
 import { deliverStateTransitions } from "./analytics/state-transition-outbox";
 import { deliverOutboundWebhooks, pruneWebhookDeliveries } from "./webhooks/outbound-deliver";
@@ -525,6 +526,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       runCalendarSyncJob,
       processCustomerErasures,
       runWebhookDisableEmails,
+      sendWaitingEmails,
       sendSecondFactorNotices,
       closeEndedSessions,
       deliverStateTransitions,

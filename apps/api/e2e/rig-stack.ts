@@ -8,7 +8,7 @@
  * loopback port, with:
  *
  *   - its own Ed25519 webhook key, so the driver can sign what it sends;
- *   - the fake Telnyx, Resend and Stripe servers of the launch-pass harness as
+ *   - the fake Telnyx, Amazon and Stripe servers of the launch-pass harness as
  *     its vendors, so nothing it does leaves the machine;
  *   - the rig's local Supabase stack as its database, so the database half of
  *     the path is the rig's own PostgREST, pool and Postgres;
@@ -33,8 +33,8 @@ import { join } from "node:path";
 import { generateVapidPair } from "../src/test/vapid-keys";
 import { startFakeJwks } from './fake-jwks';
 import type { JwksAuth } from './fake-jwks';
-import { startFakeResend } from './fake-resend';
-import type { FakeResend } from './fake-resend';
+import { startFakeAmazon } from './fake-amazon';
+import type { FakeAmazon } from './fake-amazon';
 import { startFakeStripe } from './fake-stripe';
 import type { FakeStripe } from './fake-stripe';
 import { startFakeTelnyx } from './fake-telnyx';
@@ -73,7 +73,7 @@ export interface RigStack {
   origin: string;
   runId: string;
   telnyx: FakeTelnyx;
-  resend: FakeResend;
+  amazon: FakeAmazon;
   stripe: FakeStripe;
   jwks: JwksAuth;
   token(sub: string): Promise<string>;
@@ -189,10 +189,10 @@ async function sign(privateKey: CryptoKey, body: string) {
 export async function startRigStack(): Promise<RigStack> {
   await assertRigVm();
 
-  const [telnyx, stripe, resend, jwks] = await Promise.all([
+  const [telnyx, stripe, amazon, jwks] = await Promise.all([
     startFakeTelnyx(),
     startFakeStripe(),
-    startFakeResend(),
+    startFakeAmazon(),
     startFakeJwks(),
   ]);
   const runId = `rig_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -215,10 +215,12 @@ export async function startRigStack(): Promise<RigStack> {
     TELNYX_WEBRTC_CONNECTION_ID: "3000000000000000002",
     STRIPE_SECRET_KEY: "sk_test_rig_load",
     STRIPE_WEBHOOK_SECRET: "whsec_rig_load",
-    RESEND_API_KEY: "re_rig_load",
+    SES_REGION: "us-east-2",
+    SES_ACCESS_KEY_ID: "e2e-sample-id",
+    SES_SECRET_ACCESS_KEY: "e2e-sample-secret",
     APP_ORIGIN: "https://app.example.test",
     API_ORIGIN: "https://api.example.test",
-    RESEND_FROM: "Loonext <notifications@example.test>",
+    EMAIL_FROM: "Loonext <notifications@example.test>",
     VAPID_PUBLIC_KEY: vapid.publicKey,
     VAPID_PRIVATE_KEY: vapid.privateKey,
     STRIPE_STARTER_PRICE_ID: "price_starter_licensed_0001",
@@ -229,7 +231,7 @@ export async function startRigStack(): Promise<RigStack> {
     STRIPE_SMS_METER_EVENT_NAME: "sms_segments",
     TELNYX_API_BASE: telnyx.origin,
     STRIPE_API_BASE: stripe.origin,
-    RESEND_API_BASE: resend.origin,
+    SES_API_BASE: amazon.origin,
   };
   writeFileSync(
     join(dir, ".dev.vars"),
@@ -311,7 +313,7 @@ export async function startRigStack(): Promise<RigStack> {
         // already gone
       }
     }
-    await Promise.allSettled([telnyx.close(), stripe.close(), resend.close(), jwks.close()]);
+    await Promise.allSettled([telnyx.close(), stripe.close(), amazon.close(), jwks.close()]);
     rmSync(dir, { recursive: true, force: true });
   };
 
@@ -401,7 +403,7 @@ export async function startRigStack(): Promise<RigStack> {
     origin,
     runId,
     telnyx,
-    resend,
+    amazon,
     stripe,
     jwks,
     token: (sub) => jwks.token({ sub, issuer }),

@@ -155,7 +155,7 @@ declare
     'calendar_connections', 'oauth_states', 'calendar_grant_revocations',
     -- §5 operational data with an identifier attached
     'prepayments', 'referrals',
-    'email_events', 'email_suppressions', 'email_ledger', 'email_sends', 'public_link_access',
+    'email_events', 'email_suppressions', 'email_ledger', 'email_sends', 'waiting_emails', 'public_link_access',
     'public_links', 'webhook_events',
     -- #243: the outbound half. `webhook_deliveries` is `webhook_events` facing
     -- the other way and carries the same content, so it is classified beside it

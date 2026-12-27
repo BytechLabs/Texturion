@@ -18,13 +18,13 @@
  *
  * NOTHING HERE CAN FAIL A DELETION. Every send goes through
  * {@link sendDeletionEmail}, which reports the error to PostHog. A deletion
- * that reversed itself because Resend was down would be the worse bug by far:
+ * that reversed itself because email was down would be the worse bug by far:
  * the customer asked to leave, and telling them about it is our problem.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { emailLayout, escapeHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 import { captureException, workerEnv } from "../observability/capture";
 

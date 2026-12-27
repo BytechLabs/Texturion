@@ -1,7 +1,7 @@
 /**
  * §8 notification pipeline suite: audience resolution (assignee vs all active
  * members, deactivated-assignee fallback), per-user notification_prefs
- * filtering (missing rows read as the §6 defaults), one Resend email per
+ * filtering (missing rows read as the §6 defaults), one email per
  * trigger, one Web Push per stored subscription, dead-endpoint cleanup on
  * 410, and never-silent failure aggregation. Only global fetch is stubbed.
  */
@@ -15,7 +15,7 @@ import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
 import { notificationSnippet, notifyInboundMessage } from "./inbound";
 import { deliverSavedInboundAlert } from "./pending-inbound";
-import { resendAnswer, sentTogether } from "../test/resend-support";
+import { addSent, EMAIL_URL, sentEmail } from "../test/email-support";
 
 const env = completeEnv();
 const COMPANY_ID = "cccccccc-0000-4000-8000-00000000000c";
@@ -32,7 +32,7 @@ afterEach(() => {
 
 interface World {
   sb: SupabaseStub;
-  resend: { calls: unknown[] };
+  email: { calls: unknown[] };
   push: { calls: { url: string; status: number }[] };
   routes: FetchRoute[];
 }
@@ -121,12 +121,11 @@ function buildWorld(options: {
     return { id: userId, email: `${userId}@team.example` };
   });
 
-  const resendCalls: unknown[] = [];
-  const resendRoute: FetchRoute = async (url, request) => {
-    if (!url.href.startsWith("https://api.resend.com/emails")) return undefined;
-    const body = await request.clone().json<{ to: string[] } | { to: string[] }[]>();
-    resendCalls.push(sentTogether(body));
-    return Response.json(resendAnswer(body));
+  const sent: { to: string[]; subject: string; text: string }[] = [];
+  const emailRoute: FetchRoute = async (url, request) => {
+    if (url.href !== EMAIL_URL) return undefined;
+    addSent(sent, await sentEmail(request));
+    return Response.json({ MessageId: "email_1" });
   };
 
   const pushCalls: { url: string; status: number }[] = [];
@@ -139,9 +138,9 @@ function buildWorld(options: {
 
   return {
     sb,
-    resend: { calls: resendCalls },
+    email: { calls: sent },
     push: { calls: pushCalls },
-    routes: [sb.route, resendRoute, pushRoute],
+    routes: [sb.route, emailRoute, pushRoute],
   };
 }
 
@@ -220,7 +219,7 @@ describe("notifyInboundMessage (§8)", () => {
     await notifyInboundMessage(env, { ...INPUT, beforeSend });
 
     expect(beforeSend).toHaveBeenCalledTimes(2);
-    expect(recovered.resend.calls).toHaveLength(1);
+    expect(recovered.email.calls).toHaveLength(1);
   });
 
   it("unassigned: one email to every active member (defaults when prefs rows are missing)", async () => {
@@ -229,8 +228,8 @@ describe("notifyInboundMessage (§8)", () => {
 
     await notifyInboundMessage(env, INPUT);
 
-    expect(world.resend.calls).toHaveLength(1);
-    const email = world.resend.calls[0] as {
+    expect(world.email.calls).toHaveLength(1);
+    const email = world.email.calls[0] as {
       to: string[];
       subject: string;
       text: string;
@@ -254,8 +253,8 @@ describe("notifyInboundMessage (§8)", () => {
     await notifyInboundMessage(env, { ...INPUT, body: "", mediaCount: 1, beforeSend });
 
     expect(beforeSend).toHaveBeenCalledOnce();
-    expect(world.resend.calls).toHaveLength(2);
-    expect(world.resend.calls).toEqual(expect.arrayContaining([
+    expect(world.email.calls).toHaveLength(2);
+    expect(world.email.calls).toEqual(expect.arrayContaining([
       expect.objectContaining({
         to: [`${OWNER}@team.example`],
         subject: "Nouveau texto de Dana Smith",
@@ -277,7 +276,7 @@ describe("notifyInboundMessage (§8)", () => {
 
     await notifyInboundMessage(env, INPUT);
 
-    const email = world.resend.calls[0] as {
+    const email = world.email.calls[0] as {
       text: string;
       html: string;
       headers?: Record<string, string>;
@@ -298,7 +297,7 @@ describe("notifyInboundMessage (§8)", () => {
 
     await notifyInboundMessage(env, INPUT);
 
-    const email = world.resend.calls[0] as { to: string[] };
+    const email = world.email.calls[0] as { to: string[] };
     expect(email.to).toEqual([`${MEMBER}@team.example`]);
     // Push subscriptions were queried for the assignee only.
     const [subsCall] = world.sb.find("GET", "/rest/v1/push_subscriptions");
@@ -318,7 +317,7 @@ describe("notifyInboundMessage (§8)", () => {
 
     await notifyInboundMessage(env, INPUT);
 
-    const email = world.resend.calls[0] as { to: string[] };
+    const email = world.email.calls[0] as { to: string[] };
     expect(email.to).toEqual([`${OWNER}@team.example`]);
   });
 
@@ -331,7 +330,7 @@ describe("notifyInboundMessage (§8)", () => {
 
     await notifyInboundMessage(env, INPUT);
 
-    const email = world.resend.calls[0] as { to: string[] };
+    const email = world.email.calls[0] as { to: string[] };
     expect(email.to).toEqual([`${MEMBER}@team.example`]);
   });
 
@@ -344,7 +343,7 @@ describe("notifyInboundMessage (§8)", () => {
     stubFetch(...world.routes);
 
     await notifyInboundMessage(env, INPUT);
-    const email = world.resend.calls[0] as { to: string[] };
+    const email = world.email.calls[0] as { to: string[] };
     expect(email.to).toHaveLength(2);
   });
 
@@ -356,7 +355,7 @@ describe("notifyInboundMessage (§8)", () => {
     stubFetch(...world.routes);
 
     await notifyInboundMessage(env, INPUT);
-    expect(world.resend.calls).toHaveLength(0);
+    expect(world.email.calls).toHaveLength(0);
     expect(world.push.calls).toHaveLength(0);
     // With push disabled for the whole audience, subscriptions are not read.
     expect(world.sb.find("GET", "/rest/v1/push_subscriptions")).toHaveLength(0);
@@ -402,19 +401,19 @@ describe("notifyInboundMessage (§8)", () => {
     stubFetch(...world.routes);
 
     await expect(notifyInboundMessage(env, INPUT)).rejects.toThrow(/1 push and 0 email/);
-    expect(world.resend.calls).toHaveLength(1); // email still went out
+    expect(world.email.calls).toHaveLength(1); // email still went out
   });
 
-  it("keeps the Chrome subscription and records no failure for the rig's transport and mail limits", async () => {
-    const rigEnv = { ...env, DEPLOY_ENV: "rig" as const, RESEND_API_BASE: "https://edge.example.test/g/resend" };
+  it("keeps the Chrome subscription and records no failure for the rig's transport limits", async () => {
+    const rigEnv = { ...env, DEPLOY_ENV: "rig" as const, SES_API_BASE: "https://edge.example.test/g/email" };
     const world = buildWorld({ members: [OWNER], subscriptions: [await subscriptionFor(OWNER, "chrome")] });
-    const budgetRefusal = vi.fn(async (url: URL) => url.href === `${rigEnv.RESEND_API_BASE}/emails`
-      ? new Response(null, { status: 429, headers: { "x-rig-refused-by": "budget.resend_day" } })
+    const guard = vi.fn(async (url: URL) => url.href.startsWith(rigEnv.SES_API_BASE)
+      ? Response.json({ MessageId: "email_1" })
       : undefined);
-    stubFetch(...world.routes, budgetRefusal);
+    stubFetch(...world.routes, guard);
 
     await expect(notifyInboundMessage(rigEnv, INPUT)).resolves.toBeUndefined();
-    expect(budgetRefusal).toHaveBeenCalledWith(new URL(`${rigEnv.RESEND_API_BASE}/emails`), expect.any(Request));
+    expect(guard).toHaveBeenCalledWith(new URL(`${rigEnv.SES_API_BASE}/v2/email/outbound-emails`), expect.any(Request));
     expect(world.push.calls).toHaveLength(0);
     expect(world.sb.find("DELETE", "/rest/v1/push_subscriptions")).toHaveLength(0);
   });
@@ -424,7 +423,7 @@ describe("notifyInboundMessage (§8)", () => {
     stubFetch(...world.routes);
 
     await notifyInboundMessage(env, INPUT);
-    expect(world.resend.calls).toHaveLength(0);
+    expect(world.email.calls).toHaveLength(0);
     expect(world.push.calls).toHaveLength(0);
     expect(world.sb.find("GET", "/rest/v1/company_members")).toHaveLength(0);
   });
@@ -437,7 +436,7 @@ describe("notifyInboundMessage (§8)", () => {
 
     const [members] = world.sb.find("GET", "/rest/v1/company_members");
     expect(members.url.searchParams.get("companies.deleted_at")).toBe("is.null");
-    expect(world.resend.calls).toHaveLength(0);
+    expect(world.email.calls).toHaveLength(0);
     expect(world.push.calls).toHaveLength(0);
   });
 });
@@ -506,7 +505,7 @@ describe("notifyInboundMessage — native device push (#151)", () => {
       body: "Open the conversation to review the request.",
       url: `${env.APP_ORIGIN}/inbox/${CONVERSATION_ID}`,
     });
-    expect(world.resend.calls).toHaveLength(0);
+    expect(world.email.calls).toHaveLength(0);
   });
 
   it("skips the token query entirely (no-op) when FCM is not configured", async () => {
@@ -603,7 +602,7 @@ describe("notifyInboundMessage — native device push (#151)", () => {
 
     expect(service.sends).toHaveLength(1);
     expect(world.sb.find("DELETE", "/rest/v1/device_push_tokens")).toHaveLength(1);
-    expect(world.resend.calls).toHaveLength(1);
+    expect(world.email.calls).toHaveLength(1);
   });
 
   it("collects native-push failures and throws (never silent), after email + web push", async () => {
@@ -618,7 +617,7 @@ describe("notifyInboundMessage — native device push (#151)", () => {
     await expect(notifyInboundMessage(fcmEnv(account), INPUT)).rejects.toThrow(
       /delivery step\(s\) failed/,
     );
-    expect(world.resend.calls).toHaveLength(1); // email still went out
+    expect(world.email.calls).toHaveLength(1); // email still went out
   });
 });
 
@@ -638,7 +637,7 @@ describe("an emergency reply is escalated, not threaded (#414)", () => {
 
     await notifyInboundMessage(env, EMERGENCY);
 
-    const email = world.resend.calls[0] as { to: string[] };
+    const email = world.email.calls[0] as { to: string[] };
     expect(email.to.length).toBeGreaterThan(1);
     expect(pushedTo(world)).toEqual(expect.arrayContaining([`in.(${MEMBER})`, `in.(${OWNER})`]));
   });
@@ -657,7 +656,7 @@ describe("an emergency reply is escalated, not threaded (#414)", () => {
 
     await notifyInboundMessage(fcmEnv(account), EMERGENCY);
 
-    const email = world.resend.calls[0] as { subject: string };
+    const email = world.email.calls[0] as { subject: string };
     expect(email.subject).toContain("EMERGENCY");
     const data = service.sends[0].message.data as Record<string, string>;
     expect(data.title).toContain("EMERGENCY");
@@ -757,7 +756,7 @@ describe("an emergency reply is escalated, not threaded (#414)", () => {
 
     await notifyInboundMessage(env, INPUT);
 
-    const email = world.resend.calls[0] as { to: string[]; subject: string };
+    const email = world.email.calls[0] as { to: string[]; subject: string };
     expect(email.to).toEqual([`${MEMBER}@team.example`]);
     expect(email.subject).not.toContain("EMERGENCY");
   });
@@ -845,7 +844,7 @@ describe("#694 mute and follow on the inbound audience", () => {
 
     await notifyInboundMessage(env, INPUT);
 
-    const email = world.resend.calls[0] as { to: string[] };
+    const email = world.email.calls[0] as { to: string[] };
     expect(email.to).toEqual([`${OWNER}@team.example`]);
     expect(pushedTo(world)).toEqual([`in.(${OWNER})`]);
   });
@@ -858,7 +857,7 @@ describe("#694 mute and follow on the inbound audience", () => {
 
     await notifyInboundMessage(env, INPUT);
 
-    expect((world.resend.calls[0] as { to: string[] }).to).toEqual([
+    expect((world.email.calls[0] as { to: string[] }).to).toEqual([
       `${OWNER}@team.example`,
     ]);
   });
@@ -871,7 +870,7 @@ describe("#694 mute and follow on the inbound audience", () => {
 
     await notifyInboundMessage(env, INPUT);
 
-    expect((world.resend.calls[0] as { to: string[] }).to.toSorted()).toEqual(
+    expect((world.email.calls[0] as { to: string[] }).to.toSorted()).toEqual(
       [`${OWNER}@team.example`, `${MEMBER}@team.example`].toSorted(),
     );
   });
@@ -885,7 +884,7 @@ describe("#694 mute and follow on the inbound audience", () => {
 
     await notifyInboundMessage(env, INPUT);
 
-    expect(world.resend.calls).toHaveLength(0);
+    expect(world.email.calls).toHaveLength(0);
   });
 
   it("a follower of an assigned thread is told as well as the assignee", async () => {
@@ -897,7 +896,7 @@ describe("#694 mute and follow on the inbound audience", () => {
 
     await notifyInboundMessage(env, INPUT);
 
-    expect((world.resend.calls[0] as { to: string[] }).to.toSorted()).toEqual(
+    expect((world.email.calls[0] as { to: string[] }).to.toSorted()).toEqual(
       [`${OWNER}@team.example`, `${MEMBER}@team.example`].toSorted(),
     );
     expect(pushedTo(world)).toEqual(expect.arrayContaining([`in.(${MEMBER})`, `in.(${OWNER})`]));
@@ -912,7 +911,7 @@ describe("#694 mute and follow on the inbound audience", () => {
 
     await notifyInboundMessage(env, INPUT);
 
-    expect((world.resend.calls[0] as { to: string[] }).to).toEqual([
+    expect((world.email.calls[0] as { to: string[] }).to).toEqual([
       `${MEMBER}@team.example`,
     ]);
   });
@@ -930,7 +929,7 @@ describe("#694 mute and follow on the inbound audience", () => {
 
     await notifyInboundMessage(env, INPUT);
 
-    expect((world.resend.calls[0] as { to: string[] }).to).toEqual([
+    expect((world.email.calls[0] as { to: string[] }).to).toEqual([
       `${OWNER}@team.example`,
     ]);
   });
@@ -943,7 +942,7 @@ describe("#694 mute and follow on the inbound audience", () => {
 
     await notifyInboundMessage(env, { ...INPUT, body: "URGENT no heat", emergency: true });
 
-    expect((world.resend.calls[0] as { to: string[] }).to.toSorted()).toEqual(
+    expect((world.email.calls[0] as { to: string[] }).to.toSorted()).toEqual(
       [`${OWNER}@team.example`, `${MEMBER}@team.example`].toSorted(),
     );
   });
@@ -953,6 +952,6 @@ describe("#694 mute and follow on the inbound audience", () => {
     stubFetch(...world.routes);
 
     await expect(notifyInboundMessage(env, INPUT)).rejects.toThrow("conversation prefs lookup failed: boom");
-    expect(world.resend.calls).toHaveLength(0);
+    expect(world.email.calls).toHaveLength(0);
   });
 });

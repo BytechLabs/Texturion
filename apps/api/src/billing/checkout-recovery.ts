@@ -2,7 +2,7 @@ import { LEGAL_ENTITY_NAME, MAILING_ADDRESS, SUPPORT_EMAIL } from "@loonext/shar
 
 import { getDb } from "../db";
 import { escapeHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 import { oneClickUnsubscribeUrl, unsubscribeUrl } from "../marketing/comparison-email";
 import type { Stripe } from "./stripe";

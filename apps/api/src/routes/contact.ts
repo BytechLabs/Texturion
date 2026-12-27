@@ -15,7 +15,7 @@
  *   4. DAILY CAP — api_claim_contact_message (guarded-claim: advisory-lock
  *      re-count + insert in one RPC) stores the submission append-only in
  *      contact_messages and enforces a GLOBAL 20/day backstop, so a bot army
- *      can never run up the Resend bill (cost-protection mandate). One
+ *      can never run up the email bill (cost-protection mandate). One
  *      connection gets only a share of that day.
  *
  * A claimed submission is forwarded to the support inbox with
@@ -32,7 +32,7 @@ import { z } from "zod";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { emailLayout, escapeHtml, renderEmailHtml, toHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { getEnv } from "../env";
 import { errorResponse } from "../http/errors";
 import { verifyTurnstile } from "../http/turnstile";
@@ -48,7 +48,7 @@ export const CONTACT_INBOX = "support@loonext.com";
 
 /**
  * Global daily backstop on stored-and-emailed submissions. 20/day is far
- * above launch-volume contact traffic while capping the worst-case Resend
+ * above launch-volume contact traffic while capping the worst-case email
  * spend of a distributed bot run at 40 emails/day.
  */
 export const CONTACT_DAILY_CAP = 20;
@@ -223,6 +223,7 @@ contactRoutes.post("/contact", async (c) => {
         : `Contact form: ${body.name}`,
     text: supportText(body, ip),
     html: supportHtml(body, ip),
+    orThrow: true,
   });
 
   // Acknowledge the submitter, best-effort: the submission is stored and

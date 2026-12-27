@@ -58,7 +58,7 @@ describe("wrangler.jsonc", () => {
     expect(wrangler.version_metadata).toEqual({ binding: "CF_VERSION_METADATA" });
   });
 
-  it("binds the edge's EdgeForGuard entrypoint, the mailbox status the Resend rules read", () => {
+  it("binds the edge's EdgeForGuard entrypoint, the mailbox status the email rules read", () => {
     expect(wrangler.services).toEqual([{ binding: "EDGE", service: "loonext-rig-edge", entrypoint: EDGE_GUARD_ENTRYPOINT }]);
   });
 
@@ -92,7 +92,7 @@ describe("wrangler.jsonc", () => {
 
   it("commits no secret, edge origin or mailbox", () => {
     const vars = (wrangler.vars ?? {}) as Record<string, string>;
-    for (const name of ["TELNYX_API_KEY", "RESEND_API_KEY", "FCM_SERVICE_ACCOUNT_JSON", "POSTHOG_PROJECT_KEY", "EDGE_ORIGIN", "ROBOT_MAILBOX"]) {
+    for (const name of ["TELNYX_API_KEY", "SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY", "FCM_SERVICE_ACCOUNT_JSON", "POSTHOG_PROJECT_KEY", "EDGE_ORIGIN", "ROBOT_MAILBOX"]) {
       expect(vars[name], name).toBeUndefined();
     }
   });

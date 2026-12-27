@@ -95,10 +95,10 @@ export const TENANTS = [
 ];
 
 /**
- * Where every member's mail lands: Resend's test sink, which the guard allows
- * and which costs the sending domain nothing. Auth mail goes to the stack's
+ * Where every member's mail lands: Amazon's mailbox simulator, which the guard
+ * allows and which costs the sending domain nothing. Auth mail goes to the stack's
  * Mailpit whatever the address.
  */
 export function memberEmail(tenantKey, memberKey) {
-  return `delivered+rig-${tenantKey}-${memberKey}@resend.dev`;
+  return `success+rig-${tenantKey}-${memberKey}@simulator.amazonses.com`;
 }

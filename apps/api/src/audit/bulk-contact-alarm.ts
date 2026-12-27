@@ -36,7 +36,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 import { afterResponse } from "../http/after-response";
 import { captureException } from "../observability/capture";
@@ -82,9 +82,9 @@ export const BULK_CONTACT_ALARM_MIN_ROWS = 25;
  * Fire-and-forget: schedules the alarm and returns immediately.
  *
  * The export route streams a CSV a person is waiting on, and this does a
- * company read, two auth lookups and a Resend call. Awaiting all of that before
+ * company read, two auth lookups and an email send. Awaiting all of that before
  * the first byte would make every export slower for everybody so that a rare
- * email arrives a second sooner — and a Resend outage would turn a working
+ * email arrives a second sooner — and an email outage would turn a working
  * download into a timeout. `waitUntil` is the Workers answer: the response goes
  * now, the mail goes after.
  */

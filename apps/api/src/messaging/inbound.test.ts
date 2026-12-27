@@ -20,6 +20,7 @@ import type { Stub, StubCall } from '../test/messaging-support';
 import { completeEnv, requireString, stubFetch } from '../test/support';
 import { handleInboundMessage } from "./inbound";
 import type { TelnyxEvent } from "./types";
+import { EMAIL_URL, emailIn } from "../test/email-support";
 
 const env: Env = completeEnv();
 const COMPANY_ID = "cccccccc-0000-4000-8000-00000000000c";
@@ -185,11 +186,11 @@ function adminUserStub(): Stub {
   );
 }
 
-function resendStub(): Stub {
+function emailStub(): Stub {
   return stubRoute(
     (url, request) =>
-      request.method === "POST" && url.href === "https://api.resend.com/emails",
-    () => ({ id: "email_1" }),
+      request.method === "POST" && url.href === EMAIL_URL,
+    () => ({ MessageId: "email_1" }),
   );
 }
 
@@ -693,20 +694,20 @@ describe("handleInboundMessage — notify runs before media download", () => {
     const prefs = stubRoute(restMatch(env, "GET", "notification_prefs"), () =>
       prefsAvailable ? [] : Response.json({ message: "preferences unavailable" }, { status: 500 }),
     );
-    const resend = resendStub();
-    serve(numberStub(), thread, claim, conversation, membersStub(), memberPrefsStub(), prefs, adminUserStub(), resend);
+    const emails = emailStub();
+    serve(numberStub(), thread, claim, conversation, membersStub(), memberPrefsStub(), prefs, adminUserStub(), emails);
 
     const event = inboundEvent({ text: "Can you repair my sink?" });
     await expect(handleInboundMessage(env, event)).rejects.toThrow("preferences unavailable");
     expect(claim.calls).toHaveLength(0);
-    expect(resend.calls).toHaveLength(0);
+    expect(emails.calls).toHaveLength(0);
 
     prefsAvailable = true;
     await handleInboundMessage(env, event);
     await handleInboundMessage(env, event);
     expect(claim.calls).toHaveLength(1);
     expect(claim.calls[0].body).toMatchObject({ p_require_unread: true });
-    expect(resend.calls).toHaveLength(1);
+    expect(emails.calls).toHaveLength(1);
   });
 
   it("still fires the §8 notification when the media download fails (sweeper-replay safety)", async () => {
@@ -770,7 +771,7 @@ describe("handleInboundMessage — notify runs before media download", () => {
 
 describe("handleInboundMessage — #39 notification budget", () => {
   it("sends the 100% owner alert and skips the member fan-out on a capped claim", async () => {
-    const resend = resendStub();
+    const emails = emailStub();
     const conversations = stubRoute(restMatch(env, "GET", "conversations", notAwaySelect));
     serve(
       numberStub(),
@@ -781,18 +782,14 @@ describe("handleInboundMessage — #39 notification budget", () => {
       companyNameStub(),
       membersStub(),
       adminUserStub(),
-      resend,
+      emails,
       conversations,
     );
 
     await handleInboundMessage(env, inboundEvent({ text: "flood message" }));
 
-    expect(resend.calls).toHaveLength(1);
-    const email = resend.calls[0].body as {
-      to: string[];
-      subject: string;
-      text: string;
-    };
+    expect(emails.calls).toHaveLength(1);
+    const email = emailIn(emails.calls[0].body);
     expect(email.to).toEqual(["owner@team.example"]);
     expect(email.subject).toBe(
       "Ace Plumbing has reached today's email alert limit",
@@ -806,9 +803,9 @@ describe("handleInboundMessage — #39 notification budget", () => {
   });
 
   it("sends the 80% warning while the claim itself still notifies", async () => {
-    const resend = resendStub();
+    const emails = emailStub();
     // §8 pipeline reads; prefs disable both channels so the fan-out is a
-    // no-op and the ONE Resend call below is provably the #39 warning.
+    // no-op and the ONE email send below is provably the #39 warning.
     const conversations = stubRoute(
       restMatch(env, "GET", "conversations", notAwaySelect),
       () => [
@@ -830,7 +827,7 @@ describe("handleInboundMessage — #39 notification budget", () => {
       companyNameStub(),
       membersStub(),
       adminUserStub(),
-      resend,
+      emails,
       conversations,
       prefs,
       memberPrefsStub(),
@@ -838,8 +835,8 @@ describe("handleInboundMessage — #39 notification budget", () => {
 
     await handleInboundMessage(env, inboundEvent({ text: "busy day" }));
 
-    expect(resend.calls).toHaveLength(1);
-    const email = resend.calls[0].body as { subject: string };
+    expect(emails.calls).toHaveLength(1);
+    const email = emailIn(emails.calls[0].body);
     expect(email.subject).toBe(
       "Ace Plumbing is nearing today's email alert limit",
     );
@@ -848,17 +845,17 @@ describe("handleInboundMessage — #39 notification budget", () => {
   });
 
   it("sends no alert when the RPC reports no threshold crossing", async () => {
-    const resend = resendStub();
+    const emails = emailStub();
     serve(
       numberStub(),
       threadStub({ notify: false, notification_alert: null }),
       awayDisabledStub(),
-      resend,
+      emails,
     );
 
     await handleInboundMessage(env, inboundEvent({ text: "ordinary text" }));
 
-    expect(resend.calls).toHaveLength(0);
+    expect(emails.calls).toHaveLength(0);
   });
 
   it("emails the owner when PUSH caps — the crossing that used to reach nobody", async () => {
@@ -866,7 +863,7 @@ describe("handleInboundMessage — #39 notification budget", () => {
     // handler read only the legacy scalar, which the EMAIL ladder alone sets.
     // So the crew's phones could stop buzzing for new texts on the busiest day
     // of the year with nobody told at all.
-    const resend = resendStub();
+    const emails = emailStub();
     serve(
       numberStub(),
       threadStub({
@@ -878,13 +875,13 @@ describe("handleInboundMessage — #39 notification budget", () => {
       companyNameStub(),
       membersStub(),
       adminUserStub(),
-      resend,
+      emails,
     );
 
     await handleInboundMessage(env, inboundEvent({ text: "flood message" }));
 
-    expect(resend.calls).toHaveLength(1);
-    const email = resend.calls[0].body as { subject: string; text: string };
+    expect(emails.calls).toHaveLength(1);
+    const email = emailIn(emails.calls[0].body);
     expect(email.subject).toBe(
       "Ace Plumbing's phones have stopped buzzing for new texts today",
     );

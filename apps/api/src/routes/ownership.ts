@@ -46,7 +46,7 @@ import {
 } from "../auth/confirm-action";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { renderEmailHtml } from "../email/html";
 import { getEnv } from '../env';
 import type { Env } from '../env';
@@ -661,7 +661,7 @@ async function announce(
  * deliberate acts, not a hot path; the round trip costs nobody anything.
  *
  * Never allowed to fail because ownership has ALREADY moved by the time this
- * runs. A Resend outage must not turn a completed handover into a 500 that
+ * runs. An email outage must not turn a completed handover into a 500 that
  * invites somebody to press the button again.
  */
 async function notify(
