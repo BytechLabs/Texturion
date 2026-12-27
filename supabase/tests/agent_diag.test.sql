@@ -503,6 +503,10 @@ declare
   v_present  int := 0;
   v_read     text[] := array[]::text[];
 begin
+  -- Plain Postgres has no vault, so there is nothing in one to read.
+  if to_regnamespace('vault') is null then
+    v_tables := array_remove(array_remove(v_tables, 'vault.secrets'), 'vault.decrypted_secrets');
+  end if;
   foreach v_table in array v_tables loop
     if to_regclass(v_table) is null then
       continue;

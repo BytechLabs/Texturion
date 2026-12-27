@@ -21,7 +21,7 @@ describe("/security — the checked-claims page", () => {
     for (const claim of [
       "Encrypted in transit and at rest",
       "Message content stays out of analytics and error logs",
-      "Your data is stored in the United States",
+      "Where your data is stored",
       "Sub-processors listed publicly",
       "30-day data handling on cancellation, as documented",
     ]) {
