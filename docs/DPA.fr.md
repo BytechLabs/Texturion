@@ -106,7 +106,7 @@ divulguer dans le cadre du présent contrat.
 
 ## 6. Sous-traitants ultérieurs
 
-Liste actuelle, tenue publique et à jour : **Telnyx, Stripe, Supabase, Cloudflare, Resend, Google, PostHog**
+Liste actuelle, tenue publique et à jour : **Telnyx, Stripe, Supabase, Cloudflare, Amazon Web Services, Resend, Google, PostHog**
 
 Sur le Web et Android, les cartes chargent des tuiles de l’OpenStreetMap
 Foundation. La recherche automatique d’adresses postales enregistrées est suspendue.

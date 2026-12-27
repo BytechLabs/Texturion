@@ -39,6 +39,11 @@ CALENDAR_TOKEN_ENCRYPTION_ACTIVE_KEY=v1
 # single-host dev (marketing is same-origin with APP_ORIGIN).
 SITE_ORIGIN=
 RESEND_FROM=
+# OPTIONAL D266: Amazon SES for email. Leave unset, and Resend sends everything.
+SES_REGION=
+SES_ACCESS_KEY_ID=
+SES_SECRET_ACCESS_KEY=
+SES_EVENTS_KEY=
 # Web Push VAPID key pair (SPEC §8) — generate once with `npx web-push generate-vapid-keys`.
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
