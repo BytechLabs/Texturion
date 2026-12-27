@@ -40,6 +40,7 @@ vi.mock("@/lib/api/quotes", () => ({
     isPending: false,
     error: world.refusal,
     variables: world.refusal ? { id: "q1" } : undefined,
+    reset: () => {},
     mutateAsync: (decision: unknown) => {
       world.decided.push(decision);
       return world.refusal ? Promise.reject(world.refusal) : Promise.resolve();
@@ -140,6 +141,25 @@ it("notes a yes heard on the phone, and takes it back", async () => {
     { id: "q1", conversationId: "conv-42", action: "accept" },
     { id: "q1", conversationId: "conv-42", action: "undo-acceptance" },
   ]);
+});
+
+it("asks which of several prices they said yes to", async () => {
+  world.rows = [quote({
+    amount_cents: 48_000,
+    options: [{ name: "Repair", amount_cents: 48_000 }, { name: "New heater", amount_cents: 395_000 }],
+  })];
+  render(<OutstandingQuotesSection />);
+  expect(screen.getByText("$480 to $3,950")).toBeInstanceOf(Element);
+  openRow();
+  fireEvent.click(screen.getByRole("menuitem", { name: "They said yes" }));
+  expect(world.decided).toEqual([]);
+  const confirm = await screen.findByRole("button", { name: "They said yes" });
+  expect(confirm).toHaveProperty("disabled", true);
+  fireEvent.click(screen.getByRole("radio", { name: /New heater/ }));
+  fireEvent.click(confirm);
+  await vi.waitFor(() => expect(world.undo).toBeInstanceOf(Function));
+  expect(world.decided).toEqual([{ id: "q1", conversationId: "conv-42", action: "accept", option: 1 }]);
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("says why a yes couldn't be taken back, though its row is gone", async () => {

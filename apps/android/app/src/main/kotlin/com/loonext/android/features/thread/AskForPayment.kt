@@ -8,21 +8,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -117,6 +112,8 @@ internal fun typedAmount(cents: Int): String =
 @Composable
 fun AskForPayment(
     account: PayoutAccount,
+    sending: Boolean,
+    onSending: (Boolean) -> Unit,
     onClose: () -> Unit,
     businessName: String?,
     messageLocale: String,
@@ -151,7 +148,6 @@ fun AskForPayment(
     var amount by remember { mutableStateOf("") }
     // Smart Defaults: the ask this feature was built for, editable in one tap.
     var description by remember(messageLocale, canCharge) { mutableStateOf(defaultDescription) }
-    var sending by remember { mutableStateOf(false) }
     // Minted once per ASK, not per tap. A tap that timed out on a cell
     // connection and the tap the person makes again are the same request, and
     // the server dedupes them on this key; a fresh key per tap would send the
@@ -188,7 +184,7 @@ fun AskForPayment(
 
     fun send(how: suspend (PaymentAsk) -> Boolean) {
         haptics.tap()
-        sending = true
+        onSending(true)
         coroutines.launch {
             val sent = how(
                 PaymentAsk(
@@ -198,7 +194,7 @@ fun AskForPayment(
                     currency = currency,
                 ),
             )
-            sending = false
+            onSending(false)
             if (sent) {
                 onClose()
                 amount = ""
@@ -213,16 +209,15 @@ fun AskForPayment(
     Column(
         modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 4.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = amount,
             onValueChange = {
                 amount = it
                 idempotencyKey = UUID.randomUUID().toString()
             },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             // Named rather than symbolised. The account settles in ONE currency
             // and it is not always the one this workspace's plan is billed in;
@@ -242,8 +237,6 @@ fun AskForPayment(
                 null
             },
         )
-        CloseForm(onClose, enabled = !sending)
-        }
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = description,
@@ -255,7 +248,7 @@ fun AskForPayment(
                 description = it.take(Payments.DESCRIPTION_MAX)
                 idempotencyKey = UUID.randomUUID().toString()
             },
-            modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             label = { Text(t("payments.descriptionLabel")) },
         )
@@ -316,13 +309,5 @@ fun AskForPayment(
                 }
             }
         }
-    }
-}
-
-/** Puts a form above the message box away. */
-@Composable
-internal fun CloseForm(onClose: () -> Unit, enabled: Boolean) {
-    IconButton(onClick = onClose, enabled = enabled) {
-        Icon(Icons.Outlined.Close, contentDescription = t("common.cancel"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

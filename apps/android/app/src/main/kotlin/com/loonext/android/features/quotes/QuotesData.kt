@@ -9,6 +9,13 @@ import com.loonext.android.features.settings.billingCurrencyOrNull
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
 
 /**
  * #287 — a quote is a thing, not a paragraph typed into a text.
@@ -113,7 +120,10 @@ data class Quote(
     val id: String,
     val conversation_id: String = "",
     val contact_id: String = "",
+    /** The lowest price while they can still pick one of [options], then the one they picked (D282). */
     val amount_cents: Int = 0,
+    val options: List<QuoteOption>? = null,
+    val chosen_option: Int? = null,
     val currency: String = "usd",
     val description: String = "",
     val status: String = QuoteStatus.DRAFT,
@@ -153,6 +163,10 @@ data class Quote(
         get() = billingCurrencyOrNull(currency) ?: BillingCurrency.USD
 }
 
+/** One of the prices a customer can pick from (D282). */
+@Serializable
+data class QuoteOption(val name: String, val amount_cents: Int)
+
 @Serializable
 data class QuoteContact(val name: String? = null, val phone_e164: String? = null)
 
@@ -170,6 +184,8 @@ private data class CreateQuoteBody(
     /** Instead of a conversation: this customer's, started if they have none (D233). */
     val contact_id: String? = null,
     val amount_cents: Int,
+    /** Said even when there is one price: a JSON null, where a plain one would be left out. */
+    val options: JsonElement,
     val description: String,
     val expires_at: String,
     val auto_remind: Boolean,
@@ -179,10 +195,13 @@ private data class CreateQuoteBody(
 @Serializable
 private data class EditQuoteBody(
     val amount_cents: Int,
+    val options: JsonElement,
     val description: String,
     val expires_at: String,
     val auto_remind: Boolean,
 )
+
+private fun bodyOf(options: List<QuoteOption>?): JsonElement = options?.let { Json.encodeToJsonElement(it) } ?: JsonNull
 
 @Serializable
 private data class RemindersBody(val on: Boolean)
@@ -231,6 +250,7 @@ class QuotesRepository(private val api: ApiClient) {
         companyId: String,
         conversationId: String,
         amountCents: Int,
+        options: List<QuoteOption>?,
         description: String,
         expiresAt: String,
         autoRemind: Boolean,
@@ -241,6 +261,7 @@ class QuotesRepository(private val api: ApiClient) {
         body = CreateQuoteBody(
             conversation_id = conversationId,
             amount_cents = amountCents,
+            options = bodyOf(options),
             description = description,
             expires_at = expiresAt,
             auto_remind = autoRemind,
@@ -254,6 +275,7 @@ class QuotesRepository(private val api: ApiClient) {
         companyId: String,
         contactId: String,
         amountCents: Int,
+        options: List<QuoteOption>?,
         description: String,
         expiresAt: String,
         autoRemind: Boolean,
@@ -262,6 +284,7 @@ class QuotesRepository(private val api: ApiClient) {
         body = CreateQuoteBody(
             contact_id = contactId,
             amount_cents = amountCents,
+            options = bodyOf(options),
             description = description,
             expires_at = expiresAt,
             auto_remind = autoRemind,
@@ -288,12 +311,13 @@ class QuotesRepository(private val api: ApiClient) {
         companyId: String,
         quoteId: String,
         amountCents: Int,
+        options: List<QuoteOption>?,
         description: String,
         expiresAt: String,
         autoRemind: Boolean,
     ): Quote = api.patch(
         "/v1/quotes/${pathSegment(quoteId)}",
-        body = EditQuoteBody(amountCents, description, expiresAt, autoRemind),
+        body = EditQuoteBody(amountCents, bodyOf(options), description, expiresAt, autoRemind),
         companyId = companyId,
     )
 
@@ -301,12 +325,21 @@ class QuotesRepository(private val api: ApiClient) {
         api.delete("/v1/quotes/${pathSegment(quoteId)}", companyId = companyId)
     }
 
-    suspend fun decide(companyId: String, quoteId: String, action: String, reason: String?) {
-        val path = "/v1/quotes/${pathSegment(quoteId)}/${pathSegment(action)}"
-        if (reason == null) {
-            api.post<Map<String, Boolean>>(path, companyId = companyId)
-        } else {
-            api.post<Map<String, Boolean>, Map<String, String>>(path, body = mapOf("reason" to reason), companyId = companyId)
-        }
+    suspend fun decide(
+        companyId: String,
+        quoteId: String,
+        action: String,
+        reason: String? = null,
+        /** Which of several prices they said yes to, counted from 0. */
+        option: Int? = null,
+    ) {
+        api.post<Map<String, Boolean>, JsonObject>(
+            "/v1/quotes/${pathSegment(quoteId)}/${pathSegment(action)}",
+            body = buildJsonObject {
+                reason?.let { put("reason", it) }
+                option?.let { put("option", it) }
+            },
+            companyId = companyId,
+        )
     }
 }

@@ -26,7 +26,7 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.plannerOpensAheadTitle" to "The Planner opens where the work is",
         "whatsNew.plannerOpensAheadBody" to "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Every visit says whose it is and the street. Book all keeps weekends free until you say you work them.",
         "whatsNew.quotesFollowUpTitle" to "Quotes follow up for you",
-        "whatsNew.quotesFollowUpBody" to "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
+        "whatsNew.quotesFollowUpBody" to "Offer up to three prices, and the customer picks one. Tick “Remind them after 3 and 7 days”: the reminders stop when they answer. If they say yes in a call, press the quote and choose “They said yes”.",
     )
 
     override val frCA = mapOf(
@@ -53,6 +53,6 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.plannerOpensAheadTitle" to "Le Planificateur s’ouvre là où il y a du travail",
         "whatsNew.plannerOpensAheadBody" to "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi. Chaque visite dit pour qui elle est et la rue. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
         "whatsNew.quotesFollowUpTitle" to "Les devis font leur propre suivi",
-        "whatsNew.quotesFollowUpBody" to "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
+        "whatsNew.quotesFollowUpBody" to "Proposez jusqu’à trois prix : le client en choisit un. Les rappels après 3 et 7 jours s’arrêtent quand il répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
     )
 }

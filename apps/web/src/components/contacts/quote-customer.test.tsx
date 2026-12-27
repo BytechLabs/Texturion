@@ -100,3 +100,25 @@ it("offers only a task to somebody who can't text, and for a customer who opted 
   show();
   expect(screen.queryByRole("button", { name: "New" })).toBeNull();
 });
+
+it("D282: offers several prices once each has a name, and goes back to one", async () => {
+  open();
+  price();
+  fireEvent.click(screen.getByRole("button", { name: "Add another price" }));
+  expect(document.activeElement).toBe(screen.getByLabelText("Name of price 1"));
+  fireEvent.change(screen.getByLabelText("Name of price 1"), { target: { value: "Cedar" } });
+  fireEvent.change(screen.getByLabelText("Amount of price 2"), { target: { value: "900" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send for $900 to $1,250" }));
+  expect(screen.getByRole("alert").textContent).toBe("Give each price a name. The customer picks between them.");
+
+  fireEvent.click(screen.getByRole("button", { name: "Add another price" }));
+  expect(screen.queryByRole("button", { name: "Add another price" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Remove price 3" }));
+  fireEvent.change(screen.getByLabelText("Name of price 2"), { target: { value: " Pine " } });
+  fireEvent.click(screen.getByRole("button", { name: "Send for $900 to $1,250" }));
+  await waitFor(() => expect(navigate).toHaveBeenCalled());
+  expect(posted()[0][1].body).toMatchObject({
+    amount_cents: 90_000,
+    options: [{ name: "Cedar", amount_cents: 125_000 }, { name: "Pine", amount_cents: 90_000 }],
+  });
+});
