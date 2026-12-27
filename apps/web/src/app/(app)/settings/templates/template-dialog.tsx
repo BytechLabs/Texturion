@@ -355,13 +355,6 @@ export function TemplateDialog({
                   {t("common.delete")}
                 </Button>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-              >
-                {t("common.cancel")}
-              </Button>
               <Button type="submit" disabled={busy}>
                 {busy
                   ? t("common.saving")

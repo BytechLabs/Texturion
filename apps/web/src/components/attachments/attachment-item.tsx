@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { RecordContextMenu, RecordHoverMenu } from "@/components/ui/record-menu";
 import { useT } from "@/i18n/provider";
@@ -129,34 +130,24 @@ export function ReportFileDialog({ file, onClose }: { file: AttachmentLike | nul
   const t = useT();
   const report = useReportAttachment();
   return (
-    <Dialog open={file !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-w-md">
-        <DialogTitle>{t("misc.reportFileTitle")}</DialogTitle>
-        <p className="text-sm leading-relaxed text-muted-foreground">
+    <ConfirmDialog
+      open={file !== null}
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      title={t("misc.reportFileTitle")}
+      description={
+        <>
           {t("misc.reportFileBodyBefore")}{" "}
           <span className="text-foreground">{file && attachmentLabel(file)}</span>{" "}
           {t("misc.reportFileBodyAfter")}
-        </p>
-        {report.isError && <p className="text-sm text-destructive">{report.error.message}</p>}
-        <div className="mt-2 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors duration-150 ease-out hover:bg-secondary"
-          >
-            {t("common.cancel")}
-          </button>
-          <button
-            type="button"
-            disabled={report.isPending}
-            onClick={() => file && report.mutate({ attachmentId: file.id }, { onSuccess: onClose })}
-            className="rounded-md bg-destructive px-3 py-2 text-sm font-medium text-white transition-colors duration-150 ease-out hover:opacity-90 disabled:opacity-50"
-          >
-            {report.isPending ? t("misc.reportingFile") : t("misc.reportFileAction")}
-          </button>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+      confirmLabel={t("misc.reportFileAction")}
+      pendingLabel={t("misc.reportingFile")}
+      pending={report.isPending}
+      onConfirm={() => { if (file) report.mutate({ attachmentId: file.id }, { onSuccess: onClose }); }}
+    >
+      {report.isError && <p className="text-sm text-destructive">{report.error.message}</p>}
+    </ConfirmDialog>
   );
 }
 
@@ -239,8 +230,8 @@ function ImageAttachmentRow({
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
-          className="max-w-[92vw] border-none bg-transparent p-0 shadow-none sm:max-w-3xl"
-          showCloseButton
+          className="max-w-[92vw] border-none bg-transparent shadow-none sm:max-w-3xl"
+          bodyClassName="p-0"
         >
           <DialogTitle className="sr-only">{label}</DialogTitle>
           {/* The original once it lands, the already-cached preview until then,

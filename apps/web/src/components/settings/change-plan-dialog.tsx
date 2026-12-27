@@ -343,7 +343,7 @@ export function ChangePlanDialog({ company }: { company: CompanyView }) {
             : t("settings.planSwitchAction")}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>
             {upgrading

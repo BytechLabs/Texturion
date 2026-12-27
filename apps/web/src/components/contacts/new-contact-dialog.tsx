@@ -198,14 +198,6 @@ export function NewContactDialog({
 
           <DialogFooter>
             <Button
-              type="button"
-              variant="outline"
-              onClick={() => close(false)}
-              disabled={create.isPending}
-            >
-              {t("common.cancel")}
-            </Button>
-            <Button
               type="submit"
               disabled={normalized === null || create.isPending}
             >

@@ -242,9 +242,6 @@ export function PhotoMarkupDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={onCancel} disabled={saving}>
-            {t("common.cancel")}
-          </Button>
           <Button onClick={save} disabled={saving || marks.length === 0}>
             {saving ? t("common.saving") : MARKUP_SAVE}
           </Button>
