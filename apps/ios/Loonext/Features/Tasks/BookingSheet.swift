@@ -110,7 +110,7 @@ struct BookingSheet: View {
                         timesSection
                         if alreadyRepeats {
                             if opensTask, let task { repeatLink(task) }
-                        } else if start.after == nil {
+                        } else if start.after == nil, start.booking == nil || opensTask {
                             repeatSection
                         }
                         if let customer { customerToggle(customer) }
@@ -357,6 +357,7 @@ struct BookingSheet: View {
             loadWeek: loadWeek,
             people: people,
             dates: dates,
+            taskId: taskId,
             isOpen: { $0 >= week.today || dates.contains($0) || $0 == start.date }
         ) { date in dates = adding ? toggled(dates, date) : [date] }
     }

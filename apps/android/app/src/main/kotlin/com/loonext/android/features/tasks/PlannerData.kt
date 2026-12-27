@@ -398,9 +398,9 @@ internal fun PlannerWeek.needsLook(date: String): Boolean =
 internal fun List<PlannerPerson>.areAllOff(date: String): Boolean =
     isNotEmpty() && all { it.days[date]?.off == true }
 
-/** Whether any of these people has something that day, or anybody when nobody is named. */
-internal fun PlannerWeek.hasWork(people: Collection<String>, date: String): Boolean =
-    bookings.any { it.date == date && (people.isEmpty() || it.assignee_id in people) }
+/** Whether any of these people has something that day, or anybody when nobody is named. The task's own visits always count. */
+internal fun PlannerWeek.hasWork(people: Collection<String>, date: String, taskId: String? = null): Boolean =
+    bookings.any { it.date == date && (people.isEmpty() || it.task_id == taskId || it.assignee_id in people) }
 
 internal fun PlannerTask.isOverdue(today: String): Boolean = due != null && due < today
 

@@ -462,9 +462,10 @@ export function useBookingDays(week: PlannerWeek) {
   };
 }
 
-/** Whether any of these people has something that day, or anybody when nobody is named. */
-export function hasWork(week: PlannerWeek, people: readonly string[], date: string): boolean {
-  return week.bookings.some((booking) => booking.date === date && (people.length === 0 || people.includes(booking.assignee_id ?? "")));
+/** Whether any of these people has something that day, or anybody when nobody is named. The task's own visits always count. */
+export function hasWork(week: PlannerWeek, people: readonly string[], date: string, taskId?: string): boolean {
+  return week.bookings.some((booking) => booking.date === date &&
+    (people.length === 0 || booking.task_id === taskId || people.includes(booking.assignee_id ?? "")));
 }
 
 /** Visits that can still move off this day. */

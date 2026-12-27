@@ -234,6 +234,8 @@ describe("what a save sends", () => {
     const [{ date }] = all.bookings;
     expect([["sam"], ["mia"], []].map((people) => hasWork(all, people, date))).toEqual([true, false, true]);
     expect(hasWork(all, [], "2026-01-01")).toBe(false);
+    // Whoever is going to the task that is being booked, it has that day already.
+    expect(hasWork(all, ["mia"], date, all.bookings.find((one) => one.date === date)?.task_id)).toBe(true);
   });
 
   it("removes the booking being edited when its new place was already taken", () => {

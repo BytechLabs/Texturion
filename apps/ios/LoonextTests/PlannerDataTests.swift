@@ -536,6 +536,8 @@ final class PlannerDataTests: XCTestCase {
         let week = makeWeek()
         XCTAssertEqual([["ana"], ["ben"], []].map { week.hasWork($0, on: "2026-12-24") }, [true, false, true])
         XCTAssertFalse(week.hasWork([], on: "2026-12-25"))
+        // Whoever is going to the task that is being booked, it has that day already.
+        XCTAssertTrue(week.hasWork(["ben"], on: "2026-12-24", taskId: week.bookings[0].task_id))
     }
 
     func testATaskLeftOutOfBookingEverythingIsNotSaved() {

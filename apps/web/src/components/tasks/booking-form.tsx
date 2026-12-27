@@ -97,6 +97,8 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   const customer = customerToText(task, dates, times.start, editing);
   /** What can be added to this visit. The task's own page adds a day itself. */
   const addsDay = onOpenTask !== undefined;
+  /** Its own page has the repeat of a task that is booked already. */
+  const asksRepeat = !start.after && (!editing || addsDay);
   const more = week.people.length > 1 ? (addsDay ? "tasks.planAddDayOrPerson" : "tasks.planAddPerson") : (addsDay && "tasks.planAddDay");
   /** How a task that already repeats does it is changed on its own page. */
   const repeat = task?.repeats ? undefined : USUAL_REPEATS.find(({ label }) => label === repeatKey);
@@ -165,7 +167,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
             today={week.today}
             onPick={(date) => setDates(adding ? toggled(dates, date) : [date])}
             isOff={(date) => areAllOff(chosen.length > 0 ? chosen : week.people, date)}
-            isBooked={(date) => hasWork(week, chosen.map(({ id }) => id), date)}
+            isBooked={(date) => hasWork(week, chosen.map(({ id }) => id), date, taskId)}
             isDisabled={(date) => date < week.today && !dates.includes(date) && date !== start.date}
           />
         </fieldset>
@@ -192,7 +194,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
               {task.repeat ? repeatSummary(task.repeat, t) : t("tasks.repeats")}
               <ChevronRight className="size-4" strokeWidth={1.75} aria-hidden />
             </button>
-          : !start.after && <div className="space-y-1.5">
+          : asksRepeat && <div className="space-y-1.5">
               <Label htmlFor="booking-repeat">{t("tasks.repeat")}</Label>
               <SimpleSelect id="booking-repeat" value={repeatKey} onValueChange={setRepeatKey} options={[
                 { value: NEVER, label: t("tasks.repeatEndsNever") }, ...USUAL_REPEATS.map(({ label }) => ({ value: label, label: t(label) })),

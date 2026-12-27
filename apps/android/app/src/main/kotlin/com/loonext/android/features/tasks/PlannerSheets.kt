@@ -122,7 +122,7 @@ internal fun BookingSheet(
     var text by remember { mutableStateOf<Boolean?>(null) }
     var later by remember { mutableStateOf(false) }
     var repeat by remember { mutableStateOf<UsualRepeat?>(null) }
-    // The task's own page adds a day itself.
+    // The task's own page adds a day itself, and has the repeat of one that is booked already.
     val addsDay = onOpenTask != null
     val moreKey = when {
         week.people.size > 1 -> if (addsDay) "contactsTasks.planAddDayOrPerson" else "contactsTasks.planAddPerson"
@@ -248,7 +248,7 @@ internal fun BookingSheet(
             }
         }
         BookingDays(
-            opened, more, loadWeek, people, dates,
+            opened, more, loadWeek, people, dates, taskId = taskId,
             isOpen = { it >= week.today || it in dates || it == start.date },
         ) { dates = if (adding) dates.toggled(it) else listOf(it) }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -273,7 +273,7 @@ internal fun BookingSheet(
                     goesElsewhere = true,
                 ) { open(task.id) }
             }
-        } else if (start.after == null) {
+        } else if (start.after == null && (editing == null || addsDay)) {
             Column {
                 FieldLabel(t("contactsTasks.repeat"))
                 SelectField(
@@ -314,6 +314,8 @@ internal fun BookingDays(
     /** Empty counts everybody. */
     people: List<String>,
     dates: List<String>,
+    /** The task being booked, whose own days are marked whoever is going. */
+    taskId: String? = null,
     isOpen: (String) -> Boolean,
     onToggle: (String) -> Unit,
 ) {
@@ -364,7 +366,7 @@ internal fun BookingDays(
                 for (day in row) {
                     val on = day in dates
                     val isOff = !on && counted.areAllOff(day)
-                    val isBooked = week.hasWork(people, day)
+                    val isBooked = week.hasWork(people, day, taskId)
                     val open = isOpen(day)
                     val date = LocalDate.parse(day)
                     val spoken = TimestampFormat.fullDay(date, locale)

@@ -537,9 +537,11 @@ extension PlannerWeek {
     func openingDay(from date: String) -> String { date == today ? opens_on ?? today : date }
 
     /// Whether any of these people has something that day, or anybody when nobody is named.
-    func hasWork(_ people: [String], on date: String) -> Bool {
+    /// The task's own visits always count.
+    func hasWork(_ people: [String], on date: String, taskId: String? = nil) -> Bool {
         bookings.contains { booking in
-            booking.date == date && (people.isEmpty || people.contains(booking.assignee_id ?? ""))
+            booking.date == date
+                && (people.isEmpty || booking.task_id == taskId || people.contains(booking.assignee_id ?? ""))
         }
     }
 

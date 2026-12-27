@@ -280,6 +280,8 @@ class PlannerDataTest {
     fun `a day has work when one of those asked about is booked, or anybody when nobody is named`() {
         assertEquals(listOf(true, false, true), listOf(listOf("sam"), listOf("dana"), emptyList()).map { week.hasWork(it, THU) })
         assertEquals(false, week.hasWork(emptyList(), FRI))
+        // Whoever is going to the task that is being booked, it has that day already.
+        assertEquals(true, week.hasWork(listOf("dana"), THU, taskId = "faucet"))
     }
 
     @Test
