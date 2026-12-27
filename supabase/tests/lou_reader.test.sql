@@ -794,7 +794,7 @@ begin
     end if;
   end loop;
   reset role;
-  if wrong <> '' then
+  if wrong is distinct from '' then
     raise exception 'LR-12: with nothing hidden lou_reader got the Trash wrong:%', wrong;
   end if;
 end $$;
