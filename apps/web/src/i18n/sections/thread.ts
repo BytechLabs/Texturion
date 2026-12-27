@@ -129,7 +129,7 @@ export const threadEn = {
   automationEmergencyAck: "Urgent reply",
   automationMissedCallText: "Missed-call text",
   automationJobRating: "Rating request",
-  automationReminder: "Task reminder",
+  automationReminder: "Appointment",
   automationQuoteReminder: "Quote reminder",
 
   // --- The timeline (message-list.tsx) --------------------------------------
@@ -942,7 +942,7 @@ export const threadFr: Translated<typeof threadEn> = {
   automationEmergencyAck: "Réponse urgente",
   automationMissedCallText: "Texto d’appel manqué",
   automationJobRating: "Demande d’évaluation",
-  automationReminder: "Rappel de tâche",
+  automationReminder: "Rendez-vous",
   automationQuoteReminder: "Rappel de soumission",
 
   // --- The timeline ---------------------------------------------------------

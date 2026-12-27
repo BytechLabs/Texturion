@@ -491,6 +491,7 @@ private struct ThreadBody: View {
         return ThreadMoney(
             moneyState,
             canAct: viewerRole(detail) != MemberRole.readOnly,
+            offered: Set(controller.offers.map(\.task_id)),
             locale: appLocale,
             onBook: { bookingTask = BookingTask(id: $0) },
             onWrite: canText ? write : nil,
@@ -503,7 +504,8 @@ private struct ThreadBody: View {
         BookTaskSheet(
             graph: graph, companyId: companyId, me: me, taskId: taskId,
             onOpenTask: { AppRouter.shared.openTaskId = $0 },
-            onSaved: controller.booked
+            onSaved: controller.booked,
+            onOffered: controller.offered
         )
     }
 
@@ -522,6 +524,7 @@ private struct ThreadBody: View {
             ),
             locale: appLocale,
             zone: workspaceZone,
+            onBookTask: { bookingTask = BookingTask(id: $0) },
             onShowNote: { jump(to: $0) }
         )
     }

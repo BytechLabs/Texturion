@@ -69,6 +69,9 @@ object CacheKeys {
     fun gallery(companyId: String, scopeId: String) = "gallery/$companyId/$scopeId"
     fun notifications(companyId: String) = "notifications/$companyId"
     fun task(companyId: String, taskId: String) = "task/$companyId/$taskId"
+    /** D277: the times a task's customer can pick from. */
+    fun visitOffers(companyId: String, taskId: String) = "visitOffers/$companyId/$taskId"
+    fun everyVisitOffer(companyId: String) = "visitOffers/$companyId"
     fun settingsHome(companyId: String) = "settingsHome/$companyId"
     fun usage(companyId: String) = "usage/$companyId"
     /**

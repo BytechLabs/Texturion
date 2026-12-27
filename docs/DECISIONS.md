@@ -12003,6 +12003,28 @@ Since D259 a quote or a payment request whose text never arrived says "not deliv
 - **It says nothing once they opened the quote after it.**
 - **A quote whose text or reminder never arrived stops reminding by itself**, and is back in "Quotes to follow up". Sending it again counts as the reminder, so the next one waits its day.
 
+## D277 - a customer picks the time by answering a text
+
+Agreeing on a time took a crew four texts and a day. Now a person presses "Let them pick" where a visit is booked, and the customer gets one text with two or three times and answers with the number of one.
+
+- **There is no link and no page.** A number in the conversation is the whole of it, so there is nothing to sign in to and nothing to forward. It can choose between the times offered to that customer, for that task, and it can do nothing else.
+- **The times come from the planner's real gaps**, on different days, and each can be changed or removed. What is offered to one customer counts as taken when the next one is offered times. Work on a line the person can't open counts as taken too, without saying what it is.
+- **The text is shown before it goes, and only the text that was shown is sent.** It is also where the times are changed: pressing a line in it opens that time. The server writes it. It leaves out the task's title, because that is the crew's own note.
+- **Whoever sends the times knows what follows.** The same sheet says that the answer books the visit and that the customer gets a text that says so. Nothing goes to a customer that the crew didn't know about.
+- **Work that comes back says so** (D295): "it's time for your yearly visit" takes the place of "when can we come by?". A text a year later that only asks for a time reads like a wrong number. The first time says nothing of the kind.
+- **The answer has to be a number and nothing more.** "2 bathrooms" is for a person to read. It books by itself only while the times are the last thing we texted, for three days, and until two hours before the visit, and nothing they wrote after it says otherwise. Then the visit is in the planner like any other, the people going are told, the customer gets one text that says so, and the task says that the customer agreed.
+- **A visit picked this way is an appointment of its own** (D292): the customer hears about it and gets its reminders. If the text that confirms it can't be written, nothing is booked and the crew looks at it.
+- **An answer alerts the crew**, even right after another alert, and also whoever offered the times. That holds for the first three answers to one set of times, so nobody can ring a phone all day by texting numbers. After that they alert like any other text. It says when somebody isn't free then or when nobody is going yet. A day off counts as not free.
+- **An answer that can't be booked by itself is never dropped.** The crew is alerted, and the conversation and the task show the time it stands for, with "Book it". That books the time and shows the text that says so, with Send and "Don't send" (D317): whoever presses it may have called the customer already. For you says which time they picked. When somebody who would go isn't free then any more, it says so beside the time, and "Book a time" stands there instead: the form has other times and other people, and a quick press can't send somebody to two places. Until they answer, both say quietly that the times are out, and the quote that led to the task no longer asks for a day.
+- "Repeat" in the booking form is one press away instead of a field that nearly always says "Never", so the form didn't grow.
+- **The confirmation goes at any hour**, because it answers what they just wrote. If it can't go, the crew is told, like for every other text about a visit.
+- **Taking off the next visit says it was canceled**, also when an earlier day of the same task has been. That day was planned and is over, so its date is no news. Moving a visit to a time that has passed still says the new time, since that is somebody setting it right.
+- Offered times are not sent again later as they were. Somebody offers new ones.
+- **It has no setting.** Nothing happens until a person presses it for one customer. Lou can't press it, and proposes it only once its card can show the text and the times (D324). A connected app can't press it either. A switch of ours, `kill:visit-answers`, stops answers from booking by themselves.
+- A number is a rating only once "How did it go?" has been texted, and not when it answers offered times.
+- In the sample business (D340) the customer answers a moment later too, with the day the work is due when that is one of the times.
+- When the customer's clock isn't the business's, the text with the times and the one that confirms it name the time zone.
+
 ## D278 - a yes after the price ran out is still a yes (amends D223, D270)
 
 - **"They said yes" stays in the menu of an expired quote.** Customers ring a week late and want the work, and whoever picks up decides whether the price stands. Until now they had to write and text the same quote again first.
@@ -12607,7 +12629,7 @@ A text or a missed call from a customer who belongs to one person told only that
 
 "Book all" and "Move day" could put a visit after the day a task was due, and nothing said so. And a task booked again after its due date had passed stayed under "Overdue" with a new visit in the calendar.
 
-- **A visit that comes after a due date that can still be met has an amber triangle**: while it is booked or moved, with "After its due date, Tue, Dec 29", and afterwards in the task list and on the task's page. It is a warning. Booking it goes ahead.
+- **A visit that comes after a due date that can still be met has an amber triangle**: while it is booked, moved or offered to the customer to pick, with "After its due date, Tue, Dec 29", and afterwards in the task list and on the task's page. It is a warning. Booking it goes ahead.
 - **Once a due date has passed, the visit is the date to go by.** A task booked again isn't late, isn't under "Overdue" and isn't counted as late. Nobody gets an alert that it is overdue, and the morning summary leaves it to the day of its visit.
 - **In the task list a bare time is a visit, with somebody going.** Work that is only due says "Due", also under "Today" and "Tomorrow".
 - **Only what is out of the ordinary has a sign before the time**: the triangle, or the calendar with a tick when the customer confirmed. A sign on every row said nothing.

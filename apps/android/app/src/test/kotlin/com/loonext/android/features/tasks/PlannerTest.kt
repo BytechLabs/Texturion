@@ -698,12 +698,17 @@ class PlannerTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w390dp-h1100dp-xhdpi")
     fun `a task can be made to repeat where it is booked`() {
+        week = week.copy(tasks = week.tasks.map { it.copy(customer_text = CustomerText("Maria")) })
         show()
         openPaint()
         waitFor("Repeat")
+        compose.onNodeWithText("Let them pick").assertExists()
+        compose.onNodeWithText("Repeat").performScrollTo().performClick()
         compose.onNodeWithText("Never").performScrollTo().performClick()
         waitFor("Every 2 weeks")
         compose.onNodeWithText("Every week").performClick()
+        // A customer picks one day, not a day for every week.
+        compose.onNodeWithText("Let them pick").assertDoesNotExist()
         shoot("planner-repeat")
         inSheet("Book").performClick()
         waitForSent(1)

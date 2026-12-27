@@ -303,7 +303,7 @@ internal fun TaskFields(
             verticalArrangement = Arrangement.spacedBy(wrappedGap()),
         ) {
             if (onBook != null) {
-                IconTextButton(Icons.Outlined.EditCalendar, t(if (booking == null) "contactsTasks.bookTime" else "contactsTasks.planAddDay"), onClick = onBook)
+                IconTextButton(Icons.Outlined.EditCalendar, t(if (bookedDay == null) "contactsTasks.bookTime" else "contactsTasks.planAddDay"), onClick = onBook)
             }
             if (offersDue) {
                 IconTextButton(Icons.Outlined.CalendarToday, t("contactsTasks.addDueDate"), onClick = { pick(Picking.Due) })
