@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getDb } from "../db";
 import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 
 type PendingDisableNotice = { audit_id: string; company_id: string };
@@ -98,7 +98,7 @@ export async function runWebhookDisableEmails(
     }
   }
 
-  // Retrying outside Resend's idempotency window could send a second email.
+  // The database remembers for a day which emails went out. A retry after that could send a second one.
   const cutoff = new Date(now.getTime() - 23 * 60 * 60 * 1000).toISOString();
   const expired = await db.from("webhook_disable_emails").delete({ count: "exact" }).lte("created_at", cutoff);
   if (expired.error) failures.push(new Error(`webhook notice expiration failed: ${expired.error.code}`));

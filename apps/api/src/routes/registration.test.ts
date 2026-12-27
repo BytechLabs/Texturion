@@ -5,7 +5,7 @@ import { registrationRoutes } from "./registration";
 import type { AppEnv, MemberRole } from "../context";
 import type { RateLimiter } from "../env";
 import { ApiError, errorResponse } from "../http/errors";
-import { FakeRest, resendRoute, telnyxError, TelnyxMock } from '../telnyx/test-support';
+import { emailRoute, FakeRest, telnyxError, TelnyxMock } from '../telnyx/test-support';
 import type { SentEmailCapture } from '../telnyx/test-support';
 import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
@@ -158,7 +158,7 @@ function buildHarness(companyOverrides: Record<string, unknown> = {}) {
 
   const extraRoutes: FetchRoute[] = [];
   const stub = () =>
-    stubFetch(rest.route(), telnyx.route(), resendRoute(emails), ...extraRoutes);
+    stubFetch(rest.route(), telnyx.route(), emailRoute(emails), ...extraRoutes);
   stub();
 
   return {

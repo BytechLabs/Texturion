@@ -14,6 +14,7 @@ import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
 import { getDb } from "../db";
 import { notifyMissedCall, notifyVoicemail } from "./missed-call";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 const env = completeEnv();
 const COMPANY_ID = "cccccccc-0000-4000-8000-00000000000c";
@@ -95,9 +96,9 @@ function buildWorld(
 
   const resendCalls: Record<string, unknown>[] = [];
   const resendRoute: FetchRoute = async (url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
-    resendCalls.push(await request.clone().json<Record<string, unknown>>());
-    return Response.json({ id: "email_1" });
+    if (url.href !== EMAIL_URL) return undefined;
+    resendCalls.push(await sentEmail(request));
+    return Response.json({ MessageId: "email_1" });
   };
 
   return { sb, resend: { calls: resendCalls }, routes: [sb.route, resendRoute] };

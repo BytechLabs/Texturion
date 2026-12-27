@@ -35,10 +35,12 @@ export function completeEnv(): Env {
     TELNYX_WEBRTC_CONNECTION_ID: "3000000000000000002",
     STRIPE_SECRET_KEY: "rk_test_0123456789abcdef",
     STRIPE_WEBHOOK_SECRET: "whsec_0123456789abcdef",
-    RESEND_API_KEY: "re_0123456789abcdef",
+    SES_REGION: "us-east-2",
+    SES_ACCESS_KEY_ID: "sample-id",
+    SES_SECRET_ACCESS_KEY: "sample-secret",
     APP_ORIGIN: "https://app.loonext.com",
     API_ORIGIN: "https://api.loonext.com",
-    RESEND_FROM: "Loonext <notifications@loonext.com>",
+    EMAIL_FROM: "Loonext <notifications@loonext.com>",
     // A per-process test-only P-256 pair (vapid-keys.ts) in the standard VAPID
     // encoding, so the §8 Web Push crypto paths run for real in tests.
     VAPID_PUBLIC_KEY: VAPID_TEST_PAIR.publicKey,

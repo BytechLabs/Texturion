@@ -19,7 +19,7 @@ import { EXPORT_TABLES } from "./export-tables";
 import type { ExportTable } from "./export-tables";
 import { buildUsageExport } from './usage-export';
 import { emailLayout } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 import { captureException } from "../observability/capture";
 

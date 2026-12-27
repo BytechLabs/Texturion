@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { billingRecipientsByLocale } from "../billing/recipients";
 import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 import { reportHandledFailure } from "../observability/capture";
 

@@ -32,8 +32,8 @@ already do (D8). Alerts only read `environment = 'production'`.
 | `message_sent` | API Worker, at the one send path (`dispatchOutbound`) | `direction` (`outbound`), `status` (`accepted`, `refused`), and when refused `error_code` (Telnyx's code, `rate_limited` for our own limiter, or null for a network failure) and `reason` (the carrier-failure reason); `country`, `segments` (as metered at submit, an MMS as 3), `media_count` | a text was submitted to Telnyx, or our rate limiter stopped it first |
 | `message_received` | API Worker, inbound pipeline | `direction` (`inbound`), `country` (the sender's), `segments` (Telnyx's parts), `media_count` | an inbound text was threaded for the first time; a sweeper replay sends nothing |
 | `message_outcome` | API Worker, Telnyx status webhook | `status` (`delivered`, `failed`), `country` (two letters) | an outbound text reached a final status |
-| `email_sent` | API Worker | none | Resend or Amazon accepted an email; the denominator of the bounce and complaint rates |
-| `email_bounced` | API Worker, Resend and Amazon webhooks | `kind` (`bounce`, `complaint`) | Resend or Amazon reported a bounce or a complaint |
+| `email_sent` | API Worker | none | Amazon accepted an email; the denominator of the bounce and complaint rates |
+| `email_bounced` | API Worker, Amazon webhook | `kind` (`bounce`, `complaint`) | Amazon reported a bounce or a complaint |
 | `team_invite_refused` | API Worker | `reason` (`workspace_rate_limit`, `inviter_rate_limit`, `daily_limit`, `revoke_cooldown`, `resend_limit`, `seat_limit`, `duplicate`, `plan_changed`, `not_found`, `invite_not_found`) | An invite request is refused by the rate limiter or database |
 | `push_attempt` | API Worker and Durable Object | `purpose` (`ring`, `call_end`, `alert`), `channel`, `platform`, `priority`, `response_class` (`accepted`, `gone`, `unauthorized`, `rejected`, `throttled`, `provider_error`, `transport_error`), `http_status`, `latency_ms`, `call_session_id`, `user_id` (not in production), `attempted_at` | every push the server sent, one event per device |
 | `ring_beacon` | API Worker, relaying the apps | `platform`, `app_version`, `stage`, `call_session_id`, `user_id` (not in production), `occurred_at`, and the device state the app reports (`os`, `permissions`, `standby_bucket`, `power_save`, `device_idle`, `screen_locked`) | a device reported a ring stage; a Workers rate limiting binding bounds each member's beacons |
@@ -49,7 +49,7 @@ The funnel events from D8 (`checkout_completed`, `first_outbound_sent`,
 and now carry `environment` too. Earlier ones do not, and the rules read a
 missing `environment` as production.
 
-Team invitations use Supabase Auth to create the verification link and Resend
+Team invitations use Supabase Auth to create the verification link and Amazon
 to deliver the message. As verified on November 19, 2026, production Supabase
 Auth allows 30 emails per hour project-wide through custom SMTP for messages it
 sends directly, such as signup confirmation and password reset. The production
@@ -451,8 +451,8 @@ answered and became Operations tiles (insights 13815253, 13815255 to 13815259).
 - A Telnyx webhook pointed at the wrong URL raises nothing until a customer's
   text or call goes missing: Cloudflare sees only the requests that arrive,
   and Telnyx sends no notice for undelivered webhooks.
-- The email authentication check is gone with no replacement; Resend's
-  dashboard shows domain authentication.
+- The email authentication check is gone with no replacement. In Amazon, **SES →
+  Identities** shows domain authentication.
 - A path that answers 200 and does nothing is caught only by the outcome
   events or a customer.
 - A script the page policy refused reaches PostHog as `$csp_violation`, sampled
@@ -493,7 +493,7 @@ within about ten minutes; a few skipped runs do not fire it. M2 leaves out a
 cron run whose script threw, because PostHog already reports that exception;
 what it catches is the platform's own
 refusals (exceeded CPU or memory, a script that would not load). M3 reads the
-status the webhook routes answer a bad signature with (400) or an unset Resend
+status the webhook routes answer a bad signature with (400) or an unset email
 secret with (503). It is not a PostHog capture because the webhook URLs are
 public (D147).
 
@@ -527,7 +527,7 @@ forms.
 An endpoint pauses after the configured failure threshold and six hours without
 a successful delivery. The audit entry appears in the notification feed for
 owners and admins. The five-minute job sends one email to the workspace owner
-through Resend with the audit ID as its idempotency key. The job reports notices
+with the audit ID as its idempotency key. The job reports notices
 that could not be delivered within 23 hours.
 
 ### Re-arming an abandoned inbound webhook
@@ -583,8 +583,8 @@ its own dashboard.
   quota; the organisation's **Usage** page shows storage, egress and database
   size against the plan, and **Advisors** report security and performance
   findings. **Database → Backups** shows the backups.
-- **Resend.** The Metrics page and API show bounce and complaint rates; Resend
-  sends no alert for them, so the PostHog rule above does.
+- **Amazon SES.** The account dashboard shows bounce and complaint rates. The
+  PostHog rule above is what alerts on them.
 - **GitHub.** Actions emails the user who last changed a scheduled workflow
   when its run fails, and the person who triggered any other run (**Settings →
   Notifications → Actions**, "only notify for failed workflows"). `ops.yml`
@@ -607,7 +607,7 @@ its own dashboard.
   Operations dashboard.
 - **Raw logs for one request or cron run**: Cloudflare Workers Logs for the
   `loonext-api` and `loonext-web` Workers.
-- **Vendor-side state**: the Telnyx, Resend, Stripe and Supabase dashboards
+- **Vendor-side state**: the Telnyx, Amazon, Stripe and Supabase dashboards
   and their notices above.
 - **CI**: GitHub's own notifications for failed workflow runs.
 - **A device**: logcat for the Android call trace (`adb logcat -s

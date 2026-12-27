@@ -40,7 +40,7 @@
         "job:deliver-state-transitions",
         "job:deliver-outbound-webhooks"
       ],
-      "note": "Webhook replay, send recovery and outbound webhooks, which rig mode delivers to the robot sink or nowhere. Pause notices and new authenticator emails use the Resend path through the guard. Closing an ended sign-in deletes its own telephony credential through the guard. Calendar sync has no connection to work on (X22). The edge relays no 10DLC or porting event, so the replay never reaches a refused endpoint."
+      "note": "Webhook replay, send recovery and outbound webhooks, which rig mode delivers to the robot sink or nowhere. Pause notices and new authenticator emails use the email path through the guard. Closing an ended sign-in deletes its own telephony credential through the guard. Calendar sync has no connection to work on (X22). The edge relays no 10DLC or porting event, so the replay never reaches a refused endpoint."
     },
     {
       "config": "apps/api/wrangler.jsonc",
@@ -130,7 +130,7 @@
       "cron": "30 * * * *",
       "class": "run",
       "jobs": ["job:nudge-sole-prop-otp"],
-      "note": "Email only, through the guard's Resend path; it calls no 10DLC endpoint."
+      "note": "Email only, through the guard's email path; it calls no 10DLC endpoint."
     },
     {
       "config": "apps/api/wrangler.jsonc",
@@ -269,7 +269,7 @@
       "cron": "35 14 1-3 * *",
       "class": "run",
       "jobs": ["job:response-time-recap"],
-      "note": "Monthly recap email to every active seeded workspace. The guard sends only to Resend's test addresses, and every member the seed creates has one (memberEmail in scripts/rig/tenants.mjs, pinned by tools/rig/test/seed.test.mjs)."
+      "note": "Monthly recap email to every active seeded workspace. The guard sends only to Amazon's test addresses, and every member the seed creates has one (memberEmail in scripts/rig/tenants.mjs, pinned by tools/rig/test/seed.test.mjs)."
     },
     {
       "config": "tools/edge/wrangler.jsonc",

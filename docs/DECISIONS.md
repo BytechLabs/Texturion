@@ -11845,3 +11845,13 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 - **Both Amazon projects have a spend limit** (D266), email and the database apart, so that a flood of email can't pause the database.
 - **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
 - Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.
+
+## D275 - Resend goes, and Amazon sends every email (amends D266)
+
+- **Amazon sends every email, sign-in codes too.** Resend is out of the server, the settings and the documents, and nothing stands in for Amazon.
+- **An email Amazon is too busy to take is tried again twice, within two seconds.** Any other answer is a refusal, and a timeout may mean that the email went out, so neither is repeated on the spot.
+- **What has to arrive is tried again later by the job that sends it**: bills, notices about a number, exports, a paused webhook. An invite, a contact form or a sign-in code says at once that it didn't go, to the person who asked for it. Every failure is reported to PostHog.
+- **If Amazon pauses the account, no email leaves**, and somebody who needs a code waits until it is back. That is the price of one vendor and a hard limit. The day's ceiling on alerts is there so that it doesn't come to that.
+- **The sender is a setting in the repository**, `EMAIL_FROM`, because Amazon's key may send from that one address.
+- The test system goes through the same guard as before, which now signs for Amazon and writes only to Amazon's own test addresses.
+- Resend keeps the last emails it sent until its account is closed. Until then the vendor list says so.

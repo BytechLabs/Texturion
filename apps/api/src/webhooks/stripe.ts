@@ -41,7 +41,7 @@ import type { Env } from '../env';
 import { captureException, errorLogText, reportHandledFailure, workerEnv } from "../observability/capture";
 import { liveStripeEventRefusal } from "../environments/policy";
 import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { portDocumentsNeededCopy } from "../telnyx/emails";
 import { startPortSaga } from "../telnyx/porting";
 import {

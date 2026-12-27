@@ -63,19 +63,10 @@ https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json
 (`apps/api/src/auth/jwt.ts:15-24,40`). Set it as the `SUPABASE_JWKS_URL` secret
 (`apps/api/src/env.ts:11`).
 
-## Step 3 — Custom SMTP (Resend) for Auth emails
+## Step 3 — Sign-in emails
 
-Supabase Auth sends signup confirmations and password resets using Resend
-as its custom SMTP provider. The API generates workspace invite links through
-Supabase Auth and sends the localized invite through Resend
-(`apps/api/src/routes/team.ts`).
-
-Configure Supabase dashboard → Authentication → Emails / SMTP
-with Resend's SMTP credentials, and a sender at the **verified Resend domain**
-(same domain as `RESEND_FROM`). See [07](./vendor-webhooks-setup.md)
-§Resend for the domain-verification step. (Note: `supabase/config.toml:237-244`
-shows the SMTP block commented out — SMTP is set on the **hosted** project, not
-via committed local config.)
+Nothing to set up here. The server sends them through Amazon, like every other
+email (D275, [12](./12-amazon-email.md)).
 
 ## Step 4 — Turnstile (signup CAPTCHA)
 

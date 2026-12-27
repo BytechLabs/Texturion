@@ -38,7 +38,7 @@ describe("the caller class", () => {
     const h = await ready();
     const cases: [string, string, string][] = [
       ["diag", "/telnyx/v2/phone_numbers", "class.not_allowed"],
-      ["diag", "/resend/emails", "class.not_allowed"],
+      ["diag", "/email/v2/email/outbound-emails", "class.not_allowed"],
       ["robot", "/admin/setup", "class.not_allowed"],
       ["rig-api", "/admin/setup", "class.not_allowed"],
       ["rig-api", "/legs", "class.not_allowed"],
@@ -54,7 +54,7 @@ describe("the caller class", () => {
       ["edge", "/version", "class.not_allowed"],
       ["edge", "/lease", "class.not_allowed"],
       ["edge", "/admin/check", "class.not_allowed"],
-      ["edge", "/resend/emails", "class.not_allowed"],
+      ["edge", "/email/v2/email/outbound-emails", "class.not_allowed"],
       ["edge", "/ai/run/x", "class.not_allowed"],
       ["edge", "/diag/v2/webhook_deliveries", "class.not_allowed"],
     ];

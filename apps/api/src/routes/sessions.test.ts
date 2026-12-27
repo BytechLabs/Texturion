@@ -12,6 +12,7 @@ import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { FetchRoute, TestAuth } from '../test/support';
 import { sessionsRoutes } from "./sessions";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 const env = completeEnv();
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
@@ -50,9 +51,9 @@ function sessionRow(overrides: Record<string, unknown> = {}) {
 function mailbox() {
   const sent: { to: string[]; subject: string }[] = [];
   const route: FetchRoute = async (url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
-    sent.push(await request.json<{ to: string[]; subject: string }>());
-    return Response.json({ id: "email_1" });
+    if (url.href !== EMAIL_URL) return undefined;
+    sent.push(await sentEmail(request));
+    return Response.json({ MessageId: "email_1" });
   };
   return { sent, route };
 }

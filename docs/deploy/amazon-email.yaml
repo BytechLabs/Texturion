@@ -11,7 +11,7 @@ Parameters:
   SenderAddress:
     Type: String
     Default: noreply@loonext.com
-    Description: The one address the app may send from. The same as in RESEND_FROM.
+    Description: The one address the app may send from. The same as EMAIL_FROM in apps/api/wrangler.jsonc.
   EventsUrl:
     Type: String
     Default: https://api.loonext.com/webhooks/amazon-email

@@ -77,13 +77,13 @@ export const MEDIA_MAX_BYTES = 5 * 1024 * 1024;
  * Routes on the guard, as the edge forwards them (the `/g` prefix removed).
  * The rig's seams point under these:
  *   TELNYX_API_BASE      = <edge>/g/telnyx        (the app appends /v2/...)
- *   RESEND_API_BASE      = <edge>/g/resend        (the app appends /emails)
+ *   SES_API_BASE         = <edge>/g/email         (the app appends /v2/email/...)
  *   FCM_API_BASE         = <edge>/g/fcm           (the app appends /v1/projects/...)
  *   FCM_OAUTH_TOKEN_URL  = <edge>/g/fcm-token     (never contacted in rig mode)
  */
 export const GUARD_ROUTES = {
   telnyx: "/telnyx",
-  resend: "/resend",
+  email: "/email",
   fcm: "/fcm",
   fcmToken: "/fcm-token",
   /** POST /ai/run/<model>: the rig's AI shim. */

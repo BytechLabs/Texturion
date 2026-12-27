@@ -56,7 +56,7 @@ const VENDOR_SEAMS = [
   "TELNYX_WEBHOOK_URL",
   "TELNYX_MEDIA_PUBLIC_BASE",
   "STRIPE_API_BASE",
-  "RESEND_API_BASE",
+  "SES_API_BASE",
   "FCM_API_BASE",
   "FCM_OAUTH_TOKEN_URL",
 ] as const;
@@ -133,15 +133,8 @@ export function deployPostureRefusals(env: Env): string[] {
     ) {
       refusals.push("TELNYX_API_BASE must point at the guard, not at Telnyx");
     }
-    if (
-      env.RESEND_API_BASE === undefined ||
-      hostIsOrUnder(env.RESEND_API_BASE, "resend.com")
-    ) {
-      refusals.push("RESEND_API_BASE must point at the guard, not at Resend");
-    }
-    // Amazon has no guard in front of it, so the rig can't send through it.
-    if (env.SES_ACCESS_KEY_ID !== undefined) {
-      refusals.push("SES_ACCESS_KEY_ID is set, and the rig's email goes through the guard");
+    if (env.SES_API_BASE === undefined || hostIsOrUnder(env.SES_API_BASE, "amazonaws.com")) {
+      refusals.push("SES_API_BASE must point at the guard, not at Amazon");
     }
     for (const name of ["FCM_API_BASE", "FCM_OAUTH_TOKEN_URL"] as const) {
       const value = env[name];
@@ -176,11 +169,6 @@ export function allowsCarrierReceiptLookup(env: Env): boolean {
   return deployEnv(env) === "production";
 }
 
-export function rigResendBudgetRefused(env: Env, response: Response): boolean {
-  return deployEnv(env) === "rig" && env.RESEND_API_BASE !== undefined &&
-    response.status === 429 && response.headers.get("x-rig-refused-by") === "budget.resend_day";
-}
-
 /** Chrome's subscription is bound to the VAPID key, so keep its Google audience at the relay. */
 export function webPushRoute(env: Env, endpoint: URL): { url: string; bearer?: string } | null {
   if (deployEnv(env) !== "rig" || endpoint.hostname !== "fcm.googleapis.com") {
@@ -206,6 +194,14 @@ export type FcmCredential = { kind: "google" } | { kind: "guard"; bearer: string
 
 export function fcmCredential(env: Env): FcmCredential {
   if (deployEnv(env) !== "rig") return { kind: "google" };
+  return { kind: "guard", bearer: env.TELNYX_API_KEY };
+}
+
+/** How an email authenticates: Amazon's key, or on the rig the same guard token. */
+export type EmailCredential = { kind: "amazon" } | { kind: "guard"; bearer: string };
+
+export function emailCredential(env: Env): EmailCredential {
+  if (deployEnv(env) !== "rig") return { kind: "amazon" };
   return { kind: "guard", bearer: env.TELNYX_API_KEY };
 }
 

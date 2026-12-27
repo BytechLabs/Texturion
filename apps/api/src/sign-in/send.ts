@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 
 import type { AppEnv } from "../context";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { getEnv } from "../env";
 import { reportHandledFailure } from "../observability/capture";
 import { askSignIn } from "./database";

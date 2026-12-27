@@ -20,8 +20,8 @@ prerequisites flagged by the marketing/legal docs.
 - [ ] Supabase Auth **minimum password length = 8** (Authentication → Providers →
       Email). Every client already promises 8; the dashboard is the only place it
       is enforced ([02](./02-supabase.md) §6).
-- [ ] Turnstile CAPTCHA + Resend custom SMTP configured on Supabase Auth
-      ([02](./02-supabase.md) §7–§8). **Captcha ordering:** the
+- [ ] Turnstile CAPTCHA configured on Supabase Auth
+      ([02](./02-supabase.md) §7). **Captcha ordering:** the
       `NEXT_PUBLIC_TURNSTILE_SITE_KEY` GitHub secret must be set and web
       redeployed **before** enabling the Supabase captcha setting (site key in
       the build; secret key in the Supabase dashboard) — otherwise every
@@ -44,7 +44,7 @@ prerequisites flagged by the marketing/legal docs.
       `https://api.loonext.com/webhooks/telnyx` and its id captured as
       `TELNYX_VOICE_CONNECTION_ID`; account has US/CA + 10DLC
       and funded balance ([04](./04-telnyx.md)).
-- [ ] Resend sending domain verified; `RESEND_FROM` on that domain. PostHog project key
+- [ ] Amazon email set up, with its spend limit and production access ([12](./12-amazon-email.md)). PostHog project key
       captured. VAPID pair generated ([05](./05-workers-deploy.md) §1).
 - [ ] All **25** launch-required API Worker secrets set on `loonext-api` —
       including the 4 `STRIPE_MODULE_*_PRICE_ID` secrets, which `/health` does
@@ -124,8 +124,8 @@ phones (or one phone + the Telnyx test tooling).
 
 1. **Sign up** — create an account at `https://app.loonext.com`. Confirm the signup
    CAPTCHA (Turnstile) appears (it renders only when the build had
-   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` set) and the Supabase invite/confirmation email arrives via
-   Resend **as the branded Loonext template** (From name "Loonext", cobalt
+   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` set) and the email with the code arrives
+   **as the branded Loonext template** (From name "Loonext", cobalt
    button — stock Supabase copy means §8b of [02](./02-supabase.md) was skipped). Confirm the app can call the API (a `/v1/me`-class request returns 200, not
    401 — this validates the ES256 JWKS path, `apps/api/src/auth/jwt.ts:41-44`).
 2. **Pay in Stripe (test)** — start checkout, pay with `4242 4242 4242 4242`. Confirm

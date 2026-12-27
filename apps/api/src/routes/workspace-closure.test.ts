@@ -14,6 +14,7 @@ import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { FetchRoute, TestAuth } from '../test/support';
 import { workspaceClosureRoutes } from "./workspace-closure";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 
 const env = completeEnv();
@@ -130,15 +131,11 @@ function world(
   };
   const emails: { to: string[]; subject: string; text: string }[] = [];
   const resendRoute: FetchRoute = async (url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
+    if (url.href !== EMAIL_URL) return undefined;
     emails.push(
-      await request.clone().json<{
-        to: string[];
-        subject: string;
-        text: string;
-      }>(),
+      await sentEmail(request),
     );
-    return Response.json({ id: `email_${emails.length}` });
+    return Response.json({ MessageId: `email_${emails.length}` });
   };
   return {
     sb,
@@ -356,11 +353,11 @@ describe("DELETE /v1/company (#341 phase 1)", () => {
 
     it("still closes the workspace when the email cannot be sent", async () => {
       // The customer asked to leave. A deletion that reversed itself because
-      // Resend was down would be the far worse bug.
+      // email was down would be the far worse bug.
       const { sb, routes } = world();
       const failing = routes.map((route): FetchRoute => (url, request) =>
-        url.href === "https://api.resend.com/emails"
-          ? new Response("nope", { status: 500 })
+        url.href === EMAIL_URL
+          ? new Response("nope", { status: 400 })
           : route(url, request),
       );
       const res = await close(failing);

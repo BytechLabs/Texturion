@@ -3,11 +3,9 @@ import type { Locale } from "@loonext/shared";
 
 import { getDb } from "../db";
 import type { Env } from "../env";
-import { rigResendBudgetRefused } from "../environments/policy";
-import { fetchWithDeadline } from "../http/deadline";
 import { captureEvent, reportHandledFailure, SYSTEM_DISTINCT_ID } from "../observability/capture";
 import { hashToken } from "../public-links/tokens";
-import { amazonConfigured, AmazonRefusedError, sendThroughAmazon } from "./amazon";
+import { AmazonRefusedError, sendThroughAmazon } from "./amazon";
 import type { OutgoingEmail } from "./amazon";
 import { emailTextFooter } from "./html";
 
@@ -22,21 +20,20 @@ export interface SendEmailInput {
   /**
    * Per-send Reply-To override (e.g. the contact form sets it to the
    * submitter so support can reply directly). When absent, the env-level
-   * RESEND_REPLY_TO applies; when that is unset too, replies fall back to the
+   * EMAIL_REPLY_TO applies; when that is unset too, replies fall back to the
    * shared support address rather than to the unmonitored sender (#252).
    */
   replyTo?: string;
   /**
-   * Extra SMTP headers Resend should stamp on the message, e.g.
+   * Extra SMTP headers to stamp on the message, e.g.
    * `List-Unsubscribe` on recurring notification emails.
    */
   headers?: Record<string, string>;
   /** Names the email, so that a retry within a day never sends it twice. */
   idempotencyKey?: string;
   /**
-   * D266: the reader's phone gets the same news as a push. When Amazon won't
-   * take it, it is not sent through Resend: there are hundreds of these a day,
-   * and they would use up the allowance that sign-in codes and bills need.
+   * The reader's phone gets the same news as a push, so this email counts
+   * towards the day's alerts and is left out once they are used up (D266).
    */
   pushCarriesIt?: boolean;
   /**
@@ -63,8 +60,8 @@ export interface SendEmailInput {
    * accumulate. If it poisons the domain, the message that costs somebody
    * their business number goes down with it.
    *
-   * The SEAM is here; the separation is a DNS action. `RESEND_FROM_CRITICAL`
-   * is optional and falls back to `RESEND_FROM`, so today this changes
+   * The SEAM is here; the separation is a DNS action. `EMAIL_FROM_CRITICAL`
+   * is optional and falls back to `EMAIL_FROM`, so today this changes
    * nothing — and the day a second authenticated subdomain exists, one secret
    * routes every message already classified below through it. Deciding WHICH
    * messages are critical is the part that needed judgement, and it is done
@@ -75,7 +72,7 @@ export interface SendEmailInput {
 
 export interface SentEmail {
   /**
-   * Resend's or Amazon's id (the first one, for several recipients), or null when
+   * Amazon's id (the first one, for several recipients), or null when
    * no request was made: every recipient was suppressed, or the day's alerts are
    * used up. Null is a real outcome rather than a failure: there is nothing wrong
    * and nothing to retry (#386).
@@ -83,38 +80,9 @@ export interface SentEmail {
   id: string | null;
 }
 
-const DEFAULT_RESEND_API_BASE = "https://api.resend.com";
-
-/** The most messages Resend takes in one batch. */
-const MAX_BATCH = 100;
-
-class ResendRefusedError extends Error {
-  constructor(status: number, body: string) {
-    super(`Resend send failed: HTTP ${status}${body ? ` — ${body.slice(0, 500)}` : ""}`);
-    this.name = "ResendRefusedError";
-  }
-}
-
-export class RigResendBudgetError extends Error {
-  constructor() {
-    super("The rig's daily Resend allowance is exhausted");
-    this.name = "RigResendBudgetError";
-  }
-}
-
 /**
- * D142: the rig sends through its guard, which holds the only key and keeps
- * recipients to Resend's test addresses. Unset everywhere else.
- */
-function resendEndpoint(env: Env, path: "/emails" | "/emails/batch"): string {
-  return `${env.RESEND_API_BASE ?? DEFAULT_RESEND_API_BASE}${path}`;
-}
-
-/**
- * Sends every email of the product, through Amazon with Resend behind it, or
- * through Resend alone where Amazon isn't set up (D266). Plain `fetch`, no
- * vendor SDK. Sender comes from RESEND_FROM; Reply-To comes from
- * RESEND_REPLY_TO (alert copy says "reply to this email", so replies must
+ * Sends every email of the product, through Amazon. Sender comes from EMAIL_FROM; Reply-To comes from
+ * EMAIL_REPLY_TO (alert copy says "reply to this email", so replies must
  * land in a monitored inbox, not the no-reply sender) unless a send
  * overrides it. Throws on any non-2xx so callers (webhook handlers, crons)
  * surface failures into their retry machinery instead of silently dropping
@@ -147,7 +115,7 @@ export async function sendEmail(
    * Five customer-facing emails tell the reader to "reply to this email", and
    * two of them are the only stated way to undo an irreversible workspace
    * deletion. Whether that instruction was true used to depend on an OPTIONAL
-   * secret: with `RESEND_REPLY_TO` unset, replies went to the `notifications@`
+   * secret: with `EMAIL_REPLY_TO` unset, replies went to the `notifications@`
    * sender, which nobody reads. Nothing failed and nothing warned — the copy
    * simply became a lie, on the one path where being ignored costs a customer
    * their workspace.
@@ -157,15 +125,15 @@ export async function sendEmail(
    * still honoured when set, so a deployment that routes support elsewhere
    * keeps deciding for itself.
    */
-  const replyTo = input.replyTo ?? env.RESEND_REPLY_TO ?? SUPPORT_EMAIL;
+  const replyTo = input.replyTo ?? env.EMAIL_REPLY_TO ?? SUPPORT_EMAIL;
   const messages = deliverable.map((address): OutgoingEmail => ({
     // #252: the critical stream, when one is configured. Unset falls back
     // to the single sender, so an environment without the second subdomain
     // behaves exactly as it did.
     from:
       input.critical === true
-        ? (env.RESEND_FROM_CRITICAL ?? env.RESEND_FROM)
-        : env.RESEND_FROM,
+        ? (env.EMAIL_FROM_CRITICAL ?? env.EMAIL_FROM)
+        : env.EMAIL_FROM,
     to: [address],
     // Names people typed can hold line breaks, and a subject is one line.
     subject: input.subject.replaceAll(/\s+/g, " ").trim(),
@@ -179,26 +147,13 @@ export async function sendEmail(
     reply_to: replyTo,
     ...(input.headers === undefined ? {} : { headers: input.headers }),
   }));
-  if (!amazonConfigured(env)) return { id: await sendThroughResend(env, messages, input.idempotencyKey) };
   if (input.pushCarriesIt === true && !(await alertsLeftToday(env, messages.length))) return { id: null };
   return { id: await sendEachThroughAmazon(env, messages, input) };
 }
 
-/** One message per address, so a bounce or a spam report is about one person. */
-async function sendThroughResend(env: Env, messages: OutgoingEmail[], idempotencyKey?: string): Promise<string | null> {
-  // A batch is a single request that Resend takes or refuses as a whole.
-  let first: string | null = null;
-  for (let start = 0; start < messages.length; start += MAX_BATCH) {
-    // Each request has a key of its own, so a retry repeats none of them.
-    const key = start === 0 ? idempotencyKey : `${idempotencyKey}:${start}`;
-    const id = await postMessages(env, messages.slice(start, start + MAX_BATCH), idempotencyKey ? key : undefined);
-    first ??= id;
-  }
-  return first;
-}
-
 /**
- * Amazon takes one message at a time, so some can go out while others don't.
+ * One message per address, so a bounce or a spam report is about one person.
+ * Amazon takes them one at a time, so some can go out while others don't.
  * With a key the failure is thrown, because the caller's next try skips the
  * people who got it. Without one it is only reported, or they would get the
  * same email twice.
@@ -206,12 +161,12 @@ async function sendThroughResend(env: Env, messages: OutgoingEmail[], idempotenc
 async function sendEachThroughAmazon(
   env: Env,
   messages: OutgoingEmail[],
-  { idempotencyKey, pushCarriesIt }: SendEmailInput,
+  { idempotencyKey }: SendEmailInput,
 ): Promise<string | null> {
   const results = await Promise.allSettled(messages.map(async (message) => {
-    if (idempotencyKey === undefined) return sendOne(env, message, pushCarriesIt);
+    if (idempotencyKey === undefined) return sendOne(env, message);
     const key = await hashToken(`${idempotencyKey}:${message.to[0]}`);
-    return sendOnce(env, key, () => sendOne(env, message, pushCarriesIt, key));
+    return sendOnce(env, key, () => sendOne(env, message));
   }));
   const sent = results.filter((result) => result.status === "fulfilled");
   const failed = results.filter((result) => result.status === "rejected");
@@ -241,16 +196,26 @@ async function alertsLeftToday(env: Env, count: number): Promise<boolean> {
   return data <= ALERT_EMAILS_PER_DAY;
 }
 
-/** Through Amazon, and through Resend when Amazon answers that it won't take it. */
-async function sendOne(env: Env, message: OutgoingEmail, pushCarriesIt?: boolean, key?: string): Promise<string | null> {
-  try {
-    const id = await sendThroughAmazon(env, message);
-    void captureEvent(env, "email_sent", SYSTEM_DISTINCT_ID, {});
-    return id;
-  } catch (error) {
-    if (!(error instanceof AmazonRefusedError) || pushCarriesIt === true) throw error;
-    void reportHandledFailure(env, "email-amazon-refused", error);
-    return sendThroughResend(env, [message], key);
+/** How long to wait before each new try of an email Amazon was too busy to take. */
+const BUSY_WAITS_MS = [300, 1200];
+
+/**
+ * One email. When Amazon answers that it is busy, it is tried again at once.
+ * After any other failure that is up to the caller: a refusal stays a refusal,
+ * and after a timeout the email may have gone out.
+ */
+async function sendOne(env: Env, message: OutgoingEmail): Promise<string> {
+  for (let tries = 0; ; tries += 1) {
+    try {
+      const id = await sendThroughAmazon(env, message);
+      // The denominator for PostHog's bounce and complaint rates.
+      void captureEvent(env, "email_sent", SYSTEM_DISTINCT_ID, {});
+      return id;
+    } catch (error) {
+      const wait = BUSY_WAITS_MS[tries];
+      if (wait === undefined || !(error instanceof AmazonRefusedError && error.busy)) throw error;
+      await new Promise((resolve) => { setTimeout(resolve, wait); });
+    }
   }
 }
 
@@ -259,7 +224,7 @@ async function sendOne(env: Env, message: OutgoingEmail, pushCarriesIt?: boolean
  * so the database holds it. When the database can't be asked, the email goes
  * out: a bill that comes twice is better than one that never comes.
  */
-async function sendOnce(env: Env, key: string, send: () => Promise<string | null>): Promise<string | null> {
+async function sendOnce(env: Env, key: string, send: () => Promise<string>): Promise<string> {
   const db = getDb(env);
   const claim = await db.rpc("api_claim_email_send", { p_key: key });
   if (claim.error) {
@@ -280,45 +245,10 @@ async function sendOnce(env: Env, key: string, send: () => Promise<string | null
     return id;
   } catch (error) {
     // After a timeout the claim stays, because the email may have gone out.
-    if (error instanceof AmazonRefusedError || error instanceof ResendRefusedError) await finish(null);
+    if (error instanceof AmazonRefusedError) await finish(null);
     throw error;
   }
 }
-
-/** Sends one request, and returns the id Resend gave its first message. */
-async function postMessages(env: Env, messages: unknown[], idempotencyKey?: string): Promise<string> {
-  const isBatch = messages.length > 1;
-  const response = await fetchWithDeadline(resendEndpoint(env, isBatch ? "/emails/batch" : "/emails"), {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
-    },
-    body: JSON.stringify(isBatch ? messages : messages[0]),
-  }, 10_000);
-
-  if (!response.ok) {
-    // Resend error bodies are JSON `{ name, message }`; keep whatever we got
-    // for the thrown message but never let a broken body mask the status.
-    const body = await response.text().catch(() => "");
-    if (rigResendBudgetRefused(env, response)) throw new RigResendBudgetError();
-    throw new ResendRefusedError(response.status, body);
-  }
-
-  const payload = await response.json<{ id?: unknown; data?: { id?: unknown }[] }>();
-  const id = isBatch ? payload.data?.[0]?.id : payload.id;
-  if (typeof id !== "string") {
-    throw new TypeError("Resend send failed: response carried no email id.");
-  }
-
-  // The denominator for PostHog's bounce and complaint rates: one event per
-  // message. Never awaited, so it cannot be the reason a send is reported failed.
-  void Promise.all(messages.map(() => captureEvent(env, "email_sent", SYSTEM_DISTINCT_ID, {})));
-
-  return id;
-}
-
 
 /**
  * Drop addresses we are not allowed to write to.

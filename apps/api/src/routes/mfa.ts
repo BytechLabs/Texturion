@@ -29,7 +29,7 @@ import { requireStepUpForEnrolled } from "../auth/step-up";
 import { sendWorkspaceMfaNotices } from "../auth/workspace-mfa-notices";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { renderEmailHtml } from "../email/html";
 import { getEnv } from '../env';
 import type { Env } from '../env';
@@ -358,7 +358,7 @@ mfaRoutes.put("/company/mfa", requireCapability("workspace.own"), async (c) => {
  * goes to them and nobody else — not the owner, not the workspace.
  *
  * Best-effort: the action has already happened by the time this runs, and a
- * Resend outage must not turn a completed recovery into a 500 that invites
+ * mail outage must not turn a completed recovery into a 500 that invites
  * somebody to burn a second code.
  */
 async function notifyAccount(

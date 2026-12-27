@@ -76,11 +76,12 @@ export const RULES = [
   "legs.connection_not_nonprod",
   "legs.via_mismatch",
 
-  "resend.key_missing",
-  "resend.path_refused",
-  "resend.recipient_refused",
-  "resend.robot_needs_lease",
-  "resend.mail_heartbeat_stale",
+  "email.key_missing",
+  "email.path_refused",
+  "email.field_refused",
+  "email.recipient_refused",
+  "email.robot_needs_lease",
+  "email.mail_heartbeat_stale",
 
   "fcm.key_missing",
   "fcm.path_refused",

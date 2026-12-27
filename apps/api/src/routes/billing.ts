@@ -68,7 +68,7 @@ import { getStripe, retrieveSubscription, Stripe } from '../billing/stripe';
 import type { AppEnv, MemberRole } from "../context";
 import { getDb } from "../db";
 import { emailLayout, toHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { callerIp } from "../public-links/guard";
 import { getEnv } from '../env';
 import type { Env } from '../env';

@@ -24,7 +24,7 @@ import { capture } from "../analytics/posthog";
 import { recordAudit } from "../audit/log";
 import { getDb } from "../db";
 import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 import { deadline } from "../http/deadline";
 import { ApiError } from "../http/errors";

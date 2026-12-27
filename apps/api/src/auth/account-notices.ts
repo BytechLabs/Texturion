@@ -12,7 +12,7 @@ import type { Context } from "hono";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { getEnv } from "../env";
 import type { Env } from "../env";
 import { afterResponse } from "../http/after-response";

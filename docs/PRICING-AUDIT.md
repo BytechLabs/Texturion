@@ -44,11 +44,11 @@ Legend: **M** metered · **C** capped · **B** billed to customer · **U** unpro
 | **Missed‑call text‑back** | Telnyx out | ~$0.007–0.0085/seg | ✓ | ✗ | ✓ | 🟠 high | `claim_missed_call_text` **skips** cap + rate gate |
 | **Voice call forwarding** | Telnyx Voice | ~$0.01–0.012/min both legs + $0.10/transfer | ✗ | ✗ | ✗ | 🟠 high | **no voice line item in any plan**; per‑minute, both legs, AMD |
 | **10DLC brand + campaign** | Telnyx / TCR | $4.50 one‑time + **$10/mo recurring** | ✗ | ✗ | ✗ | 🟠 high | recurring campaign fee billed to us even for a non‑paying tenant until grace‑expiry deactivation |
-| **Inbound notification emails** | Resend | $0.90/1k | ✗ | ✗ | ✗ | 🟡 med | new‑conversation always notifies → defeats the 15‑min debounce; one email/member/new thread |
+| **Inbound notification emails** | Amazon SES | $0.10/1k | ✗ | ✗ | ✗ | 🟡 med | new‑conversation always notifies → defeats the 15‑min debounce; one email/member/new thread |
 | **Phone number rental** | Telnyx | $1/mo + $0.10 SMS cap | ✗ | ✓ | ✓ | 🟡 med | well‑guarded by `provision_number_slot`; residual leak = grace‑release must actually succeed |
 | **Outbound SMS/MMS** | Telnyx + Stripe | ~$0.007–0.0085/seg | ✓ | ✓ | ✓ | 🟡 med | the one priced path — but cap is **defeatable** (NULL multiplier) and is a 3× ceiling, not a hard spend limit |
 | **Sole‑prop 10DLC OTP SMS** | Telnyx | ~$0.007/seg | ✗ | ✗ | ✗ | 🟢 low | bounded by lifecycle; resend path lacks a lifetime cap |
-| **Operational emails** | Resend | $0.90/1k | ✗ | ✗ | ✗ | 🟢 low | self‑limiting (one per transition) |
+| **Operational emails** | Amazon SES | $0.10/1k | ✗ | ✗ | ✗ | 🟢 low | self‑limiting (one per transition) |
 | **Portability check** | Telnyx | ~$0 (free) | ✗ | ✗ | ✗ | 🟢 low | admin‑only; free per Telnyx, but no rate limiter |
 | **Nominatim geocoding** | OSM | $0 (policy‑capped) | ✗ | ✓ | ✗ | 🟢 low | free but **1 req/s ToS cap**; OSM can cut access → reliability risk, not $ risk |
 
@@ -176,7 +176,7 @@ rather than crew clicks — #367's AI receptionist is the one to re‑run this f
 
 **Supabase** (`supabase.com/pricing`): file storage **$0.021/GB/mo** · **egress $0.09/GB** (4× storage, charged on every media view/download — currently unmetered) · DB storage $0.125/GB · edge fn $2/M · realtime $2.50/M msgs · Pro base $25/mo.
 
-**Resend**: $0.90 per 1,000 emails (Pro), 3k/mo free.
+**Amazon SES**: $0.10 per 1,000 emails (D266).
 **Nominatim/OSM**: $0, but **1 req/s** + no autocomplete + self‑host if geocoding is a primary function.
 
 **⚠️ UNVERIFIED — confirm from a logged‑in Telnyx account before pricing voice/Canada:** (a) Canada SMS/MMS per‑part rates (sources disagree: $0.004 vs $0.0075); (b) Canada number rental; (c) exact SIP‑trunk per‑minute + toll‑free voice rates.

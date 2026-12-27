@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { checkPortability, handlePortingEvent, pollPortRequests, PortDocumentsMissingError, startPortSaga, submitPortRequest } from './porting';
 import type { PortRequestRow } from './porting';
-import { FakeRest, resendRoute, TelnyxMock } from './test-support';
+import { emailRoute, FakeRest, TelnyxMock } from './test-support';
 import type { SentEmailCapture } from './test-support';
 import { dispatchTelnyxEvent } from "../messaging/dispatch";
 import { completeEnv, stubFetch } from "../test/support";
@@ -100,7 +100,7 @@ function setup(portOverrides: Record<string, unknown> = {}) {
 
   const telnyx = new TelnyxMock();
   const emails: SentEmailCapture[] = [];
-  stubFetch(rest.route(), telnyx.route(), resendRoute(emails));
+  stubFetch(rest.route(), telnyx.route(), emailRoute(emails));
   return { env, rest, telnyx, emails };
 }
 

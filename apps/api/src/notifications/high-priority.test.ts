@@ -26,6 +26,7 @@ import {
   claimHighPriority,
   HIGH_PRIORITY_PUSH_DAILY_LIMIT,
 } from "./high-priority";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 vi.mock(import("../observability/capture"), async () =>
   (await import("../test/capture-mock")).captureModuleMock(),
@@ -109,9 +110,9 @@ async function world(options: {
 
   const resend: unknown[] = [];
   const resendRoute: FetchRoute = async (url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
-    resend.push(await request.clone().json());
-    return Response.json({ id: "email_1" });
+    if (url.href !== EMAIL_URL) return undefined;
+    resend.push(await sentEmail(request));
+    return Response.json({ MessageId: "email_1" });
   };
 
   const webPush: { urgency: string | null }[] = [];

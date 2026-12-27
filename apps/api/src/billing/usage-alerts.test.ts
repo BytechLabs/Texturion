@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { recordSpendingCapRefusal, runUsageAlertsJob } from "./usage-alerts";
 import { endpoint, makeHarness } from '../test/billing-support';
 import type { Harness, StubEndpoint } from '../test/billing-support';
+import { AMAZON_EMAIL, emailIn } from "../test/email-support";
 import { completeEnv, stubFetch } from "../test/support";
 import { eventsCaptured, resetCaptures } from "../test/capture-mock";
 
@@ -129,7 +130,7 @@ function usageEndpoints(state: UsageState): StubEndpoint[] {
       email: "owner@example.com",
     })),
     endpoint("POST", /\/rest\/v1\/email_ledger/, (call) => [call.json()]),
-    endpoint("POST", /api\.resend\.com\/emails/, () => ({ id: "email_1" })),
+    endpoint("POST", AMAZON_EMAIL, () => ({ MessageId: "email_1" })),
   ];
 }
 
@@ -146,9 +147,7 @@ function run(state: UsageState): { harness: Harness; done: Promise<void> } {
 function sentEmails(
   harness: Harness,
 ): { subject: string; to: string[]; text: string }[] {
-  return harness
-    .callsTo("POST", /api\.resend\.com/)
-    .map((call) => call.json() as { subject: string; to: string[]; text: string });
+  return harness.callsTo("POST", AMAZON_EMAIL).map((call) => emailIn(call.json()));
 }
 
 beforeEach(() => {
@@ -203,10 +202,10 @@ describe("runUsageAlertsJob (SPEC §9 usage-alert check)", () => {
         state.ledger.delete("segments:80");
         return [];
       }),
-      endpoint("POST", /api\.resend\.com\/emails/, (call) => {
-        const email = call.json() as { to: string[] };
-        if (failFrench && email.to.includes("admin@example.com")) return new Response(null, { status: 500 });
-        return { id: "sent" };
+      endpoint("POST", AMAZON_EMAIL, (call) => {
+        const email = emailIn(call.json());
+        if (failFrench && email.to.includes("admin@example.com")) return new Response(null, { status: 400 });
+        return { MessageId: "sent" };
       }),
       ...usageEndpoints(state),
     ]);
@@ -575,7 +574,7 @@ describe("runUsageAlertsJob (SPEC §9 usage-alert check)", () => {
         email: "owner@example.com",
       })),
       endpoint("POST", /\/rest\/v1\/email_ledger/, (call) => [call.json()]),
-      endpoint("POST", /api\.resend\.com\/emails/, () => ({ id: "email_1" })),
+      endpoint("POST", AMAZON_EMAIL, () => ({ MessageId: "email_1" })),
     ]);
     stubFetch(harness.route);
 

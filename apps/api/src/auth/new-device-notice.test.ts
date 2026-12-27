@@ -7,6 +7,7 @@ import * as capture from "../observability/capture";
 import { supabaseStub } from "../test/routes-harness";
 import { completeEnv, stubFetch } from "../test/support";
 import { announceNewDevice } from "./new-device-notice";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 const userId = "10000000-aaaa-4000-8000-000000000001";
 const sessionId = "10000000-aaaa-4000-8000-000000000002";
@@ -33,9 +34,9 @@ it.each([
   sb.on("GET", "/rest/v1/profiles", () => [{ locale: profileLocale }]);
   const emails: unknown[] = [];
   stubFetch(sb.route, async (url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
-    emails.push(await request.json());
-    return Response.json({ id: "email_1" });
+    if (url.href !== EMAIL_URL) return undefined;
+    emails.push(await sentEmail(request));
+    return Response.json({ MessageId: "email_1" });
   });
 
   const app = new Hono<AppEnv>();
@@ -60,35 +61,24 @@ it.each([
   });
 });
 
-it.each([
-  ["rig", "budget.resend_day", true],
-  ["rig", "resend.key_missing", false],
-  ["rig", null, false],
-  ["production", "budget.resend_day", false],
-] as const)("reports a 429 in %s with guard rule %s", async (deployEnv, rule, budgetRefused) => {
-  const noticeEnv = {
-    ...env,
-    DEPLOY_ENV: deployEnv,
-    RESEND_API_BASE: deployEnv === "rig" ? "https://rig.example.test/g/resend" : undefined,
-  };
-  const sb = supabaseStub(noticeEnv);
+it("reports the notice that Amazon refuses, and the page still loads", async () => {
+  const sb = supabaseStub(env);
   sb.on("GET", `/auth/v1/admin/users/${userId}`, () => ({
     id: userId,
     email: "member@example.test",
   }));
   sb.on("GET", "/rest/v1/profiles", () => []);
-  stubFetch(sb.route, async (url) => url.pathname.endsWith("/emails")
-    ? Response.json({}, { status: 429, headers: rule ? { "x-rig-refused-by": rule } : {} })
+  stubFetch(sb.route, async (url) => url.href === EMAIL_URL
+    ? Response.json({ message: "Email address is not verified" }, { status: 400 })
     : undefined);
-  const event = vi.spyOn(capture, "captureEvent").mockResolvedValue(undefined);
   const failure = vi.spyOn(capture, "reportHandledFailure").mockResolvedValue(undefined);
   const app = new Hono<AppEnv>();
   app.get("/", (c) => {
-    announceNewDevice(c, noticeEnv, getDb(noticeEnv), userId, sessionId);
+    announceNewDevice(c, env, getDb(env), userId, sessionId);
     return c.text("ok");
   });
   const pending: Promise<unknown>[] = [];
-  const response = await app.request("/", {}, noticeEnv, {
+  const response = await app.request("/", {}, env, {
     props: {},
     waitUntil: (work) => { pending.push(work); },
     passThroughOnException: () => {},
@@ -96,11 +86,5 @@ it.each([
   await Promise.all(pending);
 
   expect(response.status).toBe(200);
-  expect(event.mock.calls).toEqual(budgetRefused
-    ? [[noticeEnv, "rig_resend_budget_refused", capture.SYSTEM_DISTINCT_ID, { operation: "new-device-notice" }]]
-    : []);
-  const reportedError = expect.any(Error);
-  expect(failure.mock.calls).toEqual(budgetRefused
-    ? []
-    : [[noticeEnv, "new-device-notice", reportedError]]);
+  expect(failure.mock.calls).toEqual([[env, "new-device-notice", expect.any(Error)]]);
 });

@@ -8,8 +8,8 @@ import { captureEvent, SYSTEM_DISTINCT_ID } from "../observability/capture";
 import { timingSafeEqual } from "./timing-safe-equal";
 
 /**
- * D266: what became of an email Amazon sent, the same three answers the Resend
- * webhook takes. Amazon EventBridge calls it with the password in a header, set
+ * D266: what became of an email Amazon sent, delivered, bounced
+ * or reported as spam. Amazon EventBridge calls it with the password in a header, set
  * up by docs/deploy/amazon-email.yaml.
  *
  * There is no ledger. EventBridge repeats an event for a day until we answer

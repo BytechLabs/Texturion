@@ -73,7 +73,7 @@ describe("production's start-up refusals", () => {
     ["TELNYX_WEBHOOK_URL", "https://edge.example/webhooks/telnyx"],
     ["TELNYX_MEDIA_PUBLIC_BASE", "https://edge.example/media"],
     ["STRIPE_API_BASE", "http://127.0.0.1:8792"],
-    ["RESEND_API_BASE", "https://edge.example"],
+    ["SES_API_BASE", "https://edge.example"],
     ["FCM_API_BASE", "https://edge.example"],
     ["FCM_OAUTH_TOKEN_URL", "https://edge.example/token"],
   ])("refuses %s, which would redirect a vendor's traffic", (name, value) => {
@@ -188,8 +188,8 @@ describe("rig mode's start-up refusals", () => {
     ["TELNYX_API_KEY", { TELNYX_API_KEY: "KEY0123456789ABCDEF_abcdefgh" }],
     ["TELNYX_API_BASE", { TELNYX_API_BASE: undefined }],
     ["TELNYX_API_BASE", { TELNYX_API_BASE: "https://api.telnyx.com" }],
-    ["RESEND_API_BASE", { RESEND_API_BASE: undefined }],
-    ["RESEND_API_BASE", { RESEND_API_BASE: "https://api.resend.com" }],
+    ["SES_API_BASE", { SES_API_BASE: undefined }],
+    ["SES_API_BASE", { SES_API_BASE: "https://email.us-east-2.amazonaws.com" }],
     ["FCM_API_BASE", { FCM_API_BASE: undefined }],
     ["FCM_API_BASE", { FCM_API_BASE: "https://fcm.googleapis.com" }],
     ["FCM_OAUTH_TOKEN_URL", { FCM_OAUTH_TOKEN_URL: undefined }],
@@ -235,15 +235,11 @@ const INERT_OUTSIDE_RIG: Record<string, ((env: Env) => void) | "constant"> = {
   servesRigRoutes: (env) => expect(servesRigRoutes(env)).toBe(false),
   allowsCarrierReceiptLookup: (env) =>
     expect(policy.allowsCarrierReceiptLookup(env)).toBe(deployEnv(env) === "production"),
-  rigResendBudgetRefused: (env) =>
-    expect(policy.rigResendBudgetRefused(env, new Response(null, {
-      status: 429,
-      headers: { "x-rig-refused-by": "budget.resend_day" },
-    }))).toBe(false),
   webPushRoute: (env) =>
     expect(policy.webPushRoute(env, new URL("https://fcm.googleapis.com/fcm/send/token")))
       .toEqual({ url: "https://fcm.googleapis.com/fcm/send/token" }),
   fcmCredential: (env) => expect(fcmCredential(env)).toEqual({ kind: "google" }),
+  emailCredential: (env) => expect(policy.emailCredential(env)).toEqual({ kind: "amazon" }),
   outboundDestinationRefusal: (env) => {
     expect(outboundDestinationRefusal(env, STRANGER)).toBeNull();
     expect(outboundDestinationRefusal(env, "sip:+14165550199@sip.telnyx.com")).toBeNull();

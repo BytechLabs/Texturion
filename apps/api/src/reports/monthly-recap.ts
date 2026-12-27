@@ -4,7 +4,7 @@ import type { MissedCallerTotals } from "@loonext/shared";
 import { emailLedger, sendLedgered } from "../billing/send-ledgered";
 import { getDb } from "../db";
 import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 import { captureException } from "../observability/capture";
 import { loadResponseBaseline } from "./response-baseline";
