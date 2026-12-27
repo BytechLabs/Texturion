@@ -337,6 +337,8 @@ interface MintTarget {
   ttlSeconds: number;
   contentType: string | null;
   variant: AttachmentVariant;
+  /** For a preview, the file it stands in for: served when the preview is gone. */
+  whole?: MintTarget;
 }
 
 /**
@@ -1320,27 +1322,59 @@ async function mintAttachmentUrls(
     if (candidate.quarantinedAt) {
       return { kind: "refused", code: "forbidden", message: QUARANTINED_MESSAGE };
     }
-    const served =
-      request.variant === "original" || candidate.preview === null
-        ? { ...candidate.original, variant: "original" as const }
-        : { ...candidate.preview, variant: "preview" as const };
-    return {
-      bucket: candidate.bucket,
-      path: served.path,
-      // The egress claim charges what is actually SERVED. Claiming the
-      // original's size for a 200 KB preview would spend a workspace's
-      // allowance on bytes that never left, which is the opposite of the point.
-      sizeBytes: served.sizeBytes,
-      ttlSeconds: candidate.ttlSeconds,
-      contentType: candidate.contentType,
-      variant: served.variant,
-    };
+    // The egress claim charges what is actually SERVED. Claiming the
+    // original's size for a 200 KB preview would spend a workspace's
+    // allowance on bytes that never left, which is the opposite of the point.
+    const { bucket, ttlSeconds, contentType, original, preview } = candidate;
+    const whole = { bucket, ttlSeconds, contentType, ...original, variant: "original" as const };
+    return request.variant === "original" || preview === null
+      ? whole
+      : { bucket, ttlSeconds, contentType, ...preview, variant: "preview", whole };
   });
 
   const targets = outcomes.filter(
     (outcome): outcome is MintTarget => !("kind" in outcome),
   );
+  const minted = await claimAndSign(db, companyId, targets, currentPeriodStart);
 
+  // A photo whose preview is gone is served whole, instead of not at all.
+  const lost = targets.filter((target) => {
+    const result = minted.get(target);
+    return target.whole && result !== undefined && "isGone" in result && result.isGone;
+  });
+  const wholes = lost.flatMap((target) => target.whole ?? []);
+  const servedWhole = await claimAndSign(db, companyId, wholes, currentPeriodStart);
+
+  return outcomes.map((outcome): MintOutcome => {
+    if ("kind" in outcome) return outcome;
+    const target = lost.includes(outcome) && outcome.whole ? outcome.whole : outcome;
+    const result = servedWhole.get(target) ?? minted.get(target);
+    if (result instanceof ApiError) {
+      return { kind: "refused", code: result.code, message: result.message };
+    }
+    if (!result || "error" in result) {
+      return {
+        kind: "failed",
+        detail: `signed URL mint failed (${target.bucket}/${target.path}): ${result?.error ?? "no data"}`,
+      };
+    }
+    return {
+      kind: "minted",
+      url: result.url,
+      expiresAt: result.expiresAt,
+      ttlSeconds: target.ttlSeconds,
+      variant: target.variant,
+    };
+  });
+}
+
+/** Each target's signed URL, or why it has none. A cap that is reached refuses the targets of that claim. */
+async function claimAndSign(
+  db: Db,
+  companyId: string,
+  targets: readonly MintTarget[],
+  currentPeriodStart: string | null,
+): Promise<Map<MintTarget, SignResult | ApiError>> {
   // #16: one claim per URL lifetime, because the lifetime is the window a
   // repeat claim for the same object still covers (#261).
   const byTtl = new Map<number, MintTarget[]>();
@@ -1376,31 +1410,14 @@ async function mintAttachmentUrls(
 
   const signable = targets.filter((target) => !capped.has(target.ttlSeconds));
   const signed = await signObjects(db, signable);
-  const signedByTarget = new Map(
+  const results = new Map<MintTarget, SignResult | ApiError>(
     signable.map((target, index) => [target, signed[index]]),
   );
-
-  return outcomes.map((outcome): MintOutcome => {
-    if ("kind" in outcome) return outcome;
-    const refusal = capped.get(outcome.ttlSeconds);
-    if (refusal) {
-      return { kind: "refused", code: refusal.code, message: refusal.message };
-    }
-    const result = signedByTarget.get(outcome);
-    if (!result || "error" in result) {
-      return {
-        kind: "failed",
-        detail: `signed URL mint failed (${outcome.bucket}/${outcome.path}): ${result?.error ?? "no data"}`,
-      };
-    }
-    return {
-      kind: "minted",
-      url: result.url,
-      expiresAt: result.expiresAt,
-      ttlSeconds: outcome.ttlSeconds,
-      variant: outcome.variant,
-    };
-  });
+  for (const target of targets) {
+    const refusal = capped.get(target.ttlSeconds);
+    if (refusal) results.set(target, refusal);
+  }
+  return results;
 }
 
 /**
