@@ -125,6 +125,12 @@ export async function textQuoteReminder(
     segmentsEstimate: estimateSegments(text).segments,
     automation: args.automation,
   });
+  // Said before it goes, so a refusal the moment after finds the quote it belongs to.
+  unwrap(
+    await db.from("quotes").update({ reminder_message_id: message.id })
+      .eq("company_id", companyId).eq("id", row.id).select("id"),
+    "quote reminder text",
+  );
   // An earlier run got this far. The sweep of interrupted texts has it from there.
   if (existing) return { claimed: true, gone: message.status !== "failed", message };
   const dispatched = await dispatchOutbound(env, db, message, {

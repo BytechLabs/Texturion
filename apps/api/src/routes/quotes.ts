@@ -16,10 +16,11 @@ import {
 } from "../auth/number-access";
 import { ApiError, errorResponse } from "../http/errors";
 import { claimMessageRetry, dispatchOutbound, gateOutboundSend, runPreSendGates, STUCK_SEND_SECONDS } from "../messaging/send";
-import { CARRIED_BY_EMBED, failedText } from "../messaging/failed-text";
-import type { CarriedBy } from "../messaging/failed-text";
+import { CARRIED_BY_EMBED, failedText, lastTextFailed } from "../messaging/failed-text";
+import type { CarriedRow } from "../messaging/failed-text";
 import { planQuoteReminders } from "../messaging/quote-reminder-plan";
 import { loadQuoteSendView, mintQuoteText, textQuoteReminder } from "../messaging/quote-texts";
+import type { MessageRow } from "../messaging/types";
 import { startQuotedWork } from "../tasks/quoted-work";
 import { conversationForContact } from "./compose";
 import { insertConversationEvents } from "./core/events";
@@ -60,7 +61,7 @@ const CONTACT_EMBED = "contact:contacts!contact_id(name,phone_e164)";
 const SEND_LEASE_MS = 2 * 60_000;
 
 /** A quote row as the wire carries it, plus the status a reader should see. */
-interface QuoteRow extends QuoteState {
+interface QuoteRow extends QuoteState, CarriedRow {
   id: string;
   /*
    * #287: the four the SEND actually reads, named rather than left to the index
@@ -74,9 +75,8 @@ interface QuoteRow extends QuoteState {
   description: string;
   updated_at: string;
   sending_at: string | null;
-  message_id: string | null;
-  message?: CarriedBy | null;
   sent_at: string | null;
+  viewed_at: string | null;
   reminded_at: string | null;
   replaces_quote_id: string | null;
   auto_remind: boolean;
@@ -94,14 +94,16 @@ interface QuoteRow extends QuoteState {
  * expiry itself, which is three implementations of a rule that has one home.
  */
 function withEffectiveStatus(
-  { sending_at, message_id, message, ...row }: QuoteRow,
+  { sending_at, message_id, message, reminder_message_id, reminder, ...row }: QuoteRow,
   now: Date,
   role: MemberRole,
 ): Record<string, unknown> {
   const status = effectiveQuoteStatus(row, now);
   const actions = [...stateMachines.allowedActions(stateMachines.quoteMachine, status, role)];
   // Once they opened it, or its time ran out, what became of the text says nothing.
-  const failed = status === "draft" || status === "sent" ? failedText(message_id, message) : null;
+  const failed = status === "draft" || isQuoteOutstanding(row, now)
+    ? lastTextFailed({ message_id, message: status === "viewed" ? null : message, reminder_message_id, reminder }, row.viewed_at)
+    : null;
   // A draft on its way out. One whose text never arrived is still theirs to change or delete.
   const locked = status === "draft" && (sending_at !== null || (message_id !== null && failed === null));
   const offerExpired = Date.parse(row.expires_at) <= now.getTime();
@@ -922,6 +924,7 @@ quotesRoutes.post("/quotes/:id/remind", requireCapability("conversations.send"),
       .eq("company_id", companyId).eq("id", id).eq("reminded_at", now.toISOString());
     if (error) console.error(`quote reminder release failed: ${error.message}`);
   };
+  let text: MessageRow;
   try {
     const sent = await textQuoteReminder(env, db, {
       companyId,
@@ -939,11 +942,13 @@ quotesRoutes.post("/quotes/:id/remind", requireCapability("conversations.send"),
         key: "apiRefusals.quoteTextRetry",
       });
     }
+    text = sent.message;
   } catch (error) {
     await release();
     throw error;
   }
-  return c.json(withEffectiveStatus(claimed[0], now, c.get("role")));
+  const reminded = { reminder_message_id: text.id, reminder: text };
+  return c.json(withEffectiveStatus({ ...claimed[0], ...reminded }, now, c.get("role")));
 });
 
 /** Whether reminders still to come go out by themselves (D274). */
