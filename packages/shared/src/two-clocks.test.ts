@@ -163,6 +163,22 @@ describe("instantForWallClock (#539's switch)", () => {
     expect(rendered.minute).toBe(30);
   });
 
+  it("is right all day long on the days the clocks change", () => {
+    // Early on those mornings the first guess is on one side of the change and the
+    // second on the other, so two looks used to end an hour late.
+    const days = [[3, 13], [3, 14], [3, 15], [11, 6], [11, 7], [11, 8]];
+    for (const timeZone of ["America/Los_Angeles", "America/New_York", "America/St_Johns"]) {
+      for (const [month, day] of days) {
+        for (let hour = 0; hour < 24; hour += 1) {
+          if (month === 3 && day === 14 && hour === 2) continue; // no such hour
+          const localClock = { year: 2027, month, day, hour, minute: 30 };
+          const at = instantForWallClock(localClock, timeZone);
+          expect(wallClockInZone(at!, timeZone), `${timeZone} ${month}/${day} ${hour}`).toEqual(localClock);
+        }
+      }
+    }
+  });
+
   it("handles midnight, where an hour of 24 would move the day", () => {
     const localClock = { year: 2026, month: 8, day: 11, hour: 0, minute: 0 };
     const at = instantForWallClock(localClock, "America/Toronto");

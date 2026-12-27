@@ -93,7 +93,7 @@ export function dayMove(plan: StoredPlan, ask: {
     };
   };
   const staying = [...busy];
-  const isAsked = (day: StoredPlan["days"][number]) => day.date === to;
+  const isAsked = (day: StoredPlan["days"][number]) => day.date === (ask.to ?? (giveTo && from));
   /** Not on a day off, unless that day was asked for, and not twice on the same task in one day. */
   const canGo = (day: StoredPlan["days"][number], crew: Block[], asked: boolean) => {
     const people = going(crew);

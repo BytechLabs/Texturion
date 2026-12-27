@@ -22,7 +22,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 
 /**
  * Books a task, or changes its visit, over the page it was found on. So the customer
@@ -74,18 +74,29 @@ internal fun BookTaskSheet(
     fun save(change: BookingChange, message: String) {
         busy = true
         error = null
-        scope.launch {
+        graph.finish {
             try {
                 val saved = planner.save(monday, change)
-                val finish = {
-                    onSaved(saved.news(message, locale)) { planner.save(monday, saved.undo) }
-                    onClose()
+                val finished = { news: String -> onSaved(news) { planner.save(monday, saved.undo) } }
+                val news = saved.news(message, locale)
+                val correction = saved.correction
+                when {
+                    // Closed before the answer came.
+                    !scope.isActive -> finished(listOfNotNull(news, correction?.let { correctionLine(it, locale) }).joinToString(" "))
+                    correction != null -> told = correction to {
+                        finished(news)
+                        onClose()
+                    }
+                    else -> {
+                        finished(news)
+                        onClose()
+                    }
                 }
-                saved.correction?.let { told = it to finish } ?: finish()
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
                 error = cause.userMessage(locale)
+                if (!scope.isActive) graph.taskNotices.tryEmit(TaskNotice(cause.userMessage(locale)))
             } finally {
                 busy = false
             }
@@ -93,7 +104,7 @@ internal fun BookTaskSheet(
     }
 
     told?.let { (correction, finish) ->
-        BookingCorrectionSheet(correction, graph.api, companyId, onClose = finish)
+        BookingCorrectionSheet(correction, graph, companyId, onClose = finish)
         return
     }
     val opened = week

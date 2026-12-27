@@ -6,10 +6,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import com.loonext.android.AppGraph
 import com.loonext.android.BuildConfig
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -24,7 +24,7 @@ import com.loonext.android.ui.common.taskActions
 import com.loonext.android.ui.common.userMessage
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 /** The link a task opens at on the web: the task list with the drawer on that task. */
 internal fun taskLink(origin: String, taskId: String): String =
@@ -43,7 +43,7 @@ internal fun TaskRecordMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     canDelete: Boolean,
-    mutations: TaskMutations,
+    graph: AppGraph,
     companyId: String,
     onToggleDone: (Task, Boolean) -> Unit,
     /** Null in a one-person workspace. */
@@ -52,7 +52,7 @@ internal fun TaskRecordMenu(
     onChanged: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
+    val mutations = remember(graph) { TaskMutations(graph.api) }
     val clipboard = LocalClipboardManager.current
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
@@ -91,10 +91,12 @@ internal fun TaskRecordMenu(
                     val choice = DueChoice.entries.find { it.name == subId } ?: return@RecordMenu
                     val now = LocalDateTime.now(zone)
                     val next = quickDueDays(now.toLocalDate())[choice]?.let { dueOnDay(it, due?.time, now) }
-                    scope.launch {
+                    graph.finish {
                         try {
                             mutations.setDue(companyId, task.id, next, zone, scope = if (needsScopeChoice(task.repeat)) TaskScope.This else null)
                             onChanged()
+                        } catch (cause: CancellationException) {
+                            throw cause
                         } catch (cause: Exception) {
                             onMessage(cause.userMessage(locale))
                         }
@@ -113,7 +115,7 @@ internal fun TaskRecordMenu(
             onConfirm = {
                 confirmDelete = false
                 haptics.reject()
-                scope.launch {
+                graph.finish {
                     try {
                         mutations.delete(
                             companyId,
@@ -121,6 +123,8 @@ internal fun TaskRecordMenu(
                             scope = if (needsScopeChoice(task.repeat)) TaskScope.This else null,
                         )
                         onChanged()
+                    } catch (cause: CancellationException) {
+                        throw cause
                     } catch (cause: Exception) {
                         onMessage(cause.userMessage(locale))
                     }

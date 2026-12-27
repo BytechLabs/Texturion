@@ -66,6 +66,7 @@ import com.loonext.android.ui.common.valueOrNull
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private const val SEARCH_DELAY_MS = 250L
@@ -156,6 +157,10 @@ fun TasksTab(
     BackHandler(enabled = selection != null && LocalShellPageActive.current) { selection = null }
 
     fun say(message: String) {
+        if (!scope.isActive) {
+            graph.taskNotices.tryEmit(TaskNotice(message))
+            return
+        }
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             snackbar.showSnackbar(message)
@@ -198,10 +203,14 @@ fun TasksTab(
 
     fun toggleDone(task: Task, isDone: Boolean) {
         if (isDone) haptics.confirm() else haptics.tap()
-        scope.launch {
-            if (!setDone(task, isDone) || !isDone) return@launch
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.showUndo(translate("contactsTasks.markedDone"), translate("thread.undo")) { setDone(task, false) }
+        graph.finish {
+            if (!setDone(task, isDone) || !isDone) return@finish
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                snackbar.showUndo(translate("contactsTasks.markedDone"), translate("thread.undo")) {
+                    graph.finish { setDone(task, false) }
+                }
+            }
         }
     }
 
@@ -210,12 +219,12 @@ fun TasksTab(
         for (status in listOf(TaskStatus.OPEN, TaskStatus.DONE)) {
             show(status) { rows -> rows.map { if (it.id == task.id) changed else it } }
         }
-        scope.launch { save { mutations.setAssignees(companyId, task.id, ids) } }
+        graph.finish { save { mutations.setAssignees(companyId, task.id, ids) } }
     }
 
     fun changePicked(picked: List<Task>, change: BulkTaskChange) {
         savingBulk = true
-        scope.launch {
+        graph.finish {
             try {
                 val result = mutations.bulk(companyId, picked.map { it.id }, change)
                 selection = null
@@ -334,7 +343,7 @@ fun TasksTab(
                                     expanded = expanded,
                                     onDismiss = dismiss,
                                     canDelete = canDelete,
-                                    mutations = mutations,
+                                    graph = graph,
                                     companyId = companyId,
                                     onToggleDone = ::toggleDone,
                                     onAssign = { it: Task -> assigning = it }.takeIf { showPeople },

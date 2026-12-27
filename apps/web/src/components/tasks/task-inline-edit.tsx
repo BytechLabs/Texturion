@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { useT } from "@/i18n/provider";
+import { sendEach } from "@/lib/api/send-each";
 import { useUpdateTask } from "@/lib/api/tasks";
 import type { Task } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
@@ -37,7 +38,8 @@ export function InlineAssignee({ task }: { task: Task }) {
       ariaLabel={t("tasks.assignee")}
       value={assigneeIds}
       onCommit={(ids) =>
-        update.mutate(
+        sendEach(
+          update,
           { taskId: task.id, assignee_ids: ids },
           { onError: () => toast.error(t("tasks.reassignFailed")) },
         )
@@ -100,7 +102,8 @@ function InlineDue({ task, clock, underHeading }: WhenProps) {
   return (
     <DueField
       value={due}
-      onCommit={(next) => update.mutate(
+      onCommit={(next) => sendEach(
+        update,
         { taskId: task.id, ...dueRequest(next, clock) },
         { onError: () => toast.error(t("tasks.dueChangeFailed")) },
       )}

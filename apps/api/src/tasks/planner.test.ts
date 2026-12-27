@@ -216,6 +216,13 @@ describe("saving bookings", () => {
     const night = bookingChanges(plan([task("a")]), [{ ...booking, start: "22:00", end: "02:00" }], []);
     expect(night).toMatchObject([{ starts_at: "2026-12-23T06:00:00.000Z", ends_at: "2026-12-23T10:00:00.000Z" }]);
     expect(bookingChanges(plan([task("a")]), [{ ...booking, start: "08:00", end: "21:00" }], [])).toBeNull();
+    // The clocks change during these nights, and the visit still ends when it says.
+    const ends = (date: string, end: string) =>
+      (bookingChanges(plan([task("a")]), [{ ...booking, date, start: "22:00", end }], []) ?? []).map((change) => change.remove ? null : change.ends_at);
+    expect(ends("2027-11-06", "06:00")).toEqual(["2027-11-07T14:00:00.000Z"]);
+    expect(ends("2027-03-13", "06:00")).toEqual(["2027-03-14T13:00:00.000Z"]);
+    expect(ends("2027-03-13", "02:30")).toEqual(["2027-03-14T10:30:00.000Z"]);
+    expect(ends("2027-03-14", "02:30")).toEqual(["2027-03-15T09:30:00.000Z"]);
   });
 
   it("undoes a new booking, a move and a removal together", () => {
