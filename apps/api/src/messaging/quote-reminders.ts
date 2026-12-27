@@ -98,11 +98,24 @@ async function remind(env: Env, db: SupabaseClient, quote: DueQuote, now: Date):
     senderUserId: quote.created_by ?? view.companies.owner_user_id,
     idempotencyKey: `quote-reminder:${quote.id}:${quote.next_reminder_at}`,
     automation: "quote_reminder",
+    claim: () => isStillWaiting(db, quote),
   });
-  const gone = result.claimed && result.gone;
+  if (!result.claimed) return false;
+  const { gone } = result;
   // One that failed waits in the conversation, and the quote is back with the crew.
   await plan(db, quote, gone ? await later(now) : null, gone ? { reminded_at: now.toISOString() } : {});
   return gone;
+}
+
+/** The customer may have written, or answered, since this run picked it up. */
+async function isStillWaiting(db: SupabaseClient, quote: DueQuote): Promise<boolean> {
+  const rows = unwrap<{ id: string }[]>(
+    await db.from("quotes").select("id")
+      .eq("company_id", quote.company_id).eq("id", quote.id).in("status", ["sent", "viewed"])
+      .eq("next_reminder_at", quote.next_reminder_at),
+    "quote still waiting",
+  );
+  return rows.length > 0;
 }
 
 /** Say when the next one goes, unless somebody changed that while this ran. */

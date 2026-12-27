@@ -452,9 +452,22 @@ describe("D274 a quote that reminds by itself", () => {
     }
   });
 
+  it("says nothing to somebody who answered since it was picked up", async () => {
+    const harness = dueHarness();
+    harness.rest.rpc("api_claim_due_quote_reminders", () => {
+      const picked = structuredClone(harness.rest.rows("quotes"));
+      harness.quote().status = "accepted";
+      return picked;
+    });
+    await expect(harness.run()).resolves.toBe(0);
+    expect(harness.telnyxCalls).toHaveLength(0);
+  });
+
   it("stops and starts again", async () => {
     const harness = dueHarness();
     await expect((await harness.reminders(false)).json()).resolves.toMatchObject({ next_reminder_at: null });
+    // The next quote still starts as this one did.
+    expect(harness.quote().auto_remind).toBe(true);
     await expect((await harness.reminders(true)).json()).resolves.toMatchObject({ next_reminder_at: "2026-06-14T17:00:00.000Z" });
   });
 });
