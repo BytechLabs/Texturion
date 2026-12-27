@@ -34,11 +34,11 @@ final class BrandColorContrastTests: XCTestCase {
     // MARK: - Measurement
 
     private func rgb(_ color: Color, dark: Bool) -> (r: CGFloat, g: CGFloat, b: CGFloat) {
-        let traits = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
-        let resolved = UIColor(color).resolvedColor(with: traits)
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        resolved.getRed(&r, green: &g, blue: &b, alpha: &a)
-        return (r, g, b)
+        // `UIColor(color)` keeps only the light colour on iOS 17.
+        var environment = EnvironmentValues()
+        environment.colorScheme = dark ? .dark : .light
+        let resolved = color.resolve(in: environment)
+        return (CGFloat(resolved.red), CGFloat(resolved.green), CGFloat(resolved.blue))
     }
 
     /// WCAG 2.2 relative luminance.
