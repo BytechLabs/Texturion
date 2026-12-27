@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,8 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
@@ -24,6 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,6 +50,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.DayHours
@@ -146,7 +149,7 @@ internal fun BookingSheet(
     fun choose(id: String) {
         taskId = id
         text = null
-        if (start.assigneeId == null) people = week.likelyPeople(BookingStart(taskId = id))
+        if (start.assigneeIds.isEmpty()) people = week.likelyPeople(BookingStart(taskId = id))
     }
     if (taskId.isEmpty()) {
         // Which task comes first, on a sheet of its own: the rest has nothing to be about yet.
@@ -352,9 +355,12 @@ internal fun BookingDays(
                 for (day in row) {
                     val on = day in dates
                     val isOff = !on && counted.areAllOff(day)
+                    val isBooked = week.hasWork(people, day)
                     val open = isOpen(day)
                     val date = LocalDate.parse(day)
-                    val spoken = TimestampFormat.fullDay(date, locale) + if (isOff) ", $dayOff" else ""
+                    val spoken = TimestampFormat.fullDay(date, locale)
+                        .let { if (isBooked) AppStrings.translate(locale, "contactsTasks.planDayBooked", mapOf("day" to it)) else it } +
+                        if (isOff) ", $dayOff" else ""
                     val ink = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                     Surface(
                         onClick = { onToggle(day) },
@@ -365,19 +371,25 @@ internal fun BookingDays(
                         border = if (!on && day == week.today) todayRing() else null,
                         modifier = Modifier.weight(1f).semantics { contentDescription = spoken }.asToggleButton(on),
                     ) {
-                        Text(
-                            date.dayOfMonth.toString(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.then(if (isOff) Modifier.awayStripes() else Modifier)
-                                .heightIn(min = 48.dp).wrapContentHeight().clearAndSetSemantics {},
-                        )
+                        Box(
+                            Modifier.then(if (isOff) Modifier.awayStripes() else Modifier).heightIn(min = 48.dp).clearAndSetSemantics {},
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.bodyMedium)
+                            if (isBooked) BookedDot(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
+                        }
                     }
                 }
             }
         }
         if (daysError != null) LoadError(daysError, onRetry = { attempt++ }, variant = LoadErrorVariant.Inline)
     }
+}
+
+/** Somebody has something that day. */
+@Composable
+internal fun BookedDot(modifier: Modifier = Modifier) {
+    Box(modifier.size(4.dp).background(LocalContentColor.current, CircleShape))
 }
 
 @Composable
@@ -466,7 +478,8 @@ internal fun PlannerSheet(
                 }
                 content()
             }
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), content = footer)
+            // A switch stands clear of the button under it.
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = footer)
         }
     }
 }

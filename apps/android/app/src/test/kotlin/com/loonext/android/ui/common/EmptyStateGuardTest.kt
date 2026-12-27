@@ -19,6 +19,7 @@ class EmptyStateGuardTest {
         roster = listOf(
             GuardException("features/calls/CallKit.kt", "centred box of text", 1, "The caller avatar's initials inside its ring, not a message."),
             GuardException("features/calls/InCallScreen.kt", "centred column of text", 1, "The dial pad's number readout and its caption."),
+            GuardException("features/tasks/PlannerSheets.kt", "centred box of text", 1, "The number of a day in the calendar, not a message."),
         ),
     )
 

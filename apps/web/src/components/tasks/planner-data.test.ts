@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { makeTranslate } from "@/i18n/translate";
 
-import { addMinutes, changeFor, clashOf, customerToText, minutesBetween, nextWorkingDay, textNews, usualTimes, visitOf, withDaysOf } from "./planner-data";
+import cases from "../../../../../packages/shared/vectors/planner-rows.json";
+import { addMinutes, changeFor, clashOf, customerToText, hasWork, minutesBetween, nextWorkingDay, rowsOf, textNews, usualTimes, visitOf, withDaysOf } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
 
 const DAYS = ["2026-12-21", "2026-12-22", "2026-12-23"];
@@ -56,6 +57,16 @@ describe("what a booking starts with", () => {
       "2026-12-22": { off: true, start: "08:00", end: "17:00", free: "08:00" },
     })];
     expect(nextWorkingDay(week([], people), "sam", "2026-12-21")).toBe("2026-12-23");
+  });
+});
+
+describe("who shares a row", () => {
+  it.each(cases)("$name", ({ dates, people, visits, rows }) => {
+    const crew = people.map(({ id, away }: { id: string; away?: string[] }) =>
+      ({ ...person(id), time_off: away ? [{ id: "off", from: away[0], to: away[1] }] : [] }));
+    const booked = visits.map(({ who, task: task_id, warning, ...at }: { who: string; task: string; warning?: { reason: string }; date: string; start: string; end: string }, index) =>
+      booking(`b${index}`, { assignee_id: who, task_id, ...at, warning: warning ? { reason: "hours" } : null }));
+    expect(rowsOf({ ...week(booked, crew), days: dates }, dates).map((row) => row.map(({ id }) => id))).toEqual(rows);
   });
 });
 
@@ -175,6 +186,13 @@ describe("what a save sends", () => {
     expect(all.days).toEqual([...DAYS, "2027-01-04"]);
     expect(usualTimes(all, undefined, "sam", ["2027-01-04"]).start).toBe("10:00");
     expect(changeFor(all, { taskId: "paint", assigneeIds: ["sam"], dates: ["2027-01-04"], ...times }).save).toMatchObject([{ id: "b9" }]);
+  });
+
+  it("has work on a day when one of those asked about is booked, or anybody when nobody is named", () => {
+    const all = week([booking("b1")]);
+    const [{ date }] = all.bookings;
+    expect([["sam"], ["mia"], []].map((people) => hasWork(all, people, date))).toEqual([true, false, true]);
+    expect(hasWork(all, [], "2026-01-01")).toBe(false);
   });
 
   it("removes the booking being edited when its new place was already taken", () => {
