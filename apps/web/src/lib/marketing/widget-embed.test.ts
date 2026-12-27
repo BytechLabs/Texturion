@@ -210,6 +210,13 @@ describe("the embed", () => {
       expect(root.querySelector("h2")!.textContent).toBe("Sent");
       expect(root.querySelector(".sub")!.textContent).toBe("We will text you back on 604\u00A0555\u00A00149.");
       expect(root.activeElement).toBe(root.querySelector(".close"));
+
+      // Opened again, it is ready for another message.
+      root.querySelector<HTMLButtonElement>(".close")!.click();
+      root.querySelector<HTMLButtonElement>(".launch")!.click();
+      expect(root.querySelector("form")!.hidden).toBe(false);
+      expect(field(root, "#lx-msg").value).toBe("");
+      expect(field(root, "#lx-phone").value).toBe("604 555 0149");
     });
 
     it("goes back to the code on its way instead of asking for another within a minute", async () => {
@@ -221,6 +228,7 @@ describe("the embed", () => {
       await submit(root);
 
       root.querySelector<HTMLButtonElement>(".again")!.click();
+      field(root, "#lx-phone").value = "(604) 555-0149";
       await submit(root);
 
       expect(sent).toHaveLength(1);

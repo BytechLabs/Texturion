@@ -83,11 +83,11 @@
     ":host{all:initial}",
     "[hidden]{display:none!important}",
     "*{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,sans-serif}",
-    `.wrap{position:fixed;bottom:20px;${  side  }:20px;z-index:2147483000}`,
+    `.wrap{position:fixed;bottom:20px;${side}:20px;z-index:2147483000}`,
     // 44px is the floor for a touch target, and the launcher is the one control
     // somebody hits with a thumb while holding a phone in the other hand.
     ".launch{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;",
-    `border:0;border-radius:999px;background:${  accent  };color:#fff;`,
+    `border:0;border-radius:999px;background:${accent};color:#fff;`,
     "font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.18)}",
     ".launch:focus-visible,.panel :focus-visible{outline:3px solid #7c9a3f;outline-offset:2px}",
     ".panel{width:min(340px,calc(100vw - 40px));background:#fff;color:#1f2421;",
@@ -101,9 +101,9 @@
     "border-radius:10px;font-size:16px;background:#fff;color:#1f2421}",
     "textarea{min-height:76px;resize:vertical}",
     ".send{width:100%;min-height:48px;margin-top:14px;border:0;border-radius:12px;",
-    `background:${  accent  };color:#fff;font-size:15px;font-weight:600;cursor:pointer}`,
+    `background:${accent};color:#fff;font-size:15px;font-weight:600;cursor:pointer}`,
     ".send[disabled]{opacity:.55;cursor:default}",
-    `.close{position:absolute;top:10px;${  side  }:10px;min-width:44px;min-height:44px;`,
+    ".close{position:absolute;top:10px;right:10px;min-width:44px;min-height:44px;",
     "border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#5b6157}",
     ".panelwrap{position:relative}",
     ".again{display:block;width:100%;min-height:44px;margin-top:4px;border:0;background:transparent;",
@@ -131,34 +131,34 @@
     // Named by its heading: without that a screen reader only says "dialog".
     `<div class="panelwrap"><div class="panel" role="dialog" aria-modal="true" ` +
     `aria-labelledby="lx-title" hidden>` +
-    `<button class="close" type="button" aria-label="${  t.close  }">&times;</button>` +
+    `<button class="close" type="button" aria-label="${t.close}">&times;</button>` +
     `<h2 id="lx-title"></h2><p class="sub" role="status"></p>` +
     `<form novalidate>` +
     `<div class="step-one">` +
-    `<label for="lx-name">${  t.name  }</label>` +
+    `<label for="lx-name">${t.name}</label>` +
     `<input id="lx-name" name="name" maxlength="120" autocomplete="name" required>` +
-    `<label for="lx-phone">${  t.phone  }</label>` +
+    `<label for="lx-phone">${t.phone}</label>` +
     `<input id="lx-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required>` +
-    `<label for="lx-msg">${  t.message  }</label>` +
+    `<label for="lx-msg">${t.message}</label>` +
     `<textarea id="lx-msg" name="message" maxlength="1000" required></textarea>` +
-    `<div class="hp"><label for="lx-web">${  t.honeypot  }</label>` +
+    `<div class="hp"><label for="lx-web">${t.honeypot}</label>` +
     `<input id="lx-web" name="website" tabindex="-1" autocomplete="off"></div>` +
     `</div>` +
     `<div class="step-two" hidden>` +
-    `<label for="lx-code">${  t.code  }</label>` +
+    `<label for="lx-code">${t.code}</label>` +
     `<input id="lx-code" name="code" inputmode="numeric" autocomplete="one-time-code" ` +
     `maxlength="6" pattern="\\d{6}">` +
     `</div>` +
     // Above the button: with the keyboard up, what is below it is out of sight.
     `<p class="err" role="alert"></p>` +
     `<button class="send" type="submit"></button>` +
-    `<button class="again" type="button" hidden>${  t.startOver  }</button>` +
+    `<button class="again" type="button" hidden>${t.startOver}</button>` +
     `</form>` +
     // In the panel, never on the bubble that sits on their homepage all day
     // (#232). A plain link: no beacon, no id. Without `noreferrer`, which would
     // hide that the widget sent them.
     `<p class="by"><a href="https://loonext.com/?ref=widget" target="_blank" ` +
-    `rel="noopener">${  t.poweredBy  }</a></p>` +
+    `rel="noopener">${t.poweredBy}</a></p>` +
     `</div></div>`;
   root.append(wrap);
 
@@ -219,10 +219,16 @@
 
   function close() {
     panel.hidden = true;
+    // The next time it opens is for another message.
+    if (step === "done") {
+      message.value = "";
+      code.value = "";
+      texted = null;
+      show("ask");
+    }
     launcher.hidden = false;
     launcher.setAttribute("aria-expanded", "false");
-    // Back where they were. A dialog that drops focus on the body leaves a
-    // keyboard user at the top of the page with no idea what happened.
+    // Back where they were, or a keyboard user lands at the top of the page.
     launcher.focus();
   }
 
@@ -255,6 +261,10 @@
       .json()
       .catch(() => ({}))
       .then((payload) => ({ ok: response.ok, payload }));
+  }
+
+  function digits(value) {
+    return value.replaceAll(/\D/g, "");
   }
 
   function formText(data, field) {
@@ -329,7 +339,7 @@
         return;
       }
       // One number gets one code a minute, and the one on its way still works.
-      if (texted?.phone === phone.value.trim() && Date.now() - texted.at < 60_000) {
+      if (texted && digits(texted.phone) === digits(phone.value) && Date.now() - texted.at < 60_000) {
         show("code", t.justSent);
         return;
       }
