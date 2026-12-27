@@ -115,6 +115,10 @@ describe("a customer answers with a number", () => {
     await later.receive("2");
     expect(later.alerts()).toBe("[]");
     expect(later.told.calls).toEqual([]);
+    // Often enough: the 15 minutes count again.
+    const often = harness({ answer: answered("already", { told: true }), threaded: quiet });
+    await often.receive("2");
+    expect(often.alerts()).toBe("[]");
     // It stopped before the crew heard.
     const replayed = harness({ answer: answered("booked", { again: true }), threaded: { ...quiet, created: false } });
     await replayed.receive("2");
@@ -124,6 +128,7 @@ describe("a customer answers with a number", () => {
   it.each([
     ["look", "2: Wed, Jan 6, 1:00 PM? Not booked yet."],
     ["already", "2: Wed, Jan 6, 1:00 PM? Another time is booked."],
+    ["nothing", "2: Wed, Jan 6, 1:00 PM? Nothing is booked."],
   ])("leaves it to the crew: %s", async (outcome, words) => {
     const { rating, away, receive, alerts } = harness({ answer: answered(outcome) });
     await receive("2");

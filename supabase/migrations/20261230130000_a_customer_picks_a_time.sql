@@ -21,6 +21,8 @@ create table public.visit_offers (
   booked_at timestamptz,
   -- When the crew was alerted about the time in "picked".
   told_at timestamptz,
+  -- Answers the crew was alerted about right away. After a few, more of them are ordinary texts.
+  alerts smallint not null default 0,
   closed_at timestamptz,
   check (picked is null or closed_at is not null),
   check (booked_at is null or picked is not null)
@@ -293,6 +295,8 @@ declare
   v_task public.tasks;
   v_starts timestamptz;
   v_result jsonb;
+  v_booked boolean;
+  v_is_news boolean;
 begin
   if not exists (select 1 from public.visit_offers o where o.company_id = p_company_id and o.conversation_id = p_conversation_id)
   then return jsonb_build_object('outcome', 'not_asked'); end if;
@@ -305,7 +309,7 @@ begin
   select * into v_offer from public.visit_offers o
    where o.company_id = p_company_id and o.conversation_id = p_conversation_id and o.picked_message_id = p_message_id for update;
   if v_offer.id is not null then
-    return public.visit_answer(v_offer.id, case when v_offer.booked_at is null then 'look' else 'booked' end, v_offer.picked)
+    return public.visit_answer(v_offer.id, case when v_offer.booked_at is null then 'look' else 'booked' end, coalesce(v_offer.picked, p_number))
       || jsonb_build_object('again', true);
   end if;
 
@@ -335,11 +339,20 @@ begin
       and m.id <> v_asked.id and m.created_at >= v_asked.created_at and m.status is distinct from 'failed'
       and coalesce(m.automation, '') not in ('away_reply', 'help_reply', 'reminder'))
     then return jsonb_build_object('outcome', 'not_offered'); end if;
-    return public.visit_answer(v_offer.id, 'already', p_number);
+    v_booked := v_task.deleted_at is null and public.task_done_at(v_task) is null and exists (select 1 from public.task_schedule_blocks b
+      where b.company_id = p_company_id and b.task_id = v_task.id and b.ends_at > now());
+    -- The number they picked, once more.
+    if v_booked and v_offer.booked_at is not null and v_offer.picked = p_number and v_task.visit_at = v_starts
+    then return public.visit_answer(v_offer.id, 'booked', p_number) || jsonb_build_object('again', true); end if;
+    update public.visit_offers o set alerts = o.alerts + 1 where o.id = v_offer.id and o.alerts < 3;
+    v_is_news := found;
+    return public.visit_answer(v_offer.id, case when v_booked then 'already' else 'nothing' end, p_number)
+      || jsonb_build_object('told', not v_is_news);
   end if;
 
   update public.visit_offers o set picked = p_number, picked_message_id = p_message_id, closed_at = coalesce(o.closed_at, now()),
-      told_at = case when o.picked = p_number then o.told_at end
+      told_at = case when o.picked = p_number then o.told_at when o.alerts >= 3 then now() end,
+      alerts = case when o.picked is distinct from p_number then least(o.alerts + 1, 3) else o.alerts end
    where o.id = v_offer.id;
   if p_book and v_offer.closed_at is null and v_offer.expires_at > now() and v_starts > now() + interval '2 hours'
     -- Anything we said since may have asked for a number of its own. An away reply never does.
@@ -909,3 +922,104 @@ begin
   return jsonb_build_object('message', to_jsonb(v_message) - 'body_tsv');
 end $function$;
 
+-- A customer whose next visit is taken off reads that, not the date of the last one.
+CREATE OR REPLACE FUNCTION public.queue_booking_correction()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_last public.scheduled_messages;
+  v_pending public.scheduled_messages;
+  v_at timestamptz;
+  v_on date;
+  v_told_at timestamptz;
+  v_told_on date;
+  v_french boolean;
+  v_new_time text;
+  v_body text;
+begin
+  select * into v_pending from public.scheduled_messages
+    where company_id = new.company_id and task_id = new.id and origin = 'correction'
+      and status in ('pending', 'held') for update;
+  if found then
+    update public.scheduled_messages set status = 'canceled', canceled_at = now(),
+      claimed_at = null, updated_at = now() where id = v_pending.id;
+  end if;
+  if new.conversation_id is null or new.conversation_id is distinct from old.conversation_id
+     or public.task_done_at(new) is not null then
+    return new;
+  end if;
+
+  select * into v_last from public.scheduled_messages
+    where company_id = new.company_id and task_id = new.id and status = 'sent'
+      and conversation_id = new.conversation_id and origin in ('reminder', 'correction')
+    order by updated_at desc, id desc limit 1;
+  if not found then
+    if v_pending.id is not null and new.visit_at is not null and new.deleted_at is null then
+      perform public.queue_visit_text(new, v_pending.created_by,
+        greatest(v_pending.send_at, now() + interval '10 minutes'), v_pending.clock_timezone, v_pending.clock_source);
+    end if;
+    return new;
+  end if;
+  if v_pending.id is not null and v_pending.conversation_id = new.conversation_id then
+    v_told_at := v_pending.advertised_due_at;
+    v_told_on := v_pending.advertised_due_on;
+  elsif v_last.origin = 'correction' or v_last.advertised_due_at is not null or v_last.advertised_due_on is not null then
+    v_told_at := v_last.advertised_due_at;
+    v_told_on := v_last.advertised_due_on;
+  else
+    v_told_at := public.task_appointment_at(old);
+    v_told_on := public.task_appointment_on(old);
+  end if;
+
+  -- What happens to a task after its appointment is no news to the customer.
+  if v_told_at <= now() - interval '12 hours'
+     or v_told_on < (now() at time zone v_last.clock_timezone)::date then
+    return new;
+  end if;
+
+  -- With its visit taken off the schedule, a task's due date is not an appointment.
+  if new.deleted_at is null and not (old.visit_at is not null and new.visit_at is null) then
+    v_at := public.task_appointment_at(new);
+    v_on := public.task_appointment_on(new);
+  end if;
+  -- With the next visit taken off, what is left is one they already had.
+  if v_told_at > now() and v_at <= now() and not exists (select 1 from public.task_schedule_blocks b
+      where b.company_id = new.company_id and b.task_id = new.id and b.ends_at > now()) then
+    v_at := null;
+    v_on := null;
+  end if;
+  if (v_at, v_on) is not distinct from (v_told_at, v_told_on) then return new; end if;
+  if old.deleted_at is not null and v_last.origin = 'reminder' and v_pending.id is null
+     and (v_at, v_on) is not distinct from (public.task_appointment_at(old), public.task_appointment_on(old)) then
+    return new;
+  end if;
+
+  select coalesce(c.locale, co.locale, 'en') like 'fr%' into v_french
+    from public.conversations cv join public.companies co on co.id = cv.company_id
+    left join public.contacts c on c.id = cv.contact_id and c.company_id = cv.company_id
+    where cv.company_id = new.company_id and cv.id = new.conversation_id
+      and cv.deleted_at is null and cv.purged_at is null;
+  if not found then return new; end if;
+  v_new_time := public.appointment_words(v_at, v_on, v_last.clock_timezone, v_french);
+  if v_new_time is null then
+    v_body := case when v_french then 'Votre rendez-vous a été annulé.' else 'Your appointment was canceled.' end;
+  elsif v_french then
+    v_body := 'Votre rendez-vous est maintenant le ' || v_new_time || '.';
+  else
+    v_body := 'Your appointment is now ' || v_new_time || '.';
+  end if;
+
+  insert into public.scheduled_messages (
+    company_id, conversation_id, task_id, origin, body, send_at,
+    clock_timezone, clock_source, expires_at, created_by, advertised_due_at, advertised_due_on
+  ) values (
+    new.company_id, new.conversation_id, new.id, 'correction', v_body, now() + interval '10 minutes',
+    v_last.clock_timezone, v_last.clock_source, now() + interval '1 day', v_last.created_by,
+    v_told_at, v_told_on
+  );
+  return new;
+end;
+$function$;

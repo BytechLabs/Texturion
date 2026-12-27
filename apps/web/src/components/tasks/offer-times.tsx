@@ -101,8 +101,8 @@ export function OfferTimes({ week, task, people, times, minutes, onBack, onSent 
       },
       onError: (error) => {
         toast.error(error instanceof Error ? error.message : t("tasks.updateFailed"));
-        // It was refused, so what is shown may be out of date.
-        if (error instanceof ApiError) {
+        // Refused, so what is shown may be out of date. After anything else the text may have gone out.
+        if (error instanceof ApiError && error.status < 500) {
           offer.current = { id: "", text: "" };
           void preview.refetch();
         }

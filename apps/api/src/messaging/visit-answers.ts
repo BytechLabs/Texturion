@@ -29,14 +29,14 @@ type Answer =
   /** It answers an offer, with a number none of its times has. */
   | { outcome: "not_offered" }
   | {
-      /** `look`: for the crew to book. `already`: a time was booked before this. */
-      outcome: "booked" | "look" | "already";
+      /** `look`: for the crew to book. `already`: another time is booked. `nothing`: the task is closed, or its visit was taken off. */
+      outcome: "booked" | "look" | "already" | "nothing";
       offer_id: string;
       task_id: string;
       title: string;
       starts_at: string;
       offered_by: string | null;
-      /** The crew was alerted about this time before. */
+      /** The crew was alerted about this before, or often enough. */
       told: boolean;
       /** Somebody who goes isn't free then. */
       clash: boolean;
@@ -46,13 +46,14 @@ type Answer =
     };
 
 /** What the crew's alert says after the time. Alerts are cut at 80 characters, so these are short. */
-const ALERT_ENDS: Record<Locale, Record<"booked" | "clash" | "nobody" | "look" | "already", string>> = {
+const ALERT_ENDS: Record<Locale, Record<"booked" | "clash" | "nobody" | "look" | "already" | "nothing", string>> = {
   en: {
     booked: ". Booked.",
     clash: ". Booked, but somebody isn't free then.",
     nobody: ". Booked, but nobody is going yet.",
     look: "? Not booked yet.",
     already: "? Another time is booked.",
+    nothing: "? Nothing is booked.",
   },
   "fr-CA": {
     booked: ". Planifié.",
@@ -60,6 +61,7 @@ const ALERT_ENDS: Record<Locale, Record<"booked" | "clash" | "nobody" | "look" |
     nobody: ". Planifié, mais personne n'y va encore.",
     look: "? Pas encore planifié.",
     already: "? Un autre moment est planifié.",
+    nothing: "? Rien n'est planifié.",
   },
 };
 
@@ -115,16 +117,17 @@ export async function answerVisitOffer(env: Env, db: SupabaseClient, input: {
   let end: keyof (typeof ALERT_ENDS)["en"] = answer.outcome;
   if (answer.nobody) end = "nobody";
   else if (answer.clash) end = "clash";
-  // What they say once it is booked is news once. The rest until the crew has heard it.
-  const isNews = answer.outcome === "already" ? input.isNew : !answer.told;
+  // What they say after it was settled is news once. The rest until the crew has heard it.
+  const isSettled = answer.outcome === "already" || answer.outcome === "nothing";
+  const isNews = !answer.told && (input.isNew || !isSettled);
   return {
     isBooked: answer.outcome === "booked",
     alert: `${number}: ${when}${ALERT_ENDS[locale][end]}`,
     tell: isNews ? {
       userId: answer.offered_by,
-      byEmail: answer.outcome !== "already",
+      byEmail: !isSettled,
       done: async () => {
-        if (answer.outcome === "already") return;
+        if (isSettled) return;
         unwrap(await db.from("visit_offers").update({ told_at: new Date().toISOString() })
           .eq("company_id", companyId).eq("id", answer.offer_id).select("id"), "alert about a visit offer");
       },
