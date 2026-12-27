@@ -391,6 +391,39 @@ describe("GET /v1/conversations (cursor + filter composition)", () => {
     expect(bad.status).toBe(422);
   });
 
+  describe("GET /v1/conversations/:id/arrived", () => {
+    const KEYS = ["0b5f8a52-3c1d-4e6f-8a7b-9c0d1e2f3a4b", "1b5f8a52-3c1d-4e6f-8a7b-9c0d1e2f3a4b"];
+    const ask = async (sb: ReturnType<typeof memberStub>, keys: string) => {
+      stubFetch(jwksRoute(auth), sb.route);
+      return apiRequest(app, env, await auth.token(), `/v1/conversations/${CONV_ID}/arrived?keys=${keys}`, {
+        companyId: COMPANY_ID,
+      });
+    };
+
+    it("names only the caller's own sends in this conversation", async () => {
+      const sb = memberStub();
+      sb.on("GET", "/rest/v1/conversations", () => [conversationRow()]);
+      sb.on("GET", "/rest/v1/messages", () => [{ idempotency_key: KEYS[0] }]);
+      const res = await ask(sb, KEYS.join(","));
+      expect(await res.json()).toEqual({ data: [KEYS[0]] });
+      const { searchParams } = sb.find("GET", "/rest/v1/messages")[0].url;
+      expect(searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+      expect(searchParams.get("conversation_id")).toBe(`eq.${CONV_ID}`);
+      expect(searchParams.get("sent_by_user_id")).toBe(`eq.${auth.subject}`);
+      expect(searchParams.get("idempotency_key")).toContain(KEYS[1]);
+    });
+
+    it("reads nothing for a conversation that isn't there, or without keys", async () => {
+      const gone = memberStub();
+      gone.on("GET", "/rest/v1/conversations", () => []);
+      expect((await ask(gone, KEYS[0])).status).toBe(404);
+      expect(gone.find("GET", "/rest/v1/messages")).toHaveLength(0);
+      const none = memberStub();
+      expect((await ask(none, "")).status).toBe(422);
+      expect(none.find("GET", "/rest/v1/messages")).toHaveLength(0);
+    });
+  });
+
   it("a conversation in the Trash has no pinned messages to show", async () => {
     const sb = memberStub();
     sb.on("GET", "/rest/v1/conversations", () => []);

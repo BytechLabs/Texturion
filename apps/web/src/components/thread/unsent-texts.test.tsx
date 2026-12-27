@@ -265,6 +265,35 @@ it("shows a text whose answer never came when the page opens on another draft", 
   openThread();
   expect(box().value).toBe("Do you have a dog?");
   expect(conversation().getByText("On my way.")).toBeInstanceOf(Element);
+  expect(conversation().queryByText("Not sent")).toBeNull();
+  expect(await conversation().findByText("Not sent")).toBeInstanceOf(Element);
+});
+
+it("asks the server before it says that a text wasn't sent", async () => {
+  const arrived = new Set<string>();
+  const answerSends = apiFetch.getMockImplementation()!;
+  apiFetch.mockImplementation((path: string) => {
+    const [, keys] = path.split("/arrived?keys=");
+    if (keys === undefined) return answerSends(path);
+    return Promise.resolve({ data: decodeURIComponent(keys).split(",").filter((key) => arrived.has(key)) });
+  });
+  const first = openThread();
+  type("On my way.");
+  await pressSend(1);
+  type("Do you have a dog?");
+  arrived.add(sent()[0].key);
+  first.unmount();
+
+  openThread();
+  await waitFor(() => expect(conversation().queryByText("On my way.")).toBeNull());
+
+  await pressSend(2);
+  await fail(1, new Error("Network lost"));
+  expect(conversation().getByText("Not sent")).toBeInstanceOf(Element);
+  arrived.add(sent()[1].key);
+  act(() => { window.dispatchEvent(new Event("online")); });
+  await waitFor(() => expect(conversation().queryByText("Do you have a dog?")).toBeNull());
+  expect(sent()).toHaveLength(2);
 });
 
 it("can only be deleted while this customer can't be texted", async () => {
@@ -355,7 +384,7 @@ it("sends a photo again as it was", async () => {
 
   openThread();
   expect(box().value).toBe("");
-  fireEvent.click(conversation().getByRole("button", { name: "Send again" }));
+  fireEvent.click(await conversation().findByRole("button", { name: "Send again" }));
   await waitFor(() => expect(sent()).toHaveLength(2));
   const requests = apiFetch.mock.calls.filter(([path]) => path === "/v1/messages/send").map(([, request]) => request);
   expect(requests[1].body).toEqual(requests[0].body);
