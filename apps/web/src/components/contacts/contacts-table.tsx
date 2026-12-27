@@ -148,7 +148,7 @@ function ContactRowView({
   const tags = contact.tags ?? [];
   // A contact with no name goes by its number, which is then on the row already.
   const number = contact.name?.trim() ? (
-    <CopyablePhoneNumber number={contact.phone_e164} />
+    <CopyablePhoneNumber number={contact.phone_e164} inRow />
   ) : null;
 
   // Starts the detail read before the route lands, so the page opens on it.

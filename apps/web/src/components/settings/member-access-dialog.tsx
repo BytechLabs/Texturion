@@ -90,7 +90,7 @@ export function MemberAccessDialog({
             <div className="min-w-0">
               <p className="text-sm font-medium tabular-nums">
                 {row.number_e164
-                  ? <CopyablePhoneNumber number={row.number_e164} />
+                  ? <CopyablePhoneNumber number={row.number_e164} inRow />
                   : t("settings.memberAccessUnnamedNumber")}
               </p>
               {/* The reason, quiet and directly under the number it

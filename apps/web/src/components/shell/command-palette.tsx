@@ -459,6 +459,7 @@ export function CommandPalette() {
               <CommandItem
                 key={contact.id}
                 value={`contact-${contact.id}`}
+                className="group/phone"
                 onSelect={() => go(`/contacts/${contact.id}`)}
               >
                 <Users className="size-4" strokeWidth={1.75} />
@@ -472,7 +473,7 @@ export function CommandPalette() {
                     </span>
                   )}
                 </span>
-                <CopyablePhoneNumber number={contact.phone_e164} iconOnly className="p-1.5" />
+                <CopyablePhoneNumber number={contact.phone_e164} iconOnly inRow className="p-1.5" />
               </CommandItem>
             ))}
           </CommandGroup>
@@ -539,6 +540,7 @@ export function CommandPalette() {
               <CommandItem
                 key={hit.id}
                 value={`voicemail-${hit.id}`}
+                className="group/phone"
                 onSelect={() => go(`/calls/${hit.call_session_id}`)}
               >
                 <Voicemail className="size-4" strokeWidth={1.75} />
@@ -550,7 +552,7 @@ export function CommandPalette() {
                   </span>
                   <span className="ml-2 text-muted-foreground">{plainSnippet(hit.snippet)}</span>
                 </span>
-                {hit.caller_e164 && <CopyablePhoneNumber number={hit.caller_e164} iconOnly className="p-1.5" />}
+                {hit.caller_e164 && <CopyablePhoneNumber number={hit.caller_e164} iconOnly inRow className="p-1.5" />}
               </CommandItem>
             ))}
           </CommandGroup>

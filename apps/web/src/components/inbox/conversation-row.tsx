@@ -36,7 +36,7 @@ import { BlockedBadge, OptedOutBadge } from "@/components/blocked/blocked-badge"
 import { useBlockedNumber } from "@/components/blocked/block-number";
 import { RecordContextMenu } from "@/components/ui/record-menu";
 import { PICKED_ROW_CLASS } from "@/components/ui/selection-bar";
-import { CopyablePhoneNumber, phoneCopyOnHover } from "@/components/ui/copyable-phone-number";
+import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { Timestamp } from "@/components/ui/timestamp";
 import { cn } from "@/lib/utils";
 
@@ -272,7 +272,8 @@ function ConversationRowView({
             <CopyablePhoneNumber
               number={conversation.contact.phone_e164}
               iconOnly
-              className={cn("relative z-[1] -my-0.5 mr-auto hidden size-6 shrink-0 justify-center text-app-muted [@media(hover:hover)]:inline-flex", phoneCopyOnHover)}
+              inRow
+              className="relative z-[1] -my-0.5 mr-auto size-6 shrink-0 justify-center text-app-muted"
             />
           )}
           <span aria-hidden className="flex shrink-0 items-center gap-1.5">

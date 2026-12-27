@@ -607,7 +607,7 @@ export function NewConversation() {
                   className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-md border border-border bg-popover"
                 >
                   {contactRows.map((contact, index) => (
-                    <div key={contact.id} className="flex items-center">
+                    <div key={contact.id} className="group/phone flex items-center">
                       <button
                         type="button"
                         id={recipientOptionId(listboxId, index)}
@@ -628,7 +628,7 @@ export function NewConversation() {
                           {formatPhone(contact.phone_e164)}
                         </span>
                       </button>
-                      <CopyablePhoneNumber number={contact.phone_e164} iconOnly className="p-2" />
+                      <CopyablePhoneNumber number={contact.phone_e164} iconOnly inRow className="p-2" />
                     </div>
                   ))}
                   {typedE164 && (
