@@ -19,6 +19,9 @@
  *   - A tool that fails tells the model so in a few fixed words. Nothing of the failure
  *     itself reaches the model or the person.
  *   - When the database is busy, Lou stops first and the app carries on.
+ *   - An answer can be looked at before it counts. One that is not accepted goes back to
+ *     the model with why, at most twice, and is never shown. A check that throws means
+ *     not shown.
  *
  * It knows nothing about what the tools do, which is why it can be tested with a model
  * that is a list of scripted turns.
@@ -41,6 +44,8 @@ export const LOU_CONVERSATION_CHARS = 60_000;
  * reader reads for, so a request never outlives what it reads through.
  */
 export const LOU_REQUEST_MS = 45_000;
+/** The most times an answer that was not accepted is sent back to be written again. */
+export const LOU_MAX_REWRITES = 2;
 
 /**
  * A refusal the model may read: the tool was asked for something it will not or cannot
@@ -68,7 +73,14 @@ export type LouOutcome =
   /** The database was busy, so Lou stopped to leave it to the app. */
   | "stepped_back"
   /** No model gave a usable turn. */
-  | "model_failed";
+  | "model_failed"
+  /** The model answered, and its answer was not accepted. Nothing of it is shown. */
+  | "not_shown";
+
+/** What looking at an answer came to: the words to show, or why it is not shown, for the model to read. */
+export type LouAccepted =
+  | { readonly ok: true; readonly text: string }
+  | { readonly ok: false; readonly problems: readonly string[] };
 
 export interface LouLoopResult {
   readonly outcome: LouOutcome;
@@ -110,10 +122,17 @@ export interface LouLoopOptions<C> {
   readonly maxMs?: number;
   /** Told about a tool failure the model is not: for the error log. */
   readonly onToolError?: (tool: string, error: unknown) => void;
+  /**
+   * Looks at an answer before it counts, and may change the words that are shown. Its
+   * problems are read by the model, so they are words written by the server.
+   */
+  readonly accept?: (text: string) => LouAccepted;
 }
 
 const LAST_TURN =
   "This is your last turn. Answer the person now with what you have, and say plainly what you could not find.";
+
+const REWRITE = "Your answer was not shown to the person, for these reasons. Write it again without them, and keep what was right.";
 
 const CUT = "\n[cut: the result was longer than Lou reads at once]";
 const LEFT_OUT = "[left out: this conversation is as long as Lou reads]";
@@ -168,6 +187,7 @@ export async function runLouLoop<C>(options: LouLoopOptions<C>): Promise<LouLoop
   let steps = 0;
   /** Characters the loop itself has added: what models wrote and what tools gave back. */
   let added = 0;
+  let rewrites = 0;
 
   const ended = (outcome: LouOutcome, answer: string | null): LouLoopResult => ({
     outcome,
@@ -241,7 +261,22 @@ export async function runLouLoop<C>(options: LouLoopOptions<C>): Promise<LouLoop
     const asked = real.slice(0, LOU_MAX_CALLS_PER_TURN);
     if (asked.length === 0) {
       messages.push({ role: "assistant", content: turn.text });
-      if (madeUp === 0) return turn.text === null ? ended("model_failed", null) : ended("answered", turn.text);
+      if (madeUp === 0) {
+        if (turn.text === null) return ended("model_failed", null);
+        if (options.accept === undefined) return ended("answered", turn.text);
+        let accepted: LouAccepted;
+        try {
+          accepted = options.accept(turn.text);
+        } catch {
+          // An answer nobody could look at is not shown.
+          return ended("not_shown", null);
+        }
+        if (accepted.ok) return ended("answered", accepted.text);
+        if (last || rewrites >= LOU_MAX_REWRITES) return ended("not_shown", null);
+        rewrites += 1;
+        note([REWRITE, ...accepted.problems.slice(0, 6).map((problem) => `- ${problem}`)].join("\n"));
+        continue;
+      }
       // It meant to go on, with a tool that is not there. It is told, and a turn is gone.
       calls.push({ name: "unknown", ok: false });
       note(`There is no such tool. The tools are: ${toolNames}.`);

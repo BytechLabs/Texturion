@@ -4,6 +4,7 @@ import type { LouLoopOptions, LouTool } from "./lou-loop";
 import {
   LOU_CONVERSATION_CHARS,
   LOU_MAX_CALLS_PER_TURN,
+  LOU_MAX_REWRITES,
   LOU_MAX_STEPS,
   LOU_REQUEST_MS,
   LOU_TOOL_INPUT_CHARS,
@@ -508,5 +509,79 @@ describe("when something goes wrong", () => {
     const model = scripted(turn(null, [call("search")]));
     const result = await loop(model.ask, [tool("search", async () => ({}))], { maxSteps: 1 });
     expect(result).toMatchObject({ outcome: "model_failed", answer: null });
+  });
+});
+
+describe("an answer that is looked at before it counts", () => {
+  const onlyFour: LouLoopOptions<Who>["accept"] = (text) =>
+    text.includes("Four") ? { ok: true, text: `${text} (checked)` } : { ok: false, problems: ["It is not five.", "It is not six."] };
+
+  it("shows the words the check gives back, which need not be the model's", async () => {
+    const model = scripted(turn("Four."));
+    const result = await loop(model.ask, [], { accept: onlyFour });
+    expect(result).toMatchObject({ outcome: "answered", answer: "Four. (checked)", steps: 1 });
+    // What the model wrote stays what it wrote.
+    expect(result.messages.at(-1)).toEqual({ role: "assistant", content: "Four." });
+  });
+
+  it("sends an answer that is not accepted back with why, and takes the next one", async () => {
+    const model = scripted(turn("Five."), turn("Four."));
+    const result = await loop(model.ask, [], { accept: onlyFour });
+    expect(result).toMatchObject({ outcome: "answered", answer: "Four. (checked)", steps: 2 });
+    expect(model.asked[1]?.messages.slice(2)).toEqual([
+      { role: "assistant", content: "Five." },
+      {
+        role: "system",
+        content:
+          "Your answer was not shown to the person, for these reasons. Write it again without them, and keep what was right.\n- It is not five.\n- It is not six.",
+      },
+    ]);
+    // A rewrite is a turn like any other, and is paid for.
+    expect(result.costCents).toBeCloseTo(0.02, 9);
+  });
+
+  it("gives up after so many rewrites, and shows nothing of any of them", async () => {
+    const model = scripted(...Array.from({ length: LOU_MAX_REWRITES + 1 }, () => turn("Five.")), turn("Four."));
+    const result = await loop(model.ask, [], { accept: onlyFour });
+    expect(result).toMatchObject({ outcome: "not_shown", answer: null, steps: LOU_MAX_REWRITES + 1 });
+    expect(model.ask).toHaveBeenCalledTimes(LOU_MAX_REWRITES + 1);
+  });
+
+  it("does not ask again on the last turn", async () => {
+    const model = scripted(turn("Five."), turn("Four."));
+    const result = await loop(model.ask, [], { accept: onlyFour, maxSteps: 1 });
+    expect(result).toMatchObject({ outcome: "not_shown", answer: null, steps: 1 });
+  });
+
+  it("stops a rewrite the money does not reach", async () => {
+    const model = scripted(turn("Five.", [], 0.5), turn("Four.", [], 0.5));
+    const result = await loop(model.ask, [], { accept: onlyFour, maxCostCents: 0.52 });
+    expect(result).toMatchObject({ outcome: "out_of_budget", answer: null, steps: 1 });
+  });
+
+  it("shows nothing when the check itself breaks", async () => {
+    const model = scripted(turn("Four."));
+    const result = await loop(model.ask, [], {
+      accept: () => {
+        throw new Error("the check fell over");
+      },
+    });
+    expect(result).toMatchObject({ outcome: "not_shown", answer: null });
+  });
+
+  it("looks at an answer that comes after tools too", async () => {
+    const search = tool("search", async () => ({ free: ["Sam"] }));
+    const model = scripted(turn(null, [call("search")]), turn("Five."), turn("Four."));
+    const result = await loop(model.ask, [search], { accept: onlyFour });
+    expect(result).toMatchObject({ outcome: "answered", answer: "Four. (checked)", steps: 3 });
+  });
+
+  it("hands the model only so many reasons", async () => {
+    const model = scripted(turn("Five."), turn("Four."));
+    const many = Array.from({ length: 40 }, (_, index) => `Reason ${index + 1}.`);
+    await loop(model.ask, [], { accept: (text) => (text === "Four." ? { ok: true, text } : { ok: false, problems: many }) });
+    const told = model.asked[1]?.messages.at(-1)?.content ?? "";
+    expect(told).toContain("- Reason 6.");
+    expect(told).not.toContain("Reason 7.");
   });
 });
