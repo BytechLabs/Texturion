@@ -16,6 +16,9 @@ import {
   WEBHOOK_TIMEOUT_MS,
 } from "./webhook-events";
 
+const established = { inFirst14Days: false };
+const early = { inFirst14Days: true };
+
 const sample = (changes: Record<string, unknown> = {}) => ({
   id: "sample_limit",
   unit: "texts",
@@ -79,12 +82,22 @@ describe("what the floor refuses in the list", () => {
     [
       "an edge limit off its steps",
       [sample({ counted_in: "edge", per: "minute", starts_at: 60, highest: 500 })],
-      /on a step/,
+      /must be a step/,
     ],
     [
       "an edge limit by the day that a row could change",
       [sample({ counted_in: "edge", per: "day", starts_at: 60, highest: 300 })],
       /only a limit by the minute has steps/,
+    ],
+    [
+      "a fixed edge limit off the steps",
+      [sample({ counted_in: "edge", per: "minute", starts_at: 45, highest: "fixed" })],
+      /must be a step/,
+    ],
+    [
+      "an edge limit whose number for a new company is off the steps",
+      [sample({ counted_in: "edge", per: "minute", starts_at: 60, highest: 300, first_14_days: 30 })],
+      /must be a step/,
     ],
   ])("%s", (_name, list, problem) => {
     expect(appLimitProblems(list).join("; ")).toMatch(problem);
@@ -97,6 +110,7 @@ describe("the number a limit has, whatever a row says", () => {
     null,
     -1,
     0,
+    -0,
     1.5,
     Number.NaN,
     Number.POSITIVE_INFINITY,
@@ -115,9 +129,10 @@ describe("the number a limit has, whatever a row says", () => {
       const top = limit.highest === "fixed" ? limit.starts_at : limit.highest;
       const tried = [...hostile, top, top + 1, limit.starts_at, ...EDGE_STEPS_PER_MINUTE];
       for (const row of tried) {
-        for (const inFirst14Days of [false, true]) {
-          const { value } = effectiveAppLimit(limit, row, { inFirst14Days });
+        for (const company of [established, early, undefined, null, {}]) {
+          const { value } = effectiveAppLimit(limit, row, company as { inFirst14Days: boolean });
           expect(Number.isSafeInteger(value), `${limit.id} with ${String(row)}`).toBe(true);
+          expect(Object.is(value, -0), `${limit.id} with ${String(row)}`).toBe(false);
           expect(value, `${limit.id} with ${String(row)}`).toBeGreaterThanOrEqual(0);
           expect(value, `${limit.id} with ${String(row)}`).toBeLessThanOrEqual(top);
         }
@@ -127,20 +142,21 @@ describe("the number a limit has, whatever a row says", () => {
 
   it("is the starting value with no row, and with a row that cannot be read", () => {
     const limit = appLimit("app_texts");
-    expect(effectiveAppLimit(limit)).toEqual({ value: 200, row: "none" });
-    expect(effectiveAppLimit(limit, null)).toEqual({ value: 200, row: "none" });
+    expect(effectiveAppLimit(limit, undefined, established)).toEqual({ value: 200, row: "none" });
+    expect(effectiveAppLimit(limit, null, established)).toEqual({ value: 200, row: "none" });
     for (const row of ["1000", Number.NaN, -5, 2.5, {}, true]) {
-      expect(effectiveAppLimit(limit, row)).toEqual({ value: 200, row: "ignored" });
+      expect(effectiveAppLimit(limit, row, established)).toEqual({ value: 200, row: "ignored" });
     }
   });
 
   it("is cut back to the highest value and says so", () => {
-    expect(effectiveAppLimit(appLimit("app_texts"), 5000)).toEqual({ value: 1000, row: "cut_back" });
+    expect(effectiveAppLimit(appLimit("app_texts"), 5000, established)).toEqual({ value: 1000, row: "cut_back" });
   });
 
   it("can be lowered, as far as nothing", () => {
-    expect(effectiveAppLimit(appLimit("app_texts"), 40)).toEqual({ value: 40, row: "used" });
-    expect(effectiveAppLimit(appLimit("app_texts"), 0)).toEqual({ value: 0, row: "used" });
+    expect(effectiveAppLimit(appLimit("app_texts"), 40, established)).toEqual({ value: 40, row: "used" });
+    expect(effectiveAppLimit(appLimit("app_texts"), 0, established)).toEqual({ value: 0, row: "used" });
+    expect(Object.is(effectiveAppLimit(appLimit("app_texts"), -0, established).value, 0)).toBe(true);
   });
 
   it("does not move when it is fixed", () => {
@@ -148,27 +164,59 @@ describe("the number a limit has, whatever a row says", () => {
     expect(fixed.length).toBeGreaterThan(0);
     for (const limit of fixed) {
       for (const row of [0, 1, limit.starts_at, limit.starts_at + 1, 1e6]) {
-        expect(effectiveAppLimit(limit, row)).toEqual({ value: limit.starts_at, row: "ignored" });
+        expect(effectiveAppLimit(limit, row, established)).toEqual({ value: limit.starts_at, row: "ignored" });
       }
     }
   });
 
   it("takes only a step where it is counted at the edge", () => {
     const limit = appLimit("connection_requests");
-    expect(effectiveAppLimit(limit, 300)).toEqual({ value: 300, row: "used" });
-    expect(effectiveAppLimit(limit, 10)).toEqual({ value: 10, row: "used" });
-    expect(effectiveAppLimit(limit, 600)).toEqual({ value: 300, row: "cut_back" });
-    expect(effectiveAppLimit(limit, 120)).toEqual({ value: 60, row: "ignored" });
-    expect(effectiveAppLimit(limit, 0)).toEqual({ value: 60, row: "ignored" });
+    expect(effectiveAppLimit(limit, 300, established)).toEqual({ value: 300, row: "used" });
+    expect(effectiveAppLimit(limit, 10, established)).toEqual({ value: 10, row: "used" });
+    expect(effectiveAppLimit(limit, 600, established)).toEqual({ value: 300, row: "cut_back" });
+    expect(effectiveAppLimit(limit, 120, established)).toEqual({ value: 60, row: "ignored" });
+    expect(effectiveAppLimit(limit, 0, established)).toEqual({ value: 60, row: "ignored" });
   });
 
   it("gives a company in its first 14 days the lower number, and never more than a row allows", () => {
     const limit = appLimit("app_texts");
-    const early = { inFirst14Days: true };
     expect(effectiveAppLimit(limit, undefined, early).value).toBe(50);
     expect(effectiveAppLimit(limit, 1000, early).value).toBe(50);
     expect(effectiveAppLimit(limit, 20, early).value).toBe(20);
     const without = APP_LIMITS.find((entry) => entry.first_14_days === undefined)!;
     expect(effectiveAppLimit(without, undefined, early).value).toBe(without.starts_at);
+  });
+});
+
+describe("what the limit function does not take on trust", () => {
+  it("counts a company as new unless it is told otherwise", () => {
+    const limit = appLimit("company_app_texts");
+    const unknown = [undefined, null, {}, { inFirst14Days: undefined }, { inFirst14Days: null }, { inFirst14Days: "false" }, { inFirst14Days: 0 }];
+    for (const company of unknown) {
+      expect(
+        effectiveAppLimit(limit, undefined, company as unknown as { inFirst14Days: boolean }).value,
+        JSON.stringify(company),
+      ).toBe(100);
+    }
+    expect(effectiveAppLimit(limit, undefined, established).value).toBe(500);
+  });
+
+  it("throws for something that is not a limit instead of answering", () => {
+    const real = appLimit("app_texts");
+    const broken = [
+      { ...real, highest: undefined },
+      { ...real, highest: "unlimited" },
+      { ...real, highest: null },
+      { ...real, starts_at: undefined },
+      { ...real, starts_at: Number.POSITIVE_INFINITY },
+      { ...real, highest: 100 },
+      { ...real, unlimited: true },
+      {},
+      null,
+      undefined,
+    ];
+    for (const limit of broken) {
+      expect(() => effectiveAppLimit(limit as never, 999_999, established), JSON.stringify(limit)).toThrow(/not a limit/);
+    }
   });
 });

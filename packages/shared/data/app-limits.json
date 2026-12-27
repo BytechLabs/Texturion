@@ -81,6 +81,15 @@
     "counted_in": "database"
   },
   {
+    "id": "ai_lookup_rows_owners_told",
+    "unit": "rows",
+    "per": "day",
+    "starts_at": 1000,
+    "highest": "fixed",
+    "counted_for": "person",
+    "counted_in": "database"
+  },
+  {
     "id": "ai_lookup_rows_each",
     "unit": "rows",
     "per": "lookup",
@@ -105,6 +114,15 @@
     "starts_at": 50,
     "highest": 200,
     "counted_for": "person",
+    "counted_in": "database"
+  },
+  {
+    "id": "draft_days_unconfirmed",
+    "unit": "days",
+    "per": "draft",
+    "starts_at": 7,
+    "highest": "fixed",
+    "counted_for": "draft",
     "counted_in": "database"
   },
   {
@@ -273,6 +291,15 @@
     "counted_in": "database"
   },
   {
+    "id": "owner_restarts_after_spam_stop",
+    "unit": "restarts",
+    "per": "7_days",
+    "starts_at": 1,
+    "highest": "fixed",
+    "counted_for": "app",
+    "counted_in": "database"
+  },
+  {
     "id": "address_events",
     "unit": "events",
     "per": "minute",
@@ -369,6 +396,15 @@
     "starts_at": 50,
     "highest": 200,
     "counted_for": "company",
+    "counted_in": "database"
+  },
+  {
+    "id": "limit_emails",
+    "unit": "emails",
+    "per": "day",
+    "starts_at": 1,
+    "highest": "fixed",
+    "counted_for": "limit",
     "counted_in": "database"
   }
 ]
