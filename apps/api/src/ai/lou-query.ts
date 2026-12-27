@@ -52,6 +52,7 @@ export const LOU_TABLE_WORDS: Readonly<Record<string, string>> = {
   opt_outs: "phone numbers that asked not to be texted",
   payment_requests: "payment requests sent to customers, and whether they were paid",
   phone_numbers: "the business's own phone numbers",
+  profiles: "the name of each person on the crew, by their user id",
   quotes: "quotes sent to customers, and whether they were accepted",
   scheduled_messages: "texts set to go out later",
   tags: "the tags the business uses",

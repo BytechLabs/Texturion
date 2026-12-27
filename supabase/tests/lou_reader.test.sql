@@ -19,6 +19,7 @@
 --   LR-12 what is in the Trash is not read
 --   LR-13 a pass is believed only when one of our keys signed it and its
 --         time is not up: a workspace cannot be named by hand
+--   LR-14 it reads the names of its own workspace's crew and nobody else's
 --
 -- psql-runnable: every test is a DO block that RAISEs EXCEPTION on failure.
 -- Run with: pnpm run db:test:lou-reader
@@ -217,6 +218,30 @@ begin
     and has_schema_privilege('lou_reader', n.oid, 'USAGE')
     and has_any_column_privilege('lou_reader', c.oid, 'SELECT')
     and not (
+      -- The one table with no workspace of its own: people's names, shown only
+      -- for the crew list this role can see (LR-14).
+      n.nspname = 'public'
+      and c.relname = 'profiles'
+      and c.relrowsecurity
+      and (
+        select count(*) = 1
+           and bool_and(p.polcmd = 'r' and p.polpermissive and p.polname = 'lou_reads_its_crew')
+           and bool_and(
+             regexp_replace(pg_get_expr(p.polqual, p.polrelid), '\s+', ' ', 'g')
+               = '(EXISTS ( SELECT 1 FROM company_members crew WHERE (crew.user_id = profiles.user_id)))'
+           )
+        from pg_policy p
+        where p.polrelid = c.oid
+          and (select oid from pg_roles where rolname = 'lou_reader') = any(p.polroles)
+      )
+      and (
+        select array_agg(a.attname::text order by a.attname) = array['display_name', 'user_id']
+        from pg_attribute a
+        where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+          and has_column_privilege('lou_reader', c.oid, a.attnum, 'SELECT')
+      )
+    )
+    and not (
       n.nspname = 'public'
       and c.relkind = 'r'
       and c.relrowsecurity
@@ -375,6 +400,8 @@ begin
   join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public'
     and c.relkind = 'r'
+    -- People's names have no workspace column: LR-14 is their test.
+    and c.relname <> 'profiles'
     and has_any_column_privilege('lou_reader', c.oid, 'SELECT');
 
   set local role lou_reader;
@@ -608,6 +635,65 @@ begin
   reset role;
   if n is distinct from 0 then
     raise exception 'LR-10/LR-12: lou_reader read % hidden or deleted row(s) it asked for by id', n;
+  end if;
+end $$;
+
+-- ===========================================================================
+-- LR-14. The crew's names. One person on each crew, and one on neither. With a
+--        pass for a workspace Lou reads the names of that crew and no others.
+-- ===========================================================================
+insert into auth.users (id, email, encrypted_password, email_confirmed_at,
+                        created_at, updated_at, aud, role)
+values ('10000000-0000-4000-8000-000000000002', 'lou-crew-a@test.local', '', now(),
+        now(), now(), 'authenticated', 'authenticated'),
+       ('10000000-0000-4000-8000-000000000003', 'lou-crew-b@test.local', '', now(),
+        now(), now(), 'authenticated', 'authenticated'),
+       ('10000000-0000-4000-8000-000000000004', 'lou-nobody@test.local', '', now(),
+        now(), now(), 'authenticated', 'authenticated')
+on conflict (id) do nothing;
+
+insert into public.profiles (user_id, display_name)
+values ('10000000-0000-4000-8000-000000000002', 'Sample Plumber'),
+       ('10000000-0000-4000-8000-000000000003', 'Sample Roofer'),
+       ('10000000-0000-4000-8000-000000000004', 'Sample Stranger')
+on conflict (user_id) do update set display_name = excluded.display_name;
+
+insert into public.company_members (company_id, user_id, role)
+values ('10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-000000000002', 'member'),
+       ('10000000-0000-4000-8000-0000000000b1', '10000000-0000-4000-8000-000000000003', 'member')
+on conflict do nothing;
+
+do $$
+declare
+  p record;
+  got text;
+begin
+  for p in
+    select * from (values
+      ('10000000-0000-4000-8000-0000000000a1', 'Sample Plumber'),
+      ('10000000-0000-4000-8000-0000000000b1', 'Sample Roofer')
+    ) as v(company, want)
+  loop
+    perform set_config('lou.pass', pg_temp.lou_pass_for(p.company), true);
+    set local role lou_reader;
+    select string_agg(display_name, ', ' order by display_name) into got
+    from public.profiles
+    where display_name like 'Sample %' and display_name <> 'Sample Owner';
+    reset role;
+    if got is distinct from p.want then
+      raise exception 'LR-14: with a pass for % lou_reader read the names [%], not [%]', p.company, got, p.want;
+    end if;
+  end loop;
+
+  -- Asked for by id, somebody on another crew or on none is still not there.
+  perform set_config('lou.pass', pg_temp.lou_pass_for('10000000-0000-4000-8000-0000000000a1'), true);
+  set local role lou_reader;
+  select string_agg(display_name, ', ') into got
+  from public.profiles
+  where user_id in ('10000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000004');
+  reset role;
+  if got is not null then
+    raise exception 'LR-14: lou_reader read the name of somebody outside its crew: %', got;
   end if;
 end $$;
 

@@ -50,6 +50,8 @@ const CLOSED_LINE = "d31c0a11-0006-4006-8006-000000000006";
 const OPEN_TALK = "d31c0a11-0007-4007-8007-000000000007";
 const CLOSED_TALK = "d31c0a11-0008-4008-8008-000000000008";
 const CLOSED_TASK = "d31c0a11-0009-4009-8009-000000000009";
+/** Somebody on the other crew only. */
+const ROOFER_ID = "d31c0a11-000a-400a-800a-00000000000a";
 
 /** Where the local database listens, with Lou's own sign-in put in. */
 function louDatabaseUrl(): string {
@@ -79,7 +81,7 @@ function cleanup(): void {
   h.sql(`
     drop function if exists public.lou_e2e_slow();
     ${deleteCompaniesSql([OURS, THEIRS])}
-    delete from auth.users where id in ('${OWNER_ID}', '${MEMBER_ID}');
+    delete from auth.users where id in ('${OWNER_ID}', '${MEMBER_ID}', '${ROOFER_ID}');
   `);
 }
 
@@ -185,6 +187,11 @@ beforeAll(async () => {
     insert into public.tasks (company_id, title, created_by_user_id, deleted_at)
     values ('${OURS}', 'Task in the Trash', '${OWNER_ID}', now());
 
+    -- Somebody who is on the other crew and not on ours.
+    ${h.seedUserSql(ROOFER_ID, `${h.runId}-roofer@lou-reader.test`, "Sample Roofer")}
+    insert into public.company_members (company_id, user_id, role)
+    values ('${THEIRS}', '${ROOFER_ID}', 'member');
+
     -- Something slow that the role is allowed to run, for the two-second fence.
     create function public.lou_e2e_slow() returns int language sql
       as 'select 1 from pg_sleep(8)';
@@ -233,7 +240,8 @@ describe("Lou's reader, from one workspace against another", () => {
   it("gets nothing of the other workspace, on every table it can read", async () => {
     expect(readable.length).toBeGreaterThan(20);
     const reader = louReader(env, OURS, []);
-    for (const table of readable) {
+    // People's names have no workspace column. Their own test is below.
+    for (const table of readable.filter((name) => name !== "profiles")) {
       const all = await reader.read(louSql`select company_id from ${louName(table)}`);
       expect(all.filter((row) => row.company_id !== OURS), table).toEqual([]);
 
@@ -242,6 +250,20 @@ describe("Lou's reader, from one workspace against another", () => {
       );
       expect(asked, table).toEqual([]);
     }
+  });
+
+  it("reads the names of its own crew and nobody else's", async () => {
+    const names = async (company: string) => {
+      const rows = await louReader(env, company, []).read(
+        louSql`select display_name from profiles order by display_name`,
+      );
+      return rows.map((row) => row.display_name);
+    };
+    await expect(names(OURS)).resolves.toEqual(["Sample Member", "Sample Owner"]);
+    await expect(names(THEIRS)).resolves.toEqual(["Sample Owner", "Sample Roofer"]);
+    await expect(
+      louReader(env, OURS, []).read(louSql`select display_name from profiles where user_id = ${ROOFER_ID}`),
+    ).resolves.toEqual([]);
   });
 
   it("cannot widen the search with a filter of its own", async () => {
@@ -589,6 +611,17 @@ describe("Lou's query tool, on the real database", () => {
     await expect(
       ask({ table: "tasks", columns: ["title"], where: [{ column: "title", op: "contains", value: "flashing" }] }),
     ).resolves.toEqual({ rows: [], more: false });
+  });
+
+  it("puts a name to the person a task was made by", async () => {
+    const made = await ask({ table: "tasks", columns: ["created_by_user_id"], limit: 1 });
+    await expect(
+      ask({
+        table: "profiles",
+        columns: ["display_name"],
+        where: [{ column: "user_id", op: "=", value: made.rows[0]?.created_by_user_id }],
+      }),
+    ).resolves.toEqual({ rows: [{ display_name: "Sample Owner" }], more: false });
   });
 
   it("says what to do differently when a value does not fit its column", async () => {

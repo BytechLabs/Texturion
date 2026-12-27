@@ -145,7 +145,7 @@ describe("the select Lou's query tool writes", () => {
   it.each([
     "companies",
     "api_keys",
-    "profiles",
+    "user_sessions",
     "tasks; drop table tasks",
     'tasks"',
     "public.tasks",
@@ -178,6 +178,13 @@ describe("the select Lou's query tool writes", () => {
     expect(refusal({ table, columns: ["id"], where: [{ column, op: "=", value: "x" }] })).toMatch(noColumn);
     expect(refusal({ table, columns: ["id"], order: [{ column }] })).toMatch(noColumn);
     expect(refusal({ table, count_by: column })).toMatch(noColumn);
+  });
+
+  it("gives a person's name and nothing else about them", () => {
+    expect(Object.keys(LOU_READABLE.profiles ?? {})).toEqual(["user_id", "display_name"]);
+    expect(refusal({ table: "profiles", columns: ["locale"] })).toBe(
+      "There is no such column. This table has: user_id, display_name.",
+    );
   });
 
   it.each(["like", "or", "= any", "; drop", "IS NULL", "", 3, undefined])("refuses the op %j", (op) => {
