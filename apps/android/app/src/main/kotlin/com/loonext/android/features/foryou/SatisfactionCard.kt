@@ -2,6 +2,7 @@ package com.loonext.android.features.foryou
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -169,7 +170,8 @@ private fun SatisfactionBody(
     val locale = LocalAppLocale.current
 
     Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 13.dp, bottom = 10.dp)) {
-        Row(verticalAlignment = Alignment.Bottom) {
+        // At large text the words go under the figure instead of beside it in a narrow column.
+        FlowRow(itemVerticalAlignment = Alignment.Bottom) {
             // #540: the mark, in place of the star. A star beside a score out of
             // five was decoration — it said "this is a rating", which the words
             // already say. The ring says how far up the scale the month landed,
