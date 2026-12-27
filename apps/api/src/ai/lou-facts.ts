@@ -271,16 +271,25 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** A column's name the way a person would say it: `amount_cents` is the amount, `phone_e164` the phone. */
 function said(column: unknown): string {
-  return String(column)
-    .replace(/_(?:cents|e164)$/, "")
+  // `contact_id.name`, a column read through a link, is the contact's name.
+  const steps = String(column).split(".");
+  return steps
+    .map((step, index) => (index < steps.length - 1 ? step.replace(/_ids?$/, "") : step.replace(/_(?:cents|e164)$/, "")))
+    .join(" ")
     .replaceAll("_", " ")
     .trim()
-    .slice(0, 60);
+    .slice(0, 80);
+}
+
+/** A column's own name, without the links it was read through. */
+function ownName(column: string): string {
+  return column.slice(column.lastIndexOf(".") + 1);
 }
 
 /** An id means nothing to a person, so it is never shown. */
 function isId(column: string): boolean {
-  return column === "id" || column === "row" || /_ids?$/.test(column);
+  const name = ownName(column);
+  return name === "id" || name === "row" || /_ids?$/.test(name);
 }
 
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -346,8 +355,9 @@ export function louShown(value: unknown, showing: LouShowing, column = "", row: 
   if (typeof value === "number" && column.endsWith("_cents")) {
     const amount = value / 100;
     // The currency is the row's own. With none on the row, the amount is shown and no currency is made up.
-    if (typeof row.currency === "string" && /^[a-z]{3}$/i.test(row.currency)) {
-      const currency = row.currency.toUpperCase();
+    const its = row[`${column.slice(0, column.lastIndexOf(".") + 1)}currency`];
+    if (typeof its === "string" && /^[a-z]{3}$/i.test(its)) {
+      const currency = its.toUpperCase();
       return new Intl.NumberFormat(locale, { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(amount);
     }
     return new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
@@ -383,7 +393,7 @@ function compared(column: string, value: unknown, showing: LouShowing): string {
 function named(column: unknown, showing: LouShowing): string {
   const name = String(column);
   if (name === "id") return WORDS[showing.locale].row;
-  return said(name.replace(/_ids?$/, ""));
+  return said(name.replace(/_ids?$/, "").replace(/\.id$/, ""));
 }
 
 /** What a lookup looked for, in words: `calls where outcome is “voicemail”`. */
@@ -426,6 +436,8 @@ function tableOf(lookup: LouLookup): string | null {
 function writtenBy(lookup: LouLookup, row: Row, column: string): LouWrittenBy {
   // A search says so for every row it finds.
   if (row.written_by === "crew" || row.written_by === "customer") return row.written_by;
+  // A value read through a link is another record's, and that record's row is not here to say.
+  if (column.includes(".")) return "unknown";
   const table = tableOf(lookup);
   if (table === "messages") {
     if (row.direction === "inbound") return "customer";
@@ -521,10 +533,26 @@ export class LouLedger {
     for (const lookup of this.lookups) walk(lookup.rows, 0);
     return out;
   }
+
+  /** Every number that was read, an amount also the way it is shown, for telling a sum of Lou's own from a sum over records. */
+  numbers(): number[] {
+    const out = new Set<number>();
+    for (const lookup of this.lookups) {
+      if (typeof lookup.count === "number") out.add(lookup.count);
+      for (const row of lookup.rows) {
+        for (const [column, value] of Object.entries(row)) {
+          if (typeof value !== "number" || !Number.isFinite(value) || isId(column)) continue;
+          out.add(value);
+          if (column.endsWith("_cents")) out.add(value / 100);
+        }
+      }
+    }
+    return [...out];
+  }
 }
 
 /** A value of a row read earlier, named where a condition's value goes: `L2.1.id`. */
-const ROW_VALUE = /^(?:\[\[)?(L\d{1,2})\.(\d{1,3})\.([a-z][a-z0-9_]{0,59})(?:\]\])?$/;
+const ROW_VALUE = /^(?:\[\[)?(L\d{1,2})\.(\d{1,3})\.([a-z][a-z0-9_.]{0,79})(?:\]\])?$/;
 
 /**
  * A lookup's conditions with each row value named in them put in from that row, so that
@@ -593,15 +621,15 @@ const REFERENCE = /\[\[([^\]\n]{1,200})\]\]/g;
 const OWN = /\(\(([\s\S]{1,600}?)\)\)/g;
 /** A line of a draft: it starts with `>`. */
 const DRAFT_LINE = /^[ \t]{0,3}>[ \t]?/;
-const ROW_FIELD = /^(L\d{1,2})\.(\d{1,3})\.([a-z][a-z0-9_]{0,59})$/;
-const ROWS_OF = /^rows (L\d{1,2})\s*:\s*([a-z0-9_, ]{1,200})$/;
-const SUM_OF = /^sum (L\d{1,2})\s*:\s*([a-z][a-z0-9_]{0,59})$/;
+const ROW_FIELD = /^(L\d{1,2})\.(\d{1,3})\.([a-z][a-z0-9_.]{0,79})$/;
+const ROWS_OF = /^rows (L\d{1,2})\s*:\s*([a-z0-9_., ]{1,300})$/;
+const SUM_OF = /^sum (L\d{1,2})\s*:\s*([a-z][a-z0-9_.]{0,79})$/;
 const COUNT_OF = /^count (L\d{1,2})$/;
 const NONE_OF = /^none (L\d{1,2})$/;
 
 /** The columns a lookup's rows have, for telling the model which it may reference. Names of ours, never a record's words. */
 function columnsOf(lookup: LouLookup | undefined): string {
-  const names = Object.keys(lookup?.rows[0] ?? {}).filter((name) => /^[a-z][a-z0-9_]*$/.test(name) && !isId(name));
+  const names = Object.keys(lookup?.rows[0] ?? {}).filter((name) => /^[a-z][a-z0-9_.]*$/.test(name) && !isId(name));
   return names.length === 0 ? "" : ` Its rows have: ${names.join(", ")}.`;
 }
 
@@ -802,7 +830,8 @@ export function louRender(template: string, ledger: LouLedger): LouRendered {
         total += value;
       }
       const first = lookup.rows[0] ?? {};
-      if (column.endsWith("_cents") && lookup.rows.some((row) => row.currency !== first.currency)) {
+      const currency = `${column.slice(0, column.lastIndexOf(".") + 1)}currency`;
+      if (column.endsWith("_cents") && lookup.rows.some((row) => row[currency] !== first[currency])) {
         return problem(`${ref} holds amounts in more than one currency, which do not add up. Look each currency up by itself.`);
       }
       used.add(ref);
@@ -881,18 +910,50 @@ function voiced(template: string, voice: LouVoice): string[] {
     .map((piece) => piece.text.replaceAll(REFERENCE, " "));
 }
 
+/** A reference, a note of Lou's own, or a quotation typed in double or angled quotation marks. */
+const TYPED_QUOTE = /\[\[[^\]\n]{1,200}\]\]|\(\([\s\S]{1,600}?\)\)|["“«]\s?([^"“”«»\n]{3,400}?)\s?["”»]/gu;
+
+/**
+ * A quotation the model typed that is, to the letter, the words of a record it read, turned
+ * into the reference to that record. So the words are shown as the record's, marked with
+ * where they are from, and never as something Lou said. A quotation that matches no record
+ * stays as typed, and is refused with the rest of what Lou may not type.
+ */
+function cited(template: string, ledger: LouLedger): string {
+  const held = new Map<string, string>();
+  for (const lookup of ledger.lookups) {
+    if (lookup.kind !== "rows") continue;
+    for (const [index, row] of lookup.rows.entries()) {
+      for (const [column, value] of Object.entries(row)) {
+        if (!isWords(value) || hidden(lookup, column) || !/^[a-z][a-z0-9_.]*$/.test(column)) continue;
+        const words = folded(value);
+        if (words.length >= 3 && !held.has(words)) held.set(words, `[[${lookup.ref}.${index + 1}.${column}]]`);
+      }
+    }
+  }
+  if (held.size === 0) return template;
+  return template.replaceAll(TYPED_QUOTE, (all: string, inner: string | undefined, at: number) => {
+    if (inner === undefined) return all;
+    // A draft is Lou's own writing, quotation marks and all.
+    const line = template.slice(template.lastIndexOf("\n", at) + 1, at + all.length);
+    if (DRAFT_LINE.test(line)) return all;
+    return held.get(folded(inner)) ?? all;
+  });
+}
+
 /**
  * Turn what the model wrote into what the person is shown, or say why it is not shown.
  * `heard` is what may be typed back without having been read: what the person typed, and
  * the names the server gave. A plain list is taken as the person's words.
  */
-export function louCheckAnswer(template: string, ledger: LouLedger, heard: LouHeard | readonly string[]): LouChecked {
+export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHeard | readonly string[]): LouChecked {
+  const template = cited(written, ledger);
   const rendered = louRender(template, ledger);
   if (!rendered.ok) return rendered;
   const { showing } = ledger;
   const words = WORDS[showing.locale];
   const known: LouHeard = "person" in heard ? heard : { person: heard, names: [] };
-  const read = { texts: ledger.texts(), lookups: ledger.lookups.length };
+  const read = { texts: ledger.texts(), numbers: ledger.numbers(), lookups: ledger.lookups.length };
   const problems: string[] = [];
   const told = (found: readonly string[]): void => {
     for (const one of found) if (!problems.includes(one) && problems.length < 6) problems.push(one);

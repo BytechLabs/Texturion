@@ -4,6 +4,7 @@ import type { Env } from "../env";
 import { completeEnv } from "../test/support";
 import { LouToolRefusalError } from "./lou-loop";
 import {
+  LOU_FOLLOWS,
   LOU_QUERY_COLUMNS,
   LOU_QUERY_CONDITIONS,
   LOU_QUERY_ROWS,
@@ -81,18 +82,18 @@ describe("the select Lou's query tool writes", () => {
   it("takes names from the list and sends every value as a value", () => {
     const { query, limit } = louQuerySql({
       table: "tasks",
-      columns: ["title", "due_at"],
+      columns: ["title", "number"],
       where: [
         { column: "title", op: "contains", value: "50% off_now" },
-        { column: "due_at", op: ">=", value: "2026-12-27T00:00:00Z" },
+        { column: "created_at", op: ">=", value: "2026-12-27T00:00:00Z" },
         { column: "assigned_user_id", op: "empty" },
       ],
-      order: [{ column: "due_at", descending: true }],
+      order: [{ column: "created_at", descending: true }],
       limit: 5,
     });
     expect(query.text).toBe(
-      'select "title", "due_at" from "tasks" where "title" ilike $1 and "due_at" >= $2 and "assigned_user_id" is null' +
-        ' order by "due_at" desc nulls last limit $3',
+      'select "title", "number" from "tasks" where "title" ilike $1 and "created_at" >= $2 and "assigned_user_id" is null' +
+        ' order by "created_at" desc nulls last limit $3',
     );
     expect(query.values).toEqual([String.raw`%50\% off\_now%`, "2026-12-27T00:00:00Z", 6]);
     expect(limit).toBe(5);
@@ -300,5 +301,169 @@ describe("Lou's query tool", () => {
     const failure = new LouReadError("42501");
     const { reader } = answering(failure);
     await expect(louQueryTool.run({ table: "tasks", columns: ["title"] }, { reader })).rejects.toBe(failure);
+  });
+});
+
+describe("a column of the record a row leads to", () => {
+  it("is led to only by links the database declares, to tables and columns Lou reads", () => {
+    for (const [table, links] of Object.entries(LOU_FOLLOWS)) {
+      for (const [column, leads] of Object.entries(links)) {
+        const [to = "", key = ""] = leads.split(".");
+        expect(LOU_READABLE[table]?.[column], `${table}.${column}`).toBe("id");
+        expect(LOU_READABLE[to]?.[key], leads).toBe("id");
+        expect(column).not.toBe("company_id");
+      }
+    }
+    expect(LOU_FOLLOWS.tasks?.contact_id).toBe("contacts.id");
+    // A person's id leads to their name, the one thing Lou reads about them.
+    expect(LOU_FOLLOWS.tasks?.assigned_user_id).toBe("profiles.user_id");
+  });
+
+  it("is read by the database in the same select, one record away or two", () => {
+    const { query, names } = louQuerySql({ table: "tasks", columns: ["title", "contact_id.name", "assigned_user_id.display_name"] });
+    expect(query.text).toBe(
+      'select "title", (select "f1"."name" from "contacts" as "f1" where "f1"."id" = "tasks"."contact_id" limit 1) as "followed_2",' +
+        ' (select "f1"."display_name" from "profiles" as "f1" where "f1"."user_id" = "tasks"."assigned_user_id" limit 1) as "followed_3"' +
+        ' from "tasks" limit $1',
+    );
+    expect(names).toEqual({ followed_2: "contact_id.name", followed_3: "assigned_user_id.display_name" });
+    expect(louQuerySql({ table: "messages", columns: ["conversation_id.contact_id.name"] }).query.text).toBe(
+      'select (select (select "f2"."name" from "contacts" as "f2" where "f2"."id" = "f1"."contact_id" limit 1)' +
+        ' from "conversations" as "f1" where "f1"."id" = "messages"."conversation_id" limit 1) as "followed_1" from "messages" limit $1',
+    );
+    // A table that leads to itself: the row outside is still the one meant.
+    expect(louQuerySql({ table: "quotes", columns: ["replaces_quote_id.status"] }).query.text).toBe(
+      'select (select "f1"."status" from "quotes" as "f1" where "f1"."id" = "quotes"."replaces_quote_id" limit 1) as "followed_1" from "quotes" limit $1',
+    );
+  });
+
+  it("narrows a lookup by the records that pass, with the value still a value", () => {
+    const hostile = "Jordan'; drop table contacts; --";
+    const { query } = louQuerySql({
+      table: "messages",
+      columns: ["body"],
+      where: [
+        { column: "conversation_id.contact_id.name", op: "contains", value: hostile },
+        { column: "sent_by_user_id.display_name", op: "=", value: "Alex Chen" },
+      ],
+    });
+    expect(query.text).toBe(
+      'select "body" from "messages" where "conversation_id" in (select "id" from "conversations" where "contact_id" in' +
+        ' (select "id" from "contacts" where "name" ilike $1)) and "sent_by_user_id" in (select "user_id" from "profiles" where "display_name" = $2) limit $3',
+    );
+    expect(query.values.slice(1)).toEqual(["Alex Chen", 21]);
+    expect(query.text).not.toContain("drop");
+  });
+
+  it("counts by it, and reads an amount there with that record's currency", () => {
+    expect(louQuerySql({ table: "tasks", count_by: "assigned_user_id.display_name" }).query.text).toBe(
+      'select (select "f1"."display_name" from "profiles" as "f1" where "f1"."user_id" = "tasks"."assigned_user_id" limit 1) as value,' +
+        ' count(*)::int as count from "tasks" group by (select "f1"."display_name" from "profiles" as "f1" where "f1"."user_id" = "tasks"."assigned_user_id" limit 1)' +
+        " order by count(*) desc limit $1",
+    );
+    expect(louQuerySql({ table: "quotes", columns: ["replaces_quote_id.amount_cents"] }).names).toEqual({
+      followed_1: "replaces_quote_id.amount_cents",
+      followed_2: "replaces_quote_id.currency",
+    });
+  });
+
+  it("refuses a link the database does not declare, a third step, and anything that is not a name", () => {
+    const noLink = /^In \w+ no column of that name leads to another record\. These do: /;
+    for (const column of ["title.name", "contact_id.created_by_user_id.user_id.display_name", "owner_id.name", "company_id.name", "constructor.name", "tasks.title", '"contact_id".name', "contact_id .name"]) {
+      const said = refusal({ table: "tasks", columns: [column] });
+      expect(said === "A column is followed at most 2 records away." || noLink.test(said), `${column}: ${said}`).toBe(true);
+    }
+    for (const column of ["contact_id.", "contact_id.deleted_at", "contact_id.name; drop table tasks", "contact_id.(select 1)", ".name"]) {
+      expect(refusal({ table: "tasks", columns: [column] }), column).toMatch(/^(There is no such column|In tasks no column of that name leads)/);
+    }
+    // Every step of this one is a real link, and it is one too many.
+    expect(refusal({ table: "tasks", columns: ["message_id.conversation_id.contact_id.name"] })).toBe("A column is followed at most 2 records away.");
+    expect(refusal({ table: "tasks", columns: ["id"], where: [{ column: "message_id.conversation_id.contact_id.name", op: "=", value: "x" }] })).toBe(
+      "A column is followed at most 2 records away.",
+    );
+    // What is said back never repeats what was asked.
+    expect(refusal({ table: "tasks", columns: ["zzz_planted.name"] })).not.toContain("zzz_planted");
+    expect(refusal({ table: "tasks", columns: ["id"], order: [{ column: "contact_id.name" }] })).toBe("Order by a column of the table itself.");
+  });
+
+  it("asks is-not and is-empty of the table itself, where a row that leads nowhere cannot be miscounted", () => {
+    const own = "On a column of another record, use =, contains, in or a comparison. Ask != and empty of the table itself.";
+    expect(refusal({ table: "tasks", columns: ["id"], where: [{ column: "contact_id.name", op: "!=", value: "x" }] })).toBe(own);
+    expect(refusal({ table: "tasks", columns: ["id"], where: [{ column: "contact_id.name", op: "empty" }] })).toBe(own);
+  });
+
+  it("goes back to the model under the name it was asked by", async () => {
+    const some = answering([{ title: "a", followed_2: "Avery Stone" }]);
+    await expect(louQueryTool.run({ table: "tasks", columns: ["title", "contact_id.name"] }, some)).resolves.toEqual({
+      rows: [{ title: "a", "contact_id.name": "Avery Stone" }],
+      more: false,
+    });
+  });
+});
+
+describe("when a task is due", () => {
+  it("is one column to the model, though the database keeps a time or a day", () => {
+    const tasks = louSchemaText()
+      .split("\n")
+      .find((line) => line.startsWith("tasks ("));
+    expect(tasks).toContain("due_at time, or a day when no time is set");
+    expect(tasks).not.toContain("due_on");
+    expect(tasks).not.toContain("due_time_set");
+    expect(tasks).toContain("contact_id id of contacts");
+    expect(tasks).toContain("assigned_user_id id of profiles");
+  });
+
+  it("is read as the time or else the day, whichever the task has", () => {
+    const due = `coalesce(to_char("tasks"."due_at" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), "tasks"."due_on"::text) as "due_at"`;
+    expect(louQuerySql({ table: "tasks", columns: ["title", "due_at"] }).query.text).toBe(`select "title", ${due} from "tasks" limit $1`);
+    // Asked for by the day's own name, it is the same one column.
+    expect(louQuerySql({ table: "tasks", columns: ["due_on", "due_at", "due_time_set"] }).query.text).toBe(`select ${due} from "tasks" limit $1`);
+    expect(louQuerySql({ table: "task_comments", columns: ["task_id.due_at"] }).query.text).toBe(
+      `select (select coalesce(to_char("f1"."due_at" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), "f1"."due_on"::text)` +
+        ' from "tasks" as "f1" where "f1"."id" = "task_comments"."task_id" limit 1) as "followed_1" from "task_comments" limit $1',
+    );
+  });
+
+  it("is compared by the day as well, in the workspace's time zone, so that no task is missed", () => {
+    const { query } = louQuerySql(
+      {
+        table: "tasks",
+        columns: ["title"],
+        where: [
+          { column: "due_at", op: ">=", value: "2027-03-10T05:00:00Z" },
+          { column: "due_at", op: "!=", value: "2027-03-11T05:00:00Z" },
+          { column: "due_at", op: "empty" },
+          { column: "due_at", op: "empty", value: false },
+        ],
+        order: [{ column: "due_at" }],
+      },
+      "America/Toronto",
+    );
+    expect(query.text).toBe(
+      'select "title" from "tasks" where ("due_at" >= $1 or "due_on" >= ($2::timestamptz at time zone $3)::date)' +
+        ' and ("due_at" is distinct from $4 and "due_on" is distinct from ($5::timestamptz at time zone $6)::date)' +
+        ' and ("due_at" is null and "due_on" is null) and ("due_at" is not null or "due_on" is not null)' +
+        ' order by coalesce("due_at", "due_on"::timestamp at time zone $7) asc nulls last limit $8',
+    );
+    expect(query.values).toEqual([
+      "2027-03-10T05:00:00Z",
+      "2027-03-10T05:00:00Z",
+      "America/Toronto",
+      "2027-03-11T05:00:00Z",
+      "2027-03-11T05:00:00Z",
+      "America/Toronto",
+      "America/Toronto",
+      21,
+    ]);
+  });
+
+  it("is not asked about by the day's own column, which would miss every task with a time", () => {
+    const stands = "That is part of due_at here: use due_at, which holds the time, or the day when no time is set.";
+    expect(refusal({ table: "tasks", columns: ["id"], where: [{ column: "due_on", op: "=", value: "2027-03-15" }] })).toBe(stands);
+    expect(refusal({ table: "tasks", columns: ["id"], order: [{ column: "due_on" }] })).toBe(stands);
+    expect(refusal({ table: "tasks", count_by: "due_time_set" })).toBe(stands);
+    expect(refusal({ table: "tasks", columns: ["id"], where: [{ column: "due_at", op: "in", value: ["2027-03-15"] }] })).toBe(
+      "Compare a time with =, <, <=, > or >=.",
+    );
   });
 });

@@ -740,3 +740,124 @@ describe("what was looked at", () => {
     expect(ledger.texts()).toEqual(["Fix the tap"]);
   });
 });
+
+describe("a column that was read through a link", () => {
+  const WITH_CUSTOMERS = { table: "tasks", columns: ["title", "contact_id.name", "assigned_user_id.display_name"] };
+  const ROWS = [
+    { title: "Fix the tap", "contact_id.name": "Avery Stone", "assigned_user_id.display_name": "Alex Chen", "contact_id.id": "10000000-0000-4000-8000-0000000000c1" },
+    { title: "Quote the bathroom", "contact_id.name": null, "assigned_user_id.display_name": null, "contact_id.id": null },
+  ];
+  function followed(): LouLedger {
+    const ledger = new LouLedger(TORONTO);
+    ledger.record("query", WITH_CUSTOMERS, { rows: ROWS, more: false });
+    return ledger;
+  }
+
+  it("is referenced by the name it was asked by, alone and in a list", () => {
+    expect(shown("[[L1.1.title]] is for [[L1.1.contact_id.name]].", followed())).toBe("“Fix the tap” is for “Avery Stone”.");
+    expect(shown("[[rows L1: title, contact_id.name]]", followed())).toBe("- “Fix the tap”, “Avery Stone”\n- “Quote the bathroom”, nothing saved");
+  });
+
+  it("is said the way a person would say it, in what was looked for too", () => {
+    const words = louLookupWords(
+      { tool: "query", input: { table: "messages", where: [{ column: "conversation_id.contact_id.name", op: "contains", value: "Jordan" }] } },
+      TORONTO,
+    );
+    expect(words).toBe("texts and notes where conversation contact name contains “Jordan”");
+  });
+
+  it("never shows an id reached that way, and names nobody as the writer of another record's words", () => {
+    expect(refused("[[L1.1.contact_id.id]]", followed()).join(" ")).toContain("is an id");
+    const checked = louCheckAnswer("[[L1.1.contact_id.name]]", followed(), []);
+    expect(checked.ok && checked.parts).toEqual([
+      { kind: "record", text: "Avery Stone", shape: "words", lookup: "L1", table: "tasks", column: "contact_id.name", writtenBy: "unknown" },
+    ]);
+  });
+
+  it("does not take the writer of this row for the writer of the record it leads to", () => {
+    const ledger = new LouLedger(TORONTO);
+    ledger.record(
+      "query",
+      { table: "messages", columns: ["body", "direction", "conversation_id.contact_id.notes"] },
+      { rows: [{ body: "Please call me back", direction: "inbound", "conversation_id.contact_id.notes": "Prefers mornings" }], more: false },
+    );
+    const checked = louCheckAnswer("[[L1.1.body]] [[L1.1.conversation_id.contact_id.notes]]", ledger, []);
+    expect(checked.ok && checked.parts.filter((part) => part.kind === "record").map((part) => part.kind === "record" && part.writtenBy)).toEqual(["customer", "unknown"]);
+  });
+
+  it("still holds one sentence to one row", () => {
+    expect(refused("[[L1.1.title]] is for [[L1.2.contact_id.name]].", followed()).join(" ")).toContain("one row");
+  });
+
+  it("is an amount in its own record's currency, and a sum only in one currency", () => {
+    const ledger = new LouLedger(TORONTO);
+    ledger.record(
+      "query",
+      { table: "quotes", columns: ["replaces_quote_id.amount_cents"] },
+      {
+        rows: [
+          { "replaces_quote_id.amount_cents": 9500, "replaces_quote_id.currency": "cad" },
+          { "replaces_quote_id.amount_cents": 500, "replaces_quote_id.currency": "cad" },
+        ],
+        more: false,
+      },
+    );
+    expect(shown("[[L1.1.replaces_quote_id.amount_cents]] of [[sum L1: replaces_quote_id.amount_cents]]", ledger)).toBe("$95.00 of $100.00");
+    const mixed = new LouLedger(TORONTO);
+    mixed.record(
+      "query",
+      { table: "quotes", columns: ["replaces_quote_id.amount_cents"] },
+      {
+        rows: [
+          { "replaces_quote_id.amount_cents": 9500, "replaces_quote_id.currency": "cad" },
+          { "replaces_quote_id.amount_cents": 500, "replaces_quote_id.currency": "usd" },
+        ],
+        more: false,
+      },
+    );
+    expect(refused("[[sum L1: replaces_quote_id.amount_cents]]", mixed).join(" ")).toContain("more than one currency");
+  });
+});
+
+describe("a quotation the model typed", () => {
+  it("is shown as the record's own words when it is one, to the letter", () => {
+    const ledger = withTasks();
+    const checked = louCheckAnswer('Found the task "Fix the tap", which is number [[L1.1.number]].', ledger, []);
+    expect(checked.ok && checked.text).toBe("Found the task “Fix the tap”, which is number 12.");
+    expect(checked.ok && checked.parts.find((part) => part.kind === "record")).toMatchObject({ text: "Fix the tap", lookup: "L1", column: "title" });
+    expect(shown("It is called “Quote the bathroom”.", ledger)).toBe("It is called “Quote the bathroom”.");
+  });
+
+  it("is refused as before when no record holds those words", () => {
+    const ledger = withTasks();
+    for (const typed of ['It says "Fix the tap today".', 'It says "fix the tap".', "It says “Pay at the new link”."]) {
+      expect(refused(typed, ledger).join(" "), typed).toContain("quotation");
+    }
+  });
+
+  it("stays Lou's own inside a draft", () => {
+    const ledger = withTasks();
+    const checked = louCheckAnswer('Here is a draft.\n> About "Fix the tap": we are on our way.', ledger, []);
+    expect(checked.ok && checked.parts.some((part) => part.kind === "record")).toBe(false);
+  });
+});
+
+describe("a sum of Lou's own", () => {
+  it("may not be made of numbers that were read, whichever way an amount is written", () => {
+    const ledger = new LouLedger(TORONTO);
+    ledger.record("query", { table: "payment_requests", columns: ["amount_cents"] }, { rows: [{ amount_cents: 9500, currency: "cad" }, { amount_cents: 42_000, currency: "cad" }], more: false });
+    for (const typed of ["That is ((95.00 + 420.00 = 515)) in all.", "That is ((95 + 420 = 515)).", "((9500 + 42000 = 51500 cents))", "((2 × 420,00))"]) {
+      expect(refused(`[[rows L1: amount_cents]] ${typed}`, ledger).join(" "), typed).toContain("Arithmetic on what you read is the server's");
+    }
+    expect(shown("[[sum L1: amount_cents]] is outstanding.", ledger)).toBe("$515.00 is outstanding.");
+    expect(ledger.numbers().toSorted((a, b) => a - b)).toEqual([95, 420, 9500, 42_000]);
+  });
+
+  it("is still Lou's to make from what the person typed, and from general knowledge", () => {
+    const ledger = new LouLedger(TORONTO);
+    ledger.record("query", { table: "tasks", count: true }, { rows: [{ count: 85 }] });
+    expect(shown("((85 × 3.5 = 297.50))", ledger, ["what is 85 an hour for 3.5 hours?"])).toContain("297.50");
+    expect(shown("((A US gallon is 3.785 litres.))", ledger)).toContain("3.785");
+    expect(refused("((85 × 3.5 = 297.50))", ledger).join(" ")).toContain("Arithmetic on what you read");
+  });
+});

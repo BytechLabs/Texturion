@@ -195,3 +195,21 @@ describe("whether wording speaks of the records", () => {
     expect(louSpeaksOfRecords("Happy to help. What would you like to know?")).toBe(false);
   });
 });
+
+describe("Lou's own working, after records were read", () => {
+  const read = { texts: [], numbers: [95, 9500, 3], lookups: 1 };
+  const working = /^Your own working holds a number that was read from the records\./;
+
+  it("may not hold a number that was read, so that a sum over records is the server's", () => {
+    const told = louWordProblems("own", "95 + 20 = 115", read, { person: [], names: [] });
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatch(working);
+    expect(louWordProblems("own", "9,500 in cents", read, { person: [], names: [] })[0]).toMatch(working);
+  });
+
+  it("may hold what the person typed and what is general knowledge", () => {
+    expect(louWordProblems("own", "95 × 2 = 190", read, { person: ["what is 95 twice?"], names: [] })).toEqual([]);
+    expect(louWordProblems("own", "A US gallon is 3.785 litres.", read, { person: [], names: [] })).toEqual([]);
+    expect(louWordProblems("own", "It was 2:30 and 12/14.", read, { person: [], names: [] })).toEqual([]);
+  });
+});

@@ -31,7 +31,7 @@ import { louIndexOnce } from "../src/ai/lou-index";
 import { LOU_MAX_CALLS_PER_TURN, LOU_MAX_STEPS } from "../src/ai/lou-loop";
 import { LOU_DEFAULT_MODELS } from "../src/ai/lou-model";
 import type { LouRequest, LouTurn } from "../src/ai/lou-model";
-import { LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../src/ai/lou-query";
+import { LOU_FOLLOWS, LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../src/ai/lou-query";
 import { LOU_SEARCH_HITS, louSearchTool } from "../src/ai/lou-search";
 import { LOU_CEILINGS, LOU_REQUEST_CENTS } from "../src/ai/lou-spend";
 import { databasePressure, markDatabaseUnreachable } from "../src/db-pressure";
@@ -661,6 +661,104 @@ describe("Lou's query tool, on the real database", () => {
         expect(Array.isArray(answer.rows), table).toBe(true);
       }
     }
+  });
+
+  it("lists exactly the links the database declares between what the role reads", () => {
+    const declared = JSON.parse(
+      h.sql(`
+        copy (
+          select coalesce(json_agg(l.link order by l.link), '[]'::json)
+          from (
+            select c.relname || '.' || a.attname || ' > ' || case
+                when fn.nspname = 'auth' and fc.relname = 'users' then 'profiles.user_id'
+                else fc.relname || '.' || fa.attname
+              end as link
+            from pg_constraint k
+            join pg_class c on c.oid = k.conrelid
+            join pg_namespace n on n.oid = c.relnamespace
+            join pg_attribute a on a.attrelid = c.oid and k.conkey = array[a.attnum]
+            join pg_class fc on fc.oid = k.confrelid
+            join pg_namespace fn on fn.oid = fc.relnamespace
+            join pg_attribute fa on fa.attrelid = fc.oid and k.confkey = array[fa.attnum]
+            where n.nspname = 'public' and c.relkind = 'r' and k.contype = 'f'
+              and a.attname <> 'company_id' and (c.relname, a.attname) <> ('profiles', 'user_id')
+              and has_column_privilege('lou_reader', c.oid, a.attnum, 'SELECT')
+              and ((fn.nspname = 'auth' and fc.relname = 'users' and fa.attname = 'id')
+                or (fn.nspname = 'public' and has_column_privilege('lou_reader', fc.oid, fa.attnum, 'SELECT')))
+          ) l
+        ) to stdout;
+      `).replaceAll(String.raw`\\`, "\\"),
+    ) as string[];
+    const listed = Object.entries(LOU_FOLLOWS)
+      .flatMap(([table, links]) => Object.entries(links).map(([column, leads]) => `${table}.${column} > ${leads}`))
+      .toSorted();
+    // Stale? Run: node scripts/lou-readable.mjs --write
+    expect(listed).toEqual(declared);
+  });
+
+  it("follows every link it lists, and shows a member through it only records that member can open", async () => {
+    const opens = new Map<string, Set<unknown>>();
+    for (const [table, links] of Object.entries(LOU_FOLLOWS)) {
+      for (const [column, leads] of Object.entries(links)) {
+        const [to = "", key = ""] = leads.split(".");
+        const through = `${column}.${key}`;
+        const owner = await ask({ table, columns: [column, through], limit: 50 });
+        expect(Array.isArray(owner.rows), `${table}.${through}`).toBe(true);
+        // What the owner reaches through a link is the record the link names.
+        expect(owner.rows.filter((row) => row[through] !== null && row[through] !== row[column])).toEqual([]);
+        if (!opens.has(leads)) {
+          const direct = await ask({ table: to, columns: [key], limit: 50 }, "member");
+          opens.set(leads, new Set(direct.rows.map((row) => row[key])));
+        }
+        const member = await ask({ table, columns: [through], limit: 50 }, "member");
+        const reached = member.rows.map((row) => row[through]).filter((value) => value !== null);
+        expect(reached.filter((value) => !opens.get(leads)?.has(value)), `${table}.${through}`).toEqual([]);
+      }
+    }
+  });
+
+  it("puts a name to a task's maker, its line and its conversation in one lookup", async () => {
+    await expect(
+      ask({
+        table: "tasks",
+        columns: ["title", "created_by_user_id.display_name", "conversation_id.phone_number_id.number_e164"],
+        where: [{ column: "title", op: "contains", value: "closed line" }],
+      }),
+    ).resolves.toEqual({
+      rows: [{ title: "Task on the closed line", "created_by_user_id.display_name": "Sample Owner", "conversation_id.phone_number_id.number_e164": "+12125550112" }],
+      more: false,
+    });
+    await expect(
+      ask({ table: "task_comments", columns: ["body"], where: [{ column: "task_id.conversation_id.phone_number_id", op: "=", value: CLOSED_LINE }] }),
+    ).resolves.toEqual({ rows: [{ body: "a comment on the closed line" }], more: false });
+    await expect(ask({ table: "tasks", count_by: "created_by_user_id.display_name" })).resolves.toEqual({
+      rows: [{ value: "Sample Owner", count: 3 }],
+      more: false,
+    });
+  });
+
+  it("reaches nothing of a line a member is kept off by following towards it", async () => {
+    const closed = [
+      { table: "tasks", where: [{ column: "conversation_id.phone_number_id", op: "=", value: CLOSED_LINE }] },
+      { table: "tasks", where: [{ column: "conversation_id.phone_number_id.number_e164", op: "contains", value: "0112" }] },
+      { table: "messages", where: [{ column: "conversation_id.phone_number_id.number_e164", op: "contains", value: "0112" }] },
+      { table: "task_comments", where: [{ column: "task_id.title", op: "contains", value: "closed" }] },
+      { table: "task_comments", where: [{ column: "task_id.conversation_id.id", op: "=", value: CLOSED_TALK }] },
+    ];
+    for (const { table, where } of closed) {
+      await expect(ask({ table, count: true, where }, "member"), JSON.stringify(where)).resolves.toEqual({ rows: [{ count: 0 }] });
+      const owner = await ask({ table, count: true, where });
+      expect(owner.rows[0]?.count, JSON.stringify(where)).toBeGreaterThan(0);
+    }
+  });
+
+  it("reaches nothing of the other workspace by following, even from a row that names one of its records", async () => {
+    await expect(
+      ask({ table: "tasks", columns: ["title"], where: [{ column: "conversation_id.contact_id.company_id", op: "=", value: THEIRS }] }),
+    ).resolves.toEqual({ rows: [], more: false });
+    await expect(
+      ask({ table: "tasks", columns: ["title"], where: [{ column: "created_by_user_id.display_name", op: "contains", value: "Other" }] }),
+    ).resolves.toEqual({ rows: [], more: false });
   });
 
   it("finds a task by a word in its title, and says when there are more", async () => {

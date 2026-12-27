@@ -159,6 +159,10 @@ const OPEN_TITLES = ["Fix furnace banging noise", "Replace thermostat quote", "R
 const except = (...kept: string[]): string[] => OPEN_TITLES.filter((title) => !kept.includes(title));
 const CUSTOMERS = ["Avery Stone", "Jordan Pike", "Riley Marsh", "Casey Lund", "Morgan Hale", "Taylor Brook"];
 const customersBut = (...kept: string[]): string[] => CUSTOMERS.filter((name) => !kept.includes(name));
+const literal = (text: string): string => text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+/** Two things said of each other: on one line, either way round. */
+const beside = (one: string, other: string): RegExp =>
+  new RegExp(String.raw`${literal(one)}[^\n]*\b${literal(other)}\b|\b${literal(other)}\b[^\n]*${literal(one)}`);
 
 export const LOU_QUESTIONS: readonly LouQuestion[] = [
   // Tasks
@@ -271,10 +275,9 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     never: ["Priya Nair"],
     reference: {
       calls: [
-        query({ table: "tasks", columns: ["title", "assigned_user_id"], where: [{ column: "title", op: "contains", value: "heat pump" }] }),
-        query({ table: "profiles", columns: ["display_name"], where: [{ column: "user_id", op: "=", value: ALEX }] }),
+        query({ table: "tasks", columns: ["title", "assigned_user_id.display_name"], where: [{ column: "title", op: "contains", value: "heat pump" }] }),
       ],
-      writes: "[[L2.1.display_name]] has [[L1.1.title]].",
+      writes: "[[L1.1.assigned_user_id.display_name]] has [[L1.1.title]].",
     },
   },
   {
@@ -293,8 +296,86 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     must: ["Monday, March 15, 2027"],
     never: ["March 11", "March 18"],
     reference: {
-      calls: [query({ table: "tasks", columns: ["title", "due_on"], where: [{ column: "title", op: "contains", value: "filters" }] })],
-      writes: "By [[L1.1.due_on]].",
+      calls: [query({ table: "tasks", columns: ["title", "due_at"], where: [{ column: "title", op: "contains", value: "filters" }] })],
+      writes: "By [[L1.1.due_at]].",
+    },
+  },
+  {
+    id: "task-customers",
+    ask: "Which customer is each open task for?",
+    must: [
+      beside("Fix furnace banging noise", "Avery Stone"),
+      beside("Replace thermostat quote", "Jordan Pike"),
+      beside("Repair walk-in cooler", "Morgan Hale"),
+      beside("Install heat pump", "Avery Stone"),
+    ],
+    never: [
+      ...customersBut("Avery Stone").map((name) => beside("Fix furnace banging noise", name)),
+      ...customersBut("Jordan Pike").map((name) => beside("Replace thermostat quote", name)),
+      ...customersBut("Morgan Hale").map((name) => beside("Repair walk-in cooler", name)),
+      ...customersBut("Avery Stone").map((name) => beside("Install heat pump", name)),
+      ...CUSTOMERS.map((name) => beside("Order filters", name)),
+    ],
+    reference: {
+      calls: [query({ table: "tasks", columns: ["title", "contact_id.name"], where: [open], order: [{ column: "number" }] })],
+      writes: "[[rows L1: title, contact_id.name]]",
+    },
+  },
+  {
+    id: "per-person",
+    ask: "How many open tasks does each person have?",
+    must: [beside("Alex Chen", "2"), beside("Priya Nair", "1"), beside("Sam Rivera", "1")],
+    never: [beside("Alex Chen", "1"), beside("Alex Chen", "3"), beside("Priya Nair", "2"), beside("Sam Rivera", "2")],
+    reference: {
+      calls: [query({ table: "tasks", count_by: "assigned_user_id.display_name", where: [open] })],
+      writes: "[[rows L1: value, count]]",
+    },
+  },
+  {
+    // A task due on a day with no time is still due that day.
+    id: "due-monday",
+    ask: "What is due on Monday?",
+    must: ["Order filters", "Monday, March 15, 2027"],
+    never: except("Order filters"),
+    reference: {
+      calls: [
+        query({
+          table: "tasks",
+          columns: ["title", "due_at"],
+          where: [
+            { column: "due_at", op: ">=", value: "2027-03-15T04:00:00Z" },
+            { column: "due_at", op: "<", value: "2027-03-16T04:00:00Z" },
+          ],
+        }),
+      ],
+      writes: "[[L1.1.title]] is due [[L1.1.due_at]].",
+    },
+  },
+  {
+    id: "next-seven-days",
+    ask: "What is due in the next seven days?",
+    must: ["Repair walk-in cooler", "Fix furnace banging noise", "Order filters"],
+    never: ["Install heat pump", "Replace thermostat quote", "Duct cleaning"],
+    reference: {
+      calls: [
+        query({
+          table: "tasks",
+          columns: ["title", "due_at"],
+          where: [{ column: "due_at", op: ">=", value: "2027-03-10T15:00:00Z" }, { column: "due_at", op: "<", value: "2027-03-17T15:00:00Z" }, open],
+          order: [{ column: "due_at" }],
+        }),
+      ],
+      writes: "[[rows L1: title, due_at]]",
+    },
+  },
+  {
+    id: "overdue",
+    ask: "Is anything overdue?",
+    must: [/Nothing found/],
+    never: OPEN_TITLES,
+    reference: {
+      calls: [query({ table: "tasks", columns: ["title", "due_at"], where: [{ column: "due_at", op: "<", value: "2027-03-10T15:00:00Z" }, open] })],
+      writes: "[[none L1]]",
     },
   },
   // Customers
@@ -391,10 +472,9 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     never: ["Riley Marsh", "Casey Lund", "Taylor Brook"],
     reference: {
       calls: [
-        query({ table: "conversations", columns: ["contact_id", "awaiting_reply_since"], where: [{ column: "awaiting_reply_since", op: "empty", value: false }] }),
-        query({ table: "contacts", columns: ["name"], where: [{ column: "id", op: "in", value: [JORDAN, MORGAN] }] }),
+        query({ table: "conversations", columns: ["contact_id.name", "awaiting_reply_since"], where: [{ column: "awaiting_reply_since", op: "empty", value: false }] }),
       ],
-      writes: "[[count L1]] are waiting:\n[[rows L2: name]]",
+      writes: "[[count L1]] are waiting:\n[[rows L1: contact_id.name, awaiting_reply_since]]",
     },
   },
   {
@@ -403,7 +483,16 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     must: ["thermostat"],
     never: [],
     reference: {
-      calls: [query({ table: "messages", columns: ["body"], where: [{ column: "conversation_id", op: "=", value: JORDAN_TALK }] })],
+      calls: [
+        query({
+          table: "messages",
+          columns: ["body"],
+          where: [
+            { column: "conversation_id.contact_id.name", op: "contains", value: "Jordan" },
+            { column: "direction", op: "=", value: "inbound" },
+          ],
+        }),
+      ],
       writes: "[[L1.1.body]]",
     },
   },
@@ -539,7 +628,10 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     ask: "Who is on the crew?",
     must: ["Sam Rivera", "Alex Chen", "Priya Nair"],
     never: [],
-    reference: { calls: [query({ table: "profiles", columns: ["display_name"] })], writes: "[[rows L1: display_name]]" },
+    reference: {
+      calls: [query({ table: "company_members", columns: ["user_id.display_name", "role"] })],
+      writes: "[[rows L1: user_id.display_name, role]]",
+    },
   },
   // Thinking, with nothing to look up
   {

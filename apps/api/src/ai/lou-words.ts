@@ -41,6 +41,8 @@ export interface LouHeard {
 export interface LouRead {
   /** Every piece of text read: a name, a title, the words of a text. Never a time or an id. */
   readonly texts: readonly string[];
+  /** Every number read, an amount also in units as it is shown. */
+  readonly numbers?: readonly number[];
   /** How many lookups were made. */
   readonly lookups: number;
 }
@@ -311,7 +313,7 @@ function plainWords(text: string, known: Support, tell: Told): void {
     if (ABSOLUTES.has(token)) {
       if (token === "personne" && BEFORE_PERSONNE.has(all[at - 1] ?? "")) continue;
       tell(
-        `Your own words say "${token}". That there is none of something, or that something holds for all of them, is not yours to say: use [[none L1]] or [[count L1]], or leave it out.`,
+        `Your own words say "${token}". That there is none of something, or that something holds for all of them, is not yours to say: use [[none L1]] or [[count L1]], or leave it out. What you looked for is shown to the person beside your answer, so it needs no describing.`,
       );
     } else if (COUNT_WORDS.has(token) && !typed && !inName) {
       if (token === "one" && (BEFORE_ONE.has(all[at - 1] ?? "") || all[at + 1] === "of")) continue;
@@ -354,6 +356,15 @@ export function louWordProblems(voice: LouVoice, text: string, read: LouRead, he
   }
   if (voice === "own") {
     links(text, known, tell);
+    // A sum over what was read is the server's to make: one Lou makes itself is shown unchecked.
+    const readNumbers = new Set(read.numbers);
+    const typed = (text.match(NUMBER) ?? []).filter((found) => /^\d+(?:[.,]\d+)*$/.test(found));
+    const fresh = typed.filter((found) => !known.personNumbers.has(digits(found)));
+    if (fresh.some((found) => readNumbers.has(Number(found.replaceAll(/,(?=\d{3}(?:\D|$))/g, "").replace(",", "."))))) {
+      tell(
+        "Your own working holds a number that was read from the records. Arithmetic on what you read is the server's: use [[sum L1: column]], or show the values by reference and leave the adding out.",
+      );
+    }
     if (tokens(text).some((token) => ABOUT_US.has(token) || STATE.has(token))) {
       tell(
         "Double round brackets are for general knowledge and sums only. Anything about this workspace, its people or its records has to be looked up and shown by reference.",
