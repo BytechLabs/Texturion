@@ -1955,7 +1955,7 @@ describe("a draft, which a customer would read", () => {
       expect(refused(`[[none L1]]\n\n> Hi [[L2.1.name]], ${told}.`, none, asks).join(" "), told).toMatch(claim);
     }
     // Thanks for anything else says nothing was done, and neither does asking.
-    for (const fine of ["thanks for your patience", "how would you like to pay", "want us to send the link to pay"]) {
+    for (const fine of ["thanks for your patience", "how would you like to pay", "want us to send the link to pay", "payment by card works for us thanks"]) {
       expect(shown(`[[none L1]]\n\n> Hi [[L2.1.name]], ${fine}.`, none, asks), fine).toContain(fine);
     }
     // The person's own word is theirs to send, and is said to be theirs under the draft.
@@ -1974,6 +1974,10 @@ describe("a draft, which a customer would read", () => {
     const request = new LouLedger(TORONTO);
     request.record("query", { table: "payment_requests", columns: ["paid_at", "created_at"] }, { rows: [{ paid_at: "2026-12-21T15:00:00Z", created_at: "2026-12-20T15:00:00Z" }], more: false });
     expect(shown("> Thanks for your payment on [[L1.1.paid_at]].", request, ["Draft a thank you."])).toContain("Thanks for your payment on Monday");
+    // An amount is no time: "received" in a column's name says nothing, since the amount can be nothing.
+    const amount = new LouLedger(TORONTO);
+    amount.record("query", { table: "payment_requests", columns: ["amount_received_cents", "currency"] }, { rows: [{ amount_received_cents: 0, currency: "cad" }], more: false });
+    expect(refused("> Hi, we received [[L1.1.amount_received_cents]].", amount, ["Draft a thank you."]).join(" ")).toContain('("received")');
     // The time a request was made says nothing of its being paid.
     expect(refused("> Thanks for your payment. We made the request on [[L1.1.created_at]].", request, ["Draft a thank you."]).join(" ")).toContain('("payment")');
     // The time of a visit says that it is booked. The day a task is due does not.
@@ -2936,6 +2940,7 @@ describe("a list or a record inside one value", () => {
     expect(louShown([], TORONTO)).toBe("nothing saved");
     // What holds only ids is not "nothing saved": something is there, and it is no word to a person.
     expect(louShown({ id: "i0" }, TORONTO)).toBe("1 item");
+    expect(louShown({ id: "i0", user_id: "10000000-0000-4000-8000-0000000000a1" }, TORONTO)).toBe("1 item");
     expect(louShown([{ id: "i0" }, { id: "i1", user_id: "10000000-0000-4000-8000-0000000000a1" }], TORONTO)).toBe("2 items");
     expect(louShown([{ id: "i0" }], MONTREAL)).toBe("1 élément");
     expect(louShown({}, TORONTO)).toBe("nothing saved");

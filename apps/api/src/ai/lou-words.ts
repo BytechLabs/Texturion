@@ -1475,7 +1475,7 @@ const CLAIM_OF_TIME: Readonly<Record<string, string>> = { visit_at: "scheduled",
  */
 export function louClaimsOfTime(column: string): string[] {
   const named = CLAIM_OF_TIME[column];
-  const said = louClaims(column.replaceAll("_", " ")).filter((claim) => !claim.not).map((claim) => claim.word);
+  const said = louClaims(column.replaceAll("_", " ")).map((claim) => claim.word);
   return named === undefined ? said : [...said, named];
 }
 

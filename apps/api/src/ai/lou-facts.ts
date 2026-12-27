@@ -942,7 +942,7 @@ function steppedOn(lookup: LouLookup, lookups: readonly LouLookup[]): boolean {
   if (lookup.more || lookup.rows.length === 0) return false;
   const asked = new Set<string>();
   for (const other of lookups) {
-    if (other === lookup || other.input.table === lookup.input.table || !Array.isArray(other.input.where)) continue;
+    if (other.input.table === lookup.input.table || !Array.isArray(other.input.where)) continue;
     for (const condition of other.input.where) {
       if (!isRecord(condition)) continue;
       for (const value of Array.isArray(condition.value) ? condition.value : [condition.value]) if (typeof value === "string" && UUID.test(value)) asked.add(value.toLowerCase());
@@ -2236,8 +2236,9 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         // A time of the record in the draft stands behind what its column says: "paid" beside the time it was paid.
         if (record !== null) {
           for (const one of drafted) {
-            const { kind } = lookup?.tool === "search" ? { kind: "" } : columnOf(tableOf(record.lookup), columnShown(record.lookup, one.column));
-            if (DRAFT_KINDS.has(kind) && says(record.row[one.column])) for (const word of louClaimsOfTime(ownName(one.column))) byStatus.add(word);
+            // A time only: an amount received can be $0.00, and its column's name would say "received" all the same.
+            const { kind } = record.lookup.tool === "search" ? { kind: "" } : columnOf(tableOf(record.lookup), columnShown(record.lookup, one.column));
+            if (DRAFT_KINDS.has(kind)) for (const word of louClaimsOfTime(ownName(one.column))) byStatus.add(word);
           }
         }
         // The person's word counts for the record the draft is for. A sentence that names somebody else says nothing of this one:
