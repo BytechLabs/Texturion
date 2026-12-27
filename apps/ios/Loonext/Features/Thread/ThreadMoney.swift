@@ -70,7 +70,7 @@ extension ThreadMoney {
             quoteLine(
                 quote,
                 canAct: canAct,
-                canUndo: canUndoAcceptance(quote, now: Date()),
+                canUndo: canUndoAcceptance(quote),
                 isSending: state.quotes?.sendingId == quote.id,
                 canCharge: canCharge,
                 asksForPayment: isAccountRead,

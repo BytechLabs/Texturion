@@ -61,6 +61,10 @@ export const quoteMachine = defineMachine<QuoteState>({
     accepted: [{ action: "undo_acceptance", capability: "settings.manage" }],
     declined: [{ action: "revise", capability: "conversations.send" }],
     withdrawn: [{ action: "revise", capability: "conversations.send" }],
-    expired: [{ action: "revise", capability: "conversations.send" }],
+    // Customers say yes after the day too. The row still says sent or viewed, so this is no edge of its own.
+    expired: [
+      { action: "revise", capability: "conversations.send" },
+      { action: "accept", capability: "conversations.send" },
+    ],
   }),
 });

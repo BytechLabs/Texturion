@@ -106,6 +106,15 @@ final class MoneyLineTests: XCTestCase {
         }
     }
 
+    func testTheyCanStillSayYesOnceThePriceRanOut() throws {
+        let late = line(try quote("expired", ["revise", "accept"]))
+        XCTAssertEqual(late.main?.label, "Quote again")
+        XCTAssertEqual(late.more.map(\.label), ["They said yes"])
+        // The server says whether it can be taken back, not the date.
+        let ranOut = #","expires_at":"2026-01-01T00:00:00Z""#
+        XCTAssertTrue(canUndoAcceptance(try quote("accepted", ["undo_acceptance"], ranOut)))
+    }
+
     func testNothingIsOfferedToSomebodyWhoOnlyWatches() throws {
         let shown = line(try quote("draft", ["send"], lost), canAct: false)
         XCTAssertNil(shown.main)
@@ -134,6 +143,35 @@ final class MoneyLineTests: XCTestCase {
         XCTAssertEqual(shown.tone, .failed)
         XCTAssertEqual(shown.main?.label, "Send again")
         XCTAssertEqual(shown.more.map(\.id), paidByHand + ["cancel"])
+    }
+
+    func testAReceiptForWhatTheyPaidGoesInTheMessageBox() throws {
+        let row = try JSONDecoder().decode(PaymentRequest.self, from: Data("""
+        {"id":"p1","conversation_id":"c1","contact_id":"k1","amount_cents":45000,"currency":"usd","description":"Water heater",
+         "status":"paid","paid_at":"2026-12-27T15:00:00Z","paid_by":"cash","allowed_actions":["mark_unpaid"],"receipt_text":"Receipt from Harbour"}
+        """.utf8))
+        let api = AppGraph(sessionStore: signedInStore(), transport: AnsweringServer([:])).api
+        let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co1", canText: true) {}
+        var written: String?
+        let shown = paymentLine(row, changer: changer, locale: "en") { written = $0 }
+        XCTAssertEqual(shown.more.map(\.id), ["receipt", "unpaid"])
+        shown.more.first?.onSelect()
+        XCTAssertEqual(written, "Receipt from Harbour")
+        // Nothing to press where the customer can't be texted.
+        XCTAssertEqual(paymentLine(row, changer: changer, locale: "en").more.map(\.id), ["unpaid"])
+    }
+
+    func testAPartRefundSaysHowMuchOfItWentBack() throws {
+        for (back, title) in [(10_000, "$100 of $450 refunded"), (45_000, "Refunded, $450")] {
+            let row = try JSONDecoder().decode(PaymentRequest.self, from: Data("""
+            {"id":"p1","conversation_id":"c1","contact_id":"k1","amount_cents":45000,"currency":"usd","description":"Water heater",
+             "status":"paid","paid_at":"2026-12-26T15:00:00Z","refunded_at":"2026-12-27T15:00:00Z","amount_refunded_cents":\(back),
+             "allowed_actions":[]}
+            """.utf8))
+            let api = AppGraph(sessionStore: signedInStore(), transport: AnsweringServer([:])).api
+            let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co1", canText: true) {}
+            XCTAssertEqual(paymentLine(row, changer: changer, locale: "en").title, title)
+        }
     }
 
     /// The row on For you. Mirrors `outstanding-quotes-remind.test.tsx`.
