@@ -11884,3 +11884,16 @@ A visit was booked on the business's clock in Planner, but every list, page and 
 - **When a visit is, when a task is due, and which day it is listed under are read and set on the business's clock**, on the website and both phones, wherever the reader is.
 - **A phone or computer whose own clock says something else is told whose time it is**: "Fri 9 AM EST", or "HNE" in French. Planner names the time zone once, under its title, and so does every form where a time is picked. Everybody else sees only the time.
 - Times of what already happened, such as a text or a call, stay on the reader's clock. A text waiting to go out to a customer elsewhere still says both clocks.
+
+## D272 - people on the same visits share a row in the Planner (amends D246)
+
+A visit was drawn once for everybody going to it. With twelve people in three crews, a day was five screens of the same three cards on a phone, and a week on a computer was 45 cards for three tasks.
+
+- **People whose days on screen are exactly the same are one row**: their names, then each visit once. On a phone that is the day shown, in the week on a computer it is all seven days. It takes the place of the first of them.
+- **Exactly means exactly.** One more visit, another time, other days off or a warning about only one of them, and that person has a row of their own. Nothing is hidden behind a crew.
+- **Somebody free or away keeps their own row.** Those are the people a boss looks for.
+- **What is behind the names is for all of them**: a task is booked for the whole crew, and their visits move together. A day off is one person's, so it asks whose, and from then on that person has a row of their own, with the visits somebody else can take.
+- On a computer, a task dropped on a crew's day is booked for all of them, and a visit dragged from their row takes them all along. With visits on several days, the window asks which day to move.
+- **The calendar in a form says which days are taken**: a dot under a day the people chosen have something on. When visits move, a day with no room for any of them can't be pressed, so they always go to the day that is marked. A visit that has to go further than the rest has its day written above it.
+- There are no crews to set up. Who works together is in the bookings already, and changes from day to day.
+- The cases are in `packages/shared/vectors/planner-rows.json`, which every client tests.

@@ -1,18 +1,20 @@
 "use client";
 
-import { CalendarOff, ChevronDown, ChevronLeft, ChevronRight, ListTodo, Plus, Repeat, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { CalendarOff, ChevronDown, ChevronLeft, ChevronRight, ListTodo, Plus, Repeat, TriangleAlert, Users } from "lucide-react";
+import { Fragment, useState } from "react";
 import type { ReactNode } from "react";
 
 import { MemberAvatar } from "@/components/inbox/member-avatar";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { RecordMenuItems } from "@/components/ui/record-menu";
 import { useT } from "@/i18n/provider";
 import { formatScheduleDay, formatShortWeekday, formatWallDay, formatWallDays, formatWallTimes } from "@/lib/format/time";
+import type { RecordAction, RecordSubAction } from "@/lib/record-actions/types";
 import { cn } from "@/lib/utils";
 
 import { mondayOf, shiftDay, WEEK_DAYS } from "./day-keys";
-import { areAllOff, awayOn, bookedOn, needsLook, tasksToBook, warningText } from "./planner-data";
+import { areAllOff, awayOn, bookedOn, namesOf, needsLook, rowsOf, tasksToBook, visitOf, warningText } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWarning, PlannerWeek, TimeOff } from "./planner-data";
 
 const TASK_MIME = "application/x-loonext-task";
@@ -21,11 +23,11 @@ const BOOKING_MIME = "application/x-loonext-booking";
 export interface PlannerActions {
   /** False for somebody who can look but not book. */
   canBook: boolean;
-  /** Null books a day nobody is going to yet. Without a day, the first one with room. */
-  onBook: (personId: string | null, date?: string) => void;
+  /** With no people it books a day nobody is going to yet. Without a day, the first one with room. */
+  onBook: (people: string[], date?: string) => void;
   onOpen: (booking: PlannerBooking) => void;
-  /** Moves everything on a day, or only what one person has. */
-  onMoveDay: (date: string, personId?: string) => void;
+  /** Moves everything on one of these days, or only what these people have. */
+  onMoveDay: (dates: string[], people?: string[]) => void;
   /** Whether this person's days off are theirs to change. */
   canSetOff: (person: PlannerPerson) => boolean;
   onTimeOff: (person: PlannerPerson) => void;
@@ -37,58 +39,95 @@ function bookingsOn(week: PlannerWeek, personId: string | null, date: string) {
   return week.bookings.filter((booking) => booking.assignee_id === personId && booking.date === date);
 }
 
-interface PersonAction {
-  label: string;
-  onSelect: () => void;
+const canMove = (week: PlannerWeek, personId: string | null, date: string) =>
+  bookedOn(week, date).some((booking) => booking.assignee_id === personId);
+
+/** Several names. A line ends between two of them and not inside one. */
+export function EachName({ people, last }: { people: readonly PlannerPerson[]; last?: ReactNode }) {
+  const t = useT();
+  const whole = people.length > 1 ? "inline-block max-w-full" : undefined;
+  return (
+    <>
+      {people.slice(0, -1).map((person) => (
+        <Fragment key={person.id}><span className={whole}>{namesOf([person], t)},</span>{" "}</Fragment>
+      ))}
+      <span className={whole}>{last ?? namesOf(people.slice(-1), t)}</span>
+    </>
+  );
 }
 
-/** Somebody, and behind their name what can be done for them. */
-function PersonName({ person, note, actions, className }: {
-  person: PlannerPerson;
+/** Who shares a row, and behind their names what can be done for them. */
+function RowNames({ people, note, actions, menuSide, className }: {
+  people: PlannerPerson[];
   note?: string;
-  /** One that needs to know which day has a list of them. */
-  actions: (PersonAction | { label: string; days: PersonAction[] })[];
+  actions: RecordAction[];
+  menuSide?: "right";
   className?: string;
 }) {
   const t = useT();
-  const name = person.name ?? t("tasks.teammate");
+  const canOpen = actions.some(({ allowed }) => allowed);
+  const last = namesOf(people.slice(-1), t);
   // The half of a double name counts, so it breaks at the hyphen.
-  const lastWord = name.slice(Math.max(name.lastIndexOf(" "), name.lastIndexOf("-")) + 1);
-  const shape = cn("flex w-full min-w-0 items-center gap-2 text-left text-sm font-medium", className);
+  const lastWord = last.slice(Math.max(last.lastIndexOf(" "), last.lastIndexOf("-")) + 1);
+  const isCrew = people.length > 1;
+  const shape = cn("flex w-full min-w-0 items-center gap-2 text-left text-sm font-medium", className, isCrew && "items-start py-3");
   const content = (
     <>
-      <MemberAvatar name={name} memberId={person.id} />
+      {isCrew
+        ? <span className="grid h-5 w-[18px] shrink-0 place-items-center"><Users className="size-4 text-app-muted" strokeWidth={1.75} aria-hidden /></span>
+        : <MemberAvatar name={last} memberId={people[0].id} />}
       <span className="min-w-0">
         <span className="block break-words">
-          {name.slice(0, name.length - lastWord.length)}
-          {/* The arrow stays on the line of the last word. */}
-          <span className={cn(actions.length > 0 && "whitespace-nowrap")}>
-            {lastWord}
-            {actions.length > 0 && <ChevronDown className="ml-1 inline size-4 align-[-3px] text-app-muted" strokeWidth={1.75} aria-hidden />}
-          </span>
+          <EachName people={people} last={(
+            <>
+              {last.slice(0, last.length - lastWord.length)}
+              {/* The arrow stays on the line of the last word. */}
+              <span className={cn(canOpen && "whitespace-nowrap")}>
+                {lastWord}
+                {canOpen && <ChevronDown className="ml-1 inline size-4 align-[-3px] text-app-muted" strokeWidth={1.75} aria-hidden />}
+              </span>
+            </>
+          )} />
         </span>
         {note && <span className="block text-[13px] font-normal text-app-muted">{note}</span>}
       </span>
     </>
   );
-  if (actions.length === 0) return <p className={shape}>{content}</p>;
+  if (!canOpen) return <p className={shape}>{content}</p>;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className={cn(shape, "hover:bg-app-hover", RING)}>
+      <DropdownMenuTrigger className={cn(shape, "hover:bg-app-hover data-[state=open]:bg-app-hover", RING)}>
         {content}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        {actions.map((action) => ("days" in action
-          ? <DropdownMenuSub key={action.label}>
-              <DropdownMenuSubTrigger>{action.label}</DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                {action.days.map(({ label, onSelect }) => <DropdownMenuItem key={label} onSelect={() => onSelect()}>{label}</DropdownMenuItem>)}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          : <DropdownMenuItem key={action.label} onSelect={() => action.onSelect()}>{action.label}</DropdownMenuItem>))}
-      </DropdownMenuContent>
+      <DropdownMenuContent side={menuSide} align="start"><RecordMenuItems actions={actions} variant="dropdown" /></DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+/** What can be done for the people in a row. */
+function useRowActions({ canBook, onBook, onMoveDay, canSetOff, onTimeOff }: PlannerActions) {
+  const t = useT();
+  /** `date` is the only day on screen. `booked` are the days with a visit that can still move. */
+  return (people: PlannerPerson[], booked: string[], date?: string): RecordAction[] => {
+    const ids = people.map(({ id }) => id);
+    const whose: RecordSubAction[] = people.filter(canSetOff).map((person) =>
+      ({ id: person.id, label: namesOf([person], t), onSelect: () => onTimeOff(person) }));
+    return [
+      {
+        id: "planBookTask", label: t("tasks.planBookTask"), group: "primary",
+        allowed: canBook && !(date && people.some((person) => awayOn(person, date))), onSelect: () => onBook(ids, date),
+      },
+      {
+        id: "planMoveVisits", label: t("tasks.planMoveVisits"), group: "primary",
+        allowed: canBook && booked.length > 0, onSelect: () => onMoveDay(booked, ids),
+      },
+      {
+        id: "planTimeOff", label: t("tasks.planTimeOff"), group: "primary", allowed: whose.length > 0,
+        // One person's is opened by the line itself.
+        ...(whose.length > 1 ? { submenu: whose } : { onSelect: whose.at(0)?.onSelect }),
+      },
+    ];
+  };
 }
 
 /** Over the visits that still need somebody. */
@@ -141,8 +180,10 @@ export function WarningLine({ warning, className }: { warning: PlannerWarning; c
   );
 }
 
-function BookingCard({ booking, task, isUnderOff, draggable, roomy, onOpen }: {
+function BookingCard({ booking, moves, task, isUnderOff, draggable, roomy, onOpen }: {
   booking: PlannerBooking;
+  /** Who else in the row has the same visit. Dragging it takes them all along. */
+  moves?: PlannerBooking[];
   task: PlannerTask;
   /** Their day off is said right above, so the card has only the sign. */
   isUnderOff: boolean;
@@ -159,7 +200,7 @@ function BookingCard({ booking, task, isUnderOff, draggable, roomy, onOpen }: {
     <button type="button" draggable={draggable} title={roomy ? undefined : [task.title, place, time, warning].filter(Boolean).join("\n")}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData(BOOKING_MIME, booking.id);
+        event.dataTransfer.setData(BOOKING_MIME, (moves ?? [booking]).map(({ id }) => id).join(","));
       }}
       onClick={() => onOpen(booking)}
       className={cn(
@@ -209,12 +250,14 @@ export function WeekNav({ date, today, isWholeWeek = false, onDate, className }:
 }
 
 /** People down the side, days across. The first row is for visits nobody is going to yet. Drop a task or a booking on a day, or press an empty one. */
-export function WeekGrid({ week, canBook, onBook, onOpen, canSetOff, onTimeOff, onMoveDay, onDropTask, onMove }: PlannerActions & {
+export function WeekGrid({ week, onDropTask, onMove, ...actions }: PlannerActions & {
   week: PlannerWeek;
-  onDropTask: (taskId: string, personId: string | null, date: string) => void;
-  onMove: (bookingId: string, personId: string | null, date: string) => void;
+  onDropTask: (taskId: string, people: string[], date: string) => void;
+  onMove: (bookingIds: string[], people: string[], date: string) => void;
 }) {
+  const { canBook, onBook, onOpen, canSetOff, onTimeOff, onMoveDay } = actions;
   const t = useT();
+  const actionsFor = useRowActions(actions);
   const [over, setOver] = useState<string | null>(null);
   const days = week.days.slice(0, WEEK_DAYS);
   const tasks = new Map(week.tasks.map((task) => [task.id, task]));
@@ -224,7 +267,7 @@ export function WeekGrid({ week, canBook, onBook, onOpen, canSetOff, onTimeOff, 
     <div className="overflow-hidden rounded-app-card border border-app-line bg-app-paper">
       <table className="w-full table-fixed border-collapse text-left">
         <colgroup>
-          <col className="w-36" />
+          <col className="w-40 xl:w-48" />
           {days.map((date) => <col key={date} />)}
         </colgroup>
         <thead>
@@ -232,31 +275,31 @@ export function WeekGrid({ week, canBook, onBook, onOpen, canSetOff, onTimeOff, 
             <th scope="col"><span className="sr-only">{t("tasks.planWho")}</span></th>
             {days.map((date) => (
               <th key={date} scope="col" className="p-1 align-top text-[13px] font-medium">
-                <DayHeading date={date} today={week.today} onMove={canBook && bookedOn(week, date).length > 0 ? () => onMoveDay(date) : undefined} />
+                <DayHeading date={date} today={week.today} onMove={canBook && bookedOn(week, date).length > 0 ? () => onMoveDay([date]) : undefined} />
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {[...(hasNobodyRow ? [null] : []), ...week.people].map((person) => {
-            const booked = person ? days.filter((date) => bookingsOn(week, person.id, date).length > 0) : [];
-            return <tr key={person?.id ?? "nobody"} className="border-b border-app-line last:border-b-0">
+          {[...(hasNobodyRow ? [[]] : []), ...rowsOf(week, days)].map((people) => {
+            // Everybody in a row has the same week, so the first one's is everybody's.
+            const person = people.at(0);
+            const personId = person?.id ?? null;
+            const ids = people.map(({ id }) => id);
+            const booked = days.filter((date) => canMove(week, personId, date));
+            return <tr key={personId ?? "nobody"} className="border-b border-app-line last:border-b-0">
               <th scope="row" className="p-1 align-top font-normal">
-                {person ? <PersonName person={person} className="min-h-11 rounded-app-ctrl p-2" actions={[
-                  ...(canBook ? [{ label: t("tasks.planBookTask"), onSelect: () => onBook(person.id) }] : []),
-                  ...(canBook && booked.length > 0 ? [{ label: t("tasks.planMoveVisits"), days: booked.map((date) =>
-                    ({ label: formatScheduleDay(date, t.locale), onSelect: () => onMoveDay(date, person.id) })) }] : []),
-                  ...(canSetOff(person) ? [{ label: t("tasks.planTimeOff"), onSelect: () => onTimeOff(person) }] : []),
-                ]} /> : <NobodyYet className="p-2" />}
+                {person
+                  ? <RowNames people={people} className="min-h-11 rounded-app-ctrl p-2" actions={actionsFor(people, booked)} menuSide="right" />
+                  : <NobodyYet className="p-2" />}
               </th>
               {days.map((date, index) => {
-                const personId = person?.id ?? null;
                 const off = person && awayOn(person, date);
                 const isOffStart = off && (index === 0 || off.from === date);
                 const cell = `${personId}:${date}`;
                 const day = formatWallDay(date, t.locale);
                 const label = person
-                  ? t("tasks.planBookOn", { name: person.name ?? t("tasks.teammate"), day })
+                  ? t("tasks.planBookOn", { name: namesOf(people, t), day })
                   : t("tasks.planBookNobodyOn", { day });
                 return (
                   <td key={date} className={cn("relative p-1 align-top", person ? "h-24" : "h-14", person?.days[date]?.off && "app-hatch", over === cell && "outline-2 -outline-offset-2 outline-ring")}
@@ -273,11 +316,11 @@ export function WeekGrid({ week, canBook, onBook, onOpen, canSetOff, onTimeOff, 
                       event.preventDefault();
                       setOver(null);
                       const taskId = event.dataTransfer.getData(TASK_MIME);
-                      const bookingId = event.dataTransfer.getData(BOOKING_MIME);
-                      if (taskId) onDropTask(taskId, personId, date);
-                      else if (bookingId) onMove(bookingId, personId, date);
+                      const moved = event.dataTransfer.getData(BOOKING_MIME);
+                      if (taskId) onDropTask(taskId, ids, date);
+                      else if (moved) onMove(moved.split(","), ids, date);
                     }}>
-                    {canBook && <button type="button" aria-label={label} onClick={() => onBook(personId, date)}
+                    {canBook && <button type="button" aria-label={label} onClick={() => onBook(ids, date)}
                       className="group absolute inset-0 flex items-end justify-center p-1.5 text-app-muted hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                       <Plus className="size-4 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" strokeWidth={1.75} aria-hidden />
                     </button>}
@@ -286,7 +329,8 @@ export function WeekGrid({ week, canBook, onBook, onOpen, canSetOff, onTimeOff, 
                         className="text-xs" />}
                       {bookingsOn(week, personId, date).map((booking) => {
                         const task = tasks.get(booking.task_id);
-                        return task && <BookingCard key={booking.id} booking={booking} task={task} isUnderOff={isOffStart ?? false} draggable={canBook} onOpen={onOpen} />;
+                        return task && <BookingCard key={booking.id} booking={booking} task={task} isUnderOff={isOffStart ?? false} draggable={canBook} onOpen={onOpen}
+                          moves={visitOf(week, booking).filter(({ assignee_id }) => assignee_id === personId || ids.includes(assignee_id ?? ""))} />;
                       })}
                     </div>
                   </td>
@@ -323,26 +367,22 @@ function DayHeading({ date, today, onMove }: { date: string; today: string; onMo
 }
 
 /** One day at a time, for a phone. */
-export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff, onTimeOff, onMoveDay }: PlannerActions & {
+export function DayList({ week, date, onDate, ...actions }: PlannerActions & {
   week: PlannerWeek;
   date: string;
   onDate: (date: string) => void;
 }) {
+  const { canBook, onOpen, canSetOff, onTimeOff, onMoveDay } = actions;
   const t = useT();
+  const actionsFor = useRowActions(actions);
   const tasks = new Map(week.tasks.map((task) => [task.id, task]));
   const nobodyYet = bookingsOn(week, null, date);
   const isAlone = week.people.length === 1;
-  const nameOf = (person: PlannerPerson) => person.name ?? t("tasks.teammate");
   /** Somebody who never works this weekday, with nothing booked, is only a name at the end. */
   const isIdle = (person: PlannerPerson) => !isAlone && (person.days[date]?.off ?? false) &&
     !awayOn(person, date) && bookingsOn(week, person.id, date).length === 0;
   const idle = week.people.filter(isIdle);
   const canPlan = canBook || idle.some(canSetOff);
-  const actionsFor = (person: PlannerPerson, hasVisits: boolean, isAway: boolean) => [
-    ...(canBook && !isAway ? [{ label: t("tasks.planBookTask"), onSelect: () => onBook(person.id, date) }] : []),
-    ...(canBook && hasVisits ? [{ label: t("tasks.planMoveVisits"), onSelect: () => onMoveDay(date, person.id) }] : []),
-    ...(canSetOff(person) ? [{ label: t("tasks.planTimeOff"), onSelect: () => onTimeOff(person) }] : []),
-  ];
   const cards = (bookings: PlannerBooking[], isUnderOff = false) => bookings.map((booking) => {
     const task = tasks.get(booking.task_id);
     return task && <BookingCard key={booking.id} booking={booking} task={task} isUnderOff={isUnderOff} draggable={false} roomy onOpen={onOpen} />;
@@ -354,7 +394,7 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff
       <div className="flex min-h-9 items-center justify-between gap-2">
         <h2 className="text-base font-semibold first-letter:uppercase">{formatWallDay(date, t.locale)}</h2>
         {canBook && bookedOn(week, date).length > 0 && (
-          <Button variant="outline" size="sm" onClick={() => onMoveDay(date)}>{t("tasks.planMoveDay")}</Button>
+          <Button variant="outline" size="sm" onClick={() => onMoveDay([date])}>{t("tasks.planMoveDay")}</Button>
         )}
       </div>
       <ul className="divide-y divide-app-line-soft overflow-hidden rounded-app-card border border-app-line bg-app-paper">
@@ -364,14 +404,15 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff
             {cards(nobodyYet)}
           </li>
         )}
-        {week.people.filter((person) => !isIdle(person)).map((person) => {
+        {rowsOf(week, [date]).filter(([person]) => !isIdle(person)).map((people) => {
+          const [person] = people;
           const bookings = bookingsOn(week, person.id, date);
           const off = awayOn(person, date);
           return (
             <li key={person.id}>
-              <PersonName person={person} className="min-h-12 gap-3 px-4 py-2"
+              <RowNames people={people} className="min-h-12 gap-3 px-4 py-2"
                 note={bookings.length === 0 && !off ? t("tasks.planNothing") : undefined}
-                actions={actionsFor(person, bookings.length > 0, off !== undefined)} />
+                actions={actionsFor(people, canMove(week, person.id, date) ? [date] : [], date)} />
               {(off !== undefined || bookings.length > 0) && (
                 <div className="space-y-2 px-4 pb-4">
                   {off && <AwayBand person={person} off={off} shownUntil={date} onTimeOff={canSetOff(person) ? onTimeOff : undefined}
@@ -384,9 +425,9 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff
         })}
         {idle.length > 0 && (
           <li>
-            <NotWorking key={date} names={idle.map(nameOf)}>
+            <NotWorking key={date} names={idle.map((person) => namesOf([person], t))}>
               {canPlan && idle.map((person) => (
-                <PersonName key={person.id} person={person} className="min-h-12 gap-3 px-4 py-2" actions={actionsFor(person, false, false)} />
+                <RowNames key={person.id} people={[person]} className="min-h-12 gap-3 px-4 py-2" actions={actionsFor([person], [], date)} />
               ))}
             </NotWorking>
           </li>

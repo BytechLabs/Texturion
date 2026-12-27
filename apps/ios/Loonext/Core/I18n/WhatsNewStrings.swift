@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.crewsShareARowTitle": "A crew is one row in the Planner",
+            "whatsNew.crewsShareARowBody": "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together.",
             "whatsNew.visitSaysWhereTitle": "Every visit says where to go",
             "whatsNew.visitSaysWhereBody": "The Planner shows whose visit it is and the street, so nobody has to open the task to find out. Press the task’s name to see the rest.",
             "whatsNew.plannerOpensAheadTitle": "The Planner opens where the work is",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.planTheWeekBody": "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free.",
             "whatsNew.tasksOneListTitle": "One simple Tasks list",
             "whatsNew.tasksOneListBody": "Your tasks are in one list, soonest first. Search by customer or address, and add one by typing “Fix Maria’s sink tomorrow 9am”. It replaces the board, calendar, map and saved views.",
-            "whatsNew.plannerOneWeekTitle": "A simpler Planner",
-            "whatsNew.plannerOneWeekBody": "See who’s doing what this week. Pick a task, the people and the days, and it’s booked and on their list. Don’t know who yet? Book the day and choose later. When plans change, move one visit or the whole day.",
         ],
         frCA: [
+            "whatsNew.crewsShareARowTitle": "Une équipe tient sur une ligne dans le Planificateur",
+            "whatsNew.crewsShareARowBody": "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
             "whatsNew.visitSaysWhereTitle": "Chaque visite dit où aller",
             "whatsNew.visitSaysWhereBody": "Le Planificateur montre pour qui est la visite et la rue, sans avoir à ouvrir la tâche. Appuyez sur le nom de la tâche pour voir le reste.",
             "whatsNew.plannerOpensAheadTitle": "Le Planificateur s’ouvre là où il y a du travail",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.planTheWeekBody": "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre.",
             "whatsNew.tasksOneListTitle": "Une seule liste de tâches",
             "whatsNew.tasksOneListBody": "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou par adresse, et appuyez sur une ligne pour la modifier. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées.",
-            "whatsNew.plannerOneWeekTitle": "Un planificateur plus simple",
-            "whatsNew.plannerOneWeekBody": "Choisissez une tâche, les personnes et les jours : c’est planifié et dans leur liste. Pas encore sûr? Réservez le jour et choisissez plus tard. Si les plans changent, déplacez une visite ou toute la journée.",
         ]
     )
 }

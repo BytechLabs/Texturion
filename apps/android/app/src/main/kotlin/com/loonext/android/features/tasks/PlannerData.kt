@@ -208,6 +208,8 @@ internal data class DayMove(
     val remove: List<String> = emptyList(),
     /** Tasks whose customer is told about the change. */
     val texts: List<String> = emptyList(),
+    /** Days with no room for any of the visits. */
+    val full: List<String> = emptyList(),
 ) {
     fun change(textCustomers: Boolean) = BookingChange(
         save,
@@ -248,8 +250,8 @@ internal data class FilledWeek(
 /** What was pressed to open the booking sheet. */
 internal data class BookingStart(
     val taskId: String? = null,
-    /** The person pressed. */
-    val assigneeId: String? = null,
+    /** The people whose row was pressed. */
+    val assigneeIds: List<String> = emptyList(),
     /** The day pressed. Without one, the first day with time left. */
     val date: String? = null,
     val booking: PlannerBooking? = null,
@@ -347,6 +349,17 @@ internal fun PlannerWeek.task(id: String): PlannerTask? = tasks.firstOrNull { it
 internal fun PlannerWeek.bookingsOn(personId: String?, date: String): List<PlannerBooking> =
     bookings.filter { it.assignee_id == personId && it.date == date }
 
+/**
+ * People whose days here are exactly the same share a row, so a crew on one task is said
+ * once. Somebody who is free or away has their own. Every client does the same, and
+ * `vectors/planner-rows.json` holds the cases.
+ */
+internal fun PlannerWeek.rows(dates: List<String>): List<List<PlannerPerson>> = people.groupBy<PlannerPerson, Any> { person ->
+    val visits = bookings.filter { it.assignee_id == person.id && it.date in dates }
+    if (visits.isEmpty() || dates.any { person.awayOn(it) != null }) person.id
+    else dates.map { person.days[it]?.off == true } to visits.map { it.copy(id = "", assignee_id = null) }.toSet()
+}.values.toList()
+
 /** Visits that can still move off this day. */
 internal fun PlannerWeek.movableOn(date: String): List<PlannerBooking> =
     if (date < today) emptyList() else bookings.filter { it.date == date && task(it.task_id)?.done == false }
@@ -365,6 +378,10 @@ internal fun PlannerWeek.needsLook(date: String): Boolean =
 internal fun List<PlannerPerson>.areAllOff(date: String): Boolean =
     isNotEmpty() && all { it.days[date]?.off == true }
 
+/** Whether any of these people has something that day, or anybody when nobody is named. */
+internal fun PlannerWeek.hasWork(people: Collection<String>, date: String): Boolean =
+    bookings.any { it.date == date && (people.isEmpty() || it.assignee_id in people) }
+
 internal fun PlannerTask.isOverdue(today: String): Boolean = due != null && due < today
 
 /** Open tasks nobody is booked on, the ones due first at the top. */
@@ -375,7 +392,7 @@ internal fun PlannerWeek.toBook(): List<PlannerTask> =
 internal fun PlannerWeek.likelyPeople(start: BookingStart): List<String> {
     people.singleOrNull()?.let { return listOf(it.id) }
     if (start.booking != null) return visitOf(start.booking).mapNotNull { it.assignee_id }
-    if (start.assigneeId != null) return listOf(start.assigneeId)
+    if (start.assigneeIds.isNotEmpty()) return start.assigneeIds
     val known = people.map { it.id }.toSet()
     return start.taskId?.let(::task)?.assignee_ids.orEmpty().filter { it in known }
 }

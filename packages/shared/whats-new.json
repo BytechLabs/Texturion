@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "crewsShareARow",
+      "date": "2026-12-27",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "A crew is one row in the Planner",
+        "body": "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together."
+      },
+      "fr": {
+        "title": "Une équipe tient sur une ligne dans le Planificateur",
+        "body": "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble."
+      }
+    },
+    {
       "id": "visitSaysWhere",
       "date": "2026-12-27",
       "href": "/tasks/planner",

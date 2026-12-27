@@ -67,7 +67,7 @@ export function Planner() {
   const createTask = useCreateTask(NO_CONVERSATION);
   const [form, setForm] = useState<BookingStart | null>(() => (askedTask ? { taskId: askedTask } : null));
   const [filling, setFilling] = useState(false);
-  const [moving, setMoving] = useState<{ date: string; personId?: string } | null>(null);
+  const [moving, setMoving] = useState<{ dates: string[]; people?: string[] } | null>(null);
   const [offFor, setOffFor] = useState<PlannerPerson | null>(null);
   const [hoursFor, setHoursFor] = useState<PlannerPerson | null>(null);
   const week = query.data;
@@ -89,20 +89,21 @@ export function Planner() {
     goTo(choice.dates[0]);
   }
 
-  function dropTask(taskId: string, personId: string | null, day: string) {
+  function dropTask(taskId: string, assigneeIds: string[], day: string) {
     if (!week) return;
     const task = week.tasks.find((candidate) => candidate.id === taskId);
-    const assigneeIds = personId ? [personId] : [];
     const times = usualTimes(week, task, assigneeIds[0], [day]);
     save(changeFor(week, { taskId, assigneeIds, dates: [day], ...times }), bookedMessage(t, week, { assigneeIds, dates: [day] }));
   }
 
-  function move(bookingId: string, personId: string | null, day: string) {
-    const booking = week?.bookings.find((candidate) => candidate.id === bookingId);
-    if (!week || !booking || (booking.assignee_id === personId && booking.date === day)) return;
-    const assigneeIds = personId ? [personId] : [];
+  function move(bookingIds: string[], assigneeIds: string[], day: string) {
+    const bookings = week?.bookings.filter(({ id }) => bookingIds.includes(id)) ?? [];
+    const booking = bookings.at(0);
+    if (!week || !booking) return;
+    const goesTo = booking.assignee_id === null ? assigneeIds.length === 0 : assigneeIds.includes(booking.assignee_id);
+    if (goesTo && booking.date === day) return;
     const choice = { taskId: booking.task_id, assigneeIds, dates: [day], start: booking.start, end: booking.end };
-    save(changeFor(week, choice, [booking]), bookedMessage(t, week, choice));
+    save(changeFor(week, choice, bookings), bookedMessage(t, week, choice));
   }
 
   function remove(bookings: PlannerBooking[], later: boolean) {
@@ -141,9 +142,9 @@ export function Planner() {
   const canSetOff = (person: PlannerPerson) => canSetHours || person.id === me.data?.user_id;
   const actions = {
     canBook,
-    onBook: (assigneeId: string | null, day?: string) => setForm(day ? { assigneeId, date: day } : { assigneeId, from: date < today ? today : date }),
+    onBook: (assigneeIds: string[], day?: string) => setForm(day ? { assigneeIds, date: day } : { assigneeIds, from: date < today ? today : date }),
     onOpen: (booking: PlannerBooking) => (canBook ? setForm({ booking }) : openTask(booking.task_id)),
-    onMoveDay: (day: string, personId?: string) => setMoving({ date: day, personId }),
+    onMoveDay: (dates: string[], people?: string[]) => setMoving({ dates, people }),
     canSetOff,
     onTimeOff: setOffFor,
   };

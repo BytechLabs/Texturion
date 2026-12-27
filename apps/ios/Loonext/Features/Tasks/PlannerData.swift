@@ -318,6 +318,8 @@ struct DayMove: Decodable, Equatable, Sendable {
     let remove: [String]
     /// Tasks whose customer is told about the change.
     let texts: [String]
+    /// Days with no room for any of the visits.
+    var full: [String]? = nil
 
     func change(textsCustomers: Bool) -> BookingChange {
         BookingChange(
@@ -372,19 +374,33 @@ struct FilledWeek: Decodable, Equatable, Sendable {
     }
 }
 
+/// People whose days are the same, drawn once.
+struct PlannerRow: Identifiable, Sendable {
+    var people: [PlannerPerson]
+
+    var id: String { people[0].id }
+
+    /// "Sam, Mia". A line ends between two names, not inside one.
+    func names(locale: String) -> String {
+        let names = people.map { $0.shownName(locale: locale) }
+        if names.count == 1 { return names[0] }
+        return names.map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }.joined(separator: ", ")
+    }
+}
+
 /// The day being moved.
 struct MovingDay: Identifiable, Sendable {
     let id: String
-    /// Whose visits, when it was opened from their name.
-    var personId: String?
+    /// Whose visits, when it was opened from their row.
+    var people: [String] = []
 }
 
 /// What the booking sheet opens on.
 struct BookingStart: Identifiable, Sendable {
     let id = UUID()
     var taskId: String? = nil
-    /// The person pressed.
-    var assigneeId: String? = nil
+    /// The people whose row was pressed.
+    var assigneeIds: [String] = []
     /// The day pressed. Without one, the first day with time left from `from` on.
     var date: String? = nil
     var from: String? = nil
@@ -476,6 +492,13 @@ extension PlannerWeek {
     /// The day to show first. One that was already picked by hand stays.
     func openingDay(from date: String) -> String { date == today ? opens_on ?? today : date }
 
+    /// Whether any of these people has something that day, or anybody when nobody is named.
+    func hasWork(_ people: [String], on date: String) -> Bool {
+        bookings.contains { booking in
+            booking.date == date && (people.isEmpty || people.contains(booking.assignee_id ?? ""))
+        }
+    }
+
     /// This week with the days of `more` added, so a booking can be made in any of them.
     func withDays(of more: [PlannerWeek]) -> PlannerWeek {
         more.reduce(self) { all, next in
@@ -500,6 +523,36 @@ extension PlannerWeek {
 
     func bookings(for personId: String?, on date: String) -> [PlannerBooking] {
         bookings.filter { $0.assignee_id == personId && $0.date == date }
+    }
+
+    /// People whose days here are exactly the same share a row, so a crew on one task is said
+    /// once. Somebody who is free or away has their own. Every client does the same, and
+    /// `vectors/planner-rows.json` holds the cases.
+    func rows(on dates: [String]) -> [PlannerRow] {
+        var rows: [PlannerRow] = []
+        var places: [String: Int] = [:]
+        for person in people {
+            let key = sharedDay(person, on: dates) ?? person.id
+            if let place = places[key] {
+                rows[place].people.append(person)
+            } else {
+                places[key] = rows.count
+                rows.append(PlannerRow(people: [person]))
+            }
+        }
+        return rows
+    }
+
+    /// What has to be the same for two people to share a row. Nil for somebody free or away.
+    private func sharedDay(_ person: PlannerPerson, on dates: [String]) -> String? {
+        let visits = bookings.filter { $0.assignee_id == person.id && dates.contains($0.date) }
+        if visits.isEmpty || dates.contains(where: { person.away(on: $0) != nil }) { return nil }
+        let off = dates.map { person.days[$0]?.off == true ? "off" : "on" }
+        let booked = visits.map { visit -> String in
+            let warning = visit.warning.map { "\($0.reason) \($0.minutes ?? 0) \($0.title ?? "")" } ?? ""
+            return [visit.date, visit.start, visit.end, visit.task_id, warning].joined(separator: "\n")
+        }
+        return (off + booked.sorted()).joined(separator: "\n")
     }
 
     /// Visits that can still move off this day.
@@ -527,7 +580,7 @@ extension PlannerWeek {
     func likelyPeople(_ start: BookingStart) -> [String] {
         if people.count == 1 { return [people[0].id] }
         if let booking = start.booking { return visit(of: booking).compactMap(\.assignee_id) }
-        if let assigneeId = start.assigneeId { return [assigneeId] }
+        if !start.assigneeIds.isEmpty { return start.assigneeIds }
         return (start.taskId.flatMap(task)?.assignee_ids ?? []).filter { person($0) != nil }
     }
 
