@@ -8,6 +8,8 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 import { useTheme } from "next-themes"
+import { useEffect } from "react"
+import type { RefObject } from "react"
 import { Toaster as Sonner } from 'sonner';
 import type { ToasterProps } from 'sonner';
 
@@ -17,6 +19,23 @@ export const TOAST_SHORTCUT = {
   hotkey: ["altKey", "KeyT"],
   cap: "Alt+T",
 };
+
+/** On a phone, notices stand above this instead of over it: the box people write in next. */
+export function useNoticesAbove(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const box = ref.current
+    if (!box || typeof ResizeObserver === "undefined") return
+    const root = document.documentElement
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty("--notices-above", `${box.offsetHeight}px`)
+    })
+    observer.observe(box)
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty("--notices-above")
+    }
+  }, [ref])
+}
 
 function Toaster(props: ToasterProps) {
   const { theme = "system" } = useTheme()
@@ -32,7 +51,7 @@ function Toaster(props: ToasterProps) {
       // The tab bar (56px and the safe area) stays until `lg`, past the width
       // where sonner stops counting as a phone. Messages stay clear of a
       // `SelectionBar` too.
-      className="toaster group [--toast-bottom:calc(env(safe-area-inset-bottom)+4.75rem)] in-[body:has([data-slot=selection-bar])]:[--toast-bottom:calc(env(safe-area-inset-bottom)+8.5rem)] lg:[--toast-bottom:24px] lg:in-[body:has([data-slot=selection-bar])]:[--toast-bottom:5rem]"
+      className="toaster group [--toast-bottom:calc(env(safe-area-inset-bottom)+4.75rem+var(--notices-above,0px))] in-[body:has([data-slot=selection-bar])]:[--toast-bottom:calc(env(safe-area-inset-bottom)+8.5rem)] lg:[--toast-bottom:24px] lg:in-[body:has([data-slot=selection-bar])]:[--toast-bottom:5rem]"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

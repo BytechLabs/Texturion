@@ -36,6 +36,7 @@ import { StagedFileChips } from "@/components/attachments/staged-file-chips";
 import { DropOverlay, useFileDrop } from "@/components/attachments/use-file-drop";
 import { useStagedFiles } from "@/components/attachments/use-staged-files";
 import { Button } from "@/components/ui/button";
+import { useNoticesAbove } from "@/components/ui/sonner";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1449,6 +1450,9 @@ export function Composer({
   const louLabel = t(text.trim() === "" ? "thread.draftWithLou" : "thread.finishWithLou");
   const placeholder = t(isNote ? "thread.notePlaceholder" : "thread.textPlaceholder");
 
+  const areaRef = useRef<HTMLDivElement>(null);
+  useNoticesAbove(areaRef);
+
   function selectMode(next: "sms" | "note") {
     setMode(next);
     requestAnimationFrame(() => textareaRef.current?.focus());
@@ -1456,6 +1460,7 @@ export function Composer({
 
   return (
     <div
+      ref={areaRef}
       className={cn(
         "relative max-h-[55dvh] shrink-0 overflow-y-auto border-t px-3 pb-2 pt-2 md:px-4 md:pb-3",
         // The whole area turns yellow, so a note is never mistaken for a text (D245).
