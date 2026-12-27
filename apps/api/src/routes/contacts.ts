@@ -79,7 +79,7 @@ import {
 } from "./core/http";
 import { changeManualOptOut } from "./core/manual-opt-out";
 import { resolveActorNames } from "./core/attribution";
-import { CONTACT_FIELD_KINDS, CONTACT_FIELD_OPTIONS_CAP, CONTACT_FIELD_VALUE_MAX, CONTACT_FIELDS_CAP, CONTACT_IMPORT_COLUMN_FIELD, CONTACT_IMPORT_CONSENT_FIELD, CONTACT_IMPORT_CONSENT_REFUSED_NOTE, CONTACT_IMPORT_CONSENT_REQUIRED, CONTACT_IMPORT_CONSENT_VALUE, CONTACT_IMPORT_IGNORE, CONTACT_IMPORT_MAX_BYTES, CONTACT_IMPORT_MAX_ROWS, CONTACT_IMPORT_UNREADABLE_ENCODING, CONTACT_IMPORT_VCARD_PROPERTY_FIELD, contactFieldValueError, contactImportColumnCount, contactImportColumnMismatchMessage, contactImportConsentRefusedReason, contactImportUndeclaredColumnsMessage, contactImportUndeclaredColumnsReference, contactImportUndeclaredPropertiesMessage, contactImportUndeclaredPropertiesReference, contactImportUnreadableFlagMessage, contactImportUnreadableFlagReference, contactImportUnterminatedQuoteMessage, contactImportVCardMergedCardMessage, contactImportVCardNamelessPropertyMessage, formatContactImportColumn, formatVCardProperty, joinContactName, LOCALES, mappingFromDeclarations, parseContactImportColumn, parseVCardProperty, readContactFlag, roleHasCapability, TAGS_PER_WORKSPACE, unreadableFlagValues, VCARD_IMPORT_MAX_BYTES, VCARD_IMPORT_MAX_CARDS, VCARD_MAPPED_PROPERTIES } from '@loonext/shared';
+import { CONTACT_FIELD_KINDS, CONTACT_FIELD_OPTIONS_CAP, CONTACT_FIELD_VALUE_MAX, CONTACT_FIELDS_CAP, CONTACT_IMPORT_COLUMN_FIELD, CONTACT_IMPORT_CONSENT_FIELD, CONTACT_IMPORT_CONSENT_REFUSED_NOTE, CONTACT_IMPORT_CONSENT_REQUIRED, CONTACT_IMPORT_CONSENT_VALUE, CONTACT_IMPORT_IGNORE, CONTACT_IMPORT_MAX_BYTES, CONTACT_IMPORT_MAX_ROWS, CONTACT_IMPORT_UNREADABLE_ENCODING, CONTACT_IMPORT_VCARD_PROPERTY_FIELD, contactFieldValueError, contactFileText, contactImportColumnCount, contactImportColumnMismatchMessage, contactImportConsentRefusedReason, contactImportUndeclaredColumnsMessage, contactImportUndeclaredColumnsReference, contactImportUndeclaredPropertiesMessage, contactImportUndeclaredPropertiesReference, contactImportUnreadableFlagMessage, contactImportUnreadableFlagReference, contactImportUnterminatedQuoteMessage, contactImportVCardMergedCardMessage, contactImportVCardNamelessPropertyMessage, formatContactImportColumn, formatVCardProperty, joinContactName, LOCALES, mappingFromDeclarations, parseContactImportColumn, parseVCardProperty, readContactFlag, roleHasCapability, TAGS_PER_WORKSPACE, unreadableFlagValues, VCARD_IMPORT_MAX_BYTES, VCARD_IMPORT_MAX_CARDS, VCARD_MAPPED_PROPERTIES } from '@loonext/shared';
 import type { ContactFieldKind, ContactImportColumnDeclaration, ContactImportMapping, VCardPropertyDeclaration } from '@loonext/shared';
 
 import { recordActivity } from "../activity/record";
@@ -282,11 +282,19 @@ function assertConsentAttested(form: FormData): void {
   }
 }
 
+/** The uploaded file as text, read the way every app reads it before asking about it. */
+async function importedText(
+  file: string | { arrayBuffer(): Promise<ArrayBuffer> },
+): Promise<string> {
+  if (typeof file === "string") return file;
+  return contactFileText(new Uint8Array(await file.arrayBuffer()));
+}
+
 /**
- * #248: refuse a file that is not UTF-8 text, rather than mangling it.
+ * #248: refuse a file that is not text, rather than mangling it.
  *
- * Excel's "Unicode Text" save is UTF-16, and `File.text()` decodes it as UTF-8,
- * which leaves the zero byte between every ASCII character intact. Those NULs
+ * Excel's "Unicode Text" save is UTF-16, which decodes with the zero byte
+ * between every ASCII character intact. Those NULs
  * travelled the entire route — through the parser, the declaration gate and the
  * consent decision — and died at Postgres with `unsupported Unicode escape
  * sequence`, which reached the customer as a 500. Refusing the file is a fine
@@ -1706,10 +1714,7 @@ contactsRoutes.get("/contacts/export", requireCapability("contacts.bulk"), async
   if (rawQ && rawQ.length > 200) {
     throw new ApiError("validation_failed", "q: too long (max 200).");
   }
-  const addressSearch = rawQ ? orIlikeValue(rawQ) : "";
   const exportTagJoin = byTag ? ",contact_tags!inner(tag_id)" : "";
-  const exportAddressJoin = addressSearch ? ",contact_addresses()" : "";
-  const matches = rawQ ? contactSearchOr(rawQ) : null;
 
   interface ExportRow {
     id: string;
@@ -1728,27 +1733,19 @@ contactsRoutes.get("/contacts/export", requireCapability("contacts.bulk"), async
   const rows: ExportRow[] = [];
   let truncated = false;
   for (;;) {
-    let query = db
-      .from("contacts")
-      .select(
-        "id,name,phone_e164,consent_source,consent_at,created_at," +
-        "email,business_name,address,notes,custom_fields," +
-        `contact_phones(phone_e164)${exportTagJoin}${exportAddressJoin}`,
-      )
-      .eq("company_id", companyId)
+    const columns =
+      "id,name,phone_e164,consent_source,consent_at,created_at," +
+      "email,business_name,address,notes,custom_fields," +
+      `contact_phones(phone_e164)${exportTagJoin}`;
+    // The list's own search, so the file holds the people on the screen.
+    let query = (rawQ
+      ? db.rpc("api_contacts_matching", { p_company: companyId, p_q: rawQ }).select(columns)
+      : db.from("contacts").select(columns).eq("company_id", companyId))
       .is("deleted_at", null)
       .is("merged_into", null);
     if (byTag) query = query.eq("contact_tags.tag_id", tagFilter);
     if (filterField) query = query.eq(`custom_fields->>${filterField}`, filterValue);
     if (selectedIds) query = query.in("id", selectedIds);
-    if (matches) {
-      query = addressSearch
-        ? query
-            .eq("contact_addresses.company_id", companyId)
-            .ilike("contact_addresses.address", `*${addressSearch}*`)
-            .or(`${matches},contact_addresses.not.is.null`)
-        : query.or(matches);
-    }
 
     const last = rows.at(-1);
     if (last) {
@@ -2627,7 +2624,7 @@ contactsRoutes.post(
     }
     const file = form.get("file") as unknown as
       | string
-      | { text(): Promise<string> }
+      | { arrayBuffer(): Promise<ArrayBuffer> }
       | null;
     if (file === null) {
       throw new ApiError("validation_failed", "file: missing CSV file field.");
@@ -2642,7 +2639,7 @@ contactsRoutes.post(
     // thousand numbers arriving with no recorded basis is exactly the file a
     // plaintiff's lawyer or a carrier audit asks about.
     assertConsentAttested(form);
-    const text = typeof file === "string" ? file : await file.text();
+    const text = await importedText(file);
     if (text.length > CONTACT_IMPORT_MAX_BYTES) {
       throw new ApiError(
         "validation_failed",
@@ -3120,7 +3117,7 @@ contactsRoutes.post(
     }
     const file = form.get("file") as unknown as
       | string
-      | { text(): Promise<string> }
+      | { arrayBuffer(): Promise<ArrayBuffer> }
       | null;
     if (file === null) {
       throw new ApiError("validation_failed", "file: missing .vcf file field.");
@@ -3130,7 +3127,7 @@ contactsRoutes.post(
     // ever dialled, plumbers and school runs and their mother included — so if
     // either bulk door asks the question, this is the one that must.
     assertConsentAttested(form);
-    const text = typeof file === "string" ? file : await file.text();
+    const text = await importedText(file);
     if (text.length > VCARD_IMPORT_MAX_BYTES) {
       throw new ApiError(
         "validation_failed",

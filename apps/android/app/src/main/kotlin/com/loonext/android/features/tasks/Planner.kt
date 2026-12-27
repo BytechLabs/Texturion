@@ -116,6 +116,7 @@ internal fun Planner(
     val scope = rememberCoroutineScope()
     val locale = LocalAppLocale.current
     val planner = remember(companyId, bookTask) { PlannerApi(graph.api, companyId, bookTask) }
+    val newTask = remember(companyId) { TaskMutations(graph.api) }
     val canBook = MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
     val canSetHours = MemberRole.has(role, Capability.SETTINGS_MANAGE)
     val today = LocalDate.now(workspaceZone(timezone))
@@ -210,8 +211,7 @@ internal fun Planner(
                 busy = true
                 sheetError = null
                 try {
-                    taskId = TaskMutations(graph.api)
-                        .create(companyId, title = taskId).id
+                    taskId = newTask.create(companyId, title = taskId).id
                 } catch (cause: CancellationException) {
                     throw cause
                 } catch (cause: Exception) {

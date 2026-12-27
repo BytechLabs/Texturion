@@ -1741,6 +1741,43 @@ describe("POST /v1/contacts/import (O/A, CSV)", () => {
     expect(res.status).toBe(403);
   });
 
+  it.each([
+    {
+      door: "import",
+      name: "customers.csv",
+      text: "Téléphone;Prénom\r\n4165550182;Hélène\r\n",
+      answers: [["column", "0:phone:Téléphone"], ["column", "1:name:Prénom"]],
+    },
+    {
+      door: "import-vcard",
+      name: "contacts.vcf",
+      text: "BEGIN:VCARD\r\nFN:Hélène\r\nTEL:4165550182\r\nEND:VCARD\r\n",
+      answers: [],
+    },
+  ])("$door reads the letters Excel saves in Windows", async ({ door, name, text, answers }) => {
+    const sb = stubWithRole("admin");
+    noStandingOptOuts(sb);
+    sb.on("GET", "/rest/v1/contacts", () => []);
+    sb.on("POST", "/rest/v1/contacts", () => [{ id: CONTACT_ID, phone_e164: "+14165550182" }]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    // Every letter here is the same number in Windows-1252 as in Unicode.
+    const file = Uint8Array.from(text, (char) => char.charCodeAt(0));
+    const form = new FormData();
+    form.append("file", new File([file], name));
+    form.append(CONTACT_IMPORT_CONSENT_FIELD, CONTACT_IMPORT_CONSENT_VALUE);
+    for (const [field, answer] of answers) form.append(field, answer);
+    const res = await apiRequest(app, env, await auth.token(), `/v1/contacts/${door}`, {
+      method: "POST",
+      companyId: COMPANY_ID,
+      rawBody: form,
+    });
+    expect(res.status).toBe(200);
+    expect(sb.find("POST", "/rest/v1/contacts")[0]?.body).toMatchObject([
+      { phone_e164: "+14165550182", name: "Hélène" },
+    ]);
+  });
+
   it("imports, updates, and reports malformed + duplicate rows; opted_out=true creates import-source opt-outs and events", async () => {
     const sb = stubWithRole("admin");
     // Pre-existing contact check: +14165550100 already exists — and carries a
@@ -4397,7 +4434,9 @@ describe("GET /v1/contacts/export (D20 §3.1)", () => {
 
   it("respects the current q filter (export what I'm looking at) and is not shadowed by /:id", async () => {
     const sb = stubWithRole("admin");
-    sb.on("GET", "/rest/v1/contacts", () => []);
+    // The search the list runs, so nobody on the screen is missing from the file.
+    sb.on("POST", "/rest/v1/rpc/api_contacts_matching", () => [contactRow({ name: "Dana Smith" })]);
+    sb.on("GET", "/rest/v1/opt_outs", () => []);
     sb.on("GET", "/rest/v1/conversations", () => []);
     stubFetch(jwksRoute(auth), sb.route);
 
@@ -4410,10 +4449,12 @@ describe("GET /v1/contacts/export (D20 §3.1)", () => {
     );
     expect(res.status).toBe(200);
     // The literal /export route ran (not /:id, which would 404 on a non-uuid).
-    const [call] = sb.find("GET", "/rest/v1/contacts");
-    expect(call.url.searchParams.get("or")).toContain("name.ilike.*smi*");
-    expect(call.url.searchParams.get("or")).toContain("contact_addresses.not.is.null");
-    expect(call.url.searchParams.get("contact_addresses.address")).toBe("ilike.*smi*");
+    const [call] = sb.find("POST", "/rest/v1/rpc/api_contacts_matching");
+    expect(call.body).toEqual({ p_company: COMPANY_ID, p_q: "smi" });
+    expect(call.url.searchParams.get("deleted_at")).toBe("is.null");
+    expect(call.url.searchParams.get("merged_into")).toBe("is.null");
+    expect(call.url.searchParams.get("select")).toContain("contact_phones(phone_e164)");
+    await expect(res.text()).resolves.toContain("Dana Smith");
   });
 
   describe("a list narrowed to a custom field", () => {
