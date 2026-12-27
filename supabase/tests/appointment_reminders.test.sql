@@ -857,4 +857,92 @@ begin
   end if;
 end $$;
 
+-- ===========================================================================
+-- A reminder cancelled by hand stays cancelled for that visit, whatever else
+-- changes on the task. A new time, and turning reminders back on, plan it again.
+-- ===========================================================================
+do $$
+declare
+  v_company uuid := '5e000000-0000-4000-8000-0000000000c1';
+  v_owner uuid := '5e000000-0000-4000-8000-00000000000a';
+  v_task uuid := '5e000000-0000-4000-8000-00000000ab03';
+  v_first_visit timestamptz := now() + interval '3 days';
+  v_waiting integer[];
+  v_cancelled uuid;
+  v_result jsonb;
+begin
+  insert into public.tasks (id, company_id, message_id, conversation_id, title, visit_at, created_by_user_id)
+  values (v_task, v_company, '5e000000-0000-4000-8000-00000000ab01', '5e000000-0000-4000-8000-0000000000e1',
+    'Fence repair', v_first_visit, v_owner);
+
+  create function pg_temp.sync_fence() returns integer[] language sql as $f$
+    select public.api_sync_task_reminders('5e000000-0000-4000-8000-0000000000c1',
+      '5e000000-0000-4000-8000-00000000ab03', '5e000000-0000-4000-8000-00000000000a',
+      pg_temp.two_reminders(), 'America/New_York', 'area_code', now() + interval '4 days');
+    select coalesce(array_agg(reminder_offset_minutes order by reminder_offset_minutes), '{}')
+      from public.scheduled_messages
+     where task_id = '5e000000-0000-4000-8000-00000000ab03' and status = 'pending';
+  $f$;
+
+  v_waiting := pg_temp.sync_fence();
+  if v_waiting is distinct from '{120,1440}' then
+    raise exception 'The fixture needs two waiting reminders, not %', v_waiting;
+  end if;
+  select id into v_cancelled from public.scheduled_messages
+   where task_id = v_task and status = 'pending' and reminder_offset_minutes = 1440;
+  v_result := public.api_cancel_scheduled_message(v_cancelled, v_company, v_owner);
+  if v_result->>'outcome' is distinct from 'canceled' then
+    raise exception 'Cancelling a waiting reminder said %', v_result;
+  end if;
+
+  update public.tasks set title = 'Fence repair, back gate' where id = v_task;
+  v_waiting := pg_temp.sync_fence();
+  if v_waiting is distinct from '{120}' then
+    raise exception 'A new title must leave the cancelled reminder cancelled, waiting: %', v_waiting;
+  end if;
+
+  update public.tasks set visit_at = v_first_visit + interval '1 day' where id = v_task;
+  v_waiting := pg_temp.sync_fence();
+  if v_waiting is distinct from '{120,1440}' then
+    raise exception 'A new time must get both reminders, waiting: %', v_waiting;
+  end if;
+
+  update public.tasks set visit_at = v_first_visit where id = v_task;
+  v_waiting := pg_temp.sync_fence();
+  if v_waiting is distinct from '{120}' then
+    raise exception 'Moving it back must not bring the cancelled reminder back, waiting: %', v_waiting;
+  end if;
+
+  perform public.set_task_reminders_off(v_company, v_task, false, v_owner);
+  v_waiting := pg_temp.sync_fence();
+  if v_waiting is distinct from '{120}' then
+    raise exception 'Saving the same choice asks for nothing new, waiting: %', v_waiting;
+  end if;
+
+  perform public.set_task_reminders_off(v_company, v_task, true, v_owner);
+  v_waiting := pg_temp.sync_fence();
+  if v_waiting is distinct from '{}' then
+    raise exception 'With reminders off none may wait, waiting: %', v_waiting;
+  end if;
+  perform public.set_task_reminders_off(v_company, v_task, false, v_owner);
+  v_waiting := pg_temp.sync_fence();
+  if v_waiting is distinct from '{120,1440}' then
+    raise exception 'Turning reminders back on must plan both, waiting: %', v_waiting;
+  end if;
+end $$;
+
+-- What the server cancels itself, it may plan again.
+do $$
+declare
+  v_task uuid := '5e000000-0000-4000-8000-00000000ab03';
+  v_waiting integer[];
+begin
+  update public.scheduled_messages set status = 'canceled', canceled_at = now()
+   where task_id = v_task and status = 'pending';
+  v_waiting := pg_temp.sync_fence();
+  if v_waiting is distinct from '{120,1440}' then
+    raise exception 'The server''s own cancel must not stop a reminder, waiting: %', v_waiting;
+  end if;
+end $$;
+
 rollback;
