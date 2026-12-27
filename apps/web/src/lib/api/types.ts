@@ -2193,6 +2193,8 @@ export interface Call {
   started_at: string;
   /** D258: somebody has talked to them since this missed call or voicemail. */
   returned?: boolean;
+  /** D279: somebody on the crew has played this voicemail or read its words. */
+  voicemail_heard?: boolean;
   /**
    * #170/#208 CALLS-V3 §3/§8.4: the DO-mirrored live phase. NULLABLE by
    * design — legacy rows and every outbound row are null; readers derive

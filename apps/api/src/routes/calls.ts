@@ -60,6 +60,7 @@ import { buildOutboundState, companyOverDialCap, companyOverVoiceCap, OUTBOUND_C
 import type { CompanyVoiceState } from '../messaging/voice-webhook';
 import { TelnyxApiError, telnyxRequest } from "../telnyx/client";
 import {
+  executionCtxOf,
   parseCursor,
   parseJsonBody,
   parseLimit,
@@ -130,6 +131,8 @@ export interface CallRow {
   started_at: string;
   /** Somebody has talked to them since this missed call or voicemail, so nobody has to call back. */
   returned: boolean;
+  /** Somebody on the crew has played this voicemail, or read its words on the call's page. */
+  voicemail_heard: boolean;
 }
 
 /**
@@ -150,6 +153,30 @@ function callAllowedActions(
 }
 
 export const callsRoutes = new Hono<AppEnv>();
+
+/**
+ * The first time counts. Marked here rather than by the apps, because these two
+ * reads are the only ways to hear a voicemail or open its words. A mark that is
+ * lost leaves it new for the next person, which is safe.
+ */
+async function markVoicemailHeard(c: Context<AppEnv>, callId: string): Promise<void> {
+  const env = getEnv(c.env);
+  const marked = Promise.resolve(
+    getDb(env)
+      .from("calls")
+      .update({ voicemail_heard_at: new Date().toISOString() })
+      .eq("company_id", c.get("companyId"))
+      .eq("id", callId)
+      .is("voicemail_heard_at", null),
+  )
+    .then((result) => {
+      if (result.error) throw new Error(`voicemail heard mark failed: ${result.error.message}`);
+    })
+    .catch((error: unknown) => reportHandledFailure(env, "voicemail-heard-mark", error));
+  const ctx = executionCtxOf(c);
+  if (ctx) ctx.waitUntil(marked);
+  else await marked;
+}
 
 /**
  * #725: how many calls each reason touched in the last 30 days, for the
@@ -251,7 +278,7 @@ callsRoutes.get("/calls/:sessionId", requireCapability("conversations.read"), as
         "id,call_session_id,caller_e164,contact_id,caller_name,phone_number_id," +
           "conversation_id,outcome,forward_seconds,screening_result,routing,ended_reason," +
           "stir_attestation,voicemail_seconds,voicemail_transcript,voicemail_intake," +
-          "voicemail_transcript_attempted_at,voicemail_path,voicemail_deleted_at," +
+          "voicemail_transcript_attempted_at,voicemail_path,voicemail_deleted_at,voicemail_heard_at," +
           "answered_by_user_id,state,answered_at,started_at,ended_at,direction," +
           "contacts(id,name,phone_e164)",
       )
@@ -261,7 +288,8 @@ callsRoutes.get("/calls/:sessionId", requireCapability("conversations.read"), as
       .is("deleted_at", null)
       .limit(1),
     "call detail",
-  ) as (Omit<CallRow, "answered_by_name" | "returned"> & {
+  ) as (Omit<CallRow, "answered_by_name" | "returned" | "voicemail_heard"> & {
+    voicemail_heard_at: string | null;
     ended_at: string | null;
     direction: string;
     voicemail_path: string | null;
@@ -283,10 +311,14 @@ callsRoutes.get("/calls/:sessionId", requireCapability("conversations.read"), as
     resolveActorNames(db, [call.answered_by_user_id]),
     db.rpc("api_call_returned", { p_call_id: call.id }),
   ]);
-  const { voicemail_path, voicemail_deleted_at, contacts, ...rest } = call;
+  const { voicemail_path, voicemail_deleted_at, voicemail_heard_at, contacts, ...rest } = call;
   // #691: a voicemail in the Trash is a voicemail that is not there.
   const voicemailGone = voicemail_deleted_at != null;
   const hasVoicemail = voicemail_path !== null && !voicemailGone;
+  // Without words there is nothing to read here, so only playing it counts.
+  if (hasVoicemail && voicemail_heard_at === null && call.voicemail_transcript !== null) {
+    await markVoicemailHeard(c, call.id);
+  }
   return c.json({
     ...rest,
     ...(voicemailGone
@@ -299,6 +331,8 @@ callsRoutes.get("/calls/:sessionId", requireCapability("conversations.read"), as
       : {}),
     contact_name: contacts?.name ?? null,
     returned: unwrap<boolean>(returned, "call returned"),
+    // How it was when they opened it, so the page can still say that it was new.
+    voicemail_heard: voicemail_heard_at !== null,
     answered_by_name: call.answered_by_user_id
       ? actorNames.get(call.answered_by_user_id) ?? null
       : null,
@@ -328,7 +362,7 @@ callsRoutes.get("/calls/:sessionId/voicemail", requireCapability("conversations.
     await db
       .from("calls")
       .select(
-        "phone_number_id,voicemail_path,voicemail_seconds,voicemail_transcript," +
+        "id,phone_number_id,voicemail_path,voicemail_seconds,voicemail_transcript,voicemail_heard_at," +
           "voicemail_transcript_attempted_at,voicemail_intake,voicemail_intake_at",
       )
       .eq("company_id", c.get("companyId"))
@@ -338,6 +372,8 @@ callsRoutes.get("/calls/:sessionId/voicemail", requireCapability("conversations.
       .limit(1),
     "call lookup",
   ) as {
+    id: string;
+    voicemail_heard_at: string | null;
     phone_number_id: string | null;
     voicemail_path: string | null;
     voicemail_seconds: number | null;
@@ -505,6 +541,8 @@ callsRoutes.get("/calls/:sessionId/voicemail", requireCapability("conversations.
           settings,
         })
       : null);
+
+  if (call.voicemail_heard_at === null) await markVoicemailHeard(c, call.id);
 
   return c.json({
     url: signed.data.signedUrl,

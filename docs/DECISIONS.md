@@ -11836,3 +11836,11 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **One call back for each person.** Only somebody's newest missed call or voicemail is marked and has Call back, on the calls list and on their page. A call the carrier marked as likely spam has neither, unless they are in Contacts or left a voicemail.
 - **At night the text can wait with one press.** Where the message box says how late it is for the customer, "Send at 8 AM" stands beside it and sends what is written in their next morning. The note is one short line: "about" says that the hour may come from their area code, and only when we don't know their time zone does it say so, with the way to set it. The waiting text says by itself when it goes: it comes into view when it is put off, is read out, and no notice repeats it. The line under it has the arrow of something that opens, and opens the same menu as the text.
 - **A dialog has one way out.** A question has Cancel and no cross. A form, a picker or a list has the cross and no Cancel. Pressing outside and Escape close both, as before.
+
+## D279 - Calls says what is new, and one caller is one row (amends D174, D264)
+
+- **Somebody who rings three times in a row is one row**, "Missed 3 times", in Calls and on their own page. The same goes for calling them without an answer. Only calls nobody picked up fold, and only within a day, because they hold nothing but their time. A talk and a voicemail keep a row each.
+- **A voicemail nobody has heard is marked like an unread text**: the bold name with a dot by the time, and "New voicemail". It plays in the row, with what they want under it.
+- **The first person to play it, or to open the call with its words on the screen, makes it heard for the whole crew.** It is the business's voicemail, and two people calling the same customer back is what the mark prevents. Talking to them settles it too.
+- **A heard voicemail is a plain row** with its first words. It plays on the call's page.
+- The server notes it when the recording or the page is fetched, so no app can forget to. Voicemails from before this count as heard.

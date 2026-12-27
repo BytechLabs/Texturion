@@ -1066,6 +1066,30 @@ describe("GET /v1/calls/:sessionId (#336 — a call has an address)", () => {
     expect(asked.body).toEqual({ p_call_id: "cccccccc-0000-4000-8000-000000000009" });
   });
 
+  it.each([
+    ["marks a new voicemail heard once its words are read", { voicemail_heard_at: null }, false, 1],
+    ["leaves one somebody heard before", { voicemail_heard_at: "2026-07-29T11:00:00.000Z" }, true, 0],
+    ["leaves one with no words to read", { voicemail_heard_at: null, voicemail_transcript: null }, false, 0],
+  ])("%s (D279)", async (_, row, heard, marks) => {
+    const sb = detailStub({ row });
+    sb.on("PATCH", "/rest/v1/calls", () => []);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), `/v1/calls/${SESSION}`, {
+      companyId: COMPANY_ID,
+    });
+    const body = await res.json<Record<string, unknown>>();
+    expect(body.voicemail_heard).toBe(heard);
+    expect(body.voicemail_heard_at).toBeUndefined();
+    const written = sb.find("PATCH", "/rest/v1/calls");
+    expect(written).toHaveLength(marks);
+    for (const { url } of written) {
+      // The first time counts, also for two people opening it at once.
+      expect(url.searchParams.get("voicemail_heard_at")).toBe("is.null");
+      expect(url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    }
+  });
+
   it("says whether there is audio WITHOUT leaking the storage key", async () => {
     // The path is a storage key; the signed URL is minted on demand by the
     // voicemail endpoint. A client only needs to know there is something to
@@ -1159,6 +1183,7 @@ describe("GET /v1/calls/:sessionId/voicemail", () => {
       transcript?: string | null;
       attemptedAt?: string | null;
       transcribe?: boolean;
+      heardAt?: string | null;
     } = {},
   ): SupabaseStub {
     const sb = supabaseStub(env);
@@ -1168,8 +1193,11 @@ describe("GET /v1/calls/:sessionId/voicemail", () => {
       membershipResponder(MEMBER_ID, "member"),
     );
     sb.on("POST", "/rest/v1/rpc/member_number_levels", () => []);
+    sb.on("PATCH", "/rest/v1/calls", () => []);
     sb.on("GET", "/rest/v1/calls", () => [
       {
+        id: "cccccccc-0000-4000-8000-000000000009",
+        voicemail_heard_at: opts.heardAt === undefined ? "2026-07-24T10:00:00.000Z" : opts.heardAt,
         phone_number_id: "bbbbbbbb-0000-4000-8000-000000000002",
         voicemail_path: PATH,
         voicemail_seconds: 12,
@@ -1254,6 +1282,22 @@ describe("GET /v1/calls/:sessionId/voicemail", () => {
   it("refuses to sign once the period allowance is used up", async () => {
     const res = await play(voicemailStub({ allowed: false }), storageRoutes());
     expect(res.status).toBe(402);
+  });
+
+  it("marks a new voicemail heard when it is played, and only then (D279)", async () => {
+    const played = voicemailStub({ heardAt: null });
+    expect((await play(played, storageRoutes())).status).toBe(200);
+    expect(played.find("PATCH", "/rest/v1/calls").map(({ body }) => Object.keys(body as object))).toEqual([
+      ["voicemail_heard_at"],
+    ]);
+
+    const refused = voicemailStub({ heardAt: null, allowed: false });
+    await play(refused, storageRoutes());
+    expect(refused.find("PATCH", "/rest/v1/calls")).toHaveLength(0);
+
+    const again = voicemailStub();
+    await play(again, storageRoutes());
+    expect(again.find("PATCH", "/rest/v1/calls")).toHaveLength(0);
   });
 
   it("still plays a recording whose size cannot be measured", async () => {

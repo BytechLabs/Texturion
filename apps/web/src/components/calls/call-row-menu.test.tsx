@@ -28,7 +28,7 @@ vi.mock("@/lib/softphone/provider", () => ({
 }));
 vi.mock("@/components/calls/voicemail-player", () => ({
   screeningLabel: () => null,
-  VoicemailPlayer: () => null,
+  VoicemailPlayer: () => <span>player</span>,
 }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => (
@@ -121,5 +121,29 @@ describe("#712 the call row's menu", () => {
     const { container } = render(<CallRow call={withheld} />);
     fireEvent.contextMenu(container.firstElementChild!);
     expect(listed()).toEqual(["details"]);
+  });
+});
+
+describe("D279 a voicemail nobody has heard", () => {
+  const voicemail = {
+    ...call, outcome: "voicemail", voicemail_seconds: 42, voicemail_transcript: "The sink leaks again.", voicemail_heard: false,
+  } as Call;
+
+  it("says so and plays in the row, and keeps its player while it turns heard", () => {
+    const { rerender } = render(<CallRow call={voicemail} />);
+    expect(screen.getByText("New voicemail")).toBeTruthy();
+    expect(screen.getByText("Maria Alvarez").className).toContain("font-semibold");
+    rerender(<CallRow call={{ ...voicemail, voicemail_heard: true }} />);
+    expect(screen.queryByText("New voicemail")).toBeNull();
+    expect(screen.getByText("player")).toBeTruthy();
+  });
+
+  it("is a plain row with its words once somebody has heard it or got back to them", () => {
+    for (const settled of [{ voicemail_heard: true }, { returned: true }]) {
+      render(<CallRow call={{ ...voicemail, ...settled }} />);
+      expect(screen.getByText("The sink leaks again.")).toBeTruthy();
+      expect(screen.queryByText("player")).toBeNull();
+      cleanup();
+    }
   });
 });
