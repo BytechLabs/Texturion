@@ -157,9 +157,9 @@ describe("the week", () => {
     // Two days off, and three people's weekends.
     expect(container.querySelectorAll("td.app-hatch")).toHaveLength(8);
     expect(screen.getAllByText(/Day off/)).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Move Tuesday, December 8" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tue 8, Move day" }));
     expect(onMoveDay).toHaveBeenCalledWith([TUE]);
-    expect(screen.queryByRole("button", { name: "Move Monday, December 7" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mon 7, Move day" })).toBeNull();
   });
 
   it("moves what somebody has on one of their days from their name", () => {

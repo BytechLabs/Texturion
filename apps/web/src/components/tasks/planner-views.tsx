@@ -347,19 +347,21 @@ export function WeekGrid({ week, onDropTask, onMove, ...actions }: PlannerAction
 /** A day at the top of the week. With something booked it moves the whole day. */
 function DayHeading({ date, today, onMove }: { date: string; today: string; onMove?: () => void }) {
   const t = useT();
-  const day = formatWallDay(date, t.locale);
+  const weekday = formatShortWeekday(date, t.locale);
+  const number = Number(date.slice(-2));
   const shown = (
     <span aria-hidden className={cn("inline-flex items-center gap-1.5", date !== today && "text-app-muted")}>
-      {formatShortWeekday(date, t.locale)}
+      {weekday}
       <span className={cn("tabular-nums", date === today && "grid size-6 place-items-center rounded-full text-xs ring-[1.5px] ring-current")}>
-        {Number(date.slice(-2))}
+        {number}
       </span>
       {onMove && <ChevronDown className="size-3.5 shrink-0" strokeWidth={1.75} />}
     </span>
   );
-  if (!onMove) return <span className="flex min-h-9 items-center px-1.5"><span className="sr-only">{day}</span>{shown}</span>;
+  if (!onMove) return <span className="flex min-h-9 items-center px-1.5"><span className="sr-only">{formatWallDay(date, t.locale)}</span>{shown}</span>;
   return (
-    <button type="button" onClick={onMove} title={t("tasks.planMoveDay")} aria-label={t("tasks.planMoveDayTitle", { day })}
+    // What is read out starts with the words on screen, for somebody who says them to press it.
+    <button type="button" onClick={onMove} title={t("tasks.planMoveDay")} aria-label={`${weekday} ${number}, ${t("tasks.planMoveDay")}`}
       className={cn("flex min-h-9 w-full items-center rounded-app-ctrl px-1.5 text-left hover:bg-app-hover", RING)}>
       {shown}
     </button>
