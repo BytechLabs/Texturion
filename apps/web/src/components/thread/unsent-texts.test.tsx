@@ -466,7 +466,7 @@ describe("a note for the crew", () => {
     await waitFor(() => expect(saved()).toEqual([{ body: "Gate is open", key: "key-2" }]));
     fireEvent.click(conversation().getByRole("button", { name: "Edit" }));
     expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Internal note" }).value).toBe("Dog in the yard");
-    expect(screen.getByText("dog.jpg")).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "Draw on dog.jpg" })).toBeInstanceOf(Element);
     expect(screen.getByRole("button", { name: "Before" })).toBeInstanceOf(Element);
     expect(toast.info).not.toHaveBeenCalled();
   });

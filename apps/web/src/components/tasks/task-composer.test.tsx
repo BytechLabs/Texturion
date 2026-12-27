@@ -55,7 +55,7 @@ describe("the comment box", () => {
 
     await waitFor(() => expect(upload).toHaveBeenCalledOnce());
     await waitFor(() => expect(post.disabled).toBe(false));
-    expect(screen.getByText("leak.jpg")).not.toBeNull();
+    expect(screen.getByAltText("leak.jpg")).not.toBeNull();
     fireEvent.click(post);
     await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
     expect(upload).toHaveBeenLastCalledWith({ commentId: "k1", files: [photo] });
