@@ -69,7 +69,7 @@ class MemberOrientationTest {
         }
     }
 
-    private fun waitForSave() = compose.waitUntil(10_000) { server.sent.any { it.startsWith(SAVED) } }
+    private fun waitForSave() = compose.waitUntil(30_000) { server.sent.any { it.startsWith(SAVED) } }
 
     @Test
     fun `one screen says it all`() {

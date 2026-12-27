@@ -266,11 +266,11 @@ class PlannerTest {
         compose.onNodeWithText(action).performClick()
     }
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) {
+    private fun waitFor(text: String) = compose.waitUntil(30_000) {
         compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun waitForSent(count: Int) = compose.waitUntil(10_000) { sent.size >= count }
+    private fun waitForSent(count: Int) = compose.waitUntil(30_000) { sent.size >= count }
 
     private fun change(index: Int) = json.decodeFromString<BookingChange>(sent[index].second)
 

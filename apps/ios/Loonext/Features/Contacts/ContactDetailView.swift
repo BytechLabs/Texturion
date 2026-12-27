@@ -1,36 +1,24 @@
 import SwiftUI
-import UIKit
 
-/// Contact detail, the native sibling of the web's /contacts/[id]: auto-saving
-/// Name/Address/Notes (800ms after the last keystroke, with a quiet
-/// Saving…/Saved status line), how they agreed to be texted (who
-/// recorded it comes from GET /v1/members), the opted-out banner with 'Mark opted in again' and its
-/// START caveat, opt-out and soft-delete behind confirm dialogs, a Call
-/// pill under the identity header (mic preflight → CallsManager.placeCall
-/// with the contact context), and a contextual Text pill —
-/// opens the thread when one already exists (found via
-/// GET /v1/conversations?q=<phone>), otherwise 'Message' into compose
-/// prefill. Both messaging destinations are shell callbacks; those buttons
-/// hide until the integrator wires them (Call needs no shell wiring).
-@MainActor
+/// One customer: who they are, what is written down about them, their tasks, and everything
+/// else behind one line each. It is a page to read. Changing something is behind Edit.
 struct ContactDetailView: View {
     let graph: AppGraph
     let companyId: String
     let contactId: String
-    let onOpenConversation: ((_ conversationId: String) -> Void)?
+    /// Nil hides the ways to a conversation.
+    let onOpenConversation: (@MainActor (_ conversationId: String) -> Void)?
     let onComposeNew: ((_ contactId: String) -> Void)?
     var onMergedContact: ((String) -> Void)? = nil
-    /// Caller-ID name for softphone registration — the list tab passes the
-    /// resolved member display name (the Android twin's callerIdName).
+    /// The name a call from here goes out with.
     var callerIdName: String = ""
-    /// #695: Unmerge is gated like merge (settings.manage); the line is for
-    /// everyone. Defaulted so the previews keep compiling.
     var canUnmerge: Bool = false
-    /// #691: deleting a contact needs records.delete.
     var canDelete: Bool = false
-    /// #712: blocking a number needs `conversations.note`, like the thread's Block.
-    var canBlock: Bool = true
+    /// Changing them, tasks for them and blocking them all need `conversations.note`.
+    var canWrite: Bool = true
     var role: String?
+    /// What the link that opened the page asks for.
+    var place: ContactPlace?
     var onContactDeleted: ((String) -> Void)? = nil
     var onComposeNumber: ((String, String) -> Void)? = nil
 
@@ -42,61 +30,41 @@ struct ContactDetailView: View {
     }
 
     @State private var state: DetailState = .loading
-    @State private var members: [Member] = []
-    @State private var conversationId: String?
-    @State private var refreshKey = 0
+    @State private var loads = 0
     @State private var actionError: String?
-    /// #291: the workspace's own field DEFINITIONS. Read once per workspace
-    /// rather than per contact — they are the same for every record. An empty
-    /// list is the honest state for a workspace that has defined none, and it
-    /// is also what a failed read leaves behind: the fields simply do not
-    /// appear, rather than the screen refusing to open over them.
-    @State private var customFieldDefs: [ContactFieldDef] = []
-    @State private var confirmOptOut = false
+    @State private var working = false
+    @State private var placingCall = false
+
+    @State private var members: [Member] = []
+    /// The questions this workspace asks. None when they can't be read, and the page still opens.
+    @State private var fields: [ContactFieldDef] = []
+    @State private var workspaceTags: [Tag] = []
+    @State private var companyLocale: String?
+    /// What a new quote is written in.
+    @State private var currency = BillingCurrency.usd
+    /// Newest first. Nil until they are read.
+    @State private var conversations: [ConversationListItem]?
+    @State private var blockedSender: BlockedSender?
+    @State private var blockedSenderRevision = 0
+
+    @State private var editing: ContactEditing?
+    @State private var openFolds: Set<ContactPlace> = []
+    /// Where the page still has to scroll to.
+    @State private var goal: ContactPlace?
     @State private var newTask: NewTaskContext?
+    @State private var tasksMade = 0
     @State private var isQuoting = false
     /// The conversation a quote went into, opened once its sheet has closed.
     @State private var quotedConversationId: String?
-    /// What a new quote is written in.
-    @State private var currency = BillingCurrency.usd
-    @State private var confirmBlock = false
     @State private var isExportingHistory = false
+    @State private var isErasing = false
+    @State private var confirmBlock = false
+    @State private var confirmOptOut = false
     @State private var confirmDelete = false
-    @State private var showErasure = false
-    @State private var erasurePreview: CustomerErasure?
-    @State private var erasureConfirmation = ""
-    @State private var erasureError: String?
-    /// #696: this number's row on the block list, or nil when it is not.
-    @State private var blockedSender: BlockedSender?
-    @State private var blockedSenderRevision = 0
-    @State private var working = false
-    @State private var placingCall = false
-    /// #292: the timezone picker stays folded until asked for.
-    @State private var editingTimezone = false
-    /// #228: the workspace's own language, read once per workspace like the
-    /// custom-field definitions above. The contact read carries only this
-    /// customer's OVERRIDE, and a nil override means "follow the workspace",
-    /// so without this the screen cannot say which language it is following.
-    @State private var companyLocale: String?
-    /// #695: the workspace's tag list, for the picker. Empty when the read
-    /// fails: the picker then offers only "new", and the server decides.
-    @State private var workspaceTags: [Tag] = []
-    /// #740: one thing at a time on a phone: Details, Activity or Files, with the
-    /// customer's conversations, calls and tasks one tap inside Activity.
-    @State private var tab: ContactTab = .details
-    @State private var pane: ContactActivityPane = .timeline
-    /// #740: the fields that were empty when the screen opened, so clearing the one you
-    /// are typing in does not fold it away. Nil until the first load.
-    @State private var initiallyEmpty: [ContactDetailField]?
-    @State private var addingDetails = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appLocale) private var appLocale
 
-    /// This screen's words, read once per call site. `t` rather than the full
-    /// `AppStrings.translate(appLocale, …)` because the alternative is that
-    /// expression forty times in one file, and a row's layout stops being
-    /// readable at a glance.
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
     }
@@ -119,148 +87,66 @@ struct ContactDetailView: View {
     }
 
     var body: some View {
-        Group {
+        withSheets(withDialogs(withData(page)))
+    }
+
+    private var page: some View {
+        VStack(spacing: 0) {
             switch state {
             case .loading:
                 CenteredLoading()
             case .failed(let message, let notFound):
                 if notFound {
                     Text(message)
-                        .font(.golos(13))
+                        .font(.golos(14))
                         .foregroundStyle(BrandColor.muted500)
                         .padding(24)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 } else {
-                    LoadError(message: message) { refreshKey += 1 }
+                    LoadError(message: message) { reload() }
                 }
             case .ready(let contact):
                 readyBody(contact)
             case .erasure(let receipt):
-                erasureReceipt(receipt)
+                ContactErasureReceipt(receipt: receipt)
             }
         }
         .background(BrandColor.canvas.ignoresSafeArea())
-        .navigationTitle(t("contactsTasks.contactHeading"))
+        // Their name is right under the bar.
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        // The tab's list screen hides the bar; the pushed detail shows it.
+        // The list it was opened from hides the bar.
         .toolbar(.visible, for: .navigationBar)
-        .task(id: "\(contactId)|\(refreshKey)") { await load() }
-        .task(id: erasurePending) {
-            while erasurePending && !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(10))
-                if Task.isCancelled { break }
-                if let result = try? await mutations.erasure(companyId: companyId, contactId: contactId) {
-                    if result.state == "ready" {
-                        await load()
-                    } else {
-                        state = .erasure(result)
-                    }
-                }
-            }
-        }
-        .sheet(isPresented: $showErasure) { erasureSheet }
-        .sheet(isPresented: $isExportingHistory) {
-            ExportHistorySheet(
-                mutations: mutations, companyId: companyId, contactId: contactId,
-                isOwner: role == MemberRole.owner, onDismiss: { isExportingHistory = false }
-            )
-        }
-        .task(id: companyId) {
-            if let page = try? await mutations.members(companyId: companyId) {
-                members = page.data
-            }
-        }
-        // #291: the workspace's own field definitions, once per workspace.
-        .task(id: "fields|\(companyId)") {
-            if let response = try? await mutations.contactFields(companyId: companyId) {
-                customFieldDefs = response.data
-            }
-        }
-        // #228: the workspace's language, once per workspace. A failure leaves
-        // it nil and the language row simply does not appear, which is the same
-        // way the custom fields above degrade.
-        .task(id: "language|\(companyId)") {
-            if let me = try? await graph.meApi.me(companyId: companyId) {
-                companyLocale = me.company?.locale
-                currency = BillingCurrency(rawValue: me.company?.billing_currency ?? "") ?? .usd
-            }
-        }
-        // #695: the workspace's tags, once per workspace.
-        .task(id: "tags|\(companyId)") {
-            if let page = try? await mutations.tags(companyId: companyId) {
-                workspaceTags = page.data
-            }
-        }
-        // #82: the primary button is contextual — find this contact's
-        // existing thread once the phone is known. A lookup failure just
-        // leaves the compose fallback, which reuses the same thread on send.
-        .task(id: contact?.phone_e164 ?? "") {
-            guard let phone = contact?.phone_e164 else { return }
-            if let found = try? await mutations.findConversation(
-                companyId: companyId, phoneE164: phone
-            ) {
-                conversationId = found.id
-            }
-        }
-        // #696: is this number on the block list? A failed read leaves it nil,
-        // so the action reads "Block number", and blocking twice is harmless.
-        .task(id: contact?.phone_e164 ?? "") {
-            guard let phone = contact?.phone_e164 else { return }
-            let revision = blockedSenderRevision
-            let sender = try? await MessagingRepository(api: graph.api)
-                .blockedSenders(companyId: companyId)
-                .first { $0.phone_e164 == phone }
-            guard !Task.isCancelled, revision == blockedSenderRevision else { return }
-            blockedSender = sender
-        }
-        .confirmDialog(
-            t("thread.blockTitle"),
-            isPresented: $confirmBlock,
-            message: t("thread.blockBody"),
-            confirmLabel: t("thread.blockConfirm")
-        ) {
-            guard let phone = contact?.phone_e164 else { return }
-            runAction {
-                let sender = try await MessagingRepository(api: graph.api)
-                    .blockSender(companyId: companyId, phoneE164: phone)
-                applyBlockChange(sender)
-            }
-        }
-        .confirmDialog(
-            t("contactsTasks.optOutTitle"),
-            isPresented: $confirmOptOut,
-            message: t(
-                "contactsTasks.optOutBody",
-                ["number": formatPhone(contact?.phone_e164)]
-            ),
-            confirmLabel: t("contactsTasks.optOut")
-        ) {
-            runAction {
-                _ = try await mutations.optOut(companyId: companyId, contactId: contactId)
-                refreshKey += 1
-            }
-        }
-        .confirmDialog(
-            t("contactsTasks.deleteContactTitle"),
-            isPresented: $confirmDelete,
-            message: t("contactsTasks.deleteContactBody"),
-            confirmLabel: t("common.delete"),
-            cancelLabel: t("contactsTasks.keepContact")
-        ) {
-            runAction {
-                try await mutations.delete(companyId: companyId, contactId: contactId)
-                onContactDeleted?(contactId)
-                dismiss()
+        .toolbar {
+            if let contact, !contactMenuActions(contact).visible.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) { contactMenu(contact) }
             }
         }
     }
 
+    // MARK: - Reading
+
+    private func withData(_ screen: some View) -> some View {
+        screen
+            .task(id: contactId) { await load() }
+            .task(id: erasurePending) { await followErasure() }
+            .task(id: companyId) { await loadWorkspace() }
+            .task(id: contact?.phone_e164 ?? "") { await loadConversations() }
+            .task(id: contact?.phone_e164 ?? "") { await loadBlockedSender() }
+    }
+
+    /// Not a `.task`, so a change made in the Edit form is read back while the form covers this.
+    private func reload() {
+        Task { await load() }
+    }
+
     private func load() async {
+        loads += 1
+        let load = loads
         if case .loading = state,
            let cached: Contact = await graph.api.cachedGet("/v1/contacts/\(contactId)", companyId: companyId),
            cached.id == contactId, !Task.isCancelled {
-            if initiallyEmpty == nil { initiallyEmpty = emptyContactDetailFields(cached) }
-            state = .ready(cached)
+            show(cached)
         }
         guard !Task.isCancelled else { return }
         do {
@@ -270,8 +156,9 @@ struct ContactDetailView: View {
                 onMergedContact(loaded.id)
                 return
             }
-            if initiallyEmpty == nil { initiallyEmpty = emptyContactDetailFields(loaded) }
-            state = .ready(loaded)
+            // One that was asked for later says more.
+            guard load == loads else { return }
+            show(loaded)
         } catch is CancellationError {
             return
         } catch let error as ApiError where error.code == ApiErrorCode.notFound {
@@ -280,16 +167,72 @@ struct ContactDetailView: View {
                 state = .erasure(receipt)
                 return
             }
-            state = .failed(
-                message: t("contactsTasks.contactGone"), notFound: true
-            )
+            state = .failed(message: t("contactsTasks.contactGone"), notFound: true)
         } catch {
-            if case .ready = state, (error as? ApiError)?.invalidatesOfflineReads != true {
-                // Keep data on a quiet refresh failure.
-            } else {
-                state = .failed(message: error.userMessage, notFound: false)
-            }
+            // What is on screen stays when reading it again fails.
+            if case .ready = state, (error as? ApiError)?.invalidatesOfflineReads != true { return }
+            state = .failed(message: error.userMessage, notFound: false)
         }
+    }
+
+    private func show(_ loaded: Contact) {
+        var isFirst = true
+        if case .ready = state { isFirst = false }
+        state = .ready(loaded)
+        guard isFirst, let place else { return }
+        if place == .timezone {
+            if canWrite { editing = ContactEditing(place: place) }
+        } else {
+            openFolds.insert(place)
+            goal = place
+        }
+    }
+
+    private func followErasure() async {
+        while erasurePending, !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(10))
+            if Task.isCancelled { break }
+            guard let result = try? await mutations.erasure(companyId: companyId, contactId: contactId)
+            else { continue }
+            if result.state == "ready" { await load() } else { state = .erasure(result) }
+        }
+    }
+
+    private func loadWorkspace() async {
+        let mutations = mutations
+        let company = companyId
+        async let people = try? await mutations.members(companyId: company)
+        async let questions = try? await mutations.contactFields(companyId: company)
+        async let tags = try? await mutations.tags(companyId: company)
+        async let me = try? await graph.meApi.me(companyId: company)
+        if let page = await people { members = page.data }
+        if let response = await questions { fields = response.data }
+        if let page = await tags { workspaceTags = page.data }
+        if let workspace = await me?.company {
+            companyLocale = workspace.locale
+            currency = BillingCurrency(rawValue: workspace.billing_currency ?? "") ?? .usd
+        }
+    }
+
+    private func loadConversations() async {
+        guard let contact else { return }
+        let found = try? await MessagingRepository(api: graph.api)
+            .conversationsForPhone(companyId: companyId, phoneE164: contact.phone_e164)
+        guard !Task.isCancelled else { return }
+        // Without an answer a new text is offered, and it goes to the conversation there is.
+        // The search reads the texts too, so somebody else who was sent this number is in the answer.
+        let theirs = found?.data.filter { $0.contact_id == contact.id }
+        conversations = theirs ?? conversations ?? []
+    }
+
+    private func loadBlockedSender() async {
+        guard let phone = contact?.phone_e164 else { return }
+        let revision = blockedSenderRevision
+        let sender = try? await MessagingRepository(api: graph.api)
+            .blockedSenders(companyId: companyId)
+            .first { $0.phone_e164 == phone }
+        guard !Task.isCancelled, revision == blockedSenderRevision else { return }
+        blockedSender = sender
     }
 
     private func memberName(_ userId: String?) -> String? {
@@ -311,7 +254,112 @@ struct ContactDetailView: View {
         }
     }
 
-    // MARK: - The contact's one action list (#712)
+    // MARK: - What opens over it
+
+    private func withDialogs(_ screen: some View) -> some View {
+        screen
+            .confirmDialog(
+                t("thread.blockTitle"),
+                isPresented: $confirmBlock,
+                message: t("thread.blockBody"),
+                confirmLabel: t("thread.blockConfirm")
+            ) {
+                guard let phone = contact?.phone_e164 else { return }
+                runAction {
+                    let sender = try await MessagingRepository(api: graph.api)
+                        .blockSender(companyId: companyId, phoneE164: phone)
+                    applyBlockChange(sender)
+                }
+            }
+            .confirmDialog(
+                t("contactsTasks.optOutTitle"),
+                isPresented: $confirmOptOut,
+                message: t("contactsTasks.optOutBody", ["number": formatPhone(contact?.phone_e164)]),
+                confirmLabel: t("contactsTasks.optOut")
+            ) {
+                runAction {
+                    _ = try await mutations.optOut(companyId: companyId, contactId: contactId)
+                    reload()
+                }
+            }
+            .confirmDialog(
+                t("contactsTasks.deleteContactTitle"),
+                isPresented: $confirmDelete,
+                message: t("contactsTasks.deleteContactBody"),
+                confirmLabel: t("common.delete"),
+                cancelLabel: t("contactsTasks.keepContact")
+            ) {
+                runAction {
+                    try await mutations.delete(companyId: companyId, contactId: contactId)
+                    onContactDeleted?(contactId)
+                    dismiss()
+                }
+            }
+    }
+
+    private func withSheets(_ screen: some View) -> some View {
+        screen
+            .fullScreenCover(item: $editing) { opened in
+                if let contact { editSheet(contact, at: opened.place) }
+            }
+            .sheet(isPresented: $isErasing) {
+                ContactErasureSheet(
+                    mutations: mutations, companyId: companyId, contactId: contactId,
+                    onErasing: { receipt in
+                        state = .erasure(receipt)
+                        isErasing = false
+                    },
+                    onDismiss: { isErasing = false }
+                )
+            }
+            .sheet(isPresented: $isExportingHistory) {
+                ExportHistorySheet(
+                    mutations: mutations, companyId: companyId, contactId: contactId,
+                    isOwner: role == MemberRole.owner, onDismiss: { isExportingHistory = false }
+                )
+            }
+            .newTaskSheet($newTask, graph: graph, companyId: companyId) { _ in tasksMade += 1 }
+            .sheet(isPresented: $isQuoting, onDismiss: openQuoted) {
+                if let contact {
+                    QuoteCustomerSheet(
+                        quotes: QuotesApi(api: graph.api),
+                        companyId: companyId,
+                        contactId: contact.id,
+                        customerName: contact.displayName,
+                        currency: currency
+                    ) { conversation in
+                        quotedConversationId = conversation
+                        isQuoting = false
+                    }
+                }
+            }
+    }
+
+    private func editSheet(_ contact: Contact, at place: ContactPlace?) -> some View {
+        ContactEditSheet(
+            mutations: mutations,
+            companyId: companyId,
+            contact: contact,
+            fields: fields,
+            workspaceTags: workspaceTags,
+            companyLocale: companyLocale,
+            consent: consent(contact),
+            place: place,
+            onChanged: reload,
+            onNewTag: {
+                if let page = try? await mutations.tags(companyId: companyId) { workspaceTags = page.data }
+            },
+            onDone: { editing = nil }
+        )
+    }
+
+    private func openQuoted() {
+        guard let quotedConversationId else { return }
+        self.quotedConversationId = nil
+        onOpenConversation?(quotedConversationId)
+    }
+
+    // MARK: - What can be done about them
 
     private func applyBlockChange(_ sender: BlockedSender?) {
         blockedSenderRevision += 1
@@ -325,7 +373,7 @@ struct ContactDetailView: View {
                 optedOut: contact.opted_out,
                 carrierEnforced: isCarrierEnforcedOptOut(contact.opt_out_source),
                 blocked: blockedSender != nil,
-                canBlock: canBlock,
+                canBlock: canWrite,
                 canDelete: canDelete,
                 canExport: MemberRole.has(role, Capability.contactsBulk),
                 canOptIn: contact.can_opt_in != false
@@ -351,23 +399,20 @@ struct ContactDetailView: View {
         case ContactActionId.optIn:
             runAction {
                 _ = try await mutations.revokeOptOut(companyId: companyId, contactId: contactId)
-                refreshKey += 1
+                reload()
             }
         case ContactActionId.delete:
             confirmDelete = true
         case ContactActionId.erase:
-            erasurePreview = nil
-            erasureConfirmation = ""
-            erasureError = nil
-            showErasure = true
+            isErasing = true
         default:
             break
         }
     }
 
-    // MARK: - Call (#160/#165)
+    // MARK: - Call
 
-    /// Request microphone permission before reserving a line.
+    /// Asks for the microphone before a line is reserved.
     private func callWithMicPreflight(_ contact: Contact, number: String? = nil) {
         let manager = CallsManager.get(graph: graph)
         if manager.hasMicPermission {
@@ -383,9 +428,7 @@ struct ContactDetailView: View {
         }
     }
 
-    /// Authorize + place via the softphone (contact_id — no thread required).
-    /// Coded gate refusals (usage_cap_reached, subscription_inactive,
-    /// conflict) surface their honest server copy in the existing error line.
+    /// What the server refuses, it says why, and that is shown as it is.
     private func placeCall(_ contact: Contact, manager: CallsManager, number: String?) {
         guard !placingCall else { return }
         placingCall = true
@@ -407,1515 +450,248 @@ struct ContactDetailView: View {
         }
     }
 
-    /// #714: ONE activity timeline (texts, calls, edits, tags, merges, opt-outs,
-    /// assignments, references), the same one a job, a thread and a call show.
-    /// It replaces the #324 History section.
-    private func activitySection(_ contact: Contact) -> some View {
-        ActivityTimelineView(
-            graph: graph,
-            companyId: companyId,
-            recordType: .contact,
-            recordId: contact.id,
-            onOpenConversation: activityOpenConversation,
-            onOpenTask: { AppRouter.shared.openTaskId = $0 }
-        )
+    private func contactMenu(_ contact: Contact) -> some View {
+        Menu {
+            RecordMenuContent(actions: contactMenuActions(contact)) { actionId, _ in
+                performContactAction(actionId, contact)
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+        .accessibilityLabel(t("recordMenu.moreActionsFor", ["name": contact.displayName]))
     }
 
-    private var tabOptions: [SegmentedOption<ContactTab>] {
-        ContactTab.allCases.map { SegmentedOption($0, title: t($0.labelKey)) }
-    }
+    // MARK: - The page
 
-    private var paneOptions: [SegmentedOption<ContactActivityPane>] {
-        ContactActivityPane.allCases.map { SegmentedOption($0, title: t($0.labelKey)) }
-    }
-
-    /// #740: the fields still folded behind "Add details".
-    private func hiddenFields(_ contact: Contact) -> Set<ContactDetailField> {
-        hiddenContactDetailFields(
-            initiallyEmpty: initiallyEmpty ?? emptyContactDetailFields(contact),
-            emptyNow: emptyContactDetailFields(contact),
-            adding: addingDetails
-        )
-    }
-
-    /// The timeline hands back the message too; a customer's screen only opens the thread.
-    private var activityOpenConversation: (@MainActor (String, String?) -> Void)? {
-        guard let go = onOpenConversation else { return nil }
-        return { conversationId, _ in go(conversationId) }
-    }
-
-    // fileprivate (not private) so the #Preview below can render the ready
-    // state with inline mock data — the loaded view is otherwise unreachable
-    // without a live API.
     fileprivate func readyBody(_ contact: Contact) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 13) {
-                identityHeader(contact)
-                if let actionError {
-                    Text(actionError)
-                        .font(.golos(11.5))
-                        .foregroundStyle(BrandColor.destructive)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                }
-                if contact.opted_out {
-                    optedOutCard(contact)
-                }
-                // #695: only when a record was folded into this one.
-                if let mergedFrom = contact.merged_from {
-                    MergedFromRow(
-                        mergedFrom: mergedFrom,
-                        canUnmerge: canUnmerge,
-                        onUnmerge: {
-                            runAction {
-                                try await mutations.unmerge(
-                                    companyId: companyId,
-                                    mergedContactId: mergedFrom.id
-                                )
-                                refreshKey += 1
-                            }
-                        }
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    who(contact)
+                    ContactDetailsSection(
+                        rows: contactDetailRows(contact, fields: fields, locale: appLocale),
+                        onEdit: canWrite ? edit : nil,
+                        onText: texting(contact),
+                        onCall: { callWithMicPreflight(contact, number: $0) }
                     )
-                }
-                SegmentedControl(
-                    options: tabOptions,
-                    selected: tab
-                ) { tab = $0 }
-                if tab == .activity {
-                    SegmentedControl(
-                        options: paneOptions,
-                        selected: pane,
-                        size: .compact,
-                        horizontalPadding: 4,
-                        labelLines: 2
-                    ) { pane = $0 }
-                }
-                let block = contactBlockOnScreen(tab: tab, pane: pane)
-                if block == .details {
-                    detailsCard(contact)
-                }
-                if block == .conversations {
-                    conversationSection
-                }
-                if block == .tasks {
-                    // #690: tasks for this customer, and tasks that point at them.
-                    LinkedTasksSection(
-                        references: TaskReferencesApi(api: graph.api),
-                        companyId: companyId,
-                        target: .contact(contact.id),
-                        onOpenTask: { AppRouter.shared.openTaskId = $0 },
-                        limit: contactListCap
+                    ContactTasksSection(
+                        graph: graph, companyId: companyId, contactId: contact.id, reloadKey: tasksMade,
+                        onReady: { arrive(at: .tasks, proxy) }
                     )
-                }
-                if block == .timeline {
-                    activitySection(contact)
-                }
-                if block == .calls {
-                    // Calls stays the place a voicemail plays in place.
-                    ContactCallsSection(
+                    .id(ContactPlace.tasks)
+                    ContactFolds(
                         graph: graph,
                         companyId: companyId,
                         contactId: contact.id,
+                        contactName: contact.displayName,
+                        conversations: conversations ?? [],
+                        open: $openFolds,
                         onOpenConversation: onOpenConversation,
-                        showsHeading: false
+                        onReady: { arrive(at: $0, proxy) }
                     )
                 }
-                if block == .files {
-                    ContactFilesSection(
-                        graph: graph,
-                        companyId: companyId,
-                        contactId: contact.id,
-                        contactName: shownName(contact)
-                    )
-                }
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 10)
-        }
-    }
-
-    private func shownName(_ contact: Contact) -> String {
-        guard let name = contact.name, !name.isBlank else { return formatPhone(contact.phone_e164) }
-        return name
-    }
-
-    /// #733: the shared record header: avatar, name, the number with its copy
-    /// affordance, the customer's history, the overflow menu beside the title and the
-    /// action row under it.
-    private func identityHeader(_ contact: Contact) -> some View {
-        let name = shownName(contact)
-        return RecordHeader {
-            ContactSquareAvatar(
-                name: name,
-                size: 56,
-                cornerRadius: 18,
-                fontSize: 18,
-                tint: BrandColor.insetDeep
-            )
-        } content: {
-            Text(name)
-                .font(.display(24))
-                .kerning(-0.2)
-                .foregroundStyle(BrandColor.ink)
-            HStack(spacing: 6) {
-                CopyablePhoneNumber(number: contact.phone_e164)
-                    .font(.golos(12.5))
-                    .monospacedDigit()
-                    .foregroundStyle(BrandColor.muted500)
-                if contact.opted_out {
-                    Text(t("contactsTasks.optedOut"))
-                        .font(.golos(11, weight: .semibold))
-                        .foregroundStyle(BrandColor.destructive)
-                }
-            }
-            if blockedSender != nil { BlockedBadge() }
-            // #410: how long they have been a customer, and how often. Quiet
-            // metadata under the number rather than a section of its own.
-            if let line = contactRelationshipLine(
-                contact.conversation_count,
-                contact.first_conversation_at,
-                locale: appLocale
-            ) {
-                Text(line)
-                    .font(.golos(11.5))
-                    .foregroundStyle(BrandColor.muted500)
-            }
-        } trailing: {
-            contactMenu(contact)
-        } actions: {
-            actionPills(contact)
-        }
-        // On the header, not the pill, so the row can wrap without presenting twice.
-        .newTaskSheet($newTask, graph: graph, companyId: companyId)
-        .sheet(isPresented: $isQuoting, onDismiss: openQuoted) {
-            QuoteCustomerSheet(
-                quotes: QuotesApi(api: graph.api),
-                companyId: companyId,
-                contactId: contact.id,
-                customerName: shownName(contact),
-                currency: currency
-            ) { conversation in
-                quotedConversationId = conversation
-                isQuoting = false
+                .padding(.horizontal, 18)
+                .padding(.top, 4)
+                .padding(.bottom, 24)
             }
         }
     }
 
-    private func openQuoted() {
-        guard let quotedConversationId else { return }
-        self.quotedConversationId = nil
-        onOpenConversation?(quotedConversationId)
+    private func edit() { editing = ContactEditing(place: nil) }
+
+    /// Nil where this page can't start a text.
+    private func texting(_ contact: Contact) -> (@MainActor (String) -> Void)? {
+        guard let onComposeNumber else { return nil }
+        return { number in onComposeNumber(contact.id, number) }
     }
 
-    /// Spec 07 action row: the ink "Text" pill (contextual, #82 — opens the
-    /// existing thread or composes; hidden until the shell wires it — a
-    /// button that goes nowhere would be a lie) and the paper "Call" pill.
-    @ViewBuilder
-    private func actionPills(_ contact: Contact) -> some View {
-        Group {
-            if let conversationId, let onOpenConversation {
-                Button {
-                    onOpenConversation(conversationId)
-                } label: {
-                    textPillLabel
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(t("contactsTasks.openConversation"))
-            } else if conversationId == nil, let onComposeNew {
-                Button {
-                    onComposeNew(contact.id)
-                } label: {
-                    textPillLabel
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(t("contactsTasks.messageAria"))
-            }
-            Button {
-                callWithMicPreflight(contact)
-            } label: {
-                HStack(spacing: 7) {
-                    if placingCall {
-                        ProgressView()
-                            .controlSize(.mini)
-                    } else {
-                        Image(systemName: "phone")
-                            .font(.scaled(IconSize.small, weight: .medium))
+    /// A list the page was opened at is scrolled to once it is there.
+    private func arrive(at place: ContactPlace, _ proxy: ScrollViewProxy) {
+        guard goal == place else { return }
+        goal = nil
+        Task { withAnimation { proxy.scrollTo(place, anchor: .top) } }
+    }
+
+    private func who(_ contact: Contact) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            RecordHeader(showsActions: false) {
+                EmptyView()
+            } content: {
+                WrappingRows(spacing: 8, lineSpacing: 4) {
+                    Text(contact.displayName)
+                        .font(.display(24))
+                        .kerning(-0.2)
+                        .foregroundStyle(BrandColor.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    if contact.opted_out {
+                        Text(t("contactsTasks.optedOut"))
+                            .font(.golos(13, weight: .semibold))
+                            .foregroundStyle(BrandColor.destructive)
                     }
-                    Text(
-                        placingCall
-                            ? t("contactsTasks.calling")
-                            : t("contactsTasks.call")
-                    )
-                    .font(.golos(12, weight: .semibold))
+                    if blockedSender != nil { BlockedBadge() }
                 }
-                .foregroundStyle(BrandColor.ink)
-                .padding(.horizontal, 17)
-                .padding(.vertical, 10)
-                .background(BrandColor.paper, in: Capsule())
+                // Somebody without a name is listed by their number already.
+                let isNamed = !(contact.name ?? "").isBlank
+                let clock = theirClock(contact, locale: appLocale)
+                if isNamed || clock != nil {
+                    WrappingRows(spacing: 14, lineSpacing: 4) {
+                        if isNamed { CopyablePhoneNumber(number: contact.phone_e164) }
+                        if let clock { Text(clock) }
+                    }
+                    .font(.golos(15))
+                    .monospacedDigit()
+                    .foregroundStyle(BrandColor.muted600)
+                }
+            } trailing: {
+                EmptyView()
+            } actions: {
+                EmptyView()
             }
-            .buttonStyle(.plain)
-            .disabled(placingCall || contact.opted_out)
-            .accessibilityLabel(
-                placingCall
-                    ? t("contactsTasks.callingAria")
-                    : t("contactsTasks.call")
-            )
-            newMenu(contact)
+            buttons(contact)
+            if let actionError {
+                Text(actionError)
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.destructive)
+            }
+            if contact.opted_out { optedOutNotice(contact) }
+            if let mergedFrom = contact.merged_from {
+                MergedFromRow(mergedFrom: mergedFrom, canUnmerge: canUnmerge) {
+                    runAction {
+                        try await mutations.unmerge(companyId: companyId, mergedContactId: mergedFrom.id)
+                        reload()
+                    }
+                }
+            }
         }
     }
 
-    /// What can be started for them: a task, or a quote for somebody who can be texted.
+    /// Side by side where they fit, and otherwise the main one over the others.
+    private func buttons(_ contact: Contact) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                conversationButton(contact)
+                callButton(contact)
+                newMenu(contact)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                conversationButton(contact)
+                HStack(spacing: 8) {
+                    callButton(contact)
+                    newMenu(contact)
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                conversationButton(contact)
+                callButton(contact)
+                newMenu(contact)
+            }
+        }
+    }
+
+    private func conversationButton(_ contact: Contact) -> some View {
+        Group {
+            if let onOpenConversation, let latest = conversations?.first {
+                Button(t("contactsTasks.openConversation")) { onOpenConversation(latest.id) }
+            } else if onOpenConversation != nil, conversations == nil, (contact.conversation_count ?? 0) > 0 {
+                // There is one, and which it is will be known in a moment.
+                Button(t("contactsTasks.openConversation")) {}
+                    .disabled(true)
+            } else if let onComposeNew, !contact.opted_out {
+                Button(t("contactsTasks.messageAria")) { onComposeNew(contact.id) }
+            }
+        }
+        .buttonStyle(.filled)
+    }
+
+    @ViewBuilder
+    private func callButton(_ contact: Contact) -> some View {
+        if !contact.opted_out {
+            Button(t(placingCall ? "contactsTasks.calling" : "contactsTasks.call")) {
+                callWithMicPreflight(contact)
+            }
+            .buttonStyle(.secondary)
+            .disabled(placingCall)
+        }
+    }
+
+    /// A task, or a quote for somebody who can be texted.
     @ViewBuilder
     private func newMenu(_ contact: Contact) -> some View {
-        if onOpenConversation != nil, !contact.opted_out, MemberRole.has(role, Capability.conversationsSend) {
-            Menu {
+        if canWrite {
+            if onOpenConversation != nil, !contact.opted_out,
+               MemberRole.has(role, Capability.conversationsSend) {
+                Menu(t("contactsTasks.new")) {
+                    Button(t("thread.newTask")) { startTask(contact) }
+                    Button(t("quotes.newQuote")) { isQuoting = true }
+                }
+                .menuStyle(.button)
+                .buttonStyle(.secondary)
+            } else {
                 Button(t("thread.newTask")) { startTask(contact) }
-                Button(t("quotes.newQuote")) { isQuoting = true }
-            } label: {
-                newPillLabel(t("contactsTasks.new"))
+                    .buttonStyle(.secondary)
             }
-        } else {
-            Button { startTask(contact) } label: { newPillLabel(t("thread.newTask")) }
-                .buttonStyle(.plain)
         }
     }
 
-    private func newPillLabel(_ title: String) -> some View {
-        HStack(spacing: 7) {
-            Image(systemName: "plus")
-                .font(.scaled(IconSize.small, weight: .medium))
-            Text(title)
-                .font(.golos(12, weight: .semibold))
-        }
-        .foregroundStyle(BrandColor.ink)
-        .padding(.horizontal, 17)
-        .padding(.vertical, 10)
-        .background(BrandColor.paper, in: Capsule())
-    }
-
-    /// #689: a task for this customer that no text or call prompted.
     private func startTask(_ contact: Contact) {
         Haptics.tap()
         newTask = NewTaskContext(
-            conversationId: conversationId,
+            conversationId: conversations?.first?.id,
             contactId: contact.id,
-            contactName: shownName(contact),
+            contactName: contact.displayName,
             address: contact.address
         )
     }
 
-    /// #712: the contact's own menu, the one list every surface draws.
+    /// How to undo it. Texting STOP blocks them at the carrier, so nothing here can.
     @ViewBuilder
-    private func contactMenu(_ contact: Contact) -> some View {
-        let menuActions = contactMenuActions(contact)
-        if !menuActions.visible.isEmpty {
-            Menu {
-                RecordMenuContent(actions: menuActions) { actionId, _ in
-                    performContactAction(actionId, contact)
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.scaled(IconSize.small, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                    .frame(width: 38, height: 38)
-                    .background(BrandColor.paper, in: Circle())
-            }
-            .accessibilityLabel(
-                AppStrings.translate(
-                    appLocale,
-                    "recordMenu.moreActionsFor",
-                    ["name": (contact.name?.isBlank ?? true)
-                        ? formatPhone(contact.phone_e164)
-                        : (contact.name ?? "")]
-                )
-            )
-        }
-    }
-
-    private var textPillLabel: some View {
-        HStack(spacing: 7) {
-            Image(systemName: "message")
-                .font(.scaled(IconSize.small, weight: .medium))
-            Text(t("contactsTasks.textAction"))
-                .font(.golos(12, weight: .semibold))
-        }
-        .foregroundStyle(BrandColor.paper)
-        .padding(.horizontal, 17)
-        .padding(.vertical, 10)
-        .background(BrandColor.ink, in: Capsule())
-    }
-
-    private func optedOutCard(_ contact: Contact) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(t("contactsTasks.optedOutBanner"))
-                .font(.golos(12.5))
-                .foregroundStyle(BrandColor.muted900)
-            // Which kind of opt-out decides whether there is anything to press.
-            // A STOP is a carrier block: undoing our record would not lift it,
-            // and the next send comes back rejected anyway, which is what used
-            // to happen.
-            if isCarrierEnforcedOptOut(contact.opt_out_source) {
-                Text(t("contactsTasks.optedOutByCarrier"))
-                    .font(.golos(10.5))
-                    .foregroundStyle(BrandColor.muted500)
-            } else if contact.can_opt_in != false {
-                Button(
-                    working
-                        ? t("contactsTasks.working")
-                        : t("contactsTasks.markOptedInAgain")
-                ) {
+    private func optedOutNotice(_ contact: Contact) -> some View {
+        if isCarrierEnforcedOptOut(contact.opt_out_source) {
+            undoBox { Text(t("contactsTasks.optedOutByCarrier")) }
+        } else if contact.can_opt_in != false {
+            undoBox {
+                Text(t("contactsTasks.optedOutByHand"))
+                Button(t(working ? "contactsTasks.working" : "contactsTasks.markOptedInAgain")) {
                     runAction {
-                        _ = try await mutations.revokeOptOut(
-                            companyId: companyId, contactId: contactId
-                        )
-                        refreshKey += 1
+                        _ = try await mutations.revokeOptOut(companyId: companyId, contactId: contactId)
+                        reload()
                     }
                 }
                 .buttonStyle(.secondary)
                 .controlSize(.small)
                 .disabled(working)
-                Text(t("contactsTasks.optedOutByHand"))
-                    .font(.golos(10.5))
-                    .foregroundStyle(BrandColor.muted500)
             }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            BrandColor.cream,
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-        )
-    }
-
-    /// Spec 07 details card: label-left autosave rows with hairline dividers, then
-    /// what the workspace knows or decided about this customer.
-    private func detailsCard(_ contact: Contact) -> some View {
-        let hidden = hiddenFields(contact)
-        return PaperCard {
-            AutosaveField(
-                label: t("contactsTasks.nameField"),
-                initial: contact.name ?? "",
-                maxLength: contactNameMax,
-                placeholder: t("contactsTasks.addAName"),
-                multiline: false
-            ) { value in
-                _ = try await mutations.updateField(
-                    companyId: companyId, contactId: contact.id, field: "name", value: value
-                )
-            }
-            .id("\(contact.id)|name")
-            RowDivider()
-            if !hidden.contains(.business) {
-            // #291: directly under the name, because for a property manager or
-            // a general contractor it IS the name — "Dave" is not a useful
-            // record, "Dave at Maple Property Group" is.
-            AutosaveField(
-                label: t("contactsTasks.businessField"),
-                initial: contact.business_name ?? "",
-                maxLength: contactNameMax,
-                placeholder: t("contactsTasks.businessPlaceholder"),
-                multiline: false
-            ) { value in
-                _ = try await mutations.updateField(
-                    companyId: companyId,
-                    contactId: contact.id,
-                    field: "business_name",
-                    value: value
-                )
-            }
-            .id("\(contact.id)|business_name")
-            RowDivider()
-            }
-            // #291: the OTHER numbers this customer answers. Absent until a
-            // crew adds one, so most records read exactly as they did before.
-            if !(contact.phones ?? []).isEmpty || addingDetails {
-                PhoneList(
-                    phones: contact.phones ?? [],
-                    onAdd: { label, phone in
-                        Task {
-                            do {
-                                _ = try await mutations.addPhone(
-                                    companyId: companyId,
-                                    contactId: contact.id,
-                                    body: ContactPhoneBody(phone_e164: phone, label: label)
-                                )
-                                refreshKey += 1
-                            } catch {
-                                // The server's words: only it knows WHOSE number a
-                                // rejected one already is.
-                                actionError = error.userMessage
-                            }
-                        }
-                    },
-                    onRemove: { phoneId in
-                        Task {
-                            do {
-                                try await mutations.removePhone(
-                                    companyId: companyId,
-                                    contactId: contact.id,
-                                    phoneId: phoneId
-                                )
-                                refreshKey += 1
-                            } catch {
-                                actionError = error.userMessage
-                            }
-                        }
-                    },
-                    onText: onComposeNumber.map { compose in { compose(contact.id, $0) } },
-                    onCall: { callWithMicPreflight(contact, number: $0) },
-                    onMakePrimary: { phoneId in
-                        runAction {
-                            try await mutations.makePrimaryPhone(companyId: companyId, contactId: contact.id, phoneId: phoneId)
-                            refreshKey += 1
-                        }
-                    }
-                )
-                .padding(.horizontal, 15)
-                RowDivider()
-            }
-            if !hidden.contains(.address) {
-            AutosaveField(
-                label: t("contactsTasks.address"),
-                initial: contact.address ?? "",
-                maxLength: contactAddressMax,
-                placeholder: t("contactsTasks.addAnAddress"),
-                multiline: false
-            ) { value in
-                _ = try await mutations.updateField(
-                    companyId: companyId, contactId: contact.id, field: "address", value: value
-                )
-            }
-            .id("\(contact.id)|address")
-            RowDivider()
-            }
-            if !(contact.addresses ?? []).isEmpty || addingDetails {
-                // #291: the OTHER addresses, absent until there are any. The row
-                // above stays the one-address case, which is most of them.
-                //
-                // Each write bumps `refreshKey`, which is what already drives this
-                // screen's own re-read. The server decides which address is primary
-                // (adding the first promotes it, deleting the primary promotes a
-                // survivor), so echoing a guess locally would show the wrong answer
-                // until the next open.
-                AddressList(
-                    addresses: contact.addresses ?? [],
-                    onAdd: { label, address in
-                        Task {
-                            do {
-                                _ = try await mutations.addAddress(
-                                    companyId: companyId,
-                                    contactId: contact.id,
-                                    body: ContactAddressBody(address: address, label: label)
-                                )
-                                refreshKey += 1
-                            } catch {
-                                actionError = error.userMessage
-                            }
-                        }
-                    },
-                    onMakePrimary: { addressId in
-                        Task {
-                            do {
-                                _ = try await mutations.makeAddressPrimary(
-                                    companyId: companyId,
-                                    contactId: contact.id,
-                                    addressId: addressId
-                                )
-                                refreshKey += 1
-                            } catch {
-                                actionError = error.userMessage
-                            }
-                        }
-                    },
-                    onRemove: { addressId in
-                        Task {
-                            do {
-                                try await mutations.removeAddress(
-                                    companyId: companyId,
-                                    contactId: contact.id,
-                                    addressId: addressId
-                                )
-                                refreshKey += 1
-                            } catch {
-                                actionError = error.userMessage
-                            }
-                        }
-                    }
-                )
-                .padding(.horizontal, 15)
-                RowDivider()
-            }
-            if !hidden.contains(.email) {
-            // #291: beside the address rather than beside the phone, because it
-            // answers the same question — how we reach them when a text is the
-            // wrong shape for what we are sending.
-            AutosaveField(
-                label: t("contactsTasks.emailField"),
-                initial: contact.email ?? "",
-                maxLength: contactEmailMax,
-                placeholder: t("contactsTasks.emailPlaceholder"),
-                multiline: false
-            ) { value in
-                _ = try await mutations.updateField(
-                    companyId: companyId,
-                    contactId: contact.id,
-                    field: "email",
-                    value: value
-                )
-            }
-            .id("\(contact.id)|email")
-            RowDivider()
-            }
-            if !hidden.contains(.notes) {
-            AutosaveField(
-                label: t("contactsTasks.notesField"),
-                initial: contact.notes ?? "",
-                maxLength: contactNotesMax,
-                placeholder: t("contactsTasks.notesPlaceholder"),
-                multiline: true
-            ) { value in
-                _ = try await mutations.updateField(
-                    companyId: companyId, contactId: contact.id, field: "notes", value: value
-                )
-            }
-            .id("\(contact.id)|notes")
-            RowDivider()
-            }
-            if !addingDetails {
-                Button {
-                    addingDetails = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus")
-                            .accessibilityHidden(true)
-                        Text(t("contactsTasks.addDetails"))
-                    }
-                }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                RowDivider()
-            }
-            // #291: the fields this workspace defined for itself.
-            if !customFieldDefs.isEmpty {
-                CustomFields(
-                    defs: customFieldDefs,
-                    values: contact.custom_fields ?? [:],
-                    onCommit: { values in
-                        Task {
-                            do {
-                                _ = try await mutations.updateCustomFields(
-                                    companyId: companyId,
-                                    contactId: contact.id,
-                                    values: values
-                                )
-                                refreshKey += 1
-                            } catch {
-                                actionError = error.userMessage
-                            }
-                        }
-                    }
-                )
-                RowDivider()
-            }
-            tagsRow(contact)
-            RowDivider()
-            // #292/D49: what time it is where they are, and a way to fix it
-            // when the area code lies.
-            if contact.timezone_resolved != nil {
-                destinationClockRow(contact)
-                RowDivider()
-            }
-            // #228: beside the clock, because both are facts about the CUSTOMER
-            // that change how an automated message reaches them: one picks the
-            // hour, this one picks the words.
-            languageRow(contact)
-            RowDivider()
-            recordFacts(contact)
         }
     }
 
-    /// #292/D49 — the destination clock: a reading, where it came from, and a
-    /// quiet way to correct it.
-    ///
-    /// Folded by default. The inference is right for the large majority of
-    /// contacts, so a permanently-open picker of every North American zone
-    /// would be clutter earning its keep a few times a year. Tapping "Change"
-    /// reveals it, already on the zone in force rather than empty.
-    ///
-    /// Applying: Zen of Clarity (advanced control collapsed), Smart Defaults.
-    @ViewBuilder
-    private func destinationClockRow(_ contact: Contact) -> some View {
-        if let zone = contact.timezone_resolved {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(t("contactsTasks.theirTime"))
-                    .font(.golos(10.5, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted500)
-                HStack(spacing: 6) {
-                    Text(localReading(zone))
-                        .font(.golos(12.5))
-                        .foregroundStyle(BrandColor.muted900)
-                    Text(
-                        timezoneProvenanceLabel(
-                            contact.timezone_source, locale: appLocale
-                        )
-                    )
-                        .font(.golos(10.5))
-                        .foregroundStyle(BrandColor.muted500)
-                    Spacer(minLength: 6)
-                    Button(
-                        editingTimezone
-                            ? t("common.cancel")
-                            : t("contactsTasks.change")
-                    ) {
-                        editingTimezone.toggle()
-                    }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .disabled(working)
-                    .accessibilityLabel(
-                        editingTimezone
-                            ? t("common.cancel")
-                            : t("contactsTasks.changeTimezone")
-                    )
-                }
-                if editingTimezone {
-                    TimezoneSelect(value: zone, enabled: !working) { saveTimezone($0) }
-                    if contact.timezone != nil {
-                        Button(t("contactsTasks.useAreaCode")) { saveTimezone(nil) }
-                            .buttonStyle(.secondary)
-                            .controlSize(.small)
-                            .disabled(working)
-                    }
-                }
-            }
-            .padding(.horizontal, 15)
-            .padding(.vertical, 12)
+    private func undoBox(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8, content: content)
+            .font(.golos(14))
+            .foregroundStyle(BrandColor.muted900)
+            .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-        }
+            .background(BrandColor.cream, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    private func localReading(_ zone: String) -> String {
-        TimestampFormat.clock(Date(), timeZone: TimeZone(identifier: zone) ?? .current)
-    }
-
-    private func saveTimezone(_ zone: String?) {
-        runAction {
-            _ = try await mutations.updateField(
-                companyId: companyId, contactId: contactId, field: "timezone", value: zone
-            )
-            editingTimezone = false
-            refreshKey += 1
-        }
-    }
-
-    /// #228: which language this customer's automated texts go out in.
-    ///
-    /// THREE states, not two, and the third is the whole point. A nil override
-    /// means "follow the workspace", which is a different instruction from
-    /// "English": an owner who switches the business to French expects this
-    /// customer to move with it. A control that could only say en or fr-CA
-    /// would have pinned every customer it ever touched, with nothing on screen
-    /// to say so and no way back.
-    ///
-    /// So the first option is the inherit one, and it NAMES the language being
-    /// inherited. "Workspace default" that does not say which language is a
-    /// setting somebody has to leave this screen to understand.
-    ///
-    /// Applying: Smart Defaults (it starts on the workspace's language).
-    private func languageRow(_ contact: Contact) -> some View {
-        // #228: the row renders whether or not the workspace read has landed.
-        // Gating it on `companyLocale` hid the whole control while that request
-        // was in flight or after it failed - so a contact who ALREADY has an
-        // override showed no language at all, with nothing on screen saying one
-        // existed and no way to clear it. An unknown workspace language costs
-        // the inherit option its name (below), which is a smaller loss than
-        // hiding a setting somebody has already made.
-        VStack(alignment: .leading, spacing: 4) {
-            Text(t("contactsTasks.theirLanguage"))
-                .font(.golos(10.5, weight: .semibold))
-                .foregroundStyle(BrandColor.muted500)
-            SelectField(
-                options: languageOptions(contact),
-                selected: contact.locale,
-                label: t("contactsTasks.theirLanguage"),
-                enabled: !working,
-                onSelect: { saveLocale($0) }
-            )
-        }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Inherit first: it is the default every contact starts on, and the one an override
-    /// needs a way back to. #717: the workspace's own language is that inherit choice, so
-    /// it is offered a second time only when this contact is already set to it.
-    private func languageOptions(_ contact: Contact) -> [SelectOption<String?>] {
-        var options: [SelectOption<String?>] = [
-            SelectOption<String?>(
-                nil,
-                title: inheritedLocaleLabel(companyLocale: companyLocale, locale: appLocale)
-            )
-        ]
-        let beside = choicesBesideDefault(
-            MessageLocale.all,
-            default: companyLocale.flatMap { MessageLocale.all.contains($0) ? $0 : nil },
-            stored: contact.locale
-        )
-        for candidate in beside {
-            options.append(SelectOption<String?>(candidate, title: MessageLocale.label(candidate)))
-        }
-        return options
-    }
-
-    private func saveLocale(_ locale: String?) {
-        runAction {
-            _ = try await mutations.updateField(
-                companyId: companyId, contactId: contactId, field: "locale", value: locale
-            )
-            refreshKey += 1
-        }
-    }
-
-    /// Spec 07 Conversations section: the one existing thread as a tappable
-    /// row. Only the id is known client-side, so the row stays honest — no
-    /// invented titles or statuses. Hidden until the shell wires navigation.
-    @ViewBuilder
-    private var conversationSection: some View {
-        if let conversationId, let onOpenConversation {
-            VStack(alignment: .leading, spacing: 0) {
-                PaperCard {
-                    Button {
-                        onOpenConversation(conversationId)
-                    } label: {
-                        HStack(spacing: 11) {
-                            Text(t("contactsTasks.openTheConversation"))
-                                .font(.golos(13, weight: .semibold))
-                                .foregroundStyle(BrandColor.ink)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.scaled(IconSize.small, weight: .medium))
-                                .foregroundStyle(BrandColor.muted250)
-                        }
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 12)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        } else {
-            EmptyState(
-                title: t("contactsTasks.noConversationsYet"),
-                systemImage: "bubble.left.and.bubble.right",
-                size: .panel
-            )
-        }
-    }
-
-    /// The record's small print: consent, who added the contact, and who last
-    /// edited it. A contact older than attribution has no names, so it has no
-    /// such lines (#191).
-    private func recordFacts(_ contact: Contact) -> some View {
-        let attribution = contactAttribution(
-            createdByName: contact.created_by_name,
-            createdAt: contact.created_at,
-            updatedByName: contact.updated_by_name,
-            locale: appLocale
-        )
-        let consent = consentLine(
+    private func consent(_ contact: Contact) -> String? {
+        guard contact.consent_source != nil else { return nil }
+        return consentLine(
             consentSource: contact.consent_source,
             consentAt: contact.consent_at,
             consentAttestedBy: contact.consent_attested_by,
             memberName: memberName,
             locale: appLocale
         )
-        let lines = [consent, attribution.added, attribution.edited].compactMap { $0 }
-        return VStack(alignment: .leading, spacing: 2) {
-            ForEach(lines, id: \.self) { line in
-                Text(line)
-            }
-        }
-        .font(.golos(11))
-        .foregroundStyle(BrandColor.muted500)
-        .padding(.horizontal, 15)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// #695: the tags this customer carries, from the workspace's one list.
-    private func tagsRow(_ contact: Contact) -> some View {
-        ContactTagsRow(
-            tags: contact.tags ?? [],
-            available: workspaceTags,
-            onAdd: { tagId, name in
-                runAction {
-                    _ = try await mutations.addTag(
-                        companyId: companyId,
-                        contactId: contact.id,
-                        tagId: tagId,
-                        name: name
-                    )
-                    // A new tag changes the list the picker offers.
-                    if tagId == nil,
-                       let page = try? await mutations.tags(companyId: companyId) {
-                        workspaceTags = page.data
-                    }
-                    refreshKey += 1
-                }
-            },
-            onRemove: { tagId in
-                runAction {
-                    try await mutations.removeTag(
-                        companyId: companyId,
-                        contactId: contact.id,
-                        tagId: tagId
-                    )
-                    refreshKey += 1
-                }
-            }
-        )
-    }
-
-    private var erasureSheet: some View {
-        NavigationStack {
-            Form {
-                Text(t("contactsTasks.customerErasureHint"))
-                if let preview = erasurePreview {
-                    Text(erasureCounts(preview.counts))
-                    if preview.legal_hold {
-                        Text(t("contactsTasks.customerErasureHeld"))
-                    } else {
-                        TextField(t("contactsTasks.customerErasureConfirm"), text: $erasureConfirmation)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                            .disabled(working)
-                    }
-                }
-                if let erasureError { Text(erasureError).foregroundStyle(BrandColor.destructive) }
-                Button(t("contactsTasks.customerErasureAction"), role: .destructive) {
-                    erasureError = nil
-                    working = true
-                    Task {
-                        defer { working = false }
-                        do {
-                            state = .erasure(try await mutations.erase(
-                                companyId: companyId, contactId: contactId, confirmation: erasureConfirmation
-                            ))
-                            showErasure = false
-                        } catch {
-                            erasureError = error.userMessage
-                        }
-                    }
-                }
-                .buttonStyle(.filled(BrandColor.destructive))
-                .disabled(working || erasureConfirmation != "ERASE" || erasurePreview?.legal_hold != false)
-            }
-            .navigationTitle(t("contactsTasks.customerErasureAction"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                SheetDismissAction {
-                    Button(t("common.cancel")) { showErasure = false }.disabled(working)
-                }
-            }
-        }
-        .interactiveDismissDisabled(working)
-        .task {
-            do {
-                let preview = try await mutations.erasure(companyId: companyId, contactId: contactId)
-                if preview.state == "ready" {
-                    erasurePreview = preview
-                } else {
-                    state = .erasure(preview)
-                    showErasure = false
-                }
-            } catch {
-                erasureError = error.userMessage
-            }
-        }
-    }
-
-    private func erasureReceipt(_ receipt: CustomerErasure) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(t(receipt.state == "erased" ? "contactsTasks.customerErasureDone" : "contactsTasks.customerErasureInProgress"))
-                .font(.golos(16, weight: .semibold))
-            if let date = receipt.date {
-                Text(TimestampFormat.exact(date, locale: appLocale))
-            }
-            Text(erasureCounts(receipt.counts))
-            Text(t("contactsTasks.customerErasureKept"))
-            if receipt.state == "erasing" && receipt.legal_hold { Text(t("contactsTasks.customerErasureHeld")) }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(24)
-    }
-
-    private func erasureCounts(_ counts: CustomerErasure.Counts) -> String {
-        t("contactsTasks.customerErasureCounts", [
-            "conversations": String(counts.conversations), "messages": String(counts.messages),
-            "calls": String(counts.calls), "tasks": String(counts.tasks),
-        ])
     }
 }
 
-/// G6 auto-save: writes the field 800ms after the last keystroke (blank
-/// clears — an explicit null on the wire) with a quiet status line the web
-/// renders identically ('Saving…' / 'Saved' / a calm failure sentence). A new
-/// keystroke during a pending save restarts the clock (the debounce task is
-/// cancelled and replaced); the newest value wins.
-@MainActor
-private struct AutosaveField: View {
-    private enum SaveState {
-        case idle, saving, saved, failed
-    }
-
-    let label: String
-    let initial: String
-    let maxLength: Int
-    let placeholder: String
-    let multiline: Bool
-    private let writeField: (String?) async throws -> Void
-
-    @State private var value: String
-    @State private var autosave: DebouncedTextSave
-    @State private var saveState: SaveState = .idle
-
-    @Environment(\.appLocale) private var appLocale
-    @Environment(\.scenePhase) private var scenePhase
-
-    init(
-        label: String,
-        initial: String,
-        maxLength: Int,
-        placeholder: String,
-        multiline: Bool,
-        save: @escaping (String?) async throws -> Void
-    ) {
-        self.label = label
-        self.initial = initial
-        self.maxLength = maxLength
-        self.placeholder = placeholder
-        self.multiline = multiline
-        writeField = save
-        _value = State(initialValue: initial)
-        _autosave = State(initialValue: DebouncedTextSave(initial))
-    }
-
-    var body: some View {
-        // Spec 07 row grammar: a muted label on the left and the value beside it.
-        // The status sits at the end of the row while there is something to say.
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline, spacing: 11) {
-                Text(label)
-                    .font(.golos(11, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted500)
-                    .frame(width: 65, alignment: .leading)
-                TextField(placeholder, text: Binding(
-                    get: { value },
-                    set: { next in
-                        value = String(next.prefix(maxLength))
-                        autosave.schedule(value, save: persist)
-                    }
-                ), axis: multiline ? .vertical : .horizontal)
-                    .font(.golos(13, weight: .medium))
-                    .foregroundStyle(BrandColor.ink)
-                    .lineLimit(multiline ? 3 ... 6 : 1 ... 1)
-                if let statusLine {
-                    Text(statusLine)
-                        .font(.golos(10))
-                        .foregroundStyle(BrandColor.muted500)
-                }
-            }
-            if saveState == .failed {
-                Text(AppStrings.translate(appLocale, "contactsTasks.saveFailed"))
-                    .font(.golos(10))
-                    .foregroundStyle(BrandColor.destructive)
-            }
-        }
-        .frame(minHeight: 26)
-        .padding(.horizontal, 15)
-        .padding(.vertical, 11)
-        .onChange(of: initial) { previous, latest in
-            guard saveState == .idle, value == previous else { return }
-            value = latest
-            autosave = DebouncedTextSave(latest)
-        }
-        .onDisappear { autosave.flush() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background { autosave.flush() }
-        }
-    }
-
-    private func persist(_ value: String) async -> Bool {
-        saveState = .saving
-        do {
-            try await writeField(value.isEmpty ? nil : value)
-            saveState = .saved
-            return true
-        } catch {
-            saveState = .failed
-            return false
-        }
-    }
-
-    private var statusLine: String? {
-        switch saveState {
-        case .idle, .failed: nil
-        case .saving: AppStrings.translate(appLocale, "common.saving")
-        case .saved: AppStrings.translate(appLocale, "common.saved")
-        }
-    }
+/// The Edit form, and what it opens at.
+private struct ContactEditing: Identifiable {
+    let place: ContactPlace?
+    let id = "edit"
 }
 
-// MARK: - #228 contact language (pure, testable)
-
-/// The "follow the workspace" option, naming the language it follows.
-///
-/// A free function rather than an inline string, because this one label carries
-/// the whole three-state semantic: it has to be visibly different from the plain
-/// "English" option beside it, and it has to say WHICH language the workspace
-/// works in, or "same as workspace" is a setting somebody must leave the screen
-/// to understand. An unknown or missing workspace language resolves to English
-/// the same way the send path does, so the label can never come out empty.
-func inheritedLocaleLabel(companyLocale: String?, locale: String? = nil) -> String {
-    // #228: name the language only when it is actually known. Naming English
-    // while the workspace read is in flight, or after it failed, would state a
-    // fact we do not have - and a French workspace being told its default is
-    // English is the exact confusion this control exists to remove. An unnamed
-    // option is vaguer; a wrongly named one is misleading.
-    guard let companyLocale, MessageLocale.all.contains(companyLocale) else {
-        return AppStrings.translate(locale, "contactsTasks.sameAsWorkspace")
-    }
-    return AppStrings.translate(
-        locale,
-        "contactsTasks.sameAsWorkspaceNamed",
-        ["language": MessageLocale.label(companyLocale)]
-    )
-}
-
-// MARK: - #191 record attribution (pure, testable)
-
-/// The two attribution caption lines. `nil` means "render nothing" — the
-/// load-bearing honesty rule for contacts that predate attribution.
-struct ContactAttribution: Equatable {
-    let added: String?
-    let edited: String?
-}
-
-/// #191 record attribution, ported 1:1 from the Android `contactAttribution`
-/// and the web RecordAttribution so the clients never phrase it differently:
-///  - "Added by {name} on Jul 8, 2026" (the date dropped if unparseable),
-///  - "Edited by {name}" only when a DIFFERENT member last edited it.
-/// Both lines are nil when the actor name doesn't resolve — a blank or missing
-/// name renders nothing rather than a faked "Added by unknown".
-func contactAttribution(
-    createdByName: String?,
-    createdAt: String?,
-    updatedByName: String?,
-    calendar: Calendar = .current,
-    // #228: LAST and DEFAULTED, exactly as the Android twin takes it — the
-    // tests that pin the English still pass nothing and still read English,
-    // and the screen passes the reader's language. A required parameter here
-    // would be a compile error in seven test call sites for a translation.
-    locale: String? = nil
-) -> ContactAttribution {
-    let added = createdByName
-        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-        .flatMap { $0.isEmpty ? nil : $0 }
-    let edited = updatedByName
-        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-        .flatMap { $0.isEmpty ? nil : $0 }
-    let addedLine: String? = added.map { name in
-        guard let parsed = parseWireTimestamp(createdAt) else {
-            return AppStrings.translate(
-                locale, "contactsTasks.addedBy", ["who": name]
-            )
-        }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "MMM d, yyyy"
-        return AppStrings.translate(
-            locale,
-            "contactsTasks.addedByOn",
-            ["who": name, "date": formatter.string(from: parsed)]
-        )
-    }
-    let editedLine: String?
-    if let edited, edited != added {
-        editedLine = AppStrings.translate(
-            locale, "contactsTasks.editedBy", ["who": edited]
-        )
-    } else {
-        editedLine = nil
-    }
-    return ContactAttribution(added: addedLine, edited: editedLine)
-}
-
-// MARK: - #205 per-contact call history (pure, testable)
-
-/// One day bucket in the contact's Calls section.
-struct CallDayGroup: Identifiable {
-    let label: String
-    let calls: [Call]
-    var id: String { label }
-}
-
-/// Newest-first day bucket label, ported from the Android `contactCallDayLabel`
-/// (itself the call log's groupByDay/dayLabel): "Today" / "Yesterday" /
-/// "MMM d" (this year) / "MMM d yyyy" (older). Unparseable input buckets under
-/// "Earlier" rather than crashing.
-func contactCallDayLabel(
-    _ iso: String,
-    now: Date = Date(),
-    calendar: Calendar = .current
-) -> String {
-    guard let date = parseWireTimestamp(iso) else { return "Earlier" }
-    if calendar.isDate(date, inSameDayAs: now) { return "Today" }
-    if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
-       calendar.isDate(date, inSameDayAs: yesterday) {
-        return "Yesterday"
-    }
-    let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.calendar = calendar
-    formatter.timeZone = calendar.timeZone
-    formatter.dateFormat = sameYear ? "MMM d" : "MMM d yyyy"
-    return formatter.string(from: date)
-}
-
-/// Newest-first list → ordered day buckets, preserving the API's order within
-/// each bucket. Ported from the Android `groupContactCallsByDay`.
-func groupContactCallsByDay(
-    _ calls: [Call],
-    now: Date = Date(),
-    calendar: Calendar = .current
-) -> [CallDayGroup] {
-    var order: [String] = []
-    var buckets: [String: [Call]] = [:]
-    for call in calls {
-        let label = contactCallDayLabel(call.started_at, now: now, calendar: calendar)
-        if buckets[label] == nil {
-            order.append(label)
-            buckets[label] = [call]
-        } else {
-            buckets[label]?.append(call)
-        }
-    }
-    return order.map { CallDayGroup(label: $0, calls: buckets[$0] ?? []) }
-}
-
-// MARK: - #205 Calls section (view)
-
-/// The contact-detail's generic section scaffold (#205, mirrors the Android
-/// ContactCallsSection.kt `ContactSection`): a section header over slotted
-/// content. Calls is the first tenant; per-contact tasks and activity slot in
-/// later with the same shape — build against this, not the calls instance.
-// #324: internal rather than private so ContactTimelineSection can use the
-// same section chrome instead of growing a second one that drifts.
-struct ContactSection<Content: View>: View {
-    let title: String
-    var count: Int? = nil
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(label: title, count: count)
-            content
-        }
-    }
-}
-
-/// The contact's call history (#205): GET /v1/calls?contact_id=<id>
-/// newest-first, day-grouped in the call log's grammar, missed calls in the
-/// amber treatment (the iOS call log's actionable-miss color — CallsView uses
-/// overdueAmber, not coral), voicemail playable inline, tap-through to the
-/// conversation. iOS has no StoreCache, so this is a load-on-appear with a
-/// loading state (the current iOS calls pattern); call.updated realtime +
-/// reconnect revalidate the first page, mirroring CallsView.
-@MainActor
-private struct ContactCallsSection: View {
-    let graph: AppGraph
-    let companyId: String
-    let contactId: String
-    let onOpenConversation: ((_ conversationId: String) -> Void)?
-    /// #740: the Calls tab names the list, so it draws no heading of its own.
-    var showsHeading = true
-
-    @State private var showAll = false
-    @State private var state: LoadState<[Call]> = .loading
-    @State private var nextCursor: String?
-    @State private var loadingMore = false
-    @State private var refreshKey = 0
-
-    @Environment(\.appLocale) private var appLocale
-
-    private var service: CallsService { CallsService(api: graph.api) }
-
-    var body: some View {
-        Group {
-            if showsHeading {
-                ContactSection(title: AppStrings.translate(appLocale, "contactsTasks.callsSection")) {
-                    content
-                }
-            } else {
-                content
-            }
-        }
-        .task(id: "\(contactId)|\(refreshKey)") { await reload() }
-        // Realtime: the calls table's DB trigger broadcasts call.updated
-        // (ID-only) on every session change — refetch the first page; ditto
-        // after a socket re-join. Same pattern as CallsView.
-        .task(id: contactId) {
-            for await event in await graph.realtime.events()
-                where event.event == "call.updated" {
-                refreshKey += 1
-            }
-        }
-        .task(id: contactId) {
-            for await _ in await graph.realtime.reconnected() {
-                refreshKey += 1
-            }
-        }
-        // #215 Part A: refetch this contact's calls on foreground so a
-        // call.updated missed while backgrounded self-heals.
-        .resyncOnForeground { refreshKey += 1 }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        switch state {
-        case .loading:
-            HStack {
-                Spacer()
-                ProgressView().controlSize(.small)
-                Spacer()
-            }
-            .padding(.vertical, 12)
-        case .failed(let message):
-            LoadError(message: message, variant: .inline) { refreshKey += 1 }
-                .padding(.horizontal, 6)
-        case .ready(let calls):
-            if calls.isEmpty {
-                // The quiet one-line empty state.
-                Text(AppStrings.translate(appLocale, "contactsTasks.noCallsYet"))
-                    .font(.golos(12.5))
-                    .foregroundStyle(BrandColor.muted500)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 6)
-            } else {
-                // #740: the first few calls, with "Show all" for the rest.
-                readyList(
-                    groupContactCallsByDay(cappedContactRows(calls, showAll: showAll)),
-                    total: calls.count,
-                    shown: cappedContactRows(calls, showAll: showAll).count
-                )
-            }
-        }
-    }
-
-    /// D64: "Make a task" on an answered call that landed in a conversation.
-    private func makeTaskButton(for call: Call) -> AnyView? {
-        guard call.outcome == CallOutcome.answered,
-              let conversationId = call.conversation_id
-        else { return nil }
-        return AnyView(
-            CallTaskButton(
-                graph: graph,
-                companyId: companyId,
-                conversationId: conversationId,
-                callerName: callerDisplayName(call, locale: appLocale),
-                callId: call.id
-            )
-        )
-    }
-
-    private func readyList(_ groups: [CallDayGroup], total: Int, shown: Int) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(groups) { group in
-                SectionHeader(label: group.label, count: group.calls.count)
-                    .padding(.top, group.id == groups.first?.id ? 4 : 10)
-                PaperCard {
-                    ForEach(group.calls, id: \.id) { call in
-                        ContactCallRow(
-                            call: call,
-                            service: service,
-                            companyId: companyId,
-                            onOpen: openAction(for: call),
-                            makeTask: makeTaskButton(for: call)
-                        )
-                        if call.id != group.calls.last?.id {
-                            RowDivider().padding(.leading, 42)
-                        }
-                    }
-                }
-            }
-            if shown < total {
-                HStack {
-                    Spacer()
-                    Button(
-                        AppStrings.translate(
-                            appLocale,
-                            "contactsTasks.showAll",
-                            ["count": String(total)]
-                        )
-                    ) { showAll = true }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                    Spacer()
-                }
-                .padding(.top, 8)
-            } else if nextCursor != nil {
-                HStack {
-                    Spacer()
-                    if loadingMore {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Button(
-                            AppStrings.translate(appLocale, "contactsTasks.showMore")
-                        ) { loadMore() }
-                            .buttonStyle(.secondary)
-                            .controlSize(.small)
-                    }
-                    Spacer()
-                }
-                .padding(.top, 8)
-            }
-        }
-    }
-
-    /// Extracted with an explicit type — the same swiftc type-checker guard the
-    /// call log's CallsView.openAction(for:) documents.
-    private func openAction(for call: Call) -> (@MainActor () -> Void)? {
-        guard let id = call.conversation_id, let onOpenConversation else { return nil }
-        return { onOpenConversation(id) }
-    }
-
-    /// Reuse the shipped GET /v1/calls?contact_id= filter directly. The calls
-    /// backend's typed `CallsService.calls()` doesn't thread contact_id and its
-    /// file is owned elsewhere, so issue the read here rather than change it —
-    /// same envelope (Page<Call>), same #106 SQL access filtering server-side.
-    private func fetchCalls(cursor: String?) async throws -> Page<Call> {
-        try await graph.api.get(
-            "/v1/calls",
-            query: [
-                "contact_id": contactId,
-                "cursor": cursor,
-                "limit": "25",
-            ],
-            companyId: companyId
-        )
-    }
-
-    private func reload() async {
-        do {
-            let page = try await fetchCalls(cursor: nil)
-            nextCursor = page.next_cursor
-            state = .ready(page.data)
-        } catch {
-            if case .ready = state {
-                // Keep the stale list on a quiet refetch failure.
-            } else {
-                state = .failed(error.userMessage)
-            }
-        }
-    }
-
-    private func loadMore() {
-        guard let cursor = nextCursor, !loadingMore else { return }
-        loadingMore = true
-        Task {
-            defer { loadingMore = false }
-            do {
-                let page = try await fetchCalls(cursor: cursor)
-                nextCursor = page.next_cursor
-                if case .ready(let existing) = state {
-                    let seen = Set(existing.map(\.id))
-                    state = .ready(existing + page.data.filter { !seen.contains($0.id) })
-                }
-            } catch {
-                // Keep what's loaded; the button stays.
-            }
-        }
-    }
-}
-
-/// One call row in the detail's Calls section. Grammar REPLICATED from the call
-/// log's row (CallsView.CallRow) minus the avatar and caller name — the whole
-/// screen is this contact, so the outcome line leads. The reused pure helpers
-/// (`callOutcomeLabel`, `isActionableMiss`, `relativeTime`) are the call log's
-/// own module-internal functions.
-@MainActor
-private struct ContactCallRow: View {
-    @Environment(\.appLocale) private var appLocale
-    let call: Call
-    let service: CallsService
-    let companyId: String
-    let onOpen: (@MainActor () -> Void)?
-    /// D64: "Make a task", offered on an answered call that has a conversation.
-    var makeTask: AnyView?
-
-    private var directionIcon: String { callDirectionSymbol(call) }
-
-    private var metaColor: Color {
-        isActionableMiss(call) ? BrandColor.destructive : BrandColor.muted500
-    }
-
-    private var showsVoicemail: Bool {
-        call.outcome == CallOutcome.voicemail && (call.voicemail_seconds ?? 0) > 0
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 11) {
-                Image(systemName: directionIcon)
-                    .font(.scaled(IconSize.standard, weight: .medium))
-                    .foregroundStyle(metaColor)
-                    .frame(width: 20)
-                Text(callOutcomeLabel(call, locale: appLocale))
-                    .font(.golos(13, weight: isActionableMiss(call) ? .semibold : .regular))
-                    .foregroundStyle(isActionableMiss(call) ? BrandColor.destructive : BrandColor.ink)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                Text(relativeTime(call.started_at))
-                    .exactTime(call.started_at)
-                    .font(.golos(11))
-                    .foregroundStyle(BrandColor.muted300)
-                    .monospacedDigit()
-                if let makeTask { makeTask }
-            }
-            .padding(.horizontal, 15)
-            .padding(.top, 11)
-            .padding(.bottom, showsVoicemail ? 6 : 11)
-            if showsVoicemail {
-                VoicemailPlayerRow(
-                    service: service,
-                    companyId: companyId,
-                    sessionId: call.call_session_id,
-                    seconds: call.voicemail_seconds ?? 0,
-                    storedTranscript: voicemailWords(call)
-                )
-                .padding(.leading, 42)
-                .padding(.trailing, 15)
-                .padding(.bottom, 12)
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { onOpen?() }
-    }
-}
-
-/// The words on a voicemail row, or nil when there is nothing worth showing.
-private func voicemailWords(_ call: Call) -> String? {
-    guard let text = call.voicemail_transcript, !text.isBlank else { return nil }
-    return text
-}
-
-// MARK: - Previews
-
-private func previewDetailContact(optedOut: Bool) -> Contact {
+private func previewContact() -> Contact {
     Contact(
         id: "ct1",
         phone_e164: "+14165550134",
@@ -1925,21 +701,16 @@ private func previewDetailContact(optedOut: Bool) -> Contact {
         consent_source: ConsentSource.inboundSms,
         consent_at: "2026-07-08T14:00:00Z",
         consent_attested_by: nil,
-        // #393: nil means a first text here would still carry the signature.
         first_identification_sent_at: nil,
         deleted_at: nil,
         created_at: "2026-07-08T14:00:00Z",
         updated_at: "2026-07-10T09:00:00Z",
-        opted_out: optedOut,
-        last_activity_at: "2026-07-15T18:00:00Z",
-        created_by_user_id: "u1",
-        created_by_name: "Dana Fields",
-        updated_by_user_id: "u2",
-        updated_by_name: "Sam Rivera"
+        opted_out: false,
+        last_activity_at: "2026-07-15T18:00:00Z"
     )
 }
 
-#Preview("Contact detail — ready") {
+#Preview("Contact") {
     NavigationStack {
         ContactDetailView(
             graph: AppGraph(),
@@ -1948,31 +719,6 @@ private func previewDetailContact(optedOut: Bool) -> Contact {
             onOpenConversation: { _ in },
             onComposeNew: { _ in }
         )
-        .readyBody(previewDetailContact(optedOut: false))
-        // The catalogue, read at English explicitly: a preview has no
-        // environment above it to carry a reader's locale.
-        .navigationTitle(
-            AppStrings.translate(MessageLocale.en, "contactsTasks.contactHeading")
-        )
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-#Preview("Contact detail — opted out") {
-    NavigationStack {
-        ContactDetailView(
-            graph: AppGraph(),
-            companyId: "preview-co",
-            contactId: "ct1",
-            onOpenConversation: nil,
-            onComposeNew: nil
-        )
-        .readyBody(previewDetailContact(optedOut: true))
-        // The catalogue, read at English explicitly: a preview has no
-        // environment above it to carry a reader's locale.
-        .navigationTitle(
-            AppStrings.translate(MessageLocale.en, "contactsTasks.contactHeading")
-        )
-        .navigationBarTitleDisplayMode(.inline)
+        .readyBody(previewContact())
     }
 }

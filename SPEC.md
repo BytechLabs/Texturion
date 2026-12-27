@@ -107,7 +107,7 @@ GitHub Actions (Linux CI): typecheck, lint, vitest, build, wrangler deploy on ma
   - The Worker talks to Supabase with **supabase-js over HTTP using the `sb_secret_` key** (not the legacy service_role JWT); zero Postgres connections consumed. If raw SQL is ever required, Supavisor transaction mode on port 6543 — but the MVP uses PostgREST RPC (`security definer` SQL functions) for the multi-statement transactional paths (threading, send-gating).
 - **Telnyx** — number search/orders, per-company messaging profiles, SMS/MMS, 10DLC registration, webhooks.
 - **Stripe** — subscription-mode Checkout, Billing Meters, hosted portal (payment methods/invoices/cancellation only), Stripe Tax, Smart Retries.
-- **Resend** — all transactional email, including product notifications, billing, registration and team invites. Supabase Auth uses Resend SMTP for its own messages.
+- **Resend and Amazon SES** — all email. Email goes through Amazon once it is set up, with Resend behind it (D266, docs/deploy/12-amazon-email.md). Supabase Auth uses Resend SMTP for its own messages, such as sign-in codes.
 - **PostHog** (`posthog-node` in the API Worker and the call Durable Object, `posthog-js` and `posthog-node` in the web app, `posthog-android` and `posthog-ios` in the apps) for exceptions, health events and product events — with the PII policy in §10. What is sent, and what PostHog does with it, is `docs/MONITORING.md` (D146).
 - **No-server rule:** all time-based work (grace-period release, webhook sweeping, usage re-reporting, registration polling) runs on **Workers Cron Triggers** in `apps/api` (§11). **Cloudflare Queues is explicitly not used in MVP** (D11): the `waitUntil` + `webhook_events` ledger + sweeper cron pattern is sufficient at MVP scale.
 

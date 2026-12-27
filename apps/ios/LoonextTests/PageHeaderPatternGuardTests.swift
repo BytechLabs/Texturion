@@ -12,7 +12,8 @@ import XCTest
 ///      unless named below.
 /// P-2  the exceptions are closed: an entry that no longer matches fails.
 /// P-3  every exception gives a reason.
-/// P-4  each of the five tabs titles itself with `ScreenTitle`.
+/// P-4  each tab titles itself with `ScreenTitle`, but for the inbox: the row over it says
+///      where somebody is, so its heading is the picker of what is shown.
 final class PageHeaderPatternGuardTests: XCTestCase {
     private static let ownTitle = "hand-built page title"
     private static let ownCircle = "hand-built 44pt paper circle"
@@ -39,7 +40,6 @@ final class PageHeaderPatternGuardTests: XCTestCase {
         "Features/Calls/CallsView.swift",
         "Features/Contacts/ContactsTab.swift",
         "Features/ForYou/ForYouPage.swift",
-        "Features/Inbox/InboxTab.swift",
         "Features/Tasks/TasksTab.swift",
     ]
 
@@ -71,5 +71,12 @@ final class PageHeaderPatternGuardTests: XCTestCase {
                 "\(tab) draws its title with ScreenTitle, once"
             )
         }
+        func source(_ path: String) throws -> String {
+            UiPatternScan.stripComments(
+                try String(contentsOf: base.appendingPathComponent(path), encoding: .utf8)
+            )
+        }
+        XCTAssertTrue(try source("Features/Inbox/InboxTab.swift").contains(#"title: t("inbox.title")"#))
+        XCTAssertTrue(try source("Support/ListFilterHeader.swift").contains(".accessibilityAddTraits(.isHeader)"))
     }
 }

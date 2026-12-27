@@ -137,12 +137,12 @@ describe("a row", () => {
   it("leaves people out when there is only one", async () => {
     server.open = [task("a")];
     renderList();
-    await expect(screen.findByText("Assign")).resolves.toBeDefined();
+    await expect(screen.findByRole("button", { name: "Assign someone" })).resolves.toBeDefined();
     cleanup();
     team.members = [DANA];
     renderList();
     await screen.findByText("Task a");
-    expect(screen.queryByText("Assign")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Assign someone" })).toBeNull();
   });
 });
 

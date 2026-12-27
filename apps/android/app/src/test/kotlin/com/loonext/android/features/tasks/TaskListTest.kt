@@ -12,6 +12,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -24,6 +25,7 @@ import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.TaskContact
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.model.TaskProfile
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.keepPicture
 import com.loonext.android.ui.common.onAPhoneIn
@@ -44,7 +46,6 @@ internal val noTaskRowActions = TaskRowActions(
     memberName = { null },
     onOpen = {},
     onToggleDone = { _, _ -> },
-    onAssign = {},
     onToggleSelected = {},
     menu = { _, _, _ -> },
 )
@@ -61,9 +62,12 @@ class TaskListTest {
     private val happened = mutableListOf<String>()
     private var showDone by mutableStateOf(false)
 
-    private fun task(id: String, daysAway: Long? = null, street: String? = null, customer: String? = null, done: Boolean = false) = Task(
+    private fun task(
+        id: String, daysAway: Long? = null, street: String? = null, customer: String? = null, done: Boolean = false, people: List<String> = emptyList(),
+    ) = Task(
         id = id, company_id = "c1", title = "Task $id", due_on = daysAway?.let { now.toLocalDate().plusDays(it).toString() },
         addr_street = street, contact = customer?.let { TaskContact(id = "p1", name = it) }, done = done,
+        assignee_ids = people, assignees = people.map { TaskProfile(it, "Sam Okafor") },
         created_by_user_id = "u1", created_at = "2026-01-01T00:00:00Z", updated_at = "2026-01-01T00:00:00Z",
     )
 
@@ -102,7 +106,6 @@ class TaskListTest {
                             memberName = { null },
                             onOpen = { happened += "open ${it.id}" },
                             onToggleDone = { task, isDone -> happened += "done ${task.id} $isDone" },
-                            onAssign = { happened += "assign ${it.id}" },
                             onToggleSelected = { happened += "pick ${it.id}" },
                             menu = { _, _, _ -> },
                         ),
@@ -163,18 +166,25 @@ class TaskListTest {
     }
 
     @Test
-    fun `the row, its circle and its people are three controls`() {
+    fun `the row and its circle are two controls`() {
         show(task("a"))
         compose.onNode(hasText("Task a")).performClick()
         compose.onNodeWithContentDescription("Mark done").performClick()
-        compose.onNodeWithText("Assign").performClick()
-        assertEquals(listOf("open a", "done a true", "assign a"), happened)
+        assertEquals(listOf("open a", "done a true"), happened)
+    }
+
+    @Test
+    fun `a row says who has it, and nothing when nobody does`() {
+        show(task("a"), task("b", people = listOf("usr_2")))
+        compose.onAllNodesWithText("Assign").assertCountEquals(0)
+        compose.onAllNodesWithText("Unassigned").assertCountEquals(0)
+        compose.onAllNodes(hasContentDescription("Sam Okafor", substring = true)).assertCountEquals(1)
     }
 
     @Test
     fun `people are left out when there is only one`() {
-        show(task("a"), showPeople = false)
-        compose.onAllNodesWithText("Assign").assertCountEquals(0)
+        show(task("a", people = listOf("usr_2")), showPeople = false)
+        compose.onAllNodes(hasContentDescription("Sam Okafor", substring = true)).assertCountEquals(0)
     }
 
     @Test

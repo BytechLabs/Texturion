@@ -61,7 +61,6 @@ enum InboxStrings {
             "inbox.searchPlaceholder": "Search name, number or address",
             "inbox.searchAria": "Search",
             "inbox.clearSearchAria": "Clear search",
-            "inbox.statusTablistAria": "Conversation status",
             "inbox.segmentOpen": "Open",
             "inbox.segmentMine": "Mine",
             "inbox.segmentAll": "All",
@@ -79,11 +78,8 @@ enum InboxStrings {
             "inbox.chipClearFilters": "Clear filters",
             "inbox.filterAction": "Filter",
             "inbox.filterActionCount": "Filters: {count} on",
-            "inbox.viewsMenu": "Views",
-            "inbox.viewsMenuAria": "Views: {current}",
-            "inbox.viewsSaveCurrent": "Save these filters as a view…",
+            "inbox.viewsSaveCurrent": "Save these filters",
             "inbox.viewsManage": "Manage views",
-            "inbox.viewsNone": "No saved views yet.",
             "inbox.filterMe": "Me",
             "inbox.clearAll": "Clear all",
             "inbox.removeFilterAria": "Remove {label} filter",
@@ -217,7 +213,6 @@ enum InboxStrings {
             "inbox.scheduledGoingOut": "Going out",
             "inbox.scheduledWaiting": "Waiting",
             "inbox.scheduledThisConversation": "This conversation",
-            "inbox.done": "Done",
 
             // --- First-run guidance (#476 GettingStartedCard.swift) ----------------------
             //
@@ -482,7 +477,6 @@ enum InboxStrings {
             "inbox.searchPlaceholder": "Chercher un nom, un numéro ou une adresse",
             "inbox.searchAria": "Rechercher",
             "inbox.clearSearchAria": "Effacer la recherche",
-            "inbox.statusTablistAria": "Statut des conversations",
             "inbox.segmentOpen": "Ouvertes",
             "inbox.segmentMine": "Les miennes",
             "inbox.segmentAll": "Toutes",
@@ -500,11 +494,8 @@ enum InboxStrings {
             "inbox.chipClearFilters": "Effacer les filtres",
             "inbox.filterAction": "Filtrer",
             "inbox.filterActionCount": "Filtres : {count} actifs",
-            "inbox.viewsMenu": "Vues",
-            "inbox.viewsMenuAria": "Vues : {current}",
-            "inbox.viewsSaveCurrent": "Enregistrer ces filtres comme vue…",
+            "inbox.viewsSaveCurrent": "Enregistrer ces filtres",
             "inbox.viewsManage": "Gérer les vues",
-            "inbox.viewsNone": "Aucune vue enregistrée pour l'instant.",
             "inbox.filterMe": "Moi",
             "inbox.clearAll": "Tout effacer",
             "inbox.removeFilterAria": "Retirer le filtre {label}",
@@ -633,7 +624,6 @@ enum InboxStrings {
             "inbox.scheduledGoingOut": "À envoyer",
             "inbox.scheduledWaiting": "En attente",
             "inbox.scheduledThisConversation": "Cette conversation",
-            "inbox.done": "Terminé",
 
             // --- First-run guidance (#476 GettingStartedCard.swift) ----------------------
             "inbox.startedOwnerTitle": "Premiers pas",

@@ -468,6 +468,7 @@ object TaskActionId {
     const val COPY_LINK = "copy-link"
     const val DONE = "done"
     const val DUE = "due"
+    const val ASSIGN = "assign"
     const val CONFIRMED = "confirmed"
     const val LINK = "link"
     const val REMOVE_CUSTOMER = "remove-customer"
@@ -508,6 +509,8 @@ data class TaskActionsInput(
     /** False on the task's own screen, which has the due date itself, and while a visit is the date. */
     val canMoveDue: Boolean = true,
     val hasDue: Boolean = false,
+    /** False on the task's own screen, which has its people itself, and where there is nobody else. */
+    val canAssign: Boolean = false,
     /** Whether the customer confirmed. Null where that can't be changed. */
     val confirmed: Boolean? = null,
     /** Whether this member hears of changes. Null where that can't be changed. */
@@ -532,6 +535,10 @@ fun taskActions(input: TaskActionsInput): List<RecordAction> = listOf(
         submenu = DueChoice.entries
             .filter { it != DueChoice.Remove || input.hasDue }
             .map { RecordSubAction(it.name, labelKey = it.labelKey) },
+    ),
+    RecordAction(
+        TaskActionId.ASSIGN, "contactsTasks.assignPeople", ActionGroup.STATE,
+        allowed = input.hasAccess && input.canAssign,
     ),
     RecordAction(
         TaskActionId.CONFIRMED, "contactsTasks.customerConfirmed", ActionGroup.STATE,

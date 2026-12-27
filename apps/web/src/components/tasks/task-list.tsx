@@ -157,7 +157,7 @@ function TaskSection({
             key={task.id}
             task={task}
             clock={clock}
-            underHeading={group === "today" || group === "tomorrow"}
+            underHeading={group === "overdue" || group === "today" || group === "tomorrow"}
             selected={selection && selection.has(task.id)}
             {...row}
           />
@@ -256,7 +256,7 @@ function TaskRowView({
     <RecordContextMenu actions={actions}>
       <li
         className={cn(
-          "group/task relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-app-ctrl px-2 py-2 transition-colors duration-150 ease-out hover:bg-app-hover md:grid-cols-[auto_minmax(0,1fr)_auto_auto]",
+          "group/task relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-app-ctrl px-2 py-2 transition-colors duration-150 ease-out hover:bg-app-hover data-[state=open]:bg-app-hover md:grid-cols-[auto_minmax(0,1fr)_auto_auto]",
           selected && PICKED_ROW_CLASS,
         )}
       >

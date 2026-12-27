@@ -61,7 +61,12 @@ vi.mock("@/components/shell/conversations-navigation", () => ({ ConversationsNav
 vi.mock("@/components/thread/conversation-actions", () => ({
   useConversationActions: () => ({ actions: [], dialogs: null }),
 }));
-vi.mock("./filter-bar", () => ({ FilterBar: () => null }));
+// The header's own controls have a test of their own.
+vi.mock("./filter-bar", () => ({
+  FilterBar: ({ menu, primary, picking }: { menu: React.ReactNode; primary: React.ReactNode; picking: boolean }) => (
+    <div style={picking ? { visibility: "hidden" } : undefined}>{menu}{primary}</div>
+  ),
+}));
 vi.mock("./getting-started-card", () => ({ GettingStartedCard: () => null }));
 vi.mock("./search-results", () => ({ SearchResults: () => <p>Results</p> }));
 vi.mock("./empty-states", () => ({
