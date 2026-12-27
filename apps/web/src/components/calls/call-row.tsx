@@ -107,7 +107,7 @@ export function CallRow({
   // Playing it makes it heard, and the player must not go while it plays.
   const [opened, setOpened] = useState(fresh);
   if (fresh && !opened) setOpened(true);
-  const plays = fresh || opened;
+  const plays = opened && !blocked;
   const body = (
     <>
       <span
