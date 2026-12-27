@@ -259,7 +259,7 @@ object InboxStrings : AppStrings.Section {
             "Open a conversation and reply. It goes out from the business number, and the whole crew can see it.",
         "inbox.startedMemberNoteLabel" to "Leave a note for the crew",
         "inbox.startedMemberNoteHint" to
-            "Switch the composer to Note. Notes stay inside the app. The customer never sees them.",
+            "Switch the message box to Note. Notes stay inside the app. The customer never sees them.",
         "inbox.startedMemberDoneLabel" to "Mark something done",
         "inbox.startedMemberDoneHint" to
             "Tick a message off when it is handled, so the rest of the crew knows nobody needs to chase it.",

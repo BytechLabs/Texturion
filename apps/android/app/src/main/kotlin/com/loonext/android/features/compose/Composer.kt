@@ -100,7 +100,6 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
@@ -1974,9 +1973,7 @@ fun FileChipsRow(
 data class TemplateUse(val templateId: String, val body: String)
 
 /**
- * Saved-replies picker (spec 09): radius-30 canvas sheet, Bricolage header,
- * paper search pill, template rows in a PaperCard with Insert pills.
- * Search over GET /v1/templates, tap anywhere on a row to insert.
+ * Saved-replies picker: press a row to put it in the message box.
  */
 @Composable
 fun TemplatePickerSheet(
@@ -2079,16 +2076,6 @@ fun TemplatePickerSheet(
                                 }
                             }
                         }
-                        Text(
-                            t("thread.templateHint"),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                .copy(alpha = 0.75f),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 14.dp),
-                        )
                     }
                 }
             }
@@ -2098,54 +2085,36 @@ fun TemplatePickerSheet(
 }
 
 
-/** One saved reply: bold title, two-line muted preview, Insert pill. */
+/** One saved reply. The row puts it in the message box. */
 @Composable
 private fun TemplateRow(
     template: Template,
     onPick: () -> Unit,
 ) {
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onPick)
             .padding(horizontal = 15.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.Top,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                template.name,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-            )
-            Text(
-                MergeFields.nameMergeFields(template.body, LocalAppLocale.current),
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-        Spacer(Modifier.width(11.dp))
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            Text(
-                t("thread.insert"),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-            )
-        }
+        Text(
+            template.name,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+        )
+        Text(
+            MergeFields.nameMergeFields(template.body, LocalAppLocale.current),
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp),
+        )
     }
 }
 

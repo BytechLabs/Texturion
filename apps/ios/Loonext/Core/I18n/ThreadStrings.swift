@@ -431,10 +431,7 @@ enum ThreadStrings {
             "thread.savedReplies": "Saved replies",
             "thread.noTemplates": "No saved replies yet. Add them in Settings.",
             "thread.nothingMatches": "Nothing matches.",
-            "thread.templateHint":
-                "Type / in the composer to open these inline. They are shared with the crew.",
             "thread.searchTemplates": "Search saved replies…",
-            "thread.insert": "Insert",
 
             // --- Send later (#233 / #539) --------------------------------------------------
             "thread.sendAt": "Send at",
@@ -1259,11 +1256,7 @@ enum ThreadStrings {
             "thread.savedReplies": "Réponses enregistrées",
             "thread.noTemplates": "Aucune réponse enregistrée. Ajoutez-en dans les paramètres.",
             "thread.nothingMatches": "Aucun résultat.",
-            "thread.templateHint":
-                "Tapez / dans la zone de rédaction pour les ouvrir. Ils sont partagés avec "
-                + "l'équipe",
             "thread.searchTemplates": "Rechercher dans les réponses enregistrées…",
-            "thread.insert": "Insérer",
 
             // --- Send later (#233 / #539) --------------------------------------------------
             "thread.sendAt": "Envoyer à",

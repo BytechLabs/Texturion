@@ -114,7 +114,7 @@ export function TemplatePicker({
           {renderEmptyList()}
         </CommandEmpty>
         {rows.length > 0 && (
-          <CommandGroup heading={t("thread.savedReplies")}>
+          <CommandGroup>
             {rows.map((template) => (
               <CommandItem
                 key={template.id}

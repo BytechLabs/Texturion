@@ -32,7 +32,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import com.loonext.android.core.model.Template
 import com.loonext.android.features.compose.NewConversationScreen
+import com.loonext.android.features.compose.TemplatePickerSheet
 import com.loonext.android.features.thread.EditNoteSheet
 import com.loonext.android.features.thread.MessageActionsSheet
 import com.loonext.android.features.thread.PendingBubble
@@ -743,6 +745,23 @@ class IssueEvidenceScreenshotTest {
                 blocked = false, onClick = {},
             )
         }
+    }
+
+    @Test fun `saved replies are rows to press`() = shoot("saved-replies", dark = false, afterShow = {
+        waitForText("Running late")
+        for (name in listOf("On my way", "Quote follow-up", "Running late")) compose.onNode(hasText(name) and hasClickAction()).assertExists()
+    }) {
+        TemplatePickerSheet(
+            loadTemplates = {
+                val day = "2026-07-15T18:00:00Z"
+                listOf(
+                    Template(id = "1", name = "On my way", body = "On my way now, should be there in about 20 minutes.", created_at = day, updated_at = day),
+                    Template(id = "2", name = "Quote follow-up", body = "Just checking in on the quote we sent over. Any questions I can answer?", created_at = day, updated_at = day),
+                    Template(id = "3", name = "Running late", body = "Running about 30 minutes behind today, sorry. Still want me to come by?", created_at = day, updated_at = day),
+                )
+            },
+            onPick = { _, _ -> }, onDismiss = {},
+        )
     }
 
     // --- 5. settings-search -----------------------------------------------------------

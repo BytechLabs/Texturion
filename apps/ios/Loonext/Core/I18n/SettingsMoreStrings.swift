@@ -1192,7 +1192,7 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.auditExported": "Audit log saved",
     "settingsMore.sectionPayments": "Getting paid",
     "settingsMore.sectionTeam": "Team",
-    "settingsMore.sectionTemplates": "Templates & tags",
+    "settingsMore.sectionTemplates": "Saved replies and tags",
     "settingsMore.sectionUsage": "Usage",
     "settingsMore.searchPlaceholder": "Search settings",
     "settingsMore.searchClear": "Clear search",
@@ -1258,7 +1258,7 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.auditExported": "Journal d'audit enregistré",
     "settingsMore.sectionPayments": "Encaisser les paiements",
     "settingsMore.sectionTeam": "Équipe",
-    "settingsMore.sectionTemplates": "Modèles et étiquettes",
+    "settingsMore.sectionTemplates": "Réponses enregistrées et étiquettes",
     "settingsMore.sectionUsage": "Utilisation",
     "settingsMore.searchPlaceholder": "Rechercher dans les paramètres",
     "settingsMore.searchClear": "Effacer la recherche",
@@ -1607,49 +1607,47 @@ private let settingsMoreIosTagsFr: [String: String] = [
 ]
 
 private let settingsMoreIosTemplatesEn: [String: String] = [
-    "settingsMore.createTemplate": "Create template",
+    "settingsMore.createTemplate": "Save reply",
     "settingsMore.deleteTemplateBody":
-        "It disappears from the composer's Templates picker for the whole "
-        + "crew. This can't be undone.",
+        "It disappears for the whole team. This can't be undone.",
     "settingsMore.deleteTemplateTitle": "Delete \"{name}\"?",
-    "settingsMore.editTemplate": "Edit template",
+    "settingsMore.editTemplate": "Edit saved reply",
     "settingsMore.keepIt": "Keep it",
-    "settingsMore.newTemplate": "New template",
+    "settingsMore.newTemplate": "New saved reply",
     "settingsMore.noTemplatesYet":
-        "No templates yet. Save a reply you type all the time.",
+        "No saved replies yet. Save one you type all the time.",
     "settingsMore.previewFor": "Preview for {name}",
     "settingsMore.templateCategory": "Category (optional)",
-    "settingsMore.templateCreated": "Template created.",
-    "settingsMore.templateDeleted": "Template deleted.",
+    "settingsMore.templateCreated": "Reply saved.",
+    "settingsMore.templateDeleted": "Saved reply deleted.",
     "settingsMore.templateMessage": "Message",
     "settingsMore.templateMessageSample": "On our way. See you in about 20 minutes.",
     "settingsMore.templateName": "Name",
     "settingsMore.templateNameSample": "On my way",
-    "settingsMore.templateSaved": "Template saved.",
+    "settingsMore.templateSaved": "Reply saved.",
 ]
 
 private let settingsMoreIosTemplatesFr: [String: String] = [
-    "settingsMore.createTemplate": "Créer le modèle",
+    "settingsMore.createTemplate": "Enregistrer la réponse",
     "settingsMore.deleteTemplateBody":
-        "Il disparaît du sélecteur Modèles du composeur pour toute "
-        + "l'équipe. Cette action est irréversible.",
+        "Elle disparaît pour toute l'équipe. Cette action est irréversible.",
     "settingsMore.deleteTemplateTitle": "Supprimer « {name} » ?",
-    "settingsMore.editTemplate": "Modifier le modèle",
+    "settingsMore.editTemplate": "Modifier la réponse enregistrée",
     "settingsMore.keepIt": "Le garder",
-    "settingsMore.newTemplate": "Nouveau modèle",
+    "settingsMore.newTemplate": "Nouvelle réponse enregistrée",
     "settingsMore.noTemplatesYet":
-        "Aucun modèle pour l'instant. Enregistrez une réponse que vous "
-        + "écrivez tout le temps.",
+        "Aucune réponse enregistrée pour l'instant. Enregistrez celle que "
+        + "vous écrivez tout le temps.",
     "settingsMore.previewFor": "Aperçu pour {name}",
     "settingsMore.templateCategory": "Catégorie (facultatif)",
-    "settingsMore.templateCreated": "Modèle créé.",
-    "settingsMore.templateDeleted": "Modèle supprimé.",
+    "settingsMore.templateCreated": "Réponse enregistrée.",
+    "settingsMore.templateDeleted": "Réponse enregistrée supprimée.",
     "settingsMore.templateMessage": "Message",
     "settingsMore.templateMessageSample":
         "Nous sommes en route. On arrive dans une vingtaine de minutes.",
     "settingsMore.templateName": "Nom",
     "settingsMore.templateNameSample": "En route",
-    "settingsMore.templateSaved": "Modèle enregistré.",
+    "settingsMore.templateSaved": "Réponse enregistrée.",
 ]
 
 private let settingsMoreIosGreetingEn: [String: String] = [

@@ -1686,24 +1686,16 @@ struct TemplatePickerSheet: View {
                                 Button {
                                     onPick(template.body, template.id)
                                 } label: {
-                                    HStack(alignment: .top, spacing: 11) {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(template.name)
-                                                .font(.golos(13.5, weight: .bold))
-                                                .foregroundStyle(BrandColor.ink)
-                                            Text(MergeFields.nameMergeFields(template.body, locale: appLocale))
-                                                .font(.golos(12))
-                                                .foregroundStyle(BrandColor.muted600)
-                                                .lineLimit(2)
-                                        }
-                                        Spacer(minLength: 11)
-                                        Text(t("thread.insert"))
-                                            .font(.golos(11, weight: .semibold))
-                                            .foregroundStyle(BrandColor.muted900)
-                                            .padding(.horizontal, 13)
-                                            .padding(.vertical, 7)
-                                            .background(Capsule().fill(BrandColor.inset))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(template.name)
+                                            .font(.golos(13.5, weight: .bold))
+                                            .foregroundStyle(BrandColor.ink)
+                                        Text(MergeFields.nameMergeFields(template.body, locale: appLocale))
+                                            .font(.golos(12))
+                                            .foregroundStyle(BrandColor.muted600)
+                                            .lineLimit(2)
                                     }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.horizontal, 15)
                                     .padding(.vertical, 13)
                                     .contentShape(Rectangle())
@@ -1717,12 +1709,6 @@ struct TemplatePickerSheet: View {
                     }
                 }
                 .scrollDismissesKeyboard(.interactively)
-                Text(t("thread.templateHint"))
-                    .font(.golos(11))
-                    .foregroundStyle(BrandColor.muted300)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.bottom, 10)
             }
         }
     }

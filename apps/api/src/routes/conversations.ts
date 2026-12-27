@@ -3105,7 +3105,7 @@ conversationsRoutes.post(
             `This workspace has hit its ${TAGS_PER_WORKSPACE}-tag limit. That is ` +
               "far more than any crew files by hand, so something is probably " +
               "creating them automatically. Merge the duplicates in Settings, " +
-              "under Templates & tags.",
+              "under Saved replies and tags.",
           );
         }
         return errorResponse(
