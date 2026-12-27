@@ -969,7 +969,7 @@ enum ContactsTasksStrings {
             "contactsTasks.showAllTasks": "Afficher toutes les tâches",
             "contactsTasks.selectTasks": "Sélectionner des tâches",
             "contactsTasks.selectAll": "Tout sélectionner ({count})",
-            "contactsTasks.bulkMarkDone": "Terminer",
+            "contactsTasks.bulkMarkDone": "Terminées",
             "contactsTasks.selectRow": "Sélectionner {title}",
             "contactsTasks.taskHeading": "Tâche",
             "contactsTasks.clearSearch": "Effacer la recherche",
