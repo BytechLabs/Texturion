@@ -50,7 +50,7 @@ export function MobileTabBar() {
                   ? inboxCount
                   : 0);
             const showCount = count > 0;
-            const label = t(item.labelKey);
+            const label = t(item.tabKey ?? item.labelKey);
             return (
               <Link
                 key={item.href}
