@@ -11949,3 +11949,12 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **The sender is a setting in the repository**, `EMAIL_FROM`, because Amazon's key may send from that one address.
 - **The test system sends no email.** Its guard checks each one and answers for Amazon. A second key of the live sender there could have used up the limit that sign-in codes need.
 - Resend keeps the last emails it sent until its account is closed. Until then the vendor list says so.
+
+## D311 - the iPhone's own calling system owns every call
+
+- **The system rings, takes the answer and shows the call that is going on**, on the lock screen, in the banner, in the Dynamic Island and in the status bar. Our app has no ringing screen and no second "Incoming call" banner. Two places to answer one call were two places to get it wrong.
+- **The in-call screen stays**, because iOS draws none while our app is open, and because the system has no button for a transfer or a note. It shows what the system holds. Mute, hold and End go through the system first.
+- **A locked phone shows only the slider.** Apple draws that for every calling app. Pressing the side button twice declines, and that reaches the caller.
+- **When the system refuses a ring, the phone stays quiet**, because a Focus is on or the number is blocked there. The team's other phones still ring.
+- **A call is one record from the first moment anybody knows of it**, and one place opens connections. A ring that vanished, an answer nobody heard and a call that couldn't be ended all came from two parts of the app each keeping their own idea of the call.
+- **The microphone is asked for before the first call**, once, when this phone can ring. A call answered on the lock screen can't stop to ask.

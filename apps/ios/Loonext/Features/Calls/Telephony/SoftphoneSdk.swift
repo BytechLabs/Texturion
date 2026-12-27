@@ -78,8 +78,14 @@ protocol SoftphoneSdk: AnyObject {
     /// (mint-on-connect is what makes auth-failure recovery a simple rebuild).
     /// `pushDeviceToken` is the PushKit VoIP token — attaching it at login is
     /// what lets Telnyx's iOS push credential ring this device while the
-    /// socket is down.
-    func connect(token: String, callerIdName: String, pushDeviceToken: String?) throws
+    /// socket is down. `pushedCall` is what a VoIP push said about a call that
+    /// waits for this connection to bring its INVITE.
+    func connect(
+        token: String,
+        callerIdName: String,
+        pushDeviceToken: String?,
+        pushedCall: [String: Any]?
+    ) throws
 
     func disconnect()
 

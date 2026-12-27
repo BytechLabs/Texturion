@@ -11,9 +11,10 @@ import UIKit
 ///
 /// - Telnyx SDK binding (`TelnyxSdkClient`)
 /// - CallKit (`CallKitBridge`) — lock-screen ring UI, system audio session,
-///   cellular interop, AirPods answer/hangup; CallKit-first UX: answer/end
-///   go through CXTransactions and fall back to direct SDK ops only when the
-///   system refuses
+///   cellular interop, AirPods answer/hangup, the ongoing call in the Dynamic
+///   Island or the status bar. The system owns every call: it alone rings and
+///   takes the answer, and mute, hold and end pressed in the app go to it as
+///   CXTransactions first
 /// - PushKit VoIP (`VoipPushAdapter`) — the token rides every SDK login
 ///   (TxConfig.pushDeviceToken) so Telnyx's iOS push credential rings the
 ///   device; on a VoIP push the CallKit report happens SYNCHRONOUSLY
@@ -58,26 +59,27 @@ final class CallsManager {
     @ObservationIgnored private let voipPushPolicy = VoipPushPolicy()
     @ObservationIgnored private var workspaceNumbers: (companyId: String, numbers: Set<String>)?
 
-    /// Calls currently reported to CallKit (lowercased UUID strings).
-    @ObservationIgnored private var reportedToCallKit: Set<String> = []
+    /// What the system has been told about one call. The entry exists exactly as
+    /// long as the system shows the call.
+    private struct SystemCall {
+        /// The phase last seen, which tells a ring that went away from a call
+        /// the other side ended.
+        var phase: CallPhase
+        /// Answer was pressed on the system's screen.
+        var answered = false
+        /// That press, until the answer is out. The system starts the sound once
+        /// it is settled.
+        var answerAction: CXAnswerCallAction?
+        var onHold = false
+        /// An outgoing call whose "connected" moment was reported.
+        var saidConnected = false
+        /// When the system took a ring whose INVITE has not yet named its
+        /// session. Ring-beacon evidence only.
+        var tookRingAt: Date?
+    }
 
-    /// When CallKit took a pushed ring whose INVITE has not yet named its
-    /// session. Ring-beacon evidence only; pruned with `reportedToCallKit`.
-    @ObservationIgnored private var callKitTookRingAt: [String: Date] = [:]
-
-    /// Ends CallKit already knows about (its own CXEndCallAction) — never
-    /// re-reported.
-    @ObservationIgnored private var locallyEnded: Set<String> = []
-
-    /// Outgoing calls whose "connected" moment was already reported.
-    @ObservationIgnored private var connectedReported: Set<String> = []
-
-    /// Last phase seen per call — distinguishes an unanswered ring's silent
-    /// vanish (answeredElsewhere) from a live call's remote end.
-    @ObservationIgnored private var lastPhases: [String: CallPhase] = [:]
-
-    /// The current PushKit VoIP token (hex), if iOS granted one.
-    @ObservationIgnored private var voipToken: String?
+    /// By call id (the lowercased CallKit UUID).
+    @ObservationIgnored private var systemCalls: [String: SystemCall] = [:]
 
     /// True while we hold a manually-activated audio session because CallKit
     /// refused the call (the Android audio-focus-fallback twin).
@@ -151,6 +153,24 @@ final class CallsManager {
         await AVAudioApplication.requestRecordPermission()
     }
 
+    /// iOS has not asked about the microphone on this phone yet.
+    var canAskForMicrophone: Bool {
+        AVAudioApplication.shared.recordPermission == .undetermined
+    }
+
+    /// A call answered on the system's own screen connects without passing any
+    /// of the app's Answer buttons, so a missing microphone is dealt with here:
+    /// asked for if it never was, and said out loud if it is off.
+    private func askForMicrophoneAfterAnswer() {
+        guard !hasMicPermission else { return }
+        Task { [weak self] in
+            guard let self, await !self.requestMicPermission() else { return }
+            self.reportUiError(
+                AppStrings.translate(UiLocaleStore.shared.resolved, "contactsTasks.micNeededToAnswer")
+            )
+        }
+    }
+
     // MARK: - Ops
 
     /// Authorize + place an outbound call (exactly one of conversation /
@@ -175,75 +195,69 @@ final class CallsManager {
         )
     }
 
-    /// Answer a ringing call — CallKit-first (the transaction reaches
-    /// `performAnswer`, which lets the SDK also settle the VoIP-wake answer
-    /// race); direct SDK answer when the system refuses.
-    func answer(_ id: String) {
-        // #195 F5: only arm the failsafe for a genuine answer of a ringing call.
-        let ringing = core.state.calls.first { $0.id == id }?.phase == .ringing
-        beaconIfRinging(.answered, id)
-        guard reportedToCallKit.contains(id), let uuid = UUID(uuidString: id) else {
-            core.answer(id)
-            if ringing { scheduleAnswerFailsafe(id) }
-            return
-        }
-        callKit.requestAnswer(uuid: uuid) { [weak self] in
-            self?.core.answer(id)
-        }
-        if ringing { scheduleAnswerFailsafe(id) }
-    }
-
-    /// #195 F5 — a failed answer never materializes a live leg: the SDK claims
-    /// READY but the answered ring stays stuck at `.ringing` (never goes active)
-    /// past the bind deadline. After that window, hand the stuck leg to the core
-    /// to drop and — only if nothing else is engaged — rebuild the zombie socket
-    /// once, so at most ONE call is lost to it. A call that went active/held, or
-    /// vanished (ended / answered elsewhere), is left alone; the core never hangs
-    /// up a leg here (state hygiene only).
-    private func scheduleAnswerFailsafe(_ id: String) {
-        Task { [weak self] in
-            try? await Task.sleep(for: CallWakePolicy.answerFailsafe)
-            guard let self else { return }
-            guard self.core.state.calls.first(where: { $0.id == id })?.phase == .ringing
-            else { return }
-            self.core.forceRecoverAfterAnswerFailure(stuckId: id)
-        }
-    }
-
-    /// Decline a ringing call / hang up a live one; dismiss an ended chip.
+    /// Hang up a live call; dismiss an ended chip.
     func hangup(_ id: String) {
-        let call = core.state.calls.first { $0.id == id }
-        guard let call, call.phase != .ended else {
-            core.hangup(id) // no handle -> just clears the chip
+        guard systemCalls[id] != nil, let uuid = UUID(uuidString: id) else {
+            end(id)
             return
         }
-        guard reportedToCallKit.contains(id), let uuid = UUID(uuidString: id) else {
-            signalDecline(id)
-            core.hangup(id)
-            return
-        }
-        callKit.requestEnd(uuid: uuid) { [weak self] in
-            self?.signalDecline(id)
-            self?.core.hangup(id)
-        }
+        callKit.requestEnd(uuid: uuid) { [weak self] in self?.end(id) }
+    }
+
+    /// The one way a call ends from this phone, wherever End or Decline was
+    /// pressed. It never waits for the phone network, so it always works.
+    private func end(_ id: String) {
+        signalDecline(id)
+        systemCallOver(id, reason: .remoteEnded)
+        core.hangup(id)
     }
 
     private func signalDecline(_ id: String) {
         let call = core.state.calls.first { $0.id == id }
-        let isRinging = if let call {
-            call.direction == .inbound && call.phase == .ringing
-        } else {
-            reportedToCallKit.contains(id) && lastPhases[id] == .ringing
-        }
-        guard isRinging, let company = core.companyId ?? prefs.activeCompanyId else { return }
+        guard call?.direction == .inbound, call?.phase == .ringing,
+              let company = core.companyId ?? prefs.activeCompanyId else { return }
         let session = core.ringSessionId(for: id)
         beacon(.declined, sessionId: session)
-        Task { try? await backend.decline(companyId: company, sessionId: session) }
+        // Declined from the lock screen, the app is suspended the moment CallKit
+        // lets go. Without this the server may never hear, and the caller waits.
+        let time = UIApplication.shared.beginBackgroundTask(withName: "decline-call")
+        Task {
+            try? await backend.decline(companyId: company, sessionId: session)
+            UIApplication.shared.endBackgroundTask(time)
+        }
     }
 
-    func toggleHold(_ id: String) { core.toggleHold(id) }
+    /// Hold, or resume. Resuming one of two calls is one step for the system:
+    /// the other goes on hold with it.
+    func toggleHold(_ id: String) {
+        guard let call = core.state.calls.first(where: { $0.id == id }),
+              call.phase == .active || call.phase == .held else { return }
+        let hold = call.phase == .active
+        var changes = [(id: id, held: hold)]
+        if !hold, let active = core.state.activeId, active != id {
+            changes.insert((id: active, held: true), at: 0)
+        }
+        let known = changes.compactMap { change in
+            systemCalls[change.id] == nil
+                ? nil
+                : UUID(uuidString: change.id).map { (uuid: $0, held: change.held) }
+        }
+        guard known.count == changes.count else {
+            core.setHeld(id, held: hold)
+            return
+        }
+        callKit.requestHeld(known) { [weak self] in self?.core.setHeld(id, held: hold) }
+    }
 
-    func setMuted(_ id: String, muted: Bool) { core.setMuted(id, muted: muted) }
+    func setMuted(_ id: String, muted: Bool) {
+        guard systemCalls[id] != nil, let uuid = UUID(uuidString: id) else {
+            core.setMuted(id, muted: muted)
+            return
+        }
+        callKit.requestMuted(uuid: uuid, muted: muted) { [weak self] in
+            self?.core.setMuted(id, muted: muted)
+        }
+    }
 
     func dtmf(_ id: String, digit: String) { core.dtmf(id, digit: digit) }
 
@@ -311,16 +325,17 @@ final class CallsManager {
         if let session = core.ringSessionId(for: id) {
             beacon(.osReported, sessionId: session)
             beacon(.ringingShown, sessionId: session)
-        } else if reportedToCallKit.contains(id) {
-            callKitTookRingAt[id] = Date()
+        } else {
+            systemCalls[id]?.tookRingAt = Date()
         }
     }
 
     /// The INVITE for `call` arrived.
     private func beaconRingArrived(_ call: CallSnapshot) {
         guard let session = core.ringSessionId(for: call.id),
-              let tookAt = callKitTookRingAt.removeValue(forKey: call.id)
+              let tookAt = systemCalls[call.id]?.tookRingAt
         else { return }
+        systemCalls[call.id]?.tookRingAt = nil
         beacon(.osReported, sessionId: session, at: tookAt)
         beacon(.ringingShown, sessionId: session)
     }
@@ -335,6 +350,9 @@ final class CallsManager {
                 self?.beaconRingArrived(call)
             case .outgoingPlaced(let call):
                 self?.reportOutgoingToCallKit(call)
+            case .answerSent(let id):
+                self?.systemCalls[id]?.answerAction?.fulfill()
+                self?.systemCalls[id]?.answerAction = nil
             }
         }
         core.onState = { [weak self] snapshot in
@@ -347,93 +365,90 @@ final class CallsManager {
 
     private func reportIncomingToCallKit(_ call: CallSnapshot) {
         guard let uuid = UUID(uuidString: call.id) else { return }
-        if reportedToCallKit.contains(call.id) {
+        if systemCalls[call.id] != nil {
             callKit.updateCaller(uuid: uuid, displayName: call.peerName, number: call.peerNumber)
             return
         }
-        reportedToCallKit.insert(call.id)
-        lastPhases[call.id] = call.phase
-        callKit.reportIncoming(
-            uuid: uuid,
-            displayName: call.peerName,
-            number: call.peerNumber
-        ) { [weak self] error in
+        reportRing(uuid: uuid, displayName: call.peerName, number: call.peerNumber)
+    }
+
+    /// Hand a new ring to the system. When it refuses, a Focus is on or the
+    /// member blocked the number, and the phone stays quiet. The others still
+    /// ring.
+    private func reportRing(uuid: UUID, displayName: String, number: String) {
+        let id = uuid.uuidString.lowercased()
+        systemCalls[id] = SystemCall(phase: .ringing)
+        callKit.reportIncoming(uuid: uuid, displayName: displayName, number: number) { [weak self] error in
+            guard let self else { return }
             guard error != nil else {
-                self?.beaconCallKitTookRing(call.id)
+                self.beaconCallKitTookRing(id)
                 return
             }
-            // CallKit refused (DND-style block) — the in-app chip still rings
-            // it; keep audio alive without the system session.
-            self?.reportedToCallKit.remove(call.id)
-            self?.syncAudioFallback()
+            self.systemCalls.removeValue(forKey: id)?.answerAction?.fail()
+            self.core.dropRing(id)
         }
     }
 
     private func reportOutgoingToCallKit(_ call: CallSnapshot) {
         guard let uuid = UUID(uuidString: call.id) else { return }
-        reportedToCallKit.insert(call.id)
-        lastPhases[call.id] = call.phase
+        let active = core.state.calls.first {
+            $0.id != call.id && $0.phase == .active && systemCalls[$0.id]?.onHold == false
+        }
+        systemCalls[call.id] = SystemCall(phase: call.phase)
         callKit.startOutgoing(
             uuid: uuid,
             number: call.peerNumber,
-            displayName: call.peerName
+            displayName: call.peerName,
+            holding: active.flatMap { UUID(uuidString: $0.id) }
         ) { [weak self] in
             // The system refused the start action (another app's unholdable
             // call). The SDK leg exists — keep the call, own the audio.
-            self?.reportedToCallKit.remove(call.id)
+            self?.systemCalls.removeValue(forKey: call.id)
             self?.syncAudioFallback()
         }
+    }
+
+    /// Take a call off the system's screen.
+    private func systemCallOver(_ id: String, reason: CXCallEndedReason) {
+        guard let call = systemCalls.removeValue(forKey: id) else { return }
+        call.answerAction?.fail()
+        if let uuid = UUID(uuidString: id) { callKit.reportEnded(uuid: uuid, reason: reason) }
     }
 
     /// Drive CallKit (and the audio fallback) from the one state snapshot.
     private func syncCallKit(_ snapshot: SoftphoneSnapshot) {
         let byId = Dictionary(uniqueKeysWithValues: snapshot.calls.map { ($0.id, $0) })
 
-        for id in Array(reportedToCallKit) {
+        for (id, known) in systemCalls {
             let call = byId[id]
             guard call == nil || call?.phase == .ended else { continue }
-            reportedToCallKit.remove(id)
-            connectedReported.remove(id)
-            let wasRinging = lastPhases[id] == .ringing
-            lastPhases.removeValue(forKey: id)
-            if locallyEnded.remove(id) == nil, let uuid = UUID(uuidString: id) {
-                // A ring that vanished un-answered = a teammate won the race
-                // or the caller gave up — never this member's "call ended".
-                callKit.reportEnded(
-                    uuid: uuid,
-                    reason: call == nil && wasRinging ? .answeredElsewhere : .remoteEnded
-                )
-            }
+            // A ring that vanished un-answered = a teammate won the race
+            // or the caller gave up — never this member's "call ended".
+            let rangOnly = call == nil && known.phase == .ringing
+            systemCallOver(id, reason: rangOnly ? (known.answered ? .failed : .answeredElsewhere) : .remoteEnded)
         }
 
         for call in snapshot.calls {
-            // A CallKit answer of a pushed ring can land before its INVITE,
-            // when there is no session to report it under; the leg going
-            // active is then the first moment there is.
+            // A pushed ring can be answered before its INVITE, when there is no
+            // session to report it under; the leg going active is then the first
+            // moment there is.
             if call.direction == .inbound, call.phase == .active {
                 beacon(.answered, sessionId: core.ringSessionId(for: call.id) ?? call.sessionId)
             }
-            if call.phase == .active,
-               call.direction == .outbound,
-               reportedToCallKit.contains(call.id),
-               !connectedReported.contains(call.id),
-               let uuid = UUID(uuidString: call.id) {
-                connectedReported.insert(call.id)
+            guard let known = systemCalls[call.id], known.phase != call.phase,
+                  let uuid = UUID(uuidString: call.id) else { continue }
+            systemCalls[call.id]?.phase = call.phase
+            if call.phase == .active, call.direction == .outbound, !known.saidConnected {
+                systemCalls[call.id]?.saidConnected = true
                 callKit.reportOutgoingConnected(uuid: uuid)
             }
-            lastPhases[call.id] = call.phase
+            // A hold that began here (a second call, asking a teammate first)
+            // shows on the system's screen too.
+            let held = call.phase == .held
+            if held || known.phase == .held, known.onHold != held {
+                callKit.requestHeld([(uuid: uuid, held: held)]) {}
+            }
         }
-
-        // #213: a "Calling…" placement chip is tracked by S (never reported to
-        // CallKit — its SDK-mapped UUID isn't known until the op INVITE lands),
-        // then rekeys onto the op leg's SDK id (or drops on cancel/timeout). Its
-        // old id leaves both the snapshot and `reportedToCallKit`, so the
-        // teardown loop above never prunes its `lastPhases` record — do it here
-        // so stale phase entries don't accumulate across placed calls.
-        lastPhases = lastPhases.filter {
-            reportedToCallKit.contains($0.key) || byId[$0.key] != nil
-        }
-        callKitTookRingAt = callKitTookRingAt.filter { reportedToCallKit.contains($0.key) }
 
         syncAudioFallback()
     }
@@ -442,7 +457,7 @@ final class CallsManager {
     /// session for us (a refused report) — the Android audio-focus twin.
     private func syncAudioFallback() {
         let needsFallback = core.state.calls.contains {
-            $0.phase == .active && !reportedToCallKit.contains($0.id)
+            $0.phase == .active && systemCalls[$0.id] == nil
         }
         if needsFallback && !audioFallbackActive {
             let session = AVAudioSession.sharedInstance()
@@ -465,24 +480,34 @@ final class CallsManager {
     // MARK: - CallKit -> core
 
     private func wireCallKit() {
-        callKit.callbacks.performStart = { action in
+        callKit.callbacks.performStart = { [weak self] action in
             // #213: the SERVER dialed the customer and the op leg is already
             // auto-answered by the time we report the outbound to CallKit
             // (at placement reconcile) — this transaction just registers it
-            // with the system.
+            // with the system, which then learns who is being called.
             action.fulfill()
+            let id = action.callUUID.uuidString.lowercased()
+            guard let self, let call = self.core.state.calls.first(where: { $0.id == id }) else { return }
+            self.callKit.updateCaller(
+                uuid: action.callUUID, displayName: call.peerName, number: call.peerNumber
+            )
         }
         callKit.callbacks.performAnswer = { [weak self] action in
-            guard let self else {
+            let id = action.callUUID.uuidString.lowercased()
+            guard let self, self.systemCalls[id] != nil else {
                 action.fail()
                 return
             }
-            let id = action.callUUID.uuidString.lowercased()
             self.beaconIfRinging(.answered, id)
-            // Call-waiting bookkeeping first; the SDK's CallKit path answers
-            // (and parks the action when the pushed INVITE hasn't landed yet).
-            self.core.noteAnswerIntent(id)
-            self.sdkClient.answerFromCallKit(action)
+            self.askForMicrophoneAfterAnswer()
+            self.systemCalls[id]?.answered = true
+            self.systemCalls[id]?.answerAction = action
+            // Settled by `answerSent`: at once, or when a pushed ring's INVITE
+            // lands.
+            if !self.core.answer(id) {
+                self.systemCalls[id]?.answerAction = nil
+                action.fail()
+            }
         }
         callKit.callbacks.performEnd = { [weak self] action in
             guard let self else {
@@ -490,23 +515,17 @@ final class CallsManager {
                 return
             }
             let id = action.callUUID.uuidString.lowercased()
-            self.signalDecline(id)
-            self.locallyEnded.insert(id)
-            if self.core.hasHandle(id) || self.sdkClient.hasCall(uuid: action.callUUID) {
-                self.sdkClient.endFromCallKit(action)
-            } else {
-                // Nothing SDK-side (a pushed call whose INVITE never landed,
-                // or an already-ended leg) — clear our own chip and settle.
-                self.core.dismiss(id)
-                action.fulfill()
-            }
+            // Settling the action is what tells the system, so the entry goes
+            // first and nothing reports the end a second time.
+            let known = self.systemCalls.removeValue(forKey: id)
+            known?.answerAction?.fail()
+            self.end(id)
+            action.fulfill()
         }
         callKit.callbacks.performSetHeld = { [weak self] action in
             let id = action.callUUID.uuidString.lowercased()
-            if let self, let call = self.core.state.calls.first(where: { $0.id == id }) {
-                let eligible = action.isOnHold ? call.phase == .active : call.phase == .held
-                if eligible { self.core.toggleHold(id) }
-            }
+            self?.systemCalls[id]?.onHold = action.isOnHold
+            self?.core.setHeld(id, held: action.isOnHold)
             action.fulfill()
         }
         callKit.callbacks.performSetMuted = { [weak self] action in
@@ -530,14 +549,10 @@ final class CallsManager {
         callKit.callbacks.didReset = { [weak self] in
             guard let self else { return }
             // The system tore our calls down — end every SDK leg honestly.
-            for call in self.core.state.liveCalls {
-                self.core.hangup(call.id)
-            }
-            self.reportedToCallKit.removeAll()
-            self.callKitTookRingAt.removeAll()
-            self.connectedReported.removeAll()
-            self.locallyEnded.removeAll()
-            self.lastPhases.removeAll()
+            let known = self.systemCalls
+            self.systemCalls = [:]
+            for call in known.values { call.answerAction?.fail() }
+            for call in self.core.state.liveCalls { self.core.hangup(call.id) }
         }
     }
 
@@ -545,7 +560,6 @@ final class CallsManager {
 
     private func wirePushKit() {
         voipPush.onToken = { [weak self] token in
-            self?.voipToken = token
             self?.core.setPushDeviceToken(token)
         }
         voipPush.onPush = { [weak self] payload, completion in
@@ -558,9 +572,8 @@ final class CallsManager {
     }
 
     /// A Telnyx VoIP push: report to CallKit synchronously (mandatory), then
-    /// wake the SDK so the INVITE attaches to the reported call. Mirrors
-    /// Android's `onCallWakePush` shape, with CallKit instead of a
-    /// notification as the ring surface.
+    /// hand the ring to the core, which fetches its INVITE. From here on it is a
+    /// call like any other.
     private func handleVoipPush(
         payload: [AnyHashable: Any],
         completion: @escaping () -> Void
@@ -583,63 +596,30 @@ final class CallsManager {
             workspaceNumbers: numbers,
             locale: UiLocaleStore.shared.resolved
         )
-        let id = push.id
-
-        // 1. REQUIRED synchronously: the CallKit report.
-        reportedToCallKit.insert(id)
-        lastPhases[id] = .ringing
-        callKit.reportIncoming(
-            uuid: push.uuid, displayName: push.displayName, number: push.number
-        ) { [weak self] error in
-            guard error == nil else { return }
-            self?.beaconCallKitTookRing(id)
-        }
-        completion()
-
-        // 2. Wake the SDK. Signed out / no workspace = nothing can ring —
-        //    end the reported call honestly instead of hanging the screen.
-        guard case .connect(let company) = wake else {
-            endDanglingPushCall(id: id, uuid: push.uuid, reason: .failed)
+        // The INVITE can win the race over an open connection. iOS still wants
+        // its report, and refuses the double; the call keeps what it knows.
+        if systemCalls[push.id] != nil {
+            callKit.reportIncoming(uuid: push.uuid, displayName: push.displayName, number: push.number)
+            completion()
             return
         }
-        Task { [weak self] in
-            guard let self else { return }
-            if !self.core.hasEngagedCall() {
-                do {
-                    // A registration mint (the push IS the connect trigger) —
-                    // never a per-call mint.
-                    let minted = try await self.backend.mintToken(companyId: company)
-                    guard self.sessionStore.current() != nil else { throw CancellationError() }
-                    if !self.core.hasEngagedCall() {
-                        try self.sdkClient.processVoIPNotification(
-                            token: minted.token,
-                            pushDeviceToken: self.voipToken,
-                            pushMetaData: push.metadata
-                        )
-                    }
-                } catch {
-                    self.endDanglingPushCall(id: id, uuid: push.uuid, reason: .failed)
-                    return
-                }
-            }
-            // Watchdog: if the INVITE never lands (answered elsewhere while
-            // we connected, network died), clear the ring instead of letting
-            // the CallKit screen ring forever.
-            let outcome = await self.voipPushPolicy.afterWatchdog {
-                self.core.state.calls.contains { $0.id == id }
-            }
-            if outcome == .answeredElsewhere {
-                self.endDanglingPushCall(id: id, uuid: push.uuid, reason: .answeredElsewhere)
-            }
-        }
-    }
+        reportRing(uuid: push.uuid, displayName: push.displayName, number: push.number)
+        completion()
 
-    private func endDanglingPushCall(id: String, uuid: UUID, reason: CXCallEndedReason) {
-        guard reportedToCallKit.contains(id) else { return }
-        reportedToCallKit.remove(id)
-        callKitTookRingAt.removeValue(forKey: id)
-        lastPhases.removeValue(forKey: id)
-        callKit.reportEnded(uuid: uuid, reason: reason)
+        let ring = CallSnapshot(
+            id: push.id,
+            direction: .inbound,
+            peerName: push.displayName,
+            peerNumber: push.number,
+            phase: .ringing
+        )
+        // Nobody signed in, declined already, or two calls are up: take the
+        // ring down instead of leaving a screen with nothing behind it.
+        guard case .connect(let company) = wake,
+              core.ringFromPush(ring, companyId: company, metadata: push.metadata) else {
+            systemCallOver(push.id, reason: .failed)
+            return
+        }
     }
 
     // MARK: - Watchdog triggers
@@ -647,7 +627,10 @@ final class CallsManager {
     private func watchNetwork() {
         pathMonitor.pathUpdateHandler = { [weak self] path in
             guard path.status == .satisfied else { return }
-            Task { @MainActor in self?.core.scheduleRecover() }
+            Task { @MainActor in
+                self?.core.scheduleRecover()
+                await self?.core.checkLiveCalls()
+            }
         }
         pathMonitor.start(queue: DispatchQueue.global(qos: .utility))
     }
@@ -660,6 +643,7 @@ final class CallsManager {
         ) { _ in
             Task { @MainActor in
                 CallsManager.instance?.core.scheduleRecover()
+                await CallsManager.instance?.core.checkLiveCalls()
             }
         }
     }

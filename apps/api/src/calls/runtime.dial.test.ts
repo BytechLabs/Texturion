@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../env";
 import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
-import { createSessionRuntime } from "./runtime";
+import { createSessionRuntime, pushCallerLabel } from "./runtime";
 
 const env: Env = completeEnv();
 
@@ -72,6 +72,19 @@ describe("createSessionRuntime.telnyx.dial — X-Loonext-Session header (§3.2)"
     expect(body.custom_headers).toEqual([
       { name: "X-Loonext-Session", value: "sess-do-9" },
     ]);
+    expect(Object.hasOwn(captured[0].body as object, "from_display_name")).toBe(false);
+  });
+
+  it("puts the caller in the push with only the characters Telnyx accepts", () => {
+    const caller = "+15875551234";
+    expect(pushCallerLabel(caller, null)).toBe(caller);
+    expect(pushCallerLabel(caller, "O'Brien & Sons (roof)")).toBe(`OBrien Sons roof ${caller}`);
+    expect(pushCallerLabel(caller, "Zoë + Raphaël")).toBe(`Zoe Raphael ${caller}`);
+    // Nothing left to say in those characters: the number is still the caller.
+    expect(pushCallerLabel(caller, "李雷")).toBe(caller);
+    const longest = pushCallerLabel(caller, "W".repeat(80));
+    expect(longest.length).toBeLessThanOrEqual(128);
+    expect(longest).toMatch(/^[A-Za-z0-9 \-_~!.+]+$/);
   });
 
   it("sends command_id so a journaled replay cannot ring a second billable leg", async () => {
@@ -156,6 +169,10 @@ describe("createSessionRuntime.telnyx.dial — X-Loonext-Session header (§3.2)"
       { name: "X-Loonext-Caller", value: "+15875551234" },
       { name: "X-Loonext-Caller-Name", value: "Élodie Tremblay" },
     ]);
+    // What a sleeping iPhone's push says, in the characters Telnyx accepts.
+    expect((body as { from_display_name?: string }).from_display_name).toBe(
+      "Elodie Tremblay +15875551234",
+    );
   });
 
   it("#212: omits X-Loonext-Caller for an anonymous/CLIR caller (null)", async () => {

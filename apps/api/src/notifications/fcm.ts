@@ -267,7 +267,9 @@ async function getAccessToken(
  *             client-side via notification tags and takes no collapse key).
  *             iOS alerts carry the default sound and group by `thread-id`.
  *             Emergency alerts carry their interruption level. `call_end`
- *             is a background update so it can remove an existing ring.
+ *             is a background update so it can remove an existing ring,
+ *             and so is a payload marked `silent`: a ring, which the
+ *             iPhone's own calling system shows.
  */
 function buildMessage(
   target: DevicePushTarget,
@@ -326,7 +328,7 @@ function buildMessage(
     // chars == bytes) — bound it rather than fail the whole send.
     apnsHeaders["apns-collapse-id"] = collapseId.slice(0, 64);
   }
-  if (data.kind === "call_end") {
+  if (data.kind === "call_end" || data.silent === "true") {
     return {
       token: target.token,
       data,
@@ -336,7 +338,6 @@ function buildMessage(
       },
     };
   }
-  // The #721 device check decides whether a call's sound doubles a live CallKit ring.
   const aps: Record<string, unknown> = { sound: "default" };
   if (target.badge !== undefined && data.kind !== "call") {
     aps.badge = target.badge;
