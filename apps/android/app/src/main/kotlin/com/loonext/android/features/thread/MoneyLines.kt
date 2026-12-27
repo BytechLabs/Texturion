@@ -62,6 +62,9 @@ class MoneyLine(
     val icon: ImageVector,
     val tone: LineTone = LineTone.PLAIN,
     val title: String,
+    /** Where it stands, on a line of its own so it never reads as part of the work. */
+    val state: String? = null,
+    /** The work. */
     val detail: String,
     /** What the line under the name offers when it leads with this one. */
     val main: NextStep? = null,
@@ -71,7 +74,7 @@ class MoneyLine(
     val toBook: String? = null,
 ) {
     /** While a form is open its button is the only one, and what the others did is in the menu of their line. */
-    fun withoutButton() = MoneyLine(id, rank, icon, tone, title, detail, null, main?.actions.orEmpty() + more, toBook)
+    fun withoutButton() = MoneyLine(id, rank, icon, tone, title, state, detail, null, main?.actions.orEmpty() + more, toBook)
 }
 
 /** The payments or the quotes of a conversation. */
@@ -149,10 +152,11 @@ private fun Line(line: MoneyLine, lead: LeadLine?) {
     }
     val look = tone?.colors()
     val title = lead?.title ?: line.title
+    val state = line.state.takeIf { lead == null }
     val detail = lead?.detail ?: line.detail
     val quiet = look?.ink?.copy(alpha = 0.8f) ?: MaterialTheme.colorScheme.onSurfaceVariant
     var menuOpen by remember(line.id) { mutableStateOf(false) }
-    val moreFor = t("payments.moreFor", "what" to "$title, $detail")
+    val moreFor = t("payments.moreFor", "what" to listOfNotNull(title, state, detail).joinToString(", "))
     val pressable = if (more.isEmpty()) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = moreFor) { menuOpen = true }
     Row(
         Modifier
@@ -188,11 +192,12 @@ private fun Line(line: MoneyLine, lead: LeadLine?) {
                     FontWeight.Medium,
                     arrowColor = quiet,
                 )
+                state?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = quiet) }
                 Text(
                     detail,
                     style = MaterialTheme.typography.bodySmall,
                     color = quiet,
-                    maxLines = 2,
+                    maxLines = if (state == null) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

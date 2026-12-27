@@ -76,6 +76,7 @@ import {
   createForOneSchema as quotesCreateForOneSchema,
   declineSchema as quotesDeclineSchema,
   editDraftSchema as quotesEditDraftSchema,
+  remindersSchema as quotesRemindersSchema,
 } from "../routes/quotes";
 import {
   restoreSchema as scheduledMessagesRestoreSchema,
@@ -207,6 +208,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/quotes", "customer_or_money", "conversations.send", "Write a quote as a draft.", quotesCreateForOneSchema),
   row("POST /v1/quotes/:id/send", "customer_or_money", "conversations.send", "Text a quote to the customer.", null),
   row("POST /v1/quotes/:id/remind", "customer_or_money", "conversations.send", "Text the customer a reminder about a quote.", null),
+  row("POST /v1/quotes/:id/reminders", "customer_or_money", "conversations.send", "Start or stop the reminders a quote sends by itself.", quotesRemindersSchema),
   row("POST /v1/scheduled-messages", "customer_or_money", "conversations.send", "Schedule a text to a customer for later.", scheduledMessagesScheduleSchema),
   row("PATCH /v1/scheduled-messages/:id", "customer_or_money", "conversations.send", "Change a scheduled text: its words or its time.", scheduledMessagesUpdateSchema),
   row("DELETE /v1/scheduled-messages/:id", "customer_or_money", "conversations.send", "Cancel a scheduled text.", null),

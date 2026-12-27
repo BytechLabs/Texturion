@@ -7,7 +7,7 @@ val WHATS_NEW_ENTRIES: List<WhatsNewEntry> = listOf(
     WhatsNewEntry("2026-12-27", "whatsNew.crewsShareARowTitle", "whatsNew.crewsShareARowBody"),
     WhatsNewEntry("2026-12-27", "whatsNew.visitSaysWhereTitle", "whatsNew.visitSaysWhereBody"),
     WhatsNewEntry("2026-12-27", "whatsNew.plannerOpensAheadTitle", "whatsNew.plannerOpensAheadBody"),
-    WhatsNewEntry("2026-12-27", "whatsNew.yesOnThePhoneTitle", "whatsNew.yesOnThePhoneBody"),
+    WhatsNewEntry("2026-12-27", "whatsNew.quotesFollowUpTitle", "whatsNew.quotesFollowUpBody"),
     WhatsNewEntry("2026-12-27", "whatsNew.forYouInOneListTitle", "whatsNew.forYouInOneListBody"),
     WhatsNewEntry("2026-12-27", "whatsNew.inviteWithALinkTitle", "whatsNew.inviteWithALinkBody"),
     WhatsNewEntry("2026-12-27", "whatsNew.olderIphonesTitle", "whatsNew.olderIphonesBody"),
