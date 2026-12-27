@@ -51,6 +51,7 @@ interface Questions {
   new_code: WithPerson | Outcome<"none" | "wait">;
   not_sent: unknown;
   email_asked_for: string | null;
+  became_of_link: "half" | "changed" | null;
   code_for_password: WithPerson | Outcome<"gone" | "wait">;
   invite: WithPerson | Outcome<"exists">;
   use_code:
