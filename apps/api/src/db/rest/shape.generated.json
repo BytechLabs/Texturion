@@ -861,6 +861,7 @@
     "number_member_levels": [{"args":[["p_phone_number_id","uuid",false]],"set":true,"saves":false,"returns":"row","table":null}],
     "offboard_member": [{"args":[["p_company_id","uuid",false],["p_member_id","uuid",false],["p_reassign_to","uuid",true]],"set":false,"saves":true,"returns":"value","table":null}],
     "open_prepayment": [{"args":[["p_company_id","uuid",false]],"set":false,"saves":false,"returns":"value","table":null}],
+    "outbound_failure_left": [{"args":[["p_company_id","uuid",false],["p_conversation_id","uuid",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "outbound_spend_check": [{"args":[["p_company_id","uuid",false],["p_segments_estimate","integer",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "ownership_claim_window": [{"args":[],"set":false,"saves":false,"returns":"value","table":null}],
     "ownership_offer_window": [{"args":[],"set":false,"saves":false,"returns":"value","table":null}],
