@@ -456,6 +456,7 @@ export async function finishThreadedInbound(
       await confirmAppointmentFromReply(db, {
         companyId,
         conversationId: threaded.conversation_id,
+        messageId: threaded.message_id,
         body,
       });
     } catch (error_) {
