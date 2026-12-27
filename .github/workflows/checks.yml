@@ -240,6 +240,18 @@ jobs:
             CURRENT_PROJECT_VERSION="${{ steps.build_number.outputs.value }}" \
             CODE_SIGNING_ALLOWED=NO
 
+      # The build above and the tests are Debug. A preview that used a Debug-only sample
+      # compiled here and stopped ios-v0.33.0 on the day it shipped, so build that one too.
+      - name: Build what ships
+        run: |
+          xcodebuild build \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
+            -project Loonext.xcodeproj \
+            -scheme Loonext \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            CODE_SIGNING_ALLOWED=NO
+
       # #238: the scheme's tests are LoonextTests and LoonextUITests. The second
       # target runs performAccessibilityAudit() over the primary flows, so an
       # unnamed control, small hit region, low contrast or clipped large text
