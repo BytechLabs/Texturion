@@ -71,30 +71,26 @@ fun knownCallerName(name: String, number: String): String? {
     return trimmed.takeUnless { it.none(Char::isLetter) && it.count(Char::isDigit) >= 7 }
 }
 
-/** "4m 32s" / "58s" — talk time for answered calls (never ring time). */
-fun formatCallDuration(seconds: Int, locale: String? = null): String {
+/**
+ * "58 sec" / "4 min" / "3 hr 3 min": how long an answered call lasted, never how long it rang.
+ * Seconds only under a minute (D285), and always rounded down, as on the website.
+ */
+fun formatCallDuration(seconds: Int, locale: String? = null): String =
+    formatCallDuration(seconds) { key, vars -> AppStrings.translate(locale, key, vars) }
+
+fun formatCallDuration(seconds: Int, say: (String, Map<String, String>) -> String): String {
     val whole = maxOf(0, seconds)
-    // #570: hours were missing, so a three-hour call read as "183m 12s". Nothing
-    // caps talk time — the call code's timeouts bound RINGING and a transfer, not a
-    // connected call. Past an hour the seconds are dropped: "3h 3m 12s" is three
-    // facts where the reader wanted one. Under an hour they stay, because 58s
-    // against 4m 32s is exactly what somebody is scanning for.
     val hours = whole / 3600
     val minutes = (whole % 3600) / 60
-    val rest = whole % 60
-    fun unit(key: String, count: Int): String =
-        AppStrings.translate(locale, key, mapOf("count" to count.toString()))
+    fun unit(key: String, count: Int): String = say(key, mapOf("count" to count.toString()))
 
     return when {
         hours > 0 -> listOfNotNull(
             unit("shell.callDurationHours", hours),
             minutes.takeIf { it > 0 }?.let { unit("shell.callDurationMinutes", it) },
         ).joinToString(" ")
-        minutes > 0 -> listOfNotNull(
-            unit("shell.callDurationMinutes", minutes),
-            rest.takeIf { it > 0 }?.let { unit("shell.callDurationSeconds", it) },
-        ).joinToString(" ")
-        else -> unit("shell.callDurationSeconds", rest)
+        minutes > 0 -> unit("shell.callDurationMinutes", minutes)
+        else -> unit("shell.callDurationSeconds", whole)
     }
 }
 

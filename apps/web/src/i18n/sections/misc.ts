@@ -268,9 +268,9 @@ export const miscEn = {
   callAnsweredBy: "Answered by {name}",
   callCalling: "Calling…",
   callInProgress: "In progress",
-  callDurationHours: "{count}h",
-  callDurationMinutes: "{count}m",
-  callDurationSeconds: "{count}s",
+  callDurationHours: "{count} hr",
+  callDurationMinutes: "{count} min",
+  callDurationSeconds: "{count} sec",
   /** #721: why no phone rang, after the outcome of a missed call or voicemail. */
   callRoutingBlocked: "Blocked number",
   callRoutingLineBusy: "Number busy",

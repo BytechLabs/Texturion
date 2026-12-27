@@ -62,17 +62,12 @@ func pushedCallerIdentity(
     return (name.isBlank ? formatPhone(normalized) : name, normalized)
 }
 
-/// "4m 32s" / "58s" — talk time for answered calls (never ring time).
+/// "58 sec" / "4 min" / "3 hr 3 min": how long an answered call lasted, never how long it rang.
+/// Seconds only under a minute (D285), and always rounded down, as on the website.
 func formatCallDuration(_ seconds: Int, locale: String? = nil) -> String {
     let whole = max(0, seconds)
-    // #570: hours were missing, so a three-hour call read as "183m 12s". Nothing
-    // caps talk time — the call code's timeouts bound RINGING and a transfer, not a
-    // connected call. Past an hour the seconds are dropped: "3h 3m 12s" is three
-    // facts where the reader wanted one. Under an hour they stay, because 58s
-    // against 4m 32s is exactly what somebody is scanning for.
     let hours = whole / 3600
     let minutes = (whole % 3600) / 60
-    let rest = whole % 60
     func unit(_ key: String, _ count: Int) -> String {
         AppStrings.translate(locale, key, ["count": String(count)])
     }
@@ -80,11 +75,7 @@ func formatCallDuration(_ seconds: Int, locale: String? = nil) -> String {
         let main = unit("shell.callDurationHours", hours)
         return minutes > 0 ? main + " " + unit("shell.callDurationMinutes", minutes) : main
     }
-    if minutes > 0 {
-        let main = unit("shell.callDurationMinutes", minutes)
-        return rest > 0 ? main + " " + unit("shell.callDurationSeconds", rest) : main
-    }
-    return unit("shell.callDurationSeconds", rest)
+    return minutes > 0 ? unit("shell.callDurationMinutes", minutes) : unit("shell.callDurationSeconds", whole)
 }
 
 /// #721: why no phone rang, in the web's words (checked against

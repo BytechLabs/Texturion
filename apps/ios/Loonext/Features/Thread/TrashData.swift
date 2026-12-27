@@ -243,7 +243,7 @@ enum TrashText {
             return base
         default:
             if let seconds = details?.voicemail_seconds, seconds > 0 {
-                return AppStrings.translate(locale, "trash.voicemailLength", ["seconds": String(seconds)])
+                return AppStrings.translate(locale, "trash.voicemailLength", ["duration": formatCallDuration(seconds, locale: locale)])
             }
             return AppStrings.translate(locale, "trash.kindVoicemail")
         }
