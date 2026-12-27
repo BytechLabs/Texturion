@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "textsThatDidNotSend",
+      "date": "2026-12-27",
+      "href": "/inbox",
+      "en": {
+        "title": "A text that didn't go out stays where you wrote it",
+        "body": "On the website, a text now shows in the conversation as you send it. Lost your signal? It says \"Not sent\" there and in the inbox, and one press sends it again. The customer never gets it twice."
+      },
+      "fr": {
+        "title": "Un texto qui n’est pas parti reste où vous l’avez écrit",
+        "body": "Sur le site, un texto s’affiche dans la conversation dès l’envoi. Plus de réseau ? « Non envoyé » s’affiche là et dans la boîte de réception, et une touche le renvoie. Le client ne le reçoit jamais deux fois."
+      }
+    },
+    {
       "id": "olderIphones",
       "date": "2026-12-27",
       "href": null,
