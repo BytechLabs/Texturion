@@ -57,7 +57,7 @@ interface HeardText {
 }
 
 /**
- * A customer's text arrived at a workspace whose front desk is on (D295).
+ * A customer's text arrived at a workspace whose front desk is on (D296).
  * True while the front desk is talking with them, so nothing else answers.
  */
 export async function frontDeskHears(env: Env, db: SupabaseClient, text: HeardText): Promise<boolean> {

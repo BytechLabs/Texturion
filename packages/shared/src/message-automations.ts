@@ -16,7 +16,7 @@
  * - `job_rating`: the ask for a rating after a job is done.
  * - `reminder`: a task's reminder to the customer.
  * - `quote_reminder`: a reminder about a quote they have not answered (D290).
- * - `front_desk`: one of the owner's questions to somebody new, or the thank you (D295).
+ * - `front_desk`: one of the owner's questions to somebody new, or the thank you (D296).
  */
 export const MESSAGE_AUTOMATIONS = [
   "away_reply",

@@ -648,7 +648,7 @@ export async function finishThreadedInbound(
       }
     }
   }
-  // D295: somebody new is asked the owner's questions, starting a minute from
+  // D296: somebody new is asked the owner's questions, starting a minute from
   // now. The first one carries the away reply, so that isn't sent here as well.
   let isAsking = false;
   if (carrier && threaded.created && company?.front_desk_enabled) {

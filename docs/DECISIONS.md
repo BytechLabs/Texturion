@@ -12044,7 +12044,7 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 - **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
 - Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.
 
-## D295 - the front desk asks what the crew needs to know
+## D296 - the front desk asks what the crew needs to know
 
 Somebody new texts at eight in the evening that their shower leaks. The away reply says when the crew is back, and in the morning somebody still has to ask where it is, what it looks like and who they are. The next business has often answered by then.
 

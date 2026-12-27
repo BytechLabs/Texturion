@@ -1,6 +1,6 @@
 /**
  * The front desk: the owner's own questions to somebody new, one text at a time
- * (D295). What it may ask, when it leaves the rest to a person, and what an
+ * (D296). What it may ask, when it leaves the rest to a person, and what an
  * answer may fill in.
  */
 import { mentionsEmergencyKeyword } from "./emergency";
