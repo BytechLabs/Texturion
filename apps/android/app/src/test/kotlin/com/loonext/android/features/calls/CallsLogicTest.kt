@@ -124,11 +124,11 @@ class CallsLogicTest {
         assertEquals("Voicemail", callOutcomeLabel(call(outcome = "voicemail")))
         assertEquals("Answered", callOutcomeLabel(call(outcome = "answered")))
         assertEquals(
-            "Answered, 4m 32s",
+            "Answered, 4 min",
             callOutcomeLabel(call(outcome = "answered", forwardSeconds = 272)),
         )
         assertEquals(
-            "You called, 58s",
+            "You called, 58 sec",
             callOutcomeLabel(
                 call(outcome = "answered", direction = "outbound", forwardSeconds = 58),
             ),
@@ -151,17 +151,17 @@ class CallsLogicTest {
         assertEquals("Manqué. L'appelant a raccroché", callOutcomeLabel(missed, locale))
         assertEquals("Message vocal", callOutcomeLabel(voicemail, locale))
         assertEquals("Message vocal. Hors des heures, personne de garde", callOutcomeLabel(routed, locale))
-        assertEquals("Répondu par Sam, 1 min 6 s", callOutcomeLabel(answered, locale))
-        assertEquals("Sam a appelé, 1 min 6 s", callOutcomeLabel(answered.copy(direction = "outbound"), locale))
+        assertEquals("Répondu par Sam, 1 min", callOutcomeLabel(answered, locale))
+        assertEquals("Sam a appelé, 1 min", callOutcomeLabel(answered.copy(direction = "outbound"), locale))
         assertEquals("Appel en cours…", callOutcomeLabel(call(direction = "outbound"), locale))
-        assertEquals("Answered by Sam, 1m 6s", callOutcomeLabel(answered, MessageLocale.EN))
+        assertEquals("Answered by Sam, 1 min", callOutcomeLabel(answered, MessageLocale.EN))
     }
 
     @Test
     fun `#191 an answered call names the acting placer or answerer`() {
         // Outbound: the placer's name replaces the viewer-assumed "You called".
         assertEquals(
-            "Sam called, 3m 12s",
+            "Sam called, 3 min",
             callOutcomeLabel(
                 call(
                     outcome = "answered",
@@ -173,7 +173,7 @@ class CallsLogicTest {
         )
         // Inbound: the answerer's name replaces the bare "Answered".
         assertEquals(
-            "Answered by Sam, 4m 32s",
+            "Answered by Sam, 4 min",
             callOutcomeLabel(
                 call(
                     outcome = "answered",
@@ -503,24 +503,24 @@ class CallsLogicTest {
 
     @Test
     fun `durations format like the web`() {
-        assertEquals("58s", formatCallDuration(58))
-        assertEquals("4m 32s", formatCallDuration(272))
-        assertEquals("2m", formatCallDuration(120))
-        assertEquals("0s", formatCallDuration(-5))
+        assertEquals("58 sec", formatCallDuration(58))
+        assertEquals("4 min", formatCallDuration(272))
+        assertEquals("2 min", formatCallDuration(120))
+        assertEquals("0 sec", formatCallDuration(-5))
     }
 
     @Test
     fun `a call over an hour reads with hours`() {
         // #570: it read "183m 12s". Nothing caps talk time — the timeouts in the
         // call code bound RINGING and a transfer, not a connected call.
-        assertEquals("3h 3m", formatCallDuration(3 * 3600 + 3 * 60 + 12))
-        assertEquals("1h", formatCallDuration(3600))
+        assertEquals("3 hr 3 min", formatCallDuration(3 * 3600 + 3 * 60 + 12))
+        assertEquals("1 hr", formatCallDuration(3600))
         // The hour boundary, both sides.
-        assertEquals("59m 59s", formatCallDuration(3599))
-        assertEquals("1h", formatCallDuration(3601))
-        // Seconds are dropped past an hour and kept under one.
-        assertEquals("1h", formatCallDuration(3600 + 59))
-        assertEquals("59s", formatCallDuration(59))
+        assertEquals("59 min", formatCallDuration(3599))
+        assertEquals("1 hr", formatCallDuration(3601))
+        // Seconds are kept under a minute only.
+        assertEquals("1 hr", formatCallDuration(3600 + 59))
+        assertEquals("59 sec", formatCallDuration(59))
     }
 
     @Test
@@ -530,7 +530,7 @@ class CallsLogicTest {
         // depending on whether it was still happening.
         val oneHourTwoMinutes = 3600 + 2 * 60 + 33
         assertEquals("1:02:33", formatTimer(oneHourTwoMinutes * 1000L))
-        assertEquals("1h 2m", formatCallDuration(oneHourTwoMinutes))
+        assertEquals("1 hr 2 min", formatCallDuration(oneHourTwoMinutes))
     }
 
     @Test

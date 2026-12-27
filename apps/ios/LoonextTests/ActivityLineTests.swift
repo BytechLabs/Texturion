@@ -93,7 +93,7 @@ final class ActivityLineTests: XCTestCase {
     func testSaysHowLongTheCallLastedAndWhyItEnded() {
         XCTAssertEqual(
             say(step("call_ended", ["reason": "caller_hung_up", "seconds": 12])),
-            "Call ended, after 12s. " + AppStrings.translate(nil, "shell.callEndedCallerHungUp")
+            "Call ended, after 12 sec. " + AppStrings.translate(nil, "shell.callEndedCallerHungUp")
         )
         XCTAssertEqual(
             say(step("call_ended", ["reason": "answered", "seconds": 0])),

@@ -282,7 +282,7 @@ export const tasksEn = {
   linkNote: "Mentioned in a note",
   /** The source section of a task that was promoted from a call (D64). */
   sourceCallAria: "Source call",
-  /** Talk time of the call the task came from, e.g. "Talked for 3m 12s". */
+  /** Talk time of the call the task came from, e.g. "Talked for 3 min". */
   callTalkTime: "Talked for {duration}",
   remindCustomer: "Remind this customer",
   remindersNoneQueued: "No reminders are scheduled.",

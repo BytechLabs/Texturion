@@ -12034,3 +12034,11 @@ Both panels on For you had a second fold called "Details" inside the first, and 
 - Rows that say what the figure above already does are left out: half of the split by opening hours, one star score alone, the count of unanswered customers again beside each number. The slowest tenth and the number of people asked are gone.
 - Missed callers are in the list at the top of the page, so the panel no longer counts them. The owner's monthly email still does.
 - No arrow beside the change. A falling arrow reads as bad news, and here falling is good. The words say which way it went.
+
+## D285 - A call's length is one figure in words
+
+A finished call read "4m 32s" beside "12m", which means twelve minutes ago.
+
+- "58 sec", "4 min", "1 hr 20 min": seconds only under a minute, minutes from then on, always rounded down so it agrees with the clock the call showed. This replaces the seconds D38 and #570 kept under an hour.
+- The same words as the response time on For you, on every list, in the conversation, on tasks and in the Trash.
+- A call that is still going shows a clock, "4:32", on the website as on the phones.

@@ -22,38 +22,36 @@ import {
 
 describe(formatCallDuration, () => {
   it("renders seconds-only under a minute", () => {
-    expect(formatCallDuration(58)).toBe("58s");
-    expect(formatCallDuration(0)).toBe("0s");
+    expect(formatCallDuration(58)).toBe("58 sec");
+    expect(formatCallDuration(0)).toBe("0 sec");
   });
 
-  it("renders whole minutes without a dangling 0s", () => {
-    expect(formatCallDuration(120)).toBe("2m");
+  it("renders whole minutes", () => {
+    expect(formatCallDuration(120)).toBe("2 min");
   });
 
-  it("renders minutes and seconds", () => {
-    expect(formatCallDuration(272)).toBe("4m 32s");
+  it("leaves the seconds out from one minute on", () => {
+    expect(formatCallDuration(272)).toBe("4 min");
   });
 
   it("clamps negatives to zero", () => {
-    expect(formatCallDuration(-5)).toBe("0s");
+    expect(formatCallDuration(-5)).toBe("0 sec");
   });
 
   it("rolls over to hours (#570)", () => {
     // Before this a three-hour call read "183m 12s". Nothing caps talk time —
     // the call code's timeouts bound RINGING and a transfer, not a connected
     // call — so a crew member who leaves one open produces it today.
-    expect(formatCallDuration(3 * 3600 + 3 * 60 + 12)).toBe("3h 3m");
-    expect(formatCallDuration(3600)).toBe("1h");
+    expect(formatCallDuration(3 * 3600 + 3 * 60 + 12)).toBe("3 hr 3 min");
+    expect(formatCallDuration(3600)).toBe("1 hr");
     // The hour boundary in both directions, which is where an off-by-one lives.
-    expect(formatCallDuration(3599)).toBe("59m 59s");
-    expect(formatCallDuration(3601)).toBe("1h");
+    expect(formatCallDuration(3599)).toBe("59 min");
+    expect(formatCallDuration(3601)).toBe("1 hr");
   });
 
-  it("drops the seconds past an hour, and keeps them under one", () => {
-    // "3h 3m 12s" is three facts where the reader wanted one. Under an hour the
-    // seconds are exactly what somebody is scanning for.
-    expect(formatCallDuration(3600 + 59)).toBe("1h");
-    expect(formatCallDuration(59)).toBe("59s");
+  it("keeps to the clock the call showed, and never rounds up", () => {
+    expect(formatCallDuration(3600 + 59)).toBe("1 hr");
+    expect(formatCallDuration(59)).toBe("59 sec");
   });
 });
 
@@ -68,7 +66,7 @@ describe(callOutcomeLabel, () => {
     ).toBe("Message vocal");
     expect(
       callOutcomeLabel({ outcome: "answered", forward_seconds: 66, answered_by_name: "Sam" }, t),
-    ).toBe("Pris par Sam, 1 min 6 s");
+    ).toBe("Pris par Sam, 1 min");
     expect(
       callOutcomeLabel({ outcome: "answered", forward_seconds: 3666, direction: "outbound", answered_by_name: "Sam" }, t),
     ).toBe("Sam a appelé, 1 h 1 min");
@@ -123,7 +121,7 @@ describe(callOutcomeLabel, () => {
   it("answered carries talk time when there is any", () => {
     expect(
       callOutcomeLabel({ outcome: "answered", direction: "inbound", forward_seconds: 272 }),
-    ).toBe("Answered, 4m 32s");
+    ).toBe("Answered, 4 min");
     expect(
       callOutcomeLabel({ outcome: "answered", direction: "inbound", forward_seconds: 0 }),
     ).toBe("Answered");
@@ -132,7 +130,7 @@ describe(callOutcomeLabel, () => {
   it("D38: outbound answered speaks from the crew's side", () => {
     expect(
       callOutcomeLabel({ outcome: "answered", direction: "outbound", forward_seconds: 192 }),
-    ).toBe("You called, 3m 12s");
+    ).toBe("You called, 3 min");
     expect(
       callOutcomeLabel({ outcome: "answered", direction: "outbound", forward_seconds: 0 }),
     ).toBe("You called");
@@ -146,7 +144,7 @@ describe(callOutcomeLabel, () => {
         forward_seconds: 192,
         answered_by_name: "Sam",
       }),
-    ).toBe("Sam called, 3m 12s");
+    ).toBe("Sam called, 3 min");
     expect(
       callOutcomeLabel({
         outcome: "answered",
@@ -154,7 +152,7 @@ describe(callOutcomeLabel, () => {
         forward_seconds: 272,
         answered_by_name: "Sam",
       }),
-    ).toBe("Answered by Sam, 4m 32s");
+    ).toBe("Answered by Sam, 4 min");
   });
 
   it("#191: falls back when the actor is unknown (legacy rows) — 'You called' / 'Answered'", () => {

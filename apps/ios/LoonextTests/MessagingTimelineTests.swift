@@ -318,7 +318,7 @@ final class MessagingTimelineTests: XCTestCase {
     // an outbound call, a missed call and a transfer were indistinguishable on
     // the phone while web showed all three. Same table as the Kotlin twin.
     //
-    // Durations read "4m 32s", not "4:32" as #273's examples say: all three
+    // Durations read "4 min", not "4:32" as #273's examples say: all three
     // formatCallDuration implementations agree on the m/s form, so the issue's
     // quoted web strings were illustrative rather than literal.
 
@@ -345,7 +345,7 @@ final class MessagingTimelineTests: XCTestCase {
                 "outcome": .string("answered"),
                 "forward_seconds": .number(272),
             ]),
-            "You called, 4m 32s"
+            "You called, 4 min"
         )
         XCTAssertEqual(
             callLine(["direction": .string("outbound"), "outcome": .string("answered")]),
@@ -382,7 +382,7 @@ final class MessagingTimelineTests: XCTestCase {
                 "outcome": .string("answered"),
                 "forward_seconds": .number(272),
             ]),
-            "Call answered, 4m 32s"
+            "Call answered, 4 min"
         )
         XCTAssertEqual(
             callLine(["direction": .string("inbound"), "outcome": .string("answered")]),
@@ -408,7 +408,7 @@ final class MessagingTimelineTests: XCTestCase {
                 "outcome": .string("voicemail"),
                 "voicemail_seconds": .number(45),
             ]),
-            "Left a voicemail, 45s"
+            "Left a voicemail, 45 sec"
         )
         XCTAssertEqual(
             callLine(["kind": .string("voicemail"), "outcome": .string("voicemail")]),

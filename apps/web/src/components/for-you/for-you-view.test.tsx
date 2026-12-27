@@ -511,7 +511,7 @@ describe("the lines under the list", () => {
     show();
     fireEvent.click(line(/^Recent calls/));
     expect(link(/Unknown caller/)).toBe("/calls");
-    expect(link(/You called, 3m 12s/)).toBe("/inbox/conv-out");
+    expect(link(/You called, 3 min/)).toBe("/inbox/conv-out");
   });
 });
 
