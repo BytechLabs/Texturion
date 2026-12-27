@@ -214,7 +214,7 @@ export const shellEn = {
   // ── The command palette ──────────────────────────────────────────────────
   paletteTitle: "Command palette",
   paletteDescription:
-    "Jump to a conversation, contact, task, file, template, or page, or act " +
+    "Jump to a conversation, contact, task, file, saved reply, or page, or act " +
     "on the open conversation",
   paletteSearchPlaceholder: "Search everything",
   noMatches: "No matches.",
@@ -243,7 +243,7 @@ export const shellEn = {
   searchSeeAll: "See all in Inbox",
   groupAttachments: "Attachments",
   groupVoicemails: "Voicemails",
-  groupTemplates: "Templates",
+  groupTemplates: "Saved replies",
   groupActions: "Actions",
   groupGoTo: "Go to",
   chipNote: "Note",
@@ -609,8 +609,8 @@ export const shellFr: Translated<typeof shellEn> = {
 
   paletteTitle: "Palette de commandes",
   paletteDescription:
-    "Accédez à une conversation, un contact, une tâche, un fichier, un " +
-    "modèle ou une page, ou agissez sur la conversation ouverte",
+    "Accédez à une conversation, un contact, une tâche, un fichier, une " +
+    "réponse enregistrée ou une page, ou agissez sur la conversation ouverte",
   paletteSearchPlaceholder: "Rechercher partout",
   noMatches: "Aucun résultat.",
   searching: "Recherche…",
@@ -639,7 +639,7 @@ export const shellFr: Translated<typeof shellEn> = {
   searchSeeAll: "Tout voir dans la boîte de réception",
   groupAttachments: "Pièces jointes",
   groupVoicemails: "Messages vocaux",
-  groupTemplates: "Modèles",
+  groupTemplates: "Réponses enregistrées",
   groupActions: "Actions",
   groupGoTo: "Aller à",
   chipNote: "Note",

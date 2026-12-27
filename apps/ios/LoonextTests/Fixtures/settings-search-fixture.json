@@ -839,15 +839,16 @@
    "anchor": "templates-list",
    "page": null,
    "en": [
-    "Templates",
+    "Saved replies",
+    "templates",
     "quick replies",
     "canned replies",
     "snippets",
-    "saved replies",
     "macros"
    ],
    "fr": [
-    "Modèles",
+    "Réponses enregistrées",
+    "modèles",
     "réponses rapides",
     "réponses préenregistrées",
     "extraits",

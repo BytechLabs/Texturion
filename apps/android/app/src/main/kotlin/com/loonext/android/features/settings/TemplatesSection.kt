@@ -68,6 +68,9 @@ import kotlinx.coroutines.launch
 private const val TEMPLATE_NAME_MAX = 120
 private const val TEMPLATE_BODY_MAX = 2000
 
+/** A shorter list needs no groups, so nobody is asked for one. */
+private const val REPLIES_BEFORE_GROUPING = 10
+
 /** Mirrors templates_category_len: a label, not a sentence. */
 private const val TEMPLATE_CATEGORY_MAX = 40
 
@@ -167,16 +170,15 @@ fun TemplatesSection(
     }
 
     if (editorOpen) {
+        val rows = (state as? LoadState.Ready)?.value.orEmpty()
+        val categories = rows.mapNotNull { it.category?.trim()?.takeIf(String::isNotEmpty) }.distinct().sortedBy(String::lowercase)
         TemplateEditorDialog(
             scope = scope,
             repo = repo,
             company = company,
             template = editing,
-            existingCategories = (state as? LoadState.Ready)?.value
-                ?.mapNotNull { it.category?.trim()?.takeIf(String::isNotEmpty) }
-                ?.distinct()
-                ?.sortedBy(String::lowercase)
-                .orEmpty(),
+            existingCategories = categories,
+            asksForCategory = categories.isNotEmpty() || rows.size >= REPLIES_BEFORE_GROUPING,
             onDismiss = { editorOpen = false },
             onSaved = {
                 editorOpen = false
@@ -224,6 +226,7 @@ private fun TemplateEditorDialog(
      * up.
      */
     existingCategories: List<String>,
+    asksForCategory: Boolean,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
     /** Closes this editor and asks about deleting [template]. */
@@ -274,27 +277,29 @@ private fun TemplateEditorDialog(
                     placeholder = { Text(t("settingsMore.templateNameSample")) },
                 )
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = category,
-                    onValueChange = { if (it.length <= TEMPLATE_CATEGORY_MAX) category = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    enabled = !saving,
-                    label = { Text(t("settingsMore.templateCategory")) },
-                )
-                // The one already in the field is not offered again under it.
-                val offered = existingCategories.filter { it != category.trim() }
-                if (offered.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        offered.forEach { existing ->
-                            SecondaryButton(
-                                onClick = {
-                                    haptics.tap()
-                                    category = existing
-                                },
-                                enabled = !saving,
-                                compact = true,
-                            ) { Text(existing) }
+                if (asksForCategory) {
+                    OutlinedTextField(
+                        value = category,
+                        onValueChange = { if (it.length <= TEMPLATE_CATEGORY_MAX) category = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        enabled = !saving,
+                        label = { Text(t("settingsMore.templateCategory")) },
+                    )
+                    // The one already in the field is not offered again under it.
+                    val offered = existingCategories.filter { it != category.trim() }
+                    if (offered.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            offered.forEach { existing ->
+                                SecondaryButton(
+                                    onClick = {
+                                        haptics.tap()
+                                        category = existing
+                                    },
+                                    enabled = !saving,
+                                    compact = true,
+                                ) { Text(existing) }
+                            }
                         }
                     }
                 }

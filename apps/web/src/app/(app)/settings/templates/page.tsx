@@ -26,7 +26,7 @@ import { groupTemplates } from "./grouping";
 import { TemplateDialog } from "./template-dialog";
 
 /**
- * Settings, Templates & tags (G8): the texts a crew sends again and again, and under
+ * Settings, Saved replies and tags (G8): the texts a crew sends again and again, and under
  * them its tags (#298). /templates redirects here.
  */
 export default function TemplatesSettingsPage() {
@@ -95,7 +95,7 @@ export default function TemplatesSettingsPage() {
               {group.rows.map((template) => (
                 <ItemRow
                   key={template.id}
-                  className="px-4 sm:px-5"
+                  className="px-5 sm:px-6"
                   title={template.name}
                   detail={<span className="line-clamp-2">{messageInBox(template.body, words)}</span>}
                   onOpen={canCurate ? () => openEdit(template) : undefined}
@@ -109,16 +109,19 @@ export default function TemplatesSettingsPage() {
   }
 
   return (
-    <SettingsPage title={t("appShell.templatesTitle")}>
+    <SettingsPage
+      title={t("appShell.templatesTitle")}
+      actions={
+        canCurate && (
+          <Button onClick={openCreate}>
+            <Plus strokeWidth={1.75} aria-hidden />
+            {t("appShell.templateNew")}
+          </Button>
+        )
+      }
+    >
       <div id="templates-list" className="space-y-4">
-        {canCurate ? (
-          <div className="flex justify-end">
-            <Button onClick={openCreate}>
-              <Plus strokeWidth={1.75} aria-hidden />
-              {t("appShell.templateNew")}
-            </Button>
-          </div>
-        ) : (
+        {!canCurate && (
           <p className="text-sm text-muted-foreground">
             {t("appShell.templatesReadOnlyNote")}
           </p>
