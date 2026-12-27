@@ -40,7 +40,7 @@ class AllowedActionsRosterTest {
         Row("port", "features/settings/SettingsModels.kt", "features/settings/PortCards.kt"),
         Row("phone_number", "core/model/Core.kt", "features/settings/NumbersSection.kt"),
         Row("text_enablement", "features/settings/SettingsModels.kt", "features/settings/TextEnableCards.kt"),
-        Row("invite", "core/model/Team.kt", "features/settings/TeamSection.kt"),
+        Row("invite", "core/model/Team.kt", "features/settings/TeamInvites.kt"),
         Row("data_export", "features/settings/SettingsModels.kt", "features/settings/UsageExportCard.kt"),
     )
 

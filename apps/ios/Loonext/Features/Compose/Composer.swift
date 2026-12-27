@@ -1484,7 +1484,7 @@ let mmsImporterContentTypes: [UTType] = {
     return types
 }()
 
-/// A staged item with no thumbnail: its kind icon, its name, and its size.
+/// A staged item with no thumbnail: its kind icon and its name.
 struct StagedMediaChip: View {
     let media: StagedPhoto
 
@@ -1498,9 +1498,6 @@ struct StagedMediaChip: View {
                 .foregroundStyle(BrandColor.muted600)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            Text(stagedSizeLabel(media.sizeBytes))
-                .font(.golos(8))
-                .foregroundStyle(BrandColor.muted300)
         }
         .padding(.horizontal, 4)
         .frame(width: 56, height: 56)

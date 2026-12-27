@@ -11635,6 +11635,17 @@ A task typed by hand or made from a call keeps its files on its own comments. Th
 - A new link leaves the earlier ones working, because the customer may hold one. A text that is refused leaves no link behind.
 - **Only what a task says is a row.** What it doesn't say yet is a button or two for the next thing to do, and the rest is behind "More". A form for a new task is the same.
 
+## D225 - invite somebody with a link you text them (amends D185)
+
+Inviting somebody needed their email address, which a boss standing on a site rarely has. A link that went missing could not be sent again for a day, a wrong role meant cancelling and starting over, and somebody who already had a workspace never saw an invite in the phone apps.
+
+- **An invite is a link first**, made from a name alone. The phones open their own share sheet with it and the website copies it. "Invite by email" is one press away and works as before.
+- The link is the only thing that lets somebody in, so it is shown once and we keep only its hash. It works once, for 7 days, and it can't make an admin: an admin is invited by email.
+- Whoever opens it first joins with their own email address. Somebody already on the team who opens it is told so, and the link stays good.
+- "New link" makes another at once, and the earlier one stops. An emailed invite can be sent again after 10 minutes instead of a day.
+- **The role can be changed while they haven't joined.**
+- Opening the link without an account says who is asking and for which business. Making an account from there leads back to the invitation, not to setting up a business.
+
 ## D226 - ticks, notes and photos wait on the phone for a signal (extends D28 and D118)
 
 Only texts to customers waited for a signal. Ticking off a task, writing a private note and adding a photo failed in a basement or on a rural site, which is where that work happens. On an iPhone, photos picked for a note could be gone by the time they were sent.
@@ -11732,6 +11743,17 @@ What there was to do on a visit went into the notes, where nothing could be tick
 - Ticking a line tells nobody.
 - **It works with no signal on the phones**, like ticking a task off (D226). Changes are kept in order and sent later.
 
+## D237 - one person's numbers are chosen from that person
+
+Who can use a number was only set on the number. To keep a new hire off the emergency line, the boss had to open each number in turn and pick everybody else, and somebody invited today saw every open number until then.
+
+- **"Numbers they can use" on a person is where it is chosen**: each number, with "Can text", "Read and notes only" or "Hidden". A change is saved as it is made. It used to be a list to read.
+- **An invite can carry the same choice**, made in the form or later from the invite's menu, so the numbers are right the moment somebody joins. "Choose numbers" shows only when there is more than one.
+- Nothing is restricted unless somebody chooses it. A number nobody touched follows the rule on the number.
+- One person's choice wins over the rule on the number, and choosing what the rule already says takes the choice away again.
+- The number's own page says who it is different for. Saving that page unchanged leaves them alone; choosing another rule there replaces every choice made on that number.
+- Owners and admins use every number, and a bookkeeper uses none, so neither has a choice. Somebody who can only look is offered "Can read" or "Hidden".
+
 ## D243 - money is one line with one next step
 
 Payments (D259) and quotes (D223) each grew a row of buttons, on For you and above the message box, and each change added a line to the conversation. One $450 payment could fill half a phone.
@@ -11783,6 +11805,7 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **A new task is started from the plus beside Tasks**, not from a second place in the menu.
 - **A task's page follows the same rule.** The crew's notes stand on their own, oldest first and before the text it came from and the photos, because a gate code is what somebody at the gate opens it for. From six, the older ones fold. What happened is one closed line at the end, newest first, and it says how each thing stands, not every turn it took. "Done" is the circle beside the name, not a second time in the menu. What is out of the ordinary stands first, right under its name: "Urgent", with the sign it has over a conversation, and "Blocked by" with the task it waits on, until that is done. An urgent task says so in the customer's list too, unless it waits for another: then it names that one, since nobody can start it yet. A visit the customer said yes to says "Confirmed", and somebody who follows a task that isn't theirs, or muted one that is, sees that under its name. Its customer is taken off from the menu, with Undo, never from a cross beside the button that opens their conversation. A file opens when it is pressed, and pressing and holding saves or deletes it.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
+
 ## D261 - the iPhone app runs on iOS 17 and later (amends D44)
 
 - **iOS 17 is the oldest iOS we support, not iOS 26.** D44 asked for iOS 26 so that Apple's glass was there everywhere. Only three places used something from iOS 26, and the price was every phone that can't have it.
@@ -11790,6 +11813,7 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **Nothing is missing on iOS 17.** A feature that needs a newer iOS isn't built until there is a way to do it on 17.
 - The compiler checks this on every pull request. The tests also run on an iPhone with iOS 17 when the app changes on main, and before each release.
 - We move the oldest iOS up when a dependency needs it or almost nobody is left on it, not for looks.
+
 
 ## D258 - feature, trade and country pages are one short shape (amends COPY-V2, D254)
 
@@ -11839,26 +11863,6 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **Unread has one sign**, the bold name with a dot by the time.
 - A row stays shaded while its menu is open, so it is clear which one the menu is for.
 
-## D274 - everything runs on Amazon and Cloudflare, and Supabase goes (amends D266)
-
-One vendor held the database, sign-in, files and live updates, with one ceiling of 500 live connections for all businesses together. They now go to four places we choose one by one.
-
-- **The database is Postgres at Amazon**, in us-east-2, reached only through Cloudflare Hyperdrive. Hyperdrive caches nothing, because somebody who lost access must not get an answer from before. A deploy checks that when its token may read Hyperdrive, and says so when it may not. Amazon keeps 14 days, to any minute, so a disaster costs about 5 minutes of data and not up to a day (amends D74).
-- **Files are in Cloudflare R2.** Sending one out costs nothing there, and photos and voicemails are opened far more often than they are stored. Every file still goes out through our own server with a link that ends.
-- **Live updates go through one room for each business**, a Durable Object named by the business's id. It keeps nothing and sleeps between messages. Devices never reach it: our server holds their connection, asks the database what they may hear, and asks again when their access changes. An update is written with the change it is about, so it is sent if and only if the change was saved.
-- **Sign-in is ours**, at the address the apps already use, with the same calls. We looked at Cognito: it can't ask for a passkey after a password, which D125 needs. The server's own database role for sign-in can run the sign-in functions and nothing else.
-- **A new account is confirmed with the code from the email**, never by opening a link, because mail programs open links by themselves.
-- **The apps don't know any of this.** They talk to api.loonext.com, so the next move needs no app update. An installed version from before has to be updated once.
-- **Both Amazon projects have a spend limit** (D266), email and the database apart, so that a flood of email can't pause the database.
-- **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
-- Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.
-
-## D297 - a reminder names the right day, and a yes lets the next one go (amends D158)
-
-- **A reminder that falls in the customer's night goes at the first allowed hour of the same day**, when that is still an hour before the visit. "The day before" then stays the day before. Only when it can't does it go the evening before, as D158 says.
-- **When the night moves a text to another day, "today" and "tomorrow" in it become the visit's day**, in the owner's own words too. A text at 7 PM that says "today" about 8 AM the next morning sends a customer home for nothing.
-- **"C" to one reminder doesn't hold the next.** A reminder waits when the customer wrote after it was planned, so it can't talk over them. The yes it asked for is no such thing. Anything they write after that still holds it.
-
 ## D267 - Lou is an agent that proposes, and a person presses (amends D214)
 
 - **Lou can look up anything in a workspace and propose any change the app can make.** Its actions are read from the server's own list of operations, so nothing is added to Lou by hand and a new feature is Lou's the day it ships.
@@ -11896,3 +11900,47 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 - **Lou steps back first.** When the database is busy, Lou stops reading before anything else slows down.
 - Live calls stay unrecorded (D112, D117, D126), and a kind of proposal people keep dismissing is removed (D81).
 - Nothing reaches a customer until the locks and the answers have passed on sample data.
+
+## D274 - everything runs on Amazon and Cloudflare, and Supabase goes (amends D266)
+
+One vendor held the database, sign-in, files and live updates, with one ceiling of 500 live connections for all businesses together. They now go to four places we choose one by one.
+
+- **The database is Postgres at Amazon**, in us-east-2, reached only through Cloudflare Hyperdrive. Hyperdrive caches nothing, because somebody who lost access must not get an answer from before. A deploy checks that when its token may read Hyperdrive, and says so when it may not. Amazon keeps 14 days, to any minute, so a disaster costs about 5 minutes of data and not up to a day (amends D74).
+- **Files are in Cloudflare R2.** Sending one out costs nothing there, and photos and voicemails are opened far more often than they are stored. Every file still goes out through our own server with a link that ends.
+- **Live updates go through one room for each business**, a Durable Object named by the business's id. It keeps nothing and sleeps between messages. Devices never reach it: our server holds their connection, asks the database what they may hear, and asks again when their access changes. An update is written with the change it is about, so it is sent if and only if the change was saved.
+- **Sign-in is ours**, at the address the apps already use, with the same calls. We looked at Cognito: it can't ask for a passkey after a password, which D125 needs. The server's own database role for sign-in can run the sign-in functions and nothing else.
+- **A new account is confirmed with the code from the email**, never by opening a link, because mail programs open links by themselves.
+- **The apps don't know any of this.** They talk to api.loonext.com, so the next move needs no app update. An installed version from before has to be updated once.
+- **Both Amazon projects have a spend limit** (D266), email and the database apart, so that a flood of email can't pause the database.
+- **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
+- Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.
+
+## D297 - a reminder names the right day, and a yes lets the next one go (amends D158)
+
+- **A reminder that falls in the customer's night goes at the first allowed hour of the same day**, when that is still an hour before the visit. "The day before" then stays the day before. Only when it can't does it go the evening before, as D158 says.
+- **When the night moves a text to another day, "today" and "tomorrow" in it become the visit's day**, in the owner's own words too. A text at 7 PM that says "today" about 8 AM the next morning sends a customer home for nothing.
+- **"C" to one reminder doesn't hold the next.** A reminder waits when the customer wrote after it was planned, so it can't talk over them. The yes it asked for is no such thing. Anything they write after that still holds it.
+
+## D275 - one way to connect anything to Loonext
+
+Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks all come in through one door, with one set of permissions, one history and one page in Settings, "Connections".
+
+- **Two kinds of app.** An app for one person, such as Claude or ChatGPT, signs in with OAuth and PKCE and acts as that person. It reads, and it changes nothing except as a draft that the person confirms in Loonext. A bot for the company, such as Zapier or a company's own app, acts under its own name and is held to the phone numbers chosen for it.
+- **Who may connect.** Owners and admins from the start. Crew members once an owner switches it on.
+- **Included in both plans**, with daily ceilings and no charge per text.
+- **Private apps first.** A company makes an app for itself. A public directory of other people's apps is not built.
+- **What differs is data.** Anything that differs from one app, one company or one plan to the next is a row: a company's apps, each connection with its permissions and numbers, a limit set for one company or one app, and our own off switches are rows in the database. The permissions, the apps we register and every limit's starting and highest value are lists in the repository (`packages/shared/data`). Nothing in the code names an app.
+- **The floor is code.** No row can open it: one company's data is kept from another's by the database itself, nothing reaches billing, the team, phone numbers, ownership, sign-in, keys or permanent erasure, no app moves money, an app for one person never sends a text, a permission never gains a new power, and every limit has a highest value. A row above its highest value is cut back to it. Any other row that breaks the floor is ignored. Both are reported.
+- **Every limit is one list**, with what an app is told when it reaches one: 429 with `Retry-After`. A limit that cannot count refuses. A company in its first 14 days starts lower.
+- **Only carriers refusing an app's texts as spam stops its texting by itself.** It is the one automatic stop: the watcher in docs/AUP-ENFORCEMENT.md still only reports. Nothing a stranger can send switches anything off.
+- **Events leave within seconds**, through a queue. The five-minute job stays as the net.
+- **Today's API keys become app tokens.** Keys made before this get 12 months' notice that they lose self-declared consent and the quiet-hours override.
+- **Signs on a connection.** "Sign in again", "Not working" and "Texts stopped" need the owner and show in amber, with a dot on the way into Settings. "Paused" and "Texts back tomorrow" are plain grey words.
+- **Order.** The foundation, then Zapier and reading for Claude and ChatGPT, then drafts, then "Create an app", then the listings. Each step stays off until a reviewer who did not build it has checked it.
+
+## D298 - merging two customers loses nothing either of them had (amends D264)
+
+- **The customer you keep stays as they are.** Their address, email address and business name are not replaced.
+- **What the other one had goes along.** Their address joins the other addresses. A second email address, another business name and other answers in the workspace's own fields join the notes, one to a line, where people read and correct them.
+- **A yes or no that differs is not copied**, because "Dog: No" under a customer who has one is worse than nothing.
+- Undo takes all of it away again.

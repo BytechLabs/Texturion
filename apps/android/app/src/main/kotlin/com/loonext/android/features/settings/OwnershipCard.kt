@@ -1,8 +1,6 @@
 package com.loonext.android.features.settings
 
-import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.layout.Column
-import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +29,11 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Member
+import com.loonext.android.ui.common.ConfirmDialog
+import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.ItemRow
+import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
@@ -67,6 +70,7 @@ fun OwnershipCard(
 ) {
     var busy by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf<String?>(null) }
+    var isChoosingBackup by remember { mutableStateOf(false) }
     var offerTo by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
     var proof by remember { mutableStateOf<HandoverProof?>(null) }
@@ -96,12 +100,13 @@ fun OwnershipCard(
             try {
                 block()
                 confirming = null
+                isChoosingBackup = false
                 haptics.confirm()
                 scope.showMessage(label)
                 onChanged()
             } catch (cause: Exception) {
                 actionError = cause.userMessage(locale)
-                if (confirming == null) scope.showMessage(cause.userMessage(locale))
+                if (confirming == null && !isChoosingBackup) scope.showMessage(cause.userMessage(locale))
             } finally {
                 busy = false
             }
@@ -192,40 +197,24 @@ fun OwnershipCard(
 
         if (isManaging) {
             if (pending != null) Spacer(Modifier.height(16.dp))
-            Text(t("settingsMore.backupOwner"), style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(2.dp))
-            ReadOnlyLine(t("settingsMore.backupOwnerExplain"))
-            Spacer(Modifier.height(8.dp))
-            SelectField(
-                options = listOf(SelectOption<String?>(null, t("settingsMore.nobody"))) + teammateOptions,
-                selected = state.backup_member_id,
-                enabled = !busy,
-                label = t("settingsMore.backupOwner"),
-                fillWidth = true,
-                onSelect = { picked ->
-                    run(
-                        if (picked == null) {
-                            AppStrings.translate(locale, "settingsMore.backupCleared")
-                        } else {
-                            AppStrings.translate(
-                                locale,
-                                "settingsMore.backupSet",
-                                mapOf("name" to nameOf(picked)),
-                            )
-                        },
-                    ) { scope.repo.setBackupOwner(scope.companyId, picked) }
+            ItemRow(
+                t("settingsMore.backupOwner"),
+                detail = plain(state.backup_member_id?.let(::nameOf) ?: t("settingsMore.nobody")),
+                onOpen = {
+                    actionError = null
+                    isChoosingBackup = true
                 },
             )
             if (state.can_offer) {
-                Spacer(Modifier.height(16.dp))
-                SecondaryButton(
-                    onClick = {
+                RowDivider()
+                ItemRow(
+                    t("settingsMore.handOverTitle"),
+                    onOpen = {
                         offerTo = others.singleOrNull()?.id
                         actionError = null
                         confirming = HandoverKind.OFFER
                     },
-                    enabled = !busy,
-                ) { Text(t("settingsMore.handOverTitle")) }
+                )
             }
         }
 
@@ -242,6 +231,31 @@ fun OwnershipCard(
             ) {
                 Text(t("settingsMore.askTakeOver"))
             }
+        }
+    }
+
+    if (isChoosingBackup) {
+        SettingSheet(
+            title = t("settingsMore.backupOwner"),
+            body = plain(t("settingsMore.backupOwnerExplain")),
+            onDismiss = { isChoosingBackup = false },
+        ) {
+            SelectField(
+                options = listOf(SelectOption<String?>(null, t("settingsMore.nobody"))) + teammateOptions,
+                selected = state.backup_member_id,
+                enabled = !busy,
+                label = t("settingsMore.backupOwner"),
+                fillWidth = true,
+                onSelect = { picked ->
+                    val done = if (picked == null) {
+                        AppStrings.translate(locale, "settingsMore.backupCleared")
+                    } else {
+                        AppStrings.translate(locale, "settingsMore.backupSet", mapOf("name" to nameOf(picked)))
+                    }
+                    run(done) { scope.repo.setBackupOwner(scope.companyId, picked) }
+                },
+            )
+            InlineError(actionError)
         }
     }
 
