@@ -358,6 +358,14 @@ internal fun taskTiming(
     return TimedText(visible, due(exactWhen(time, locale)))
 }
 
+/** The same where visits stand among other work, so they say what they are: "Booked Fri 9 AM", "Was booked Dec 22". */
+internal fun namedTaskTiming(time: TaskWhen, now: ZonedDateTime, locale: String, isLate: Boolean): TimedText? {
+    if (!time.booked) return taskTiming(time, now, locale, isLate)
+    val key = if (time.day < now.toLocalDate()) "thread.leadWasBooked" else "contactsTasks.bookedWhen"
+    fun booked(text: String) = AppStrings.translate(locale, key, mapOf("when" to text))
+    return TimedText(booked(formatWhen(time, now, locale)), booked(exactWhen(time, locale)))
+}
+
 /** "Done Dec 24", read aloud with its full date and time. Under "Done" the day is enough. */
 internal fun doneTiming(doneAt: String?, now: ZonedDateTime, locale: String, underHeading: Boolean = false): TimedText? {
     val time = doneWhen(doneAt, now) ?: return null

@@ -48,6 +48,15 @@ class TaskWhenTest {
     }
 
     @Test
+    fun `at a customer a visit says that it is booked`() {
+        fun words(task: Task) = namedTaskTiming(taskWhen(task, now)!!, now, MessageLocale.EN, isOverdue(task, now))?.visible?.substringBefore(" 9")
+        assertEquals("Booked tomorrow", words(task("a", scheduledAt = at(24, 9))))
+        assertEquals("Was booked Dec 22,", words(task("a", scheduledAt = at(22, 9))))
+        assertEquals("Due Fri", words(task("a", dueOn = "2026-12-25")))
+        assertEquals("Was due Dec 15", words(task("a", dueOn = "2026-12-15")))
+    }
+
+    @Test
     fun `each task is under its day, soonest first and untimed last`() {
         val groups = groupTasks(
             listOf(
