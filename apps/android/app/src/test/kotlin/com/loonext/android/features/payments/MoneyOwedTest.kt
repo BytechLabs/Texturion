@@ -134,7 +134,7 @@ class MoneyOwedTest {
         }
     }
 
-    private fun waitUntil(met: () -> Boolean) = compose.waitUntil(10_000) {
+    private fun waitUntil(met: () -> Boolean) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         met()
     }

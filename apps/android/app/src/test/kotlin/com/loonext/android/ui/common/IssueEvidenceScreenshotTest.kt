@@ -251,10 +251,10 @@ class IssueEvidenceScreenshotTest {
     private var tasksDelaySeconds = 0L
 
     /** Bodies for the paths a test adds, over the ones below. */
-    private val extraJson = mutableMapOf<String, String>()
+    private val extraJson = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** The same for a write the server turns down. */
-    private val refusals = mutableMapOf<String, String>()
+    private val refusals = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     @Before
     fun setUp() {
@@ -1493,8 +1493,9 @@ class IssueEvidenceScreenshotTest {
 
     private fun waitForText(text: String) = waitFor(hasText(text))
 
+    /** Long, because the first test of a class also pays for starting everything. */
     private fun waitFor(matcher: SemanticsMatcher) =
-        compose.waitUntil(10_000) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(30_000) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
 
     private fun plannerWeekJson(): String {
         val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
