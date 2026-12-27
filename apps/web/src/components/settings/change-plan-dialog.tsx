@@ -361,7 +361,6 @@ export function ChangePlanDialog({ company }: { company: CompanyView }) {
             <DialogDescription>
               {t("settings.planSwitchBody", {
                 price: targetPrice,
-                seats: STARTER_LIMITS.seats,
               })}
             </DialogDescription>
           )}

@@ -198,7 +198,7 @@ export function SendLaterDialog({
                 sentence explained the constraint and left the reader to do the
                 arithmetic; the switch below removes the arithmetic entirely. */}
             {canSwitch
-              ? t("thread.pickWhichClock", { delta: hoursApart(zone, t) })
+              ? t("thread.hoursFromYou", { delta: hoursApart(zone, t) })
               : t("thread.yourOwnTime")}
           </DialogDescription>
         </DialogHeader>
