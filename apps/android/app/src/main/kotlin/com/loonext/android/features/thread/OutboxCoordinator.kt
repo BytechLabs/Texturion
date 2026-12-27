@@ -156,7 +156,7 @@ class OutboxCoordinator(
         return store.all()
             .filter { it.kind == QueuedKind.DONE || it.kind == QueuedKind.CHECKLIST }
             .filter { !it.blocked && it.ownerUserId == userId }
-            .map { SavedTick(it.taskId, it.messageId, it.done, it.createdAt, it.checklist) }
+            .map { SavedTick(it.taskId, it.messageId, it.done, it.createdAt, it.checklist, by = it.ownerUserId) }
     }
 
     private fun sameTask(a: QueuedSend, b: QueuedSend): Boolean =

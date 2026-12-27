@@ -45,10 +45,17 @@ struct DatedTask: Identifiable, Sendable {
     /// A visit that has passed isn't late.
     var isLate: Bool { overdue && when?.booked == false }
 
-    /// "Due Fri 9 AM", "Was due Dec 24", or "Fri 9 AM" for a visit. Nothing once it is done.
-    /// Under "Overdue" the date is enough.
+    /// "Due Fri 9 AM", "Was due Dec 24", or "Fri 9 AM" for a visit. "Done Dec 24" once it is done.
+    /// Under "Overdue" and "Done" the date is enough.
     func whenWords(clock: TaskClock, underHeading: Bool = false, locale: String?) -> String? {
-        guard !task.done, let when else { return nil }
+        if task.done {
+            guard let day = doneWhen(task.done_at, clock: clock)?.day else { return nil }
+            let done = TaskWhen(day: day, at: nil, booked: false)
+            let said = formatWhen(done, clock: clock, underHeading: false, locale: locale)
+            if underHeading { return said.capitalizedFirst }
+            return AppStrings.translate(locale, "contactsTasks.doneWhen", ["when": said])
+        }
+        guard let when else { return nil }
         let said = formatWhen(when, clock: clock, underHeading: underHeading && !overdue, locale: locale)
         if said.isEmpty { return nil }
         if when.booked { return said }
@@ -68,6 +75,11 @@ struct GroupedTasks: Identifiable, Sendable {
 
 func visitWhen(_ startsAt: String?, clock: TaskClock) -> TaskWhen? {
     parseWireTimestamp(startsAt).map { TaskWhen(day: clock.day(of: $0), at: $0, booked: true) }
+}
+
+/// When it was finished. A row says the day, its own page the time too.
+func doneWhen(_ doneAt: String?, clock: TaskClock) -> TaskWhen? {
+    parseWireTimestamp(doneAt).map { TaskWhen(day: clock.day(of: $0), at: $0, booked: false) }
 }
 
 /// While a visit is still to come, it is the task's date.

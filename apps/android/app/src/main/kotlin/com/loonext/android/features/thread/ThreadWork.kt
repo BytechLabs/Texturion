@@ -28,10 +28,10 @@ import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.features.tasks.TaskGroup
 import com.loonext.android.features.tasks.TaskWhen
 import com.loonext.android.features.tasks.assigneeIdList
+import com.loonext.android.features.tasks.doneTiming
 import com.loonext.android.features.tasks.formatWhen
 import com.loonext.android.features.tasks.groupTasks
 import com.loonext.android.features.tasks.taskClock
-import com.loonext.android.features.tasks.taskWhen
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.LoadState
 import java.time.Instant
@@ -219,7 +219,7 @@ internal fun rememberThreadWork(
 
     val all = (controller.conversationTasks as? LoadState.Ready)?.value.orEmpty()
     @Composable
-    fun row(task: Task, time: TaskWhen?, group: TaskGroup?) =
+    fun row(task: Task, time: TaskWhen?, group: TaskGroup) =
         TaskRow(task, time, late = group == TaskGroup.Overdue, line = taskLine(time, late = group == TaskGroup.Overdue, crewOf(task), now, locale))
     val grouped = groupTasks(all.filterNot { it.done }, now)
     val open = grouped.flatMap { (group, rows) -> rows.map { row(it.task, it.time, group) } }
@@ -281,7 +281,9 @@ internal fun rememberThreadWork(
     }
     return ThreadWork(
         lead = line,
-        tasks = open + all.filter { it.done }.map { row(it, taskWhen(it, now), null) },
+        tasks = open + all.filter { it.done }.sortedByDescending { it.done_at }.map {
+            TaskRow(it, time = null, late = false, line = doneTiming(it.done_at, now, locale)?.visible.orEmpty())
+        },
         sold = open.filter { row -> row.time == null && money.lines.any { it.toBook == row.task.id } }.map { it.task.id }.toSet(),
         tasksFailed = controller.conversationTasks is LoadState.Failed,
         notes = notes.sortedBy(::noteRank),

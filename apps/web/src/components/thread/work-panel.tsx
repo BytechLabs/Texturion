@@ -10,7 +10,7 @@ import { LinkedTasks } from "@/components/tasks/linked-tasks";
 import { openNewTask } from "@/components/tasks/new-task";
 import { useTaskClock } from "@/components/tasks/task-clock";
 import { PriorityMark } from "@/components/tasks/task-planning-ui";
-import { taskGroup, taskWhen } from "@/components/tasks/task-when";
+import { taskGroup, taskLine, taskWhen } from "@/components/tasks/task-when";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
 import { LEAD_TONES } from "@/components/thread/lead-tone";
 import type { LeadTone } from "@/components/thread/lead-tone";
@@ -18,7 +18,7 @@ import { pinnedSnippet } from "@/components/thread/pinned-banner";
 import { NextStep } from "@/components/thread/next-step";
 import { MoneyLines } from "@/components/thread/use-money";
 import type { Money, NextAction } from "@/components/thread/use-money";
-import { crewLine, taskLine } from "@/components/thread/use-work";
+import { crewLine } from "@/components/thread/use-work";
 import type { Work } from "@/components/thread/use-work";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -113,13 +113,17 @@ export function WorkPanel({
               onDone={(next) => work.setDone(task, next)}
             />
           ))}
-          {showsDone && done.map((task) => <TaskRow key={task.id} task={task} onDone={(next) => work.setDone(task, next)} />)}
         </ul>
         {done.length > 0 && (
           <Button type="button" variant="ghost" size="sm" className="ml-1" aria-expanded={showsDone} onClick={() => setShowsDone(!showsDone)}>
             {showsDone ? t("thread.hideDone") : t("thread.showDone", { count: done.length })}
             <ChevronDown className={cn("transition-transform duration-150", showsDone && "rotate-180")} strokeWidth={1.75} aria-hidden />
           </Button>
+        )}
+        {showsDone && (
+          <ul>
+            {done.map((task) => <TaskRow key={task.id} task={task} onDone={(next) => work.setDone(task, next)} />)}
+          </ul>
         )}
         <div className="px-4 empty:hidden">
           <LinkedTasks kind="conversation" id={conversationId} shownElsewhere={tasks.map((task) => task.id)} />
@@ -279,10 +283,10 @@ function TaskRow({
             <span className="font-medium">{t("tasks.relBlockedBy")}</span> {blocker}
           </span>
         )}
-        {!task.done && (
+        {(!task.done || line) && (
           <span className={cn("block text-[13px]", tone ? "opacity-80" : "text-app-muted")}>
-            {!blocker && <PriorityMark priority={task.priority} className={cn("mr-1.5 align-[-1px] text-[13px]", tone && "text-current")} />}
-            {when?.booked && <CalendarClock className="mr-1 inline size-3.5 align-[-2px]" strokeWidth={2} aria-hidden />}
+            {!task.done && !blocker && <PriorityMark priority={task.priority} className={cn("mr-1.5 align-[-1px] text-[13px]", tone && "text-current")} />}
+            {!task.done && when?.booked && <CalendarClock className="mr-1 inline size-3.5 align-[-2px]" strokeWidth={2} aria-hidden />}
             {line}
           </span>
         )}

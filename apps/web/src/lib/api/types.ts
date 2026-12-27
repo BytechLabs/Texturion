@@ -1269,6 +1269,10 @@ export interface Task {
   confirmed_by?: "customer" | "crew" | null;
   /** Derived: true when the source message is done (joined done_at set). */
   done: boolean;
+  /** When it was finished. Absent on an older cached row. */
+  done_at?: string | null;
+  /** Who finished it, in the task list and on its own page. */
+  done_by_user_id?: string | null;
   /** Derived label: "done" iff `done`, else "open". */
   status: TaskStatus;
   /**

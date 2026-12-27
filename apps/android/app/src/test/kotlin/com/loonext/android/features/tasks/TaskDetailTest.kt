@@ -619,7 +619,7 @@ class TaskDetailTest {
     }
 
     private val furnace = """"assignee_ids":["usr_2"],"contact":{"id":"p1","name":"Maria Alvarez"},"contact_id":"p1","addr_street":"14 Birch Lane","description":"Filter is 16 x 25. The key is with the neighbour.""""
-    private val done = """"done":true,"status":"done""""
+    private val done = """"done":true,"status":"done","done_at":"2020-01-15T18:10:00Z","done_by_user_id":"usr_2""""
     private val yearly = """"repeat":{"id":"s1","kind":"after_done","unit":"month","every":12,"ends":{"kind":"never"}}"""
     private val nextYear = LocalDate.now().plusYears(1)
     private val nextOne = """"next_task":{"id":"t9","due_on":"$nextYear"}"""
@@ -627,8 +627,10 @@ class TaskDetailTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `finished work offers to do it again, in place of what plans open work`() {
-        show(furnace, done)
-        listOf("Repeat", "Add due date", "Book a time").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        show(furnace, done, """"due_on":"2020-01-10","scheduled_at":"2020-01-14T18:10:00Z"""")
+        compose.onNodeWithText("Done Jan 15, 2020, ", substring = true).assertTextContains("by Sam Okafor", substring = true)
+        compose.onNodeWithText("Was booked Jan 14, 2020", substring = true).assertExists()
+        listOf("Due", "Repeat", "Add due date", "Book a time").forEach { compose.onNodeWithText(it, substring = true).assertDoesNotExist() }
         press("Do this again")
         waitForText("Every year")
         compose.keepPicture("do-again")
@@ -644,6 +646,22 @@ class TaskDetailTest {
         press("Undo")
         waitForSent(2)
         assertEquals("""PATCH /v1/tasks/t1 {"repeat":null}""", server.sent.last())
+    }
+
+    @Test
+    fun `whoever finished it is named once, and somebody else it was given to as well`() {
+        show(furnace, done)
+        waitForText("by Sam Okafor")
+        compose.onNodeWithText("Sam Okafor").assertDoesNotExist()
+    }
+
+    @Test
+    fun `ticking it says that you did it, just now`() {
+        show(furnace)
+        compose.onNodeWithContentDescription("Mark done").performClick()
+        waitForText("Done today")
+        compose.onNodeWithText("by you", substring = true).assertExists()
+        compose.onNodeWithText("Sam Okafor").assertExists()
     }
 
     @Test

@@ -57,6 +57,11 @@ export function taskWhen(task: DatedTask, clock: TaskClock): TaskWhen | null {
   return booking;
 }
 
+/** When a finished task was finished. A row says the day, its own page the time too. */
+export function doneWhen({ done, done_at }: Pick<Task, "done" | "done_at">, { timeZone }: TaskClock): TaskWhen | null {
+  return done && done_at ? { day: dayInZone(new Date(done_at), timeZone), at: done_at, booked: false } : null;
+}
+
 export function taskGroup(task: Task, when: TaskWhen | null, clock: TaskClock): TaskGroup {
   if (!when) return "noDate";
   const today = dayInZone(clock.now, clock.timeZone);
@@ -144,3 +149,19 @@ export function formatWhen(
   const farOff = Math.abs(day.getTime() - now.getTime()) > HALF_YEAR_MS;
   return say(format(day, { month: "short", day: "numeric", ...(farOff && { year: "numeric" }) }), ", ");
 }
+
+/** "Booked Thu 9 AM, Sam", "Was due yesterday" or "Done Dec 24", or only who has it. */
+export function taskLine(task: Task, crew: string, clock: TaskClock, t: Translate): string {
+  if (task.done) {
+    const done = doneWhen(task, clock);
+    return done ? t("tasks.doneWhen", { when: formatWhen({ ...done, at: null }, clock, t) }) : "";
+  }
+  const when = taskWhen(task, clock);
+  const isOver = taskGroup(task, when, clock) === "overdue";
+  const [booked, due] = isOver ? ["thread.leadWasBooked", "thread.leadWasDue"] as const : ["tasks.bookedWhen", "tasks.dueWhen"] as const;
+  const day = when && t(when.booked ? booked : due, { when: formatWhen(when, clock, t) });
+  return upperFirst([day, crew].filter(Boolean).join(", "));
+}
+
+/** What was finished last comes first. */
+export const byDone = (a: Task, b: Task) => (b.done_at ?? "").localeCompare(a.done_at ?? "");

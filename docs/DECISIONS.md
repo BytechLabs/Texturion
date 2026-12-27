@@ -12068,3 +12068,15 @@ A text, a call, a customer and a file each waited in the Trash for 30 days. A ta
 - **A reminder that falls in the customer's night goes at the first allowed hour of the same day**, when that is still an hour before the visit. "The day before" then stays the day before. Only when it can't does it go the evening before, as D158 says.
 - **When the night moves a text to another day, "today" and "tomorrow" in it become the visit's day**, in the owner's own words too. A text at 7 PM that says "today" about 8 AM the next morning sends a customer home for nothing.
 - **"C" to one reminder doesn't hold the next.** A reminder waits when the customer wrote after it was planned, so it can't talk over them. The yes it asked for is no such thing. Anything they write after that still holds it.
+
+## D302 - a finished task says when it was done, and by whom (amends D174, D182)
+
+A finished task said when it had been due. A customer calls about the hallway, or the bill has to go out, and what somebody needs then is the day it was finished and who was there. The server knew both and nobody could see them.
+
+- **The task's own page says it in its first line**: "Done Dec 24, 1:10 PM by Sam Rivera". It takes the place of the due date, which says nothing about work that is over, and a visit reads "Was booked". When the one person it was given to finished it, the row with their name goes, because this line has it. Working alone, the name is left out.
+- **A row says the day only.** Under "Done" that is "Today" or "Dec 24". At the customer and in the conversation, where open and finished stand together, it is "Done Dec 24".
+- **In the task list the face is of whoever finished it**, and no longer of who it was given to. Beside "Dec 24" it read as who did it, and somebody would have asked the wrong person.
+- **What was finished last is on top**, however old the task is. The list used to start with what was made last, so a task from spring that was finished this morning was pages down.
+- **The title is no longer struck through on the task's own page.** The tick and the line under it say it already, and the name has to be read there.
+- A tick made without a signal says when it was made, on every screen, and keeps that time once it is sent.
+- **The website's customer page shows their tasks by the same rules as the phones**, with visits and days without a time. It read an older list that knew neither.

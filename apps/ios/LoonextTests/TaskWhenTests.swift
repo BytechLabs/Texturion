@@ -60,6 +60,36 @@ final class TaskWhenTests: XCTestCase {
         XCTAssertEqual(dueFields(.remove, for: late, clock: clock), ["due_at": .null])
     }
 
+    func testAFinishedTaskSaysTheDayItWasDoneAndNotWhenItWasDue() {
+        func words(_ doneAt: Date, underHeading: Bool = false, locale: String = MessageLocale.en) -> String? {
+            var done = task("a", on: "2026-12-30", booked: at(21, 9))
+            done.done = true
+            done.done_at = encodeDueAt(doneAt)
+            return DatedTask(done, clock: clock).whenWords(clock: clock, underHeading: underHeading, locale: locale)
+        }
+        XCTAssertEqual(words(at(18, 14)), "Done Dec 18")
+        XCTAssertEqual(words(at(23, 9)), "Done today")
+        XCTAssertEqual(words(at(23, 9), underHeading: true), "Today")
+        XCTAssertEqual(words(at(18, 14), underHeading: true), "Dec 18")
+        XCTAssertEqual(words(at(23, 9), locale: MessageLocale.frCA), "Terminée : aujourd'hui")
+
+        var older = task("a", on: "2026-12-30")
+        older.done = true
+        XCTAssertNil(DatedTask(older, clock: clock).whenWords(clock: clock, locale: MessageLocale.en))
+    }
+
+    func testATickKeepsEverythingElseAboutTheTask() {
+        let ticked = task("a", on: "2026-12-30", booked: at(24, 9)).ticked(true)
+        XCTAssertEqual(ticked.status, "done")
+        XCTAssertNotNil(parseWireTimestamp(ticked.done_at))
+        XCTAssertEqual(ticked.due_on, "2026-12-30")
+        XCTAssertEqual(ticked.scheduled_at, encodeDueAt(at(24, 9)))
+        let opened = ticked.ticked(false)
+        XCTAssertFalse(opened.done)
+        XCTAssertEqual(opened.status, "open")
+        XCTAssertNil(opened.done_at)
+    }
+
     func testAVisitIsAheadUntilItsDayIsOver() {
         XCTAssertTrue(hasVisitAhead(task("a", booked: at(24, 9)), clock: clock))
         XCTAssertTrue(hasVisitAhead(task("a", booked: at(23, 8)), clock: clock))

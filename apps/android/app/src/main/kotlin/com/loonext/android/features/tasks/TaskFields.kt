@@ -117,15 +117,16 @@ internal fun TaskFields(
     modifier: Modifier = Modifier,
     /** The task exists, so each change saves by itself. */
     saved: Boolean = false,
-    done: Boolean = false,
+    /** When it was finished, and by whom. There is nothing left to plan about it then, so its due date goes. */
+    finished: (@Composable () -> Unit)? = null,
     /** Left out once there is a checklist, and before the task exists. */
     onAddChecklist: (() -> Unit)? = null,
     /** The tasks that have to be done first. */
     blockers: (@Composable () -> Unit)? = null,
     /** When somebody is going. */
     booking: (@Composable () -> Unit)? = null,
-    /** Every visit names who goes, and that is everybody. */
-    peopleAreOnVisits: Boolean = false,
+    /** The visits, or who finished it, name everybody already. */
+    peopleAreNamed: Boolean = false,
     /** Books the first visit, or adds a day to the ones ahead. Null when there is none to book. */
     onBook: (() -> Unit)? = null,
     /** The day somebody is going, which a repeat counts from. */
@@ -169,9 +170,11 @@ internal fun TaskFields(
     val flagged = TaskPriority.isFlagged(values.priority)
     val hasCrew = choices.hasCrew
     // A task that isn't made yet has no visit to book, so the day it's due comes first.
+    val done = finished != null
     val offersDue = due == null && !saved && !done
 
     Column(modifier.fillMaxWidth()) {
+        finished?.invoke()
         if (flagged) {
             val ink = priorityInk(values.priority)
             FieldRow(priorityIcon(values.priority), iconInk = ink) {
@@ -186,8 +189,8 @@ internal fun TaskFields(
         }
         blockers?.invoke()
         booking?.invoke()
-        if (due != null) {
-            val late = !done && due.isPast(now.toLocalDateTime())
+        if (due != null && !done) {
+            val late = due.isPast(now.toLocalDateTime())
             FieldRow(Icons.Outlined.CalendarToday, late = late, action = dueMarks) {
                 FieldButton(
                     text = t(if (late) "thread.leadWasDue" else "contactsTasks.dueWhen", "when" to formatWhen(due.toWhen(now.zone), now, locale)),
@@ -196,7 +199,7 @@ internal fun TaskFields(
                 )
             }
         }
-        if (!peopleAreOnVisits && values.assigneeIds.isNotEmpty() && (hasCrew || values.assigneeIds.size > 1)) {
+        if (!peopleAreNamed && values.assigneeIds.isNotEmpty() && (hasCrew || values.assigneeIds.size > 1)) {
             FieldRow(Icons.Outlined.Group) {
                 FieldButton(
                     text = peopleText(values.assigneeIds, choices),
@@ -291,7 +294,7 @@ internal fun TaskFields(
             if (offersDue) {
                 IconTextButton(Icons.Outlined.CalendarToday, t("contactsTasks.addDueDate"), onClick = { pick(Picking.Due) })
             }
-            if (hasCrew && !done && !peopleAreOnVisits && values.assigneeIds.isEmpty()) {
+            if (hasCrew && !done && !peopleAreNamed && values.assigneeIds.isEmpty()) {
                 IconTextButton(Icons.Outlined.Group, t("contactsTasks.assignSomeone"), onClick = { pick(Picking.People) })
             }
             if (values.repeat == null && !done) {

@@ -3,16 +3,16 @@ package com.loonext.android.features.settings
 
 /** Newest first, the newest 12. */
 val WHATS_NEW_ENTRIES: List<WhatsNewEntry> = listOf(
+    WhatsNewEntry("2026-12-27", "whatsNew.doneSaysWhenTitle", "whatsNew.doneSaysWhenBody"),
     WhatsNewEntry("2026-12-27", "whatsNew.deletedTasksComeBackTitle", "whatsNew.deletedTasksComeBackBody"),
     WhatsNewEntry("2026-12-27", "whatsNew.onMyWayFromTaskTitle", "whatsNew.onMyWayFromTaskBody"),
     WhatsNewEntry("2026-12-27", "whatsNew.doThisAgainTitle", "whatsNew.doThisAgainBody"),
     WhatsNewEntry("2026-12-27", "whatsNew.weekCarriesOnTitle", "whatsNew.weekCarriesOnBody"),
-    WhatsNewEntry("2026-12-27", "whatsNew.clocksThatStoppedTitle", "whatsNew.clocksThatStoppedBody"),
-    WhatsNewEntry("2026-12-27", "whatsNew.addADayTitle", "whatsNew.addADayBody"),
-    WhatsNewEntry("2026-12-27", "whatsNew.reminderLostTitle", "whatsNew.reminderLostBody"),
     WhatsNewEntry("2026-12-27", "whatsNew.chaseFromForYouTitle", "whatsNew.chaseFromForYouBody"),
     WhatsNewEntry("2026-12-27", "whatsNew.bookFromTheTaskTitle", "whatsNew.bookFromTheTaskBody"),
     WhatsNewEntry("2026-12-27", "whatsNew.crewsShareARowTitle", "whatsNew.crewsShareARowBody"),
-    WhatsNewEntry("2026-12-27", "whatsNew.visitSaysWhereTitle", "whatsNew.visitSaysWhereBody"),
     WhatsNewEntry("2026-12-27", "whatsNew.plannerOpensAheadTitle", "whatsNew.plannerOpensAheadBody"),
+    WhatsNewEntry("2026-12-27", "whatsNew.quotesFollowUpTitle", "whatsNew.quotesFollowUpBody"),
+    WhatsNewEntry("2026-12-27", "whatsNew.forYouInOneListTitle", "whatsNew.forYouInOneListBody"),
+    WhatsNewEntry("2026-12-27", "whatsNew.inviteWithALinkTitle", "whatsNew.inviteWithALinkBody"),
 )
