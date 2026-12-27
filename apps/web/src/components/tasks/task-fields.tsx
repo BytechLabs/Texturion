@@ -63,6 +63,10 @@ export interface TaskFieldsProps {
   customer: { name: string; href?: string } | null;
   /** Left out when the text or call a task came from decides its customer, and once a saved task has one. */
   onCustomer?: (contact: Contact | null) => void;
+  /** Tells them somebody is driving there. */
+  onMyWay?: ReactNode;
+  /** What they were told about today. */
+  told?: ReactNode;
   /** The conversation to open from the customer. */
   threadLink?: string;
   /** Whether the customer is reminded, under their name. */
@@ -110,7 +114,7 @@ type Detail = "checklist" | "due" | "customer" | "address" | "notes" | "priority
  * and after it exists.
  */
 export function TaskFields({
-  due, onDue, overdue, dueMarks, blockers, booking, bookedDay, assigneeIds, peopleAreOnVisits = false, onAssignees, customer, onCustomer, threadLink, reminder, address,
+  due, onDue, overdue, dueMarks, blockers, booking, bookedDay, assigneeIds, peopleAreOnVisits = false, onAssignees, customer, onCustomer, onMyWay, told, threadLink, reminder, address,
   onAddress,  addressSource, notes, onNotes, onAddChecklist, priority, onPriority, labels, onAddLabel, onNewLabel, onRemoveLabel, repeat, onRepeat,
   repeatSaved = false, textingCustomer, onBook, done = false, onAgain, nextOne, lastOne,
 }: TaskFieldsProps) {
@@ -170,8 +174,10 @@ export function TaskFields({
       {(customer ?? onCustomer) && isShown("customer", customer !== null) && (
         <FieldRow
           icon={User}
+          wraps={Boolean(onMyWay)}
           action={
             <>
+              {onMyWay}
               {threadLink && (
                 <Button asChild variant="ghost" size="icon-sm" className="text-app-muted">
                   <Link href={threadLink} aria-label={t("tasks.linkedConversation")} title={t("tasks.linkedConversation")}>
@@ -190,6 +196,7 @@ export function TaskFields({
           <CustomerName customer={customer} onCustomer={onCustomer} defaultOpen={adding === "customer"} />
         </FieldRow>
       )}
+      {told}
       {reminder}
       {isShown("address", address !== "") && <FieldRow
         icon={MapPin}
@@ -373,12 +380,12 @@ function CustomerName({ customer, onCustomer, defaultOpen = false }: Pick<TaskFi
     const isShared = found.filter((other) => other.name === name).length > 1;
     return isShared ? `${name}, ${formatPhone(phone_e164)}` : name;
   };
-  if (customer?.href) return <FieldLink href={customer.href}><span className="truncate">{customer.name}</span></FieldLink>;
+  if (customer?.href) return <FieldLink href={customer.href}><span className="min-w-0 break-words">{customer.name}</span></FieldLink>;
   if (!onCustomer) return <p className="px-2 py-2 text-base md:text-sm">{customer?.name}</p>;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <FieldButton empty={!customer}><span className="truncate">{customer?.name ?? t("tasks.addCustomer")}</span></FieldButton>
+        <FieldButton empty={!customer}><span className="min-w-0 break-words">{customer?.name ?? t("tasks.addCustomer")}</span></FieldButton>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-0">
         <Command shouldFilter={false}>

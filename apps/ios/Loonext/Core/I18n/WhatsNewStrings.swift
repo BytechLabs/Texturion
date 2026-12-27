@@ -7,6 +7,8 @@ enum WhatsNewStrings {
             "whatsNew.newCustomerQuestionsBody": "Somebody new texts and nobody can answer? They can be asked for the address, a photo and their name, one text at a time. Turn it on under Settings, Automatic texts. You choose the questions.",
             "whatsNew.customerPicksTitle": "Let your customer pick the time",
             "whatsNew.customerPicksBody": "Press “Let them pick” where you book a visit. Your customer gets one text with two or three free times and answers with a number. The visit is booked and they get a text that says so.",
+            "whatsNew.onMyWayFromTaskTitle": "Say you’re on your way from the task",
+            "whatsNew.onMyWayFromTaskBody": "On the day of a visit, open the task and press On my way beside the customer’s name. Pick how many minutes, and they get the text. The task then tells everybody who is on the way, and about when.",
             "whatsNew.doThisAgainTitle": "Yearly work comes back by itself",
             "whatsNew.doThisAgainBody": "Finished a yearly service? Open the task, press Do this again and pick every 3 months, every 6 months or every year. It comes back by itself with the customer and the address, and opens the last one with its photos.",
             "whatsNew.weekCarriesOnTitle": "Next week from last week",
@@ -25,14 +27,14 @@ enum WhatsNewStrings {
             "whatsNew.crewsShareARowBody": "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together.",
             "whatsNew.visitSaysWhereTitle": "Every visit says where to go",
             "whatsNew.visitSaysWhereBody": "The Planner shows whose visit it is and the street, so nobody has to open the task to find out. Press the task’s name to see the rest.",
-            "whatsNew.plannerOpensAheadTitle": "The Planner opens where the work is",
-            "whatsNew.plannerOpensAheadBody": "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Book all keeps weekends free until you say you work them.",
         ],
         frCA: [
             "whatsNew.newCustomerQuestionsTitle": "Vos nouveaux clients vous disent l’essentiel",
             "whatsNew.newCustomerQuestionsBody": "Un nouveau client texte et personne ne peut répondre? On peut lui demander l’adresse, une photo et son nom, un texto à la fois. Activez-le dans Réglages, Textos automatiques. Vous choisissez les questions.",
             "whatsNew.customerPicksTitle": "Laissez votre client choisir l’heure",
             "whatsNew.customerPicksBody": "Touchez « Laisser choisir » en planifiant une visite. Votre client reçoit deux ou trois heures libres et répond par un numéro. La visite est planifiée et un texto le lui confirme.",
+            "whatsNew.onMyWayFromTaskTitle": "Dites « En route » depuis la tâche",
+            "whatsNew.onMyWayFromTaskBody": "Le jour de la visite, ouvrez la tâche et touchez En route à côté du nom du client. Choisissez les minutes et le client reçoit le texto. La tâche dit ensuite à tout le monde qui est en route, et vers quelle heure.",
             "whatsNew.doThisAgainTitle": "L’entretien annuel revient tout seul",
             "whatsNew.doThisAgainBody": "Un entretien annuel est terminé? Ouvrez la tâche, touchez Refaire cette tâche, puis tous les 3 mois, tous les 6 mois ou chaque année. Elle revient avec le client et l’adresse, et ouvre la dernière avec ses photos.",
             "whatsNew.weekCarriesOnTitle": "La semaine prochaine, comme celle d’avant",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.crewsShareARowBody": "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
             "whatsNew.visitSaysWhereTitle": "Chaque visite dit où aller",
             "whatsNew.visitSaysWhereBody": "Le Planificateur montre pour qui est la visite et la rue, sans avoir à ouvrir la tâche. Appuyez sur le nom de la tâche pour voir le reste.",
-            "whatsNew.plannerOpensAheadTitle": "Le Planificateur s’ouvre là où il y a du travail",
-            "whatsNew.plannerOpensAheadBody": "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi, pas une semaine finie. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
         ]
     )
 }

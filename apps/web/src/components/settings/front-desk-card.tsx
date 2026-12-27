@@ -165,7 +165,7 @@ function Questions({ company, canEdit }: { company: CompanyView; canEdit: boolea
   );
 }
 
-/** Whether somebody new is asked what the crew needs to know, and in which words (D296). */
+/** Whether somebody new is asked what the crew needs to know, and in which words (D297). */
 export function FrontDeskCard({ company, canEdit }: { company: CompanyView; canEdit: boolean }) {
   const t = useT();
   return (

@@ -576,7 +576,7 @@ export interface CompanyView {
   mctb_effective_message: string;
   /** #192: true when the owner's own text is in effect. */
   mctb_message_is_custom: boolean;
-  /** D296: somebody new is asked these when nobody answers. */
+  /** D297: somebody new is asked these when nobody answers. */
   front_desk_enabled: boolean;
   front_desk_effective_questions: AskedQuestion[];
   /** What a question of each kind starts as. Empty for one only the owner can write. */
@@ -1583,6 +1583,23 @@ export interface TaskVisit {
   assignee_ids: string[];
 }
 
+/** One answer to "how far off are you", and the text it sends the customer. */
+export interface OnMyWayChoice {
+  minutes: number;
+  text: string;
+}
+
+/** The visit of today, as the customer knows it. */
+export interface TaskOnMyWay {
+  /** Whoever told them they are driving there, and when they said they'd arrive. */
+  coming: { by: string; there_at: string } | null;
+  /** Somebody told them so just now, and it never arrived. */
+  failed: boolean;
+  /** What this member can tell them now. */
+  choices: OnMyWayChoice[];
+  conversation_id: string;
+}
+
 export interface TaskDetail extends Task {
   /** The visits still ahead, soonest first. Withheld at 'none'. Optional for older servers. */
   visits?: TaskVisit[];
@@ -1590,6 +1607,8 @@ export interface TaskDetail extends Task {
   next_task?: Pick<Task, "id" | "due_at" | "due_on" | "scheduled_at"> | null;
   /** Open, and done before: the last time it was. */
   last_task?: { id: string; done_at: string } | null;
+  /** On the day of the visit. Null when there is nothing to say, and withheld at 'none'. */
+  on_my_way?: TaskOnMyWay | null;
   reminders?: {
     state:
       | "none_configured"

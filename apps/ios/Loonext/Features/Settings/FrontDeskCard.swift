@@ -37,7 +37,7 @@ private func questionsText(_ questions: [AskedQuestion]) -> String {
     return (try? encoder.encode(questions)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
 }
 
-/// Whether somebody new is asked what the crew needs to know, and in which words (D296).
+/// Whether somebody new is asked what the crew needs to know, and in which words (D297).
 @MainActor
 struct FrontDeskCard: View {
     let scope: SettingsScope

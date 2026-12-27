@@ -235,7 +235,7 @@ struct TaskDetailView: View {
     private func fields(_ task: TaskDetail) -> some View {
         TaskFields(
             values: TaskFieldValues(
-                task, clock: clock, locale: appLocale, nameOf: { model.name(of: $0) }
+                task, clock: clock, locale: appLocale, meUserId: me.user_id, nameOf: { model.name(of: $0) }
             ),
             actions: fieldActions(task),
             choices: TaskFieldChoices(
@@ -303,6 +303,7 @@ struct TaskDetailView: View {
             actions.openCustomer = { AppRouter.shared.openContactId = contactId }
         }
         guard !task.isHidden else { return actions }
+        actions.sayOnMyWay = { model.sayOnMyWay($0) }
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 
         if canWriteNotes { actions.again = { model.doAgain(months: $0) } }

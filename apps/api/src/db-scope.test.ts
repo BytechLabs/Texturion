@@ -111,7 +111,7 @@ const TENANT_TABLES = new Set([
   "task_subscribers", "task_notify_windows",
   // #689 C: who is on a task.
   "task_assignees", "task_schedule_blocks", "member_time_off", "visit_offers",
-  // D296: one round of the front desk's questions.
+  // D297: one round of the front desk's questions.
   "front_desk_runs",
   // #690: references, relations and the per-workspace task counter.
   "record_references", "task_links", "task_counters",

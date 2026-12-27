@@ -642,7 +642,7 @@ struct CompanyView: Codable, Sendable {
     let mctb_effective_message: String?
     /// #192: true when the effective message is the owner's custom text.
     @Default<DefaultFalse> var mctb_message_is_custom: Bool
-    /// D296: somebody new is asked these when nobody answers.
+    /// D297: somebody new is asked these when nobody answers.
     @Default<DefaultFalse> var front_desk_enabled: Bool
     let front_desk_effective_questions: [AskedQuestion]?
     /// What a question of each kind starts as. Empty for one only the owner can write.

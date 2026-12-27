@@ -754,7 +754,7 @@ export {
   ON_MY_WAY_TEMPLATE,
   type OnMyWayKey,
 } from "./on-my-way";
-export { onTheWay } from "./on-the-way";
+export { isDriving, onTheWay } from "./on-the-way";
 export type { OnTheWay } from "./on-the-way";
 export type { OnMyWayPreset } from "./on-my-way";
 export {
@@ -808,7 +808,7 @@ export {
   visitOfferTexts,
   type VisitOfferTexts,
 } from "./visit-offers";
-// D296: the front desk's questions, when it stops, and what an answer fills in.
+// D297: the front desk's questions, when it stops, and what an answer fills in.
 export {
   FRONT_DESK_CUSTOMERS_A_DAY,
   FRONT_DESK_DEFAULT_QUESTIONS,

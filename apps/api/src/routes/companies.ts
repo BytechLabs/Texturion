@@ -315,7 +315,7 @@ export const patchSchema = z
     // calls ring the browser, never a cell.
     mctb_enabled: z.boolean().optional(),
     mctb_message: z.string().trim().max(1000).nullable().optional(),
-    // D296: the front desk. A question that can't be one plain text is refused.
+    // D297: the front desk. A question that can't be one plain text is refused.
     front_desk_enabled: z.boolean().optional(),
     front_desk_questions: z.array(z.object({ kind: z.enum(FRONT_DESK_KINDS), text: z.string().trim().max(1000) }))
       .min(1).max(FRONT_DESK_MAX_QUESTIONS).nullable().optional(),

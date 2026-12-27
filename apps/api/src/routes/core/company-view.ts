@@ -106,7 +106,7 @@ export const COMPANY_COLUMNS =
   // FEATURE-GAPS voice wave: missed-call text-back settings. (D43 deleted
   // forward_to_cell — the browser is the phone; the column is dropped.)
   "mctb_enabled,mctb_message," +
-  // D296: the front desk's switch and the owner's own questions.
+  // D297: the front desk's switch and the owner's own questions.
   "front_desk_enabled,front_desk_questions," +
   // #393: whether a first outbound message carries sender identification.
   // Default false — D4's 2026-07 reversal stands until an owner opts in.
@@ -293,7 +293,7 @@ export function withAwayDerived<T extends Record<string, unknown>>(
   };
 }
 
-/** D296: what the front desk will ask, word for word, what each kind starts as, and its thank you. */
+/** D297: what the front desk will ask, word for word, what each kind starts as, and its thank you. */
 export function withFrontDeskDerived<T extends Record<string, unknown>>(company: T) {
   const locale = resolveLocale(null, company.locale as string | null | undefined);
   const defaults = Object.fromEntries(FRONT_DESK_KINDS.map((kind) => [kind, frontDeskDefaultText(kind, locale) ?? ""])) as
