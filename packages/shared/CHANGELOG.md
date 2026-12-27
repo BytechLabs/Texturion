@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.1](https://github.com/BytechLabs/Texturion/compare/shared-v0.29.0...shared-v0.29.1) (2026-12-27)
+
+
+### Performance
+
+* **api:** room for many more people to be online at once ([#1519](https://github.com/BytechLabs/Texturion/issues/1519)) ([2a335c3](https://github.com/BytechLabs/Texturion/commit/2a335c37fd0a9f0df1c5449ce997bc684445a012))
+
 ## [0.29.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.28.0...shared-v0.29.0) (2026-12-27)
 
 
