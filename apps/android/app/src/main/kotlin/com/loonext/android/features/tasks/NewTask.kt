@@ -268,7 +268,7 @@ internal class NewTaskLinks(private val api: ApiClient, private val companyId: S
 
 internal suspend fun findConversation(api: ApiClient, companyId: String, contactId: String, phone: String): String? =
     try {
-        api.get<Page<Conversation>>("/v1/conversations", query = mapOf("q" to phone), companyId = companyId)
+        api.get<Page<Conversation>>("/v1/conversations", query = mapOf("q" to phone, "snoozed" to "all"), companyId = companyId)
             .data.firstOrNull { it.contact_id == contactId && !it.is_spam }?.id
     } catch (cancelled: CancellationException) {
         throw cancelled
