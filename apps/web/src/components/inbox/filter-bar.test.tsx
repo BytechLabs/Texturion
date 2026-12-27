@@ -138,16 +138,11 @@ describe("FilterBar (#1264 compact top section)", () => {
     expect(onCloseSearch).toHaveBeenCalledOnce();
 
     cleanup();
-    mountBar({ status: "open", q: "heater" });
+    mountBar({ status: "open", unread: true, q: "heater" });
     expect(screen.getByRole("searchbox")).toHaveProperty("value", "heater");
-    expect(screen.getByRole("button", { name: "Conversation status: Open" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Conversation status: All" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Filter" }).hasAttribute("disabled")).toBe(true);
-    expect(
-      screen.getByText("Search looks through every conversation, so these filters are paused."),
-    ).toBeInstanceOf(Element);
-
-    cleanup();
-    mountBar({ q: "heater" });
-    expect(screen.queryByText(/filters are paused/)).toBeNull();
+    expect(screen.queryByText("Unread")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear all" })).toBeNull();
   });
 });

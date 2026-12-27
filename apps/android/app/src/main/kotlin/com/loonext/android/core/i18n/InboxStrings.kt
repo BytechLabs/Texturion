@@ -159,7 +159,6 @@ object InboxStrings : AppStrings.Section {
         "inbox.searchHeadingVoicemails" to "Voicemails",
         "inbox.voicemailFallback" to "Voicemail",
         "inbox.searchHeadingTemplates" to "Saved replies",
-        "inbox.contactTextAria" to "Text {name}",
         "inbox.contactFallback" to "contact",
 
         // --- The selection bar (#275) ------------------------------------------
@@ -575,7 +574,6 @@ object InboxStrings : AppStrings.Section {
         "inbox.searchHeadingVoicemails" to "Messages vocaux",
         "inbox.voicemailFallback" to "Message vocal",
         "inbox.searchHeadingTemplates" to "Réponses enregistrées",
-        "inbox.contactTextAria" to "Texter {name}",
         "inbox.contactFallback" to "ce contact",
 
         // --- The selection bar ------------------------------------------------------

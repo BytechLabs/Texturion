@@ -740,7 +740,7 @@ class IssueEvidenceScreenshotTest {
             SearchConversationRow(text("Bartholomew Featherstonehaugh", "+14155550102", "Cheap <b>fence</b> paint, call now"), blocked = true)
             SearchContactRow(
                 SearchContactHit(id = "p", name = "Hugo Marchand", phone_e164 = "+14155550109", matched_line = "9 Fence Road", opted_out = true),
-                blocked = false, onClick = {}, onText = {},
+                blocked = false, onClick = {},
             )
         }
     }

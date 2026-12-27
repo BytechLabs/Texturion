@@ -2,7 +2,7 @@
 
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { ResultsStatus } from "@/components/ui/results-status";
-import { Lock, MessageSquarePlus, SearchX } from "lucide-react";
+import { Lock, SearchX } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 
@@ -234,12 +234,14 @@ export function SearchResults({
             {t("inbox.searchContactsHeading")}
           </h3>
           {contacts.map((contact) => {
-            const compose = inboxHref({ conversationId: "new", listQuery, contactId: contact.id });
             const thread = contact.conversation?.id;
+            const start = contact.opted_out
+              ? `/contacts/${contact.id}`
+              : inboxHref({ conversationId: "new", listQuery, contactId: contact.id });
             return (
               <div key={contact.id} className="group/phone flex items-center border-b border-border-subtle">
                 <Link
-                  href={thread ? inboxHref({ conversationId: thread, listQuery }) : compose}
+                  href={thread ? inboxHref({ conversationId: thread, listQuery }) : start}
                   data-thread-id={thread}
                   data-inbox-result={thread ? `contact:${contact.id}` : undefined}
                   onClick={thread ? handleThreadLinkClick : undefined}
@@ -255,15 +257,6 @@ export function SearchResults({
                 </Link>
                 {(!contact.name || !contact.matched_line) && (
                   <CopyablePhoneNumber number={contact.phone_e164} iconOnly inRow className="p-2" />
-                )}
-                {thread && (
-                  <Link
-                    href={compose}
-                    aria-label={t("recordMenu.text")}
-                    className="grid min-h-11 min-w-11 place-items-center text-muted-foreground hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  >
-                    <MessageSquarePlus className="size-4" strokeWidth={1.75} aria-hidden />
-                  </Link>
                 )}
               </div>
             );

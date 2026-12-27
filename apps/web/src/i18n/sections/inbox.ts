@@ -150,8 +150,6 @@ export const inboxEn = {
   segmentAll: "All",
   segmentClosed: "Closed",
   statusTablistAria: "Conversation status",
-  searchPausesFilters:
-    "Search looks through every conversation, so these filters are paused.",
   searchPlaceholder: "Search name, number or address",
   searchAria: "Search conversations and contacts",
   clearSearchAria: "Clear search",
@@ -659,9 +657,6 @@ export const inboxFr: Translated<typeof inboxEn> = {
   segmentAll: "Toutes",
   segmentClosed: "Fermées",
   statusTablistAria: "Statut des conversations",
-  searchPausesFilters:
-    "La recherche parcourt toutes les conversations, alors ces filtres sont " +
-    "en pause.",
   searchPlaceholder: "Chercher un nom, un numéro ou une adresse",
   searchAria: "Rechercher des conversations et des contacts",
   clearSearchAria: "Effacer la recherche",

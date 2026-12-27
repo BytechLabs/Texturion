@@ -60,7 +60,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Check
@@ -302,6 +301,7 @@ fun InboxTab(
     onOpenThread: (conversationId: String, highlightMessageId: String?, findQuery: String?) -> Unit,
     onOpenTask: (taskId: String) -> Unit,
     onComposeNew: (prefillContactId: String?) -> Unit,
+    onOpenContact: (contactId: String) -> Unit,
     onOpenTeam: () -> Unit,
     modifier: Modifier = Modifier,
     phoneLineId: String? = null,
@@ -324,6 +324,7 @@ fun InboxTab(
         onOpenTask = onOpenTask,
         onCompose = { onComposeNew(null) },
         onTextContact = { contactId -> onComposeNew(contactId) },
+        onOpenContact = onOpenContact,
         onOpenTeam = onOpenTeam,
         modifier = modifier,
         phoneLineId = phoneLineId,
@@ -1542,6 +1543,7 @@ private fun InboxList(
     onOpenTask: (taskId: String) -> Unit,
     onCompose: () -> Unit,
     onTextContact: (String) -> Unit,
+    onOpenContact: (String) -> Unit,
     onOpenTeam: () -> Unit,
     modifier: Modifier = Modifier,
     phoneLineId: String?,
@@ -1660,6 +1662,7 @@ private fun InboxList(
                 },
                 onOpenTask = onOpenTask,
                 onTextContact = onTextContact,
+                onOpenContact = onOpenContact,
             )
         } else {
             Column(
@@ -2858,6 +2861,7 @@ private fun SearchSurface(
     onOpenMessage: (conversationId: String, messageId: String) -> Unit,
     onOpenTask: (taskId: String) -> Unit,
     onTextContact: (String) -> Unit,
+    onOpenContact: (String) -> Unit,
 ) {
     var scope by rememberSaveable { mutableStateOf(SearchScope.All) }
     val focusRequester = remember { FocusRequester() }
@@ -2919,6 +2923,7 @@ private fun SearchSurface(
                 onOpenMessage = onOpenMessage,
                 onOpenTask = onOpenTask,
                 onTextContact = onTextContact,
+                onOpenContact = onOpenContact,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -2934,6 +2939,7 @@ private fun SearchResultsPane(
     onOpenMessage: (conversationId: String, messageId: String) -> Unit,
     onOpenTask: (taskId: String) -> Unit,
     onTextContact: (String) -> Unit,
+    onOpenContact: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val showTexts = scope == SearchScope.All || scope == SearchScope.Texts
@@ -3050,9 +3056,12 @@ private fun SearchResultsPane(
                             contact,
                             blocked = contact.phone_e164 in controller.blockedPhones,
                             onClick = {
-                                if (threadId == null) onTextContact(contact.id) else onOpen(threadId)
+                                when {
+                                    threadId != null -> onOpen(threadId)
+                                    contact.opted_out -> onOpenContact(contact.id)
+                                    else -> onTextContact(contact.id)
+                                }
                             },
-                            onText = threadId?.let { { onTextContact(contact.id) } },
                         )
                         if (index != result.contacts.lastIndex) RowDivider()
                     }
@@ -3267,50 +3276,34 @@ internal fun SearchContactRow(
     contact: SearchContactHit,
     blocked: Boolean,
     onClick: () -> Unit,
-    onText: (() -> Unit)?,
 ) {
     val name = contact.name ?: formatPhone(contact.phone_e164)
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.weight(1f).clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SearchAvatar(name, size = 38.dp)
-            Spacer(Modifier.width(11.dp))
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        name,
-                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (blocked) BlockedBadge()
-                    if (contact.opted_out) OptedOutBadge()
-                }
+        SearchAvatar(name, size = 38.dp)
+        Spacer(Modifier.width(11.dp))
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    contact.matched_line ?: formatPhone(contact.phone_e164),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 1.dp),
+                    name,
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                if (blocked) BlockedBadge()
+                if (contact.opted_out) OptedOutBadge()
             }
-        }
-        if (onText != null) {
-            IconButton(onClick = onText) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.Chat,
-                    contentDescription = t("inbox.contactTextAria", "name" to name),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(IconSize.Small),
-                )
-            }
+            Text(
+                contact.matched_line ?: formatPhone(contact.phone_e164),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 1.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

@@ -75,8 +75,8 @@ export function FilterBar({
     number_e164 ? [{ id, label: formatNanpNumber(number_e164) }] : [],
   ) ?? [];
   const selectedLine = lines.find((line) => line.id === filters.line);
-  // #548: a search reads every conversation, so while one is running these
-  // controls cannot narrow anything.
+  // #548: a search reads every conversation, so while one runs the bar says "All" and shows no
+  // filters. They stay in the address and are back once the search is cleared.
   const searching = isSearchingInbox(filters);
   const chips = activeChips(filters);
   // A saved view's name already says what is filtered.
@@ -95,9 +95,9 @@ export function FilterBar({
             name={t("inbox.statusTablistAria")}
             disabled={searching}
             queues={INBOX_SEGMENTS.map(({ id, labelKey }) => ({ id, label: t(labelKey) }))}
-            queue={segmentOf(filters)}
+            queue={searching ? "all" : segmentOf(filters)}
             onQueue={(id, leavesView) => onChange(applySegment(leavesView ? clearAllFilters() : filters, id))}
-            isCurrent={(view) => viewMatchesUrl(view, filters)}
+            isCurrent={(view) => !searching && viewMatchesUrl(view, filters)}
             onApply={(view) => onChange(viewFiltersToUrl(view, filters))}
             currentFilters={() => urlFiltersToView(filters)}
             suggestName={() => suggestViewName(filters, {
@@ -115,7 +115,7 @@ export function FilterBar({
             <FilterPopover
               filters={filters}
               lines={lines}
-              activeCount={isSavedView ? 0 : chips.length}
+              activeCount={isSavedView || searching ? 0 : chips.length}
               onChange={onChange}
               disabled={searching}
             />
@@ -132,19 +132,13 @@ export function FilterBar({
           onClose={onCloseSearch}
         />
       )}
-      {chips.length > 0 && !isSavedView && (
+      {chips.length > 0 && !isSavedView && !searching && (
         <ChipRow
           filters={filters}
           chips={chips}
           lines={lines}
           onChange={onChange}
-          disabled={searching}
         />
-      )}
-      {searching && (chips.length > 0 || segmentOf(filters) !== "all") && (
-        <p className="px-0.5 text-[11px] text-app-muted">
-          {t("inbox.searchPausesFilters")}
-        </p>
       )}
     </div>
   );
@@ -236,13 +230,11 @@ function ChipRow({
   chips,
   lines,
   onChange,
-  disabled,
 }: {
   filters: InboxUrlFilters;
   chips: readonly ActiveChip[];
   lines: readonly InboxLine[];
   onChange: (next: InboxUrlFilters) => void;
-  disabled: boolean;
 }) {
   const t = useT();
   const tags = useTags();
@@ -293,30 +285,18 @@ function ChipRow({
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {/* Only the NARROWING controls go quiet during a search — they are the
-          ones a search overrules. Clear all stays live below, because it also
-          clears the query, which makes it the way out rather than another
-          control that does nothing. */}
-      <div
-        className={cn(
-          "flex flex-wrap items-center gap-1.5 transition-opacity duration-150 ease-out",
-          disabled && "opacity-45",
-        )}
-      >
-        {chips.map((chip) => (
-          <Chip
-            key={chip.key}
-            label={labelFor(chip.key, chip.value)}
-            memberId={
-              chip.key === "assignee" && chip.value !== "none"
-                ? resolveAssigneeId(chip.value)
-                : undefined
-            }
-            disabled={disabled}
-            onRemove={() => onChange(clearSecondary(filters, chip.key))}
-          />
-        ))}
-      </div>
+      {chips.map((chip) => (
+        <Chip
+          key={chip.key}
+          label={labelFor(chip.key, chip.value)}
+          memberId={
+            chip.key === "assignee" && chip.value !== "none"
+              ? resolveAssigneeId(chip.value)
+              : undefined
+          }
+          onRemove={() => onChange(clearSecondary(filters, chip.key))}
+        />
+      ))}
       <button
         type="button"
         onClick={() => onChange(clearAllFilters())}
@@ -333,12 +313,10 @@ function Chip({
   label,
   memberId,
   onRemove,
-  disabled,
 }: {
   label: string;
   memberId?: string;
   onRemove: () => void;
-  disabled: boolean;
 }) {
   const t = useT();
   return (
@@ -348,7 +326,6 @@ function Chip({
       <button
         type="button"
         onClick={onRemove}
-        disabled={disabled}
         aria-label={t("inbox.removeFilterAria", { label })}
         className="tap-target rounded-full p-0.5 text-muted-foreground transition-colors duration-150 ease-out hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
